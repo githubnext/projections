@@ -2,6 +2,7 @@
 import type {ScopeHidden} from './projection/filtering.js'
 import type {MessageWord} from '@githubnext/projections-renderer-sdk/presentation'
 import {formatHostMessage, hostMessageWord, hostMessages, type HostMessages} from './messages.js'
+import {countNoun} from './summary-words.js'
 
 /**
  * What the Changes scope leaves out, as one phrase in the host's `messages` (its English by default):
@@ -16,10 +17,12 @@ export function scopeHiddenText(hidden: readonly ScopeHidden[], messages: HostMe
 }
 
 /** One kind the Changes scope hides, counted, as `scope.hiding` lists it at `position` (`first`, else `next`). */
-function hiddenKind({noun, kind, count}: ScopeHidden, position: 'first' | 'next', messages: HostMessages): MessageWord {
+function hiddenKind(item: ScopeHidden, position: 'first' | 'next', messages: HostMessages): MessageWord {
+  const {noun, kind, count} = item
   // The host's own words, so the list says them as words rather than isolating them as data.
   if (noun) {
-    const text = formatHostMessage('scope.hidden-count', {count, noun, position}, messages)
+    const said = countNoun(item, noun, 'scope.hidden-count', messages)
+    const text = formatHostMessage('scope.hidden-count', {count, noun: said, position}, messages)
     return hostMessageWord(text, 'scope.hidden-count', messages)
   } else return hostMessageWord(formatHostMessage('scope.hidden-kind', {count, kind, position}, messages), 'scope.hidden-kind', messages)
 }
@@ -40,7 +43,12 @@ export function scopeHiddenShort(hidden: readonly ScopeHidden[], messages: HostM
   if (!first) return undefined
   const count = hidden.reduce((total, item) => total + item.count, 0)
   const noun = hidden.length === 1 ? first.noun : undefined
-  const named = noun && !saysHidden.test(`${noun.singular} ${noun.plural}`) ? noun : undefined
+  // Whether its noun says "hidden" itself is read from its English words.
+  const english = first.sourceNoun ?? noun
+  const named =
+    noun && english && !saysHidden.test(`${english.singular} ${english.plural}`)
+      ? countNoun(first, noun, 'scope.hidden-short', messages)
+      : undefined
   if (hidden.length === 1 && !noun) return formatHostMessage('scope.hidden-short-kind', {count, kind: first.kind}, messages)
   else if (named) return formatHostMessage('scope.hidden-short', {count, noun: named}, messages)
   else return formatHostMessage('scope.hidden-short-items', {count}, messages)

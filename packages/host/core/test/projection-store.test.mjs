@@ -376,3 +376,34 @@ test("catalogs a host edits in place still change the frame's words when it upda
   store.update(options({definitionCatalogs}))
   assert.equal(snapshot().stage.environment.messages.definition.en['/title'], 'Pipelines')
 })
+
+test("the Changes scope's notices say the definition's nouns in the viewer's language, and English beside English", () => {
+  const language = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', {value: {language: 'pl'}, configurable: true})
+  try {
+    const services = {forms: {one: 'usługa', few: 'usługi', many: 'usług', other: 'usługi'}}
+    const {snapshot} = started({definitionCatalogs: {pl: {'/presentation/kinds/service/noun': services}}})
+    const noun = {singular: 'service', plural: 'services', definition: '/presentation/kinds/service/noun'}
+    report(
+      snapshot,
+      ready({capabilities: capabilities({filter: true, changesScope: true}), summary: [{type: 'count', kind: 'service', count: 2, noun}]}),
+    )
+    const hidden = snapshot().scopeHidden
+    assert.equal(hidden[0].count, 1)
+    // A notice worded in English says the English noun; one worded in Polish, the definition's Polish one.
+    assert.equal(scopeHiddenText(hidden), 'Hiding 1 unchanged service')
+    const polish = resolveHostMessages(undefined, {
+      locale: 'pl',
+      catalogs: {
+        pl: {
+          'scope.hidden-count':
+            '.input {$count :integer}\n.input {$position :string}\n.local $things = {$noun :kit:noun count=$count}\n.match $position\nfirst {{{$count} niezmieniona {$things}}}\n* {{{$count} {$things}}}',
+        },
+      },
+    })
+    assert.equal(scopeHiddenText(hidden, polish), 'Hiding 1 niezmieniona usługa')
+  } finally {
+    if (language) Object.defineProperty(globalThis, 'navigator', language)
+    else delete globalThis.navigator
+  }
+})

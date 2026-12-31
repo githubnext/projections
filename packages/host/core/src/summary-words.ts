@@ -1,8 +1,9 @@
 // A summary figure in words: its count, and what pressing its toggles does.
 import {summaryCountText, type SummaryDelta} from '@githubnext/projections-renderer-sdk/presentation'
 import type {SummaryFigure} from './summary.js'
-import type {SummaryCountNoun} from '@githubnext/projections-renderer-sdk/protocol'
+import type {SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
 import {formatHostMessage, formatHostMessageIn, hostMessageWordedIn, hostMessages, type HostMessages} from './messages.js'
+import {hostMessagesLocale} from './constants.js'
 
 /** Words only spoken (an accessible name), which have no bidirectional reordering to guard against. */
 const spoken = {isolate: false} as const
@@ -26,28 +27,35 @@ export function figureText(
   } else return summaryCountText(count, figure.noun, locale, figure.kinds[0]?.kind ?? '')
 }
 
+/** The language the built-in English of message `id` is in: none for `summary.count`, a number and a noun alone. */
+function builtInLanguage(id: string): string | undefined {
+  if (id === 'summary.count') return undefined
+  else return hostMessagesLocale
+}
+
 /** The language subtag of `locale` (`pt` of `pt-BR`). */
 const languageOf = (locale: string): string => new Intl.Locale(locale).language
 
 /** The locale a noun's words are in, where a catalog gave them (`catalogNounData`). */
-function nounLocale(noun: SummaryCountNoun): string | undefined {
+function nounLocale(noun: SummaryNoun): string | undefined {
   const locale: unknown = Reflect.get(noun, 'locale')
   if (typeof locale === 'string') return locale
   else return undefined
 }
 
 /**
- * The noun a count message (`id`) says: the viewer's (`noun`), unless an override or a catalog worded the message in
- * another language than the noun's, English along the viewer's chain, which then says the English words (`sourceNoun`)
- * rather than mix two languages.
+ * The noun a count message (`id`) says: the viewer's (`noun`), unless the message is worded in another language than
+ * the noun's, which then says the English words (`sourceNoun`) rather than mix two languages. A message an override or
+ * a catalog worded is in its language; the built-in English of one with words of its own (`3 tables added`) is
+ * English, while `summary.count`'s, only a number and a noun, says the viewer's noun as it is.
  */
-function countNoun(
-  figure: Pick<SummaryFigure, 'sourceNoun'>,
-  noun: SummaryCountNoun,
-  id: 'summary.count' | 'summary.delta',
+export function countNoun<Noun extends SummaryNoun>(
+  figure: {readonly sourceNoun?: Noun | undefined},
+  noun: Noun,
+  id: 'summary.count' | 'summary.delta' | 'scope.hidden-count' | 'scope.hidden-short',
   messages: HostMessages,
-): SummaryCountNoun {
-  const worded = hostMessageWordedIn(id, messages)
+): Noun {
+  const worded = hostMessageWordedIn(id, messages) ?? builtInLanguage(id)
   const said = nounLocale(noun)
   if (!figure.sourceNoun || worded === undefined || said === undefined) return noun
   else if (languageOf(worded) === languageOf(said)) return noun

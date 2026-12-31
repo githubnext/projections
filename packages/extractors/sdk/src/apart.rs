@@ -63,6 +63,7 @@ mod tests {
         assert!(!asks_to_read_apart(&Failed {
             summary: "Other".into(),
             first: Some(Diagnostic::new("x").code("TS2353")),
+            words: Vec::new(),
         }));
         let stderr = "noise\nReading apart: a/tsconfig.json (1 of 2)\nwarning\nReading apart: b/tsconfig.json (2 of 2)\nmore\n";
         assert_eq!(last_part(stderr), Some("b/tsconfig.json (2 of 2)"));

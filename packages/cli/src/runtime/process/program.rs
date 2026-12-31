@@ -163,6 +163,17 @@ fn named(program: &str, from: &Path, excluded: &[&Path]) -> std::io::Result<Stri
     })
 }
 
+/// The directories a process the runner starts among `places` (the repository, the directory it runs in and the
+/// revision's workspace) never runs a program from without trust: each of them and the checkout each is in, and this
+/// runner's own directory with its checkout only when it is in a checkout
+/// ([`projections_extractor_sdk::programs::excluded_from`]), since the command may be run from anywhere, a home
+/// directory with `-C` too, whose programs the machine's are.
+pub(crate) fn kept_out(places: &[&Path]) -> Vec<PathBuf> {
+    use projections_extractor_sdk::programs::{excluded_from, in_checkout};
+    let here = std::env::current_dir().ok().filter(|here| in_checkout(here));
+    excluded_from(places, here.as_deref())
+}
+
 /// [`search`] for a program a process runs without `--trust`, on every platform: outside `excluded` and relative
 /// directories, by its absolute path ([`Finding::Untrusted`]).
 pub(crate) fn spawned(program: &str, path: &std::ffi::OsStr, excluded: &[&Path]) -> Option<PathBuf> {

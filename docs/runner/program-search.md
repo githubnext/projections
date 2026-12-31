@@ -57,12 +57,14 @@ Windows only as `git.exe`.
 
 So does a tool a Rust SDK extractor runs by a bare name (`cx.tool("node")`): it
 is found on the `PATH` it runs with, never in a relative directory, and without
-`--trust` never in the examined repository, the directory it runs in or the
-checkout either is in, and on Windows only as an `.exe`. A tool whose
-environment has no `PATH` at all is found on the runner's own `PATH`, by the
-same rules; an empty `PATH` finds nothing. A tool it names by a path
-(`cx.tool("bin/tool")`) runs as written under `--trust`, and without it only
-outside those same directories, by the absolute path it names from where the
-tool runs, as the runner's own commands do. On Windows a batch file named that
-way runs as one found on `PATH` does, with `NoDefaultCurrentDirectoryInExePath`
-set and a `PATH` without relative directories or those it is kept out of.
+`--trust` never in the examined repository, the directory it runs in, the
+extractor's own directory (in a checkout or not, such as a copy of the
+repository's files when its program comes from another revision) or the checkout
+each is in, and on Windows only as an `.exe`. A tool whose environment has no
+`PATH` at all is found on the runner's own `PATH`, by the same rules; an empty
+`PATH` finds nothing. A tool it names by a path (`cx.tool("bin/tool")`) runs as
+written under `--trust`, and without it only outside those same directories, by
+the absolute path it names from where the tool runs, as the runner's own
+commands do. On Windows a batch file named that way runs as one found on `PATH`
+does, with `NoDefaultCurrentDirectoryInExePath` set and a `PATH` without
+relative directories or those it is kept out of.

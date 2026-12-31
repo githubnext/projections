@@ -39,24 +39,21 @@ pub fn repository_directories_from(cx: &Context, here: Option<&Path>) -> Vec<Pat
 }
 
 /// Whether a `.git` of any kind is at or above `here`: whether it is in a checkout, as excluding too much is safe.
-fn in_checkout(here: &Path) -> bool {
+pub fn in_checkout(here: &Path) -> bool {
     here.ancestors()
         .any(|directory| std::fs::symlink_metadata(directory.join(".git")).is_ok())
 }
 
-/// The directories a program started without trust is never found in, nor named by a path in, for a process that runs
-/// among `places` (the examined repository's directories, the revision's workspace and the directory it runs in): each
-/// of them and the checkout each is in ([`super::enclosing_checkout`]), and this process's own directory with its
-/// checkout ([`excluded_from`]). The SDK's runner and the CLI's keep out of the same directories.
-pub fn excluded(places: &[&Path]) -> Vec<PathBuf> {
-    excluded_from(places, std::env::current_dir().ok().as_deref())
-}
-
-/// [`excluded`] for a process running in `here`, which is kept out of, with its checkout, only when a `.git` is at or
-/// above it: a directory in no checkout (the user's home, where the command was run from with `-C`) holds no
-/// repository, and excluding it would pass over the machine's programs in it.
+/// The directories a program started without trust is never found in, nor named by a path in, for a tool that runs
+/// among `places` (the examined repository's directories, the revision's workspace and the directory it runs in) by a
+/// process running in `here`: each of them, `here`, and the checkout each is in ([`super::enclosing_checkout`]). An
+/// extractor's runner passes its own directory whether or not it is in a checkout, since it runs in the revision's
+/// project directory, or a copy of it with no `.git` when its program comes from another revision. The CLI's runner, run
+/// from wherever its command is, passes its own directory only when it is in a checkout ([`in_checkout`]): a directory in
+/// no checkout (the user's home, where the command was run from with `-C`) holds no repository, and excluding it would
+/// pass over the machine's programs in it.
 pub fn excluded_from(places: &[&Path], here: Option<&Path>) -> Vec<PathBuf> {
-    let places: Vec<&Path> = places.iter().copied().chain(here.filter(|here| in_checkout(here))).collect();
+    let places: Vec<&Path> = places.iter().copied().chain(here).collect();
     let checkouts: Vec<PathBuf> = places.iter().map(|place| super::enclosing_checkout(place)).collect();
     places.into_iter().map(Path::to_path_buf).chain(checkouts).collect()
 }

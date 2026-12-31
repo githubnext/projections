@@ -99,6 +99,35 @@ fn without_trust_a_program_named_by_a_path_runs_only_outside_the_repository() {
     assert!(error.to_string().contains("isn't a program that can run here"), "{error}");
 }
 
+#[cfg(unix)]
+#[test]
+fn without_trust_a_tool_is_never_started_from_this_process_s_directory_even_outside_any_checkout() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    // This process's directory: a copy of the repository's files with no `.git`, as when a program comes from another
+    // revision.
+    let (repository, here, elsewhere) = (base.join("repository"), base.join("here"), base.join("elsewhere"));
+    checkout_in(&repository);
+    fs::create_dir_all(&elsewhere).unwrap();
+    let planted = program(&here, "tool");
+    assert!(!crate::programs::in_checkout(&here), "{} is in a checkout", here.display());
+    let untrusted = lookup(false, &[&repository]);
+    let named = planted.to_string_lossy().into_owned();
+    let on_path = path(&[&here]);
+    let find = |program: &str, here: Option<&Path>| untrusted.find_here(program, &elsewhere, &on_path, None, false, here);
+    let error = find(&named, Some(&here)).err().unwrap();
+    assert!(
+        error
+            .to_string()
+            .contains("is inside the examined repository or the directory it runs in"),
+        "{error}"
+    );
+    assert!(find("tool", Some(&here)).is_err());
+    // From anywhere else, it is outside, and runs.
+    assert_eq!(find(&named, None).unwrap().program, planted);
+    assert_eq!(find("tool", None).unwrap().program, planted);
+}
+
 #[test]
 fn without_trust_a_batch_file_named_by_a_path_never_finds_its_commands_in_the_repository() {
     let scratch = tempfile::tempdir().unwrap();

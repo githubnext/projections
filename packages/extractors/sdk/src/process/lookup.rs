@@ -70,6 +70,20 @@ impl Lookup {
         fallback: Option<&std::ffi::OsStr>,
         windows: bool,
     ) -> std::io::Result<Found> {
+        let here = std::env::current_dir().ok();
+        self.find_here(program, cwd, environment, fallback, windows, here.as_deref())
+    }
+
+    /// [`Lookup::find_with`] for a process running in `here`, which a tool without trust is never started from.
+    pub(crate) fn find_here(
+        &self,
+        program: &str,
+        cwd: &Path,
+        environment: &BTreeMap<String, String>,
+        fallback: Option<&std::ffi::OsStr>,
+        windows: bool,
+        here: Option<&Path>,
+    ) -> std::io::Result<Found> {
         let as_written = || Found {
             program: PathBuf::from(program),
             environment: Vec::new(),
@@ -91,7 +105,7 @@ impl Lookup {
         if programs::has_directory(program) {
             // Without trust, a path is started only outside the repository, by the absolute path checked; a batch file's
             // own bare commands are never found there either.
-            let excluded = self.excluded(cwd);
+            let excluded = self.excluded(cwd, here);
             let excluded: Vec<&Path> = excluded.iter().map(PathBuf::as_path).collect();
             let found = programs::named_path(program, cwd, &excluded).map_err(|refused| match refused {
                 programs::Refused::Inside(reason) => missing(format!("{reason}: name one outside them, or pass --trust")),
@@ -117,7 +131,7 @@ impl Lookup {
                 environment,
             });
         }
-        let excluded = self.excluded(cwd);
+        let excluded = self.excluded(cwd, here);
         let excluded: Vec<&Path> = excluded.iter().map(PathBuf::as_path).collect();
         let refused = || {
             missing(format!(
@@ -132,11 +146,12 @@ impl Lookup {
         })
     }
 
-    /// The directories a tool run in `cwd` without trust is never started from: the examined repository's, `cwd`, and
-    /// the checkout each of those is in, and this process's own directory with its checkout ([`programs::excluded`]).
-    fn excluded(&self, cwd: &Path) -> Vec<PathBuf> {
+    /// The directories a tool run in `cwd` by a process running in `here` is never started from without trust: the
+    /// examined repository's, `cwd`, `here` whether or not it is in a checkout, and the checkout each of those is in
+    /// ([`programs::excluded_from`]).
+    fn excluded(&self, cwd: &Path, here: Option<&Path>) -> Vec<PathBuf> {
         let places: Vec<&Path> = self.repository.iter().map(PathBuf::as_path).chain([cwd]).collect();
-        programs::excluded(&places)
+        programs::excluded_from(&places, here)
     }
 }
 

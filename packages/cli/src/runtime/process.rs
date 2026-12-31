@@ -182,9 +182,9 @@ impl Runner {
         // name without a directory is found on PATH as the run's trust allows ([`Finding`]). The runner's own `git`
         // is found as without trust, even before the checkout's root is known.
         // Kept out of without trust: the repository, the directory the process runs in and the revision's workspace,
-        // the checkout each is in, and this process's own directory with its checkout, as an SDK's runner keeps out.
+        // the checkout each is in, and this process's own directory with its checkout when it is in one.
         let places: Vec<&Path> = [&*self.repo, cwd].into_iter().chain(bounds.workspace).collect();
-        let excluded = projections_extractor_sdk::programs::excluded(&places);
+        let excluded = program::kept_out(&places);
         let excluded: Vec<&Path> = excluded.iter().map(PathBuf::as_path).collect();
         let finding = self.finding(&excluded, bounds.own);
         let own = program::own_program(argv, bounds.own, cfg!(windows));
@@ -339,7 +339,7 @@ impl Runner {
         );
         let file = Arc::new(Mutex::new((fs::File::create(log)?, 0u64)));
         // As for an extractor ([`Runner::run_within`]).
-        let excluded = projections_extractor_sdk::programs::excluded(&[&self.repo, workspace, cwd]);
+        let excluded = program::kept_out(&[&self.repo, workspace, cwd]);
         let excluded: Vec<&Path> = excluded.iter().map(PathBuf::as_path).collect();
         let finding = self.finding(&excluded, false);
         let launched = crate::python::launch(argv, environment, finding, cwd)?;

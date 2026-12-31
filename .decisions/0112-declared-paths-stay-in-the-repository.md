@@ -71,11 +71,11 @@ runner's copy with no links in it
   share files above them (`../shared`), which a definition may name. The
   repository is the hard edge: nothing outside it is part of the revision.
 - **`/` alone, everywhere.** A definition is written once and read on every
-  operating system, so its paths use one separator, as Git pathspecs, npm
-  package `exports` and our own scope globs do, where `\` escapes the character
-  after it. Reading `\` as a separator on some systems and not others would let
-  one definition name different files on Windows and elsewhere; refusing it,
-  with an error that says to use `/`, makes the mistake plain instead.
+  operating system, so its paths use one separator, as Git pathspecs and npm
+  package `exports` do, where `\` escapes the character after it. Reading `\` as
+  a separator on some systems and not others would let one definition name
+  different files on Windows and elsewhere; refusing it, with an error that says
+  to use `/`, makes the mistake plain instead.
 - **Never through a link.** A link inside the repository can point anywhere, so
   a path that stays in the repository by its text still leaves it if a component
   is a link.
@@ -101,10 +101,10 @@ runner's copy with no links in it
 - Each SDK following its language's own path library: they differ on `..`
   through a link, on `\`, and on absolute paths, so one definition would read
   different files in different languages.
-- Accepting `\` as a separator as well as `/`: Git pathspecs, npm `exports` and
-  our scope globs read `\` as an escape, so the same text would mean different
-  things in a definition and in the tools beside it, and a definition written on
-  Windows would only work there if every SDK matched Windows' rules exactly.
+- Accepting `\` as a separator as well as `/`: Git pathspecs and npm `exports`
+  read `\` as an escape, so the same text would mean different things in a
+  definition and in the tools beside it, and a definition written on Windows
+  would only work there if every SDK matched Windows' rules exactly.
 - Refusing any `..`: a project couldn't name files it shares with its siblings.
 - Reporting a path outside the repository as absent: an input that can never be
   read is a mistake in the definition, and saying so is clearer than silence.

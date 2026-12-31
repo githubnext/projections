@@ -360,6 +360,7 @@ test("a pill recedes with its arrow outside a focus, and an animated drawing kee
     },
     box: {x: 0, y: 0, width: 80, height: 16},
     center: {x: 40, y: 8},
+    centre: {x: 40, y: 8},
     anchor: {x: 40, y: 8},
     hang: 0,
   })
@@ -378,13 +379,6 @@ test("a pill recedes with its arrow outside a focus, and an animated drawing kee
   // Each pill is tinted from its arrow's color, which the stylesheet mixes into its fill and border.
   assert.match(markup, /class="pk-edge-label" opacity="1" style="--pk-edge-label-ink:var\(--green\)" data-edge-label-of="a"/u)
   assert.match(markup, /class="pk-edge-label receded" opacity="1" data-edge-label-of="b"/u)
-  // A pill placed with only `centre`, the field's earlier spelling, is drawn as one with `center`.
-  const {center, ...earlier} = pill('a')
-  const drawn = placed =>
-    renderToStaticMarkup(
-      createElement('svg', null, createElement(EdgeLabelLayer, {placed, opacityOf: () => 1, recedes: () => false, inkOf: () => undefined})),
-    )
-  assert.equal(drawn([{...earlier, centre: center}]), drawn([pill('a')]))
   // A changed word's hue takes the pill's share of the text color, so it reads on a pill tinted with that hue.
   assert.match(markup, /<tspan class="pk-edge-label-muted">references<\/tspan>/u)
   assert.match(

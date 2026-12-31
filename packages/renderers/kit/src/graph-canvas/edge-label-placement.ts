@@ -25,17 +25,14 @@ export interface PlacedEdgeLabel {
   label: EdgeLabel
   /** Its pill's box. */
   box: LabelBox
-  /**
-   * Where its text is centered: on its route, or beside it for a pill hung from its first letter. Every label
-   * `placeEdgeLabels` places has it; one placed otherwise may give `centre`, its earlier spelling, instead.
-   */
-  center?: Point
+  /** Where its text is centered: on its route, or beside it for a pill hung from its first letter. */
+  center: Point
   /**
    * `center` under its earlier, UK spelling.
    *
    * @deprecated Use `center` (deprecations: renderer-uk-names).
    */
-  centre?: Point
+  centre: Point
   /** The point of its route it is drawn at: its center, or, for a hung pill, the point under its first letter. */
   anchor: Point
   /**
@@ -203,12 +200,12 @@ export interface EdgeLabelObstacles {
 export function placeEdgeLabels(
   requests: readonly EdgeLabelRequest[],
   obstacles: EdgeLabelObstacles,
-): {placed: (PlacedEdgeLabel & {center: Point; centre: Point})[]; hidden: EdgeLabel[]} {
+): {placed: PlacedEdgeLabel[]; hidden: EdgeLabel[]} {
   const {gap, sampleSpacing, endClearance, borderClearance} = edgeLabelMetrics
   const measure = obstacles.measure ?? estimate
   const outlines = obstacles.outlines ?? []
   const samples = [...obstacles.lines].map(([key, route]) => ({key, points: sampleSpline(route, sampleSpacing)}))
-  const placed: (PlacedEdgeLabel & {center: Point; centre: Point})[] = []
+  const placed: PlacedEdgeLabel[] = []
   const order = requests.toSorted((a, b) => a.label.key.localeCompare(b.label.key))
   const {frame} = obstacles
   const fits = (box: LabelBox, own: ReadonlySet<string>, clearance = 0) =>
@@ -264,11 +261,6 @@ export function placeEdgeLabels(
   }
 }
 
-/** Where a placed label's text is centered: its `center`, or `centre` on one placed with only that, else its anchor. */
-export const placedCenter = (placed: Pick<PlacedEdgeLabel, 'center' | 'centre' | 'anchor'>): Point =>
-  // eslint-disable-next-line @typescript-eslint/no-deprecated -- The UK-spelled field stays until 0.17.0 (deprecations: renderer-uk-names).
-  placed.center ?? placed.centre ?? placed.anchor
-
 /**
  * A label's pill drawn at a point of its route (`anchor`), hung off it `hang` of the way (`hangShift`): its size, and its
  * center and box there, on whole units.
@@ -277,9 +269,7 @@ function pillAt(
   label: Pick<EdgeLabel, 'parts'>,
   measure: TextMeasure,
   scale: number | undefined,
-): ((anchor: Point, hang: number) => Omit<PlacedEdgeLabel, 'label'> & {center: Point; centre: Point}) & {
-  size: {width: number; height: number}
-} {
+): ((anchor: Point, hang: number) => Omit<PlacedEdgeLabel, 'label'>) & {size: {width: number; height: number}} {
   const size = pillSize(label, measure, scale)
   const shift = hangShift(label, size, measure)
   const at = (anchor: Point, hang: number) => {

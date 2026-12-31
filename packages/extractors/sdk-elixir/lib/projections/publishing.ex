@@ -62,14 +62,22 @@ defmodule Projections.Publishing do
   end
 
   @doc false
-  # The report a failure is published as: its summary, its first error, and the warnings reported before it.
-  @spec report(String.t(), Projections.Diagnostic.t() | nil, [Projections.Diagnostic.t()]) ::
-          map()
-  def report(summary, first, warnings) do
+  # The report a failure is published as: its summary, with `words`, it as the SDKs' messages, when it is in the SDK's
+  # own words (Projections.FailureWords), its first error, and the warnings reported before it.
+  @spec report(
+          String.t(),
+          Projections.Diagnostic.t() | nil,
+          [Projections.Diagnostic.t()],
+          [Projections.FailureWords.message()] | nil
+        ) :: map()
+  def report(summary, first, warnings, words \\ nil) do
     failure =
-      if first,
-        do: %{"summary" => summary, "first" => Projections.Diagnostic.to_json(first)},
-        else: %{"summary" => summary}
+      %{
+        "summary" => summary,
+        "words" => words,
+        "first" => first && Projections.Diagnostic.to_json(first)
+      }
+      |> Map.reject(fn {_field, value} -> value == nil end)
 
     report = %{"protocolVersion" => Contract.protocol_version(), "failure" => failure}
 

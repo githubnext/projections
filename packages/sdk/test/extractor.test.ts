@@ -288,7 +288,7 @@ test("a summary in the SDK's own words is its messages too: a command's ending, 
   const exited = caught(() => execFileSync(process.execPath, ['-e', 'process.exit(3)'], {stdio: 'pipe'}))
   assert.deepEqual(failureSaid(new Error('Cannot fetch', {cause: exited}), 'sdk'), {
     summary: 'A command exited with exit code 3',
-    words: [{id: 'sdk.command-exited', args: {code: '3'}}],
+    words: [{id: 'sdk.command-exited', args: {code: 3}}],
   })
   assert.deepEqual(failureSaid(new Error('Authorization: Bearer s3cr3t')), {
     summary: 'The extractor failed with Error',

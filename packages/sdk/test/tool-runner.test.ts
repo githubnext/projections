@@ -109,14 +109,14 @@ test("a failed tool's summary is the SDKs' messages too, the same IDs and argume
     summary: `Building the app failed: ${process.execPath} exited with exit code 3`,
     words: [
       {id: 'sdk.purpose-failed', args: {purpose: 'Building the app'}},
-      {id: 'sdk.tool-exited', args: {tool: process.execPath, code: '3'}},
+      {id: 'sdk.tool-exited', args: {tool: process.execPath, code: 3}},
     ],
   })
   // Messages shared are the extractor's own words: none.
   assert.equal(failureSaid(exited, 'messages').words, undefined)
   // An argument is bounded as the summary is, so the words never take a report past the runner's bound.
   const long = thrown(() => requestFor().run(...node('process.exit(3)'), {purpose: `Building ${'x'.repeat(5000)}`}))
-  const purpose = failureSaid(long, 'sdk').words?.[0]?.args.purpose ?? ''
+  const purpose = String(failureSaid(long, 'sdk').words?.[0]?.args.purpose ?? '')
   assert.ok(Array.from(purpose).length <= 1001, `${Array.from(purpose).length} characters`)
   const missing = join(root, 'no-such-tool')
   assert.deepEqual(
@@ -134,14 +134,10 @@ test("a failed tool's summary is the SDKs' messages too, the same IDs and argume
         tool: process.execPath,
         setting: 'maxStdout',
         over: 'command',
-        written: '11',
-        writtenSize: '11 bytes',
-        limit: '10',
-        limitSize: '10 bytes',
-        extraction: '1000',
-        extractionSize: '1000 bytes',
-        most: String(MAX_STDOUT),
-        mostSize: '128 MiB',
+        written: 11,
+        limit: 10,
+        extraction: 1000,
+        most: MAX_STDOUT,
       },
     },
   ])

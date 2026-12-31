@@ -6,10 +6,17 @@
 // copy of this module knows them too.
 import {MAX_SUMMARY_CHARS, MAX_WORDS, WHITE_SPACE} from './constants.ts'
 
-/** One message of a failure's words: its ID in the SDKs' catalog (`sdk.tool-exited`) and its arguments, each text. */
+/**
+ * An argument of a failure's message: text (a name, a path), or a whole number (an exit code, a byte count), which the
+ * catalog's message formats (`{$code :integer useGrouping=never}`, `{$written :kit:bytes}`), never text a number is
+ * written in.
+ */
+export type FailureArgument = string | number
+
+/** One message of a failure's words: its ID in the SDKs' catalog (`sdk.tool-exited`) and its arguments. */
 export interface FailureMessage {
   readonly id: string
-  readonly args: Readonly<Record<string, string>>
+  readonly args: Readonly<Record<string, FailureArgument>>
 }
 
 /** The messages a failure's summary says, shown in order: `failure` beside the summary in a failure report. */
@@ -21,7 +28,7 @@ export const EXTRACTOR_FAILED = 'sdk.extractor-failed'
 export const PURPOSE_FAILED = 'sdk.purpose-failed'
 
 /** The message `id` with `args`. */
-export const sdkMessage = (id: string, args: Readonly<Record<string, string>> = {}): FailureMessage => ({id, args})
+export const sdkMessage = (id: string, args: Readonly<Record<string, FailureArgument>> = {}): FailureMessage => ({id, args})
 
 /** How a signal stopped a process, as `sdk.tool-stopped` and `sdk.command-stopped` take it: by its name, else unnamed. */
 export const stoppedArgs = (named: string | undefined): Readonly<Record<string, string>> =>
@@ -55,9 +62,12 @@ export function bounded(text: string): string {
   return `${characters.slice(0, end).join('').trimEnd()}…`
 }
 
-/** `said` with each argument bounded as a summary is, so the words never take a report past the runner's bound. */
+/** `arg` bounded as a summary is when it is text; a number as it is. */
+const boundedArgument = (arg: FailureArgument): FailureArgument => (typeof arg === 'string' ? bounded(arg) : arg)
+
+/** `said` with each text argument bounded as a summary is, so the words never take a report past the runner's bound. */
 const boundedMessage = (said: FailureMessage): FailureMessage =>
-  sdkMessage(said.id, Object.fromEntries(Object.entries(said.args).map(([name, arg]) => [name, bounded(arg)])))
+  sdkMessage(said.id, Object.fromEntries(Object.entries(said.args).map(([name, arg]) => [name, boundedArgument(arg)])))
 
 /**
  * `parts` as a failure's words, each argument {@link bounded}: none when there are more than {@link MAX_WORDS}, or a part
@@ -107,6 +117,9 @@ export function recordSaid(failure: object, said: FailureMessage): void {
   raised.set(failure, said)
 }
 
+/** Whether `value` is a message's argument: text, or a whole number. */
+const isArgument = (value: unknown): value is FailureArgument => typeof value === 'string' || Number.isSafeInteger(value)
+
 /** Whether `value` is a message, as any copy of this module records one. */
 const isMessage = (value: unknown): value is FailureMessage =>
   typeof value === 'object' &&
@@ -116,7 +129,7 @@ const isMessage = (value: unknown): value is FailureMessage =>
   'args' in value &&
   typeof value.args === 'object' &&
   value.args !== null &&
-  Object.values(value.args).every(arg => typeof arg === 'string')
+  Object.values(value.args).every(isArgument)
 
 /** What the SDK raised `value` saying, as a message: undefined for any other value. */
 export function saidOf(value: unknown): FailureMessage | undefined {

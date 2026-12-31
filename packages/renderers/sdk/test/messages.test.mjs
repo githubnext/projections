@@ -58,6 +58,48 @@ test('`:kit:list` joins as the locale does, and `serial=false` keeps English wit
   assert.equal(formatMessage(joined, 'en', {parts: words('en', '', 'b', 'c')}), ', b and c')
 })
 
+test("`:kit:bytes` says a byte count in bytes, KiB or MiB, as the Engine's English does, its number in the message's language", () => {
+  const say = (bytes, locale = 'en') => formatMessage('{$n :kit:bytes}', locale, {n: bytes}, {isolate: false})
+  const english = [
+    0,
+    1,
+    11,
+    1023,
+    1024,
+    3000,
+    1048575,
+    1048576,
+    1048577,
+    1310720,
+    1310721,
+    1572864,
+    2097151,
+    134217728,
+    10240 * 1048576,
+  ].map(n => say(n))
+  assert.deepEqual(english, [
+    '0 bytes',
+    // English says bytes for every count, as the SDKs' messages say the count beside it.
+    '1 bytes',
+    '11 bytes',
+    '1023 bytes',
+    '1 KiB',
+    '2 KiB',
+    '1023 KiB',
+    '1 MiB',
+    '1.0 MiB',
+    // A half rounds to even, as Rust's `{:.1}` rounds it.
+    '1.2 MiB',
+    '1.3 MiB',
+    '1.5 MiB',
+    '2.0 MiB',
+    '128 MiB',
+    '10,240 MiB',
+  ])
+  // A language's own word for bytes, after a no-break space where it puts one.
+  assert.deepEqual([say(1572864, 'de'), say(2, 'fr'), say(1, 'de')], ['1,5 MiB', '2\u00a0octets', '1\u00a0Byte'])
+})
+
 test('`:kit:case` starts words lower or upper, and a sentence lower-cases only the words after its first, keeping acronyms', () => {
   const sentence = `.local $worded = {$parts :kit:case style=sentence}
 {{{$worded :kit:list serial=false}}}`

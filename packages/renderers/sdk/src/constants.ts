@@ -158,6 +158,15 @@ export const serialListLength = 3
 /** The items a list's last joining word stands between: its last two. */
 export const pairLength = 2
 
+// presentation/messages/bytes.ts
+
+/** A kibibyte, in bytes: `:kit:bytes` says a count from one in kibibytes (`812 KiB`). */
+export const kibibyte = 1024
+/** A mebibyte, in bytes: `:kit:bytes` says a count from one in mebibytes (`64 MiB`, `1.5 MiB`). */
+export const mebibyte = kibibyte * kibibyte
+/** The decimals `:kit:bytes` says a count that isn't a whole number of mebibytes with (`1.5 MiB`). */
+export const mebibyteDecimals = 1
+
 // presentation/progress.ts
 
 /**

@@ -971,8 +971,11 @@ function bounded(text) {
   while (end > 0 && !WHITE_SPACE.test(characters[end] ?? ' ')) end--
   return `${characters.slice(0, end).join('').trimEnd()}…`
 }
-/** `said` with each argument bounded as a summary is, so the words never take a report past the runner's bound. */
-const boundedMessage = said => sdkMessage(said.id, Object.fromEntries(Object.entries(said.args).map(([name, arg]) => [name, bounded(arg)])))
+/** `arg` bounded as a summary is when it is text; a number as it is. */
+const boundedArgument = arg => (typeof arg === 'string' ? bounded(arg) : arg)
+/** `said` with each text argument bounded as a summary is, so the words never take a report past the runner's bound. */
+const boundedMessage = said =>
+  sdkMessage(said.id, Object.fromEntries(Object.entries(said.args).map(([name, arg]) => [name, boundedArgument(arg)])))
 /**
  * `parts` as a failure's words, each argument {@link bounded}: none when there are more than {@link MAX_WORDS}, or a part
  * has none, as a summary partly in other words has none.
@@ -1014,6 +1017,8 @@ const raised$2 = registry$2()
 function recordSaid(failure, said) {
   raised$2.set(failure, said)
 }
+/** Whether `value` is a message's argument: text, or a whole number. */
+const isArgument = value => typeof value === 'string' || Number.isSafeInteger(value)
 /** Whether `value` is a message, as any copy of this module records one. */
 const isMessage = value =>
   typeof value === 'object' &&
@@ -1023,7 +1028,7 @@ const isMessage = value =>
   'args' in value &&
   typeof value.args === 'object' &&
   value.args !== null &&
-  Object.values(value.args).every(arg => typeof arg === 'string')
+  Object.values(value.args).every(isArgument)
 /** What the SDK raised `value` saying, as a message: undefined for any other value. */
 function saidOf(value) {
   const said = typeof value === 'object' && value !== null ? raised$2.get(value) : void 0
@@ -1129,7 +1134,7 @@ const endedMessage = (tool, ending) =>
       })
     : sdkMessage('sdk.tool-exited', {
         tool,
-        code: String(ending.exitCode),
+        code: ending.exitCode,
       })
 /** A tool that ran and failed (exited with a status other than 0, or a signal stopped it); its message ends with what it said. */
 var ToolFailedError = class extends ToolError {
@@ -1180,8 +1185,7 @@ function overMessage(tool, limit, written, extractionLimit) {
   const args = {
     tool,
     setting: SETTING,
-    most: String(MAX_STDOUT),
-    mostSize: sizeText(MAX_STDOUT),
+    most: MAX_STDOUT,
   }
   if (written === void 0)
     return sdkMessage('sdk.tool-output-too-large', {
@@ -1189,10 +1193,8 @@ function overMessage(tool, limit, written, extractionLimit) {
       over: 'most',
     })
   const sizes = {
-    written: String(written),
-    writtenSize: sizeText(written),
-    limit: String(limit),
-    limitSize: sizeText(limit),
+    written,
+    limit,
   }
   if (extractionLimit === void 0)
     return sdkMessage('sdk.tool-output-too-large', {
@@ -1200,15 +1202,11 @@ function overMessage(tool, limit, written, extractionLimit) {
       ...sizes,
       over: 'extraction',
     })
-  const extraction = {
-    extraction: String(extractionLimit),
-    extractionSize: sizeText(extractionLimit),
-  }
   const over = written <= extractionLimit ? 'command' : 'command-and-extraction'
   return sdkMessage('sdk.tool-output-too-large', {
     ...args,
     ...sizes,
-    ...extraction,
+    extraction: extractionLimit,
     over,
   })
 }
@@ -1288,7 +1286,7 @@ function toolFailure(thrown) {
   if (typeof ended === 'number' && Number.isSafeInteger(ended))
     return {
       words: `${A_COMMAND} exited with exit code ${ended}`,
-      said: sdkMessage('sdk.command-exited', {code: String(ended)}),
+      said: sdkMessage('sdk.command-exited', {code: ended}),
     }
   if (typeof signal === 'string')
     return {

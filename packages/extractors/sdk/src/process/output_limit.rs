@@ -29,8 +29,7 @@ impl TooMuchOutput {
         let message = Message::new(TOOL_OUTPUT_TOO_LARGE)
             .arg("tool", self.tool.as_str())
             .arg("setting", SETTING)
-            .arg("most", MAX_STDOUT.to_string())
-            .arg("mostSize", size_text(MAX_STDOUT));
+            .arg("most", MAX_STDOUT);
         let Some(written) = self.written else {
             return message.arg("over", "most");
         };
@@ -39,17 +38,9 @@ impl TooMuchOutput {
             Some(_) => "command-and-extraction",
             None => "extraction",
         };
-        // Byte counts are said as written, as `max_stdout` takes them.
-        let message = message
-            .arg("over", over)
-            .arg("written", written.to_string())
-            .arg("writtenSize", size_text(written))
-            .arg("limit", self.limit.to_string())
-            .arg("limitSize", size_text(self.limit));
+        let message = message.arg("over", over).arg("written", written).arg("limit", self.limit);
         match self.extraction_limit {
-            Some(extraction) => message
-                .arg("extraction", extraction.to_string())
-                .arg("extractionSize", size_text(extraction)),
+            Some(extraction) => message.arg("extraction", extraction),
             None => message,
         }
     }
@@ -62,14 +53,3 @@ impl std::fmt::Display for TooMuchOutput {
 }
 
 impl std::error::Error for TooMuchOutput {}
-
-/// `bytes` for people: `64 MiB`, `1.5 MiB`, `812 KiB`, `96 bytes`.
-fn size_text(bytes: usize) -> String {
-    const MIB: usize = 1024 * 1024;
-    match bytes {
-        _ if bytes >= MIB && bytes.is_multiple_of(MIB) => format!("{} MiB", bytes / MIB),
-        _ if bytes >= MIB => format!("{:.1} MiB", bytes as f64 / MIB as f64),
-        _ if bytes >= 1024 => format!("{} KiB", bytes / 1024),
-        _ => format!("{bytes} bytes"),
-    }
-}

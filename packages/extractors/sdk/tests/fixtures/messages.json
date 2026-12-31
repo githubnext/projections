@@ -4,7 +4,7 @@
     {
       "id": "sdk.command-exited",
       "args": {
-        "code": "3"
+        "code": 3
       },
       "english": "A command exited with exit code 3"
     },
@@ -74,7 +74,7 @@
       "id": "sdk.tool-exited",
       "args": {
         "tool": "npm",
-        "code": "1"
+        "code": 1
       },
       "english": "npm exited with exit code 1"
     },
@@ -82,7 +82,7 @@
       "id": "sdk.tool-exited",
       "args": {
         "tool": "dotnet.exe",
-        "code": "3221226505"
+        "code": 3221226505
       },
       "english": "dotnet.exe exited with exit code 3221226505"
     },
@@ -99,14 +99,10 @@
         "tool": "/bin/sh",
         "setting": "max_stdout",
         "over": "command",
-        "written": "3000",
-        "writtenSize": "2 KiB",
-        "limit": "1024",
-        "limitSize": "1 KiB",
-        "extraction": "67108864",
-        "extractionSize": "64 MiB",
-        "most": "134217728",
-        "mostSize": "128 MiB"
+        "written": 3000,
+        "limit": 1024,
+        "extraction": 67108864,
+        "most": 134217728
       },
       "english": "/bin/sh wrote 3000 bytes (2 KiB) to stdout, more than the command's limit of 1024 bytes (1 KiB), which its max_stdout sets: set max_stdout to at least 3000 (it may be up to the extraction's limit of 67108864 bytes, 64 MiB)"
     },
@@ -116,14 +112,10 @@
         "tool": "node",
         "setting": "maxStdout",
         "over": "command-and-extraction",
-        "written": "1572864",
-        "writtenSize": "1.5 MiB",
-        "limit": "1024",
-        "limitSize": "1 KiB",
-        "extraction": "1048576",
-        "extractionSize": "1 MiB",
-        "most": "134217728",
-        "mostSize": "128 MiB"
+        "written": 1572864,
+        "limit": 1024,
+        "extraction": 1048576,
+        "most": 134217728
       },
       "english": "node wrote 1572864 bytes (1.5 MiB) to stdout, more than the command's limit of 1024 bytes (1 KiB), which its maxStdout sets: set maxStdout and execution.maxOutputBytes to at least 1572864 (execution.maxOutputBytes may be up to 134217728, 128 MiB)"
     },
@@ -133,12 +125,9 @@
         "tool": "/bin/sh",
         "setting": "max_stdout",
         "over": "extraction",
-        "written": "3000",
-        "writtenSize": "2 KiB",
-        "limit": "1024",
-        "limitSize": "1 KiB",
-        "most": "134217728",
-        "mostSize": "128 MiB"
+        "written": 3000,
+        "limit": 1024,
+        "most": 134217728
       },
       "english": "/bin/sh wrote 3000 bytes (2 KiB) to stdout, more than the extraction's limit of 1024 bytes (1 KiB), which execution.maxOutputBytes sets: set execution.maxOutputBytes to at least 3000 (it may be up to 134217728, 128 MiB)"
     },
@@ -147,9 +136,32 @@
       "args": {
         "tool": "/bin/sh",
         "setting": "max_stdout",
+        "over": "extraction",
+        "written": 1000,
+        "limit": 1,
+        "most": 134217728
+      },
+      "english": "/bin/sh wrote 1000 bytes (1000 bytes) to stdout, more than the extraction's limit of 1 bytes (1 bytes), which execution.maxOutputBytes sets: set execution.maxOutputBytes to at least 1000 (it may be up to 134217728, 128 MiB)"
+    },
+    {
+      "id": "sdk.tool-output-too-large",
+      "args": {
+        "tool": "/bin/sh",
+        "setting": "max_stdout",
+        "over": "extraction",
+        "written": 1310720,
+        "limit": 1048575,
+        "most": 134217728
+      },
+      "english": "/bin/sh wrote 1310720 bytes (1.2 MiB) to stdout, more than the extraction's limit of 1048575 bytes (1023 KiB), which execution.maxOutputBytes sets: set execution.maxOutputBytes to at least 1310720 (it may be up to 134217728, 128 MiB)"
+    },
+    {
+      "id": "sdk.tool-output-too-large",
+      "args": {
+        "tool": "/bin/sh",
+        "setting": "max_stdout",
         "over": "most",
-        "most": "134217728",
-        "mostSize": "128 MiB"
+        "most": 134217728
       },
       "english": "/bin/sh wrote more than 134217728 bytes (128 MiB) to stdout, the most execution.maxOutputBytes may allow: narrow what the projection extracts (its inputs or execution.scope) or split it into several"
     },
@@ -172,7 +184,7 @@
       "args": {
         "tool": "/bin/sh",
         "by": "number",
-        "signal": "200"
+        "signal": 200
       },
       "english": "/bin/sh was stopped by signal 200"
     },

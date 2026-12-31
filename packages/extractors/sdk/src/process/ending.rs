@@ -7,8 +7,7 @@ use projections_engine::messages::Message;
 /// `npm was stopped by SIGKILL` ([`stopped`]).
 pub(crate) fn ending(tool: &str, status: std::process::ExitStatus) -> Message {
     if let Some(code) = status.code() {
-        // Said as written, as a platform's large codes are: a count's separators would make it another number.
-        return Message::new(TOOL_EXITED).arg("tool", tool).arg("code", code.to_string());
+        return Message::new(TOOL_EXITED).arg("tool", tool).arg("code", i64::from(code));
     }
     #[cfg(unix)]
     if let Some(signal) = std::os::unix::process::ExitStatusExt::signal(&status) {
@@ -29,7 +28,7 @@ pub(crate) fn stopped(tool: &str, number: i32) -> Message {
     let message = Message::new(TOOL_STOPPED).arg("tool", tool);
     match signal_name(number) {
         Some(name) => message.arg("by", "name").arg("signal", name),
-        None => message.arg("by", "number").arg("signal", number.to_string()),
+        None => message.arg("by", "number").arg("signal", i64::from(number)),
     }
 }
 

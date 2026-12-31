@@ -57,6 +57,41 @@ fn integers_have_english_thousands_separators() {
 }
 
 #[test]
+fn integers_without_grouping_are_said_as_written() {
+    let say = |source: &str, number: i64| english(source, message().arg("n", number));
+    assert_eq!(say("{$n :integer useGrouping=never}", 3_221_226_505), "3221226505");
+    assert_eq!(say("{$n :integer useGrouping=never}", -1000), "-1000");
+    assert_eq!(say("{$n :integer useGrouping=auto}", 1000), "1,000");
+    assert_eq!(say("{$n :integer useGrouping=always}", 1000), "1,000");
+    assert_eq!(say(".input {$n :integer useGrouping=never}\n{{{$n}}}", 1000), "1000");
+}
+
+#[test]
+fn byte_counts_are_said_in_bytes_kibibytes_or_mebibytes() {
+    for (bytes, said) in [
+        (0_i64, "0 bytes"),
+        (1, "1 bytes"),
+        (11, "11 bytes"),
+        (1023, "1023 bytes"),
+        (1024, "1 KiB"),
+        (3000, "2 KiB"),
+        (1_048_575, "1023 KiB"),
+        (1_048_576, "1 MiB"),
+        (1_048_577, "1.0 MiB"),
+        (1_310_720, "1.2 MiB"),
+        (3_407_872, "3.2 MiB"),
+        (1_310_721, "1.3 MiB"),
+        (1_572_864, "1.5 MiB"),
+        (2_097_151, "2.0 MiB"),
+        (134_217_728, "128 MiB"),
+        (1024 * 1_048_576, "1024 MiB"),
+        (10_240 * 1_048_576, "10,240 MiB"),
+    ] {
+        assert_eq!(english("{$n :kit:bytes}", message().arg("n", bytes)), said, "{bytes}");
+    }
+}
+
+#[test]
 fn lists_join_as_english_does() {
     let say = |options: &str, items: &[&str]| english(&format!("{{$items :kit:list{options}}}"), message().arg("items", items.to_vec()));
     assert_eq!(say("", &[]), "");
@@ -183,11 +218,18 @@ fn formatting_refuses_arguments_and_functions_it_cannot_say() {
         ("{$x}", message(), "no argument `x` was given"),
         ("{$x :number}", message().arg("x", 1_i64), "unknown function `:number`"),
         ("{$x :string u=1}", message().arg("x", "x"), "`:string` takes no option `u`"),
+        ("{$n :integer style=x}", message().arg("n", 1_i64), "`:integer` takes no `style=x`"),
         (
-            "{$n :integer style=x}",
+            "{$n :integer useGrouping=min2}",
             message().arg("n", 1_i64),
-            "`:integer` takes no option `style`",
+            "`:integer` takes no `useGrouping=min2`",
         ),
+        (
+            "{$n :kit:bytes useGrouping=never}",
+            message().arg("n", 1_i64),
+            "`:kit:bytes` takes no `useGrouping=never`",
+        ),
+        ("{$n :kit:bytes}", message().arg("n", "1"), "the argument `n` isn't a whole number"),
         (
             "{$x :kit:list style=short}",
             message().arg("x", vec!["a"]),

@@ -63,7 +63,7 @@ export function toolFailure(thrown: unknown): ToolSaid | undefined {
   if (!synchronous && typeof cmd !== 'string' && argv !== true) return undefined
   const ended = typeof status === 'number' ? status : code
   if (typeof ended === 'number' && Number.isSafeInteger(ended)) {
-    return {words: `${A_COMMAND} exited with exit code ${ended}`, said: sdkMessage('sdk.command-exited', {code: String(ended)})}
+    return {words: `${A_COMMAND} exited with exit code ${ended}`, said: sdkMessage('sdk.command-exited', {code: ended})}
   }
   // Only a signal Node knows is named: the property could hold anything, and is `''` for one Node can't name.
   if (typeof signal === 'string') {

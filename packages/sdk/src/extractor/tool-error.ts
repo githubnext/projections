@@ -136,7 +136,7 @@ const endedWords = (tool: string, ending: ToolEnding): string =>
 const endedMessage = (tool: string, ending: ToolEnding): FailureMessage =>
   ending.exitCode === null
     ? sdkMessage('sdk.tool-stopped', {tool, ...stoppedArgs(signalName(ending.signal))})
-    : sdkMessage('sdk.tool-exited', {tool, code: String(ending.exitCode)})
+    : sdkMessage('sdk.tool-exited', {tool, code: ending.exitCode})
 
 /** A tool that ran and failed (exited with a status other than 0, or a signal stopped it); its message ends with what it said. */
 export class ToolFailedError extends ToolError {
@@ -187,13 +187,12 @@ const SETTING = 'maxStdout'
 
 /** What {@link overWords} says, as the SDKs' message: which limit `tool` wrote past (`over`), and which setting raises it. */
 function overMessage(tool: string, limit: number, written: number | undefined, extractionLimit: number | undefined): FailureMessage {
-  const args = {tool, setting: SETTING, most: String(MAX_STDOUT), mostSize: sizeText(MAX_STDOUT)}
+  const args = {tool, setting: SETTING, most: MAX_STDOUT}
   if (written === undefined) return sdkMessage('sdk.tool-output-too-large', {...args, over: 'most'})
-  const sizes = {written: String(written), writtenSize: sizeText(written), limit: String(limit), limitSize: sizeText(limit)}
+  const sizes = {written, limit}
   if (extractionLimit === undefined) return sdkMessage('sdk.tool-output-too-large', {...args, ...sizes, over: 'extraction'})
-  const extraction = {extraction: String(extractionLimit), extractionSize: sizeText(extractionLimit)}
   const over = written <= extractionLimit ? 'command' : 'command-and-extraction'
-  return sdkMessage('sdk.tool-output-too-large', {...args, ...sizes, ...extraction, over})
+  return sdkMessage('sdk.tool-output-too-large', {...args, ...sizes, extraction: extractionLimit, over})
 }
 
 /**

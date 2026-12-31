@@ -65,7 +65,7 @@ fn a_tool_s_ending_is_said_in_the_sdks_words_led_by_its_purpose() {
         words(&failed),
         json!([
             {"id": "sdk.purpose-failed", "args": {"purpose": "Building the app"}},
-            {"id": "sdk.tool-exited", "args": {"tool": "/bin/sh", "code": "3"}},
+            {"id": "sdk.tool-exited", "args": {"tool": "/bin/sh", "code": 3}},
         ])
     );
     let failed = Failed::summarized(&ran("kill -KILL $$"), Summaries::Sdk);
@@ -76,7 +76,7 @@ fn a_tool_s_ending_is_said_in_the_sdks_words_led_by_its_purpose() {
     );
     let failed = Failed::summarized(&ran("head -c 3000 /dev/zero"), Summaries::Sdk);
     assert_eq!(words(&failed)[0]["args"]["over"], "extraction");
-    assert_eq!(words(&failed)[0]["args"]["written"], "3000");
+    assert_eq!(words(&failed)[0]["args"]["written"], 3000);
 }
 
 #[test]
@@ -115,7 +115,7 @@ fn a_report_s_words_are_read_whole_or_not_at_all() {
         let report = json!({"protocolVersion": 0, "failure": {"summary": "It failed", "words": words}});
         crate::read_failure_report(report.to_string().as_bytes()).unwrap().0.words
     };
-    let message = json!({"id": "sdk.tool-exited", "args": {"tool": "npm", "code": "1"}});
+    let message = json!({"id": "sdk.tool-exited", "args": {"tool": "npm", "code": 1}});
     assert_eq!(read(json!([message])).len(), 1);
     // A malformed message, a list too long, an ID of another shape: the summary stands alone.
     for words in [

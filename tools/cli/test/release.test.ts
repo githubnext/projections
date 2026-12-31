@@ -686,3 +686,25 @@ test('--at refuses a commit with a failed run, or none that passed, and changes 
     rmSync(root, {recursive: true, force: true})
   }
 })
+
+test("the bump sets the VERSION the Ruby SDK's generated reference shows, and the check names it when it disagrees", () => {
+  const root = repository()
+  try {
+    mkdirSync(join(root, 'docs/reference'), {recursive: true})
+    writeFileSync(join(root, 'docs/reference/ruby-extractor-sdk.md'), '### `VERSION`\n\n```ruby\nVERSION = "0.0.9"\n```\n')
+    assert.deepEqual(
+      versionProblems(root)
+        .filter(problem => problem.file === 'docs/reference/ruby-extractor-sdk.md')
+        .map(problem => [problem.line, problem.message]),
+      [[4, "The Ruby SDK's reference shows VERSION 0.0.9, not the release version 0.1.0: npm run docs:generate"]],
+    )
+    assert.ok(setReleaseVersion(root, '0.2.0').includes('docs/reference/ruby-extractor-sdk.md'))
+    assert.match(read(root, 'docs/reference/ruby-extractor-sdk.md'), /^VERSION = "0\.2\.0"$/mu)
+    assert.deepEqual(
+      versionProblems(root).filter(problem => problem.file === 'docs/reference/ruby-extractor-sdk.md'),
+      [],
+    )
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})

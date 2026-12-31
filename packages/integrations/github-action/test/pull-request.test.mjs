@@ -1838,7 +1838,11 @@ test("the artifact command leaves out a page GitHub refuses, with GitHub's answe
       number: 3,
       head: {revision: stack.lowerMerge, head: stack.lower, run: stack.runs.lower.id},
       base: {revision: stack.trunk, ref: 'main', run: 50},
-      projections: [projection('services', 'Services'), projection('teams', 'Teams')],
+      projections: [
+        projection('services', 'Services'),
+        projection('teams', 'Teams'),
+        {id: 'stable', title: 'Stable', status: 'unchanged', notable: false},
+      ],
       notes: [],
     }
     writeFileSync(path.join(comparisonDirectory, comparisonIndex), JSON.stringify(index))
@@ -1851,6 +1855,10 @@ test("the artifact command leaves out a page GitHub refuses, with GitHub's answe
         RUNNER_TEMP: directory,
         PROJECTIONS_COMPARISON: comparisonDirectory,
       })
+    // An artifact for a projection that stopped changing, which someone removes before the run does.
+    const stale = {number: 9, name: 'Stable projection', creator: {login: 'github-actions[bot]'}}
+    api.state.prArtifacts.set(3, [stale])
+    api.state.fail.set(/^DELETE \/pulls\/3\/artifacts\/9$/u, 404)
     // GitHub answers 422 for one page, saying why at more length than a warning quotes.
     const answer = {message: 'Validation Failed', errors: [{message: `Body is refused ${'x'.repeat(maxErrorAnswer)}`}]}
     api.state.fail.set(/^PUT \/pulls\/3\/artifacts\/Services%20projection$/u, {status: 422, body: answer})
@@ -1862,26 +1870,32 @@ test("the artifact command leaves out a page GitHub refuses, with GitHub's answe
       /^::warning title=Projections artifacts::Services projection wasn't published: GitHub returned 422 for PUT \/repos\/octo-org\/delivery\/pulls\/3\/artifacts\/Services%20projection: \{"message":"Validation Failed".*Body is refused x+…$/u,
     )
     assert.ok(warning.length < 2 * maxErrorAnswer)
-    assert.match(refused.stdout, /Published Teams projection as artifact 1 of pull request #3\./u)
+    assert.match(refused.stdout, /Published Teams projection as artifact 2 of pull request #3\./u)
     assert.match(refused.stdout, /1 of 2 pages weren't published: Services projection\./u)
     assert.deepEqual(JSON.parse(refused.outputs.artifacts), [
-      {id: 'teams', name: 'Teams projection', number: 1, url: `https://github.com/${repository}/pull/3/artifacts/1`},
+      {id: 'teams', name: 'Teams projection', number: 2, url: `https://github.com/${repository}/pull/3/artifacts/2`},
     ])
     assert.deepEqual(JSON.parse(refused.outputs.unpublished), [
       {id: 'services', name: 'Services projection', reason: 'GitHub answered 422'},
     ])
     assert.deepEqual(
       api.state.prArtifacts.get(3).map(artifact => artifact.name),
-      ['Teams projection'],
+      ['Stable projection', 'Teams projection'],
     )
+    // Already gone is removed, not a token that can't write.
+    assert.match(refused.stdout, /Removed Stable projection \(artifact 9\): the pull request no longer changes stable\./u)
+    assert.doesNotMatch(refused.stdout, /pull-requests: write/u)
 
-    // A token that can't write artifacts at all still stops them all, and says what the job needs.
+    // A token that can't write artifacts stops the rest, and says what the job needs; what it published is still linked.
     api.state.fail.clear()
-    api.state.fail.set(/^PUT \/pulls\/3\/artifacts\//u, 403)
+    api.state.fail.set(/^PUT \/pulls\/3\/artifacts\/Teams%20projection$/u, 403)
     const forbidden = await publish()
     assert.equal(forbidden.status, 0, forbidden.stderr)
     assert.match(forbidden.stdout, /The job needs pull-requests: write\./u)
-    assert.equal(forbidden.outputs.artifacts, '[]')
+    assert.deepEqual(
+      JSON.parse(forbidden.outputs.artifacts).map(artifact => artifact.id),
+      ['services'],
+    )
     assert.equal(forbidden.outputs.unpublished, '[]')
   } finally {
     api.close()

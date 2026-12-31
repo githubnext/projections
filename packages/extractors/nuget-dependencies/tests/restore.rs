@@ -222,6 +222,34 @@ fn a_nested_projection_relates_a_reference_to_a_project_outside_it() {
 }
 
 #[test]
+fn a_restored_project_is_where_it_was_restored_whatever_its_assets_record() {
+    // The fixture's assets record `/arbitrary/checkout/Web/Web.csproj`, and this repository has a `Web/Web.csproj`
+    // too: the restored `src/Web/Web.csproj` is still the one whose reference names `../Domain/Domain.csproj`.
+    let fixture = Fixture::new("restored-paths");
+    for project in [
+        "src/Web/Web.csproj",
+        "src/Domain/Domain.csproj",
+        "Web/Web.csproj",
+        "Domain/Domain.csproj",
+    ] {
+        fixture.put(project, "<Project />");
+    }
+    let inputs = json!({"projects": ["src/Web/Web.csproj", "src/Domain/Domain.csproj", "Domain/Domain.csproj"]});
+    let cx = testing::trusted(&fixture.0, definition(inputs));
+    let extraction = collect(&stubbed_as(cx, Arc::default(), true)).unwrap();
+    let web = projections_extractor_sdk::key(&["nuget-library", "src/Web/Web.csproj", "net8.0", "domain"]);
+    let domain = projections_extractor_sdk::key(&["nuget-project", "src/Domain/Domain.csproj"]);
+    assert!(
+        extraction["relationships"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|edge| edge["kind"] == "references-project" && edge["from"] == web.as_str() && edge["to"] == domain.as_str()),
+        "{extraction}"
+    );
+}
+
+#[test]
 fn without_assets_paths_each_project_is_restored_into_a_private_folder() {
     let fixture = Fixture::new("restore");
     fixture.put("src/App/App.csproj", "<Project />");
@@ -789,8 +817,18 @@ fn imported_assets_of_projects_that_share_a_name_are_told_apart_by_their_paths()
     copy["project"]["restore"]["projectPath"] = json!("/srv/ci/checkout/src/Domain/Domain.csproj");
     fixture.put("artifacts/Domain/project.assets.json", &copy.to_string());
     let both = ["src/Domain/obj/project.assets.json", "artifacts/Domain/project.assets.json"];
+    let mut references = vec![];
     for listed in [both, [both[1], both[0]]] {
         let extraction = collect(&testing::context(&fixture.0, definition(json!({"assetsPaths": listed})))).unwrap();
+        let mut related: Vec<(String, String)> = extraction["relationships"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|edge| edge["kind"] == "references-project")
+            .map(|edge| (edge["from"].as_str().unwrap().to_owned(), edge["to"].as_str().unwrap().to_owned()))
+            .collect();
+        related.sort();
+        references.push(related);
         let mut ids: Vec<&str> = extraction["entities"]
             .as_array()
             .unwrap()
@@ -806,6 +844,8 @@ fn imported_assets_of_projects_that_share_a_name_are_told_apart_by_their_paths()
         expected.sort();
         assert_eq!(ids, expected, "{extraction}");
     }
+    // A reference to that project is related the same way whichever is listed first: both are at its path, so neither.
+    assert_eq!(references[0], references[1]);
 }
 
 #[test]

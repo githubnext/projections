@@ -989,6 +989,17 @@ fn a_commit_no_run_projected_says_ci_skipped_it_without_suggesting_ci_again() {
 }
 
 #[test]
+fn removed_ci_flag_names_remote_in_binary_error() {
+    let output = crate::support::projections()
+        .args(["show", "-p", "probe", "--ci"])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{stderr}");
+    assert!(stderr.contains("`--ci` was removed; use `--remote` instead"), "{stderr}");
+}
+
+#[test]
 fn remote_use_is_named_by_flag_or_configuration_and_offline_refuses_it() {
     let (repository, first, _, _published) = published();
     let bin = tempfile::tempdir().unwrap();

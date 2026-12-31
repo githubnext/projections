@@ -143,12 +143,11 @@ without the .NET SDK; without `assetsPaths`, each revision is restored with
 Adding a script to an import can change its items' IDs. Without a script, an
 import reads only its assets files, so it identifies each project by its assets
 file's path. With one, it reads the projection, so where the repository tracks a
-project's `.csproj` it identifies the project by that file instead.
-`projections compare` extracts both sides with one definition, so its
-comparisons are unaffected; comparing an extraction made before the change with
-one made after it (a saved CI artifact, say) shows those projects and their
-packages as removed and added. An `execution.scope` of just the assets files
-keeps the IDs an import without a script gives.
+project's `.csproj` it identifies the project by that file instead. A comparison
+across adding the script, or between revisions only one of which tracks that
+file, shows those projects and their packages as removed and added. An
+`execution.scope` of just the assets files keeps the IDs an import without a
+script gives.
 
 [`tests/script.rs`](tests/script.rs) checks that a script's convention gives
 exactly the extraction the same stage in Rust does.

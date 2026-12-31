@@ -330,9 +330,10 @@ module GitHubNext
         held
       end
 
-      # Whether `tokens` write nothing: alternatives, each of whose branches does too, which globset leaves out.
+      # Whether `tokens` write nothing: alternatives, each of whose branches does too, which globset leaves out. Their
+      # parser noted what each writes as it closed them, so this reads only `tokens`, never the groups inside them.
       def empty?(tokens)
-        tokens.all? { |token| token.first == :alternates && token[1].all? { |branch| empty?(branch) } }
+        tokens.all? { |token| token.first == :alternates && token[2].first.zero? }
       end
 
       # `glob` as a matcher of a path's bytes, or nil when the runner's matcher doesn't compile it.

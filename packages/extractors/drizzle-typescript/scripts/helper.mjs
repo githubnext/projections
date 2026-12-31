@@ -126,13 +126,20 @@ function noticeOf({name, version}, embedded = false) {
   return [`${name} ${version} (${entry.license}).`, included, ...(caveats[name] ? [caveats[name]] : []), ...files].join('\n\n')
 }
 
-const bundled = Object.entries(output.inputs).filter(([, input]) => input.bytesInOutput > 0)
-const kit = bundled.map(([file]) => file).filter(file => file.includes(`${path.sep}drizzle-kit${path.sep}`))
+// The metafile's paths are `/`-separated on every platform: resolved, they are the platform's own.
+const bundled = Object.entries(output.inputs)
+  .filter(([, input]) => input.bytesInOutput > 0)
+  .map(([file]) => path.resolve(file))
+const kit = bundled.filter(file => file.includes(`${path.sep}drizzle-kit${path.sep}`))
+const embedded = embeddedIn(kit)
+if (!kit.length || !embedded.length) {
+  throw new Error("The drizzle-schema helper found none of drizzle-kit's files, or none of the packages they embed, to give notices for")
+}
 const header = [
   'Projections drizzle-schema helper. Copyright GitHub, Inc. MIT License.',
   'Requires Node.js 20.19 or newer (22.12 or newer on Node.js 22). It bundles these packages, under their licenses:',
-  ...packagesOf(bundled.map(([file]) => file)).map(manifest => noticeOf(manifest)),
-  ...embeddedIn(kit).map(component => noticeOf(component, true)),
+  ...packagesOf(bundled).map(manifest => noticeOf(manifest)),
+  ...embedded.map(component => noticeOf(component, true)),
 ]
   .join('\n\n')
   .replaceAll('*/', '* /')

@@ -181,6 +181,14 @@ test('a check compares each lockfile with itself, and names as their ecosystem d
   const locked = files => lockedPackages(Object.keys(files), path => files[path])
   // b moves down to a version a already locked, which is still a move; the renamed spellings aren't.
   assert.deepEqual(names(changedPackages(locked(base), locked(head))), ['Newtonsoft.Json@13.0.1'])
+  // Swapping two pins' environment markers moves Python 3.12 back to 2.32.3.
+  const markers = (older, newer) => ({
+    'requirements.txt': `requests==2.32.3; python_version ${older}\nrequests==2.32.4; python_version ${newer}\n`,
+  })
+  assert.deepEqual(names(changedPackages(locked(markers('< "3.12"', '>= "3.12"')), locked(markers('>= "3.12"', '< "3.12"')))), [
+    'requests@2.32.3',
+    'requests@2.32.4',
+  ])
   // Within one file too: net9.0 moves to the version net8.0 already locks, and a's ws to the version hoisted for the root.
   const frameworks = net9 =>
     JSON.stringify({dependencies: {'net8.0': {X: {type: 'Direct', resolved: '1.0.0'}}, 'net9.0': {X: {type: 'Direct', resolved: net9}}}})

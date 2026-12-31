@@ -155,7 +155,10 @@ export function goPackages(text) {
   return found
 }
 
-/** PyPI packages a requirements file pins exactly (`name==version`); a range names no one version to check. */
+/**
+ * PyPI packages a requirements file pins exactly (`name==version`), each under its environment marker (`at`); a range
+ * names no one version to check.
+ */
 export function requirementsPackages(text) {
   const found = []
   // A backslash continues a line, as pip-compile writes each pin's --hash options.
@@ -164,8 +167,10 @@ export function requirementsPackages(text) {
       .replace(/(^|\s)#.*$/u, '')
       .replaceAll(/\s--hash[=\s]\S+/gu, '')
       .trim()
-    const pin = /^([A-Za-z0-9][\w.-]*)(?:\[[^\]]*\])?\s*===?\s*([^\s,;]+)\s*(?:;.*)?$/u.exec(line)
-    if (pin) found.push({ecosystem: 'PyPI', name: pin[1], version: pin[2]})
+    const pin = /^([A-Za-z0-9][\w.-]*)(?:\[[^\]]*\])?\s*===?\s*([^\s,;]+)\s*(?:;(.*))?$/u.exec(line)
+    // A pin under an environment marker is its own place (`at`), as a NuGet target framework is.
+    const marker = pin?.[3]?.replaceAll(/\s+/gu, '')
+    if (pin) found.push({ecosystem: 'PyPI', name: pin[1], version: pin[2], ...(marker ? {at: marker} : {})})
   }
   return found
 }

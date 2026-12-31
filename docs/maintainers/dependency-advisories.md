@@ -29,8 +29,11 @@ dependencies and npm's hoisting and duplication aren't changes. Lockfiles don't
 say which copy is which, so the check compares sets, not copies, and misses two
 moves: a copy moving to the version another copy of the same dependant version
 already resolves, and an upgraded dependant moving to the version another of its
-versions already resolves. Dependency review still reads those changes, and the
-scheduled scan finds any advisory they bring in.
+versions already resolves. It can also report an unchanged dependency when a
+dependant moves to a version another copy already had. Dependency review still
+reads those changes, and the scheduled scan finds any advisory they bring in. A
+pin under a Python environment marker is compared under that marker, as a NuGet
+package is under its target framework.
 
 An advisory in a dependency the pull request leaves alone never fails it, even
 when it edits the same manifest or lockfile.

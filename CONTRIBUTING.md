@@ -226,11 +226,12 @@ What runs where
 | …with `ci:full`, or changing CI itself, a toolchain or a root manifest | Everything, on every platform                                                                                                                                                                                                 |
 | Push to `main`                                                         | The smoke set, on Linux: `public-product`'s Linux jobs, `advisories`, `actions-lock`, and the CLI's and minimal example's browser suites in Chromium; documentation alone runs `docs`                                         |
 | Push that changes the root `Cargo.toml` (a release's version bump)     | Everything, on every platform: the release commit's own full run                                                                                                                                                              |
+| Push to a release branch (`release/<version>`)                         | Everything, on every platform: the version commit's own full run                                                                                                                                                              |
 | Nightly and manual runs                                                | Everything, on every platform                                                                                                                                                                                                 |
 
 A break that shows only on macOS, Windows or WebKit is caught by the nightly
 run, and `main` may be red until it's fixed, as it may between releases
-([decision 0027](.decisions/0027-no-merge-queue.md)).
+([decision 0124](.decisions/0124-releases-cut-on-a-branch-and-merged-back.md)).
 
 Pull requests run only the jobs their changes reach, as
 [`.github/ci-rules.json`](.github/ci-rules.json) decides. The first job,

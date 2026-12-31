@@ -39,12 +39,17 @@ export function changeSince(root: string, base: string): ChangeSince {
 /** A Git object ID: 40 hexadecimal digits (SHA-1) or 64 (SHA-256). */
 const objectId = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u
 
+/** The prefix of a release branch's ref, `release/<version>` from `tools version --at`: a push to one is a full run. */
+const releaseBranch = 'refs/heads/release/'
+
 /**
  * What a push is compared with (decision 0051): the commit the branch was at before it (`github.event.before`), however
  * many commits the push holds, or, when there's none to compare with (a new branch's all-zero ID, a force-push, a
- * commit Git doesn't have), a reason to run everything.
+ * commit Git doesn't have), a reason to run everything. Every push to a release branch runs everything: its version
+ * commit is tagged on its own full run (docs/maintainers/releasing.md).
  */
-export function pushBase(before: string, forced: boolean, known: (commit: string) => boolean): {since: string} | {full: string} {
+export function pushBase(before: string, forced: boolean, known: (commit: string) => boolean, ref = ''): {since: string} | {full: string} {
+  if (ref.startsWith(releaseBranch)) return {full: "a push to a release branch: the release's own full run"}
   if (forced) return {full: 'a force-push: no earlier commit of the branch to compare it with'}
   if (!objectId.test(before) || /^0+$/u.test(before)) return {full: 'a push with no earlier commit to compare it with (a new branch)'}
   if (!known(before)) return {full: `a push whose earlier commit ${before} couldn't be fetched`}

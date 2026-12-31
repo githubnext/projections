@@ -10,7 +10,35 @@ runs:
         cache-dependency-path: package-lock.json
     - shell: bash
       run: npm ci --ignore-scripts --no-audit --no-fund
+    # A merge that changes the release version (a release branch's pull request, or its merge commit on main) needs the
+    # commit where its two sides met, to see which fragments the release branch folded: deepen the two-commit checkout
+    # until Git finds it. Any other change skips this.
+    - shell: bash
+      run: |
+        if git rev-parse --verify --quiet 'HEAD^2' >/dev/null && ! git diff --quiet 'HEAD^1' HEAD -- Cargo.toml; then
+          for _ in $(seq 1 30); do
+            git merge-base 'HEAD^1' 'HEAD^2' >/dev/null 2>&1 && break
+            git fetch --quiet --no-tags --deepen=100 origin "$(git rev-parse HEAD)"
+          done
+        fi
     # The base is the commit this one adds to: the checkout's first parent (a pull request's base branch, or main's
     # previous commit). The checkout fetches two commits, so it is among them.
     - shell: bash
       run: npm run --silent check:release-fragments -- --since "$(git rev-parse HEAD^1)"
+    # Only a release branch merges back into main with a merge commit (docs/maintainers/releasing.md); everything else
+    # squash-merges. GitHub can't limit a merge method to some pull requests, so a merge commit on main from any other
+    # branch fails here.
+    - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        git rev-parse --verify --quiet 'HEAD^2' >/dev/null || exit 0
+        from=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[0] | "\(.head.repo.full_name) \(.head.ref)"')
+        case "$from" in
+          "$GITHUB_REPOSITORY release/"*) echo "A release branch merged back: $from" ;;
+          *)
+            echo "::error title=Merge commit on main::$GITHUB_SHA is a merge commit from ${from:-no pull request}. Only a release/* branch merges back with a merge commit; every other pull request squash-merges. Revert it with a following pull request (docs/maintainers/releasing.md)."
+            exit 1
+            ;;
+        esac

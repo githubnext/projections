@@ -79,16 +79,9 @@ request that merges like any other, never automatically.
 
 ## Releasing
 
-[Releasing](releasing.md#cutting-a-release) describes how a release is cut
-today, and `last-known-good` doesn't change it: the version bump merges into
-`main`, and the tag goes on the bump's own commit once that commit's full run
-passes. Use the last known good commit as a check before opening the version
-pull request: if `main` has failed full runs since it, fix those first, or the
-bump's own full run is likely to fail too.
-
-Cutting the release from the last known good commit instead, so that its code
-and its approved notes are pinned together and later merges can't change either,
-is proposed in
-[pinning a release](../design/proposals/last-known-good.md#pinning-a-release).
-It needs changes to `tools version`, the `release-fragments` gate and the
-release approval that haven't been made, so don't release that way yet.
+A release is cut from a known good commit:
+`npm run tools -- version <version> --at <commit>` refuses a commit without a
+green full run of its own, or with any failed run, by the same rule, then
+prepares the release on a `release/<version>` branch there. Use the last known
+good commit, after checking that no full run of it has failed since it moved.
+[Releasing](releasing.md#cutting-a-release) has the steps.

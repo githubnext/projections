@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {spawnSync} from 'node:child_process'
 import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {dirname, join} from 'node:path'
@@ -11,6 +12,7 @@ import {UsageError} from '../src/commands/work/change-set.ts'
 import {CreditError} from '../src/lib/changelog-credit.ts'
 import {distAllowance, releaseBodyLimit} from '../src/lib/release-notes.ts'
 import {isRecord, isString, optional, parseJson, recordOf, shape} from '../src/lib/guards.ts'
+import type {CommitRun} from '../src/lib/last-known-good.ts'
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 
@@ -434,6 +436,89 @@ test('pending removals are reported at their own entries when the removed list c
     const pointerLines = text.split('\n').flatMap((line, index) => (line.includes('"pointer"') ? [index + 1] : []))
     // The pending entry is the last pointer in the file, after the two done ones.
     assert.deepEqual(lines, [pointerLines.at(-1)])
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
+/** Runs git in `root` as a test author, returning its trimmed output. */
+function gitIn(root: string, ...args: string[]): string {
+  const result = spawnSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], {cwd: root, encoding: 'utf8'})
+  assert.equal(result.status, 0, result.stderr)
+  return result.stdout.trim()
+}
+
+/** The release fixture as a git repository: a cut with one fragment on origin/main, then a later commit with another. */
+function releaseHistory(): {root: string; cut: string} {
+  const root = repository()
+  writeFileSync(join(root, 'CHANGELOG.md'), '# Changelog\n')
+  mkdirSync(join(root, 'changelog.d'))
+  writeFileSync(join(root, 'changelog.d/2.md'), '---\nsection: fixes\ncredit: none\n---\n\n- **Fix**.\n')
+  gitIn(root, 'init', '--quiet', '--initial-branch=main')
+  gitIn(root, 'add', '-A')
+  gitIn(root, 'commit', '--quiet', '-m', 'cut')
+  const cut = gitIn(root, 'rev-parse', 'HEAD')
+  writeFileSync(join(root, 'changelog.d/3.md'), '---\nsection: fixes\ncredit: none\n---\n\n- **Later**.\n')
+  gitIn(root, 'add', '-A')
+  gitIn(root, 'commit', '--quiet', '-m', 'merged after the cut')
+  gitIn(root, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
+  return {root, cut}
+}
+
+const fullRun = (id: number, conclusion = 'success'): CommitRun => ({
+  id,
+  event: 'schedule',
+  status: 'completed',
+  jobs: [
+    {name: 'changes', conclusion: 'success'},
+    {name: 'windows (0)', conclusion},
+  ],
+})
+
+test('--at prepares the release on a new branch at a known good commit, folding only the fragments it holds', () => {
+  const {root, cut} = releaseHistory()
+  try {
+    const asked: string[] = []
+    const report = versionReport(root, {
+      set: '0.2.0',
+      at: cut,
+      lookup: () => new Map(),
+      runs: commit => {
+        asked.push(commit)
+        return [fullRun(7)]
+      },
+    })
+    assert.deepEqual(asked, [cut])
+    assert.deepEqual(report.at, {commit: cut, branch: 'release/0.2.0', runs: [7]})
+    assert.equal(gitIn(root, 'branch', '--show-current'), 'release/0.2.0')
+    assert.equal(gitIn(root, 'rev-parse', 'HEAD'), cut)
+    assert.match(read(root, 'CHANGELOG.md'), /\*\*Fix\*\*/u)
+    // The fragment merged after the cut isn't on the branch, so it waits for the next release.
+    assert.doesNotMatch(read(root, 'CHANGELOG.md'), /\*\*Later\*\*/u)
+    assert.match(read(root, 'Cargo.toml'), /version = "0\.2\.0"/u)
+    assert.equal(report.next.at(-1), 'git push -u origin release/0.2.0')
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
+test('--at refuses a commit with a failed run, or none that passed, and changes nothing', () => {
+  const {root, cut} = releaseHistory()
+  try {
+    const head = gitIn(root, 'rev-parse', 'HEAD')
+    for (const runs of [[fullRun(7), fullRun(8, 'failure')], []]) {
+      assert.throws(
+        () => versionReport(root, {set: '0.2.0', at: cut, lookup: () => new Map(), runs: () => runs}),
+        (error: unknown) => error instanceof UsageError && error.message.includes("isn't known good"),
+      )
+    }
+    assert.equal(gitIn(root, 'rev-parse', 'HEAD'), head)
+    assert.equal(gitIn(root, 'branch', '--list', 'release/*'), '')
+    assert.match(read(root, 'Cargo.toml'), /version = "0\.1\.0"/u)
+    assert.throws(
+      () => versionReport(root, {set: '0.2.0', at: cut, offline: true}),
+      (error: unknown) => error instanceof UsageError && error.message.includes('--offline'),
+    )
   } finally {
     rmSync(root, {recursive: true, force: true})
   }

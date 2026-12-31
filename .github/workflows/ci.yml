@@ -1,7 +1,9 @@
 name: Projections
 on:
   push:
-    branches: [main]
+    # A release branch (tools version --at) runs everything on every push: its version commit is tagged on its own full
+    # run (docs/maintainers/releasing.md).
+    branches: [main, 'release/*']
   # ready_for_review: a draft runs its cheap checks alone, and marking it ready runs its plan.
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -86,7 +88,7 @@ jobs:
           # to compare (a new branch's zeros, a force-push, a commit that can't be fetched), everything runs.
           if [ "$EVENT" = push ]; then
             git fetch -q --no-tags --depth=1 origin "$BEFORE" || true
-            args+=(--before "$BEFORE")
+            args+=(--before "$BEFORE" --ref "$GITHUB_REF")
             if [ "$FORCED" = true ]; then args+=(--forced); fi
           fi
           # Read now, not from the event, so that adding a label, or marking the draft ready, and re-running the
@@ -203,12 +205,17 @@ jobs:
           upload-sarif: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
   # A release leaves no changelog fragment behind (docs/maintainers/releasing.md#cutting-a-release): when the commit
   # changes the release version, the release-fragments gate fails for each fragment still in changelog.d/, one that
-  # merged after the release's bump. It runs on every event, outside the plan, so a fragment still there fails the
-  # release pull request (through ci-ok) or, if it merged after that pull request's run, main's push. Its checkout's two
-  # commits hold a pull request's base.
+  # merged after the release's bump. A release branch merging back keeps the fragments merged to main after its cut,
+  # for the next release, and fails only for one at a path it folded. It runs on every event, outside the plan, so a
+  # fragment still there fails the release pull request (through ci-ok) or, if it merged after that pull request's run,
+  # main's push. Its checkout's two commits hold a pull request's base. On main, it also fails a merge commit that
+  # isn't a release branch's.
   release-fragments:
     timeout-minutes: 10
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read # the pull request a merge commit on main came from
     steps:
       - uses: actions/checkout@v6.1.0
         with:

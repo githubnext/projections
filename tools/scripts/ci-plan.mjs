@@ -35,6 +35,7 @@ const {values} = parseArgs({
     draft: {type: 'boolean', default: false},
     before: {type: 'string'},
     forced: {type: 'boolean', default: false},
+    ref: {type: 'string', default: ''},
     plan: {type: 'string'},
   },
 })
@@ -44,7 +45,7 @@ const {values} = parseArgs({
 const pushed =
   values.before === undefined
     ? undefined
-    : pushBase(values.before, values.forced, sha => git(root, ['cat-file', '-e', `${sha}^{commit}`]) !== undefined)
+    : pushBase(values.before, values.forced, sha => git(root, ['cat-file', '-e', `${sha}^{commit}`]) !== undefined, values.ref)
 const reasons = pushed && 'full' in pushed ? [pushed.full] : []
 let change
 if (pushed && 'since' in pushed) change = changeBetween(root, pushed.since)

@@ -12,7 +12,7 @@ import {display, run, type Command} from './repo.ts'
 import {fastTypecheck, lintPlan, npm} from './typed-gates.ts'
 import {versionProblems} from './release-check.ts'
 import {changelogProblems, fragmentDirectory, fragmentFiles} from './changelog.ts'
-import {releaseSince} from './release-fragments.ts'
+import {foldedOnMergedSide, releaseSince} from './release-fragments.ts'
 import {existsSync} from 'node:fs'
 import {filesShownPerCommand, gateProblemLimit} from '../constants.ts'
 import {join} from 'node:path'
@@ -73,13 +73,19 @@ function releaseFragmentsPlan(context: GateContext): Plan {
   if (!context.base) return {skip: 'no base commit to compare the release version with'}
   const release = releaseSince(context.root, context.base)
   if (!release) return {skip: 'not a release: the release version is unchanged'}
+  // A merge whose side folded fragments is a release branch coming back: fragments merged after its cut stay for the
+  // next release, and only one at a path it folded is left over. Otherwise every fragment still here is.
+  const folded = foldedOnMergedSide(context.root)
+  const leftOver = (file: string) => folded === undefined || folded.size === 0 || folded.has(file)
   return {
     internal: () =>
-      fragmentFiles(context.root).map(file => ({
-        file,
-        line: undefined,
-        message: `This change releases ${release.to} (from ${release.from}), but this fragment is still in ${fragmentDirectory}/: it merged after the release's bump, so its change would ship in ${release.to} without its note. Run ${TOOLS} version ${release.to} again on the release branch to fold it into CHANGELOG.md`,
-      })),
+      fragmentFiles(context.root)
+        .filter(leftOver)
+        .map(file => ({
+          file,
+          line: undefined,
+          message: `This change releases ${release.to} (from ${release.from}), but this fragment is still in ${fragmentDirectory}/: it merged after the release's bump, so its change would ship in ${release.to} without its note. Run ${TOOLS} version ${release.to} again on the release branch to fold it into CHANGELOG.md`,
+        })),
   }
 }
 

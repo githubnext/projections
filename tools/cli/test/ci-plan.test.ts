@@ -376,6 +376,8 @@ test("a push is compared with the branch's commit before it, or runs everything 
   assert.match(present(pushBaseFull(pushBase('', false, known)), 'missing'), /new branch/u)
   assert.match(present(pushBaseFull(pushBase(sha, true, known)), 'forced'), /force-push/u)
   assert.match(present(pushBaseFull(pushBase(sha, false, () => false)), 'unfetched'), /couldn't be fetched/u)
+  assert.match(present(pushBaseFull(pushBase(sha, false, known, 'refs/heads/release/0.16.0')), 'release'), /release branch/u)
+  assert.deepEqual(pushBase(sha, false, known, 'refs/heads/main'), {since: sha})
   // A push of a code commit then a documentation commit: the plan sees both, not just the last.
   const commits = ['packages/engine/src/lib.rs', 'README.md']
   assert.equal(ciPlan(facts, rules, {paths: commits, event: 'push'}).mode, 'smoke')

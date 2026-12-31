@@ -2,6 +2,7 @@
 // version it checks them, against a release tag with --tag; with one it sets them all, assembles the changelog
 // fragments into CHANGELOG.md (changelog.d/README.md), crediting each entry's outside authors as GitHub has them
 // (changelog-credit.ts; --offline leaves the credit unresolved), then checks, its release notes' length among them.
+// With --at, it first checks that the commit is known good (lib/last-known-good.ts) and branches release/<version> there.
 import {changelogFile, readFragments, type Fragment} from '../lib/changelog.ts'
 import {CreditError, creditFragments, creditHint, type CreditLookup} from '../lib/changelog-credit.ts'
 import {ghCreditLookup} from '../lib/changelog-credit-github.ts'
@@ -11,6 +12,10 @@ import {setReleaseVersion} from '../lib/release-bump.ts'
 import {pendingRemovals} from '../lib/pending-removals.ts'
 import {versionProblems} from '../lib/release-check.ts'
 import {releaseNotesReport} from '../lib/release-notes.ts'
+import {commitVerdict, type CommitRun} from '../lib/last-known-good.ts'
+import {ghCommitRuns} from '../lib/last-known-good-github.ts'
+import {git} from '../lib/repo.ts'
+import {shortCommitLength} from '../constants.ts'
 import {feedbackRepository} from './feedback.ts'
 import {UsageError} from './work/change-set.ts'
 
@@ -29,6 +34,70 @@ export interface VersionOptions {
   offline?: boolean | undefined
   /** How the fold looks pull requests up: `gh`, unless a test says otherwise. */
   lookup?: CreditLookup | undefined
+  /** With a version: prepare it at this commit, which must be known good, on a new `release/<version>` branch. */
+  at?: string | undefined
+  /** How `--at` reads a commit's CI runs: `gh`, unless a test says otherwise. */
+  runs?: ((commit: string) => CommitRun[]) | undefined
+}
+
+/** Where `--at` prepared the release: the commit, its new branch, and the commit's full runs that passed. */
+export interface PreparedAt {
+  commit: string
+  branch: string
+  runs: number[]
+}
+
+/** The commit's CI runs, read with `gh`, or a usage error saying why they couldn't be. */
+function commitRuns(root: string, commit: string, options: VersionOptions): CommitRun[] {
+  if (options.runs) return options.runs(commit)
+  try {
+    return ghCommitRuns(feedbackRepository(root), commit, root)
+  } catch (error) {
+    throw new UsageError(
+      `Couldn't read ${commit.slice(0, shortCommitLength)}'s CI runs: ${error instanceof Error ? error.message : String(error)}`,
+      'Install gh and sign in with gh auth login, then prepare again: nothing was changed',
+    )
+  }
+}
+
+/**
+ * With --at: checks that the commit is on origin/main and known good and that the working tree is clean, then switches
+ * to a new `release/<version>` branch at it, before anything else changes. A usage error otherwise.
+ */
+function prepareAt(root: string, at: string, version: string, options: VersionOptions): PreparedAt {
+  if (options.offline) {
+    throw new UsageError(
+      "--at reads the commit's CI runs on GitHub, so it can't run with --offline",
+      'Drop --offline, or --at for a local preview',
+    )
+  }
+  const commit = git(root, ['rev-parse', '--verify', '--quiet', `${at}^{commit}`])
+  if (!commit) throw new UsageError(`${at} isn't a commit here`, 'Fetch it first: git fetch origin main last-known-good')
+  const short = commit.slice(0, shortCommitLength)
+  if (git(root, ['merge-base', '--is-ancestor', commit, 'origin/main']) === undefined) {
+    throw new UsageError(
+      `${at} (${short}) isn't on origin/main`,
+      'A release is prepared at a commit on main: git fetch origin main, then pick one',
+    )
+  }
+  if (git(root, ['status', '--porcelain']) !== '') {
+    throw new UsageError('The working tree has changes, or git status failed', 'Commit or stash them first: --at switches to a new branch')
+  }
+  const branch = `release/${version}`
+  if (git(root, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`]) !== undefined) {
+    throw new UsageError(`${branch} already exists`, `Delete it, or switch to it and run npm run tools -- version ${version} there`)
+  }
+  const verdict = commitVerdict(commitRuns(root, commit, options))
+  if (!verdict.good) {
+    throw new UsageError(
+      `${short} isn't known good: ${verdict.reason ?? 'unknown'}`,
+      'Pick a commit with a green full run and no failed run, such as origin/last-known-good after git fetch, or run the Projections workflow on it (gh workflow run ci.yml --ref <branch>): nothing was changed',
+    )
+  }
+  if (git(root, ['switch', '--quiet', '--create', branch, commit]) === undefined) {
+    throw new UsageError(`Couldn't create ${branch} at ${short}`, 'Check git status, then prepare again')
+  }
+  return {commit, branch, runs: verdict.passed}
 }
 
 /** The fragments `set` folds, credited, or a usage error naming every problem before anything changes. */
@@ -55,6 +124,8 @@ export interface VersionReport {
   tag?: string
   released: {crates: number; workspaces: number}
   changed?: string[]
+  /** With --at: where the release was prepared. */
+  at?: PreparedAt
   /** With a version: how many changelog fragments became its notes in CHANGELOG.md. */
   notes?: number
   problems: VersionProblem[]
@@ -100,6 +171,11 @@ export function versionReport(root: string, options: VersionOptions): VersionRep
   if (options.set !== undefined && !isVersion(options.set)) {
     throw new UsageError(`${options.set} is not a release version`, 'MAJOR.MINOR.PATCH, optionally with a prerelease: 0.2.0, 0.2.0-beta.1')
   }
+  if (options.at !== undefined && options.set === undefined) {
+    throw new UsageError('--at prepares a release, so it needs a version', 'npm run tools -- version <version> --at <commit>')
+  }
+  // --at switches to the release branch first, so everything after reads the commit the release is prepared at.
+  const at = options.at === undefined || options.set === undefined ? undefined : prepareAt(root, options.at, options.set, options)
   // Everything that can stop the bump, credit lookups included, runs before it changes anything.
   const pending = options.set === undefined ? [] : pendingRemovals(root, options.set)
   if (pending.length) {
@@ -117,7 +193,7 @@ export function versionReport(root: string, options: VersionOptions): VersionRep
   // The bump is the last step before tagging, so the place to find notes too long for a GitHub release.
   const notesProblems = options.set === undefined ? [] : releaseNotesReport(root, options.set).problems
   problems.push(...notesProblems.map(({file = changelogFile, line, message}) => ({file, ...(line === undefined ? {} : {line}), message})))
-  const next = versionNext({
+  const steps = versionNext({
     set: options.set,
     tag: options.tag,
     version,
@@ -126,6 +202,8 @@ export function versionReport(root: string, options: VersionOptions): VersionRep
     changed,
     noted: notes.length > 0,
   })
+  // A prepared release goes up as the version pull request from its branch.
+  const next = at !== undefined && steps.some(step => step.startsWith('git commit')) ? [...steps, `git push -u origin ${at.branch}`] : steps
   return {
     status: problems.length ? 'fail' : 'pass',
     version: version ?? 'none',
@@ -135,6 +213,7 @@ export function versionReport(root: string, options: VersionOptions): VersionRep
       workspaces: workspaces.filter(workspace => workspace.released).length,
     },
     ...(changed === undefined ? {} : {changed}),
+    ...(at === undefined ? {} : {at}),
     ...(options.set === undefined ? {} : {notes: Math.max(notes.length - 1, 0)}),
     problems,
     next,

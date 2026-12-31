@@ -1,6 +1,11 @@
 # Proposal: moving `last-known-good`, and pinning a release
 
-Status: **proposed**. Nothing here is implemented.
+Status: **in progress**. The release cut is implemented: `tools version --at`,
+full CI on release branches, the `release-fragments` rule for a merge back, the
+merge settings and decision
+[0124](../../../.decisions/0124-releases-cut-on-a-branch-and-merged-back.md),
+which superseded 0027. Moving the branch, `tools version --from` and `--tag`'s
+fragment check, and the release approval's new checks aren't yet.
 [The `last-known-good` branch](../../maintainers/last-known-good.md) says what
 the branch is and how to use it. This proposal designs two parts it leaves open:
 
@@ -154,9 +159,9 @@ check covers it like any other.
 2. **Approve.** Open the version pull request from that branch. The approver
    reviews and approves the notes at `V`. Merges to `main` carry on; they can't
    change `V`.
-3. **Prove `V`.** Start a full run on the branch while its head is `V`:
-   `gh workflow run ci.yml --ref release/0.14.0`. A manual run runs everything
-   (0051).
+3. **Prove `V`.** Push the branch: every push to a `release/*` branch runs
+   everything, so the push runs `V`'s own full run. To run it again,
+   `gh workflow run ci.yml --ref release/0.14.0`.
 4. **Merge with a merge commit.** Once `V`'s run passes, merge the version pull
    request into `main` with "Create a merge commit", not squash. `V` is then on
    `main`'s history, unchanged. Fragments that merged after the cut stay in
@@ -197,21 +202,21 @@ them) before approving again.
   change fails for any fragment left in `changelog.d/`. The new rule: a version
   change fails for a leftover fragment only if the version commit folded a
   fragment at the same path. Fragments that merged after the cut belong to the
-  next release, and pass. The gate finds the version commit by walking the
-  release branch's first-parent chain (from the merge commit's second parent on
-  `main`, or from the pull request's head) back to the commit whose change from
-  its own first parent changes the release version. The walk stops at commits
-  already on `main` (the merge commit's first parent, or the pull request's
-  base), so an ordinary branch, whose history holds earlier releases' version
-  commits, finds none. A merge of `main` into the release branch to resolve a
-  conflict doesn't hide it: that merge's first parent is still `V`. The cut is
-  `V`'s first parent. The CI job fetches that chain rather than a depth of two.
-  At `V` itself, nothing is left over, as today.
+  next release, and pass. On a merge (the merge-back pull request's merge
+  commit, or its merge commit on `main`), the gate reads which fragments the
+  release side folded: those deleted from `changelog.d/` between where the two
+  sides met (`git merge-base HEAD^1 HEAD^2`) and the second parent. A merge of
+  `main` into the release branch to resolve a conflict doesn't hide them: the
+  sides then meet at that `main` commit, which still has them. A merge that
+  folded nothing, and any change with one parent (`V` itself, or a version pull
+  request squash-merged by mistake), keeps today's strict rule. The CI job
+  deepens its two-commit checkout until Git finds where the sides met, only when
+  the merge changes the root `Cargo.toml`.
 - **`tools version --at <commit>`**, a new option for the cut, so the maintainer
   doesn't have to branch from the right commit by hand. It reads the commit's
   full runs of the Projections workflow (through `gh`) and refuses the commit
-  unless one passed and none failed: the same rule `last-known-good` and the
-  release approval use. Then it creates `release/<version>` at that commit and
+  unless one passed and no run of it failed in any attempt: the same rule
+  `last-known-good` uses. Then it creates `release/<version>` at that commit and
   makes the version commit there, as `tools version <version>` does today.
   Without `--at`, `tools version` works on the current branch as it does now.
 - **`tools version --from <commit>`**, a new option for cutting again: it starts
@@ -315,13 +320,16 @@ them) before approving again.
       only bypass actor.
 - [ ] Add `last-known-good.yml` (the fast-forward above), and update the
       workflow lockfile.
-- [ ] For pinning a release: a decision record that supersedes 0027, allows the
-      version pull request's merge commit and lets the tagged commit's full run
-      happen before it lands, with [merging](../../maintainers/merging.md)
-      updated to match; then the `release-fragments` rule, `tools version --at`,
-      `--from` and `--tag`, the `release-approval.yml` check, the merge settings
-      and [releasing](../../maintainers/releasing.md#cutting-a-release), as
-      listed under [what changes](#what-changes).
+- [x] For pinning a release: decision
+      [0124](../../../.decisions/0124-releases-cut-on-a-branch-and-merged-back.md),
+      which supersedes 0027, with [merging](../../maintainers/merging.md) to
+      match; the `release-fragments` rule; `tools version --at`; full CI on
+      every push to a `release/*` branch; the merge settings (merge commits
+      allowed, and `merge` in the `main` ruleset's methods), with a check on
+      `main` that fails any merge commit that isn't a release branch's; and
+      [releasing](../../maintainers/releasing.md#cutting-a-release).
+- [ ] The rest of [what changes](#what-changes): `tools version --from` and
+      `--tag`'s fragment check, and the `release-approval.yml` check.
 - [ ] Update
       [the `last-known-good` branch](../../maintainers/last-known-good.md) as
       each part lands.

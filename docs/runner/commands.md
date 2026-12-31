@@ -151,7 +151,8 @@ projections validate /tmp/services.extraction.json
   `DIR` (for instance, one built from a Git submodule) and a development build
   from a clone from its `dist/dogfood/`, by a relative `file:` path (a tarball
   outside the repository is copied into the package's `vendor/` first).
-- `migrate` moves flat-layout projections into folders (`--dry-run` previews).
+- `migrate` moves projections in the flat layout, which is no longer read, into
+  folders (`--dry-run` previews).
 - `check [-p ID]...` verifies projections end to end (all projections defined in
   the working tree by default). It confirms that the definition is valid, the
   working tree extracts cleanly, and a rerun produces the same extraction up to

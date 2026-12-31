@@ -2161,7 +2161,7 @@ process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', ent
     ['stable', 'graph', 'Stable'],
   ]) {
     write(
-      `.github/projections/${id}.json`,
+      `.github/projections/${id}/projection.json`,
       JSON.stringify({
         id,
         title,
@@ -3590,9 +3590,9 @@ test('offline comparator edits use the producing nested project, not the current
   t.after(() => rmSync(directory, {recursive: true, force: true}))
   const {repo, git} = pullRequestRepository(directory)
   const app = path.join(repo, 'app')
-  mkdirSync(path.join(app, '.projections'), {recursive: true})
+  mkdirSync(path.join(app, '.projections/files'), {recursive: true})
   writeFileSync(
-    path.join(app, '.projections/files.json'),
+    path.join(app, '.projections/files/projection.json'),
     JSON.stringify({id: 'files', extractor: 'repository-map', renderer: 'file-packing', comparator: '../shared.comparator.yaml'}),
   )
   const pack = description => {

@@ -12,19 +12,6 @@
 #
 # Fields a published v0 schema marks deprecated are also in packages/schemas/removed-in-v1.json (decision 0093).
 deprecations:
-  - id: flat-definition-layout
-    kind: layout
-    what: The flat definition layout, `.github/projections/<id>.json` with `<id>.rules.yaml`, `<id>.rules.test.yaml` and `<id>.comparator.yaml` beside it.
-    replacement: A folder per projection, `.github/projections/<id>/projection.json` (`projections migrate` moves a flat definition into one).
-    deprecated: 0.5.0
-    remove: 0.16.0
-    issue: 1563
-    note: Decide whether `projections migrate` stays after the reader goes, and make a flat file left behind an invalid definition that names it rather than ignoring it.
-    locations:
-      - {path: packages/cli/src/layout.rs, contains: Layout::Flat}
-      - {path: packages/cli/src/runtime/definitions.rs, contains: deprecated flat}
-      - {path: docs/contracts/definitions.md, contains: flat layout}
-
   - id: ci-flag
     kind: flag
     what: The `--ci` flag and the user configuration's `"ci"` key.

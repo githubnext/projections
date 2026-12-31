@@ -232,48 +232,51 @@ export function distinctPackages(entries) {
   return [...new Map(entries.map(({file, at, by, byVersion, as, ...item}) => [packageKey(item), item])).values()]
 }
 
-/** How many times each key occurs. */
-function tally(keys) {
-  const counts = new Map()
-  for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1)
-  return counts
+/** Removes and reports the first of `pairs` that `matches`, if any. */
+function take(pairs, matches) {
+  const index = pairs.findIndex(matches)
+  if (index !== -1) pairs.splice(index, 1)
+  return index !== -1
 }
 
 /**
- * The keys a dependency is compared by: its dependant (with that one's version) and the name it asks for, then the
- * package it gets, with and without the dependant's version.
+ * The dependencies of one dependant and name a lockfile moves: of the copies' (dependant version, package) pairs `after`
+ * has beyond `before`'s, each one where a copy of that dependant version lost one of its own (it moved), then each that
+ * no lost pair of the same package explains as a dependant's upgrade that kept it (it's new).
  */
-function edgeKeys(entry) {
-  const dependant = `${entry.file} ${entry.by}@${entry.byVersion}`
-  return {
-    dependant,
-    edge: `${dependant} ${entry.as} ${packageKey(entry)}`,
-    anyVersion: `${entry.file} ${entry.by} ${entry.as} ${packageKey(entry)}`,
+function movedInSlot(before, after) {
+  const lost = [...before]
+  const gained = []
+  for (const entry of after) {
+    if (!take(lost, pair => pair.byVersion === entry.byVersion && pair.key === packageKey(entry))) gained.push(entry)
   }
+  const kept = gained.filter(entry => !take(lost, pair => pair.byVersion === entry.byVersion))
+  return [...gained.filter(entry => !kept.includes(entry)), ...kept.filter(entry => !take(lost, pair => pair.key === packageKey(entry)))]
 }
 
 /** Where a locked package is: its lockfile and, for NuGet, its target framework. */
 const lockedKey = entry => `${entry.file} ${entry.at ?? ''} ${packageKey(entry)}`
 
+/** A dependency's slot: its lockfile, its dependant and the name it asks for. */
+const slotKey = entry => `${entry.file} ${entry.by} ${entry.as}`
+
 /**
  * The packages `after` locks that `before` didn't, in the same place: each dependency a lockfile adds, and each it moves
  * to another version, even one locked elsewhere already. A place is a lockfile, a NuGet target framework (`at`), and
- * for npm and Cargo, the package that depends on it and the name it asks for. A dependency changes when more copies of
- * its dependant, of any version, get that version than before, and, for a dependant version that was locked before,
- * more copies of that version do. So the versions an upgraded package keeps aren't new, nor is a package npm only hoists or nests
- * elsewhere. A renamed or new lockfile adds all of its packages.
+ * for npm and Cargo, the package that depends on it and the name it asks for (movedInSlot). So the versions an upgraded
+ * package keeps aren't new, nor is a package npm only hoists or nests elsewhere. A renamed or new lockfile adds all of
+ * its packages.
  */
 export function changedPackages(before, after) {
   const isEdge = entry => entry.by !== undefined
   const locked = new Set(before.filter(entry => !isEdge(entry)).map(lockedKey))
-  const beforeEdges = before.filter(isEdge).map(edgeKeys)
-  const afterEdges = after.filter(isEdge).map(entry => ({entry, keys: edgeKeys(entry)}))
-  const dependants = new Set(beforeEdges.map(keys => keys.dependant))
-  const counts = {before: tally(beforeEdges.flatMap(keys => [keys.edge, keys.anyVersion]))}
-  counts.after = tally(afterEdges.flatMap(({keys}) => [keys.edge, keys.anyVersion]))
-  const grew = key => (counts.after.get(key) ?? 0) > (counts.before.get(key) ?? 0)
-  const moved = new Set(
-    afterEdges.filter(({keys}) => grew(keys.anyVersion) && (!dependants.has(keys.dependant) || grew(keys.edge))).map(({entry}) => entry),
-  )
+  const slots = new Map()
+  const slot = entry => {
+    if (!slots.has(slotKey(entry))) slots.set(slotKey(entry), {before: [], after: []})
+    return slots.get(slotKey(entry))
+  }
+  for (const entry of before.filter(isEdge)) slot(entry).before.push({byVersion: entry.byVersion, key: packageKey(entry)})
+  for (const entry of after.filter(isEdge)) slot(entry).after.push(entry)
+  const moved = new Set([...slots.values()].flatMap(({before: was, after: is}) => movedInSlot(was, is)))
   return distinctPackages(after.filter(entry => (isEdge(entry) ? moved.has(entry) : !locked.has(lockedKey(entry)))))
 }

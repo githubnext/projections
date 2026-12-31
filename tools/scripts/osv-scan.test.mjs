@@ -270,6 +270,15 @@ test('a dependant that moves to a version locked elsewhere is a change, and one 
       'node_modules/ws': {version: '8.0.0'},
     })
   assert.deepEqual(changed(kept('1.0.0'), kept('2.0.0')), ['a@2.0.0'])
+  // a@2 goes, and the a@1 that stays moves to the ws a@2 had.
+  const leaving = packages =>
+    npm({'node_modules/a': {version: '1.0.0', dependencies: {ws: '*'}}, 'node_modules/ws': {version: '8.0.0'}, ...packages})
+  const both = {
+    'node_modules/a/node_modules/ws': {version: '7.0.0'},
+    'node_modules/b': {version: '1.0.0', dependencies: {a: '2'}},
+    'node_modules/b/node_modules/a': {version: '2.0.0', dependencies: {ws: '*'}},
+  }
+  assert.deepEqual(changed(leaving(both), leaving({'node_modules/b': {version: '1.0.0'}})), ['ws@8.0.0'])
   // A workspace crate moves from foo 2 to the foo 1 bar already locks.
   const registry = 'source = "registry+https://github.com/rust-lang/crates.io-index"'
   const cargo = (app, foos) => ({

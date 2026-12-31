@@ -340,6 +340,41 @@ top in a custom extractor, without forking or patching the built-in.
   options `unions` and `members` (both on) order union members and members by
   name, so a reordering doesn't change the text. `defaults(options)` doesn't
   include it yet: a release that reads the fact comes first.
+- **A program of your own.** A stage that builds a TypeScript program over the
+  analysis (to emit declarations, or to resolve a module specifier) builds it on
+  `revisionHost(analysis, program)`, as `printed` builds its
+  declaration-emitting twin and resolves the specifiers in what it emits: pass
+  the host to `ts.createProgram` with the analysis's `program` as `oldProgram`,
+  and to `ts.resolveModuleName`. Make one host per analysis program and reuse
+  it. It never reads the disk for the compiler, and never through a link, and
+  serves only:
+  - the program's own source files, the same objects, so the new program shares
+    their nodes;
+  - every text the analysis read, from memory: the compiler's own declaration
+    libraries (`lib.*.d.ts`), which every program is checked against; the
+    revision's sources, manifests and tsconfig files; and the files of the
+    installed packages its modules resolve, from the revision's `node_modules`
+    or the checkout's. The analysis follows a link only while it stays inside
+    the repository (or, for an installed package, the checkout), and fails on
+    one that leaves it;
+  - and any other file of the revision that the request's reader reads, as
+    `request.readText` reads it: one of the revision's own files or a declared
+    build output, within the declared scope, with no link on its way
+    ([keep an extractor safe](../../../docs/guides/extractor-safety.md#1-read-the-revision-only-through-the-sdk)).
+    Without the runner's request (`context.request`, which the helper and `run`
+    give), only the files the context lists (`context.files`) count.
+
+  Everything else is absent: a file under `node_modules` the analysis didn't
+  read, anything outside the repository (an ancestor's `node_modules/@types`), a
+  file Git ignores that isn't a declared build output (a stale `dist`), a file
+  outside the scope and any path through a link. A directory exists only when it
+  holds a file the host serves, and a tsconfig's `include` lists only files the
+  analysis read. A referenced project's sources stand in for its declarations,
+  as in the analysis, so project references resolve without a build.
+  `host.served(file)` says why it serves a file (`library`, `analysis` or
+  `revision`), or `undefined` when it refuses it. It writes nothing: give `emit`
+  a `writeFile` callback.
+
 - **Changing the API.** A stage after `exports` can filter `api.exports`: an
   export left out there is never read, so an unresolved type or an error in its
   file no longer fails the extraction (an error outside the API's declarations

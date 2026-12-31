@@ -397,3 +397,19 @@ export const sdkMaxErrorBytes = 16 * kibibyte
  * letters, digits and underscores, optionally followed by a parenthesized suffix as in Windows' `ProgramFiles(x86)`.
  */
 export const environmentVariableName = String.raw`^[A-Za-z_][A-Za-z0-9_]*(\([A-Za-z0-9_]+\))?$`
+
+// Producers' structured messages (`words`, decision 0119): a message in a producer's catalog by its ID and arguments,
+// which hosts word in the viewer's language beside the English the producer wrote.
+
+/** The most messages one `words` list shows together, in order. */
+export const maxWordsMessages = 4
+/** The longest message ID (`rules.relation-forbidden`), in characters. */
+export const maxMessageIdLength = 128
+/** The most arguments one message takes. */
+export const maxMessageArguments = 32
+/** The longest argument name, in characters. */
+export const maxMessageArgumentNameLength = 64
+/** The most items a list argument holds: every item of an extraction, the most a list of its names can name. */
+export const maxMessageArgumentItems = maxRelationships
+/** A message ID: its producer, a dot and a kebab-case name (`rules.value-outside`, `engine.duplicate-id`). */
+export const messageIdPattern = String.raw`^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$`

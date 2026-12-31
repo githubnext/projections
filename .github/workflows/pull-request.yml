@@ -81,6 +81,13 @@ on:
           to the CLI's limit of 4000
         type: number
         default: 0
+      theme:
+        description: >-
+          The theme the images, animated images and html viewers are drawn in: a built-in theme's name (github,
+          projector, claude, chatgpt, t3code) or a theme seed's JSON; empty draws them in Projections' own
+          (docs/setup/pull-request-comments.md)
+        type: string
+        default: github
       allow-previous-release:
         description: >-
           Compare with the latest release when it's the version just before this workflow's own, while that version's
@@ -149,4 +156,5 @@ jobs:
       custom-renderers: ${{ inputs.custom-renderers }}
       pr-artifact-art: ${{ inputs.pr-artifact-art }}
       max-width: ${{ inputs.max-width }}
+      theme: ${{ inputs.theme }}
       allow-previous-release: ${{ inputs.allow-previous-release }}

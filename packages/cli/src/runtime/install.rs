@@ -12,6 +12,8 @@ use std::path::Path;
 
 use serde_json::Value;
 
+use crate::extractors::RevisionFiles;
+
 use super::{Runner, revision::Revision};
 use crate::environment::{Environment, Step};
 
@@ -147,17 +149,47 @@ impl Install {
 }
 
 /// Whether `definition`'s extractor reads the project's installed Node
-/// packages: a built-in that uses the project's TypeScript, or a custom
-/// command that Node or Bun runs.
-pub(crate) fn reads_node_packages(definition: &Value) -> bool {
+/// packages: a built-in that uses the project's TypeScript (or, on `revision`,
+/// its Prisma), or a custom command that Node or Bun runs. Without `revision`,
+/// as for any revision.
+pub(crate) fn reads_node_packages(definition: &Value, revision: Option<&dyn RevisionFiles>) -> bool {
     match &definition["extractor"] {
-        Value::String(id) => crate::extractors::reads_node_packages(id, &definition["inputs"]),
+        Value::String(id) => crate::extractors::reads_node_packages(id, &definition["inputs"], revision),
         extractor => extractor["command"][0].as_str().is_some_and(|program| {
             Path::new(program)
                 .file_stem()
                 .and_then(|name| name.to_str())
                 .is_some_and(|name| NODE_PROGRAMS.contains(&name))
         }),
+    }
+}
+
+/// A revision's files under the project, read through the runner, for a policy that depends on what it holds.
+pub(super) struct ProjectFiles<'a> {
+    pub(super) runner: &'a Runner,
+    pub(super) revision: &'a Revision,
+}
+
+impl RevisionFiles for ProjectFiles<'_> {
+    fn files(&self) -> Vec<String> {
+        let prefix = crate::project::prefix();
+        if prefix.is_empty() {
+            return self.revision.files.clone();
+        }
+        let inside = format!("{prefix}/");
+        self.revision
+            .files
+            .iter()
+            .filter_map(|file| file.strip_prefix(&inside).map(str::to_owned))
+            .collect()
+    }
+
+    fn read(&self, path: &str) -> Option<String> {
+        let bytes = self
+            .runner
+            .read_file(self.revision, &crate::project::path(path), 16 * 1024 * 1024)
+            .ok()?;
+        String::from_utf8(bytes).ok()
     }
 }
 
@@ -298,11 +330,15 @@ impl Runner {
     /// differ from the working tree's: none unless its extractor reads them
     /// and a lockfile governing it is among those that differ.
     pub(super) fn node_install(&self, examined: &Revision, definition: &Value, differing: &[String]) -> Option<Install> {
-        if !reads_node_packages(definition) {
+        let files = ProjectFiles {
+            runner: self,
+            revision: examined,
+        };
+        if !reads_node_packages(definition, Some(&files)) {
             return None;
         }
         // Only those that concern it ([`super::borrowing`]): a renderer's beside what it reads is Projections' own.
-        let reads = super::borrowing::Reads::of(definition);
+        let reads = super::borrowing::Reads::of(definition, Some(&files));
         let mut lockfiles = governing(examined, definition);
         lockfiles.retain(|lockfile| reads.concerns(lockfile));
         let changed: Vec<String> = lockfiles.iter().filter(|path| differing.contains(path)).cloned().collect();

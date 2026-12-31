@@ -32,6 +32,32 @@ fn review_contract_files_are_relevant_with_and_without_schema_selection() {
     assert_eq!(relevance(&json!({"snapshot": "snapshot.json"})), ["snapshot.json"]);
 }
 
+#[test]
+fn only_a_schema_before_prisma_8_loads_the_installed_prisma() {
+    let files: Vec<String> = ["prisma/app.prisma", "prisma/contract.json", "legacy/old.prisma", "db/custom.schema"]
+        .map(str::to_owned)
+        .into();
+    let read = |path: &str| match path {
+        "prisma/app.prisma" => Some("// use prisma-8\nmodel User {}\n".to_owned()),
+        "legacy/old.prisma" | "db/custom.schema" => Some("model User {\n  id Int @id\n}\n".to_owned()),
+        _ => None,
+    };
+    let loads = |inputs: Value| loads_installed_prisma(&inputs, &files, &read);
+    // Prisma 8 schemas are read from their contract; a snapshot in Rust.
+    assert!(!loads(json!({"schema": "prisma"})));
+    assert!(!loads(json!({"schemas": ["./prisma/app.prisma"]})));
+    assert!(!loads(json!({"snapshot": "schema.json"})));
+    // A revision without the schema it selects reads none.
+    assert!(!loads(json!({"schema": "missing.prisma"})));
+    // An earlier schema, discovered, named or in a named folder, is read with the installed Prisma.
+    assert!(loads(json!({})));
+    assert!(loads(json!({"schemas": ["prisma", "legacy"]})));
+    assert!(loads(json!({"schema": "db/custom.schema"})));
+    // A path it can't follow as the package does may name one.
+    assert!(loads(json!({"schema": "../shared/schema.prisma"})));
+    assert!(loads(json!({"schema": "/repo/schema.prisma"})));
+}
+
 /// `tests/prisma-8-markers.txt`'s cases: whether each source is marked, and the source.
 fn markers() -> Vec<(bool, String)> {
     let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/prisma-8-markers.txt")).unwrap();

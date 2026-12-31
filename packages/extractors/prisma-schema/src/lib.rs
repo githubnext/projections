@@ -144,10 +144,62 @@ pub fn programs(inputs: &Value) -> Vec<Program> {
     vec![Program::fixed("node", projections_extractor_typescript_support::INSTALL_NODE)]
 }
 
-/// Whether it reads the revision with Node, and so the project's installed Prisma, with `inputs`: anything but a
-/// snapshot, which it reads in Rust.
+/// Whether it reads the revision with Node, with `inputs`: anything but a snapshot, which it reads in Rust.
 pub fn reads_with_node(inputs: &Value) -> bool {
     inputs.get("snapshot").is_none()
+}
+
+/// Whether a run with `inputs` on a revision may load the project's installed Prisma, given the revision's `files`
+/// under the project and `read`, which reads one of them: unless it reads a snapshot, it does when any schema file
+/// `inputs` selects isn't Prisma 8. Prisma 8 schemas are read from the `contract.json` the project commits, with no
+/// installed package, as is a revision without a schema. A selection this can't follow as the package does (a path
+/// above the project, say) may load it.
+pub fn loads_installed_prisma(inputs: &Value, files: &[String], read: &dyn Fn(&str) -> Option<String>) -> bool {
+    if !reads_with_node(inputs) {
+        return false;
+    }
+    let Some(selected) = selected_schemas(inputs, files) else {
+        return true;
+    };
+    !selected.iter().all(|file| read(file).is_some_and(|source| is_prisma_8(&source)))
+}
+
+/// The schema files among `files` that `inputs` may select, as the package's `schemaFiles` selects them or more: each
+/// named file, and each `.prisma` file under a named folder, or every `.prisma` file with neither input. `None` for a
+/// selection it can't follow: not a list of paths, or a path that is absolute or goes up a folder.
+fn selected_schemas<'a>(inputs: &Value, files: &'a [String]) -> Option<Vec<&'a String>> {
+    let named = match inputs.get("schemas").or_else(|| inputs.get("schema")) {
+        None => return Some(files.iter().filter(|file| file.ends_with(".prisma")).collect()),
+        Some(Value::String(schema)) => vec![schema.as_str()],
+        Some(Value::Array(schemas)) => schemas.iter().map(Value::as_str).collect::<Option<_>>()?,
+        Some(_) => return None,
+    };
+    let mut selected = Vec::new();
+    for entry in named {
+        if entry.starts_with('/') || entry.contains(['\\', ':']) {
+            return None;
+        }
+        let mut parts = Vec::new();
+        for part in entry.split('/') {
+            match part {
+                "" | "." => {}
+                ".." => return None,
+                part => parts.push(part),
+            }
+        }
+        let relative = parts.join("/");
+        let prefix = if relative.is_empty() {
+            String::new()
+        } else {
+            format!("{relative}/")
+        };
+        selected.extend(
+            files
+                .iter()
+                .filter(|file| **file == relative || (file.starts_with(&prefix) && file.ends_with(".prisma"))),
+        );
+    }
+    Some(selected)
 }
 
 /// Whether Prisma treats a schema source as Prisma 8: its first line is `// use prisma-8`, or the legacy

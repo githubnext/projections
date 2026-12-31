@@ -4,15 +4,18 @@
 // under fixtures/ and testdata/ are test data and aren't read. A pull request's check compares two revisions file by
 // file: what each lockfile adds, or moves to another version.
 
-/** Registry packages in an npm v2/v3 lockfile; workspace links and the root aren't published packages. */
+/**
+ * Registry packages in an npm v2/v3 lockfile, each at its install path (`at`); workspace links and the root aren't
+ * published packages.
+ */
 export function npmPackages(lock) {
-  const found = new Map()
+  const found = []
   for (const [key, entry] of Object.entries(lock.packages ?? {})) {
     if (!key.includes('node_modules/') || entry.link || !entry.version) continue
     const name = entry.name ?? key.slice(key.lastIndexOf('node_modules/') + 'node_modules/'.length)
-    found.set(`${name}@${entry.version}`, {ecosystem: 'npm', name, version: entry.version})
+    found.push({ecosystem: 'npm', name, version: entry.version, at: key})
   }
-  return [...found.values()]
+  return found
 }
 
 /** crates.io packages in a Cargo.lock; path and git dependencies have no registry source. */
@@ -37,12 +40,15 @@ export function vendoredCrate(text) {
   return name && version ? [{ecosystem: 'crates.io', name, version}] : []
 }
 
-/** NuGet packages in a packages.lock.json, for every target framework; project references aren't published packages. */
+/**
+ * NuGet packages in a packages.lock.json, for every target framework (`at`); project references aren't published
+ * packages.
+ */
 export function nugetPackages(lock) {
   const found = []
-  for (const framework of Object.values(lock.dependencies ?? {})) {
+  for (const [at, framework] of Object.entries(lock.dependencies ?? {})) {
     for (const [name, entry] of Object.entries(framework)) {
-      if (entry.type !== 'Project' && entry.resolved) found.push({ecosystem: 'NuGet', name, version: entry.resolved})
+      if (entry.type !== 'Project' && entry.resolved) found.push({ecosystem: 'NuGet', name, version: entry.resolved, at})
     }
   }
   return found
@@ -163,17 +169,19 @@ export function lockedPackages(paths, read) {
   })
 }
 
-/** The packages, once each, without the files that lock them: what OSV is asked about. */
+/** The packages, once each, without where they're locked: what OSV is asked about. */
 export function distinctPackages(entries) {
-  return [...new Map(entries.map(({file, ...item}) => [packageKey(item), item])).values()]
+  return [...new Map(entries.map(({file, at, ...item}) => [packageKey(item), item])).values()]
 }
 
 /**
- * The packages `after` locks that the same file in `before` didn't: each dependency a lockfile adds, and each it moves to
- * another version, even one another lockfile already had. A renamed or new lockfile adds all of its packages.
+ * The packages `after` locks that the same place in `before` didn't: each dependency a lockfile adds, and each it moves
+ * to another version, even one locked elsewhere already. A place is a lockfile and, where one file locks a package more
+ * than once, where in it (`at`: npm's install path, NuGet's target framework). A renamed or new lockfile adds all of its
+ * packages.
  */
 export function changedPackages(before, after) {
-  const fileKey = entry => `${entry.file} ${packageKey(entry)}`
-  const known = new Set(before.map(fileKey))
-  return distinctPackages(after.filter(entry => !known.has(fileKey(entry))))
+  const placeKey = entry => `${entry.file} ${entry.at ?? ''} ${packageKey(entry)}`
+  const known = new Set(before.map(placeKey))
+  return distinctPackages(after.filter(entry => !known.has(placeKey(entry))))
 }

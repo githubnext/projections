@@ -29,9 +29,9 @@ test('a NuGet lockfile gives every framework its packages, not its project refer
     },
   }
   assert.deepEqual(nugetPackages(lock), [
-    {ecosystem: 'NuGet', name: 'Newtonsoft.Json', version: '13.0.3'},
-    {ecosystem: 'NuGet', name: 'System.Memory', version: '4.5.5'},
-    {ecosystem: 'NuGet', name: 'System.Memory', version: '4.5.4'},
+    {ecosystem: 'NuGet', name: 'Newtonsoft.Json', version: '13.0.3', at: 'net8.0'},
+    {ecosystem: 'NuGet', name: 'System.Memory', version: '4.5.5', at: 'net8.0'},
+    {ecosystem: 'NuGet', name: 'System.Memory', version: '4.5.4', at: 'netstandard2.0'},
   ])
 })
 
@@ -181,6 +181,14 @@ test('a check compares each lockfile with itself, and names as their ecosystem d
   const locked = files => lockedPackages(Object.keys(files), path => files[path])
   // b moves down to a version a already locked, which is still a move; the renamed spellings aren't.
   assert.deepEqual(names(changedPackages(locked(base), locked(head))), ['Newtonsoft.Json@13.0.1'])
+  // Within one file too: net9.0 moves to the version net8.0 already locks, and a nested npm copy to the hoisted one's.
+  const frameworks = net9 =>
+    JSON.stringify({dependencies: {'net8.0': {X: {type: 'Direct', resolved: '1.0.0'}}, 'net9.0': {X: {type: 'Direct', resolved: net9}}}})
+  const npm = nested =>
+    JSON.stringify({packages: {'node_modules/ws': {version: '8.0.0'}, 'node_modules/a/node_modules/ws': {version: nested}}})
+  const before = {'package-lock.json': npm('7.0.0'), 'packages.lock.json': frameworks('2.0.0')}
+  const after = {'package-lock.json': npm('8.0.0'), 'packages.lock.json': frameworks('1.0.0')}
+  assert.deepEqual(names(changedPackages(locked(before), locked(after))), ['ws@8.0.0', 'X@1.0.0'])
 })
 
 test('an allowance is due at the release it names and every later one, a prerelease of it included', () => {

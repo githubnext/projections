@@ -113,17 +113,21 @@ impl Dependencies<'_> {
                     project_references.insert(library.name.to_lowercase());
                     // The project it references, by its path; else by its name, when only one project has it.
                     // `path` can name a project.json beside the project file `msbuildProject` names.
-                    // A unique match by repository path stands; when several projects are there (assets recording
-                    // different projects that end alike), the paths the assets record may still tell them apart.
+                    // Restored here, a project is where it was restored, so a unique match by repository path stands.
+                    // An import's place may only be inferred from how its recorded path ends, so a unique match by the
+                    // paths the assets record comes first. Either way, when several projects are at the path (assets
+                    // recording different projects that end alike), the other may still tell them apart.
                     let by_reference = library.reference.as_deref().and_then(|relative| {
                         let at =
                             |base: Option<String>, among: &BTreeMap<String, Vec<String>>| among.get(&joined(&base?, relative)?).cloned();
-                        let by_recorded = || at(recorded(project), &by_recorded);
-                        match at(location(project), &by_path) {
-                            Some(ids) if ids.len() == 1 => Some(ids),
-                            Some(ids) => by_recorded().filter(|ids| ids.len() == 1).or(Some(ids)),
-                            None => by_recorded(),
-                        }
+                        let unique = |ids: Option<Vec<String>>| ids.filter(|ids| ids.len() == 1);
+                        let (by_location, by_recorded) = (at(location(project), &by_path), at(recorded(project), &by_recorded));
+                        let (first, then) = if self.restored {
+                            (by_location, by_recorded)
+                        } else {
+                            (by_recorded, by_location)
+                        };
+                        unique(first.clone()).or_else(|| unique(then.clone())).or(first).or(then)
                     });
                     let referenced = match by_reference.as_deref() {
                         Some([only]) => Some(only.clone()),

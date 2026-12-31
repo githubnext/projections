@@ -4,7 +4,7 @@
 // are kept in one registry for the process, under a registered symbol, as a stage's failure's are (stage-failure.ts):
 // a copy of this module knows them too, and an error can't carry words of its own into it.
 import {constants} from 'node:os'
-import {KIBIBYTE, MEBIBYTE} from './constants.ts'
+import {KIBIBYTE, MEBIBYTE, TENTHS} from './constants.ts'
 import {MAX_STDOUT} from './constants/contract.generated.ts'
 import {type FailureMessage, recordSaid, sdkMessage, stoppedArgs} from './words.ts'
 
@@ -63,8 +63,8 @@ export function sizeText(bytes: number): string {
   if (bytes >= MEBIBYTE && bytes % MEBIBYTE === 0) return `${bytes / MEBIBYTE} MiB`
   if (bytes >= MEBIBYTE) {
     // In whole tenths, a half rounded up, as the SDKs' catalog's `:kit:bytes` rounds it: never a float's approximation.
-    const tenths = Math.floor(bytes / MEBIBYTE) * 10 + Math.floor(((bytes % MEBIBYTE) * 10 + MEBIBYTE / 2) / MEBIBYTE)
-    return `${Math.floor(tenths / 10)}.${tenths % 10} MiB`
+    const tenths = Math.floor(bytes / MEBIBYTE) * TENTHS + Math.floor(((bytes % MEBIBYTE) * TENTHS + MEBIBYTE / 2) / MEBIBYTE)
+    return `${Math.floor(tenths / TENTHS)}.${tenths % TENTHS} MiB`
   }
   if (bytes >= KIBIBYTE) return `${Math.floor(bytes / KIBIBYTE)} KiB`
   return `${bytes} bytes`

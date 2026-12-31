@@ -573,17 +573,28 @@ test("a card's neighbours that nothing else needs are grouped by direction and k
     },
   }
   const heard = []
-  withCurrentRowIds(client).subscribe(message => heard.push(message))
+  // `connectRenderer` rings the ID as the host named it first; the card is rung again under its current ID, each time.
+  const rung = []
+  let released = 0
+  const rings = () => ({controller: {set: targets => rung.push(targets)}, release: () => (released += 1)})
+  const unsubscribe = withCurrentRowIds(client, rings).subscribe(message => heard.push(message))
   for (const listener of listeners) {
+    listener({type: 'select', id: earlier, path: 'p'})
     listener({type: 'select', id: earlier, path: 'p'})
     listener({type: 'select', id: null})
     listener({type: 'hover', id: 'app'})
+    listener({type: 'hover', id: earlier})
   }
   assert.deepEqual(heard, [
     {type: 'select', id: group.id, path: 'p'},
+    {type: 'select', id: group.id, path: 'p'},
     {type: 'select', id: null},
     {type: 'hover', id: 'app'},
+    {type: 'hover', id: group.id},
   ])
+  assert.deepEqual(rung, [{selected: group.id}, {selected: group.id}, {hovered: group.id}])
+  unsubscribe()
+  assert.deepEqual([listeners.length, released], [0, 1])
   assert.deepEqual([link.status, link.after.kind, link.after.from, link.after.to], ['unchanged', 'depends-on', 'app', group.id])
   assert.equal(
     scoped.model.entities.some(row => group.members.includes(row.id)),

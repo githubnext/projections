@@ -1,6 +1,8 @@
 // The IDs of a neighbor group's card and link (`NeighborGroup.id`), and how the kit reads one a host kept from before
 // the prefix's spelling changed.
 import type {RendererClient} from '@githubnext/projections-renderer-sdk/client'
+import type {HostMessage} from '@githubnext/projections-renderer-sdk/protocol'
+import {documentRings, type RingController} from '@githubnext/projections-renderer-sdk/rings'
 import {foldPrefix} from './scope-parts.js'
 
 /** The ID prefix of a neighbour group's card: a fold (`isFold`), so `ScopeView.expand` opens it. */
@@ -37,16 +39,41 @@ export function currentRowId(id: string | null | undefined): string | null | und
 export const currentFocus = <F extends {id?: string | undefined}>(focus: F | undefined): F | undefined =>
   focus && {...focus, id: currentRowId(focus.id)}
 
+/** A hold on the document's rings (`documentRings`), or `null` where there are none. */
+type Rings = {controller: Pick<RingController, 'set'>; release: () => void} | null
+
+/** The rings of the document the kit draws in, if it has one. */
+const ownRings = (): Rings => (typeof window === 'undefined' ? null : documentRings(window))
+
+/**
+ * A host's message with the ID it names as the kit writes it now (`currentRowId`). `connectRenderer` rings a selection
+ * or hover as the host named it before its subscribers hear of it, so a renamed one is rung again under its current ID:
+ * else the card loses its ring when the host names it a second time, since the kit's selection hasn't changed.
+ */
+function currentMessage(message: HostMessage, rings: Rings): HostMessage {
+  if (!('id' in message) || typeof message.id !== 'string') return message
+  const id = currentRowId(message.id)
+  if (id === message.id) return message
+  if (message.type === 'select') rings?.controller.set({selected: id})
+  else if (message.type === 'hover') rings?.controller.set({hovered: id})
+  return {...message, id}
+}
+
 /**
  * `client` with the IDs the host's messages name (a selection, a hover) as the kit writes them now (`currentRowId`), so
- * what reveals and pulses a host's selection finds a group card the host named under the prefix's earlier spelling.
+ * what reveals, pulses and rings a host's selection finds a group card the host named under the prefix's earlier
+ * spelling. `rings` holds the document's rings while a subscriber listens.
  */
-export function withCurrentRowIds(client: RendererClient): RendererClient {
+export function withCurrentRowIds(client: RendererClient, rings: () => Rings = ownRings): RendererClient {
   return {
     ...client,
-    subscribe: listener =>
-      client.subscribe(message =>
-        listener('id' in message && typeof message.id === 'string' ? {...message, id: currentRowId(message.id)} : message),
-      ),
+    subscribe: listener => {
+      const held = rings()
+      const unsubscribe = client.subscribe(message => listener(currentMessage(message, held)))
+      return () => {
+        unsubscribe()
+        held?.release()
+      }
+    },
   }
 }

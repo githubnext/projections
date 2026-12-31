@@ -12,20 +12,6 @@
 #
 # Fields a published v0 schema marks deprecated are also in packages/schemas/removed-in-v1.json (decision 0093).
 deprecations:
-  - id: ci-flag
-    kind: flag
-    what: The `--ci` flag and the user configuration's `"ci"` key.
-    replacement: '`--remote` and `"remote"`.'
-    deprecated: 0.12.0
-    remove: 0.16.0
-    issue: 1630
-    decision: '0041'
-    note: 'An old `"ci": true` in a user''s configuration should fail and name `"remote"`, rather than be ignored.'
-    locations:
-      - {path: packages/cli/src/network.rs, contains: ci_deprecated}
-      - {path: packages/cli/src/commands/mod.rs, contains: ci_deprecated}
-      - {path: packages/cli/src/network/remote.rs, contains: ci_deprecated}
-
   - id: kit-fold-label-locale
     kind: api
     what: The kit's `MassFoldOptions.locale` and `IdenticalFoldOptions.locale`, and the locale string `massFoldLabel` and `identicalGroupLabel` take in place of `messages`.

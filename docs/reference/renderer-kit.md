@@ -5370,7 +5370,7 @@ A label placed on its route as a pill.
 |---|---|---|
 | `anchor` | `anchor: Point` | The point of its route it is drawn at: its center, or, for a hung pill, the point under its first letter. |
 | `box` | `box: LabelBox` | Its pill's box. |
-| `center` | `center: Point` | Where its text is centered: on its route, or beside it for a pill hung from its first letter. |
+| `center` | `center?: Point` | Where its text is centered: on its route, or beside it for a pill hung from its first letter. Every label `placeEdgeLabels` places has it; it is optional only so a label made with `centre` alone stays valid until 0.17.0, which makes it required. |
 | `centre` | `centre: Point` | `center` under its earlier, UK spelling. |
 | `crowded` | `crowded?: true` | Whether it is drawn hung where it has no room, as a transition that hangs it at both ends does in the frames between (`EdgeLabelObstacles.hung`), rather than jumping to another place mid-reflow. |
 | `hang` | `hang: number` | How far it hangs off its route (`hangShift`): 0 centered on it, 1 hung from its first letter, and between while a move carries it from one to the other. |
@@ -5379,7 +5379,7 @@ A label placed on its route as a pill.
 ### `placeEdgeLabels`
 
 ```ts
-placeEdgeLabels(requests: ReadonlyArray<EdgeLabelRequest>, obstacles: EdgeLabelObstacles): { hidden: Array<EdgeLabel>; placed: Array<PlacedEdgeLabel> }
+placeEdgeLabels(requests: ReadonlyArray<EdgeLabelRequest>, obstacles: EdgeLabelObstacles): { hidden: Array<EdgeLabel>; placed: Array<PlacedEdgeLabel & { center: Point }> }
 ```
 
 Places each label on its route as a pill that may cover its own line, never another's or a card. First, as before,
@@ -5833,7 +5833,7 @@ One glyph of a rolled version (see `versionRollFrame`).
 
 | Member | Signature | Description |
 |---|---|---|
-| `center` | `center: number` | How far the glyph's center is from the version's right end, in character advances. |
+| `center` | `center?: number` | How far the glyph's center is from the version's right end, in character advances. Every glyph `versionRollFrame` draws has it; it is optional only so a glyph made with `centre` alone stays valid until 0.17.0, which makes it required. |
 | `centre` | `centre: number` | `center` under its earlier, UK spelling. |
 | `key` | `key: string` | Stable across frames: the column, and which side's character it is when the column changes. |
 | `opacity` | `opacity: number` | How opaque the glyph is: 1 holding still, fading out as it leaves and in as it arrives. |
@@ -7763,7 +7763,7 @@ digits rising out as they fade and its new ones rising in from below, while the 
 ### `versionRollFrame`
 
 ```ts
-versionRollFrame(columns: ReadonlyArray<VersionColumn>, progress: number): Array<RolledGlyph>
+versionRollFrame(columns: ReadonlyArray<VersionColumn>, progress: number): Array<RolledGlyph & { center: number }>
 ```
 
 The glyphs of a version change (`versionColumns`) at `progress` through the card's step, right-aligned as the card's

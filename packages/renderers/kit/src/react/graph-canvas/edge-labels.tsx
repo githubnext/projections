@@ -34,7 +34,7 @@ export function EdgeLabelLayer({
   recedes,
   inkOf,
 }: {
-  placed: readonly PlacedEdgeLabel[]
+  placed: readonly (PlacedEdgeLabel & {center: PlacedEdgeLabel['centre']})[]
   opacityOf: (key: string) => number
   /** The color the arrow carrying a label is stroked in (`edgePaint`), its pill's fill and border are tinted from. */
   inkOf: (key: string) => string | undefined

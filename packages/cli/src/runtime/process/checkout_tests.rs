@@ -146,7 +146,7 @@ fn a_program_in_a_sibling_worktree_of_the_examined_one_is_never_started() {
     let installed = file(&base.join("machine"), "tool.exe");
     let searched = std::env::join_paths([base.join("two").join("bin"), main.join("bin"), base.join("machine")]).unwrap();
     let one = base.join("one");
-    let found = super::located_on("tool", Some(&searched), super::Finding::Untrusted(&[&one]), true).unwrap();
+    let found = super::located_on("tool", Some(&searched), super::Finding::Untrusted(&[&one]), None, true).unwrap();
     assert_eq!(found, installed.to_string_lossy());
 }
 
@@ -183,7 +183,7 @@ fn the_path_searched_and_kept_is_the_one_the_child_sees() {
     ]);
     // On Windows the child sees the last spelling, which replaces an earlier one; both are searched and kept by it.
     let argv = vec!["tool".to_owned()];
-    let found = resolve_bare(&argv, &environment, Finding::Trusted, true).unwrap();
+    let found = resolve_bare(&argv, &environment, Finding::Trusted, None, true).unwrap();
     assert_eq!(
         fs::canonicalize(Path::new(&found[0]).parent().unwrap()).unwrap(),
         fs::canonicalize(&last).unwrap()

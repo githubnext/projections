@@ -106,6 +106,21 @@ fn a_script_composes_the_same_extraction_as_the_same_stage_in_rust() {
 }
 
 #[test]
+fn a_script_never_takes_a_relationship_s_id() {
+    // Neither as its own ID nor as a previous one, which the Engine would reject, nor one another revision has.
+    for body in [
+        "context.add({'id': 'team:x', 'kind': 'group', 'label': 'x', 'previousIds': [context.relationships()[0]['id']]})",
+        "context.add({'id': 'imports:a:b', 'kind': 'group', 'label': 'x'})",
+    ] {
+        let failed = first(&format!(
+            "load('@projections/xcode', 'xcode')\nload('@projections/sdk/extractor', 'stage')\n\ndef pipeline(options, inputs):\n    return xcode.defaults(options).after(xcode.GRAPH, stage('acme/claim', claim))\n\ndef claim(context):\n    {body}\n"
+        ));
+        assert_eq!(failed.line, Some(8), "{body}: {}", failed.message);
+        assert!(failed.message.contains("is an ID"), "{body}: {}", failed.message);
+    }
+}
+
+#[test]
 fn a_script_adds_its_own_values_but_never_changes_what_the_pins_say() {
     // Telemetry is a local package, which no pin pins: a script can't make it look resolved.
     let failed = first(

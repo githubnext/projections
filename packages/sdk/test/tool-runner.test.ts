@@ -7,7 +7,7 @@ import {after, test} from 'node:test'
 import type {Definition} from '@githubnext/projections-schemas'
 import {Request, ToolFailedError, ToolNotStartedError, ToolOutputTooLargeError} from '../src/extractor.ts'
 import {MAX_STDERR, MAX_STDOUT} from '../src/extractor/constants/contract.generated.ts'
-import {failureSummary} from '../src/extractor/report.ts'
+import {failureSaid, failureSummary} from '../src/extractor/report.ts'
 import {tail} from '../src/extractor/tool-runner.ts'
 
 const root = mkdtempSync(join(tmpdir(), 'projections-tool-runner-'))
@@ -103,6 +103,56 @@ test('the purpose leads either summary, on one line, once; a blank one is none',
   for (const blank of [undefined, '', ' \n\t ']) assert.equal(failureSummary(failing(blank), 'sdk'), ended)
 })
 
+test("a failed tool's summary is the SDKs' messages too, the same IDs and arguments every SDK emits, led by its purpose", () => {
+  const exited = thrown(() => requestFor().run(...node('process.exit(3)'), {purpose: 'Building the app'}))
+  assert.deepEqual(failureSaid(exited, 'sdk'), {
+    summary: `Building the app failed: ${process.execPath} exited with exit code 3`,
+    words: [
+      {id: 'sdk.purpose-failed', args: {purpose: 'Building the app'}},
+      {id: 'sdk.tool-exited', args: {tool: process.execPath, code: 3}},
+    ],
+  })
+  // Messages shared are the extractor's own words: none.
+  assert.equal(failureSaid(exited, 'messages').words, undefined)
+  // A summary cut to its bound has no words, which would say more than it.
+  const long = failureSaid(
+    thrown(() => requestFor().run(...node('process.exit(3)'), {purpose: `Building ${'x'.repeat(5000)}`})),
+    'sdk',
+  )
+  assert.ok(long.summary.endsWith('…'), long.summary)
+  assert.equal(long.words, undefined)
+  const missing = join(root, 'no-such-tool')
+  assert.deepEqual(
+    failureSaid(
+      thrown(() => requestFor().run(missing, [])),
+      'sdk',
+    ).words,
+    [{id: 'sdk.tool-not-started', args: {tool: missing}}],
+  )
+  const over = thrown(() => requestFor({maxOutputBytes: 1000}).run(...node("process.stdout.write('x'.repeat(11))"), {maxStdout: 10}))
+  assert.deepEqual(failureSaid(over, 'sdk').words, [
+    {
+      id: 'sdk.tool-output-too-large',
+      args: {
+        tool: process.execPath,
+        setting: 'maxStdout',
+        over: 'command',
+        written: 11,
+        limit: 10,
+        extraction: 1000,
+        most: MAX_STDOUT,
+      },
+    },
+  ])
+})
+
+test("a tool a signal stopped is the SDKs' message of a signal by its name", {skip: process.platform === 'win32'}, () => {
+  const stopped = thrown(() => requestFor().run(...node("process.kill(process.pid, 'SIGKILL')")))
+  assert.deepEqual(failureSaid(stopped, 'sdk').words, [
+    {id: 'sdk.tool-stopped', args: {tool: process.execPath, by: 'name', signal: 'SIGKILL'}},
+  ])
+})
+
 test('a tool gets the base environment, the granted variables and its own alone', () => {
   process.env.PROJECTIONS_TEST_GRANTED = 'granted'
   process.env.PROJECTIONS_TEST_NOT_GRANTED = 'leaked'
@@ -184,4 +234,23 @@ test("a message that holds a failed tool's whole message keeps only the words be
   )
   // Words that only quote part of what the tool wrote are the author's own.
   assert.equal(failureSummary(new Error('Building failed (token)', {cause: failed}), 'messages'), `Building failed (token): ${ended}`)
+})
+
+test("a size in a summary is said as the SDKs' catalog's `:kit:bytes` says it, a half rounded up", async () => {
+  const {sizeText} = await import('../src/extractor/tool-error.ts')
+  // The same counts the Engine's and the kit's `:kit:bytes` tests pin, so a summary and its words agree.
+  for (const [bytes, said] of [
+    [1023, '1023 bytes'],
+    [1024, '1 KiB'],
+    [1_048_575, '1023 KiB'],
+    [1_048_576, '1 MiB'],
+    [1_048_577, '1.0 MiB'],
+    [1_310_719, '1.2 MiB'],
+    [1_310_720, '1.3 MiB'],
+    [3_407_872, '3.3 MiB'],
+    [4_141_875, '3.9 MiB'],
+    [4_141_876, '4.0 MiB'],
+  ] as const) {
+    assert.equal(sizeText(bytes), said, String(bytes))
+  }
 })

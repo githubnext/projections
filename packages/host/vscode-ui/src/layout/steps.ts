@@ -14,10 +14,10 @@ export interface ToolbarLayout {
   /** One row, or two: row 2 is the playback group across the whole width (animated mode only). */
   rows: 1 | 2
   /**
-   * Where the mode region (the mode and scope switches) sits: centred on the whole row, the picker at its start and
+   * Where the mode region (the mode and scope switches) sits: centered on the whole row, the picker at its start and
    * the actions at its end; or after the picker, the row's free space between it and the actions.
    */
-  cluster: 'centre' | 'start'
+  cluster: 'center' | 'start'
   /** Revision names at the slider's ends. */
   sliderEnds: boolean
   /** The pair picker: two selects, two compact triggers with short names, or one compare button with both. */
@@ -44,8 +44,8 @@ export interface ToolbarContent {
   actions?: boolean | readonly ToolbarAction[]
   /** Anything else that changes the regions' widths, for example the revision labels or the chip. */
   key?: string
-  /** The mode region may be centred (default false: it leads the row); `VscodeProjectionViewProps.centreModes`. */
-  centre?: boolean
+  /** The mode region may be centered (default false: it leads the row); `VscodeProjectionViewProps.centerModes`. */
+  center?: boolean
 }
 
 /** A wider toolbar expands a collapsed step only once it has this much room beyond what the step needs. */
@@ -87,7 +87,7 @@ const rowForms: readonly Partial<ToolbarLayout>[] = [
 /**
  * The priority collapse, least collapsed first. With playback (animated mode), the playback group always has row 2 to
  * itself, at full width, so choosing Animated never moves the controls above it; row 1 holds the picker, the mode
- * region and the actions. A toolbar with a mode region first centres it on row 1, in its fullest forms with every
+ * region and the actions. A toolbar with a mode region first centers it on row 1, in its fullest forms with every
  * action inline; then the mode region follows the picker, and row 1 collapses in `rowForms`' order: compact pickers,
  * the mode menu, the actions into More one at a time (the varied count, zoom, About, full screen, Filter), then merged
  * pickers. Row 2 shows the revision names at the slider's ends while the row is at its most spacious, and keeps its
@@ -98,9 +98,9 @@ const twoRows = (form: Partial<ToolbarLayout>) => [step({...form, rows: 2}), ste
 const animatedSteps: readonly ToolbarLayout[] = [step({rows: 2, sliderEnds: true}), ...rowForms.flatMap(twoRows)]
 const stillSteps: readonly ToolbarLayout[] = rowForms.map(step)
 /** The steps before those, for a toolbar with a mode region. */
-const centredSteps = {
-  animated: [step({cluster: 'centre', rows: 2, sliderEnds: true}), ...twoRows({cluster: 'centre'})],
-  still: [step({cluster: 'centre'})],
+const centeredSteps = {
+  animated: [step({cluster: 'center', rows: 2, sliderEnds: true}), ...twoRows({cluster: 'center'})],
+  still: [step({cluster: 'center'})],
 } as const
 
 /** The actions a toolbar offers: every one, in collapse order, for `true`; none for `false`; else those listed. */
@@ -113,8 +113,8 @@ export function offeredActions(actions: ToolbarContent['actions']): readonly Too
 export function toolbarSteps(content: ToolbarContent): readonly ToolbarLayout[] {
   const actions = offeredActions(content.actions)
   const seen = new Set<string>()
-  const centred = content.modes && content.centre === true ? centredSteps[content.playback ? 'animated' : 'still'] : []
-  return [...centred, ...(content.playback ? animatedSteps : stillSteps)]
+  const centered = content.modes && content.center === true ? centeredSteps[content.playback ? 'animated' : 'still'] : []
+  return [...centered, ...(content.playback ? animatedSteps : stillSteps)]
     .map(layout => {
       const moreActions = layout.moreActions.filter(action => actions.includes(action))
       return {

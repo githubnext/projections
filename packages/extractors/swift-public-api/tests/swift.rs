@@ -148,6 +148,7 @@ fn a_dump_that_fails_after_writing_the_librarys_graphs_still_counts() {
                 message: "swift exited with exit code 1".into(),
                 stdout: format!("Files written to {}\n", fixtures().join("after.symbols").display()).into_bytes(),
                 stderr: b"error: LedgerPackageTests: cannot emit a symbol graph".to_vec(),
+                words: Vec::new(),
             }
             .into())
         });
@@ -548,6 +549,7 @@ fn failed_dump(stderr: &str) -> (Failed, String) {
             message: "swift exited with exit code 1".into(),
             stdout: Vec::new(),
             stderr: said.clone().into_bytes(),
+            words: Vec::new(),
         }
         .into())
     });

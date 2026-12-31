@@ -153,6 +153,7 @@ single renderer and comparator can work for all of them:
   [the Engine's verification](../packages/engine/VERIFICATION.md) to see what
   Verus proves.
 - Maintainer guides cover [merging](maintainers/merging.md),
+  [the `last-known-good` branch](maintainers/last-known-good.md),
   [releasing](maintainers/releasing.md),
   [scheduled removals](maintainers/scheduled-removals.md),
   [npm publishing](maintainers/npm-publishing.md),

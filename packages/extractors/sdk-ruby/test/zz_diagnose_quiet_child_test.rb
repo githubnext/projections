@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
-# TEMPORARY DIAGNOSTIC, not to be merged: runs tools_test.rb in full, in random orders, to catch
+# TEMPORARY DIAGNOSTIC, not to be merged: runs every test file in one process, as rake does, in random orders, to catch
 # test_a_tool_whose_quiet_child_holds_stderr_fails_when_it_writes_too_much stalling, and says which test ran before it
 # and what zz_probe.rb saw.
 
 require_relative "test_helper"
 
 class ZzDiagnoseQuietChildTest < Minitest::Test
-  RUNS = 14
+  RUNS = 10
   QUIET = "test_a_tool_whose_quiet_child_holds_stderr_fails_when_it_writes_too_much"
 
   def test_diagnose_the_quiet_child_in_the_suite
@@ -18,11 +18,12 @@ class ZzDiagnoseQuietChildTest < Minitest::Test
     RUNS.times do
       seed = rand(1..65_535)
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      files = Dir[File.join(here, "*_test.rb")].reject { |file| File.basename(file).start_with?("zz_") }
+      script = "ARGV.shift(0); #{files.map { |file| "require #{file.dump}" }.join("; ")}"
       output, = Open3.capture2e(RbConfig.ruby, "-I#{lib}", "-I#{here}", "-r#{File.join(here, "test_helper")}",
-                                "-r#{File.join(here, "zz_probe")}", File.join(here, "tools_test.rb"),
-                                "--seed", seed.to_s, "-v")
+                                "-r#{File.join(here, "zz_probe")}", "-e", script, "--", "--seed", seed.to_s, "-v")
       times << (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).round
-      names = output.scan(/^ToolsTest#(\w+) = ([\d.]+) s = (\S)/)
+      names = output.scan(/^\w+#(\w+) = ([\d.]+) s = (\S)/)
       index = names.index { |name, _, _| name == QUIET }
       quiet = index && names[index]
       next unless quiet.nil? || quiet[2] != "." || quiet[1].to_f > 20

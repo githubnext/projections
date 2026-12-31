@@ -48,6 +48,17 @@ public final class LaunchTest {
     }
 
     @Test
+    void anApplicationWhoseMainClassIsNotPublicStarts() throws Exception {
+        if (ToolErrors.WINDOWS) {
+            return;
+        }
+        Path root = LiveRuns.directory("spring-launch-not-public");
+        Map<String, String> read = started(revision(root), "abandon", ",\"mainClass\":\"com.example.NotPublic\"");
+        assertEqual("com.example.NotPublic", read.get("application"));
+        LiveRuns.remove(root);
+    }
+
+    @Test
     void aSecondExtractorKeepsTheWebTypeAndHoldsTheRunAsSpringRoutesNeeds() throws Exception {
         if (ToolErrors.WINDOWS) {
             return;

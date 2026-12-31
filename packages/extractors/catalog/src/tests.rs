@@ -508,25 +508,18 @@ fn a_scripted_definition_is_looked_up_as_the_built_in_it_composes() {
     assert!(runs_no_tool("nuget-dependencies", &import));
     assert!(!reads_files_only("nuget-dependencies", &import));
     assert!(!runs_no_tool("nuget-dependencies", &json!({})));
-    // A restore of a project outside the projection reads its directory too; one inside needs no more than the default.
-    assert_eq!(
-        scope(
-            "nuget-dependencies",
-            &json!({"projects": ["App/App.csproj", "../Shared/Shared.csproj"]})
-        ),
-        Some(vec![".".to_owned(), "../Shared".to_owned()])
-    );
-    assert_eq!(scope("nuget-dependencies", &json!({"projects": ["App/App.csproj"]})), None);
-    // However it is spelled: a path that leaves through a subdirectory is outside too, one that comes back is inside.
-    assert_eq!(
-        scope("nuget-dependencies", &json!({"projects": ["sub/../../Shared/Shared.csproj"]})),
-        Some(vec![".".to_owned(), "../Shared".to_owned()])
-    );
-    assert_eq!(
-        scope("nuget-dependencies", &json!({"projects": ["../App/../src/App/App.csproj"]})),
-        Some(vec![".".to_owned(), "../src/App".to_owned()])
-    );
-    assert_eq!(scope("nuget-dependencies", &json!({"projects": ["./sub/../App/App.csproj"]})), None);
+    // A restore of a project outside the projection reads the whole revision, however its path is spelled; one inside
+    // reads the projection, and an import its assets files.
+    let beyond = |projects: Value| reads_beyond_project("nuget-dependencies", &json!({"projects": projects}));
+    assert!(beyond(json!(["App/App.csproj", "../Shared/Shared.csproj"])));
+    assert!(beyond(json!(["sub/../../Shared/Shared.csproj"])));
+    assert!(!beyond(json!(["App/App.csproj", "./sub/../App/App.csproj"])));
+    assert!(!reads_beyond_project(
+        "nuget-dependencies",
+        &json!({"projects": ["../Shared/Shared.csproj"], "assetsPaths": ["obj/project.assets.json"]})
+    ));
+    // Only Windows separates a path's parts at `\`, as the SDK resolves it: elsewhere `sub\part` is one name.
+    assert_eq!(beyond(json!(["sub\\part/../../Domain/Domain.csproj"])), cfg!(unix));
 }
 
 #[test]

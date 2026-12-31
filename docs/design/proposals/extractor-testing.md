@@ -627,8 +627,17 @@ A case's directory is the examined revision's project:
   linking the installed packages only for the extractor's own imports; otherwise
   borrowing the checkout's installed dependencies. The request is the one the
   runner builds for that copy (its file list, the declared scope, the project, a
-  result file). With `--container-image`, a case runs in the container, as any
-  run does.
+  result file).
+- **Containers.** With `--container-image`, a case runs in the container only
+  where a run would today: for a repository-owned executable extractor, on a
+  read-only copy, with nothing prepared. The runner refuses container mode for
+  installed built-ins and their Starlark scripts
+  ([`extract.rs`](../../../packages/cli/src/runtime/extract.rs),
+  [`scripted.rs`](../../../packages/cli/src/runtime/scripted.rs)), so a
+  built-in's case, a `preserves` case whose baseline is a built-in, and a case
+  that needs preparation fail in container mode, saying why, rather than run
+  outside it. Preparing inside a container is out of scope for the first
+  version, and outside the feasibility check.
 - **Preparation.** A case runs its definition's `execution.prepare` steps (the
   [environment's prepare steps](../../runner/environments.md) it names, or all
   of them when it names none) in its copy, under `--trust`, exactly as a real

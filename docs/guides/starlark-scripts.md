@@ -376,10 +376,7 @@ def owners(context):
 
 `azure-what-if` offers the same, as `@projections/azure`:
 `"extractor": {"builtin": "azure-what-if", "script": "<path>.star"}`. Its
-`options` are `whatIfJsonPath` with `templateJsonPath`, or the Azure CLI's
-(`azPath`, `templateFile`, `scope`, `resourceGroup`, `mode`, `location`,
-`managementGroupId`, `subscription` and `parameters`), as the built-in read
-them.
+`options` are its inputs, as the built-in read them.
 
 - **`load("@projections/azure", "azure")`** gives `azure.defaults(options)`; the
   stage names `azure.WHAT_IF`, `azure.RESOURCES`, `azure.CONTAINMENT`,

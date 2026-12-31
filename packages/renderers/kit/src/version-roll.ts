@@ -23,14 +23,17 @@ export interface RolledGlyph {
   key: string
   /** The one character the glyph draws. */
   text: string
-  /** How far the glyph's center is from the version's right end, in character advances. */
-  center: number
+  /**
+   * How far the glyph's center is from the version's right end, in character advances. Every glyph
+   * `versionRollFrame` draws has it; one made otherwise may give `centre`, its earlier spelling, instead.
+   */
+  center?: number
   /**
    * `center` under its earlier, UK spelling.
    *
    * @deprecated Use `center` (deprecations: renderer-uk-names).
    */
-  centre: number
+  centre?: number
   /** How far the glyph is from its baseline, in card units: negative above it, positive below. */
   rise: number
   /** How opaque the glyph is: 1 holding still, fading out as it leaves and in as it arrives. */
@@ -189,8 +192,11 @@ const arrivingRise = (mix: number) => rounded(versionRoll.rise * (1 - mix))
 const leavingRise = (mix: number) => rounded(-versionRoll.rise * mix)
 
 /** A glyph with its `center` also under its earlier, UK spelling, which `RolledGlyph` keeps until 0.17.0. */
-// eslint-disable-next-line @typescript-eslint/no-deprecated -- The UK-spelled field stays until 0.17.0 (deprecations: renderer-uk-names).
-const withEarlierCentre = (glyph: Omit<RolledGlyph, 'centre'>): RolledGlyph => ({...glyph, centre: glyph.center})
+const withEarlierCentre = (glyph: Omit<RolledGlyph, 'centre'> & {center: number}): RolledGlyph & {center: number; centre: number} => ({
+  ...glyph,
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- The UK-spelled field stays until 0.17.0 (deprecations: renderer-uk-names).
+  centre: glyph.center,
+})
 
 /**
  * The glyphs of a version change (`versionColumns`) at `progress` through the card's step, right-aligned as the card's
@@ -201,8 +207,8 @@ const withEarlierCentre = (glyph: Omit<RolledGlyph, 'centre'>): RolledGlyph => (
  * move sideways only while room opens or closes to their right). At 0 it is the old version's glyphs where the plain
  * text draws them, at 1 the new one's. A pure function of `progress`, so scrubbing back draws the same frames.
  */
-export function versionRollFrame(columns: readonly VersionColumn[], progress: number): RolledGlyph[] {
-  const glyphs: Omit<RolledGlyph, 'centre'>[] = []
+export function versionRollFrame(columns: readonly VersionColumn[], progress: number): (RolledGlyph & {center: number; centre: number})[] {
+  const glyphs: (Omit<RolledGlyph, 'centre'> & {center: number})[] = []
   for (const {index, column, mix, centre} of rollGeometry(columns, progress).toReversed()) {
     if (!changes(column)) {
       glyphs.push({key: String(index), text: column.before ?? '', center: centre, rise: 0, opacity: 1, role: 'still'})

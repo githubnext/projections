@@ -1,6 +1,6 @@
 // Edge labels as drawn (#739): pills on their routes, and a note under a drawing whose labels didn't all fit.
 import {labelText, type EdgeLabel, type EdgeLabelPart} from '../../graph-canvas/edge-labels.js'
-import type {LabelBox, PlacedEdgeLabel} from '../../graph-canvas/edge-label-placement.js'
+import {placedCenter, type LabelBox, type PlacedEdgeLabel} from '../../graph-canvas/edge-label-placement.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {edgeLabelMetrics} from '../../constants/react.js'
 import {pathPrecision} from '../../constants.js'
@@ -9,6 +9,9 @@ import {useRef, type CSSProperties} from 'react'
 import {useFilteredWith} from './filtered-with.js'
 import {formatKitMessage} from '../../messages.js'
 import {useKitMessages} from '../messages.js'
+
+/** A point as the `data-edge-label-centre` attribute writes it: `x,y`. */
+const pointText = ({x, y}: {x: number; y: number}) => `${x},${y}`
 
 /**
  * A part's paint: muted text by its class, or its change hue blended in by its emphasis (`changeTextFill`), with the
@@ -46,7 +49,7 @@ export function EdgeLabelLayer({
   if (!placed.length) return null
   return (
     <g ref={layer} className="pk-edge-labels" aria-hidden="true">
-      {placed.map(({label, box, center, hang, crowded}) => (
+      {placed.map(({label, box, hang, crowded, ...where}) => (
         <g
           key={label.key}
           className={`pk-edge-label${recedes(label.key) ? ' receded' : ''}`}
@@ -56,7 +59,7 @@ export function EdgeLabelLayer({
           {...(crowded ? {'data-edge-label-crowded': ''} : {})}
           data-edge-label-of={label.key}
           data-projections-label={label.key}
-          data-edge-label-centre={`${center.x},${center.y}`}
+          data-edge-label-centre={pointText(placedCenter(where))}
         >
           <title>{labelText(label)}</title>
           <PillShape box={box} />

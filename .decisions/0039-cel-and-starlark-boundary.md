@@ -45,6 +45,7 @@ paths:
 links:
   - "https://github.com/githubnext/projections/pull/1343"
   - ".decisions/0117-conventions-are-code.md"
+  - ".decisions/0120-every-built-in-can-be-customized.md"
   - docs/design/proposals/embedded-transform-language.md
 ---
 
@@ -70,6 +71,10 @@ versioning.
 
 ## Implications
 
+- Scope note: Starlark scripts now cover every built-in with no programming
+  language of its own to be customized in, not only those that read a format
+  ([0120](0120-every-built-in-can-be-customized.md)). Where CEL ends and a stage
+  begins is unchanged.
 - Scope note: extractor options take no CEL at all
   ([0117](0117-conventions-are-code.md)), so the `prisma-schema` and
   `go-orm-schema` hooks below are removed. This record still sets the size of a

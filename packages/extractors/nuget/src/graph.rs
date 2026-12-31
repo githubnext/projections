@@ -127,7 +127,13 @@ impl Dependencies<'_> {
                         } else {
                             (by_recorded, by_location)
                         };
-                        unique(first.clone()).or_else(|| unique(then.clone())).or(first).or(then)
+                        // When the first finds several, the other only narrows them: a project it finds that isn't
+                        // among them can't be the one the reference names.
+                        let narrowed = match (&first, then.clone()) {
+                            (Some(candidates), Some(ids)) => Some(ids.into_iter().filter(|id| candidates.contains(id)).collect()),
+                            (_, then) => then,
+                        };
+                        unique(first.clone()).or_else(|| unique(narrowed)).or(first).or(then)
                     });
                     let referenced = match by_reference.as_deref() {
                         Some([only]) => Some(only.clone()),

@@ -16,7 +16,9 @@ any scope:
   Cargo and the other manifests it inspects.
 - An OSV check (`node tools/scripts/osv-scan.mjs --base HEAD^1`) reads the
   lockfiles listed below at the pull request's merge commit and at its base, and
-  checks only the packages whose locked version the change adds or moves.
+  checks only the packages whose locked version the change adds or moves,
+  comparing each lockfile with itself and names as their ecosystem does (PyPI's
+  normalized names, NuGet's case-insensitive ones).
 
 An advisory in a dependency the pull request leaves alone never fails it, even
 when it edits the same manifest or lockfile.

@@ -3,7 +3,6 @@ import {readFile} from 'node:fs/promises'
 import {test} from 'node:test'
 import {
   changedPackages,
-  dueAllowances,
   goPackages,
   lockedPackages,
   nugetPackages,
@@ -11,7 +10,8 @@ import {
   requirementsPackages,
   scanned,
   vendoredCrate,
-} from './osv-scan.mjs'
+} from './osv-lockfiles.mjs'
+import {dueAllowances} from './osv-scan.mjs'
 
 const fixtures = new URL('../../packages/extractors/python-dependencies/tests/fixtures/', import.meta.url)
 const names = packages => packages.map(({name, version}) => `${name}@${version}`)
@@ -163,6 +163,24 @@ test("a pull request's check covers only the dependencies it adds or moves to an
     names(lockedPackages(['service/requirements.txt'], path => (path === 'service/requirements.txt' ? 'django==5.2.1\n' : undefined))),
     ['django@5.2.1'],
   )
+})
+
+test('a check compares each lockfile with itself, and names as their ecosystem does', () => {
+  const nuget = packages =>
+    JSON.stringify({dependencies: {'net8.0': Object.fromEntries(packages.map(([name, resolved]) => [name, {type: 'Direct', resolved}]))}})
+  const base = {
+    'a/packages.lock.json': nuget([['Newtonsoft.Json', '13.0.1']]),
+    'b/packages.lock.json': nuget([['Newtonsoft.Json', '13.0.3']]),
+    'service/requirements.txt': 'Django==5.2.1\nzope.interface==7.2\n',
+  }
+  const head = {
+    'a/packages.lock.json': nuget([['newtonsoft.json', '13.0.1']]),
+    'b/packages.lock.json': nuget([['Newtonsoft.Json', '13.0.1']]),
+    'service/requirements.txt': 'django==5.2.1\nzope_interface==7.2\n',
+  }
+  const locked = files => lockedPackages(Object.keys(files), path => files[path])
+  // b moves down to a version a already locked, which is still a move; the renamed spellings aren't.
+  assert.deepEqual(names(changedPackages(locked(base), locked(head))), ['Newtonsoft.Json@13.0.1'])
 })
 
 test('an allowance is due at the release it names and every later one, a prerelease of it included', () => {

@@ -5,7 +5,7 @@
 import {execFileSync, spawnSync} from 'node:child_process'
 import {join} from 'node:path'
 import {advisoryListingBytes} from '../constants.ts'
-import {arrayOf, errorMessage, isBoolean, isString, parseJson, shape} from './guards.ts'
+import {arrayOf, errorMessage, isBoolean, isString, optional, parseJson, shape} from './guards.ts'
 
 /** An advisory in a dependency the release adds or changes. */
 export interface AdvisoryFinding {
@@ -31,7 +31,7 @@ export interface AdvisoryListing {
   since: string
   findings: AdvisoryFinding[]
   due: DueAllowance[]
-  /** Why there is no listing (OSV unreachable, say); it never stops the bump. */
+  /** Why there are no findings (OSV unreachable, say): the due allowances, read locally, are still listed. It never stops the bump. */
   error?: string
 }
 
@@ -51,6 +51,7 @@ function previousReleaseTag(root: string): string | undefined {
 const scanOutput = shape({
   findings: arrayOf(shape({id: isString, ecosystem: isString, name: isString, version: isString, allowed: isBoolean, summary: isString})),
   due: arrayOf(shape({ids: arrayOf(isString), revisit: isString, reason: arrayOf(isString), exit: isString})),
+  error: optional(isString),
 })
 
 /** Runs the OSV scan of what changed since the previous release's tag, listing rather than failing. */
@@ -63,8 +64,9 @@ export const listReleaseAdvisories: AdvisoryLister = (root, version) => {
       [join(root, 'tools/scripts/osv-scan.mjs'), '--base', since, '--warn', '--json', '--revisit', version],
       {cwd: root, encoding: 'utf8', maxBuffer: advisoryListingBytes, stdio: ['ignore', 'pipe', 'pipe']},
     )
-    const {findings, due} = parseJson(output, scanOutput, 'the OSV scan')
-    return {since, findings, due: due.map(allowance => ({...allowance, reason: allowance.reason.join(' ')}))}
+    const {findings, due, error} = parseJson(output, scanOutput, 'the OSV scan')
+    const listing = {since, findings, due: due.map(allowance => ({...allowance, reason: allowance.reason.join(' ')}))}
+    return error === undefined ? listing : {...listing, error}
   } catch (error) {
     // The listing is advice: a scan that can't run (OSV unreachable, say) is reported in it, never fails the bump.
     return {since, findings: [], due: [], error: errorMessage(error).split('\n')[0] ?? ''}
@@ -75,7 +77,7 @@ export const listReleaseAdvisories: AdvisoryLister = (root, version) => {
 export function advisoryNote(listing: AdvisoryListing | undefined): string | undefined {
   if (listing === undefined) return undefined
   if (listing.error !== undefined) {
-    return `# Couldn't list advisories since ${listing.since} (${listing.error}): run node tools/scripts/osv-scan.mjs --base ${listing.since} --warn before tagging`
+    return `# Couldn't list advisories since ${listing.since} (${listing.error}), and ${listing.due.length} allowances are due to revisit: run node tools/scripts/osv-scan.mjs --base ${listing.since} --warn before tagging`
   }
   const open = listing.findings.filter(finding => !finding.allowed).length
   if (open === 0 && listing.due.length === 0) return undefined

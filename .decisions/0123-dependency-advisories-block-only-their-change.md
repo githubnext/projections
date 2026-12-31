@@ -30,7 +30,7 @@ paths:
   - '.github/workflows/ci.yml'
   - '.github/workflows/advisories.yml'
   - '.github/advisory-allowances.json'
-  - 'tools/scripts/osv-scan.mjs'
+  - 'tools/scripts/osv-*.mjs'
   - 'tools/cli/src/commands/version.ts'
   - 'docs/maintainers/dependency-advisories.md'
 links:

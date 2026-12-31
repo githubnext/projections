@@ -357,6 +357,17 @@ test('the release bump lists advisories since the previous release to weigh, nev
     assert.equal(report.status, 'pass')
     assert.deepEqual(report.advisories, listing)
     assert.match(report.next[0] ?? '', /1 unallowed advisories in dependencies changed since v0\.1\.0, 1 allowances due to revisit/u)
+    // OSV out of reach: the allowances due, read locally, are still named.
+    const unreachable = versionReport(root, {
+      set: '0.2.0',
+      lookup: () => new Map(),
+      advisories: () => ({...listing, findings: [], error: 'OSV /querybatch answered 503'}),
+    })
+    assert.equal(unreachable.status, 'pass')
+    assert.match(
+      unreachable.next[0] ?? '',
+      /Couldn't list advisories since v0\.1\.0 \(OSV \/querybatch answered 503\), and 1 allowances are due/u,
+    )
   } finally {
     rmSync(root, {recursive: true, force: true})
   }

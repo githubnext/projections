@@ -243,7 +243,7 @@ function lucide(node: IconNode): string {
       .filter(([, value]) => value !== undefined)
       .map(([key, value]) => ` ${key}="${String(value).replaceAll('"', '&quot;')}"`)
       .join('')
-  const children = node.map(([tag, values]) => `<${tag}${attributes(values as Record<string, string | number | undefined>)}/>`).join('')
+  const children = node.map(([tag, values]) => `<${tag}${attributes(values)}/>`).join('')
   return svgIconValue(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="${outlineIconStrokeWidth}" stroke-linecap="round" stroke-linejoin="round">${children}</svg>`,
   )

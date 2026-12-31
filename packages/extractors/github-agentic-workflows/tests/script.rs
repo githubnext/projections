@@ -436,3 +436,40 @@ def check(context):
         .with_files(repository_files(root.path()).unwrap());
     collect_script(&cx, &script).unwrap();
 }
+
+#[test]
+fn an_unknown_field_named_with_the_integer_mark_is_a_string_to_a_later_stage() {
+    let root = tempfile::tempdir().unwrap();
+    let workflows = root.path().join(".github/workflows");
+    fs::create_dir_all(&workflows).unwrap();
+    fs::write(workflows.join("triage.md"), "---\non: issues\n\"\u{E000}1\": true\n---\nTriage.\n").unwrap();
+    let script = Script {
+        path: "extract.star".to_owned(),
+        source: r#"load("@projections/agentic", "agentic")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return agentic.defaults(options).after(agentic.GRAPH, stage("acme/check", check))
+
+def check(context):
+    for workflow in context.entities(kind = "workflow"):
+        data = workflow["data"]
+        if data["unrecognized"] != ["\uE0001"]:
+            fail("unrecognized is %r" % data["unrecognized"])
+        if [entry["field"] for entry in data["unrecognizedValues"]] != ["\uE0001"]:
+            fail("unrecognizedValues are %r" % data["unrecognizedValues"])
+        if [finding["field"] for finding in data["findings"] if finding["kind"] == "unrecognized"] != ["\uE0001"]:
+            fail("findings are %r" % data["findings"])
+"#
+        .to_owned(),
+    };
+    let definition = json!({"id": "agentic", "extractor": "github-agentic-workflows", "inputs": {}});
+    let process = Process {
+        trusted: true,
+        ..Process::new(root.path())
+    };
+    let cx = process
+        .context(root.path(), definition)
+        .with_files(repository_files(root.path()).unwrap());
+    collect_script(&cx, &script).unwrap();
+}

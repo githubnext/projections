@@ -39,25 +39,28 @@ test('preparing starts a run, reports each new event once and returns the finish
 test("a refused preparation fails with the backend's reason, and aborting cancels it in the backend", async () => {
   const refused = {request: async () => ({status: 403, contentType: 'application/json', body: {error: 'trust the workspace'}, size: 1})}
   await assert.rejects(prepareEnvironment(refused, {}, noop), /trust the workspace/u)
-  const requests = []
-  const abort = new AbortController()
-  const slow = {
-    async request(request) {
-      requests.push(request)
-      if (request.path === '/api/prepare') return {status: 202, contentType: 'application/json', body: {id: 'r2'}, size: 1}
-      if (request.path.endsWith('/cancel')) return {status: 200, contentType: 'application/json', body: {}, size: 1}
-      abort.abort()
-      return {
-        status: 200,
-        contentType: 'application/json',
-        body: {id: 'r2', status: requests.some(r => r.path.endsWith('/cancel')) ? 'canceled' : 'running', events: []},
-        size: 1,
-      }
-    },
+  // A CLI before 0.16 spells the canceled run `cancelled`; either way, the run says `canceled`.
+  for (const spelling of ['canceled', 'cancelled']) {
+    const requests = []
+    const abort = new AbortController()
+    const slow = {
+      async request(request) {
+        requests.push(request)
+        if (request.path === '/api/prepare') return {status: 202, contentType: 'application/json', body: {id: 'r2'}, size: 1}
+        if (request.path.endsWith('/cancel')) return {status: 200, contentType: 'application/json', body: {}, size: 1}
+        abort.abort()
+        return {
+          status: 200,
+          contentType: 'application/json',
+          body: {id: 'r2', status: requests.some(r => r.path.endsWith('/cancel')) ? spelling : 'running', events: []},
+          size: 1,
+        }
+      },
+    }
+    const run = await prepareEnvironment(slow, {}, noop, abort.signal, 1)
+    assert.equal(run.status, 'canceled', spelling)
+    assert.ok(requests.some(request => request.method === 'POST' && request.path === '/api/prepare/r2/cancel'))
   }
-  const run = await prepareEnvironment(slow, {}, noop, abort.signal, 1)
-  assert.equal(run.status, 'canceled')
-  assert.ok(requests.some(request => request.method === 'POST' && request.path === '/api/prepare/r2/cancel'))
 })
 
 test('event lines, workspace arguments and provenance badges', () => {

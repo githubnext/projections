@@ -473,3 +473,50 @@ def check(context):
         .with_files(repository_files(root.path()).unwrap());
     collect_script(&cx, &script).unwrap();
 }
+
+#[test]
+fn names_from_yaml_keys_are_strings_to_a_later_stage_and_parsed_ones_stay_as_parsed() {
+    let root = tempfile::tempdir().unwrap();
+    let workflows = root.path().join(".github/workflows");
+    fs::create_dir_all(&workflows).unwrap();
+    fs::write(
+        workflows.join("keys.md"),
+        "---\non:\n  \"\u{E000}1\": {}\njobs:\n  \"\u{E000}1\":\n    runs-on: ubuntu-latest\nsafe-outputs:\n  \"\u{E000}1\": {}\n  jobs:\n    \"\u{E000}1\": {}\n---\nKeys.\n",
+    )
+    .unwrap();
+    fs::write(workflows.join("text.md"), "---\non: \"\u{E000}1\"\n---\nText.\n").unwrap();
+    let script = Script {
+        path: "extract.star".to_owned(),
+        source: r#"load("@projections/agentic", "agentic")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return agentic.defaults(options).after(agentic.GRAPH, stage("acme/check", check))
+
+def check(context):
+    for workflow in context.entities(kind = "workflow"):
+        data = workflow["data"]
+        events = [trigger["event"] for trigger in data["triggers"]]
+        if events != ["\uE0001"]:
+            fail("%s: triggers are %r" % (workflow["label"], data["triggers"]))
+        if workflow["label"] != "keys":
+            continue
+        if data["custom"]["jobs"] != ["\uE0001"]:
+            fail("custom is %r" % data["custom"])
+        if data["safeOutputs"]["jobs"] != ["\uE0001"]:
+            fail("safe-output jobs are %r" % data["safeOutputs"]["jobs"])
+        if "\uE0001" not in [handler["kind"] for handler in data["safeOutputs"]["handlers"]]:
+            fail("handlers are %r" % data["safeOutputs"]["handlers"])
+"#
+        .to_owned(),
+    };
+    let definition = json!({"id": "agentic", "extractor": "github-agentic-workflows", "inputs": {}});
+    let process = Process {
+        trusted: true,
+        ..Process::new(root.path())
+    };
+    let cx = process
+        .context(root.path(), definition)
+        .with_files(repository_files(root.path()).unwrap());
+    collect_script(&cx, &script).unwrap();
+}

@@ -66,8 +66,11 @@ if (index.base.missing) {
   process.exit(0)
 }
 
-/** Whether `error` says the token can't write the pull request's artifacts at all: nothing else would publish either. */
-const forbidden = error => error.status === 403 || error.status === 404
+/**
+ * Whether `error` says the token can't write the pull request's artifacts at all, rejected (401) or without the
+ * permission (403, 404): nothing else would publish either.
+ */
+const forbidden = error => [401, 403, 404].includes(error.status)
 /**
  * `write()`'s answer (`answer`), or, after a warning saying `what` failed, GitHub's refusal of that one request
  * (`refused`: a 422 or a 429, say), so the rest still publish. A token that can't write artifacts at all stops them all

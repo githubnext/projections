@@ -1941,6 +1941,15 @@ test("the artifact command leaves out a page GitHub refuses, with GitHub's answe
       ['services'],
     )
     assert.equal(forbidden.outputs.unpublished, '[]')
+    // A rejected token stops them too, rather than trying every page.
+    api.state.fail.clear()
+    api.state.fail.set(/^PUT \/pulls\/3\/artifacts\//u, 401)
+    const puts = () => api.state.requests.filter(request => request.method === 'PUT').length
+    const before = puts()
+    const rejected = await publish()
+    assert.equal(rejected.status, 0, rejected.stderr)
+    assert.match(rejected.stdout, /GitHub returned 401 for PUT .*The job needs pull-requests: write\./u)
+    assert.equal(puts() - before, 1)
   } finally {
     api.close()
     rmSync(directory, {recursive: true, force: true})

@@ -199,6 +199,28 @@ class RoutesExtendTest < Minitest::Test
     assert_equal 4, refused
   end
 
+  # Statements given to the mapper unfrozen (by an extension, or a `draw` loader of its own) are frozen through and
+  # through when it runs them: a method can't change a call's arguments in place, so a concern expanded again gives the
+  # next call its arguments as written.
+  def test_statements_given_unfrozen_are_frozen_before_a_method_sees_them
+    given = []
+    refused = 0
+    dsl = Routes::Dsl.rails.define("api_version") do |_mapper, _expr, call, _options|
+      given << call.positional.first.value.dup
+      call.positional.first.value << "-changed"
+    rescue FrozenError
+      refused += 1
+    end
+    statements = GitHubNext::Projections::Rails::Ruby.parse(
+      %(concern :versioned do\n  api_version "v1"\nend\nconcerns :versioned\nconcerns :versioned\n), "config/routes.rb"
+    )
+    refute Ractor.shareable?(statements)
+    Routes::Mapper.new("config/routes.rb", GitHubNext::Projections::Rails::Inflections.new, false, ->(_) {}, dsl).run(statements)
+    assert_equal %w[v1 v1], given
+    assert_equal 2, refused
+    assert Ractor.shareable?(statements)
+  end
+
   # Code a method expands is placed at its line and frozen as a routes file's is: a method it calls can't change the
   # call's arguments or block in place, so the next expansion gives it the call as written.
   def test_code_a_method_expands_gives_the_methods_it_calls_frozen_calls

@@ -56,9 +56,10 @@ module GitHubNext
             nil
           end
 
-          # Evaluates the statements of a `draw` block or a routing block.
+          # Evaluates the statements of a `draw` block or a routing block. It freezes `statements` through and through, in
+          # place, as a routes file's are, so a method can't change them for the next expansion.
           def run(statements)
-            statements.each do |statement|
+            Ractor.make_shareable(statements).each do |statement|
               case statement
               when Ruby::Expr
                 call = statement.as_call
@@ -76,8 +77,10 @@ module GitHubNext
 
           # Evaluates `call`, the call `expr` makes, as the DSL's method of its name does: a method the DSL lacks is
           # recorded as unresolved, and so is a call whose arguments or options are computed where the method needs them
-          # literal.
+          # literal. It freezes `expr` and `call` through and through, in place, as a routes file's are.
           def evaluate(expr, call)
+            Ractor.make_shareable(expr)
+            Ractor.make_shareable(call)
             name = call.name
             method = @dsl[name]
             unless method

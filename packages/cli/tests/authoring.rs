@@ -32,6 +32,7 @@ fn repository(manifest: Option<&str>) -> tempfile::TempDir {
     git(root.path(), &["init", "--template=", "--quiet"]);
     git(root.path(), &["config", "user.name", "Authoring fixture"]);
     git(root.path(), &["config", "user.email", "authoring@example.invalid"]);
+    crate::support::install_prisma(root.path());
     if let Some(manifest) = manifest {
         fs::write(root.path().join(manifest), "{}\n").unwrap();
     }
@@ -1264,7 +1265,7 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
 }
 
 #[test]
-fn explore_excludes_prisma_8_contracts_from_proposals() {
+fn explore_proposes_a_prisma_8_schema_and_its_earlier_files_alone_beside_one() {
     let repo = repository(None);
     let root = repo.path();
     fs::create_dir_all(root.join("db")).unwrap();
@@ -1274,21 +1275,15 @@ fn explore_excludes_prisma_8_contracts_from_proposals() {
 
     let list = || -> Value { serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap() };
     let only_new = list();
-    assert!(
-        only_new["candidates"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|item| item["extractor"] != "prisma-schema"),
-        "{only_new}"
-    );
-    let omitted = only_new["notProposed"]
+    let proposed = only_new["candidates"]
         .as_array()
         .unwrap()
         .iter()
         .find(|item| item["extractor"] == "prisma-schema")
         .unwrap();
-    assert!(omitted["reason"].as_str().unwrap().contains("which explore doesn't propose yet"));
+    assert_eq!(proposed["definition"]["inputs"]["schema"], "db/contract.prisma", "{only_new}");
+    // Its contract isn't committed yet: the proposal says to emit and commit it.
+    assert!(proposed["needs"].to_string().contains("prisma contract emit"), "{proposed}");
 
     fs::write(
         root.join("db/schema.prisma"),
@@ -2365,19 +2360,38 @@ fn swept_repository() -> tempfile::TempDir {
     repo
 }
 
+/// [`swept_repository`] with a GraphQL schema, which `graphql-schema` reads from its files alone: a pure built-in, whose
+/// sweep results adopt reuses in any environment.
+fn pure_swept_repository() -> tempfile::TempDir {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("schema")).unwrap();
+    let schema = "type User {\n  id: ID!\n}\n";
+    fs::write(root.join("schema/schema.graphql"), schema).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    merge(root, "posts", 7, "Add posts", || {
+        fs::write(root.join("schema/schema.graphql"), format!("{schema}type Post {{\n  id: ID!\n}}\n")).unwrap();
+    });
+    merge(root, "docs", 8, "Write docs", || {
+        fs::write(root.join("README.md"), "# Docs\n").unwrap();
+    });
+    repo
+}
+
 #[test]
 fn a_json_sweep_reports_progress_and_adopt_bookmarks_across_its_range() {
-    let repo = swept_repository();
+    let repo = pure_swept_repository();
     let root = repo.path();
-    let output = cli(root, &["explore", "--sweep", "--json", "-p", "prisma-schema"]);
+    let output = cli(root, &["explore", "--sweep", "--json", "-p", "graphql-schema"]);
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     succeed(output);
     assert!(stderr.contains("Swept 1 of 2 changes\nSwept 2 of 2 changes\n"), "{stderr}");
 
     // Adopt looks for bookmarks across the latest sweep's range: here only #8, which touched none of the schema's
     // relevance hints. The sweep checked them on it, and adopt reads that result too, in case it changed the schema.
-    succeed(cli(root, &["explore", "--sweep", "--json", "--last", "1", "-p", "prisma-schema"]));
-    let output = cli(root, &["adopt", "prisma-schema", "--dry-run", "--json"]);
+    succeed(cli(root, &["explore", "--sweep", "--json", "--last", "1", "-p", "graphql-schema"]));
+    let output = cli(root, &["adopt", "graphql-schema", "--dry-run", "--json"]);
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
     let notes = adopted["notes"].to_string();
@@ -2387,23 +2401,23 @@ fn a_json_sweep_reports_progress_and_adopt_bookmarks_across_its_range() {
     );
     assert!(
         notes.contains(
-            "prisma-schema showed no change in the 1 change of the last 1 change sampled outside its relevance hints, so nothing was bookmarked"
+            "graphql-schema showed no change in the 1 change of the last 1 change sampled outside its relevance hints, so nothing was bookmarked"
         ),
         "{notes}"
     );
     assert!(
-        notes.contains("results for prisma-schema on the 1 change, extracting nothing again"),
+        notes.contains("results for graphql-schema on the 1 change, extracting nothing again"),
         "{notes}"
     );
     assert!(!stderr.contains("Swept "), "{stderr}");
     // A wider range: the second sweep kept its result for #8 beside the first's for #7, so adopt sweeps nothing.
-    let output = cli(root, &["adopt", "prisma-schema", "--dry-run", "--json", "--last", "2"]);
+    let output = cli(root, &["adopt", "graphql-schema", "--dry-run", "--json", "--last", "2"]);
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
     assert!(!stderr.contains("Swept "), "{stderr}");
-    let reused = "Reused the latest `explore --sweep` results for prisma-schema on all 2 changes, extracting nothing again";
+    let reused = "Reused the latest `explore --sweep` results for graphql-schema on all 2 changes, extracting nothing again";
     assert_eq!(adopted["notes"], json!([reused]), "{adopted}");
-    assert!(adopted["bookmarked"].to_string().contains("prisma-schema-pr-7"), "{adopted}");
+    assert!(adopted["bookmarked"].to_string().contains("graphql-schema-pr-7"), "{adopted}");
 }
 
 /// Adopting projections from two sweeps, a later one of only some of them over the same window: the note says the
@@ -2461,7 +2475,7 @@ fn adopt_across_two_sweeps_says_where_each_projections_bookmarks_come_from() {
 
 #[test]
 fn adopt_reuses_the_latest_sweeps_results_while_they_match() {
-    let repo = swept_repository();
+    let repo = pure_swept_repository();
     let root = repo.path();
     let cache = tempfile::tempdir().unwrap();
     let run = |args: &[&str]| {
@@ -2473,9 +2487,9 @@ fn adopt_reuses_the_latest_sweeps_results_while_they_match() {
             .output()
             .unwrap()
     };
-    succeed(run(&["explore", "--sweep", "--json", "-p", "prisma-schema"]));
-    let reused = "Reused the latest `explore --sweep` results for prisma-schema on all 2 changes, extracting nothing again";
-    let output = run(&["adopt", "prisma-schema", "--dry-run", "--json"]);
+    succeed(run(&["explore", "--sweep", "--json", "-p", "graphql-schema"]));
+    let reused = "Reused the latest `explore --sweep` results for graphql-schema on all 2 changes, extracting nothing again";
+    let output = run(&["adopt", "graphql-schema", "--dry-run", "--json"]);
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
     assert!(stderr.contains(&format!("projections: note: {reused}\n")), "{stderr}");
@@ -2483,9 +2497,9 @@ fn adopt_reuses_the_latest_sweeps_results_while_they_match() {
     assert!(!stderr.contains("Swept "), "{stderr}");
     assert_eq!(adopted["notes"], json!([reused]), "{adopted}");
     // The reused results bookmark what a sweep would: #7, which changed the schema.
-    assert!(adopted["bookmarked"].to_string().contains("prisma-schema-pr-7"), "{adopted}");
+    assert!(adopted["bookmarked"].to_string().contains("graphql-schema-pr-7"), "{adopted}");
     // In text, the note is said once, on stderr.
-    let output = run(&["adopt", "prisma-schema", "--dry-run"]);
+    let output = run(&["adopt", "graphql-schema", "--dry-run"]);
     assert!(String::from_utf8_lossy(&output.stderr).contains(reused), "{output:?}");
     assert!(!succeed(output).contains(reused));
 
@@ -2498,13 +2512,13 @@ fn adopt_reuses_the_latest_sweeps_results_while_they_match() {
     let mut results: Value = serde_json::from_slice(&fs::read(&kept).unwrap()).unwrap();
     results["cliVersion"] = json!("0.0.0-older");
     fs::write(&kept, results.to_string()).unwrap();
-    let output = run(&["adopt", "prisma-schema", "--dry-run", "--json"]);
+    let output = run(&["adopt", "graphql-schema", "--dry-run", "--json"]);
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
     assert!(stderr.contains("Swept 2 of 2 changes"), "{stderr}");
     let notes = adopted["notes"].to_string();
     assert!(notes.contains("ran with projections 0.0.0-older, not "), "{notes}");
-    assert!(adopted["bookmarked"].to_string().contains("prisma-schema-pr-7"), "{adopted}");
+    assert!(adopted["bookmarked"].to_string().contains("graphql-schema-pr-7"), "{adopted}");
 }
 
 #[test]
@@ -2616,6 +2630,8 @@ fn adopt_after_a_sweep_extracts_an_environmental_projection_from_the_cache() {
     use std::os::unix::fs::PermissionsExt;
     let repo = repository(None);
     let root = repo.path();
+    // A Rust project, with no Node packages installed: Cargo's environment is the only one it extracts in.
+    fs::remove_dir_all(root.join("node_modules")).unwrap();
     fs::create_dir_all(root.join("src")).unwrap();
     fs::write(root.join("src/lib.rs"), "").unwrap();
     // Each change adds a local crate as a dependency, so Cargo needs no network.
@@ -2857,7 +2873,7 @@ fn a_json_lines_sweep_whose_reader_went_away_stops() {
 
 #[test]
 fn a_sweep_since_a_date_spreads_its_changes_across_the_window_and_adopt_keeps_it() {
-    let repo = swept_repository();
+    let repo = pure_swept_repository();
     let root = repo.path();
     let output = cli(
         root,
@@ -2870,7 +2886,7 @@ fn a_sweep_since_a_date_spreads_its_changes_across_the_window_and_adopt_keeps_it
             "--last",
             "1",
             "-p",
-            "prisma-schema",
+            "graphql-schema",
         ],
     );
     let swept: Value = serde_json::from_str(&succeed(output)).unwrap();
@@ -2895,7 +2911,7 @@ fn a_sweep_since_a_date_spreads_its_changes_across_the_window_and_adopt_keeps_it
         "{swept}"
     );
     // Adopt looks across the same window.
-    let adopted: Value = serde_json::from_str(&succeed(cli(root, &["adopt", "prisma-schema", "--dry-run", "--json"]))).unwrap();
+    let adopted: Value = serde_json::from_str(&succeed(cli(root, &["adopt", "graphql-schema", "--dry-run", "--json"]))).unwrap();
     let notes = adopted["notes"].to_string();
     assert!(
         notes.contains("Bookmarks are from the 2 changes the latest sweep swept, since 20")
@@ -2903,13 +2919,13 @@ fn a_sweep_since_a_date_spreads_its_changes_across_the_window_and_adopt_keeps_it
         "{notes}"
     );
     // It bookmarks the change sampled from the window that changed it, reusing the sweep's results.
-    assert!(adopted["bookmarked"].to_string().contains("prisma-schema-pr-7"), "{adopted}");
+    assert!(adopted["bookmarked"].to_string().contains("graphql-schema-pr-7"), "{adopted}");
     assert!(
-        notes.contains("results for prisma-schema on all 2 changes, extracting nothing again"),
+        notes.contains("results for graphql-schema on all 2 changes, extracting nothing again"),
         "{notes}"
     );
     // A window with no changes, and a --since that is neither a date nor a duration, say so.
-    let output = cli(root, &["explore", "--sweep", "--since", "2099-01-01", "-p", "prisma-schema"]);
+    let output = cli(root, &["explore", "--sweep", "--since", "2099-01-01", "-p", "graphql-schema"]);
     assert!(
         String::from_utf8_lossy(&output.stderr).contains("No changes since 2099-01-01"),
         "{output:?}"
@@ -2920,13 +2936,13 @@ fn a_sweep_since_a_date_spreads_its_changes_across_the_window_and_adopt_keeps_it
     git(clones.path(), &["clone", "--quiet", "--depth", "1", &url, "one"]);
     let output = cli(
         &clones.path().join("one"),
-        &["explore", "--sweep", "--since", "1d", "-p", "prisma-schema"],
+        &["explore", "--sweep", "--since", "1d", "-p", "graphql-schema"],
     );
     assert!(
         String::from_utf8_lossy(&output.stderr).contains("git fetch --unshallow"),
         "{output:?}"
     );
-    let output = cli(root, &["explore", "--sweep", "--since", "soon", "-p", "prisma-schema"]);
+    let output = cli(root, &["explore", "--sweep", "--since", "soon", "-p", "graphql-schema"]);
     assert!(
         String::from_utf8_lossy(&output.stderr).contains("a date (2026-11-01) or a duration"),
         "{output:?}"
@@ -2939,12 +2955,14 @@ fn a_sweep_of_a_shallow_clone_says_to_fetch_its_history() {
     let url = format!("file://{}", repo.path().display());
     let clones = tempfile::tempdir().unwrap();
     git(clones.path(), &["clone", "--quiet", "--depth", "1", &url, "one"]);
+    crate::support::install_prisma(&clones.path().join("one"));
     let output = cli(&clones.path().join("one"), &["explore", "--sweep", "-p", "prisma-schema"]);
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("shallow") && stderr.contains("git fetch --unshallow"), "{stderr}");
 
     git(clones.path(), &["clone", "--quiet", "--depth", "2", &url, "two"]);
+    crate::support::install_prisma(&clones.path().join("two"));
     let output = cli(&clones.path().join("two"), &["explore", "--sweep", "--json", "-p", "prisma-schema"]);
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     let swept: Value = serde_json::from_str(&succeed(output)).unwrap();
@@ -4301,15 +4319,15 @@ fn a_sweep_row_that_failed_before_any_change_has_the_failed_signal() {
     assert!(text.contains("Failed before sweeping any change: broken."), "{text}");
 }
 
-/// Commits a change to the prisma schema in `root`, dated `seconds` since the Unix epoch.
+/// Commits a change to the GraphQL schema in `root`, dated `seconds` since the Unix epoch.
 fn commit_at(root: &Path, seconds: u64, model: &str) {
-    let schema = root.join("prisma/schema.prisma");
+    let schema = root.join("schema/schema.graphql");
     let mut text = if schema.exists() {
         fs::read_to_string(&schema).unwrap()
     } else {
         String::new()
     };
-    text.push_str(&format!("model {model} {{\n  id Int @id\n}}\n"));
+    text.push_str(&format!("type {model} {{\n  id: ID!\n}}\n"));
     fs::create_dir_all(schema.parent().unwrap()).unwrap();
     fs::write(&schema, text).unwrap();
     git(root, &["add", "-A"]);
@@ -4369,7 +4387,7 @@ fn adopt_after_a_window_sweep_reuses_its_very_changes_though_the_window_moved_on
         "--last",
         "3",
         "-p",
-        "prisma-schema",
+        "graphql-schema",
     ])))
     .unwrap();
     // The window says where it starts, as resolved.
@@ -4387,11 +4405,11 @@ fn adopt_after_a_window_sweep_reuses_its_very_changes_though_the_window_moved_on
                 .as_secs(),
         ),
     ));
-    let reused = "Reused the latest `explore --sweep` results for prisma-schema on all 3 changes, extracting nothing again";
+    let reused = "Reused the latest `explore --sweep` results for graphql-schema on all 3 changes, extracting nothing again";
     // Twice: a dry run changes nothing a later adopt reuses. The sweep's own --since, however it is written, means
     // the same changes: resolved again, the window would hold 5 changes and spread 3 differently.
     for since in [None, None, Some("30d"), Some("30 days")] {
-        let mut args = vec!["adopt", "prisma-schema", "--dry-run", "--json"];
+        let mut args = vec!["adopt", "graphql-schema", "--dry-run", "--json"];
         args.extend(since.map(|since| ["--since", since]).into_iter().flatten());
         let output = run(&args);
         let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
@@ -4407,13 +4425,15 @@ fn adopt_after_a_window_sweep_reuses_its_very_changes_though_the_window_moved_on
         assert!(!stderr.contains("Swept "), "{since:?}: {stderr}");
     }
     // Another window is resolved now: its 5 changes, the 3 the sweep didn't cover swept.
-    let adopted: Value = serde_json::from_str(&succeed(run(&["adopt", "prisma-schema", "--dry-run", "--json", "--since", "29d"]))).unwrap();
+    let adopted: Value =
+        serde_json::from_str(&succeed(run(&["adopt", "graphql-schema", "--dry-run", "--json", "--since", "29d"]))).unwrap();
     let notes = adopted["notes"].to_string();
     assert!(notes.contains("Bookmarks are from 5 changes since 20"), "{notes}");
     assert!(notes.contains("on 2 of 5 changes, and swept the other 3"), "{notes}");
     // So is the sweep's own once HEAD has moved.
     commit_at(root, now, "G");
-    let adopted: Value = serde_json::from_str(&succeed(run(&["adopt", "prisma-schema", "--dry-run", "--json", "--since", "30d"]))).unwrap();
+    let adopted: Value =
+        serde_json::from_str(&succeed(run(&["adopt", "graphql-schema", "--dry-run", "--json", "--since", "30d"]))).unwrap();
     let notes = adopted["notes"].to_string();
     assert!(notes.contains("Bookmarks are from 6 changes since 20"), "{notes}");
 }

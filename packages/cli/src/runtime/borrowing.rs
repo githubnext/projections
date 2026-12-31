@@ -44,7 +44,7 @@ impl Reads {
     /// What an extraction with `definition` may read.
     pub(super) fn of(definition: &Value) -> Self {
         let packages = match &definition["extractor"] {
-            Value::String(id) => crate::extractors::packages(id),
+            Value::String(id) => crate::extractors::packages(id, &definition["inputs"]),
             _ => Packages::Any,
         };
         Self {

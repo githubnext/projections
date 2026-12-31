@@ -301,7 +301,6 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ("rust-public-api", json!({"rustdocJson": "rust/rustdoc.json"})),
         ("github-actions-jobs", json!({"workflowPath": "workflows/ci.yml"})),
         ("github-agentic-workflows", json!({"paths": ["agentic/.github/workflows/*.md"]})),
-        ("prisma-schema", json!({"schema": "prisma/schema.prisma"})),
         ("django-migrations", json!({"apps": ["django/**"], "userModel": "accounts.User"})),
         ("rails-schema", json!({"schema": "rails/db/schema.rb"})),
         ("rails-routes", json!({"routes": "rails/config/routes.rb"})),
@@ -410,9 +409,13 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
             "node_modules/@standard-schema/spec",
             "node_modules/fast-check",
             "node_modules/pure-rand",
+            // prisma-schema reads a Prisma 5–7 schema with the project's own Prisma: its schema engine.
+            "node_modules/prisma/package.json",
+            "node_modules/prisma/build/prisma_schema_build_bg.wasm",
         ] {
             copy(&opensource.join(package), &root.join(package));
         }
+        cases.push(("prisma-schema", json!({"schema": "prisma/schema.prisma"})));
         cases.push((
             "typescript-public-api",
             json!({"tsconfig": "api/packages/schemas/tsconfig.json", "entrypoints": {".": "api/packages/schemas/src/index.ts"}}),
@@ -422,7 +425,7 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         cases.push(("nestjs-routes", json!({"sources": "nestjs/src"})));
     } else {
         eprintln!(
-            "typescript-public-api, effect-di and nestjs-routes are not compared: they need Node.js and the built Node helper (npm run build)"
+            "typescript-public-api, effect-di, nestjs-routes and prisma-schema are not compared: they need Node.js and the built Node helper (npm run build)"
         );
     }
     if drizzle_program() {
@@ -483,7 +486,7 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
         .iter()
         .copied()
         .filter(|id| cfg!(unix) || !["go-public-api", "go-request-flows", "command-output"].contains(id))
-        .filter(|id| node_toolchain() || !["typescript-public-api", "effect-di", "nestjs-routes"].contains(id))
+        .filter(|id| node_toolchain() || !["typescript-public-api", "effect-di", "nestjs-routes", "prisma-schema"].contains(id))
         .filter(|id| drizzle_program() || *id != "drizzle-schema")
         .filter(|id| python_toolchain() || *id != "python-public-api")
         .filter(|id| php() || !["php-public-api", "laravel-schema", "laravel-routes"].contains(id))

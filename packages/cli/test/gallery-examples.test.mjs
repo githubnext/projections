@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url'
 import test from 'node:test'
 import vm from 'node:vm'
 import {executionEnvironment, runBounded} from './process.mjs'
+import {installPrisma} from './repository.mjs'
 
 // The README's and the gallery's images come from small projects in docs/images/sources/, drawn by
 // tools/scripts/readme-images.mjs, which needs a browser and isn't run in CI. This runs each example as the script does,
@@ -58,6 +59,7 @@ async function repository(t, item) {
     const typescript = path.dirname(fileURLToPath(import.meta.resolve('typescript/package.json')))
     await cp(typescript, path.join(directory, 'node_modules/typescript'), {recursive: true})
   }
+  if (item.prisma) await installPrisma(directory)
   for (const [to, from] of Object.entries(item.tools ?? {})) await cp(path.join(root, from), path.join(directory, to), {recursive: true})
   const definition = {id: item.name, title: item.name, ...item.definition}
   const folder = path.join(directory, '.projections', item.name)
@@ -84,8 +86,8 @@ test('every before-and-after project in docs/images/sources/ is drawn by readme-
 // Images that draw one comparison twice (`side`) share a test.
 const distinct = new Map()
 for (const item of (await images()).filter(image => image.example)) {
-  const {example, definition, comparator, tools, typescript} = item
-  const key = JSON.stringify({example, definition, comparator, tools, typescript})
+  const {example, definition, comparator, tools, typescript, prisma} = item
+  const key = JSON.stringify({example, definition, comparator, tools, typescript, prisma})
   if (!distinct.has(key)) distinct.set(key, item)
 }
 for (const item of distinct.values()) {

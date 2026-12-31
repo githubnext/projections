@@ -1,6 +1,6 @@
 // prisma-schema as the Node helper runs it: @githubnext/projections-prisma reading the project as the built-in does
 // (`extractProject`: Prisma 5–7 schemas with the project's own Prisma, a Prisma 8 schema from the contract beside it),
-// with the definition's `inputs.conventions` as the package's ready-made `tags()` stage (decision 0117).
+// with the definition's `inputs.conventions` as the package's ready-made `tags()` stage (decision 0120).
 import {Request, type ExtractorRequest} from '@githubnext/projections-sdk/extractor'
 import type {Extraction} from '@githubnext/projections-sdk/schemas'
 import {
@@ -22,6 +22,8 @@ export interface PrismaRun {
   readonly inputs: Readonly<Record<string, unknown>>
   readonly checkout?: string | undefined
   readonly trusted: boolean
+  /** The repository checkout, above which the project's Prisma is never resolved. */
+  readonly checkoutRoot?: string | undefined
   /** Reads a file of the revision, as the SDK request reads it (`revisionReader`). */
   readonly read?: ReadRevision | undefined
 }
@@ -68,13 +70,18 @@ export async function collectPrisma(run: PrismaRun): Promise<Extraction> {
  * Read the revision the runner's `request` gives as the built-in does: its project's files through the SDK's request,
  * within `repository.scope` and the revision's own files, with the project's installed packages in `checkout`.
  */
-export async function collectPrismaRequest(request: ExtractorRequest, checkout: string | undefined): Promise<Extraction> {
+export async function collectPrismaRequest(
+  request: ExtractorRequest,
+  checkout: string | undefined,
+  checkoutRoot: string | undefined = checkout,
+): Promise<Extraction> {
   const read = new Request(request)
   return collectPrisma({
     root: read.root,
     files: read.files(),
     inputs: read.inputs,
     checkout,
+    checkoutRoot,
     trusted: read.trusted,
     read: revisionReader(read),
   })

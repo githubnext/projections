@@ -202,10 +202,13 @@ runs both through the extractor protocol and checks exactly that.
 project's own Prisma: the schema engine its `prisma` CLI ships
 (`build/prisma_schema_build_bg.wasm`), which `prisma validate` and
 `prisma generate` run. A Prisma project installs no other Prisma package that
-parses schemas, so the reader drives that engine directly. The engine imports
-only functions that build error messages, so it can't read files, run anything
-or reach the network. It gives the items the built-in `prisma-schema` gives the
-same schema: same IDs, same data, same evidence lines.
+parses schemas, so the reader drives that engine directly. It finds the engine
+only within the repository checkout, never above it, globally or through a link
+out of it. The engine runs in V8's WebAssembly sandbox with no imports beyond
+building errors and messages, so it can't read files, start programs or reach
+the network: V8 is that boundary, and the run's timeout limits how long it runs.
+It gives the items the built-in `prisma-schema` gives the same schema: same IDs,
+same data, same evidence lines.
 
 ```json
 {

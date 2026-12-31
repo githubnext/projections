@@ -40,6 +40,9 @@ exclude:
     - 'docs/reference/**'
     - 'docs/agents/**'
     - 'packages/comparators/rules/language.json'
+    # Producers' English catalogs (decision 0119): MessageFormat 2 sources by message ID, each one JSON string however
+    # many variants its `.match` has.
+    - 'packages/comparators/*/messages/*.json'
     # The token estimator's fitted weight tables, written by tools/scripts/tokens/calibrate.py, which is measured, and
     # their copies in the SDKs, and the SDK contract's constants and messages, written by tools/sdkgen, which is measured.
     - 'packages/tokens/weights/**'

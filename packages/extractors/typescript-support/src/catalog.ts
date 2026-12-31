@@ -36,7 +36,7 @@ async function prismaSchema(context: HelperContext): Promise<Warned<Extraction>>
   const {collectPrismaRequest} = await import('../../prisma-schema/src/prisma.js')
   try {
     // The runner's own request, so the SDK lists the project's files within its scope and the revision's allowlist.
-    return exportedExtraction(await collectPrismaRequest(context.request, checkout))
+    return exportedExtraction(await collectPrismaRequest(context.request, checkout, context.toolchain?.checkout))
   } catch (error) {
     throw inOwnWords(error)
   }

@@ -3,7 +3,7 @@
 // evidence lines.
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
-import {mkdtemp, mkdir, readFile, rm, writeFile} from 'node:fs/promises'
+import {copyFile, mkdtemp, mkdir, readFile, rm, symlink, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -15,6 +15,8 @@ import {
   extractProject,
   extractSchema,
   isPrisma8,
+  loadEngine,
+  locatePrisma,
   tags,
   read,
   scan,
@@ -28,8 +30,8 @@ import {
   type SchemaStage,
 } from '../src/schema/index.ts'
 
-/** The package directory, where the workspace's `prisma` resolves from, as a project's checkout would. */
-const checkout = fileURLToPath(new URL('..', import.meta.url))
+/** The workspace's root, a repository checkout with `prisma` installed, as a project's checkout would be. */
+const checkout = fileURLToPath(new URL('../../../..', import.meta.url))
 const fixtures = fileURLToPath(new URL('../../../extractors/prisma-schema/tests/fixtures/', import.meta.url))
 const goldens = path.join(fixtures, 'goldens')
 
@@ -72,7 +74,7 @@ function itemsOf(value: unknown): string {
 
 test("every fixture gives the built-in prisma-schema's items, with the same IDs, data and evidence lines", async () => {
   for (const [name, inputs] of cases) {
-    const extraction = await extractSchema({...schemaRequest(fixtureRequest(fixtures, {inputs})), checkout})
+    const extraction = await extractSchema({...schemaRequest(fixtureRequest(fixtures, {inputs})), checkout, checkoutRoot: checkout})
     const golden: unknown = JSON.parse(await readFile(path.join(goldens, `${name}.json`), 'utf8'))
     assert.equal(itemsOf(extraction), itemsOf(golden), name)
   }
@@ -94,6 +96,53 @@ test("without the project's Prisma, the reader says what to install and installs
     )
   } finally {
     await rm(root, {recursive: true, force: true})
+  }
+})
+
+/** Installs the workspace's Prisma (its manifest and schema engine) in `directory`'s `node_modules`. */
+async function installPrisma(directory: string): Promise<string> {
+  const installed = path.join(checkout, 'node_modules/prisma')
+  const to = path.join(directory, 'node_modules/prisma')
+  for (const file of ['package.json', 'build/prisma_schema_build_bg.wasm']) {
+    await mkdir(path.dirname(path.join(to, file)), {recursive: true})
+    await copyFile(path.join(installed, file), path.join(to, file))
+  }
+  return to
+}
+
+test("the project's Prisma is found only within the checkout, never above it or through a link out of it", async t => {
+  const outside = await mkdtemp(path.join(tmpdir(), 'prisma-outside-'))
+  try {
+    // Installed above the checkout: not looked for.
+    await installPrisma(outside)
+    const above = path.join(outside, 'repository')
+    await mkdir(path.join(above, 'prisma'), {recursive: true})
+    assert.throws(() => locatePrisma(path.join(above, 'prisma'), above), /isn't installed in .* or a folder above it in the checkout/u)
+    // Found within it, from a folder below its install.
+    await installPrisma(above)
+    assert.equal(locatePrisma(path.join(above, 'prisma'), above).version, '6.19.3')
+    // Linked from outside the checkout: refused, the package or its engine.
+    const linked = await mkdtemp(path.join(tmpdir(), 'prisma-linked-'))
+    t.after(() => rm(linked, {recursive: true, force: true}))
+    await mkdir(path.join(linked, 'node_modules'))
+    try {
+      await symlink(path.join(outside, 'node_modules/prisma'), path.join(linked, 'node_modules/prisma'), 'dir')
+    } catch {
+      t.skip('this file system makes no folder links')
+      return
+    }
+    assert.throws(() => locatePrisma(linked, linked), /resolved outside the repository checkout/u)
+    const engine = await mkdtemp(path.join(tmpdir(), 'prisma-engine-'))
+    t.after(() => rm(engine, {recursive: true, force: true}))
+    const installed = await installPrisma(engine)
+    await rm(path.join(installed, 'build/prisma_schema_build_bg.wasm'))
+    await symlink(
+      path.join(outside, 'node_modules/prisma/build/prisma_schema_build_bg.wasm'),
+      path.join(installed, 'build/prisma_schema_build_bg.wasm'),
+    )
+    assert.throws(() => loadEngine(engine, engine), /Prisma schema engine resolved outside the repository checkout/u)
+  } finally {
+    await rm(outside, {recursive: true, force: true})
   }
 })
 
@@ -278,7 +327,7 @@ test('inputs.snapshot reads a pre-exported schema instead, and a revision withou
 })
 
 test('extractProject reads Prisma 5–7 schemas with Prisma, and a Prisma 8 schema from the contract beside it', async () => {
-  const schema = {...schemaRequest(fixtureRequest(fixtures, {inputs: {schema: 'schema.prisma'}})), checkout}
+  const schema = {...schemaRequest(fixtureRequest(fixtures, {inputs: {schema: 'schema.prisma'}})), checkout, checkoutRoot: checkout}
   assert.deepEqual(await extractProject(schema, {schema: 'schema.prisma'}), await extractSchema(schema))
   const contracts = fileURLToPath(new URL('fixtures/qualified-indexes/', import.meta.url))
   const contract = await readFile(path.join(contracts, 'prisma/contract.json'), 'utf8')

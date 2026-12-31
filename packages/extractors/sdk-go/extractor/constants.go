@@ -6,6 +6,9 @@ import "regexp"
 // reason is one line someone reads, and the failure report stays well inside the runner's bound.
 const maxSummaryChars = 1000
 
+// maxWords is the most messages a failure's words have, as the schemas allow one words list (maxWordsMessages).
+const maxWords = 4
+
 // maxHeldErrors is how many errors a failure's summary searches an error's tree for a failure or a failed program.
 const maxHeldErrors = 256
 

@@ -49,9 +49,10 @@ const leaves = (relative: string): Error => new Error(`Extractor input may not t
  * Resolves `relative`, a path under `base` through a `node_modules` folder, one name at a time, as the file system
  * would, from folders already resolved: a link is followed only where it sits inside a `node_modules` folder (or is
  * one), by its target as written (a `..` in it is taken after the links before it), and only while that stays under
- * `base` (whose other spellings `spellings` gives). Every link of a chain is checked so. Once the path is outside every
- * `node_modules` folder, a link on it is never followed (`refused`), and the path it ends at is one of the revision's
- * own files (`revision`), for the revision's reader to read. A link that leaves `base` is an error.
+ * `base` (whose other spellings `spellings` gives). Every link of a chain is checked so. A link outside every
+ * `node_modules` folder is never followed (`refused`). Once a link leads out of them, the rest of the path, as written,
+ * is one of the revision's own files (`revision`), for the revision's reader to read as the revision lays it out. A link
+ * that leaves `base` is an error.
  */
 export async function resolveInstalled(base: string, relative: string, spellings: readonly string[] = []): Promise<Resolved> {
   const pending = namesOf(relative)
@@ -64,6 +65,11 @@ export async function resolveInstalled(base: string, relative: string, spellings
       if (done.length === 0) throw leaves(relative)
       done.pop()
       continue
+    }
+    // A link led out of every `node_modules` folder: the rest is the revision's own, which its reader reads as it lays
+    // it out (never the checkout's), refusing a link on it, so it isn't walked here.
+    if (hops > 0 && part !== 'node_modules' && !done.includes('node_modules')) {
+      return {revision: [...done, part, ...pending].join('/')}
     }
     done.push(part)
     const found = await lstat(path.join(base, ...done))

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {mkdirSync, symlinkSync, writeFileSync} from 'node:fs'
+import {cpSync, mkdirSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
 import test, {type TestContext} from 'node:test'
 import {
@@ -202,4 +202,27 @@ test('a revision file over 32 MiB fails, as an installed one does, rather than r
   // One byte past the limit both the reader and the analysis hold a file to.
   writeFileSync(path.join(root, 'src/big.ts'), `export const made = 1\n//${'x'.repeat(OVER_LIMIT)}\n`)
   await assert.rejects(labels(context), /Input must be a regular file under 32 MiB: \x60src\/big\.ts\x60/u)
+})
+
+test("a workspace package reached through the checkout's node_modules is read as the revision lays it out", async t => {
+  const manifest = JSON.stringify({name: 'shapes', type: 'module', types: './types/index.d.ts'})
+  const files = {
+    ...PACKAGE,
+    'src/index.ts': "export {made} from 'shapes'\n",
+    'packages/shapes/package.json': manifest,
+    'packages/shapes/types/index.d.ts': 'export declare const made: number\n',
+  }
+  const {root, context} = revision(t, {files})
+  // A materialized revision has no `node_modules`: its installed packages are the checkout's.
+  rmSync(path.join(root, 'node_modules'), {recursive: true})
+  const installed = path.join(path.dirname(root), 'checkout')
+  writeFiles(installed, {
+    'packages/shapes/package.json': manifest,
+    'packages/shapes/hidden/index.d.ts': 'export declare const made: string\n',
+  })
+  cpSync(path.join(checkout, 'node_modules/typescript'), path.join(installed, 'node_modules/typescript'), {recursive: true})
+  symlinkSync(path.join(installed, 'packages/shapes'), path.join(installed, 'node_modules/shapes'), 'junction')
+  // The checkout's working copy differs: there `types` is a link, where the revision's is a folder it lists.
+  symlinkSync(path.join(installed, 'packages/shapes/hidden'), path.join(installed, 'packages/shapes/types'), 'junction')
+  assert.deepEqual(await labels({...context, toolchain: {checkout: installed}}), ['made'])
 })

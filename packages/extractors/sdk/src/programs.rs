@@ -16,7 +16,7 @@ mod worktrees;
 
 pub use child_path::{ChildPath, GIT, GIT_NEEDED, GIT_VARIABLE, NO_CURRENT_DIRECTORY, NO_GIT, UNSAFE_PATH, child_path, confine};
 pub use named::{Refused, named_path};
-pub use repository::{repository_directories, repository_directories_from};
+pub use repository::{excluded, excluded_from, repository_directories, repository_directories_from};
 pub use worktrees::checkouts;
 
 /// Whether `program` names a path with a directory in it, by this platform's separators (`.venv/bin/python`, or

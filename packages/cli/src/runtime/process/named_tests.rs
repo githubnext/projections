@@ -62,3 +62,44 @@ fn without_trust_a_program_named_by_a_path_runs_only_outside_the_repository() {
         "bin/tool"
     );
 }
+
+/// A checkout at `directory`: a `.git` Git takes for a checkout's.
+fn checkout_in(directory: &Path) {
+    let dot_git = directory.join(".git");
+    fs::create_dir_all(dot_git.join("objects")).unwrap();
+    fs::create_dir_all(dot_git.join("refs")).unwrap();
+    fs::write(dot_git.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+}
+
+#[test]
+fn without_trust_a_program_in_the_checkout_a_command_or_the_runner_runs_in_is_refused() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = scratch.path().canonicalize().unwrap();
+    let (repository, outer) = (base.join("repository"), base.join("outer"));
+    fs::create_dir_all(&repository).unwrap();
+    checkout_in(&outer);
+    let cwd = outer.join("sub");
+    fs::create_dir_all(&cwd).unwrap();
+    let planted = script(&outer.join("bin"), "tool", "planted");
+    let environment = BTreeMap::from([("PATH".to_owned(), "/usr/bin:/bin".to_owned())]);
+    let inside = "is inside the examined repository or the directory it runs in, where a program never runs from without --trust";
+    let run = |trust: bool, argv: &[String], cwd: &Path| {
+        // Another executable runs the built-ins, so none of these is the runner's own.
+        let runner = crate::runtime::Runner::new(repository.clone(), trust).with_executable(base.join("projections"));
+        runner.run_argv(argv, cwd, None, 30_000, &environment).map(|output| output.stdout)
+    };
+    // In the checkout the command runs in, though outside the repository and its own directory.
+    let argv = [planted.to_string_lossy().into_owned()];
+    let error = format!("{:#}", run(false, &argv, &cwd).unwrap_err());
+    assert!(error.contains(inside), "{error}");
+    assert_eq!(run(true, &argv, &cwd).unwrap(), "planted\n");
+    // In the checkout this process runs in: this test's own executable, when its build is in this repository's checkout.
+    let here = std::env::current_dir().unwrap();
+    let own = std::env::current_exe().unwrap().canonicalize().unwrap();
+    let checkout = projections_extractor_sdk::programs::enclosing_checkout(&here);
+    if here.ancestors().any(|directory| directory.join(".git").exists()) && own.starts_with(&checkout) {
+        let argv = [own.to_string_lossy().into_owned(), "--list".to_owned()];
+        let error = format!("{:#}", run(false, &argv, &repository).unwrap_err());
+        assert!(error.contains(inside), "{error}");
+    }
+}

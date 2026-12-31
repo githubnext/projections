@@ -30,14 +30,33 @@ pub fn repository_directories_from(cx: &Context, here: Option<&Path>) -> Vec<Pat
         directories.push(git.to_path_buf());
         directories.extend(super::checkouts(git));
     }
-    let in_checkout = |here: &Path| {
-        here.ancestors()
-            .any(|directory| std::fs::symlink_metadata(directory.join(".git")).is_ok())
-    };
     if let Some(here) = here.filter(|here| in_checkout(here)) {
         directories.push(super::enclosing_checkout(here));
     }
     let mut canonical: Vec<PathBuf> = directories.iter().filter_map(|directory| directory.canonicalize().ok()).collect();
     canonical.dedup();
     canonical
+}
+
+/// Whether a `.git` of any kind is at or above `here`: whether it is in a checkout, as excluding too much is safe.
+fn in_checkout(here: &Path) -> bool {
+    here.ancestors()
+        .any(|directory| std::fs::symlink_metadata(directory.join(".git")).is_ok())
+}
+
+/// The directories a program started without trust is never found in, nor named by a path in, for a process that runs
+/// among `places` (the examined repository's directories, the revision's workspace and the directory it runs in): each
+/// of them and the checkout each is in ([`super::enclosing_checkout`]), and this process's own directory with its
+/// checkout ([`excluded_from`]). The SDK's runner and the CLI's keep out of the same directories.
+pub fn excluded(places: &[&Path]) -> Vec<PathBuf> {
+    excluded_from(places, std::env::current_dir().ok().as_deref())
+}
+
+/// [`excluded`] for a process running in `here`, which is kept out of, with its checkout, only when a `.git` is at or
+/// above it: a directory in no checkout (the user's home, where the command was run from with `-C`) holds no
+/// repository, and excluding it would pass over the machine's programs in it.
+pub fn excluded_from(places: &[&Path], here: Option<&Path>) -> Vec<PathBuf> {
+    let places: Vec<&Path> = places.iter().copied().chain(here.filter(|here| in_checkout(here))).collect();
+    let checkouts: Vec<PathBuf> = places.iter().map(|place| super::enclosing_checkout(place)).collect();
+    places.into_iter().map(Path::to_path_buf).chain(checkouts).collect()
 }

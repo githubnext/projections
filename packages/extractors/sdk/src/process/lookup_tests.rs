@@ -99,6 +99,37 @@ fn without_trust_a_program_named_by_a_path_runs_only_outside_the_repository() {
     assert!(error.to_string().contains("isn't a program that can run here"), "{error}");
 }
 
+#[test]
+fn without_trust_a_batch_file_named_by_a_path_never_finds_its_commands_in_the_repository() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    let (checkout, machine, elsewhere) = (base.join("checkout"), base.join("machine"), base.join("elsewhere"));
+    fs::create_dir_all(checkout.join("bin")).unwrap();
+    fs::create_dir_all(&elsewhere).unwrap();
+    let batch = program(&machine, "tool.CMD");
+    let named = batch.to_string_lossy().into_owned();
+    // The repository's directory, the one it runs in and a relative one are all left off the batch file's PATH.
+    let environment = path(&[&checkout.join("bin"), &elsewhere, &machine, Path::new("relative")]);
+    let untrusted = lookup(false, &[&checkout]);
+    let found = untrusted.find_on(&named, &elsewhere, &environment, true).unwrap();
+    assert_eq!(found.program, batch);
+    assert_eq!(
+        found.environment,
+        [
+            ("NoDefaultCurrentDirectoryInExePath".to_owned(), "1".to_owned()),
+            ("PATH".to_owned(), machine.to_string_lossy().into_owned()),
+        ]
+    );
+    // Elsewhere, it isn't a batch file.
+    assert!(
+        untrusted
+            .find_on(&named, &elsewhere, &environment, false)
+            .unwrap()
+            .environment
+            .is_empty()
+    );
+}
+
 #[cfg(windows)]
 #[test]
 fn on_windows_without_trust_a_path_into_the_repository_in_another_case_is_refused() {

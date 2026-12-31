@@ -37,15 +37,17 @@ directories (and without trust, the repository's) left off its `PATH`. Under
 `--trust`, an explicit path like `.venv/bin/python` runs as written. Without
 `--trust`, an explicit path runs only when the file it names, from the directory
 the command runs in, is outside the same directories: the examined repository
-with its Git directory and every checkout of it, the revision's workspace and
-the command's directory. That holds as the path is named (its `.` and `..` steps
-taken from its text) and with its links resolved, and without regard to case on
-Windows. It then runs by that absolute path. A path inside them is refused,
-however it reaches there (relative, absolute, through `..` or through a link),
-with a failure that says it is inside the repository, and `doctor` reports it as
-missing for the same reason. The runner's own executable, which runs the
-built-in extractors, is the exception. Commands inside a container
-(`--isolation container`) always run as written.
+with its Git directory and every checkout of it, the revision's workspace, the
+command's directory, the checkout each of those is in, and the directory
+Projections itself runs in with its checkout, when that is in a checkout. That
+holds as the path is named (its `.` and `..` steps taken from its text) and with
+its links resolved, and without regard to case on Windows. It then runs by that
+absolute path. A path inside them is refused, however it reaches there
+(relative, absolute, through `..` or through a link), with a failure that says
+it is inside the repository, and `doctor` reports it as missing for the same
+reason. The runner's own executable, which runs the built-in extractors, is the
+exception. Commands inside a container (`--isolation container`) always run as
+written.
 
 An extractor on the Rust SDK finds the Git it reads the revision with by the
 same rules, from the SDK's `programs` module, which the runner's search is:
@@ -61,4 +63,6 @@ environment has no `PATH` at all is found on the runner's own `PATH`, by the
 same rules; an empty `PATH` finds nothing. A tool it names by a path
 (`cx.tool("bin/tool")`) runs as written under `--trust`, and without it only
 outside those same directories, by the absolute path it names from where the
-tool runs, as the runner's own commands do.
+tool runs, as the runner's own commands do. On Windows a batch file named that
+way runs as one found on `PATH` does, with `NoDefaultCurrentDirectoryInExePath`
+set and a `PATH` without relative directories or those it is kept out of.

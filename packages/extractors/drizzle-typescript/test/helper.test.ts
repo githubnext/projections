@@ -3,9 +3,10 @@
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
 import {existsSync} from 'node:fs'
-import {copyFile, mkdtemp, readFile, rm} from 'node:fs/promises'
+import {copyFile, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {pathToFileURL} from 'node:url'
 import {test} from 'node:test'
 import {fixtureRequest} from '@githubnext/projections-sdk/extractor/testing'
 import {isObject} from '../src/json.ts'
@@ -51,3 +52,25 @@ test('the bundled program imports only Node.js built-ins', {skip: !existsSync(pr
     [],
   )
 })
+
+test(
+  'the bundled program refuses a Node.js older than Drizzle Kit runs on, saying which it needs',
+  {skip: !existsSync(program)},
+  async t => {
+    const directory = await mkdtemp(join(tmpdir(), 'drizzle-program-'))
+    t.after(() => rm(directory, {recursive: true, force: true}))
+    // Node.js as it would report itself at 20.18.
+    const older = join(directory, 'older.mjs')
+    await writeFile(older, "Object.defineProperty(process, 'versions', {value: {...process.versions, node: '20.18.0'}})\n")
+    const request = JSON.stringify(fixtureRequest(join(fixtures, 'library/postgresql/1.0')).toJSON())
+    const run = spawnSync(process.execPath, ['--import', pathToFileURL(older).href, program], {
+      input: request,
+      encoding: 'utf8',
+      cwd: directory,
+    })
+    assert.equal(run.status, 1, run.stderr)
+    const report: unknown = JSON.parse(run.stdout)
+    assert.ok(isObject(report) && isObject(report.failure))
+    assert.match(String(report.failure.summary), /requires Node\.js 20\.19 or newer \(22\.12 or newer on Node\.js 22\)/u)
+  },
+)

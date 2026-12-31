@@ -19,8 +19,9 @@ revisions of a [Drizzle ORM](https://orm.drizzle.team) project.
 
 Use it if you commit the snapshots from `drizzle-kit generate`. Projections
 reads the JSON without running your code or connecting to a database. It needs
-Node.js 20 or newer on `PATH`, outside the repository, to read them; it never
-uses the project's `node_modules`.
+Node.js 20.19 or newer (22.12 or newer on Node.js 22, as Drizzle Kit requires)
+on `PATH`, outside the repository, to read them; it never uses the project's
+`node_modules`.
 
 Changes to `schema.ts` appear in the diagram once you generate and commit a new
 snapshot. Before the first migration, Projections reports the schema as

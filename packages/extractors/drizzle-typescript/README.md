@@ -35,8 +35,9 @@ a development dependency alongside the
 ## The `drizzle-schema` built-in
 
 The `drizzle-schema` built-in is this package's snapshot reader: Projections
-ships it bundled with the CLI and runs it with the machine's Node.js 20 or
-newer, without `--trust`, until the package publishes to npm. Use it as is with
+ships it bundled with the CLI and runs it with the machine's Node.js 20.19 or
+newer (22.12 or newer on Node.js 22, as Drizzle Kit requires), without
+`--trust`, until the package publishes to npm. Use it as is with
 `"extractor": "drizzle-schema"`. To compose stages of your own, run the package
 from a program of your own instead ([Extending](#extending)): keep your
 projection ID, `database` renderer and any `out` or `config` input, replace the

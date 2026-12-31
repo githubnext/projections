@@ -23,7 +23,7 @@ const result = await build({
   bundle: true,
   platform: 'node',
   format: 'esm',
-  // The helper runs on the machine's Node.js 20 or newer, not on Projections' own.
+  // The helper runs on the machine's Node.js 20.19 or newer (22.12 on 22), not on Projections' own; it says so on an older one.
   target: 'node20',
   metafile: true,
   treeShaking: true,
@@ -95,7 +95,7 @@ for (const [id, {name, directory, manifest}] of packagesOf(Object.keys(result.me
 }
 const header = [
   'Projections drizzle-schema helper. Copyright GitHub, Inc. MIT License.',
-  'Requires Node.js 20 or newer. It bundles these packages, under their licenses:',
+  'Requires Node.js 20.19 or newer (22.12 or newer on Node.js 22). It bundles these packages, under their licenses:',
   ...notices,
 ]
   .join('\n\n')

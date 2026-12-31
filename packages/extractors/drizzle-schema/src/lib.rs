@@ -62,8 +62,12 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
 /// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed: the
 /// Node.js its program runs on, which reads files alone.
 pub fn programs(_inputs: &Value) -> Vec<Program> {
-    vec![Program::fixed("node", projections_extractor_typescript_support::INSTALL_NODE)]
+    vec![Program::fixed("node", INSTALL_NODE)]
 }
+
+/// How to install the Node.js its program runs on: one Drizzle Kit runs on, as its `engines` says.
+const INSTALL_NODE: &str =
+    "install Node.js 20.19 or newer, or 22.12 or newer on Node.js 22 (https://nodejs.org/en/download), as the project's own build does";
 
 /// The schema of the revision's latest migration, read by the library's program with the machine's Node.js.
 pub fn collect(cx: &Context) -> Result<Value> {

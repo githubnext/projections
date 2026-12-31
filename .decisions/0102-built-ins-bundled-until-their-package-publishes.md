@@ -162,9 +162,10 @@ every ecosystem keeps the bridges alike, so each can be deleted the same way.
     (`GitHubNext::Projections::Rails`); RubyGems; Ruby 3.3 or newer;
     `helpers/ruby-sdk` and `helpers/ruby-extractors`.
   - **TypeScript**: `drizzle-schema`; `@githubnext/projections-drizzle`; npm;
-    Node.js 20 or newer on `PATH` outside the repository, which runs one bundled
-    program of the built-in's entry, its library, the SDK and the parts of
-    Drizzle Kit it reads histories with; `helpers/node/drizzle-schema.mjs`.
+    Node.js 20.19 or newer (22.12 or newer on Node.js 22) on `PATH` outside the
+    repository, which runs one bundled program of the built-in's entry, its
+    library, the SDK and the parts of Drizzle Kit it reads histories with;
+    `helpers/node/drizzle-schema.mjs`.
 - A pull request that moves an ecosystem's built-in edits that ecosystem's
   entry, or adds one.
 - Each bridge stays thin and is marked interim in code (`dotnet-support`'s

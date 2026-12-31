@@ -9,7 +9,8 @@ description: "The built-in extractor for Drizzle ORM migration snapshots (databa
 [default stages](../drizzle-typescript/README.md) run by its own entry,
 [`src/run.ts`](src/run.ts). Until the library publishes to npm, the CLI ships it
 bundled with the parts of Drizzle Kit it reads histories with, as one program
-that runs with the machine's Node.js 20 or newer
+that runs with the machine's Node.js 20.19 or newer (22.12 or newer on
+Node.js 22)
 ([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
 This crate describes the built-in and holds what runs without Node: the
 extraction of a revision with nothing to read, and the rules for which files are

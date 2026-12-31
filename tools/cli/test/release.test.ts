@@ -441,6 +441,14 @@ test('a release fails while .deprecations.yaml has an entry due by it, its prere
         .map(problem => problem.line),
       [2],
     )
+    // A schedule that can't be read stops a release too, rather than letting it through.
+    writeFileSync(join(root, 'Cargo.toml'), cargo)
+    writeFileSync(join(root, '.deprecations.yaml'), read(root, '.deprecations.yaml').replace('remove: 0.2.0', 'remove: "0.2"'))
+    assert.throws(
+      () => versionReport(root, {set: '0.1.1', offline: true}),
+      (error: unknown) => error instanceof UsageError && error.message.includes("0.1.1's scheduled removals can't be read"),
+    )
+    assert.equal(read(root, 'Cargo.toml'), cargo)
   } finally {
     rmSync(root, {recursive: true, force: true})
   }

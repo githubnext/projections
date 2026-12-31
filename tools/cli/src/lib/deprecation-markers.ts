@@ -91,6 +91,9 @@ const elixirMessage: Span = (lines, index, start) => {
   return lines.slice(index, close === -1 ? undefined : close + 1).join(' ')
 }
 
+/** `text` without its string literals, so a marker's arguments are read apart from its message. */
+const unquoted = (text: string) => text.replaceAll(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/gu, '""')
+
 /** A doc comment's deprecated tag where a line starts with it, after the comment's opening or a leading star, not in prose. */
 const docTagStart = /^\s*(?:\/\*{2,}\s*|\*\s*)@deprecated\b/u
 
@@ -107,11 +110,15 @@ const rules: Record<string, Rule[]> = {
   ],
   rs: [{start: /^\s*#\[deprecated\b/u, span: bracketed('"')}],
   cs: [{start: /^\s*\[\s*(?:System\.)?Obsolete(?:Attribute)?\b/u, span: bracketed('"')}],
-  swift: [{start: /^\s*@available\s*\(/u, span: bracketed('"'), is: text => /\b(?:deprecated|obsoleted)\b/u.test(text)}],
+  swift: [{start: /^\s*@available\s*\(/u, span: bracketed('"'), is: text => /\b(?:deprecated|obsoleted)\b/u.test(unquoted(text))}],
   go: [{start: /^\s*\/\/\s*Deprecated:/u, span: goParagraph}],
   py: [
     {start: /^\s*@(?:\w+\.)*deprecated\s*\(/u, span: bracketed(`"'`)},
-    {start: /^\s*warnings\.warn\s*\(/u, span: bracketed(`"'`), is: text => /\b(?:Pending)?DeprecationWarning\b/u.test(text)},
+    {
+      start: /^\s*warnings\.warn\s*\(/u,
+      span: bracketed(`"'`),
+      is: text => /\b(?:Pending)?DeprecationWarning\b/u.test(unquoted(text)),
+    },
   ],
   ex: [{start: /^\s*@deprecated\s/u, span: elixirMessage}],
 }

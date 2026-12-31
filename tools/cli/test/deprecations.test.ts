@@ -44,7 +44,11 @@ test('a valid ledger whose locations match, with every marker naming an entry, h
       'packages/sdk/src/lib.rs':
         '#[deprecated(\n    since = "0.1.0",\n    note = "use `new` \\\n            (deprecations: old-function)"\n)]\npub fn old() {}\n',
     },
-    [entry('old-function', {locations: "[src/old.ts, {path: 'packages/*/src/*.ts', contains: export const old}, packages/sdk]"})],
+    [
+      entry('old-function', {
+        locations: "[src/old.ts, {path: 'packages/*/src/*.ts', contains: export const old}, packages/sdk, 'packages/*']",
+      }),
+    ],
   )
   try {
     assert.deepEqual(problems(root), [])
@@ -109,8 +113,12 @@ test("each language's marker is read with the entry its message names, and prose
     ids('a.swift', '@available(*, deprecated, message: "Use b (deprecations: b-func)")\n@available(macOS 14, *)\nfunc a() {}\n'),
     ['b-func'],
   )
+  assert.deepEqual(ids('a.swift', '@available(macOS, introduced: 14.0, message: "Replaces a deprecated API")\nfunc a() {}\n'), [])
   assert.deepEqual(
-    ids('a.py', 'warnings.warn(\n    "a is old (deprecations: b-func)",\n    DeprecationWarning,\n)\nwarnings.warn("slow", UserWarning)\n'),
+    ids(
+      'a.py',
+      'warnings.warn(\n    "a is old (deprecations: b-func)",\n    category=DeprecationWarning,\n)\nwarnings.warn("DeprecationWarning is disabled", UserWarning)\n',
+    ),
     ['b-func'],
   )
   assert.deepEqual(ids('a.php', "#[\\Deprecated('Use b() (deprecations: b-func)')]\nfunction a() {}\n"), ['b-func'])

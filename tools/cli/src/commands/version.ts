@@ -113,7 +113,7 @@ export function versionReport(root: string, options: VersionOptions): VersionRep
   const overdue = options.set === undefined ? [] : overdueDeprecations(root, options.set)
   if (overdue.length) {
     throw new UsageError(
-      `${overdue.length} scheduled removal(s) in ${deprecationsFile} are due by ${options.set}:\n${overdue.map(problem => `${problem.file}${problem.line === undefined ? '' : `:${problem.line}`}: ${problem.message}`).join('\n')}`,
+      `${overdue.length} problem(s) with the scheduled removals in ${deprecationsFile} stop ${options.set}:\n${overdue.map(problem => `${problem.file}${problem.line === undefined ? '' : `:${problem.line}`}: ${problem.message}`).join('\n')}`,
       `Remove each, deleting its entry in the same pull request, or move its \`remove\` to a later release if it can't go yet, then bump again: nothing was changed (docs/maintainers/scheduled-removals.md)`,
     )
   }

@@ -2,9 +2,11 @@
 
 Everything deprecated that still ships is listed in
 [`.deprecations.yaml`](../../.deprecations.yaml), with the release it must be
-gone by. That file is the only schedule for removals: an issue or a pull request
-may discuss one, but only the file is checked. A release can't be cut while an
-entry is due by it, and every deprecation marker in code names its entry.
+gone by. That file is the schedule a release checks: a release can't be cut
+while an entry is due by it, and every deprecation marker in code names its
+entry. Each removal also has its tracking issue, as
+[0048](../../.decisions/0048-deprecation-optional-before-1-0.md) requires, which
+the entry names in `issue`.
 
 ## Adding an entry
 
@@ -18,6 +20,7 @@ removes it deletes the entry. An entry looks like this:
   replacement: '`NewName`, the same type.'
   deprecated: 0.16.0
   remove: 0.17.0
+  issue: 1234
   locations:
     - packages/renderers/kit/src/old-name.ts
     - {path: packages/renderers/kit/src/index.ts, contains: OldName}
@@ -39,9 +42,9 @@ removes it deletes the entry. An entry looks like this:
   globs (`*` within a segment, `**` across them) that must match a file or
   directory, or `{path: …, contains: …}` for text a file there must contain,
   such as the deprecated name.
-- `note`, `decision` and `issue` are optional: why its removal waits for that
-  release or what it takes, the decision record behind it, and an issue that
-  describes the removal.
+- `issue` is the removal's tracking issue.
+- `note` and `decision` are optional: why its removal waits for that release or
+  what it takes, and the decision record behind it.
 
 Quote a value with characters YAML reads specially (`: `, `?`, `|`, `(`, or a
 leading backtick or quote), as in `{path: …, contains: 'tokens?'}`. The file's

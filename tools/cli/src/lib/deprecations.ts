@@ -117,23 +117,33 @@ function readLedger(root: string): Ledger {
 
 /**
  * Each entry due by `version`, as a problem at its entry: its `remove` is `version`'s release (its prereleases
- * included) or an earlier one. None for a version that isn't a release version.
+ * included) or an earlier one. A file that doesn't parse or match its schema is a problem too, since its schedule
+ * can't be read. None for a version that isn't a release version.
  */
 export function overdueDeprecations(root: string, version: string): VersionProblem[] {
   const release = core(version)
   if (!release) return []
-  return readLedger(root).entries.flatMap(({value, line}) => {
-    if (!isDeprecation(value)) return []
-    const due = core(value.remove)
-    if (!due || compareCores(due, release) > 0) return []
-    return [
-      {
-        file: deprecationsFile,
-        ...(line === undefined ? {} : {line}),
-        message: `${value.id} must be gone by ${value.remove}, so ${version} can't ship with it: remove it (${value.locations.map(location => pathOf(location)).join(', ')}) and delete its entry`,
-      },
-    ]
-  })
+  const ledger = readLedger(root)
+  const unreadable = ledger.problems.map(({line, message}) => ({
+    file: deprecationsFile,
+    ...(line === undefined ? {} : {line}),
+    message: `${version}'s scheduled removals can't be read: ${message}`,
+  }))
+  return [
+    ...unreadable,
+    ...ledger.entries.flatMap(({value, line}) => {
+      if (!isDeprecation(value)) return []
+      const due = core(value.remove)
+      if (!due || compareCores(due, release) > 0) return []
+      return [
+        {
+          file: deprecationsFile,
+          ...(line === undefined ? {} : {line}),
+          message: `${value.id} must be gone by ${value.remove}, so ${version} can't ship with it: remove it (${value.locations.map(location => pathOf(location)).join(', ')}) and delete its entry`,
+        },
+      ]
+    }),
+  ]
 }
 
 /** Whether a location's path is a glob. */
@@ -149,11 +159,26 @@ function globBase(glob: string): string {
   return literal.length ? literal.join('/') : '.'
 }
 
-/** The files a glob matches, or the path itself when it isn't one and exists (a file or a directory). */
+/** The directories `files` are in, under `base`, and theirs. */
+function directoriesOf(files: readonly string[], base: string): string[] {
+  const directories = new Set<string>()
+  for (const file of files) {
+    for (let slash = file.lastIndexOf('/'); slash > 0; slash = file.lastIndexOf('/', slash - 1)) {
+      const directory = file.slice(0, slash)
+      if (base !== '.' && !directory.startsWith(`${base}/`)) break
+      directories.add(directory)
+    }
+  }
+  return [...directories]
+}
+
+/** The files and directories a glob matches, or the path itself when it isn't one and exists. */
 function matched(root: string, path: string): string[] {
   if (isGlob(path)) {
     const pattern = globToRegExp(path)
-    return walk(root, globBase(path), file => pattern.test(file))
+    const base = globBase(path)
+    const files = walk(root, base)
+    return [...files, ...directoriesOf(files, base)].filter(candidate => pattern.test(candidate))
   } else if (existsSync(join(root, path))) return [path]
   else return []
 }

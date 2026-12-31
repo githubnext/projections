@@ -120,7 +120,7 @@ deprecations:
     replacement: '`projectorPalette`.'
     deprecated: 0.1.0
     remove: 0.17.0
-    note: Deprecated before the repository's history starts. The host workspace is private, so nothing outside this repository imports it.
+    note: Deprecated before the repository's history starts, with no tracking issue yet. The host workspace is private, so nothing outside this repository imports it.
     locations:
       - {path: packages/host/core/src/ui/lib/tokens.ts, contains: shadcnPalette}
       - {path: packages/host/core/src/ui/components/index.ts, contains: shadcnPalette}

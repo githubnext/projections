@@ -139,6 +139,7 @@ const RULES: GraphRules = GraphRules {
         "declares:",
         "filters:",
     ],
+    owns: &[],
 };
 
 /// The extraction `script` composes, of the policies the definition selects at the revision `cx` examines: as

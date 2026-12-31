@@ -50,6 +50,59 @@ fn labels(extraction: &Value) -> Vec<&str> {
 }
 
 #[test]
+fn a_nested_projection_names_a_git_ignored_sibling_s_assets() {
+    let fixture = Fixture::new("ignored-nested");
+    let git = |args: &[&str]| assert!(Command::new("git").args(args).current_dir(&fixture.0).status().unwrap().success());
+    git(&["init", "--quiet", "--template="]);
+    fixture.put(".gitignore", "obj/\n");
+    fixture.put("src/App/App.csproj", "<Project />");
+    fixture.put("src/Shared/Shared.csproj", "<Project />");
+    fixture.put("src/Shared/obj/project.assets.json", &fs::read_to_string(ASSETS).unwrap());
+    let inputs = json!({"assetsPaths": ["../Shared/obj/project.assets.json"]});
+    let mut request = testing::request(&fixture.0, definition(inputs), false);
+    request["repository"]["mode"] = json!("in-place");
+    request["repository"]["project"] = json!("src/App");
+    let cx = Context::new("nuget-dependencies", request).unwrap();
+    let failed = Failed::summarized(&collect(&cx).unwrap_err(), Summaries::Sdk);
+    assert_eq!(
+        failed.first,
+        Some(Diagnostic::new("Ignored by Git").at("../Shared/obj/project.assets.json", None))
+    );
+}
+
+#[test]
+fn a_nested_projection_relates_a_reference_to_an_imported_project_outside_it() {
+    // Web's assets reference `../Domain/Domain.csproj`; two imported projects are named Domain, so only the path that
+    // Domain's assets record tells which it is.
+    let fixture = Fixture::new("nested-import-reference");
+    let assets: Value = serde_json::from_str(&fs::read_to_string(ASSETS).unwrap()).unwrap();
+    for (directory, name) in [("src/Web", "Web"), ("src/Domain", "Domain"), ("test/Domain", "Domain")] {
+        let mut assets = assets.clone();
+        assets["project"]["restore"]["projectName"] = json!(name);
+        assets["project"]["restore"]["projectPath"] = json!(format!("/srv/ci/checkout/{directory}/{name}.csproj"));
+        fixture.put(&format!("{directory}/{name}.csproj"), "<Project />");
+        fixture.put(&format!("{directory}/obj/project.assets.json"), &assets.to_string());
+    }
+    let inputs = json!({"assetsPaths": [
+        "obj/project.assets.json", "../Domain/obj/project.assets.json", "../../test/Domain/obj/project.assets.json"
+    ]});
+    let mut request = testing::request(&fixture.0, definition(inputs), false);
+    request["repository"]["project"] = json!("src/Web");
+    let extraction = collect(&Context::new("nuget-dependencies", request).unwrap()).unwrap();
+    let web = projections_extractor_sdk::key(&["nuget-library", "Web.csproj", "net8.0", "domain"]);
+    // Its ID is its assets file's, as an imported project outside the examined one always is.
+    let domain = projections_extractor_sdk::key(&["nuget-project", "../Domain/obj/project.assets.json"]);
+    assert!(
+        extraction["relationships"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|edge| edge["kind"] == "references-project" && edge["from"] == web.as_str() && edge["to"] == domain.as_str()),
+        "{extraction}"
+    );
+}
+
+#[test]
 fn explicit_assets_git_ignores_are_named_not_treated_as_missing() {
     let fixture = Fixture::new("ignored");
     let git = |args: &[&str]| assert!(Command::new("git").args(args).current_dir(&fixture.0).status().unwrap().success());
@@ -78,6 +131,12 @@ fn restoring(root: &Path, inputs: Value, runs: Arc<Mutex<Vec<Vec<String>>>>) -> 
 
 /// `cx`, whose `dotnet restore` writes the fixture's assets where it is told to.
 fn stubbed(cx: Context, runs: Arc<Mutex<Vec<Vec<String>>>>) -> Context {
+    stubbed_as(cx, runs, false)
+}
+
+/// [`stubbed`], naming each restored project after its file (`Domain` for `Domain.csproj`) when `named`, as a real
+/// restore of different projects would.
+fn stubbed_as(cx: Context, runs: Arc<Mutex<Vec<Vec<String>>>>, named: bool) -> Context {
     cx.with_tools(move |call| {
         runs.lock().unwrap().push(call.argv.to_vec());
         for (name, value) in FIRST_RUN {
@@ -97,7 +156,12 @@ fn stubbed(cx: Context, runs: Arc<Mutex<Vec<Vec<String>>>>) -> Context {
                     .find_map(|arg| arg.strip_prefix("-p:MSBuildProjectExtensionsPath="))
                     .unwrap();
                 fs::create_dir_all(output)?;
-                fs::copy(ASSETS, Path::new(output).join("project.assets.json"))?;
+                let mut assets: Value = serde_json::from_str(&fs::read_to_string(ASSETS)?)?;
+                if named {
+                    let project = Path::new(&call.argv[2]).file_stem().unwrap().to_string_lossy().into_owned();
+                    assets["project"]["restore"]["projectName"] = json!(project);
+                }
+                fs::write(Path::new(output).join("project.assets.json"), assets.to_string())?;
                 String::new()
             }
             other => panic!("Unexpected dotnet {other}"),
@@ -144,7 +208,7 @@ fn a_nested_projection_relates_a_reference_to_a_project_outside_it() {
     let cx = Context::new("nuget-dependencies", request)
         .unwrap()
         .with_environment(Default::default());
-    let extraction = collect(&stubbed(cx, Arc::default())).unwrap();
+    let extraction = collect(&stubbed_as(cx, Arc::default(), true)).unwrap();
     let domain = projections_extractor_sdk::key(&["nuget-project", "../Domain/Domain.csproj"]);
     let web = projections_extractor_sdk::key(&["nuget-library", "Web.csproj", "net8.0", "domain"]);
     assert!(

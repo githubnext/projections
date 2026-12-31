@@ -2086,3 +2086,18 @@ fn a_version_that_starts_with_the_integer_mark_is_written_as_the_lockfile_has_it
         .unwrap_or_else(|| panic!("{extraction}"));
     assert_eq!(odd["data"]["version"], "\u{E000}1", "{odd}");
 }
+
+#[test]
+fn a_yarn_berry_lockfile_version_that_starts_with_the_integer_mark_is_written_as_the_lockfile_has_it() {
+    use projections_extractor_node_workspace::{defaults, extract};
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    std::fs::write(root.join("package.json"), r#"{"name": "app", "packageManager": "yarn@4.5.0"}"#).unwrap();
+    let lock = "__metadata:\n  version: \"\u{E000}123\"\n  cacheKey: 10c0\n\n\"app@workspace:.\":\n  version: 0.0.0-use.local\n  resolution: \"app@workspace:.\"\n  languageName: unknown\n  linkType: soft\n";
+    std::fs::write(root.join("yarn.lock"), lock).unwrap();
+    let definition = serde_json::json!({"id": "deps", "extractor": "workspace-dependencies", "inputs": {}});
+    let files = vec!["package.json".to_owned(), "yarn.lock".to_owned()];
+    let cx = projections_extractor_sdk::testing::context(root, definition).with_files(files);
+    let extraction = cx.finish(extract(&cx, defaults).unwrap()).unwrap();
+    assert_eq!(extraction["metadata"]["lockfileVersion"], "\u{E000}123", "{extraction}");
+}

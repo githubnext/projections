@@ -43,6 +43,9 @@ change, and the scheduled scan finds any advisory it brings in by the next day.
   unchanged dependencies too.
 - Poetry's markers aren't read, so swapping them between two locked versions
   isn't reported.
+- In an ecosystem the OSV check doesn't read (Ruby, PHP, Maven, Swift and the
+  others only dependency review reads), dependency review's severity threshold
+  passes an advisory that has no severity.
 
 An advisory in a dependency the pull request leaves alone never fails it, even
 when it edits the same manifest or lockfile.

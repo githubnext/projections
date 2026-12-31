@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {execFileSync} from 'node:child_process'
 import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {dirname, join} from 'node:path'
@@ -11,6 +12,7 @@ import {UsageError} from '../src/commands/work/change-set.ts'
 import {CreditError} from '../src/lib/changelog-credit.ts'
 import {distAllowance, releaseBodyLimit} from '../src/lib/release-notes.ts'
 import {isRecord, isString, optional, parseJson, recordOf, shape} from '../src/lib/guards.ts'
+import {listReleaseAdvisories} from '../src/lib/release-advisories.ts'
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 
@@ -368,6 +370,43 @@ test('the release bump lists advisories since the previous release to weigh, nev
       unreachable.next[0] ?? '',
       /Couldn't list advisories since v0\.1\.0 \(OSV \/querybatch answered 503\), and 1 allowances are due/u,
     )
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
+test('the release listing runs the OSV scan since the newest release tag, and reports a scan that fails', () => {
+  const root = mkdtempSync(join(tmpdir(), 'tools-release-advisories-'))
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=Tools', '-c', 'user.email=tools@example.com', '-c', 'commit.gpgsign=false', ...args], {cwd: root})
+  const scanner = (body: string) => {
+    mkdirSync(join(root, 'tools/scripts'), {recursive: true})
+    writeFileSync(join(root, 'tools/scripts/osv-scan.mjs'), body)
+  }
+  try {
+    git('init', '-q')
+    git('commit', '-q', '--allow-empty', '-m', 'first')
+    assert.equal(listReleaseAdvisories(root, '0.2.0'), undefined)
+    git('tag', 'v0')
+    git('tag', 'v0.1.0')
+    git('commit', '-q', '--allow-empty', '-m', 'second')
+    // A stand-in scan that echoes its arguments in a finding's summary.
+    scanner(`console.log(JSON.stringify({
+  findings: [{id: 'GHSA-1', ecosystem: 'npm', name: 'ws', version: '8.0.0', allowed: false, summary: process.argv.slice(2).join(' ')}],
+  due: [{ids: ['RUSTSEC-1'], revisit: '0.2.0', reason: ['Only the binary calls it.', 'Nothing links it.'], exit: 'A release'}],
+}))`)
+    const listing = listReleaseAdvisories(root, '0.2.0')
+    // The major tag v0 isn't a release.
+    assert.equal(listing?.since, 'v0.1.0')
+    assert.equal(listing.findings[0]?.summary, '--base v0.1.0 --warn --json --revisit 0.2.0')
+    assert.deepEqual(listing.due, [
+      {ids: ['RUSTSEC-1'], revisit: '0.2.0', reason: 'Only the binary calls it. Nothing links it.', exit: 'A release'},
+    ])
+    assert.equal(listing.error, undefined)
+    scanner(`console.log(JSON.stringify({findings: 'none', due: []}))`)
+    assert.match(listReleaseAdvisories(root, '0.2.0')?.error ?? '', /OSV scan/u)
+    scanner(`process.stderr.write('offline'); process.exit(2)`)
+    assert.match(listReleaseAdvisories(root, '0.2.0')?.error ?? '', /Command failed/u)
   } finally {
     rmSync(root, {recursive: true, force: true})
   }

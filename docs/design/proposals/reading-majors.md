@@ -261,6 +261,9 @@ side on its own.
 > between them would show changes that aren't in the code. Showing the head
 > alone. To compare them, extract the base again with the head's extractor.
 
+The sides in the last sentence come from `reextract`: when it names `after`, the
+message says to extract the head again with the base's extractor.
+
 When the producers are known, the message names them: "read by
 `typescript-public-api` in Projections 0.14.0 (reading 1) and 0.15.0 (reading
 2)".
@@ -275,6 +278,8 @@ head's extractor; `projections compare <base>..<head>` does when this machine
 can extract both.
 ```
 
+As in the viewers' message, which side to extract again follows `reextract`.
+
 It exits with a new status, **3, "not compared"**, distinct from 0 (compared)
 and 1 (failed), so a script never mistakes it for an empty diff or a crash.
 `--json` and `--output` still write the document. With `--all`, the status is 1
@@ -284,23 +289,29 @@ Inspector does.
 
 ### 4. Hosts that can extract both sides
 
-A host re-extracts only where it already runs extractors, and only with the
-extractor it already runs.
+A host re-extracts only where it already runs extractors, only with the
+extractor it already runs, and only when the pair it has is incommensurate. It
+first pairs what it has, reused or not: two stored extractions that share a
+reading compare as they are, whatever reading this CLI's own extractor writes.
+So a CLI that writes reading 2 still compares two reading 1 artifacts of
+revisions it can't extract (an artifact-only range, `--workspace none`).
 
-- **`projections compare <base>..<head>` with a built-in.** The CLI is the
-  extractor, and it applies one definition to both revisions, so both sides get
-  this CLI's reading by construction. A pair can differ only when the CLI reuses
-  a stored extraction. The persistent cache is keyed by the CLI's version, so it
-  never mixes readings. A CI artifact (`--remote`, `--artifact`) can: the CLI
-  reuses one only when its reading equals the one this CLI's built-in writes,
-  and otherwise extracts that side itself, with a note that it did.
+- **`projections compare <base>..<head>` with a built-in.** When both sides were
+  extracted here, the CLI was the extractor for both, applying one definition,
+  so they share its reading by construction; the persistent cache is keyed by
+  the CLI's version, so it never mixes readings either. A pair can differ only
+  when the CLI reused a CI artifact (`--remote`, `--artifact`) for one side or
+  both. Then it extracts again, itself, each reused side whose reading isn't the
+  one its built-in writes and whose revision it can extract here, with a note
+  that it did, and pairs again. When a side it would have to extract again isn't
+  available here, it reports the pair as incommensurate.
 - **`projections compare` with a command extractor.** Its reading is known only
-  after it runs. When a reused side's reading differs from a side this machine
-  extracted, the CLI drops the reused one and extracts it, as above. When both
-  sides were extracted here and still differ, each revision ran its own
-  installed version of the extractor (a pull request that upgrades the package,
-  say). The CLI then reports the pair as incommensurate rather than run one
-  revision's installed packages on the other's files.
+  after it runs. When the pair differs and either side was reused, one reused
+  side or both, the CLI extracts each reused side here, if it can, and pairs
+  again. When both sides were then extracted here and still differ, each
+  revision ran its own installed version of the extractor (a pull request that
+  upgrades the package, say), and the CLI reports the pair as incommensurate
+  rather than run one revision's installed packages on the other's files.
 - **`serve`, `view`, VS Code and the Copilot canvas** get comparisons from the
   CLI, so they re-extract when it does and show its incommensurate result when
   it doesn't.
@@ -312,9 +323,22 @@ Hosts that can't extract show the result:
   text. The projection gets the status `incommensurate`, labelled "not compared:
   the extractor's reading changed" in the comment's table, and is drawn from the
   head alone, as `redefined` projections are, with the remedy as its lead. The
-  remedy in a pull request adds when it will resolve: "It compares once the base
-  branch's CI extracts with the new extractor, or locally with
-  `projections compare <base>..<head>`."
+  Action compares one exact pair: the pull request run's artifact and the
+  artifact of the base branch commit its merge commit merges into. So the remedy
+  says what has to run again, from `reextract`:
+  - `before` (the pull request reads newer than its base, as one that upgrades
+    Projections or an extractor package does): "This pull request changes how
+    the extractor reads code, so CI can't compare it with its base. Pull
+    requests that run after it merges compare as usual." The base gets the new
+    reading only when the upgrade reaches the base branch, which for this pull
+    request means never.
+  - `after` (the pull request reads older than its base, as when it pins an
+    older extractor): "It compares once this pull request extracts with the
+    base's extractor."
+
+  It offers `projections compare <base>..<head>` as well only when one extractor
+  on a reader's machine can read both revisions: a built-in, which the CLI is.
+
 - **The Inspector** and other browser hosts get the result from `engine.pair`
   (or a saved document) and show a "Not compared" state, not an error: the
   remedy, who read each side, and a choice of which side to view on its own.
@@ -339,17 +363,24 @@ and it never decides whether or how two extractions compare.
 Attribution's `Producer` gains the name and version, from `producer` or, for a
 built-in, from provenance. Its existing `release` difference stays for
 built-ins, and a new `producer` difference covers extractions that record
-`producer`:
+`producer`. Names are the extractor's own declaration, which pairing doesn't
+check, so one command definition can report two names; each side keeps its name
+and version together, and the difference is reported when either field differs,
+or when only one side records a producer:
 
 ```json
-{"part": "producer", "name": "@acme/projections-drizzle", "before": "0.14.0", "after": "0.15.0"}
+{
+  "part": "producer",
+  "before": {"name": "@acme/projections-drizzle", "version": "0.14.0"},
+  "after": {"name": "@acme/projections-drizzle", "version": "0.15.0"}
+}
 ```
 
 The lead notice then reads "The base was read by `@acme/projections-drizzle`
 0.14.0 and the head by 0.15.0: these changes may come from the extractor rather
-than from the code", so a reader knows a bug fix may explain a difference.
-`attribution.differences` holds at most one entry per part, so its `maxItems`
-grows from 3 to 4.
+than from the code", so a reader knows a bug fix may explain a difference. When
+the names differ, it names both. `attribution.differences` holds at most one
+entry per part, so its `maxItems` grows from 3 to 4.
 
 ### 6. Provenance in the renderer protocol
 
@@ -391,11 +422,12 @@ hosts draw one side alone, as an extraction.
   extractor declares one other than 1.
 - **First use.** `typescript-public-api`'s declaration-first reader (#1822)
   lands with reading 2, in a release at or after N+1, with a changelog fragment
-  under breaking changes. From then on, a pull request that upgrades Projections
-  shows its `typescript-public-api` projections as not compared until the base
-  branch's CI extracts with the new release, and open pull requests not yet
-  rebuilt on the new release show the same until they are. That one-time cost is
-  the point: those comparisons would have been wrong.
+  under breaking changes. The pull request that upgrades a repository's
+  Projections to that release shows its `typescript-public-api` projections as
+  not compared, since its base was read with reading 1. Pull requests whose last
+  run merged into an older base keep comparing reading 1 with reading 1, and
+  those that run after the upgrade merges compare reading 2 with reading 2. That
+  one-time cost is the point: the upgrade's comparison would have been wrong.
 
 ## Alternatives
 
@@ -439,7 +471,8 @@ with 0071's editions beneath it and the producer recorded for attribution only.
 - `comparison-document/v0.json`: optional `incommensurate`
   (`{part: "reading", extractor, before, after, reextract}`), with `comparison`
   and `comparator` required only when it's absent; attribution's `difference`
-  gains a `producer` part, and `differences.maxItems` becomes 4.
+  gains a `producer` part (`{part, before, after}`, each side `{name, version}`
+  or absent), and `differences.maxItems` becomes 4.
 - The Engine: `Pairing::Reading`, through `engine.pair` as
   `{"pairing": "reading", "before": 1, "after": 2}`; attribution's `producer`
   difference.

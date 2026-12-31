@@ -555,19 +555,35 @@ pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
 }
 
 /// The projection (`.`) and the directory of each of `projects` outside it, or `None` when every one is inside it, where
-/// the projection's own scope already reaches.
+/// the projection's own scope already reaches. A project is outside it when its path, with `.` and each `name/..`
+/// folded away (`sub/../../Shared/Shared.csproj` is `../Shared/Shared.csproj`), still starts with `..`.
 fn beside(projects: Vec<String>) -> Option<Vec<String>> {
     let outside: Vec<String> = projects
         .iter()
+        .map(|project| folded(project))
         .filter(|project| project.starts_with("../"))
         .map(|project| {
             project
                 .rsplit_once('/')
-                .map_or(project.as_str(), |(directory, _)| directory)
-                .to_owned()
+                .map_or(project.clone(), |(directory, _)| directory.to_owned())
         })
         .collect();
     (!outside.is_empty()).then(|| std::iter::once(".".to_owned()).chain(outside).collect())
+}
+
+/// `path` with `.` and each `name/..` folded away, keeping the `..` that leave where it starts.
+fn folded(path: &str) -> String {
+    let mut parts: Vec<&str> = Vec::new();
+    for part in path.split(['/', '\\']) {
+        match part {
+            "" | "." => {}
+            ".." if parts.last().is_some_and(|last| *last != "..") => {
+                parts.pop();
+            }
+            part => parts.push(part),
+        }
+    }
+    parts.join("/")
 }
 
 /// How long the built-in extractor `id` may run when its definition sets no

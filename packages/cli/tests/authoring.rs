@@ -4798,13 +4798,13 @@ fn each_candidate_sweeps_a_sample_of_the_changes_that_touch_its_files() {
         "-p",
         "github-actions-jobs-c",
     ];
-    let sweep = |format: Option<&str>| {
+    let sweep = |extra: &[&str]| {
         let mut args = vec!["explore", "--sweep", "--since", "1d", "--last", "2"];
-        args.extend(format);
+        args.extend(extra);
         args.extend(ids);
         run(&args)
     };
-    let swept: Value = serde_json::from_str(&succeed(sweep(Some("--json")))).unwrap();
+    let swept: Value = serde_json::from_str(&succeed(sweep(&["--json"]))).unwrap();
     assert_eq!(swept["window"], 6, "{swept}");
     let row = |id: &str| {
         swept["projections"]
@@ -4868,7 +4868,7 @@ fn each_candidate_sweeps_a_sample_of_the_changes_that_touch_its_files() {
     );
 
     // In text, each says what it sampled.
-    let text = succeed(sweep(None));
+    let text = succeed(sweep(&[]));
     assert!(
         text.contains("  github-actions-jobs-a: changed in 2 of 2 (sampled 2 of 3 touching, 1 outside its relevance hints)"),
         "{text}"
@@ -4882,8 +4882,10 @@ fn each_candidate_sweeps_a_sample_of_the_changes_that_touch_its_files() {
         "{text}"
     );
 
-    // Streamed, `c` is finished first, after its one change, and every projection line carries its sample.
-    let streamed = succeed(sweep(Some("--json-lines")));
+    // Streamed, `c` is finished first, after its one change, and every projection line carries its sample. One worker
+    // extracts the revisions in order, newest first; with more, one still on #6's revisions when the others are done can
+    // finish `a` or `b` before `c`, since it finishes the projections on a revision in turn.
+    let streamed = succeed(sweep(&["--json-lines", "--concurrency", "1"]));
     let lines: Vec<Value> = streamed.lines().map(|line| serde_json::from_str(line).unwrap()).collect();
     assert_eq!(lines[0]["window"], 6);
     let first = lines.iter().find(|line| line["type"] == "projection").unwrap();

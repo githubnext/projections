@@ -2299,6 +2299,7 @@ name = "projections-extractor-cargo-dependencies"
 version = "0.15.0"
 dependencies = [
  "anyhow",
+ "projections-engine",
  "projections-extractor-cargo-packages",
  "projections-extractor-sdk",
  "serde_json",
@@ -2309,9 +2310,12 @@ dependencies = [
 name = "projections-extractor-cargo-packages"
 version = "0.15.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 
@@ -2627,6 +2631,7 @@ name = "projections-extractor-go-dependencies"
 version = "0.15.0"
 dependencies = [
  "anyhow",
+ "projections-engine",
  "projections-extractor-go-modules",
  "projections-extractor-sdk",
  "serde_json",
@@ -2637,9 +2642,12 @@ dependencies = [
 name = "projections-extractor-go-modules"
 version = "0.15.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 
@@ -3030,18 +3038,23 @@ version = "0.15.0"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
+ "projections-engine",
  "projections-extractor-python-packages",
  "projections-extractor-sdk",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
 name = "projections-extractor-python-packages"
 version = "0.15.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "serde_json",
+ "starlark",
  "tempfile",
  "toml",
 ]

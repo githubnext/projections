@@ -2103,6 +2103,20 @@ if (args.includes('--color-mode') && (process.env.STAND_IN_COLOR_MODE === 'old' 
   process.stderr.write("error: unexpected argument '--color-mode' found\\n")
   process.exit(2)
 }
+// STAND_IN_IMAGE_THEMES: old refuses a --theme that isn't light or dark, as a CLI from before themes for images does,
+// naming the first comma-separated piece that isn't one; current refuses one named unknown, as a CLI that takes
+// themes refuses a name that isn't a built-in theme's.
+const imageTheme = args
+  .flatMap((arg, at) => (arg === '--theme' ? args[at + 1].split(',') : []))
+  .find(piece => !/^(light|dark)$/u.test(piece))
+if (args.includes('unknown') && process.env.STAND_IN_IMAGE_THEMES === 'current') {
+  process.stderr.write("error: invalid value 'unknown' for '--theme <THEME>': unknown isn't a built-in theme\\n")
+  process.exit(2)
+}
+if (imageTheme !== undefined && process.env.STAND_IN_IMAGE_THEMES === 'old') {
+  process.stderr.write("error: invalid value '" + imageTheme + "' for '--theme <THEME>'\\n  [possible values: light, dark]\\n")
+  process.exit(2)
+}
 const modes = ['--color-mode', '--theme'].find(option => args.includes(option))
 const themes = modes ? args[args.indexOf(modes) + 1].split(',') : ['light']
 if (themes.length > 1 && process.env.STAND_IN_THEMES === 'one') {
@@ -2281,6 +2295,59 @@ test(
       namedIndex.projections[0].images.map(file => file.path),
       ['teams.light.png', 'teams.dark.png'],
     )
+    rmSync(directory, {recursive: true, force: true})
+  },
+)
+
+test(
+  "render draws the images, recordings and viewers in the theme input, never the pull request artifact page, and in Projections' own with a CLI from before it",
+  {skip: process.platform === 'win32' && 'Stands in for the CLI with a Node script'},
+  async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-render-'))
+    const document = JSON.stringify({projection: {title: 'Teams'}})
+    const render = (name, extra) =>
+      script('pull-request/render.mjs', {
+        PROJECTIONS_INPUTS: renderInputs(path.join(directory, name), [['teams', document]], 1),
+        RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+        ...extra,
+      })
+    const github = await render('github', {INPUT_THEME: 'github', INPUT_HTML: 'true', INPUT_PR_ARTIFACTS: 'true'})
+    assert.equal(github.status, 0, github.stderr)
+    assert.match(github.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark --theme github$/mu)
+    assert.match(github.stdout, /^projections show --from \S+ --html \S+ --theme github$/mu)
+    // The pull request artifact page is GitHub's already, and the CLI takes no --theme with it.
+    assert.match(github.stdout, /^projections show --from \S+ --pr-artifact \S+$/mu)
+    // A seed's JSON is passed compact; empty passes none.
+    const seeded = await render('seeded', {INPUT_THEME: ' {"dark": {"background": "#000000"}} '})
+    assert.equal(seeded.status, 0, seeded.stderr)
+    assert.match(seeded.stdout, /--color-mode light,dark --theme \{"dark":\{"background":"#000000"\}\}$/mu)
+    const own = await render('own', {INPUT_THEME: ''})
+    assert.equal(own.status, 0, own.stderr)
+    assert.doesNotMatch(own.stdout, /--theme/u)
+    // Never a file: anything but a name or JSON fails the step, naming the input, before anything is drawn.
+    const invalid = await render('invalid', {INPUT_THEME: '../theme.json'})
+    assert.notEqual(invalid.status, 0)
+    assert.match(invalid.stderr, /theme names a built-in theme/u)
+    assert.doesNotMatch(invalid.stdout, /projections show/u)
+    // A CLI from before themes for images refuses it: drawn again in Projections' own, and the log says so.
+    const old = await render('old', {INPUT_THEME: 'github', STAND_IN_IMAGE_THEMES: 'old'})
+    assert.equal(old.status, 0, old.stderr)
+    assert.match(old.stdout, /can't draw images in a theme, so they're drawn in Projections' own/u)
+    assert.match(old.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark$/mu)
+    const index = JSON.parse(readFileSync(path.join(old.outputs.directory, comparisonIndex), 'utf8'))
+    assert.equal(index.projections[0].images.length, 2)
+    // A CLI that takes themes and refuses this one says why, and isn't asked again without it.
+    const unknown = await render('unknown', {INPUT_THEME: 'unknown', STAND_IN_IMAGE_THEMES: 'current'})
+    assert.match(unknown.stdout, /unknown isn't a built-in theme/u)
+    assert.doesNotMatch(unknown.stdout, /can't draw images in a theme/u)
+    assert.doesNotMatch(unknown.stdout, /--color-mode light,dark$/mu)
+    // A seed with both modes holds a comma, at which such a CLI splits it: it names only the first piece, and is still
+    // drawn again in Projections' own.
+    const both = '{"light": {"background": "#ffffff"}, "dark": {"background": "#000000"}}'
+    const oldSeeded = await render('old-seeded', {INPUT_THEME: both, STAND_IN_IMAGE_THEMES: 'old'})
+    assert.equal(oldSeeded.status, 0, oldSeeded.stderr)
+    assert.match(oldSeeded.stdout, /can't draw images in a theme, so they're drawn in Projections' own/u)
+    assert.match(oldSeeded.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark$/mu)
     rmSync(directory, {recursive: true, force: true})
   },
 )
@@ -2470,6 +2537,17 @@ test(
     )
     assert.doesNotMatch(on.stdout, /--apng \S+services/u)
     assert.match(on.stdout, /^Animated 1 of 2 projections, 0\.0 MB in \d+ s$/mu)
+    // In a theme, the playback is recorded in it too; a CLI from before themes for images records it in its own.
+    const themed = await render('themed', {INPUT_APNG: 'true', INPUT_THEME: 'github'})
+    assert.equal(themed.status, 0, themed.stderr)
+    assert.match(
+      themed.stdout,
+      /^projections show --from \S+teams\.json --apng \S+teams\.animated\.png --color-mode light,dark --theme github$/mu,
+    )
+    const unthemed = await render('unthemed', {INPUT_APNG: 'true', INPUT_THEME: 'github', STAND_IN_IMAGE_THEMES: 'old'})
+    assert.equal(unthemed.status, 0, unthemed.stderr)
+    assert.match(unthemed.stdout, /^projections show --from \S+teams\.json --apng \S+teams\.animated\.png --color-mode light,dark$/mu)
+    assert.match(unthemed.stdout, /^Animated 1 of 2 projections/mu)
     const index = JSON.parse(read(on, comparisonIndex))
     const teams = index.projections.find(projection => projection.id === 'teams')
     const animation = theme => ({

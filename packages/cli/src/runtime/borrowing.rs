@@ -41,10 +41,12 @@ pub(super) struct Reads {
 }
 
 impl Reads {
-    /// What an extraction with `definition` may read.
+    /// What an extraction with `definition` may read. A built-in whose inputs have it run no tool (a NuGet import)
+    /// reads no installed package, with a script or without: a script reads only through the built-in's stages.
     pub(super) fn of(definition: &Value) -> Self {
-        let packages = match &definition["extractor"] {
-            Value::String(id) => crate::extractors::packages(id),
+        let packages = match (crate::extractors::builtin(definition), &definition["extractor"]) {
+            (Some(id), _) if crate::extractors::runs_no_tool(id, &definition["inputs"]) => Packages::Of(&[]),
+            (_, Value::String(id)) => crate::extractors::packages(id),
             _ => Packages::Any,
         };
         Self {
@@ -116,5 +118,16 @@ mod tests {
         assert!(scoped.concerns("packages/server/tools/package-lock.json"));
         assert!(!scoped.concerns("packages/front/package-lock.json"));
         assert!(!scoped.concerns("packages/server-old/package-lock.json"));
+    }
+
+    #[test]
+    fn a_built_in_that_runs_no_tool_reads_no_installed_package_with_a_script_or_without() {
+        let inputs = json!({"assetsPaths": ["obj/project.assets.json"]});
+        let import = Reads::of(&json!({"extractor": "nuget-dependencies", "inputs": inputs}));
+        let scripted = Reads::of(&json!({"extractor": {"builtin": "nuget-dependencies", "script": "nuget.star"}, "inputs": inputs}));
+        let restore = Reads::of(&json!({"extractor": "nuget-dependencies", "inputs": {}}));
+        assert!(!import.concerns("packages.lock.json"));
+        assert!(!scripted.concerns("packages.lock.json"));
+        assert!(restore.concerns("packages.lock.json"));
     }
 }

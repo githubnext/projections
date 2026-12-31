@@ -55,8 +55,13 @@ fn a_python_launcher_is_asked_with_the_variables_its_step_is_granted() {
         &machine.path().join("python"),
         "#!/bin/sh\n[ \"$PYENV_VERSION\" = 3 ] && echo Python 3.12.0\n",
     );
-    let runner = Runner::new(checkout.path().into(), false)
-        .with_variables(std::collections::BTreeMap::from([("PYENV_VERSION".to_owned(), "3".to_owned())]));
+    // An installed version 3, outside the checkout, as the probe places what `PYENV_VERSION` selects.
+    let pyenv = machine.path().join("pyenv");
+    std::fs::create_dir_all(pyenv.join("versions").join("3")).unwrap();
+    let runner = Runner::new(checkout.path().into(), false).with_variables(std::collections::BTreeMap::from([
+        ("PYENV_VERSION".to_owned(), "3".to_owned()),
+        ("PYENV_ROOT".to_owned(), pyenv.to_string_lossy().into_owned()),
+    ]));
     let missing = |granted: serde_json::Value| {
         let mut step = json!({"id": "python", "run": ["python3", "-m", "pip", "install", "."], "key": ["pyproject.toml"]});
         if !granted.is_null() {
@@ -68,7 +73,7 @@ fn a_python_launcher_is_asked_with_the_variables_its_step_is_granted() {
             .missing_programs(&environment, checkout.path(), machine.path().as_os_str())
             .unwrap()
     };
-    assert_eq!(missing(json!(["PYENV_VERSION"])), Vec::<String>::new());
+    assert_eq!(missing(json!(["PYENV_VERSION", "PYENV_ROOT"])), Vec::<String>::new());
     assert_eq!(missing(serde_json::Value::Null), ["python3"]);
 }
 
@@ -116,11 +121,17 @@ fn only_an_allowlisted_grant_reaches_the_probe() {
         "DYLD_INSERT_LIBRARIES",
         "PYTHONUSERBASE",
         "SHELLOPTS",
+        "PYENV_ROOT",
     ];
     // Each denied grant's value is one the shim would show had it arrived: bash, which macOS runs as `/bin/sh`, sets
     // `SHELLOPTS` itself, but imports a granted `xtrace` into it, and dash shows it as it is.
+    // `PYENV_VERSION` picks an installation outside the checkout, as the probe requires of what it selects.
+    let pyenv = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(pyenv.path().join("versions").join("3")).unwrap();
+    let root = pyenv.path().to_string_lossy().into_owned();
     let granted = |name: &str| match name {
         "PYENV_VERSION" => "3",
+        "PYENV_ROOT" => root.as_str(),
         "SHELLOPTS" => "xtrace",
         _ => "leaked",
     };
@@ -158,4 +169,14 @@ fn an_allowed_grant_naming_a_path_in_the_repository_never_reaches_the_probe() {
     );
     let values = [("VIRTUAL_ENV", text(&outside))];
     assert_eq!(seen_by_the_probe(checkout.path(), &names[..1], &values), text(&outside));
+}
+
+/// A Python a shim runs before it answers never reads a user site, which may be linked into the checkout, whatever the
+/// step grants.
+#[cfg(unix)]
+#[test]
+fn the_probe_never_reads_a_user_site() {
+    let checkout = tempfile::tempdir().unwrap();
+    let values = [("PYTHONNOUSERSITE", "0".to_owned())];
+    assert_eq!(seen_by_the_probe(checkout.path(), &["PYTHONNOUSERSITE"], &values), "1");
 }

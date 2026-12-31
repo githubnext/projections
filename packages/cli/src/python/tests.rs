@@ -766,15 +766,15 @@ fn a_probe_receives_only_allowlisted_grants() {
     let checkout = tempfile::tempdir().unwrap();
     let granted = BTreeMap::from([
         ("PATH".to_owned(), "/usr/bin".to_owned()),
-        ("pyenv_version".to_owned(), "3".to_owned()),
+        ("uv_python_preference".to_owned(), "only-system".to_owned()),
         ("PYTHONUSERBASE".to_owned(), "user".to_owned()),
         ("SHELLOPTS".to_owned(), "xtrace".to_owned()),
         ("PYENV_HOOK_PATH".to_owned(), "hooks".to_owned()),
         ("ASDF_DIR".to_owned(), "asdf".to_owned()),
     ]);
     let names = |windows: bool| -> Vec<String> { super::probe::environment(&granted, checkout.path(), windows).into_keys().collect() };
-    assert_eq!(names(true), ["PATH", "pyenv_version"]);
-    assert_eq!(names(false), ["PATH"]);
+    assert_eq!(names(true), ["PATH", "PYTHONNOUSERSITE", "uv_python_preference"]);
+    assert_eq!(names(false), ["PATH", "PYTHONNOUSERSITE"]);
 }
 
 /// Whether a probe receives `VIRTUAL_ENV` set to `value`, with `HOME` set to `home`, from a command in `checkout`.
@@ -856,4 +856,88 @@ fn a_probe_checks_a_value_as_one_path_and_as_a_list() {
     assert!(!receives(&checkout, &venv, None));
     // A list of selectors, relative either way, is kept.
     assert!(receives(&checkout, "3.12:3.11", None));
+}
+
+/// A probe never reads a user site, whatever is granted.
+#[test]
+fn a_probe_turns_off_the_user_site_whatever_is_granted() {
+    let checkout = tempfile::tempdir().unwrap();
+    let granted = BTreeMap::from([("PYTHONNOUSERSITE".to_owned(), "0".to_owned())]);
+    for windows in [false, true] {
+        let received = super::probe::environment(&granted, checkout.path(), windows);
+        assert_eq!(received.get("PYTHONNOUSERSITE").map(String::as_str), Some("1"));
+    }
+}
+
+/// A version manager's selector reaches a probe only when the installations it picks are outside the checkout, links
+/// resolved, and it can place them: an outside `PYENV_ROOT` whose `versions/3.12` links to the checkout's `.venv`
+/// doesn't make `PYENV_VERSION=3.12` safe.
+#[cfg(unix)]
+#[test]
+fn a_probe_drops_a_selector_picking_an_installation_linked_into_the_checkout() {
+    let (checkout, manager) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let venv = checkout.path().join(".venv");
+    std::fs::create_dir_all(&venv).unwrap();
+    // Each manager's root, with a real 3.11 and a 3.12 linked into the checkout.
+    let root = |name: &str, installs: &str| {
+        let root = manager.path().join(name);
+        // asdf and mise keep each tool's in a directory of its own.
+        let installs = match installs {
+            "installs" => root.join(installs).join("python"),
+            _ => root.join(installs),
+        };
+        std::fs::create_dir_all(installs.join("3.11")).unwrap();
+        std::os::unix::fs::symlink(&venv, installs.join("3.12")).unwrap();
+        root.to_string_lossy().into_owned()
+    };
+    let (pyenv, asdf, mise) = (root("pyenv", "versions"), root("asdf", "installs"), root("mise", "installs"));
+    let conda = root("conda", "envs");
+    let receives = |granted: &[(&str, &str)], selector: &str| {
+        let granted: BTreeMap<String, String> = granted
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+            .collect();
+        super::probe::environment(&granted, checkout.path(), false).contains_key(selector)
+    };
+    let pyenv_version = |version| receives(&[("PYENV_ROOT", &pyenv), ("PYENV_VERSION", version)], "PYENV_VERSION");
+    assert!(pyenv_version("3.11"));
+    assert!(pyenv_version("system"));
+    assert!(!pyenv_version("3.12"));
+    assert!(!pyenv_version("3.11:3.12"));
+    // With no root and no `HOME`, nothing places it.
+    assert!(!receives(&[("PYENV_VERSION", "3.11")], "PYENV_VERSION"));
+    assert!(receives(
+        &[("ASDF_DATA_DIR", &asdf), ("ASDF_PYTHON_VERSION", "3.11")],
+        "ASDF_PYTHON_VERSION"
+    ));
+    assert!(!receives(
+        &[("ASDF_DATA_DIR", &asdf), ("ASDF_PYTHON_VERSION", "3.12")],
+        "ASDF_PYTHON_VERSION"
+    ));
+    assert!(receives(
+        &[("MISE_DATA_DIR", &mise), ("MISE_PYTHON_VERSION", "3.11")],
+        "MISE_PYTHON_VERSION"
+    ));
+    assert!(!receives(
+        &[("MISE_DATA_DIR", &mise), ("MISE_PYTHON_VERSION", "3.12")],
+        "MISE_PYTHON_VERSION"
+    ));
+    assert!(!receives(
+        &[("MISE_DATA_DIR", &mise), ("MISE_PYTHON_VERSION", "ref:main")],
+        "MISE_PYTHON_VERSION"
+    ));
+    assert!(receives(
+        &[("CONDA_PREFIX", &conda), ("CONDA_DEFAULT_ENV", "3.11")],
+        "CONDA_DEFAULT_ENV"
+    ));
+    assert!(!receives(
+        &[("CONDA_PREFIX", &conda), ("CONDA_DEFAULT_ENV", "3.12")],
+        "CONDA_DEFAULT_ENV"
+    ));
+    assert!(!receives(&[("CONDA_DEFAULT_ENV", "3.11")], "CONDA_DEFAULT_ENV"));
+    // Another tool's version isn't placed.
+    assert!(!receives(
+        &[("ASDF_DATA_DIR", &asdf), ("ASDF_NODEJS_VERSION", "20")],
+        "ASDF_NODEJS_VERSION"
+    ));
 }

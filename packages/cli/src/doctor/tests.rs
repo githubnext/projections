@@ -94,11 +94,17 @@ fn a_custom_extractors_python_launcher_is_asked_with_its_granted_variables() {
         &machine.path().join("python"),
         "#!/bin/sh\n[ \"$PYENV_VERSION\" = 3 ] && echo Python 3.12.0\n",
     );
-    let runner = Runner::new(checkout.path().into(), false).with_variables(BTreeMap::from([("PYENV_VERSION".to_owned(), "3".to_owned())]));
+    // An installed version 3, outside the checkout, as the probe places what `PYENV_VERSION` selects.
+    let pyenv = machine.path().join("pyenv");
+    std::fs::create_dir_all(pyenv.join("versions").join("3")).unwrap();
+    let runner = Runner::new(checkout.path().into(), false).with_variables(BTreeMap::from([
+        ("PYENV_VERSION".to_owned(), "3".to_owned()),
+        ("PYENV_ROOT".to_owned(), pyenv.to_string_lossy().into_owned()),
+    ]));
     let status = |execution: Value| {
         let definition = json!({"extractor": {"command": ["python3", "-c", "pass"]}, "execution": execution});
         command_extractor(&runner, checkout.path(), checkout.path(), &definition, machine.path().as_os_str())["status"].clone()
     };
-    assert_eq!(status(json!({"environment": ["PYENV_VERSION"]})), "pass");
+    assert_eq!(status(json!({"environment": ["PYENV_VERSION", "PYENV_ROOT"]})), "pass");
     assert_eq!(status(json!({})), "fail");
 }

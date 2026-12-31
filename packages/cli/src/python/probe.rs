@@ -1,6 +1,8 @@
 //! What a Python launcher's version probe without `--trust` receives of the environment its command runs with
 //! ([`super::find_trusted_on`]).
 
+mod selections;
+
 use std::{
     borrow::Cow,
     collections::BTreeMap,
@@ -47,8 +49,9 @@ const PROBE_DENIED_PREFIXES: [&str; 2] = ["LD_", "DYLD_"];
 
 /// `environment`, a command's in the checkout at `root`, as a version probe without `--trust` receives it: the runner's
 /// own variables, and of the rest only those [`allowed`], never one [`denied`], and only when every path in its value
-/// is outside the repository ([`outside`]), a `~` in it read as the `HOME` the probe gets. A name is matched in
-/// uppercase on `windows`, as Windows reads it in any case.
+/// is outside the repository ([`outside`]), a `~` in it read as the `HOME` the probe gets, and a version manager's
+/// selector only when the installations it picks are too ([`selections::keep_placed`]); with [`NO_USER_SITE`] always.
+/// A name is matched in uppercase on `windows`, as Windows reads it in any case.
 pub(super) fn environment(environment: &BTreeMap<String, String>, root: &Path, windows: bool) -> BTreeMap<String, String> {
     let admitted: Vec<(&String, &String, bool)> = environment
         .iter()
@@ -61,12 +64,20 @@ pub(super) fn environment(environment: &BTreeMap<String, String>, root: &Path, w
         .find(|(name, _, _)| folded(name, windows) == "HOME")
         .map(|(_, value, _)| value.as_str())
         .filter(|home| outside(home, root, None, windows));
-    admitted
+    let mut received: BTreeMap<String, String> = admitted
         .into_iter()
         .filter(|(_, value, own)| *own || outside(value, root, home, windows))
         .map(|(name, value, _)| (name.clone(), value.clone()))
-        .collect()
+        .collect();
+    selections::keep_placed(&mut received, root, windows);
+    // A Python a shim runs before it answers never reads a user site, which may be linked into the checkout (`HOME`'s
+    // `.local`), whatever was granted.
+    received.insert(NO_USER_SITE.0.to_owned(), NO_USER_SITE.1.to_owned());
+    received
 }
+
+/// The variable, and its value, that keeps Python from reading the user site, which a version probe always receives.
+const NO_USER_SITE: (&str, &str) = ("PYTHONNOUSERSITE", "1");
 
 /// Whether a probe may receive `name`: one `allowed` admits, as matched on `windows`, that isn't [`denied`] all the
 /// same, whatever `allowed` admits.

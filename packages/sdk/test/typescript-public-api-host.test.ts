@@ -115,8 +115,9 @@ test("an installed dependency's types still resolve, from the checkout", async t
   const [program] = analysis.project.programs
   assert.ok(program)
   const host = revisionHost(analysis, program)
-  assert.equal(host.directoryExists(path.join(root, 'node_modules/typescript')), true)
-  const resolved = ts.resolveModuleName('typescript', path.join(root, 'src/index.ts'), program.getCompilerOptions(), host)
+  const named = analysis.project.root
+  assert.equal(host.directoryExists(path.join(named, 'node_modules/typescript')), true)
+  const resolved = ts.resolveModuleName('typescript', path.join(named, 'src/index.ts'), program.getCompilerOptions(), host)
   const file = resolved.resolvedModule?.resolvedFileName
   assert.ok(file !== undefined)
   assert.equal(host.served(file), 'analysis')
@@ -152,7 +153,11 @@ test('a revision host serves what the analysis read and the revision files the r
   const [program] = analysis.project.programs
   assert.ok(program)
   const host = revisionHost(analysis, program)
-  const at = (file: string) => path.join(root, file)
+  // As the compiler names them: from the root's real path, which on Windows spells out the short names a temporary
+  // directory's path may have. The host serves no other spelling of a file, as it serves nothing outside the project.
+  const named = analysis.project.root
+  const at = (file: string) => path.join(named, file)
+  const beside = (file: string) => path.join(path.dirname(named), file)
   const library = ts.getDefaultLibFilePath(program.getCompilerOptions())
   assert.equal(host.served(library), 'library')
   assert.equal(host.served(at('src/index.ts')), 'analysis')
@@ -164,7 +169,7 @@ test('a revision host serves what the analysis read and the revision files the r
     at('docs/guide.md'),
     at('core/dist/index.d.ts'),
     at('src/linked/index.d.ts'),
-    path.join(outside, 'linked/index.d.ts'),
+    beside('outside/linked/index.d.ts'),
   ]) {
     assert.equal(host.served(refused), undefined, refused)
     assert.equal(host.fileExists(refused), false, refused)
@@ -172,9 +177,9 @@ test('a revision host serves what the analysis read and the revision files the r
   }
   assert.equal(host.directoryExists(at('src')), true)
   assert.equal(host.directoryExists(at('core/dist')), false)
-  assert.equal(host.directoryExists(path.join(parent, 'node_modules/@types')), false)
-  assert.equal(host.fileExists(path.join(parent, 'node_modules/@types/stray/index.d.ts')), false)
-  const directories = host.getDirectories(root)
+  assert.equal(host.directoryExists(beside('node_modules/@types')), false)
+  assert.equal(host.fileExists(beside('node_modules/@types/stray/index.d.ts')), false)
+  const directories = host.getDirectories(named)
   for (const directory of ['core', 'notes', 'src']) assert.ok(directories.includes(directory), directory)
   assert.ok(!directories.includes('docs'))
   assert.throws(() => host.writeFile(at('src/index.d.ts'), '', false), /writes nothing/u)
@@ -187,9 +192,11 @@ test("without the runner's request, a revision host reads only the files the con
   const [program] = analysis.project.programs
   assert.ok(program)
   const host = revisionHost(analysis, program)
-  assert.equal(host.served(path.join(root, 'notes/plan.md')), 'revision')
-  assert.equal(host.served(path.join(root, 'notes/stale.md')), undefined)
-  assert.equal(host.directoryExists(path.join(root, 'built')), false)
+  // As the compiler names them, from the root's real path.
+  const named = analysis.project.root
+  assert.equal(host.served(path.join(named, 'notes/plan.md')), 'revision')
+  assert.equal(host.served(path.join(named, 'notes/stale.md')), undefined)
+  assert.equal(host.directoryExists(path.join(named, 'built')), false)
 })
 
 // The runner's preload for an extractor it runs with `node`, which maps `@githubnext/projections-sdk/extractor` to its own.

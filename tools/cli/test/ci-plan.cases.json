@@ -479,14 +479,17 @@
       }
     },
     {
-      "name": "The Java libraries that read a revision, and spring's manifest, run macOS, Windows and WebKit without a label, macOS's Node part and windows-node among them, where on Java 17 to 21 the SDK refuses to read a revision on disk and their tests assert it",
+      "name": "The Java libraries that read a revision, and the Spring ones' manifests, run macOS, Windows and WebKit without a label, macOS's Node part and windows-node among them, where on Java 17 to 21 the SDK refuses to read a revision on disk and their tests assert it",
       "each": true,
       "files": [
         "packages/extractors/sdk-java/spring/src/test/java/com/githubnext/projections/extractors/spring/GoldenTest.java",
         "packages/extractors/sdk-java/spring/src/main/java/com/githubnext/projections/extractors/spring/SpringDi.java",
         "packages/extractors/sdk-java/jpa/src/test/java/com/githubnext/projections/extractors/jpa/GoldenTest.java",
         "packages/extractors/sdk-java/jpa/src/main/java/com/githubnext/projections/extractors/jpa/JpaSchema.java",
-        "packages/extractors/sdk-java/spring/pom.xml"
+        "packages/extractors/sdk-java/spring/pom.xml",
+        "packages/extractors/sdk-java/spring-routes/src/test/java/com/githubnext/projections/extractors/springroutes/OptionsTest.java",
+        "packages/extractors/sdk-java/spring-routes/src/main/java/com/githubnext/projections/extractors/springroutes/SpringRoutes.java",
+        "packages/extractors/sdk-java/spring-routes/pom.xml"
       ],
       "expect": {
         "full": false,

@@ -1,8 +1,9 @@
 // Packs the Java extractor SDK's artifacts as a Maven repository, the release asset a team adds as a file repository
 // until Maven Central is approved (docs/design/proposals/extractor-sdks.md#per-ecosystem): for each artifact
-// (`projections-extractor`, `projections-extractor-testing` and `projections-spring`, spring-di's library), its jar,
-// sources jar, javadoc jar and published POM, each with the checksums Maven verifies, and the artifact's
-// maven-metadata.xml, zipped as githubnext-projections-maven-VERSION.zip. It builds with the JDK alone (javac, jar, javadoc), for Java 17.
+// (`projections-extractor`, `projections-extractor-testing`, `projections-spring`, spring-di's library, and
+// `projections-spring-routes`, spring-routes'), its jar, sources jar, javadoc jar and published POM, each with the
+// checksums Maven verifies, and the artifact's maven-metadata.xml, zipped as githubnext-projections-maven-VERSION.zip.
+// It builds with the JDK alone (javac, jar, javadoc), for Java 17.
 //
 //   node packages/extractors/sdk-java/scripts/release-asset.mjs OUTPUT
 //
@@ -37,6 +38,12 @@ export const artifacts = [
     artifactId: 'projections-spring',
     module: 'com.githubnext.projections.extractors.spring',
     requires: ['projections-extractor'],
+  },
+  {
+    directory: 'spring-routes',
+    artifactId: 'projections-spring-routes',
+    module: 'com.githubnext.projections.extractors.springroutes',
+    requires: ['projections-extractor', 'projections-spring'],
   },
 ]
 
@@ -107,7 +114,7 @@ function build(artifact, version, scratch, classpath, files) {
   const manifestFile = join(scratch, artifact.artifactId, 'MANIFEST.MF')
   writeFileSync(manifestFile, manifest(artifact, version))
   const base = join(files, `${artifact.artifactId}-${version}`)
-  // Resources (spring-di's helper sources, compiled at extraction time) ship beside the classes.
+  // Resources (the Spring libraries' helper sources, compiled at extraction time) ship beside the classes.
   const resources = join(sdk, artifact.directory, 'src/main/resources')
   const bundled = existsSync(resources) ? ['-C', resources, '.'] : []
   // A multi-release jar: Java 22 and newer load the versioned classes in place of their Java 17 versions.

@@ -129,8 +129,9 @@ The Java extractor SDK ships the same way, as a release asset until Maven
 Central is approved: every release attaches
 `githubnext-projections-maven-<version>.zip`, a Maven repository holding
 `com.githubnext.projections:projections-extractor`,
-`com.githubnext.projections:projections-extractor-testing` and
-`com.githubnext.projections:projections-spring` (`spring-di`'s library) at the
+`com.githubnext.projections:projections-extractor-testing`,
+`com.githubnext.projections:projections-spring` (`spring-di`'s library) and
+`com.githubnext.projections:projections-spring-routes` (`spring-routes`') at the
 CLI's version, which a team unzips and adds as a file repository
 ([installing](../../packages/extractors/sdk-java/README.md#installing)). Its
 artifacts depend on the JDK alone, from Java 17

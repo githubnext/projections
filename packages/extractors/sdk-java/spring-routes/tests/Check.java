@@ -255,6 +255,10 @@ public final class Check {
         expect("an application that never closes", located("mains.Mains$Endless: " + PAGE),
                 probe("web", "mains", "com.example.mains.Mains$Endless").mains());
 
+        expect("the helper writes the routes", true, java("web",
+                "projections.spring.routes.Extractor", "--main-class", "com.example.mains.Mains$Bootstrapped")
+                .output.toString().contains("\"path\":\"/page\""));
+
         expect("a WebFlux application", List.of(NO_HANDLER_MAPPING),
                 probe("webflux", "routes", "com.example.reactive.App").output);
         expect("an application without the web", List.of(NO_HANDLER_MAPPING),
@@ -328,15 +332,20 @@ public final class Check {
         }
     }
 
-    /** Runs {@code Probe} with {@code arguments} on a {@code kind} of application, in a JVM that must end by itself. */
+    /** Runs {@code Probe} with {@code arguments} on a {@code kind} of application. */
     private Run probe(String kind, String... arguments) throws Exception {
+        return java(kind, "Probe", arguments);
+    }
+
+    /** Runs {@code main} on a {@code kind} of application, in a JVM that must end by itself. */
+    private Run java(String kind, String main, String... arguments) throws Exception {
         Path directory = Files.createTempDirectory(module(work, kind, version), arguments[0]);
         Path output = directory.resolve("output");
         Path log = directory.resolve("log");
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
         List<String> command = new ArrayList<>(List.of(java, "-XX:TieredStopAtLevel=1", "-XX:+UseSerialGC",
                 "--add-exports", "java.base/sun.nio.ch=ALL-UNNAMED", "-Djava.nio.channels.spi.SelectorProvider=Ports",
-                "-cp", module(work, kind, version).resolve("classes") + File.pathSeparator + classpath(kind), "Probe"));
+                "-cp", module(work, kind, version).resolve("classes") + File.pathSeparator + classpath(kind), main));
         command.addAll(List.of(arguments));
         Process process = new ProcessBuilder(command)
                 .redirectOutput(output.toFile()).redirectError(log.toFile()).start();

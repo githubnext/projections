@@ -161,7 +161,7 @@
       }
     },
     "java-os-specific": {
-      "description": "The Java SDK's no-follow reads and processes, the Java libraries that read a revision (spring, jpa), their tests, and the PHP SDK: what macOS checks beyond Linux for Java and PHP, whose reads there go through openat (PosixReads) or SecureDirectoryStream by Java version, or from a revision on disk are refused on Java 17 to 21, which the libraries' tests assert",
+      "description": "The Java SDK's no-follow reads and processes, the Java libraries that read a revision (spring, spring-routes, jpa), their tests, and the PHP SDK: what macOS checks beyond Linux for Java and PHP, whose reads there go through openat (PosixReads) or SecureDirectoryStream by Java version, or from a revision on disk are refused on Java 17 to 21, which the libraries' tests assert",
       "when": {
         "changes": [
           "packages/extractors/sdk-java/extractor/src/main/java22/**",
@@ -174,6 +174,8 @@
           "packages/extractors/sdk-java/extractor/src/test/java/**/ToolsAndAnchorsTest.java",
           "packages/extractors/sdk-java/spring/pom.xml",
           "packages/extractors/sdk-java/spring/src/**",
+          "packages/extractors/sdk-java/spring-routes/pom.xml",
+          "packages/extractors/sdk-java/spring-routes/src/**",
           "packages/extractors/sdk-java/jpa/src/**",
           "packages/extractors/sdk-php/**"
         ]
@@ -190,7 +192,7 @@
       }
     },
     "platform-dependent": {
-      "description": "OS-dependent code: the CLI's OS layer (processes, supervision, streams, signals, executables, links, toolchain caches), the Rust, Java, Swift, PHP and Elixir SDKs' processes, tools, paths, Java's spring and jpa libraries and tests, the .NET SDK's no-follow reads, packaging, the GitHub Action and VS Code extension, files guarded for one OS, and edits to OS-conditional code",
+      "description": "OS-dependent code: the CLI's OS layer (processes, supervision, streams, signals, executables, links, toolchain caches), the Rust, Java, Swift, PHP and Elixir SDKs' processes, tools, paths, Java's spring, spring-routes and jpa libraries and tests, the .NET SDK's no-follow reads, packaging, the GitHub Action and VS Code extension, files guarded for one OS, and edits to OS-conditional code",
       "when": {
         "any": [
           {"if": "java-os-specific"},

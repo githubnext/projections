@@ -366,12 +366,13 @@ first release:
    attached ([NuGet publishing](nuget-publishing.md)).
    `githubnext-projections-maven-<version>.zip` holds the Java extractor SDK's
    artifacts (`com.githubnext.projections:projections-extractor`,
-   `projections-extractor-testing` and `projections-spring`) in a Maven
-   repository's layout, until Maven Central is approved. The release proof's
-   `maven-package` job builds it with the JDK alone on Java 17 and proves it
-   with `node packages/extractors/sdk-java/scripts/check-maven.mjs --zip`: every
-   file and checksum where Maven looks, each POM at the release's version, and
-   an extractor and an extension test built on the jars alone.
+   `projections-extractor-testing`, `projections-spring` and
+   `projections-spring-routes`) in a Maven repository's layout, until Maven
+   Central is approved. The release proof's `maven-package` job builds it with
+   the JDK alone on Java 17 and proves it with
+   `node packages/extractors/sdk-java/scripts/check-maven.mjs --zip`: every file
+   and checksum where Maven looks, each POM at the release's version, and an
+   extractor and an extension test built on the jars alone.
 
    `githubnext-projections-swift-<version>.tar.gz` is the Swift extractor SDK's
    SwiftPM package, the one its mirror repository holds at the version. The

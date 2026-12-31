@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The published POM of spring-routes' library (.sdks/java.yaml), released with the SDK at Projections' version, which
+  the tools CLI's `version` command sets here and in its dependencies on the SDK and on spring-di's library.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.githubnext.projections</groupId>
+  <artifactId>projections-spring-routes</artifactId>
+  <version>0.15.0</version>
+  <packaging>jar</packaging>
+  <name>Projections extractors: Spring routes</name>
+  <description>The spring-routes extractor built from public parts: a started Spring Boot application's HTTP routes, read from Spring MVC's own mappings, as named stages a team composes its conventions on</description>
+  <url>https://github.com/githubnext/projections/tree/main/packages/extractors/sdk-java/spring-routes</url>
+  <licenses>
+    <license>
+      <name>MIT License</name>
+      <url>https://github.com/githubnext/projections/blob/main/LICENSE</url>
+    </license>
+  </licenses>
+  <developers>
+    <developer>
+      <organization>GitHub Next</organization>
+      <organizationUrl>https://githubnext.com</organizationUrl>
+    </developer>
+  </developers>
+  <scm>
+    <connection>scm:git:https://github.com/githubnext/projections.git</connection>
+    <url>https://github.com/githubnext/projections</url>
+  </scm>
+  <properties>
+    <maven.compiler.release>17</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  </properties>
+  <dependencies>
+    <dependency>
+      <groupId>com.githubnext.projections</groupId>
+      <artifactId>projections-extractor</artifactId>
+      <version>0.15.0</version>
+    </dependency>
+    <dependency>
+      <groupId>com.githubnext.projections</groupId>
+      <artifactId>projections-spring</artifactId>
+      <version>0.15.0</version>
+    </dependency>
+  </dependencies>
+</project>

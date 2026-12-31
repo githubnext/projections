@@ -154,6 +154,11 @@ attaches it (`scripts/check-maven.mjs`).
   `com.githubnext.projections:projections-spring`: the library of the
   `spring-di` built-in, its bean model, options and named stages, which a team
   composes its Spring conventions on ([`spring/`](spring/README.md)).
+- `com.githubnext.projections.extractors.springroutes`, in its own artifact,
+  `com.githubnext.projections:projections-spring-routes`: the library of the
+  `spring-routes` built-in, its routes, options and named stages, which a team
+  composes its routing conventions on
+  ([`spring-routes/`](spring-routes/README.md)).
 
 The protocol's and domain schemas' types are records over JSON: each getter
 reads a `JsonObject` and each setter writes it (`entity.label("A")` returns the
@@ -219,15 +224,19 @@ Java the command starts
 ([`contract.json`](../../schemas/fixtures/sdk/contract.json)) and the published
 schemas; don't edit them, `tools fix --only sdkgen` regenerates them. Everything
 else is written by hand. `extractor-testing/` is the harness, `spring/` the
-`spring-di` built-in's library, `jpa/` the `jpa-schema` built-in's library (not
-published yet), `cmd/` the built-ins' programs, `conformance/` the suite's
-driver, and `extractor/src/test/` the SDK's own tests.
+`spring-di` built-in's library, `spring-routes/` the `spring-routes` built-in's
+library (the CLI doesn't have the built-in yet), `jpa/` the `jpa-schema`
+built-in's library (not published yet), `cmd/` the built-ins' programs,
+`conformance/` the suite's driver, and `extractor/src/test/` the SDK's own
+tests.
 
 ## Built-ins in Java
 
 A Java built-in's library is a project of its own in this directory, its sources
 in `src/main/java` under `com.githubnext.projections.extractors.<name>`,
-depending on the SDK and the JDK alone. The built-ins check
+depending on the SDK and the JDK alone; one that starts a Spring application
+also depends on `spring/`, for its
+[shared launch](spring/README.md#the-shared-launch). The built-ins check
 (`npm run check:built-ins`) reads it with its Java adapter
 (`tools/scripts/check-built-ins/languages/java.mjs`): the library is documented
 and exports a public type; the built-in's program composes it and imports
@@ -264,9 +273,9 @@ Java's idioms where they differ from the other SDKs':
 
 - Maven coordinates: the group `com.githubnext.projections`, and artifactIds
   that stand on their own, `projections-extractor`,
-  `projections-extractor-testing`, and per ecosystem `projections-spring`
-  (`spring-di`'s library, and any other Spring extractor's) and
-  `projections-jpa`.
+  `projections-extractor-testing`, and per library `projections-spring`
+  (`spring-di`'s, and the launch any other Spring extractor uses),
+  `projections-spring-routes` and `projections-jpa`.
 - Packages: `com.githubnext.projections.extractor` (with `.json`, `.schema`,
   `.domains` and `.testing`) and `com.githubnext.projections.extractors.<name>`
   for a built-in's library.
@@ -306,12 +315,13 @@ Java's idioms where they differ from the other SDKs':
   mirroring .NET.
 - **Stages over any context.** `Stage<C>` and `Pipeline<C>` take a library's own
   context type, so a reader written in plain Java, with no SDK in it, slots in
-  as a stage (the seam the planned `spring-routes` uses).
+  as a stage.
 
 ### What follows
 
 - A Java built-in's library lives in this SDK's directory and builds with
-  `Build.java`; it may depend only on the SDK and the JDK.
+  `Build.java`; it may depend only on the SDK, the JDK and, to start a Spring
+  application, `spring/`.
 - Packaging writes a Maven repository layout (the POM, the jar, sources and
   javadoc jars, checksums) as a release asset, which a team adds as a file
   repository, until Maven Central is approved.

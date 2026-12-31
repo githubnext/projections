@@ -36,20 +36,6 @@ deprecations:
     locations:
       - {path: packages/extractors/sdk/src/tools.rs, contains: 'pub fn execute_reporting('}
 
-  - id: ci-flag
-    kind: flag
-    what: The `--ci` flag and the user configuration's `"ci"` key.
-    replacement: '`--remote` and `"remote"`.'
-    deprecated: 0.12.0
-    remove: 0.16.0
-    issue: 1630
-    decision: '0041'
-    note: 'An old `"ci": true` in a user''s configuration should fail and name `"remote"`, rather than be ignored.'
-    locations:
-      - {path: packages/cli/src/network.rs, contains: ci_deprecated}
-      - {path: packages/cli/src/commands/mod.rs, contains: ci_deprecated}
-      - {path: packages/cli/src/network/remote.rs, contains: ci_deprecated}
-
   - id: theme-for-color-mode
     kind: flag
     what: "`--theme light|dark|light,dark` on `show`, `compare` and `view screenshot`, and `/api/sweep/thumbnail`'s `theme=`."

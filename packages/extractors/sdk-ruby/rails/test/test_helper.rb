@@ -1,7 +1,10 @@
 # frozen_string_literal: true
 
 require "minitest/autorun"
+require "fileutils"
+require "json"
 require "stringio"
+require "tmpdir"
 require "githubnext/projections"
 require "githubnext/projections/rails"
 
@@ -11,15 +14,44 @@ module Fixtures
   Projections = GitHubNext::Projections
   Schema = GitHubNext::Projections::Rails::Schema
 
+  ROUTES = File.expand_path("../../../rails-routes/tests/fixtures", __dir__)
+
+  # The rails-routes corpus: a line per repository, its files, and a line per case, its inputs and the Rust built-in's
+  # output (tests/fixtures/README.md).
+  ROUTES_CORPUS = File.join(ROUTES, "corpus")
+
   module_function
 
-  # A request for the revision in `root`, a directory read as it is, with `inputs`.
-  def request(root, inputs = {})
-    definition = {"id" => "schema", "extractor" => "rails-schema", "inputs" => inputs}
+  # The rails-routes corpus' repositories, by name: each a list of files, a path and its `text` (or its bytes, as
+  # `base64`).
+  def routes_repositories
+    @routes_repositories ||= File.foreach(File.join(ROUTES_CORPUS, "repositories.jsonl"), encoding: Encoding::UTF_8).to_h do |line|
+      repository = JSON.parse(line)
+      [repository["name"], repository["files"]]
+    end
+  end
+
+  # Writes the corpus repository `name` into a new temporary directory, its files byte for byte, and yields the
+  # directory, removed after.
+  def routes_repository(name)
+    Dir.mktmpdir("rails-routes-") do |root|
+      routes_repositories.fetch(name).each do |file|
+        path = File.join(root, file["path"])
+        FileUtils.mkdir_p(File.dirname(path))
+        File.binwrite(path, file.key?("base64") ? file["base64"].unpack1("m0") : file["text"])
+      end
+      yield root
+    end
+  end
+
+  # A request for the revision in `root`, a directory read as it is, with `inputs`, for the projection `id` of the
+  # built-in `extractor`, its repository described by `repository` too (a `scope`, say).
+  def request(root, inputs = {}, id: "schema", extractor: "rails-schema", repository: {})
+    definition = {"id" => id, "extractor" => extractor, "inputs" => inputs}
     json = {
       "protocolVersion" => 0,
-      "projection" => {"id" => "schema", "definition" => definition},
-      "repository" => {"root" => File.expand_path(root), "mode" => "materialized"},
+      "projection" => {"id" => id, "definition" => definition},
+      "repository" => {"root" => File.expand_path(root), "mode" => "materialized"}.merge(repository),
       "capabilities" => {"trusted" => false, "network" => false}
     }
     Projections::Request.parse(Projections::Json.generate(json), log: StringIO.new)

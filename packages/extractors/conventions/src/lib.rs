@@ -52,6 +52,7 @@ impl Problems {
         Failed {
             summary: INVALID.to_owned(),
             first: Some(Diagnostic::new(self.to_string())),
+            words: Vec::new(),
         }
     }
 }

@@ -571,7 +571,8 @@ class ToolError < Error
 
 A tool `Request#run` ran that couldn't run to a usable result: it didn't start (`ToolNotStartedError`), failed
 (`ToolFailedError`), wrote more than the extraction may read (`ToolOutputTooLargeError`), or wrote stdout that
-isn't UTF-8. A failure's summary says only which tool and how, led by its `purpose`.
+isn't UTF-8. A failure's summary says only which tool and how, led by its `purpose`; for one the SDK raised, its
+words say the same as the SDKs' messages (`Words`).
 
 | Member | Signature | Description |
 |---|---|---|

@@ -6,11 +6,10 @@ description: "Shared support for the Ruby extractors: the runner of the Ruby bui
 
 `projections-extractor-ruby-support` registers no extractor itself. It runs the
 Ruby built-ins' programs ([`program`](#programs):
-[`rails-schema`](../rails-schema/README.md)'s), and reads the declarative Ruby
-that Rails keeps its routes in without running Ruby, for
-[`rails-routes`](../rails-routes/README.md), which so needs no Ruby, Bundler,
-gems or database and works on any revision, however old its dependencies. Its
-ActiveSupport inflections serve the Laravel built-ins' support too.
+[`rails-schema`](../rails-schema/README.md)'s and
+[`rails-routes`](../rails-routes/README.md)'), and holds ActiveSupport's
+inflections, which the Laravel built-ins' support uses, with a reader of the
+declarative Ruby an inflections initializer is written in, which never runs it.
 
 ```rust
 let statements = projections_extractor_ruby_support::parse(source, "config/routes.rb")?;
@@ -38,9 +37,11 @@ the checkout the run started in included, and named to the SDK by its path in
 Then only `PATH`'s absolute directories outside the repository, which Ruby is
 also asked its version with (as `projections doctor` asks it), so a version
 manager's `ruby` finds its own tools and nothing the repository holds. The
-machine's Ruby is the first `ruby` on the extractor's own `PATH` outside the
-same directories. The request is on its stdin, with the revision's files listed
-in a file beside it; its warnings are the extraction's, its failure report the
+machine's Ruby is the first `ruby` on the extractor's own `PATH` found as the
+runner finds a program without `--trust`: only in absolute directories, never
+in, or linking into, the repository, another checkout of it or the checkout the
+run started in. The request is on its stdin, with the revision's files listed in
+a file beside it; its warnings are the extraction's, its failure report the
 extraction's failure, and its extraction is validated and its numbers read as a
 Rust built-in writes them. The CLI embeds the SDK (`helpers/ruby-sdk`) and the
 programs and their libraries (`helpers/ruby-extractors`); a source build reads

@@ -136,6 +136,12 @@ private struct KeyedValues<Key: CodingKey>: KeyedDecodingContainerProtocol {
     func decode(_ type: UInt64.Type, forKey key: Key) throws -> UInt64 {
         try integer(type, member(key), codingPath + [key])
     }
+    func decode(_ type: Int128.Type, forKey key: Key) throws -> Int128 {
+        try integer(type, member(key), codingPath + [key])
+    }
+    func decode(_ type: UInt128.Type, forKey key: Key) throws -> UInt128 {
+        try integer(type, member(key), codingPath + [key])
+    }
 
     func decode<T: Decodable>(_ type: T.Type, forKey key: Key) throws -> T {
         try T(from: ValueDecoder(value: member(key), codingPath: codingPath + [key]))
@@ -196,6 +202,17 @@ private struct UnkeyedValues: UnkeyedDecodingContainer {
         return try T(from: ValueDecoder(value: next(), codingPath: at))
     }
 
+    // The 128-bit integers' requirements have defaults that throw, which the generic one doesn't replace.
+    mutating func decode(_ type: Int128.Type) throws -> Int128 {
+        let at = path
+        return try integer(type, next(), at)
+    }
+
+    mutating func decode(_ type: UInt128.Type) throws -> UInt128 {
+        let at = path
+        return try integer(type, next(), at)
+    }
+
     mutating func nestedContainer<NestedKey: CodingKey>(keyedBy type: NestedKey.Type) throws
         -> KeyedDecodingContainer<NestedKey>
     {
@@ -233,6 +250,8 @@ private struct SingleValue: SingleValueDecodingContainer {
     func decode(_ type: UInt16.Type) throws -> UInt16 { try integer(type, value, codingPath) }
     func decode(_ type: UInt32.Type) throws -> UInt32 { try integer(type, value, codingPath) }
     func decode(_ type: UInt64.Type) throws -> UInt64 { try integer(type, value, codingPath) }
+    func decode(_ type: Int128.Type) throws -> Int128 { try integer(type, value, codingPath) }
+    func decode(_ type: UInt128.Type) throws -> UInt128 { try integer(type, value, codingPath) }
 
     func decode<T: Decodable>(_ type: T.Type) throws -> T {
         try T(from: ValueDecoder(value: value, codingPath: codingPath))

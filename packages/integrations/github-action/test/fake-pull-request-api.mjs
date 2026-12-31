@@ -71,8 +71,9 @@ const gitBlobSha = bytes => createHash('sha1').update(`blob ${bytes.length}\0`).
 /**
  * The fake API for `repository`. `state` holds what it serves, and tests change it between runs: `runs` (workflow
  * runs, each with its `artifacts`: `{id, name, directory}`, and its `run_attempt`, 1 when it has none), `commits` (sha → parents), `files` (a commit's sha →
- * its files, path → contents, served raw), `trees` (a commit's sha → its tree's, for the Git database), `pulls` (number → pull request), `comments` (issue comments), and the Git
- * database's `refs`. `onRequest(response)` runs once a request is handled and before its response is sent, so a client
+ * its files, path → contents, served raw), `trees` (a commit's sha → its tree's, for the Git database), `pulls` (number → pull request), `comments` (issue comments), `prArtifacts` (a
+ * pull request's number → its artifacts), and the Git database's `refs`. `fail` answers each request matching a pattern
+ * with a status, or with `{status, body}`. `onRequest(response)` runs once a request is handled and before its response is sent, so a client
  * that has the response finds what the request changed.
  */
 export async function fakeGitHub(repository, {onRequest} = {}) {
@@ -83,6 +84,7 @@ export async function fakeGitHub(repository, {onRequest} = {}) {
     trees: new Map(),
     pulls: new Map(),
     comments: [],
+    prArtifacts: new Map(),
     refs: new Map(),
     requests: [],
     fail: new Map(),
@@ -118,7 +120,10 @@ export async function fakeGitHub(repository, {onRequest} = {}) {
     if (!url.pathname.startsWith(prefix)) return reply(404)
     const route = url.pathname.slice(prefix.length)
     const failure = [...state.fail].find(([pattern]) => pattern.test(`${request.method} ${route}`))
-    if (failure) return reply(failure[1])
+    if (failure) {
+      const {status, body: answer} = typeof failure[1] === 'number' ? {status: failure[1]} : failure[1]
+      return reply(status, answer)
+    }
     if (request.method === 'GET' && (match = /^\/actions\/runs\/(\d+)$/u.exec(route))) {
       const run = state.runs.find(value => value.id === Number(match[1]))
       if (!run) return reply(404)
@@ -200,6 +205,33 @@ export async function fakeGitHub(repository, {onRequest} = {}) {
     if (request.method === 'GET' && (match = /^\/pulls\/(\d+)$/u.exec(route))) {
       const pull = state.pulls.get(Number(match[1]))
       return pull ? reply(200, pull) : reply(404)
+    }
+    if ((match = /^\/pulls\/(\d+)\/artifacts(?:\/([^/]+))?$/u.exec(route))) {
+      const number = Number(match[1])
+      const own = state.prArtifacts.get(number) ?? []
+      state.prArtifacts.set(number, own)
+      const identifier = match[2] === undefined ? undefined : decodeURIComponent(match[2])
+      if (request.method === 'GET' && identifier === undefined) return reply(200, own)
+      if (request.method === 'PUT') {
+        const found = own.find(value => value.name === identifier)
+        if (found) return reply(200, Object.assign(found, {body: body.body, commit_oid: body.commit_oid}))
+        const created = {
+          number: own.length + 1,
+          name: identifier,
+          type: body.type,
+          body: body.body,
+          commit_oid: body.commit_oid,
+          creator: {login: 'github-actions[bot]'},
+        }
+        own.push(created)
+        return reply(201, created)
+      }
+      const index = own.findIndex(value => String(value.number) === identifier)
+      if (request.method === 'DELETE' && index >= 0) {
+        own.splice(index, 1)
+        return reply(204)
+      }
+      return reply(404)
     }
     if ((match = /^\/issues\/(\d+)\/comments$/u.exec(route))) {
       if (request.method === 'GET') {

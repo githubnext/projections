@@ -135,7 +135,7 @@ request with its section and entries. Separate files let pull requests merge
 without conflicting. A pull request that users won't notice carries the
 `no changelog` label instead, and the Changelog workflow
 (`.github/workflows/changelog.yml`) checks for one or the other. Call out
-**Behaviour changes**: anything that might make a previously passing check,
+**Behavior changes**: anything that might make a previously passing check,
 command, or workflow fail or behave differently, along with what users need to
 adjust. Keep each paragraph and list item on a single line because GitHub can
 treat hard line breaks as visible line breaks (`.oxfmtrc.json` leaves fragments

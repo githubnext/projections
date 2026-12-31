@@ -2,7 +2,6 @@
 
 require_relative "test_helper"
 require "githubnext/projections/rails"
-require "githubnext/projections/testing"
 
 # The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's schema conventions composed on
 # top of the built-in's default composition, through the public library alone, without changing the built-in. Its
@@ -10,7 +9,6 @@ require "githubnext/projections/testing"
 class ExtendTest < Minitest::Test
   Projections = GitHubNext::Projections
   Schema = Projections::Rails::Schema
-  Testing = Projections::Testing
 
   FIXTURES = File.join(__dir__, "fixtures")
 
@@ -53,7 +51,7 @@ class ExtendTest < Minitest::Test
   end
 
   def extract(fixture, inputs = {}, &compose)
-    request = Testing.fixture_request(File.join(FIXTURES, fixture), inputs:, id: "schema")
+    request = Fixtures.request(File.join(FIXTURES, fixture), inputs)
     capture { Schema.extract(request, &compose) }
   end
 
@@ -66,26 +64,36 @@ class ExtendTest < Minitest::Test
     $stderr = previous
   end
 
+  # The extraction `extract` answers, as JSON reads it: string keys, items in the order drawn.
+  def drawn(fixture, &compose)
+    Projections::Json.parse(Projections::Json.generate(Projections::Json.jsonable(extract(fixture, &compose))))
+  end
+
   def test_a_teams_schema_conventions_compose_on_the_default
     readings = "table:/readings"
-    built_in = -> { extract("extend") }
-    extended = -> { extract("extend") { |options| ExtendTest.compose(options) } }
-    # The hypertable is the readings table's, the built-in's but its new data.
-    composition = Testing.compose(built_in, extended) do |built, changed|
-      built["id"] == readings && changed.merge("data" => changed["data"].except("hypertable")) == built
+    built_in = drawn("extend")
+    extension = drawn("extend") { |options| ExtendTest.compose(options) }
+    assert_equal built_in["schema"], extension["schema"]
+    # Every item the built-in draws, unchanged, but the readings table's hypertable: the built-in's table, its new data.
+    entities = extension["entities"].to_h { |entity| [entity["id"], entity] }
+    relationships = Array(extension["relationships"]).to_h { |relationship| [relationship["id"], relationship] }
+    built_in["entities"].each do |entity|
+      kept = entities.fetch(entity["id"])
+      kept = kept.merge("data" => kept["data"].except("hypertable")) if entity["id"] == readings
+      assert_equal entity, kept
     end
+    Array(built_in["relationships"]).each { |relationship| assert_equal relationship, relationships.fetch(relationship["id"]) }
     # The built-in can't know TimescaleDB's statement: it skips it.
-    assert_equal 1, composition.built_in["metadata"]["skipped"].length
-    assert_empty composition.extraction["metadata"]["skipped"]
-    entities = composition.extraction["entities"].to_h { |entity| [entity["id"], entity] }
+    assert_equal 1, built_in["metadata"]["skipped"].length
+    assert_empty extension["metadata"]["skipped"]
     assert_equal({"timeColumn" => "recorded_at"}, entities[readings]["data"]["hypertable"])
 
     # The convention's foreign key, from the column to the user; a key the schema declares isn't added again.
     key = "constraint:table%3A%2Freadings/foreign-key/%5B%22created_by_id%22%5D/table%3A%2Fusers"
-    assert_includes composition.added, key
+    added = entities.keys - built_in["entities"].map { |entity| entity["id"] }
+    assert_equal [key], added
     assert entities[key]["data"]["inferred"]
     assert_equal 10, entities[key]["evidence"][0]["location"]["line"]
-    assert_equal 1, (composition.added & entities.keys).length
   end
 
   # A statement is defined as a `Schema::Declaration` or a block: anything else (a bare `Proc`) is refused when it's

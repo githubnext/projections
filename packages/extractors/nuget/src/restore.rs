@@ -84,12 +84,14 @@ pub fn import(cx: &Context, declared: &[String]) -> Result<Vec<Project>> {
         .collect())
 }
 
-/// Whether a checkout has `relative` on disk although it isn't one of the revision's files.
+/// Whether a checkout has `relative` (relative to the project, which `..` may leave) on disk although it isn't one of
+/// the revision's files.
 fn ignored(cx: &Context, relative: &str) -> bool {
     matches!(cx.mode(), "in-place" | "workspace")
         && cx
-            .directory()
-            .and_then(|root| path(root, relative, false, false).ok())
+            .repository_root()
+            .zip(cx.repository_path(relative).ok())
+            .and_then(|(root, repository)| path(root, &repository, false, false).ok())
             .is_some_and(|file| file.is_file())
 }
 

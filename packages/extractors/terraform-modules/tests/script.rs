@@ -248,6 +248,8 @@ fn a_script_never_takes_an_address_in_a_module_directory() {
     for body in [
         "context.remove('app:aws_instance.web'); context.add({'id': 'app:aws_instance.web', 'kind': 'resource', 'label': 'web', 'data': {'ami': 'ami-2'}})",
         "context.add({'id': 'team:web', 'kind': 'group', 'label': 'web', 'previousIds': ['app:aws_instance.gone']})",
+        // A directory may hold a `:` (off Windows), and another revision may have one.
+        "context.add({'id': 'team:web', 'kind': 'group', 'label': 'web', 'previousIds': ['app:blue:aws_instance.web']})",
     ] {
         let failed = first(body);
         assert_eq!(failed.line, Some(8), "{body}: {}", failed.message);

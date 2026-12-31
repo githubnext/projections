@@ -25,17 +25,6 @@ deprecations:
       - {path: packages/cli/src/runtime/definitions.rs, contains: deprecated flat}
       - {path: docs/contracts/definitions.md, contains: flat layout}
 
-  - id: rust-sdk-positional-tool-runners
-    kind: api
-    what: The Rust extractor SDK's positional tool runners, `tools::execute`, `tools::execute_reporting` and `Context::run`.
-    replacement: The `ToolCommand` builder, `cx.tool(program)…`, ending in `.run()` or `.run_reporting()`.
-    deprecated: 0.11.0
-    remove: 0.16.0
-    issue: 1562
-    decision: '0048'
-    locations:
-      - {path: packages/extractors/sdk/src/tools.rs, contains: 'pub fn execute_reporting('}
-
   - id: ci-flag
     kind: flag
     what: The `--ci` flag and the user configuration's `"ci"` key.

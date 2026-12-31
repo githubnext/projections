@@ -120,7 +120,10 @@ path may leave the project with `..`, but never the repository; a refused one
 raises `ExtractorInputError`, saying why. `request.run()` runs a tool with an
 argument list, never through a shell: trust checked first, the runner's
 environment, stdout bounded, and a failure the summary names in the SDK's words,
-led by the `purpose` you give it.
+led by the `purpose` you give it. A summary in the SDK's words is also in the
+failure report as `words`, messages of the SDKs' catalog
+(`packages/extractors/sdk/messages/en.json`), so a viewer can say it in their
+language; one from `fail()`, or with `set_summaries("messages")`, has none.
 
 To list a checkout or read a commit from Git objects, the SDK runs Git: the one
 the `PROJECTIONS_GIT` variable names, by its absolute path, when it is set, else

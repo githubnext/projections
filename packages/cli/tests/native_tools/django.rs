@@ -279,7 +279,7 @@ fn native_django_imports_a_project_in_a_subdirectory_and_keeps_the_apps_named() 
     );
     let error = collect(root, &definition("django-schema", inputs(json!(["shop"])), json!({})), true).unwrap_err();
     assert!(
-        format!("{error:#}").contains("inputs.apps names shop, which no installed app is labelled"),
+        format!("{error:#}").contains("inputs.apps names shop, which no installed app is labeled"),
         "{error:#}"
     );
 }

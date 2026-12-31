@@ -49,7 +49,7 @@ pub use graph::{library_id, project_id, target_id};
 pub use json::parse_assets;
 pub use options::{Assets, DEFAULT_DOTNET, Options, options, requires_trust};
 pub use pipeline::{DependenciesFamily, Pipeline, Stage, assets, defaults, graph, limitations};
-pub use restore::{Restored, import, restore};
+pub use restore::{Restored, import, project_files, restore};
 
 use anyhow::Result;
 use projections_extractor_sdk::{Context, extraction, unique_relationships};

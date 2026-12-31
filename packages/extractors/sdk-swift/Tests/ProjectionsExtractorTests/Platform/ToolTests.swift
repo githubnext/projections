@@ -55,6 +55,44 @@
             }
         }
 
+        @Test func saysAFailedToolsPurposeThenHowItEndedAsTheCatalogsWords() throws {
+            let tooLarge: JSONObject = [
+                "tool": "sh", "setting": "maxStandardOutput", "over": "command", "written": 3, "limit": 2,
+                "extraction": .number(JSONNumber(Contract.defaultStdout)),
+                "most": .number(JSONNumber(Contract.maxStdout)),
+            ]
+            let cases: [(ToolCommand, JSONValue)] = [
+                (
+                    ToolCommand("sh", ["-c", "exit 3"], purpose: "Reading\n  it"),
+                    [
+                        ["id": "sdk.purpose-failed", "args": ["purpose": "Reading it"]],
+                        ["id": "sdk.tool-exited", "args": ["tool": "sh", "code": 3]],
+                    ]
+                ),
+                (
+                    ToolCommand("no-such-tool-anywhere"),
+                    [["id": "sdk.tool-not-started", "args": ["tool": "no-such-tool-anywhere"]]]
+                ),
+                (
+                    ToolCommand("sh", ["-c", "kill -s KILL $$"]),
+                    [["id": "sdk.tool-stopped", "args": ["tool": "sh", "by": "name", "signal": "SIGKILL"]]]
+                ),
+                (
+                    ToolCommand("sh", ["-c", "printf abc"], maxStandardOutput: 2),
+                    [["id": "sdk.tool-output-too-large", "args": .object(tooLarge)]]
+                ),
+            ]
+            for (command, words) in cases {
+                let error = try #require(throws: ToolError.self) { try request.run(command) }
+                #expect(Failures.summarized(error, .sdk).words.map { .array($0.map(\.json)) } == words)
+            }
+            let numbered = ToolError(tool: "sh", reason: .stopped(signal: "signal 42"))
+            #expect(Failures.summary(of: numbered, .sdk) == "sh was stopped by signal 42")
+            #expect(
+                FailureWords.tool(numbered)?.json
+                    == ["id": "sdk.tool-stopped", "args": ["tool": "sh", "by": "number", "signal": 42]])
+        }
+
         @Test func runsToolsAtOnceFromConcurrentTasks() async throws {
             // More at once than macOS gives Swift concurrency threads: each blocks one while its pipes drain.
             let request = request

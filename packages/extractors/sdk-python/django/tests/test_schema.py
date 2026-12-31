@@ -384,5 +384,17 @@ class HelperTest(Scratch):
         self.assertEqual(said.first["message"], "No module named 'django'")
 
 
+    def test_a_relative_python_is_found_from_the_repository_root_wherever_the_bridge_runs(self):
+        # Windows finds a program's relative path from the starting process's directory, which is the run's own, not
+        # the project's: the reader gives the path from the repository's root, where the helper runs.
+        from projections_django.schema.read import _launched
+
+        request = fixture_request(self.root, inputs={"settings": "settings"}, trusted=True)
+        for python in ("./.venv/bin/python", ".venv\\Scripts\\python.exe"):
+            self.assertEqual(_launched(request, python, {}), [os.path.join(request.root, python)])
+        absolute = os.path.abspath(os.path.join(self.root, "python"))
+        self.assertEqual(_launched(request, absolute, {}), [absolute])
+        self.assertEqual(_launched(request, "python3.12", {}), ["python3.12"])
+
 if __name__ == "__main__":
     unittest.main()

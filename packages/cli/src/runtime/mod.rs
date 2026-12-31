@@ -81,7 +81,7 @@ pub(crate) use process::{
     Finding, admissible, batch_environment, is_bare, located, path_of, probe_directory, probe_path, runs_as_batch, spawned, trusted,
 };
 pub use process::{ProcessFailure, which, which_in};
-pub use reasons::{Circumstance, error_line, located_line, process_reason, reported_failure, with_circumstances};
+pub use reasons::{Circumstance, error_line, located_line, process_reason, reported_failure, reported_words, with_circumstances};
 pub use revision::read_regular;
 pub use shared::{cancelled, shortened, with_log_file};
 pub use supplied::{Accepted, Edited, INVALID_INPUT_STATUS, InvalidInput};
@@ -132,7 +132,10 @@ pub const GIT_INSTALLATION: [&str; 2] = ["GIT_EXEC_PATH", "GIT_TEMPLATE_DIR"];
 
 /// The variables every process the runner starts receives from this process, as
 /// they are: the program search path, and on Windows the Windows directory.
-const BASE: [&str; 2] = ["PATH", "SystemRoot"];
+pub(crate) const BASE: [&str; 2] = ["PATH", "SystemRoot"];
+
+/// The variables every process the runner starts receives with these values, the same for every user and run.
+pub(crate) const FIXED: [(&str, &str); 3] = [("LANG", "C.UTF-8"), ("LC_ALL", "C.UTF-8"), ("TZ", "UTC")];
 
 /// Windows' machine-wide locations and settings, which every process the runner
 /// starts on Windows receives from this process, as it receives `SystemRoot`:
@@ -520,8 +523,10 @@ impl Runner {
 
     /// Reads extractor environment variables other than `PATH`, `SystemRoot`
     /// and Windows' machine-wide ones ([`WINDOWS_MACHINE`]) from `variables`
-    /// instead of this process, for embedders and tests that
-    /// supply an extractor's environment explicitly. Absent names are unset.
+    /// instead of this process, for tests that supply an extractor's
+    /// environment explicitly. Absent names are unset. Only tests call it
+    /// (`variables_tests` checks): a granted value must always
+    /// be the user's own ([`Runner::environment`]).
     pub fn with_variables(mut self, variables: BTreeMap<String, String>) -> Self {
         self.variables = Some(Arc::new(variables));
         self
@@ -587,12 +592,20 @@ impl Runner {
         Ok(())
     }
 
+    /// The environment a process the runner starts gets: the fixed (`FIXED`) locale and time zone, the machine's
+    /// variables, and those of `names` (what a definition or environment file grants) that are set. A repository chooses
+    /// the names, never the values: they always come from the user's own environment (this process's, or a test's
+    /// [`Runner::with_variables`]), never from repository data. Probes that run without `--trust` and take granted
+    /// variables are safe only because of that: a Python launcher's version probe
+    /// ([`crate::python::find_trusted_on`]) receives only allowlisted names (the prepare steps' common ones,
+    /// `VIRTUAL_ENV` and the version managers' selectors), never one that makes a shell, the loader or Python run
+    /// code, and only when no path in the value is in the repository; doctor's NuGet probe receives only those that
+    /// locate .NET's and NuGet's files.
     pub fn environment(&self, names: &[String]) -> Result<BTreeMap<String, String>> {
-        let mut environment = BTreeMap::from([
-            ("LANG".into(), "C.UTF-8".into()),
-            ("LC_ALL".into(), "C.UTF-8".into()),
-            ("TZ".into(), "UTC".into()),
-        ]);
+        let mut environment: BTreeMap<String, String> = FIXED
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+            .collect();
         let machine = machine().collect::<Vec<_>>();
         for name in machine.iter().copied().chain(names.iter().map(String::as_str)) {
             ensure!(environment_name(name), "Invalid environment name");
@@ -605,6 +618,16 @@ impl Runner {
             }
         }
         Ok(environment)
+    }
+
+    /// Adds this process's values of the variables the built-in `id` needs of the machine's runtime
+    /// ([`projections_extractor_catalog::machine_variables`]) to `environment`, unless it has them already.
+    pub fn add_machine_variables(id: &str, environment: &mut BTreeMap<String, String>) {
+        for name in projections_extractor_catalog::machine_variables(id) {
+            if let Ok(value) = std::env::var(name) {
+                environment.entry((*name).to_owned()).or_insert(value);
+            }
+        }
     }
 
     /// Adds this process's values of [`GIT_INSTALLATION`] to `environment`,
@@ -679,6 +702,9 @@ pub fn utc(seconds: i64) -> String {
         time % 60
     )
 }
+
+#[cfg(test)]
+mod variables_tests;
 
 #[cfg(test)]
 mod environment_tests {

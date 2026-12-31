@@ -181,7 +181,7 @@ fn helpers(destination: &Path) -> String {
         (
             "helpers/ruby-extractors/rails/lib",
             "../extractors/sdk-ruby/rails/lib",
-            "The Rails built-ins' library (rails-schema's)",
+            "The Rails built-ins' library (rails-schema's and rails-routes')",
         ),
         // Interim, until the Elixir extractors publish to hex.pm (.decisions/0102-built-ins-bundled-until-their-package-publishes.md):
         // their sources, which the machine's Elixir compiles in memory to run a program.
@@ -242,6 +242,24 @@ fn helpers(destination: &Path) -> String {
             "helpers/swift-sdk/projections-swift/Tests",
             "../extractors/sdk-swift/Tests",
             "The Swift extractor SDK's tests, a target its manifest declares",
+        ),
+        // Interim, until the Swift built-ins publish from their mirror repository
+        // (.decisions/0102-built-ins-bundled-until-their-package-publishes.md): their package's manifest and the
+        // targets it declares, which the machine's Swift builds into the built-ins' programs, with the SDK above.
+        (
+            "helpers/swift-extractors/swift-api/Package.swift",
+            "../extractors/swift-api/Package.swift",
+            "The Swift built-ins' package manifest, which builds swift-public-api's program",
+        ),
+        (
+            "helpers/swift-extractors/swift-api/Sources",
+            "../extractors/swift-api/Sources",
+            "The Swift built-ins' library and programs",
+        ),
+        (
+            "helpers/swift-extractors/swift-api/Tests",
+            "../extractors/swift-api/Tests",
+            "The Swift built-ins' tests, a target their manifest declares",
         ),
         (
             "helpers/java-sdk",

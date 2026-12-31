@@ -95,6 +95,16 @@ fn ignored(cx: &Context, relative: &str) -> bool {
             .is_some_and(|file| file.is_file())
 }
 
+/// The project files among `files` that a restore naming no projects restores: every C#, F# and Visual Basic project.
+/// `projections doctor` reads the `global.json` pins from their directories, as each restore runs from its own.
+pub fn project_files(files: &[String]) -> Vec<String> {
+    files
+        .iter()
+        .filter(|file| PROJECT_EXTENSIONS.iter().any(|extension| file.ends_with(extension)))
+        .cloned()
+        .collect()
+}
+
 /// Restores each project of the revision (`projects`, else every project file) with the repository's `dotnet`
 /// ([`crate::Assets::Restore`], each checked as its input is, after the trust it requires), writing its assets to a private folder rather than the project's `obj/`. Each restore covers only
 /// its project (`RestoreRecursive=false`): referenced projects are restored as projects of their own, and their assets
@@ -130,12 +140,7 @@ pub fn restore(cx: &Context, projects: Option<&[String]>, dotnet: &str) -> Resul
             present
         }
         None => {
-            let found: Vec<String> = cx
-                .files()?
-                .iter()
-                .filter(|file| PROJECT_EXTENSIONS.iter().any(|extension| file.ends_with(extension)))
-                .cloned()
-                .collect();
+            let found = project_files(cx.files()?);
             // A revision without any (before the first was added) has no packages.
             let patterns = PROJECT_EXTENSIONS.map(|extension| format!("**/*{extension}"));
             cx.subject_matches_any(&patterns.each_ref().map(String::as_str), &found)?;
@@ -156,7 +161,9 @@ pub fn restore(cx: &Context, projects: Option<&[String]>, dotnet: &str) -> Resul
             Some(repository) => path(repository, &cx.repository_path(project)?, false, false)?,
             None => path(root, project, false, false)?,
         };
-        dotnet.use_packages(cx, file.parent().unwrap_or(root), &scratch.0)?;
+        // Each restore runs from its project's directory, whose `global.json` and `nuget.config` are its own.
+        let directory = file.parent().unwrap_or(root);
+        dotnet.use_packages(cx, directory, &scratch.0)?;
         let output = scratch.0.join("assets").join(index.to_string());
         let arguments = |windows: bool| {
             let mut arguments = vec![
@@ -180,7 +187,7 @@ pub fn restore(cx: &Context, projects: Option<&[String]>, dotnet: &str) -> Resul
             arguments
         };
         // Why a restore failed is told from all it said; only then is its report abridged.
-        let mut restore = dotnet.run_unabridged(cx, root, arguments(false), None);
+        let mut restore = dotnet.run_unabridged(cx, directory, arguments(false), None);
         let windows = restore.as_ref().is_err_and(|error| {
             projections_extractor_dotnet_support::reported_errors(error)
                 .iter()
@@ -188,7 +195,7 @@ pub fn restore(cx: &Context, projects: Option<&[String]>, dotnet: &str) -> Resul
         });
         if windows {
             let _ = std::fs::remove_dir_all(&output);
-            restore = dotnet.run_unabridged(cx, root, arguments(true), None);
+            restore = dotnet.run_unabridged(cx, directory, arguments(true), None);
         }
         if let Err(error) = &restore {
             skipped.push(skip(project, error).unwrap_or_else(|| {

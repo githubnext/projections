@@ -113,23 +113,42 @@ impl Dependencies<'_> {
                     project_references.insert(library.name.to_lowercase());
                     // The project it references, by its path; else by its name, when only one project has it.
                     // `path` can name a project.json beside the project file `msbuildProject` names.
-                    // A unique match by repository path stands; when several projects are there (assets recording
-                    // different projects that end alike), the paths the assets record may still tell them apart.
+                    // Restored here, a project is where it was restored, so a unique match by repository path stands.
+                    // An import's place may only be inferred from how its recorded path ends, so a unique match by the
+                    // paths the assets record comes first. Either way, when several projects are at the path (assets
+                    // recording different projects that end alike), the other may still tell them apart.
                     let by_reference = library.reference.as_deref().and_then(|relative| {
                         let at =
                             |base: Option<String>, among: &BTreeMap<String, Vec<String>>| among.get(&joined(&base?, relative)?).cloned();
-                        let by_recorded = || at(recorded(project), &by_recorded);
-                        match at(location(project), &by_path) {
-                            Some(ids) if ids.len() == 1 => Some(ids),
-                            Some(ids) => by_recorded().filter(|ids| ids.len() == 1).or(Some(ids)),
-                            None => by_recorded(),
-                        }
+                        let unique = |ids: Option<Vec<String>>| ids.filter(|ids| ids.len() == 1);
+                        let (by_location, by_recorded) = (at(location(project), &by_path), at(recorded(project), &by_recorded));
+                        let (first, then) = if self.restored {
+                            (by_location, by_recorded)
+                        } else {
+                            (by_recorded, by_location)
+                        };
+                        // When the first finds several, the other only narrows them: a project it finds that isn't
+                        // among them can't be the one the reference names.
+                        let narrowed = match (&first, then.clone()) {
+                            (Some(candidates), Some(ids)) => Some(ids.into_iter().filter(|id| candidates.contains(id)).collect()),
+                            (_, then) => then,
+                        };
+                        let remaining = narrowed.clone().filter(|ids| first.is_some() && !ids.is_empty());
+                        unique(first.clone()).or_else(|| unique(narrowed)).or(remaining).or(first).or(then)
                     });
+                    let named = by_name.get(&library.name.to_lowercase());
                     let referenced = match by_reference.as_deref() {
                         Some([only]) => Some(only.clone()),
-                        // Several projects at the path: none is the one it names, and its name says no more.
-                        Some(_) => None,
-                        None => match by_name.get(&library.name.to_lowercase()).map(Vec::as_slice) {
+                        // Several projects at the path: the one with its name, if only one has it among them.
+                        Some(several) => match several
+                            .iter()
+                            .filter(|id| named.is_some_and(|named| named.contains(id)))
+                            .collect::<Vec<_>>()[..]
+                        {
+                            [only] => Some(only.clone()),
+                            _ => None,
+                        },
+                        None => match named.map(Vec::as_slice) {
                             Some([only]) => Some(only.clone()),
                             _ => None,
                         },

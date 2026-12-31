@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use clap::{CommandFactory, Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand, error::ErrorKind};
 use projections_cli::commands::{
     self, Adopt, Bookmark, Cache, Canvas, Check, Compare, Doctor, Enforce, Explore, Extractor, Init, List, Mcp, Migrate, Prepare,
     PullRequest, Reported, Serve, Show, Tokens, Validate, View, Workspace, output,
@@ -23,7 +23,7 @@ Build a projection of your codebase:
   check       Verify projections end to end: extraction, comparison and renderer checks
   enforce     Enforce projections' structural rules on one revision: rules files beside their definitions
   doctor      Show what this checkout needs to run its projections, running nothing
-  migrate     Move projections in the deprecated flat layout into their own folders
+  migrate     Move projections in the flat layout, no longer read, into their own folders
 
 Look at a codebase:
   show        Show one revision (the working tree by default) through a projection
@@ -94,7 +94,7 @@ enum Commands {
     Check(Check),
     /// Enforce projections' structural rules on one revision: rules files beside their definitions
     Enforce(Enforce),
-    /// Move projections in the deprecated flat layout into their own folders
+    /// Move projections in the flat layout, no longer read, into their own folders
     Migrate(Migrate),
     /// Show what this checkout needs to run its projections, running nothing
     Doctor(Doctor),
@@ -238,7 +238,23 @@ fn wants_json(command: &Commands) -> bool {
 }
 
 fn main() -> std::process::ExitCode {
-    let cli = Cli::parse();
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
+        Err(error) => {
+            let removed_ci = error.kind() == ErrorKind::UnknownArgument
+                && matches!(
+                    error.get(clap::error::ContextKind::InvalidArg),
+                    Some(clap::error::ContextValue::String(argument)) if argument == "--ci"
+                );
+            if removed_ci {
+                clap::Error::raw(ErrorKind::UnknownArgument, "`--ci` was removed; use `--remote` instead")
+                    .with_cmd(&Cli::command())
+                    .exit();
+            } else {
+                error.exit();
+            }
+        }
+    };
     // An extractor process stays small: no async runtime, no signal handling;
     // the runner supervises and stops it.
     if let Commands::Extract {
@@ -263,6 +279,8 @@ fn main() -> std::process::ExitCode {
     // A relative --root is in the -C directory, as every other path is.
     let root = cli.root.as_ref().map(|root| cli.directory.join(root));
     let (directory, toplevel) = checkout(&cli.directory, root.as_deref());
+    // A browser is never found in the repository examined, wherever the CLI runs from.
+    projections_cli::browser::examining(&directory);
     match projections_cli::project::choose(&toplevel, &directory, root.as_deref()) {
         Ok(prefix) => projections_cli::project::set(prefix),
         Err(error) => {
@@ -323,6 +341,9 @@ fn checkout(directory: &Path, root: Option<&Path>) -> (PathBuf, PathBuf) {
 }
 
 async fn run(directory: &Path, command: Commands) -> Result<()> {
+    if !bypasses_config_validation(&command) {
+        projections_cli::workspaces::validate_config()?;
+    }
     match command {
         Commands::Init(args) => commands::init(directory, args),
         Commands::Check(args) => commands::check(directory, args).await,
@@ -380,4 +401,8 @@ async fn run(directory: &Path, command: Commands) -> Result<()> {
         }
         Commands::Extract { .. } => unreachable!("handled before the async runtime starts"),
     }
+}
+
+fn bypasses_config_validation(command: &Commands) -> bool {
+    matches!(command, Commands::Help { .. } | Commands::Reference)
 }

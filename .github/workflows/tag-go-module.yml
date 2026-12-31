@@ -81,7 +81,7 @@ jobs:
           fi
           echo "version=$TAG" >> "$GITHUB_OUTPUT"
       - if: steps.tag.outputs.version
-        uses: actions/setup-go@v7.0.0
+        uses: actions/setup-go@v7.1.0
         with:
           go-version: 1.25.7
           cache: false

@@ -102,8 +102,8 @@ export const maxImageBytes = 10 * 1024 * 1024
  * after it, so the comparison finishes with its stills well within the pull request workflow's 30-minute compare job.
  */
 export const maxAnimationSeconds = 15 * 60
-/** The themes each changed projection is drawn in, the comment showing the reader's. */
-export const themes = ['light', 'dark']
+/** The color modes each changed projection is drawn in, the comment showing the reader's. */
+export const colorModes = ['light', 'dark']
 
 const artifactVersions = new Set(artifactContract.versions)
 
@@ -283,8 +283,13 @@ export const htmlName = id => `${id}.html`
 export const prArtifactDirectory = 'pr-artifacts'
 /** A projection's pull request artifact page, in `prArtifactDirectory`. */
 export const prArtifactPath = id => `${prArtifactDirectory}/${id}.html`
-/** The largest artifact body GitHub accepts: 16 MiB (`422 body exceeds the size limit` above it). */
-export const maxPrArtifactBytes = 16 * 1024 * 1024
+/**
+ * The largest `embedded_html` artifact body GitHub accepts: 1 MiB, measured on 2026-12-31 (1,048,576 bytes are taken,
+ * one more gets a 422). GitHub lowered it from at least 16 MiB on 2026-12-30, between 18:54 and 21:57 UTC.
+ */
+export const maxPrArtifactBytes = 1024 * 1024
+/** The most characters of why a projection's pull request artifact wasn't published the comment shows. */
+export const maxUnpublishedText = 300
 
 /** A projection's image in the artifact and on the snapshots branch: a snapshot's own name. */
 export {snapshotName as imageName} from '../lib.mjs'
@@ -294,10 +299,11 @@ export {animationName} from '../lib.mjs'
 
 /**
  * Whether `files` (a projection's images, or its animations with apng) are absent, or a list whose every entry names a
- * theme, its file at `name` and a SHA-256.
+ * color mode, its file at `name` and a SHA-256.
  */
 export function listsImages(id, files, name) {
-  const valid = file => themes.includes(file?.theme) && file.path === name(id, file.theme) && /^[0-9a-f]{64}$/u.test(file.sha256 ?? '')
+  const valid = file =>
+    colorModes.includes(file?.colorMode) && file.path === name(id, file.colorMode) && /^[0-9a-f]{64}$/u.test(file.sha256 ?? '')
   return files === undefined || (Array.isArray(files) && files.every(valid))
 }
 

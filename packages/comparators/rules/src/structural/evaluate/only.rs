@@ -1,8 +1,10 @@
 //! `only`: every relationship in scope matches an allowed form.
 
 use super::relations::explanation;
-use super::{Evaluation, Subject, Violation, code};
+use super::words::{RELATION_NOT_ALLOWED, ROW_MISSING};
+use super::{Evaluation, Subject, Violation};
 use crate::structural::model::*;
+use projections_engine::messages::Message;
 use projections_engine::utf16_cmp;
 use serde_json::{Value, json};
 use std::rc::Rc;
@@ -40,21 +42,22 @@ impl Subject<'_> {
             evaluation.selected += 1;
             let table = self.file.table(&lookup.table).expect("resolved");
             let id = self.entity_id(index).to_owned();
-            let key = match table.key.get(&self.entities[index]) {
-                Some(Value::String(value)) => format!("`{}` {}", table.key.text, code(value)),
-                _ => format!("no `{}`", table.key.text),
+            let message = Message::new(ROW_MISSING)
+                .arg("entity", self.entity_name(index))
+                .arg("key", table.key.text.as_str())
+                .arg("table", table.name.as_str())
+                .arg("rule", rule.id.as_str());
+            // `keyed` selects the words for an entity with a key value, `value`, or without one.
+            let message = match table.key.get(&self.entities[index]) {
+                Some(Value::String(value)) => message.arg("keyed", "true").arg("value", value.as_str()),
+                _ => message.arg("keyed", "false"),
             };
             let keys = json!({"from": id});
-            let message = format!(
-                "{} ({key}) has no `{}` row ({}).",
-                code(self.entity_name(index)),
-                table.name,
-                rule.id
-            );
-            let message = self.custom_message(rule, &keys, &[("from", &self.entity_values[index])], message)?;
+            let (message, words) = self.custom_message(rule, &keys, &[("from", &self.entity_values[index])], message)?;
             evaluation.violations.push(Violation {
                 keys,
                 message,
+                words,
                 entities: vec![id],
                 relationships: Vec::new(),
                 indexes: Vec::new(),
@@ -94,12 +97,10 @@ impl Subject<'_> {
             }
         }
         for ((source, target), indexes) in self.pairs(&disallowed) {
-            let message = format!(
-                "{}, a form no `allow` entry of {} permits. {}",
-                self.relation(source, target, &indexes, ""),
-                rule.id,
-                explanation(&rule.description)
-            );
+            let message = self
+                .relation(RELATION_NOT_ALLOWED, source, target, &indexes)
+                .arg("rule", rule.id.as_str())
+                .arg("description", explanation(&rule.description));
             evaluation
                 .violations
                 .push(self.pair_violation(rule, source, target, indexes, None, message)?);

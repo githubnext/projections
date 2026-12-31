@@ -52,6 +52,7 @@ pub fn search_path(programs: &[&str], path: Option<&str>, repositories: &[PathBu
     let joined = std::env::join_paths(&directories)?
         .into_string()
         .map_err(|_| anyhow::anyhow!("a directory on PATH isn't UTF-8"))?;
+    let joined = projections_extractor_sdk::programs::or_no_search_path(joined);
     // Every program, found or not: one the repository holds beside another's mustn't run in its place.
     for program in programs {
         let first = first_on(program, &joined);
@@ -175,7 +176,10 @@ mod tests {
         let searched = search_path(&["erl", "git", "absent"], path.to_str(), &repositories).unwrap();
         assert_eq!(searched, std::env::join_paths([git, erlang]).unwrap().into_string().unwrap());
         // Without a PATH, nothing is searched.
-        assert_eq!(search_path(&["erl"], None, &repositories).unwrap(), "");
+        assert_eq!(
+            search_path(&["erl"], None, &repositories).unwrap(),
+            projections_extractor_sdk::programs::NO_SEARCH_PATH
+        );
     }
 
     #[cfg(unix)]
@@ -279,7 +283,10 @@ mod tests {
         let repositories = [repository];
         let error = resolve("elixir", relative.to_str(), &repositories).unwrap_err();
         assert_eq!(format!("{error:#}"), "elixir isn't on PATH");
-        assert_eq!(search_path(&["elixir"], relative.to_str(), &repositories).unwrap(), "");
+        assert_eq!(
+            search_path(&["elixir"], relative.to_str(), &repositories).unwrap(),
+            programs::NO_SEARCH_PATH
+        );
         assert_eq!(resolve("elixir", tools.to_str(), &repositories).unwrap(), machine);
     }
 
@@ -298,7 +305,7 @@ mod tests {
         for path in [None, Some(""), Some(".")] {
             let error = resolve(&name, path, &[]).unwrap_err();
             assert_eq!(format!("{error:#}"), format!("{name} isn't on PATH"), "{path:?}");
-            assert_eq!(search_path(&[&name], path, &[]).unwrap(), "", "{path:?}");
+            assert_eq!(search_path(&[&name], path, &[]).unwrap(), programs::NO_SEARCH_PATH, "{path:?}");
         }
     }
 

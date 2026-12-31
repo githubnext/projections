@@ -151,7 +151,7 @@ impl Install {
 /// command that Node or Bun runs.
 pub(crate) fn reads_node_packages(definition: &Value) -> bool {
     match &definition["extractor"] {
-        Value::String(id) => crate::extractors::reads_node_packages(id),
+        Value::String(id) => crate::extractors::reads_node_packages(id, &definition["inputs"]),
         extractor => extractor["command"][0].as_str().is_some_and(|program| {
             Path::new(program)
                 .file_stem()

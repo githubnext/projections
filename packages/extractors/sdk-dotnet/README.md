@@ -42,7 +42,10 @@ them holding a tool's output or a secret, and a tool's error still says only the
 SDK's words. Either way, a tool run with a `ToolCommand.Purpose`, what the
 extractor was doing in your words, leads the summary with it
 (`Building the application failed: dotnet exited with exit code 1`); you are
-responsible for it holding no tool output and no secret.
+responsible for it holding no tool output and no secret. A summary in the SDK's
+words is also in the failure report as `words`, messages of the SDKs' catalog
+(`packages/extractors/sdk/messages/en.json`), so a viewer can say it in their
+language; one from `Extractor.Fail`, or with your messages shared, has none.
 
 On Windows, a tool resolved to a `.cmd` or `.bat` file (including a bare name
 found through `PATHEXT`) refuses arguments containing `" % & | < > ^ !` or a

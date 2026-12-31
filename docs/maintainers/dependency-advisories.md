@@ -1,6 +1,60 @@
 # Dependency advisories
 
-`npm run check:advisories` checks the repository's locked dependencies against
+Advisories block only the change that brings them in
+([decision 0123](../../.decisions/0123-dependency-advisories-block-only-their-change.md)):
+a pull request fails when it adds a dependency, or moves one to a version, with
+a known advisory, and nothing else about advisories blocks a pull request or a
+release.
+
+## On a pull request
+
+The `dependency-review` job in `.github/workflows/ci.yml`, which `ci-ok`
+requires, checks what the pull request adds or changes, at any severity and in
+any scope:
+
+- GitHub's dependency review reads the change through the dependency graph: npm,
+  Cargo and the other manifests it inspects.
+- An OSV check (`node tools/scripts/osv-scan.mjs --base HEAD^1`) reads the
+  lockfiles listed below at the pull request's merge commit and at its base, and
+  checks only the packages whose locked version the change adds or moves,
+  comparing each lockfile with itself and names as their ecosystem does (PyPI's
+  normalized names, NuGet's case-insensitive ones).
+
+For npm and Cargo, where one lockfile can hold several copies and versions of a
+package, the OSV check compares what each dependant resolves, by the name it
+asks for. A dependant version that was locked before and now resolves a version
+it didn't is a move. A new version of a dependant (an upgrade) counts only when
+no version of it resolved that version before, so an upgrade's unchanged
+dependencies and npm's hoisting and duplication aren't changes. A Python pin is
+compared under its environment marker (a uv.lock version under its resolution
+markers), as a NuGet package is under its target framework.
+
+### Known misses
+
+Lockfiles don't say which copy of a package is which, so the OSV check compares
+sets, not copies. These are accepted limits: dependency review still reads the
+change, and the scheduled scan finds any advisory it brings in by the next day.
+
+- A copy of a dependant moving to the version another copy of the same dependant
+  version already resolves isn't reported.
+- An upgraded dependant moving to the version another of its versions already
+  resolves isn't reported.
+- A dependant moving to a version another copy already had can report its
+  unchanged dependencies too.
+- Poetry's markers aren't read, so swapping them between two locked versions
+  isn't reported.
+- Python markers are compared as text, not by the environments they cover, so
+  splitting a pin into marked pins reports the version it keeps too.
+- In an ecosystem the OSV check doesn't read (Ruby, PHP, Maven, Swift and the
+  others only dependency review reads), dependency review's severity threshold
+  passes an advisory that has no severity.
+
+An advisory in a dependency the pull request leaves alone never fails it, even
+when it edits the same manifest or lockfile.
+
+## The scheduled scan
+
+`npm run check:advisories` checks every locked dependency against
 [OSV](https://osv.dev), which covers GitHub advisories and RustSec advisories
 for Rust crates:
 
@@ -14,84 +68,39 @@ for Rust crates:
   `uv.lock` and `poetry.lock`. A range such as `Django>=4.2,<6` names no one
   version, so it isn't checked.
 
-The script sends only package names and versions to `api.osv.dev` and never
-touches npm's audit endpoint. CI runs this check nightly, on every push to
-`main` and on pull requests that change one of those ecosystems' manifests or
-lockfiles, via the `advisories` job in `.github/workflows/ci.yml`;
-[`.github/ci-rules.json`](../../.github/ci-rules.json) says which. Other pull
-requests rely on dependency review alone, so an advisory published upstream
-doesn't block a change that can't fix it (see
-[Vulnerabilities in dependencies](../../CONTRIBUTING.md#vulnerabilities-in-dependencies)).
-Files under `fixtures/` and `testdata/` are test data and aren't scanned.
+Files under `fixtures/` and `testdata/` are test data and aren't scanned. The
+script sends only package names and versions to `api.osv.dev` and never touches
+npm's audit endpoint.
 
-When an advisory can't be fixed right away, allow it by ID (`--allow`) in the
-`check:advisories` script and document it below with the rationale and exit
-plan. Remove both the flag and the entry once the fix lands.
+The **Advisories** workflow (`.github/workflows/advisories.yml`) runs it every
+night and by hand (`gh workflow run advisories.yml`). It's the report: a run
+fails when it finds an advisory that isn't allowed, and its job summary lists
+every finding, with allowances no locked package needs any more. It's outside
+`ci-ok` and the release's green-`main` requirement, so it blocks no pull request
+and no release. Fix each finding by the smallest version bump the package feeds
+offer, or allow it (below).
+
+## At a release
+
+`npm run tools -- version <version>` lists the advisories OSV knows in
+dependencies the release adds or changes since the previous release's tag, and
+the allowances due to be revisited by it, for the maintainer to weigh before
+tagging ([releasing](releasing.md#bumping-the-version)). They never fail the
+release: the previous release already shipped any dependency it didn't change.
+Fix one with a version bump, or allow it with a reason and a later `revisit`.
+`--offline` skips the listing, and
+`node tools/scripts/osv-scan.mjs --base <previous tag> --warn --revisit <version>`
+makes it by hand.
 
 ## Allowed
 
-- [RUSTSEC-2020-0163](https://rustsec.org/advisories/RUSTSEC-2020-0163) flags
-  `term_size` 0.3.2 as unmaintained (not a vulnerability). `tokei` 15.0.0 — the
-  latest release, pinned exactly by `packages/extractors/code-statistics` —
-  depends on it unconditionally. Only tokei's binary calls it to detect terminal
-  width; the library code our extractor links never uses it. **Exit plan:** wait
-  for a tokei release without it
-  ([XAMPPRocky/tokei#1347](https://github.com/XAMPPRocky/tokei/pull/1347)
-  switches to `terminal_size`). Don't fork tokei for this.
-- [RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543),
-  [RUSTSEC-2026-0555](https://rustsec.org/advisories/RUSTSEC-2026-0555), and
-  [RUSTSEC-2026-0559](https://rustsec.org/advisories/RUSTSEC-2026-0559) flag
-  `chrono`, `chrono-tz`, and `chrono-tz-build` as unmaintained (not
-  vulnerabilities). They are pulled in only by `tera` 1, a build dependency of
-  `tokei` 15.0.0 whose default `builtins` feature includes date filters when
-  tokei's build script renders its language table. Nothing compiled into the CLI
-  links them (`cargo tree -i chrono -e normal --target all` prints nothing), and
-  Cargo doesn't let us disable default features on a transitive build
-  dependency. **Exit plan:** wait for a tokei release whose build script drops
-  tera or disables its default features. Don't fork tokei for this.
-
-- [RUSTSEC-2026-0574](https://rustsec.org/advisories/RUSTSEC-2026-0574),
-  [RUSTSEC-2026-0575](https://rustsec.org/advisories/RUSTSEC-2026-0575),
-  [RUSTSEC-2026-0576](https://rustsec.org/advisories/RUSTSEC-2026-0576),
-  [RUSTSEC-2026-0577](https://rustsec.org/advisories/RUSTSEC-2026-0577),
-  [RUSTSEC-2026-0578](https://rustsec.org/advisories/RUSTSEC-2026-0578),
-  [RUSTSEC-2026-0579](https://rustsec.org/advisories/RUSTSEC-2026-0579),
-  [RUSTSEC-2026-0580](https://rustsec.org/advisories/RUSTSEC-2026-0580),
-  [RUSTSEC-2026-0581](https://rustsec.org/advisories/RUSTSEC-2026-0581),
-  [RUSTSEC-2026-0582](https://rustsec.org/advisories/RUSTSEC-2026-0582) mark
-  functions of `heapless` 0.7.17 unsound (fixed in 0.9.4), and
-  [RUSTSEC-2023-0089](https://rustsec.org/advisories/RUSTSEC-2023-0089) flags
-  its `atomic-polyfill` as unmaintained. `starlark` 0.14.3, the latest release,
-  which runs Starlark scripts (experimental), depends on `pagable`, which
-  depends on `postcard` 1 with its default features, which turn on `heapless`
-  0.7; Cargo doesn't let us disable a transitive dependency's default features.
-  The advisories concern `heapless`'s sorted linked list, SPSC queue, index map,
-  deque, history buffer, memory pools and `vec::IntoIter`'s drop. `postcard`
-  uses only `heapless::Vec` and `heapless::String`, for its `to_vec` serializer
-  and the size of those types, and `pagable` serializes through a flavor of its
-  own, so none of the affected functions runs. **Exit plan:** a `starlark`
-  release whose `pagable` drops `postcard`'s default features or moves to
-  `postcard` 2. Don't fork starlark-rust for this.
-- [RUSTSEC-2024-0388](https://rustsec.org/advisories/RUSTSEC-2024-0388)
-  (`derivative`),
-  [RUSTSEC-2025-0057](https://rustsec.org/advisories/RUSTSEC-2025-0057)
-  (`fxhash`) and
-  [RUSTSEC-2024-0436](https://rustsec.org/advisories/RUSTSEC-2024-0436)
-  (`paste`) flag crates as unmaintained (not vulnerabilities). `starlark` 0.14.3
-  and its `starlark_map` and `starlark_syntax` depend on them directly;
-  `derivative` and `paste` are proc macros that run only at build time. **Exit
-  plan:** a `starlark` release that replaces them.
-- [GHSA-p9q2-3w37-w9wr](https://github.com/advisories/GHSA-p9q2-3w37-w9wr) flags
-  `minimatch` 11.0.0 to 11.0.24: compiling certain patterns takes superlinear
-  CPU time. The fix is 11.0.25, and the newest `minimatch` the npm feed in
-  `.npmrc` offers is 11.0.22. The locked 11.0.12 is a development dependency
-  only, through `glob`, `eslint`, `@eslint/config-array`,
-  `@typescript-eslint/typescript-estree`, `eslint-plugin-import-x` and
-  `eslint-plugin-jsx-a11y`. It compiles the repository's own lint and build
-  patterns, and nothing shipped depends on it. **Exit plan:** once the feed
-  offers 11.0.25 or later, update `minimatch` in the lockfile (and the overrides
-  above), then remove this entry and its `--allow`. Don't install from outside
-  the feed for this.
+[`.github/advisory-allowances.json`](../../.github/advisory-allowances.json)
+lists the advisories the repository accepts, not issues. Each allowance names
+its advisory IDs (as OSV reports them: `GHSA-…`, `RUSTSEC-…`), the reason it
+doesn't apply or can't be fixed yet, what lets it go (`exit`), and the
+Projections release by which it's revisited (`revisit`). The scheduled scan,
+both pull request checks and the release listing read it. Remove an allowance
+once its fix lands; the scheduled scan names those no locked package needs.
 
 ## Overrides
 
@@ -99,13 +108,15 @@ The root `package.json` `overrides` block pins transitive dependencies to
 patched versions when their direct dependants haven't widened their ranges yet.
 Keep each override scoped to the specific dependant that needs it.
 
-- `@joshwooding/vite-plugin-react-docgen-typescript` is pinned to `glob` 14
-  (covering GHSA-3g3m-2fjr-6pw4, and transitively `minimatch` 11 for
-  GHSA-g3hv-75wg-m249). `@storybook/react-vite` pulls in this plugin, whose
-  latest release (0.7.0) still asks for `glob` 13. Storybook docgen is disabled
+- `@joshwooding/vite-plugin-react-docgen-typescript` is pinned to `glob` 15.0.5
+  or later (covering GHSA-3g3m-2fjr-6pw4, GHSA-hp5p-9wvv-f553,
+  GHSA-c2rc-mfgr-7g6v and GHSA-ph72-6qx5-m2gq, the last fixed only in 15, and
+  transitively `minimatch` 11 for GHSA-g3hv-75wg-m249). `@storybook/react-vite`
+  pulls in this plugin, whose latest release (0.7.0) still asks for `glob` 13.
+  It calls only `globSync`, which `glob` 15 keeps. Storybook docgen is disabled
   (`typescript.reactDocgen` in `tools/storybook/.storybook/main.ts`), and the
-  Storybook build passes with the override. Remove it once the plugin supports
-  `glob` 14.
+  Storybook build passes with the override. Remove it once the plugin supports a
+  patched `glob`.
 - `eslint`, `@eslint/config-array`, and `@typescript-eslint/typescript-estree`
   are pinned to `minimatch` 11 for GHSA-g3hv-75wg-m249.
 

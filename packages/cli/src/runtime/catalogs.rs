@@ -11,8 +11,8 @@ use crate::{artifact, layout};
 impl Runner {
     /// `definition`'s catalogs in `revision` (`messages/<locale>.json` in its
     /// projection's folder), by locale, checked as [`Runner::scan`] checks
-    /// them; `None` when it has none, as a flat, built-in or trial definition
-    /// never does. They are recorded with its extractions
+    /// them; `None` when it has none, as a built-in or trial definition never
+    /// does. They are recorded with its extractions
     /// (`provenance.definitionCatalogs`), never in its digest.
     pub(super) fn definition_catalogs(&self, revision: &Revision, definition: &Value) -> Result<Option<Value>> {
         let Some((directory, id)) = catalogs_home(revision, definition) else {
@@ -25,19 +25,8 @@ impl Runner {
     /// Checks the catalogs of `file`, the definition of projection `id` in
     /// definition directory `directory`, against it: a definition's catalogs
     /// are part of it. Their error is a [`CatalogFailure`], which
-    /// [`invalid_file`] reports at the catalog's file. A flat definition has
-    /// none.
-    pub(super) fn check_catalogs(
-        &self,
-        revision: &Revision,
-        directory: &str,
-        file: &layout::DefinitionFile,
-        id: &str,
-        definition: &Value,
-    ) -> Result<()> {
-        if file.layout != layout::Layout::Folder {
-            return Ok(());
-        }
+    /// [`invalid_file`] reports at the catalog's file.
+    pub(super) fn check_catalogs(&self, revision: &Revision, directory: &str, id: &str, definition: &Value) -> Result<()> {
         self.read_catalogs(revision, directory, id, definition)?;
         Ok(())
     }
@@ -61,7 +50,8 @@ impl Runner {
             text: text.to_owned(),
             error,
         };
-        if revision.entries.contains_key(&folder) {
+        // A link Git lists as a skipped entry (as on Windows), or a submodule, is no directory of catalogs either.
+        if revision.entries.contains_key(&folder) || revision.skipped.contains(&folder) {
             return Err(failure(
                 &folder,
                 "",
@@ -69,6 +59,13 @@ impl Runner {
             ));
         }
         let prefix = format!("{folder}/");
+        if let Some(path) = revision.skipped.iter().find(|path| is_catalog(&prefix, path)) {
+            return Err(failure(
+                path,
+                "",
+                anyhow!("{path} must be a regular file, not a symlink or another special entry"),
+            ));
+        }
         // The revision's files are sorted, so the catalogs' directory's are together.
         let start = revision.files.partition_point(|path| path.as_str() < prefix.as_str());
         let mut files: Vec<(String, String)> = Vec::new();
@@ -93,6 +90,13 @@ impl Runner {
                     path,
                     "",
                     anyhow!("{path} isn't named after a BCP 47 locale tag: a catalog is <locale>.json, such as fr.json or pt-BR.json"),
+                ));
+            }
+            if let Some(preferred) = artifact::preferred_locale(locale) {
+                return Err(failure(
+                    path,
+                    "",
+                    anyhow!("{path} is named by a deprecated language code: use {preferred}.json"),
                 ));
             }
             if let Some((other, _)) = files.iter().find(|(_, known)| known.eq_ignore_ascii_case(locale)) {

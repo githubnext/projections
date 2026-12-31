@@ -44,7 +44,7 @@ const PROBE_POLL: Duration = Duration::from_millis(10);
 /// failure saying why it fails, or a warning when `dotnet` didn't answer either time doctor asked. `None` when it
 /// works, when the extractor restores nothing, or when doctor doesn't ask (it would run the checkout's own `dotnet`).
 pub(crate) fn need(root: &Path, definition: &Value) -> Option<(&'static str, String)> {
-    let id = definition["extractor"].as_str()?;
+    let id = crate::extractors::builtin(definition)?;
     if !BUILTINS.contains(&id) || !crate::extractors::requires_trust(definition) {
         return None;
     }
@@ -106,6 +106,7 @@ pub(crate) fn need(root: &Path, definition: &Value) -> Option<(&'static str, Str
 /// The granted variables that say where .NET and NuGet keep their files, which the probe passes on, in any case as
 /// Windows reads names. Doctor runs without trust, and a grant is not an execution grant: a granted variable that makes
 /// `dotnet` load code, such as `DOTNET_STARTUP_HOOKS`, could run the checkout's, so no other grant reaches the probe.
+/// A Python launcher's version probe has an allowlist of its own (`PROBE_ALLOWED` in `python/probe.rs`).
 const LOCATING: [&str; 12] = [
     "DOTNET_ROOT",
     "DOTNET_CLI_HOME",

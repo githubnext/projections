@@ -12,7 +12,7 @@
 // The dot is the extraction. It is the same size in every icon, strokes never touch it, and each stops the same
 // distance from it: the extractor's three strokes converge on the dot, the comparator is the renderer's dot and the
 // extractor's dot either side of a dashed divider, and the renderer's strokes diverge from its dot. A projection's
-// structural rules hold the dot centred in a ring of three arcs: one extraction, judged all round.
+// structural rules hold the dot centered in a ring of three arcs: one extraction, judged all round.
 import {readFile, writeFile} from 'node:fs/promises'
 import {pathToFileURL} from 'node:url'
 import {iconFont} from './icon-font.mjs'
@@ -20,7 +20,7 @@ import {iconFont} from './icon-font.mjs'
 /** The icons' layout: `horizontal` (left to right, as chosen), or `rotated` (each icon turned 90° clockwise). */
 export const orientation = 'horizontal'
 
-/** The geometry, in pixels on the 16px grid (stroke centres; strokes are 1px with round caps). */
+/** The geometry, in pixels on the 16px grid (stroke centers; strokes are 1px with round caps). */
 export const geometry = {
   /** The dot's radius: a 4px dot, its edges on whole pixels along the icon's axis. */
   dot: 2,
@@ -37,7 +37,7 @@ export const geometry = {
     [7, 8],
     [11, 12],
   ],
-  /** The rules' ring around the centred dot: its radius, and the clear gap between its three arcs' round caps, one gap at the top. */
+  /** The rules' ring around the centered dot: its radius, and the clear gap between its three arcs' round caps, one gap at the top. */
   ring: {radius: 5.5, gap: 2},
 }
 
@@ -77,7 +77,7 @@ export function primitives(part, {dot, gap, angle, outer, middle, dashes, ring} 
   if (part === 'extractor') return {dots: [disc(right)], strokes: fan(right, -1), arcs: []}
   if (part === 'renderer') return {dots: [disc(left)], strokes: fan(left, 1), arcs: []}
   if (part === 'rules') {
-    // Each gap is centred at the top or 120° on; a round cap reaches half the stroke past an arc's end.
+    // Each gap is centered at the top or 120° on; a round cap reaches half the stroke past an arc's end.
     const half = Math.asin((ring.gap + 1) / (2 * ring.radius))
     const at = radians => point(7.5 + ring.radius * Math.cos(radians), cy + ring.radius * Math.sin(radians))
     const arcs = [0, 1, 2].map(k => {

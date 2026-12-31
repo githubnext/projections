@@ -1,6 +1,7 @@
 import {itemId, label, namedId, namespace} from './ids.ts'
 import {isObject, names, optionalString} from './json.ts'
 import type {Constraint, Dialect, Row, Table} from './model.ts'
+import {defaultNames, postgresForeignKeyNames, postgresIdentifier} from './names.ts'
 import {unqualified} from './sql.ts'
 
 function constraint(
@@ -22,22 +23,34 @@ export function primaryKey(table: Table, row: Row) {
   return constraint(table, row, {type: 'primary-key', columns: names(row.columns)})
 }
 
+/** The name the database stores: PostgreSQL keeps a name's first 63 bytes, the others keep it whole. */
+function stored(dialect: Dialect, name: string): string {
+  if (dialect === 'postgresql') return postgresIdentifier(name)
+  else return name
+}
+
+// IDs keep the whole name, which is unique where the stored one may not be.
 export function check(dialect: Dialect, table: Table, row: Row) {
   if (typeof row.value !== 'string') throw new TypeError(`Missing expression for check ${row.name}`)
   const expression = unqualified(dialect, table.name, row.value)
-  return constraint(table, row, {type: 'check', columns: [], expression}, row.name, row.name)
+  return constraint(table, row, {type: 'check', columns: [], expression}, stored(dialect, row.name), row.name)
 }
 
-function databaseName(name: string, parts: string[], suffixes: string[]): string | null {
-  const stem = parts.join('_')
-  for (const suffix of suffixes) {
-    if (name === stem + suffix || name === `fk_${stem}${suffix}`) return null
-  }
-  return name || null
+/** The names drizzle-kit gives a constraint itself, also as PostgreSQL cuts them. */
+function generatedNames(dialect: Dialect, parts: string[], suffixes: string[]): string[] {
+  const generated = defaultNames(parts, suffixes)
+  if (dialect === 'postgresql') return [...generated, ...generated.map(postgresIdentifier)]
+  else return generated
 }
 
-export function unique(table: Table, row: Row, columns = names(row.columns)) {
-  const name = databaseName(row.name, [table.name, ...columns], ['_unique', '_key'])
+/** A constraint's own name as the database stores it, or `null` when it has none or drizzle-kit made it (one of `generated`). */
+function databaseName(dialect: Dialect, name: string, generated: readonly string[]): string | null {
+  if (!name || generated.includes(name)) return null
+  else return stored(dialect, name)
+}
+
+export function unique(dialect: Dialect, table: Table, row: Row, columns = names(row.columns)) {
+  const name = databaseName(dialect, row.name, generatedNames(dialect, [table.name, ...columns], ['_unique', '_key']))
   const data: Constraint['data'] = {type: 'unique', columns, databaseName: name}
   if (row.nullsNotDistinct === true) data.nullsNotDistinct = true
   return constraint(table, row, data, name)
@@ -61,17 +74,24 @@ export function index(dialect: Dialect, table: Table, row: Row) {
 
   // MySQL and SQLite also write unique constraints as plain unique indexes.
   if (dialect !== 'postgresql' && isUnique && predicate === null && !descending && !expressions.length) {
-    return unique(table, row, columns)
+    return unique(dialect, table, row, columns)
   }
 
-  const data: Constraint['data'] = {type: isUnique ? 'unique' : 'index', columns, databaseName: row.name}
+  const name = stored(dialect, row.name)
+  const data: Constraint['data'] = {type: isUnique ? 'unique' : 'index', columns, databaseName: name}
   if (isUnique) data.index = true
   if (descending) data.orders = parts.map(part => part.order)
   if (expressions.length) data.expressions = expressions
   if (predicate !== null) data.where = unqualified(dialect, table.name, predicate)
   const method = optionalString(row.method ?? row.using)
   if (method !== null && method !== 'btree') data.method = method
-  return constraint(table, row, data, row.name, row.name)
+  return constraint(table, row, data, name, row.name)
+}
+
+/** A foreign key's own name as the database stores it: a name drizzle-kit made, even one cut or hashed to fit, is `null`. */
+function foreignKeyName(dialect: Dialect, table: string, name: string, columns: string[], tableTo: string, references: string[]) {
+  if (dialect === 'postgresql') return databaseName(dialect, name, postgresForeignKeyNames(table, columns, tableTo, references))
+  else return databaseName(dialect, name, defaultNames([table, ...columns, tableTo, ...references], ['_fk', '_fkey']))
 }
 
 export function foreignKey(dialect: Dialect, tables: ReadonlyMap<string, Table>, table: Table, row: Row) {
@@ -80,7 +100,7 @@ export function foreignKey(dialect: Dialect, tables: ReadonlyMap<string, Table>,
   const target = tables.get(namedId('table', schema, row.tableTo))?.id ?? null
   const columns = names(row.columns)
   const references = names(row.columnsTo)
-  const name = databaseName(row.name, [table.name, ...columns, row.tableTo, ...references], ['_fk', '_fkey'])
+  const name = foreignKeyName(dialect, table.name, row.name, columns, row.tableTo, references)
   const data: Constraint['data'] = {type: 'foreign-key', columns, target, references, databaseName: name}
   if (typeof row.onDelete === 'string') data.onDelete = row.onDelete.toLowerCase()
   if (typeof row.onUpdate === 'string') data.onUpdate = row.onUpdate.toLowerCase()

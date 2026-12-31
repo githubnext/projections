@@ -2,7 +2,9 @@
 // browsers ship `Intl.MessageFormat`, with the functions of the `kit` namespace (`messageFunctions`). The kit and the
 // host format every message here, so both choose a noun's form, and join a list, the same way.
 import {MessageFormat, parseMessage, validate, type MessagePart} from 'messageformat'
+import {codeSpan} from '@githubnext/projections-schemas'
 import {messageFunctions} from './messages/functions.js'
+import {joinedPieces, markers, type MarkedPiece} from './messages/markup.js'
 import {textOf} from './messages/values.js'
 
 export {messageFunctions, messageWord, MessageWord, type MessageNoun, type NounData} from './messages/functions.js'
@@ -15,16 +17,25 @@ export {
   type ResolvedMessage,
 } from './messages/catalogs.js'
 
-/** One piece of a formatted message (`formatMessageParts`): its own text, or an argument's value as it was given. */
-export type MessagePiece = {type: 'text'; value: string} | {type: 'value'; value: unknown}
+/**
+ * One piece of a formatted message (`formatMessageParts`): its own text, an argument's value as it was given, or code:
+ * the text inside `{#code}…{/code}` markup, or an item of a `:kit:list item=code`, which a component draws as code.
+ */
+export type MessagePiece = {type: 'text'; value: string} | {type: 'value'; value: unknown} | {type: 'code'; value: string}
 
 /**
  * How a message is formatted: `isolate: false` for words that are spoken, never drawn (an accessible name, text for
- * assistive technology), which have no bidirectional reordering to guard against.
+ * assistive technology), which have no bidirectional reordering to guard against; `code: 'prose'` for text shown as
+ * prose, the inline format comparators' messages are written in (`proseSpans`).
  */
 export interface MessageFormatting {
   /** Whether each data argument is wrapped in first-strong isolates (U+2068, U+2069); true by default. */
   isolate?: boolean
+  /**
+   * How text says code (`{#code}` markup, a `:kit:list item=code`'s items): as its text, by default, or as prose's
+   * code span (`codeSpan`: in backticks, with each backtick and backslash in it escaped).
+   */
+  code?: 'text' | 'prose'
 }
 
 /** Each message's formatter, by locale, isolation and source: a catalog's messages are few, and each is formatted often. */
@@ -67,13 +78,17 @@ export function formatMessage(
   args: Readonly<Record<string, unknown>> = {},
   formatting: MessageFormatting = {},
 ): string {
+  if (formatting.code === 'prose') return formatMessageParts(source, locale, args, formatting).map(proseText).join('')
   const text = formatter(source, locale, formatting).format({...args}, warnOnce(source))
-  return formatting.isolate === false ? unisolated(text) : text
+  if (formatting.isolate === false) return unisolated(text)
+  else return text
 }
 
-/** A text piece of `value`, none when it is empty. */
-function textPiece(value: string): MessagePiece[] {
-  return value ? [{type: 'text', value}] : []
+/** A piece as prose: text as itself, code as a code span, a value as its text. */
+function proseText(piece: MessagePiece): string {
+  if (piece.type === 'code') return codeSpan(piece.value)
+  else if (piece.type === 'text') return piece.value
+  else return textOf(piece.value)
 }
 
 /** Unicode's directional isolates and their end (U+2066 to U+2069), which a list puts around its data. */
@@ -93,18 +108,20 @@ function innerText(parts: readonly {value?: unknown}[]): string {
 const isolateStart: MessagePiece = {type: 'text', value: '\u2068'}
 const isolateEnd: MessagePiece = {type: 'text', value: '\u2069'}
 
+/** A list's piece as a message's: an element among its items is data, isolated as any other argument is unless the
+ * words are spoken; an item said as code is code; anything else is text. */
+function listItemPieces(piece: {type?: unknown; value?: unknown}, isolate: boolean): MessagePiece[] {
+  if (piece.type === 'element' && typeof piece.value === 'object' && piece.value !== null) {
+    const value: MessagePiece = {type: 'value', value: piece.value}
+    return isolate ? [isolateStart, value, isolateEnd] : [value]
+  } else if (piece.type === 'code') return [{type: 'code', value: textOf(piece.value)}]
+  else return [{type: 'text', value: textOf(piece.value)}]
+}
+
 /** A formatted part's pieces: a list's items and literals, an argument given as anything but text as itself, else text. */
 function partPieces(part: MessagePart<string>, isolate: boolean): MessagePiece[] {
   const parts = 'parts' in part && Array.isArray(part.parts) ? part.parts : undefined
-  if (part.type === 'kit:list' && parts) {
-    // An element among the items is data, isolated as any other argument is, unless the words are spoken.
-    const around = (value: MessagePiece): MessagePiece[] => (isolate ? [isolateStart, value, isolateEnd] : [value])
-    return parts.flatMap((piece): MessagePiece[] =>
-      piece.type === 'element' && typeof piece.value === 'object' && piece.value !== null
-        ? around({type: 'value', value: piece.value})
-        : [{type: 'text', value: textOf(piece.value)}],
-    )
-  }
+  if (part.type === 'kit:list' && parts) return parts.flatMap(piece => listItemPieces(piece, isolate))
   if (part.type === 'unknown' && 'value' in part) return [{type: 'value', value: part.value}]
   // An argument it couldn't resolve, said as its placeholder (`{$name}`), as `formatMessage` says it.
   if (part.type === 'fallback' && 'source' in part) return [{type: 'text', value: `{${part.source}}`}]
@@ -113,8 +130,9 @@ function partPieces(part: MessagePart<string>, isolate: boolean): MessagePiece[]
 }
 
 /**
- * `formatMessage`'s pieces: the message's text, and each argument given as anything but text (an element) as itself,
- * in order, so a component can draw elements inside a message. An element is isolated as any other argument is, by the
+ * `formatMessage`'s pieces: the message's text, its code (`{#code}` markup, a `:kit:list item=code`'s items), and each
+ * argument given as anything but text (an element) as itself, in order, so a component can draw elements inside a
+ * message. An element is isolated as any other argument is, by the
  * first-strong isolates in the text around it: an inline element is no bidirectional boundary of its own.
  */
 export function formatMessageParts(
@@ -124,16 +142,21 @@ export function formatMessageParts(
   formatting: MessageFormatting = {},
 ): MessagePiece[] {
   const parts = formatter(source, locale, formatting).formatToParts({...args}, warnOnce(source))
-  const pieces: MessagePiece[] = []
-  for (const part of parts) {
-    for (const piece of partPieces(part, formatting.isolate !== false)) {
-      const last = pieces.at(-1)
-      if (piece.type === 'text' && last?.type === 'text') pieces[pieces.length - 1] = {type: 'text', value: last.value + piece.value}
-      else pieces.push(piece)
-    }
-  }
+  const pieces = joinedPieces(parts.flatMap(part => markedPieces(part, formatting.isolate !== false)))
   if (formatting.isolate !== false) return pieces
-  else return pieces.flatMap(piece => (piece.type === 'text' ? textPiece(unisolated(piece.value)) : [piece]))
+  else return pieces.flatMap(piece => (piece.type === 'value' ? [piece] : spokenPiece(piece)))
+}
+
+/** A formatted part's pieces, or where its code markup opens or closes. */
+function markedPieces(part: MessagePart<string>, isolate: boolean): MarkedPiece[] {
+  if (part.type === 'markup' && 'kind' in part) return markers(part)
+  else return partPieces(part, isolate)
+}
+
+/** A spoken piece of text or code, without directional isolates; none when it is empty. */
+function spokenPiece(piece: Extract<MessagePiece, {value: string}>): MessagePiece[] {
+  const value = unisolated(piece.value)
+  return value ? [{...piece, value}] : []
 }
 
 /**

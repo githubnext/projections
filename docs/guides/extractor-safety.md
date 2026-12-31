@@ -263,6 +263,18 @@ These are where the SDKs don't yet do what this page asks. Until one does:
   `node_modules/.bin` included, whether named directly or through a link. On
   Windows, the system can also find a bare name in the directory a program
   starts in, so start a run without trust outside the repository.
+- **A checkout nothing names.** The Rust SDK keeps out every checkout Git
+  records under the repository's Git directory, and any whose own `.git` leads
+  there. It misses a checkout with no `.git` of its own that only a
+  `core.worktree` in a file the config includes names (`include.path`,
+  `includeIf`), since it doesn't read included files. Keep such a checkout's
+  directories off the `PATH` of a run without trust.
+- **Entry points you installed from the repository.** A program started without
+  trust never searches the repository, but a directory on `PATH` outside it can
+  hold a link into it (`npm link`'s, or one you made), an editable install
+  (`pip install -e`) or a program built from it (`cargo install --path`). These
+  are your machine's setup, and run by name like any other installed program.
+  `projections doctor` lists the links.
 - **A network helper.** Read `capabilities.network` from the request.
 - **Credentials in URLs.** Remove the user name and password from a URL before
   it reaches the extraction or a message.

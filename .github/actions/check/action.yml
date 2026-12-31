@@ -103,12 +103,14 @@ runs:
         java-version: |
           17
           25
-    # The Swift SDK's checks (checks: the swift gate) and its tests and conformance driver (node) build with Swift 6.4, its
-    # floor: swift.org's toolchain, which the script downloads and checks against its pinned digest, unless the runner's
-    # own swift is that version: on Linux the build for the runner's Ubuntu release, which needs the libraries swift.org
-    # lists for it. The runner's /usr/share/swift, removed above, is another version. Only on Linux and macOS, where the
-    # script unpacks the toolchain itself: a job on Windows installs Swift with swift.org's installer on its own.
-    - if: (contains(inputs.part, 'checks') || contains(inputs.part, 'node')) && runner.os != 'Windows'
+    # The Swift SDK's checks (checks: the swift gate) and its tests and conformance driver (node), and swift-public-api's
+    # program (node, and upgrade, whose cases need every toolchain), build with Swift 6.4, its floor: swift.org's
+    # toolchain, which the script downloads and checks against its pinned digest, and puts on PATH ahead of the runner's
+    # own: on Linux the build for the runner's Ubuntu release, which needs the libraries swift.org lists for it. In CI it
+    # never relies on the runner's swift, even of that version: /usr/share/swift is removed above, in the background,
+    # while the job runs. Only on Linux and macOS, where the script unpacks the toolchain itself: a job on Windows
+    # installs Swift with swift.org's installer on its own.
+    - if: (contains(inputs.part, 'checks') || contains(inputs.part, 'node') || contains(inputs.part, 'upgrade')) && runner.os != 'Windows'
       name: Swift
       shell: bash
       working-directory: ${{ inputs.workspace }}
@@ -143,7 +145,7 @@ runs:
         brew install php
         echo "$(brew --prefix php)/bin" >> "$GITHUB_PATH"
     # The Ruby SDK's checks (checks: the ruby gate) and tests and conformance driver (node) run on Ruby 3.3, its floor, as
-    # do rails-schema's Ruby program in the Rust suites (rust, rust-offline) and the upgrade test.
+    # do rails-schema's and rails-routes' Ruby programs in the Rust suites (rust, rust-offline) and the upgrade test.
     - if: contains(inputs.part, 'checks') || contains(inputs.part, 'node') || contains(inputs.part, 'rust') || contains(inputs.part, 'upgrade')
       uses: ruby/setup-ruby@v1.349.0
       with:

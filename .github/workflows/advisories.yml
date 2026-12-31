@@ -1,0 +1,39 @@
+# The scheduled scan of what is already locked (decision 0123, docs/maintainers/dependency-advisories.md): OSV against
+# the root npm and Cargo lockfiles, NuGet lockfiles, go.mod files and Python requirements and lockfiles, every night.
+# It's the report: a run fails when it finds an advisory .github/advisory-allowances.json doesn't accept, and the job
+# summary lists every finding, allowances left unused included. It blocks nothing else: `ci-ok`, the required check, and
+# the release's green-main requirement read only the Projections workflow (ci.yml), whose pull requests check just the
+# dependencies a change adds or moves (its `dependency-review` job).
+name: Advisories
+on:
+  schedule:
+    - cron: '41 6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scan:
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v6.5.0
+        with: {node-version-file: .node-version}
+      - name: OSV advisories in every locked dependency
+        shell: bash
+        run: |
+          set +e
+          node tools/scripts/osv-scan.mjs > "$RUNNER_TEMP/advisories.txt"
+          status=$?
+          cat "$RUNNER_TEMP/advisories.txt"
+          {
+            echo '### Advisories in the locked dependencies'
+            echo
+            echo "Fix each by a version bump, or accept it in .github/advisory-allowances.json with a reason and the release by which it's revisited."
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/advisories.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"

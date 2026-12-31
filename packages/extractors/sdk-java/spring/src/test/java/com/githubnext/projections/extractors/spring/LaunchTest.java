@@ -11,12 +11,20 @@ import com.githubnext.projections.extractor.json.JsonObject;
 import com.githubnext.projections.extractor.json.JsonString;
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Method;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Stream;
 import javax.tools.ToolProvider;
 
@@ -28,6 +36,9 @@ import javax.tools.ToolProvider;
  * touches, run as Spring Boot runs; the build is a POSIX shell script, so on Windows the test runs nothing.
  */
 public final class LaunchTest {
+    /** How long describing a cycle of causes may take before it counts as looping, in seconds. */
+    private static final long DESCRIBE_SECONDS = 10;
+
     @Test
     void aSecondExtractorStartsTheApplicationAsSpringDiDoesAndGetsItsOwnResult() throws Exception {
         if (ToolErrors.WINDOWS) {
@@ -44,6 +55,17 @@ public final class LaunchTest {
                         "stand-in.server", "started",
                         "app.caught", "AbandonedRunException")),
                 read);
+        LiveRuns.remove(root);
+    }
+
+    @Test
+    void anApplicationWhoseMainClassIsNotPublicStarts() throws Exception {
+        if (ToolErrors.WINDOWS) {
+            return;
+        }
+        Path root = LiveRuns.directory("spring-launch-not-public");
+        Map<String, String> read = started(revision(root), "abandon", ",\"mainClass\":\"com.example.NotPublic\"");
+        assertEqual("com.example.NotPublic", read.get("application"));
         LiveRuns.remove(root);
     }
 
@@ -76,9 +98,21 @@ public final class LaunchTest {
         }
         Path root = LiveRuns.directory("spring-launch-failed");
         Path revision = revision(root);
+        assertEqual(
+                "com.example.NoSpring.main returned without running a SpringApplication; set inputs.mainClass to the class whose main method runs the application",
+                failed(revision, "abandon", "com.example.NoSpring"));
+        // An error without a message of its own is named by its class.
+        assertEqual(
+                "Spring could not build com.example.Uninitialized's application context: java.lang.ExceptionInInitializerError: No port",
+                failed(revision, "hold", "com.example.Uninitialized"));
+        LiveRuns.remove(root);
+    }
+
+    /** The first error of the extractor's failure, run in {@code mode} on {@code mainClass} of {@code revision}. */
+    private static String failed(Path revision, String mode, String mainClass) throws Exception {
         JsonObject report = (JsonObject) Json.parse(LiveRuns.run(
                 LaunchCheckExtractor.class,
-                Json.parse("{\"mode\":\"abandon\",\"mainClass\":\"com.example.NoSpring\"}"),
+                Json.parse("{\"mode\":" + Json.quote(mode) + ",\"mainClass\":" + Json.quote(mainClass) + "}"),
                 revision,
                 revision.resolve("bin"),
                 Path.of(System.getProperty("java.home"))));
@@ -87,9 +121,62 @@ public final class LaunchTest {
         assertEqual(
                 "spring-check couldn't start the application's context; its diagnosis, with what to do, is in the run's log",
                 failure.string("summary"));
+        return failure.object("first").string("message");
+    }
+
+    @Test
+    void anApplicationsOwnIllegalStateExceptionKeepsItsMessage() throws Exception {
+        if (ToolErrors.WINDOWS) {
+            return;
+        }
+        Path root = LiveRuns.directory("spring-launch-own-failure");
+        Path revision = revision(root);
+        JsonObject report = (JsonObject) Json.parse(LiveRuns.run(
+                LaunchCheckExtractor.class,
+                Json.parse("{\"mode\":\"abandon\",\"mainClass\":\"com.example.Misconfigured\"}"),
+                revision,
+                revision.resolve("bin"),
+                Path.of(System.getProperty("java.home"))));
+        JsonObject failure = report.object("failure");
+        assertTrue(failure != null, report.toString());
+        // Only the launch's own wrapper is taken off: the application's exception, and its message, stay.
         assertEqual(
-                "com.example.NoSpring.main returned without running a SpringApplication; set inputs.mainClass to the class whose main method runs the application",
+                "Spring could not build com.example.Misconfigured's application context: Cannot load the orders configuration: orders.yml",
                 failure.object("first").string("message"));
+        LiveRuns.remove(root);
+    }
+
+    @Test
+    void causesThatFormACycleAreEachDescribedOnce() throws Exception {
+        if (ToolErrors.WINDOWS) {
+            return;
+        }
+        Path root = LiveRuns.directory("spring-launch-describe");
+        Path spring = compiled(Fixtures.directory().resolve("launch").resolve("spring"), root.resolve("spring"), List.of());
+        Path sources = Path.of(SpringLaunch.class.getResource(SpringLaunch.RESOURCES + SpringLaunch.PACKAGE).toURI())
+                .getParent().getParent().getParent();
+        Path launch = compiled(sources, root.resolve("launch"), List.of(spring));
+        RuntimeException first = new RuntimeException("first");
+        RuntimeException second = new RuntimeException("second");
+        first.initCause(second);
+        second.initCause(first);
+        try (URLClassLoader loader = new URLClassLoader(
+                new URL[] {spring.toUri().toURL(), launch.toUri().toURL()}, LaunchTest.class.getClassLoader())) {
+            Method describe = loader.loadClass("projections.spring.launch.Launch").getMethod("describe", Throwable.class);
+            ExecutorService executor = Executors.newSingleThreadExecutor(runnable -> {
+                Thread thread = new Thread(runnable);
+                thread.setDaemon(true);
+                return thread;
+            });
+            try {
+                Future<Object> described = executor.submit(() -> describe.invoke(null, first));
+                assertEqual("first: second", described.get(DESCRIBE_SECONDS, TimeUnit.SECONDS));
+            } catch (TimeoutException looped) {
+                throw new AssertionError("describe never returned on a cycle of causes", looped);
+            } finally {
+                executor.shutdownNow();
+            }
+        }
         LiveRuns.remove(root);
     }
 

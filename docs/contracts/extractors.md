@@ -311,7 +311,8 @@ naming a file and line with a message (`src/a.ts:3: …`,
 one names a file. Every SDK reports any other error **in its own words**
 ([0034](../../.decisions/0034-failure-summaries-are-the-sdks-words.md)): the
 stage, a failed tool's ending, else the error's type, never a message, led by
-the `purpose` you gave its tool runner.
+the `purpose` you gave its tool runner. It also has `words` (0119), as messages
+of `packages/extractors/sdk/messages/en.json`; a summary from `fail` has none.
 
 A warning is something about the revision that doesn't fail the extraction, such
 as errors in files outside what it reads. It is a diagnostic like `first`,
@@ -442,7 +443,7 @@ from `packages/schemas/src/sdk.ts`), so edit the contract rather than the table:
 | Write a declaration's written form | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` |
 | A written form's text | `writtenText()` | `written_text()` | `written_text` | `WrittenText` | `Written.Text()` | `Written.text()` | `Written.text()` | `Written.text()` | `Written::text()` | `Written.text` |
 | Compose a pipeline of stages | `Pipeline` | `Pipeline` | `pipeline::Pipeline` | `pipeline.Pipeline` | `Pipeline` | `Pipeline` | `Pipeline` | `Pipeline` | `Pipeline` | `Pipeline` |
-| Check an extension preserves the built-in's items | `compose()` | `compose()` | `testing::compose` | `pipeline.Preserve` | `Preservation.Compose()` | `Preservation.compose()` | `Preservation.compose()` | `Preservation.compose()` | `Preservation::compose()` | `Testing.compose` |
+| Check an extension preserves the built-in's items | `compose()` | `compose()` | `testing::compose` | `pipeline.Preserve` | `Preservation.Compose()` | `Preservation.compose()` | — no harness, as the per-SDK harnesses are being retired | `Preservation.compose()` | `Preservation::compose()` | — no harness, as the per-SDK harnesses are being retired |
 | Report a warning | `warn()` | `warn()` | `Context::warn` | `Request.Warn` | `Request.Warn()` | `Request.warn()` | `Request.warn()` | `Request.warn()` | `Request::warn()` | `Request#warn` |
 | A located message | `Diagnostic` | — a dict with its fields, or a string for a message alone | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` |
 | The most warnings kept | `MAX_WARNINGS` | `MAX_WARNINGS` | `MAX_WARNINGS` | `MaxWarnings` | `MaxWarnings` | `MAX_WARNINGS` | `maxWarnings` | `Contract.max_warnings()` | `MAX_WARNINGS` | `MAX_WARNINGS` |
@@ -488,7 +489,8 @@ lists both):
 | `paths-and-processes` | — none yet |
 | `generated-values` | — none yet |
 | `tokens` | `tokens` |
-| `pipeline` | `composition`, `preservation`, `well-formed` |
+| `pipeline` | `composition` |
+| `extension-harness` | `preservation`, `well-formed` |
 | `redaction` | — none yet |
 
 <!-- end generated: sdk-tiers -->

@@ -63,17 +63,20 @@ helper that loads the application and passes JSON to their C# code, but that
 JSON is private to them. A team that needs facts of its own adds a stage in a
 local extractor.
 
-**Most conventions need no code.** Conventions come at
+**Options, then code.** A built-in is customized at
 [two levels](#conventions-options-then-code): options, whose schema each
-extractor declares and core validates, and, as the deep fallback, a local
-extractor in the repository that composes a published extractor's stages with
-its own. Options are data, with no expression language: what data can't say is
-code in the team's own language. Options need no SDK in the team's language and
-add no `--trust` requirement of their own: the extractor they configure runs
-under its own rules, so a published extractor still needs `--trust`
-([trust](#trust)). Of 46 built-ins, 37 need only options, two need none, and
-seven need code regularly: the four dependency injection built-ins,
-`go-request-flows`, `rails-routes` and `phoenix-routes`
+extractor declares and core validates, and a local extractor in the repository
+that composes a published extractor's stages with its own. Options are data,
+with no expression language: what the extractor reads and how the framework it
+reads is configured. A team's own conventions are code
+([0117](../../../.decisions/0117-conventions-are-code.md)), most often one line
+that adds a ready-made stage the extractor's library exports. Options need no
+SDK in the team's language and add no `--trust` requirement of their own: the
+extractor they configure runs under its own rules, so a published extractor
+still needs `--trust` ([trust](#trust)). Of 46 built-ins, 37 need only options
+or a ready-made stage, two need none, and seven need code of a team's own
+regularly: the four dependency injection built-ins, `go-request-flows`,
+`rails-routes` and `phoenix-routes`
 ([every built-in by what it needs](#every-built-in-by-what-it-needs)).
 
 **Migration, with no big bang** ([order of work](#order-of-work)). First, every
@@ -84,9 +87,10 @@ the .NET ones first, on the .NET SDK (`net10.0`), from which they require a .NET
 beside it. Every built-in that reads an ecosystem's source or runs its toolchain
 moves ([0018](../../../.decisions/0018-integrations-as-extractors.md)). GORM
 moves to the Go SDK, which exists, and Drizzle and NestJS routes to TypeScript.
-Prisma stays bundled: a Prisma 8 project commits its schema as `contract.json`,
-a language-neutral format the Rust built-in reads
-([0062](../../../.decisions/0062-prisma-8-contract-in-prisma-schema.md)). A new
+Prisma moves to TypeScript too: `@githubnext/projections-prisma` reads Prisma
+8's `contract.json` and Prisma 5–7 schemas with the project's own Prisma, and
+the Rust built-in is deprecated
+([0116](../../../.decisions/0116-prisma-read-by-the-prisma-package.md)). A new
 built-in for a code ecosystem starts on that ecosystem's SDK, with an issue
 first while the SDK isn't released. We're before 1.0, so a move may change an
 extractor's API.
@@ -562,23 +566,25 @@ it goes.
 
 ### Worked examples
 
-- **Prisma** stays bundled, in Rust
-  ([0062](../../../.decisions/0062-prisma-8-contract-in-prisma-schema.md)).
-  Prisma 8 emits `contract.json` from its schema: deterministic, versioned
-  (`formatVersion` 1) and documented for tools, and Prisma 8 projects commit it,
-  so it's a language-neutral format like Kubernetes' or OpenAPI's.
-  `prisma-schema` reads a Prisma 5–7 schema as before, and for a schema marked
-  `// use prisma-8` reads its committed contract, statically: no Node, none of
-  the project's code, no `--trust`. A Prisma 8 project's tables, columns and
-  keys keep the IDs its Prisma 7 schema gave them.
-  `@githubnext/projections-prisma`
-  ([#1312](https://github.com/githubnext/projections/pull/1312)), in TypeScript,
-  reads the same contract with the same IDs, for a team that writes its stages
-  in TypeScript or has its own Prisma emit the contract (`emit`, with
-  `--trust`).
+- **Prisma** is one TypeScript extractor, `@githubnext/projections-prisma`
+  ([#1312](https://github.com/githubnext/projections/pull/1312),
+  [0116](../../../.decisions/0116-prisma-read-by-the-prisma-package.md)), with a
+  reader for each Prisma generation: the `contract.json` a Prisma 8 project
+  commits (or, with `emit` and `--trust`, has its own Prisma emit), and Prisma
+  5–7 schemas, read by the schema engine of the project's own installed Prisma.
+  It gives the IDs the bundled `prisma-schema` gives, so a project's history
+  carries over, and a Prisma 8 project's tables, columns and keys keep the IDs
+  its Prisma 7 schema gave them. The bundled `prisma-schema` runs the package in
+  the Node helper, until it publishes to npm
+  ([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)),
+  and its Rust library is removed: two readers kept in step would drift, and a
+  Prisma team writes its stages in TypeScript.
 - **Drizzle** landed bundled
-  ([#1280](https://github.com/githubnext/projections/pull/1280)) and moves out
-  to TypeScript ([#1842](https://github.com/githubnext/projections/pull/1842)).
+  ([#1280](https://github.com/githubnext/projections/pull/1280)) and moved out
+  to TypeScript ([#1842](https://github.com/githubnext/projections/pull/1842)):
+  `drizzle-schema` is `@githubnext/projections-drizzle`'s snapshot reader,
+  bundled until the package publishes
+  ([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
   It reads drizzle-kit's migration snapshots, which are versioned but
   undocumented, and whose format changed three times in drizzle-kit's 1.0
   pre-releases. That's the churn an extractor's own version absorbs: each change
@@ -600,31 +606,31 @@ TypeScript (`@githubnext/projections-sdk`, for `typescript-public-api`,
 `go-public-api`). And every built-in ships inside the CLI, at the CLI's version:
 a change to how one ecosystem is read is a release of all of Projections.
 
-| Built-in                                                               | Library today                                           | Language today                                     | Under this proposal            |
-| ---------------------------------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------- | ------------------------------ |
-| `dotnet-di`                                                            | `dotnet-services`                                       | Rust, over a C# helper that loads the application  | a C# extractor, on NuGet       |
-| `efcore-schema` (#1185, open)                                          | `efcore`                                                | Rust, over the same C# helper; held                | a C# extractor, on NuGet       |
-| `dotnet-public-api` (pending)                                          | none: the C# helper builds it all                       | C#, private                                        | a C# extractor, on NuGet       |
-| `aspire-app-model`                                                     | `aspire`                                                | Rust, reading the AppHost's C# source              | a C# extractor, on NuGet       |
-| `spring-di`                                                            | `spring-beans`                                          | Rust, over a Java helper that starts the context   | a Java extractor, on Maven     |
-| `jpa-schema`                                                           | `jpa`                                                   | Rust, reading Java and Kotlin source               | a Java extractor, on Maven     |
-| `python-public-api`                                                    | `python-api`                                            | Rust, over a Python helper that reads `ast`        | a Python extractor, on PyPI    |
-| `django-schema`                                                        | `django-models`                                         | Rust, over a Python helper that imports the models | a Python extractor, on PyPI    |
-| `django-migrations`                                                    | `django`                                                | Rust, reading migrations                           | a Python extractor, on PyPI    |
-| `rails-routes`, `rails-schema`                                         | `rails-routing`, `active-record`                        | Rust, reading Ruby                                 | Ruby extractors, on RubyGems   |
-| `phoenix-routes`, `ecto-schema`                                        | `phoenix-routing`, `ecto`                               | Rust, reading Elixir                               | Elixir extractors, on Hex      |
-| `nestjs-routes`                                                        | an export of `@githubnext/projections-sdk`              | TypeScript, reading controllers as files           | a TypeScript extractor, on npm |
-| `laravel-routes`, `laravel-schema`, `php-public-api`                   | `laravel-routing`, `laravel-database`, `php-api`        | Rust, reading PHP                                  | PHP extractors, on Composer    |
-| `swift-public-api`                                                     | `swift-api`                                             | Rust, reading Swift symbol graphs                  | a Swift extractor, on SwiftPM  |
-| `drizzle-schema`                                                       | `drizzle`                                               | Rust, reading drizzle-kit's migration snapshots    | a TypeScript extractor, on npm |
-| `prisma-schema`                                                        | `prisma`                                                | Rust, reading the schema                           | bundled, in Rust               |
-| `go-orm-schema`                                                        | `go-orm`                                                | Rust, reading Go source                            | a Go extractor, a Go module    |
-| `typescript-public-api`, `effect-di`, `nestjs-di`                      | exports of `@githubnext/projections-sdk`                | TypeScript, over the compiler                      | TypeScript extractors, on npm  |
-| `go-request-flows`, `go-public-api`                                    | `requestflows`, `publicapi`                             | Go, through `go-support`                           | Go extractors, Go modules      |
-| `rust-public-api`                                                      | `rust-api`                                              | Rust, reading rustdoc JSON                         | bundled, in Rust               |
-| configuration built-ins, `graphql-schema`, `sql-schema`                | see [configuration](#built-ins-that-read-configuration) | Rust                                               | bundled, in Rust               |
-| the `*-dependencies` built-ins                                         | one per ecosystem (`bundler`, `nuget`, …)               | Rust, reading manifests and lockfiles              | bundled, in Rust               |
-| `code-statistics`, `repository-map` and the other repository built-ins | `code-counts`, `repository-layout`, …                   | Rust                                               | bundled, in Rust               |
+| Built-in                                                               | Library today                                           | Language today                                       | Under this proposal            |
+| ---------------------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------- | ------------------------------ |
+| `dotnet-di`                                                            | `dotnet-services`                                       | Rust, over a C# helper that loads the application    | a C# extractor, on NuGet       |
+| `efcore-schema` (#1185, open)                                          | `efcore`                                                | Rust, over the same C# helper; held                  | a C# extractor, on NuGet       |
+| `dotnet-public-api` (pending)                                          | none: the C# helper builds it all                       | C#, private                                          | a C# extractor, on NuGet       |
+| `aspire-app-model`                                                     | `aspire`                                                | Rust, reading the AppHost's C# source                | a C# extractor, on NuGet       |
+| `spring-di`                                                            | `spring-beans`                                          | Rust, over a Java helper that starts the context     | a Java extractor, on Maven     |
+| `jpa-schema`                                                           | `jpa`                                                   | Rust, reading Java and Kotlin source                 | a Java extractor, on Maven     |
+| `python-public-api`                                                    | `python-api`                                            | Rust, over a Python helper that reads `ast`          | a Python extractor, on PyPI    |
+| `django-schema`                                                        | `django-models`                                         | Rust, over a Python helper that imports the models   | a Python extractor, on PyPI    |
+| `django-migrations`                                                    | `django`                                                | Rust, reading migrations                             | a Python extractor, on PyPI    |
+| `rails-routes`, `rails-schema`                                         | `rails-routing`, `active-record`                        | Rust, reading Ruby                                   | Ruby extractors, on RubyGems   |
+| `phoenix-routes`, `ecto-schema`                                        | `phoenix-routing`, `ecto`                               | Rust, reading Elixir                                 | Elixir extractors, on Hex      |
+| `nestjs-routes`                                                        | an export of `@githubnext/projections-sdk`              | TypeScript, reading controllers as files             | a TypeScript extractor, on npm |
+| `laravel-routes`, `laravel-schema`, `php-public-api`                   | `laravel-routing`, `laravel-database`, `php-api`        | Rust, reading PHP                                    | PHP extractors, on Composer    |
+| `swift-public-api`                                                     | `swift-api`                                             | Rust, reading Swift symbol graphs                    | a Swift extractor, on SwiftPM  |
+| `drizzle-schema`                                                       | `@githubnext/projections-drizzle`                       | TypeScript, reading drizzle-kit's snapshots as files | a TypeScript extractor, on npm |
+| `prisma-schema`                                                        | `@githubnext/projections-prisma`                        | TypeScript, with the project's own Prisma            | a TypeScript extractor, on npm |
+| `go-orm-schema`                                                        | `go-orm`                                                | Rust, reading Go source                              | a Go extractor, a Go module    |
+| `typescript-public-api`, `effect-di`, `nestjs-di`                      | exports of `@githubnext/projections-sdk`                | TypeScript, over the compiler                        | TypeScript extractors, on npm  |
+| `go-request-flows`, `go-public-api`                                    | `requestflows`, `publicapi`                             | Go, through `go-support`                             | Go extractors, Go modules      |
+| `rust-public-api`                                                      | `rust-api`                                              | Rust, reading rustdoc JSON                           | bundled, in Rust               |
+| configuration built-ins, `graphql-schema`, `sql-schema`                | see [configuration](#built-ins-that-read-configuration) | Rust                                                 | bundled, in Rust               |
+| the `*-dependencies` built-ins                                         | one per ecosystem (`bundler`, `nuget`, …)               | Rust, reading manifests and lockfiles                | bundled, in Rust               |
+| `code-statistics`, `repository-map` and the other repository built-ins | `code-counts`, `repository-layout`, …                   | Rust                                                 | bundled, in Rust               |
 
 The dependency built-ins read lockfiles without their ecosystem's runtime, so
 they stay bundled
@@ -1006,9 +1012,13 @@ use the same ones. It's operational work to schedule, registry by registry:
 
 A built-in moves out once its extractor can be installed from its registry;
 until then it stays bundled, running through the protocol in process with its
-own version, so no team loses an integration it can't install. npm comes first,
-since Prisma is the prototype, and NuGet next, for phase 1. Until then every SDK
-ships through release assets and Git tags, npm included, and each
+own version, so no team loses an integration it can't install. Prisma's
+`prisma-schema` already runs `@githubnext/projections-prisma`, which ships as a
+release tarball ([#2048](https://github.com/githubnext/projections/pull/2048)),
+and its Rust library is gone
+([0116](../../../.decisions/0116-prisma-read-by-the-prisma-package.md)). npm
+comes first, since Prisma is the prototype, and NuGet next, for phase 1. Until
+then every SDK ships through release assets and Git tags, npm included, and each
 `publish-<registry>.yml` stays inert. NuGet and Maven have no workable
 dependency-by-URL path, so their interim channel is a release asset that a team
 adds as a local source: clumsier for CI caches and teams, and the reason they
@@ -1265,51 +1275,59 @@ no runtime crate.
 
 ## Conventions: options, then code
 
-Most conventions a team adds to a built-in don't need code: a custom kind that
-behaves like a known one, a field path that holds a reference, an annotation
-that names an owner, a macro that is an alias for a scope. Writing each of them
-as a stage makes every team that has one write code, in the extractor's
-language, and run it with `--trust`. So conventions come at two levels, and a
-team uses the first that can say what it means:
+A built-in is customized at two levels, and a team uses the first that can say
+what it means ([0117](../../../.decisions/0117-conventions-are-code.md)):
 
 1. **Options**, in the definition's `inputs`: no code, and no `--trust` beyond
-   what the extractor itself needs. Each extractor declares its options' JSON
-   Schema, and core validates a definition against it, so an editor completes
-   and checks them, and a definition with an unknown option fails to load,
-   naming it. Several built-ins already have options of this kind (see
+   what the extractor itself needs. They say what the extractor reads and how
+   the framework it reads is configured, such as a naming strategy's table
+   prefix. Each extractor declares its options' JSON Schema, and core validates
+   a definition against it, so an editor completes and checks them, and a
+   definition with an unknown option fails to load, naming it. Several built-ins
+   already have options of this kind (see
    [every built-in by what it needs](#every-built-in-by-what-it-needs)). Inside
    the extractor, an option stays sugar over a stage a team could write.
-2. **Code**: a local extractor, for a convention that joins across items, reads
-   another file in the repository, follows calls, needs state, or needs facts
-   the extraction doesn't hold. It is an extractor in the repository that
-   composes a published extractor's stages with its own
-   ([a pipeline of named stages](#an-extractor-is-a-pipeline-of-named-stages)).
-   It needs `--trust`, and is written in that extractor's language.
+2. **Code**: a local extractor that composes a published extractor's stages with
+   its own
+   ([a pipeline of named stages](#an-extractor-is-a-pipeline-of-named-stages)),
+   for a team's own conventions: an annotation that names an owner, a
+   documentation tag that marks personal data, or a convention that joins across
+   items, reads another file in the repository, follows calls, needs state, or
+   needs facts the extraction doesn't hold. The extractor's library exports
+   ready-made stages for common conventions, such as drawing a documentation tag
+   as data, so the simplest is one line, and a team that needs more writes its
+   own stage beside them. It needs `--trust`, and is written in that extractor's
+   language.
+
+A team's conventions are code, not options. Once a built-in moves out as a
+package, a team already runs it from a program of its own, with `--trust`, so
+data would save it a line, not trust, and a vocabulary of conventions would have
+to be rebuilt in every SDK and kept in parity. Outgrowing a ready-made stage is
+writing a stage beside it, with nothing to translate.
 
 **Options are data, with no expression language.** A computed name, a condition
 or a value from two fields is a stage in the team's own language, not an
-expression in an option: one way to customize beyond data, in a language the
-team already uses
-([0100](../../../.decisions/0100-how-a-built-in-is-customized.md), which removes
-the CEL hooks `prisma-schema` and `go-orm-schema` once took, and the Rust SDK's
-`hooks` feature, [#1256](https://github.com/githubnext/projections/pull/1256)).
-CEL stays the expression language of
-[comparators](../../contracts/comparisons.md) and
+expression in an option: one way to customize beyond options, in a language the
+team already uses ([0117](../../../.decisions/0117-conventions-are-code.md);
+[0100](../../../.decisions/0100-how-a-built-in-is-customized.md), which it
+supersedes, removed the CEL hooks `prisma-schema` and `go-orm-schema` once took,
+and the Rust SDK's `hooks` feature,
+[#1256](https://github.com/githubnext/projections/pull/1256)). CEL stays the
+expression language of [comparators](../../contracts/comparisons.md) and
 [structural rules](../../contracts/structural-rules.md).
 
-A team that outgrows one option writes that one as a stage in its local
-extractor and keeps the rest, since the extractor's stages take the same
-options. Options are part of the definition, so its digest covers them.
+Options are part of the definition, so its digest covers them.
 
 Options can share a vocabulary where extractors share a model. Tetragon's
 `WorkloadKind` and Kubernetes' workloads are the same convention (a kind and
 where its pod template is), so both extractors declare the same `workloads`
 schema, published as a fragment an extractor's options schema can reference; the
 database schema extractors share `naming`, and the public API extractors share
-`exclude` and `mark`. A shared fragment is an agreement between extractors, not
-something core interprets. Today's built-ins share one `inputs.conventions`
-shape ([conventions](../../contracts/conventions.md)); it's how those built-ins
-agree, not a separate level.
+`exclude`. A shared fragment is an agreement between extractors, not something
+core interprets. Two built-ins, `prisma-schema` and `go-orm-schema`, still read
+one `inputs.conventions` shape ([conventions](../../contracts/conventions.md));
+it's deprecated, and their SDK packages don't adopt it
+([0117](../../../.decisions/0117-conventions-are-code.md)).
 
 ## Built-ins that read configuration
 
@@ -1326,11 +1344,13 @@ library in the Rust crate `projections-extractor-kubernetes`),
 [integrations as extractors](#integrations-as-extractors) they are bundled
 extractors in Rust: their formats belong to no programming language, so there's
 no ecosystem language to write them in, and no ecosystem package manager to
-install them with. Their conventions are options, so a team's rare code is a
-local Rust extractor that composes the bundled extractor's stages.
-`aspire-app-model` is the exception: AppHosts are C#, so it moves out to a C#
-extractor ([0018](../../../.decisions/0018-integrations-as-extractors.md)) and
-stays bundled until then.
+install them with. Their options say what they read, and a team's own
+conventions are a Starlark script that composes the bundled extractor's stages
+([0120](../../../.decisions/0120-every-built-in-can-be-customized.md)), or a
+local Rust extractor. `aspire-app-model` is the exception: AppHosts are C#, so
+it moves out to a C# extractor
+([0018](../../../.decisions/0018-integrations-as-extractors.md)) and stays
+bundled until then.
 
 ### What their conventions look like
 
@@ -1354,7 +1374,11 @@ extensions as attributes.
 
 ### An example of each
 
-Invented examples for `kubernetes-resources`.
+Invented examples for `kubernetes-resources`. They predate
+[0117](../../../.decisions/0117-conventions-are-code.md), under which the team's
+own conventions below (an owner annotation, a grouping label) are code, a
+Starlark script for this format, and only what the extractor reads stays an
+option. The `conventions` shape below is the proposal's original sketch.
 
 **Options.** The platform runs Argo Rollouts, so a `Rollout` is a workload whose
 pod template is `spec.template`, like a Deployment's. A `VaultSecret` creates
@@ -1447,10 +1471,17 @@ inputs that are convention options today: inputs that change what is built, not
 only which files or packages are read. "Code" names what only code can say, and
 in which language.
 
+This classification predates
+[0117](../../../.decisions/0117-conventions-are-code.md). Where "Options" holds
+a team's own convention, such as a documentation tag or an annotation, read it
+as a ready-made stage the built-in's library exports: options say what the
+extractor reads and how the framework it reads is configured.
+
 "Options" includes conventions that need an expression: a naming strategy, a
 statement whose effect depends on its arguments, a decorator or a macro whose
-routes depend on its arguments. Whether an extractor offers an expression option
-for one, or leaves it to code, is that extractor's design.
+routes depend on its arguments. No option takes an expression
+([0117](../../../.decisions/0117-conventions-are-code.md)), so each of these is
+a stage: one the built-in's library exports, or the team's own.
 
 ### Dependencies
 
@@ -1511,7 +1542,7 @@ From [built-ins that read configuration](#built-ins-that-read-configuration).
 
 | Built-in                      | Needs                | Existing                           | Conventions, and what needs an expression or code                                                                                                                                                                                                     |
 | ----------------------------- | -------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `prisma-schema`               | options              | none                               | documentation tags (`/// @pii`, `/// @audited`) as data, the Extending example                                                                                                                                                                        |
+| `prisma-schema`               | options              | none                               | documentation tags (`/// @pii`, `/// @audited`), the Extending example, a ready-made stage in `@githubnext/projections-prisma` ([0116](../../../.decisions/0116-prisma-read-by-the-prisma-package.md))                                                |
 | `go-orm-schema`               | options              | `inferForeignKeys`                 | GORM's `NamingStrategy{TablePrefix}`, the Extending example, is a prefix                                                                                                                                                                              |
 | `jpa-schema`                  | options              | `naming` (JPA or Spring Boot)      | a table prefix, the Extending example, is an option; a custom `PhysicalNamingStrategy`'s rule, such as join table names ([#1167](https://github.com/githubnext/projections/pull/1167)), needs an expression: a function from logical to physical name |
 | `rails-schema`                | options              | `inflections`                      | a gem's statement such as `create_hypertable`, kept as data, and foreign keys a column name implies (`created_by_id`), both from the Extending example, are options; a statement whose effect depends on its arguments needs an expression            |
@@ -1575,20 +1606,20 @@ else.
 ### What it says about the order
 
 Of the 46 built-ins (the 45 on `main` and `kubernetes-resources`), 37 need only
-options, two need no conventions (`command-output`, `renderer-scenarios`), and
-seven need code regularly: the four dependency injection built-ins,
-`go-request-flows`, `rails-routes` and `phoenix-routes`. Among the 37, a few
-name rare code: joins across objects in the configuration built-ins, an Aspire
-integration's code, and a `django-migrations` operation only running it
-explains. The first review's conclusion holds: code concentrates in dependency
-injection, request flows and route DSLs. Two of its examples don't apply, as the
-database section says.
+options or a ready-made stage, two need no conventions (`command-output`,
+`renderer-scenarios`), and seven need code regularly: the four dependency
+injection built-ins, `go-request-flows`, `rails-routes` and `phoenix-routes`.
+Among the 37, a few name rare code: joins across objects in the configuration
+built-ins, an Aspire integration's code, and a `django-migrations` operation
+only running it explains. The first review's conclusion holds: code concentrates
+in dependency injection, request flows and route DSLs. Two of its examples don't
+apply, as the database section says.
 
 What that means for the SDKs:
 
-- **Options reach the most teams for the least work**, and need no new SDK,
-  since each extractor declares its own. They can ship alongside phase 1,
-  built-in by built-in.
+- **Options and ready-made stages reach the most teams for the least work**.
+  Options need no new SDK, since each extractor declares its own, so they can
+  ship alongside phase 1, built-in by built-in.
 - The languages code is needed in, excluding Go and TypeScript, whose SDKs
   exist: **C#** (`dotnet-di`), **Java** (`spring-di`), **Ruby**
   (`rails-routes`), **Elixir** (`phoenix-routes`), then **PHP**
@@ -1760,16 +1791,20 @@ Checks:
 
 ### Conventions, beside the .NET phase
 
-Options need no SDK, and [37 of 46 built-ins](#what-it-says-about-the-order)
-need nothing more, so they ship alongside the .NET phase:
+Options need no SDK, so they ship alongside the .NET phase. A team's own
+conventions aren't options: they're ready-made stages the built-in's library
+exports ([0117](../../../.decisions/0117-conventions-are-code.md)).
 
-- each built-in's conventions as options in the schema it declares
-  ([every built-in through the protocol](#every-built-in-through-the-protocol)),
-  a built-in at a time, each building a stage inside it;
+- each built-in's options in the schema it declares
+  ([every built-in through the protocol](#every-built-in-through-the-protocol)):
+  what it reads and how the framework it reads is configured, a built-in at a
+  time, each building a stage inside it;
 - shared option fragments first: Kubernetes and Tetragon `workloads`, database
-  `naming`, public API `exclude` and `mark`;
+  `naming`, public API `exclude`;
+- ready-made stages for the conventions teams commonly have, such as drawing a
+  documentation tag as data, exported from each built-in's library;
 - each built-in's README gains a "Conventions" section before `## Extending`, so
-  a team reads options before code.
+  a team reads options and ready-made stages before writing a stage of its own.
 
 Checks: each option gives the extraction its documentation says, on the fixtures
 of every built-in that reads it; a definition with an unknown or ill-typed
@@ -1784,11 +1819,14 @@ It comes after phase 1, beside Java:
 - `go-orm-schema` becomes a Go extractor, reading Go source with Go's own
   packages, as `go-request-flows` does, where today a Rust lexer reads it. It
   removes its Rust library in the same release, with a migration note.
-- `prisma-schema` doesn't move: it stays bundled, in Rust, reading Prisma 5–7
-  schemas and a Prisma 8 project's committed `contract.json`
-  ([0062](../../../.decisions/0062-prisma-8-contract-in-prisma-schema.md)).
-  `@githubnext/projections-prisma` is a TypeScript extractor beside it, with
-  [the example](#an-extractor-is-a-pipeline-of-named-stages)'s stages.
+- `prisma-schema` runs `@githubnext/projections-prisma`, a TypeScript extractor
+  with [the example](#an-extractor-is-a-pipeline-of-named-stages)'s stages,
+  which reads Prisma 8 contracts and Prisma 5–7 schemas with the built-in's IDs,
+  in the Node helper; its Rust library is removed
+  ([0116](../../../.decisions/0116-prisma-read-by-the-prisma-package.md)). The
+  built-in name is removed once the package publishes to npm
+  ([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md),
+  [#2057](https://github.com/githubnext/projections/issues/2057)).
 - Drizzle ([#1280](https://github.com/githubnext/projections/pull/1280)) landed
   bundled, and moves out to TypeScript the same way, in a release of its own
   ([#1842](https://github.com/githubnext/projections/pull/1842)).
@@ -1898,8 +1936,10 @@ The owner's decisions:
    over live Roslyn or EF Core objects.
 4. **Conventions: options, then code.** An extractor's options, whose schema it
    declares and core validates, then a local extractor that composes a published
-   extractor's stages ([conventions](#conventions-options-then-code); see
-   decision 19 for expressions).
+   extractor's stages, ready-made or its own. A team's own conventions are code
+   ([0117](../../../.decisions/0117-conventions-are-code.md),
+   [conventions](#conventions-options-then-code); see decision 19 for
+   expressions).
 5. **Migration with no big bang.** Every built-in first runs through the
    protocol in process, with its own version; then they move out, one at a time.
    Before 1.0, a move may break. A new built-in for a code ecosystem starts on
@@ -1959,12 +1999,12 @@ The owner's decisions:
     [extractors are self-contained](#extractors-are-self-contained)).
 19. **CEL isn't a central tier** (2026-12-18; superseded 2026-12-26). Whether an
     extractor's options accept an expression language was that extractor's own
-    design. Superseded by 0068, itself superseded by
-    [0100](../../../.decisions/0100-how-a-built-in-is-customized.md): extractors
-    take conventions as data, with no expression hooks, and the CEL hooks of
-    `prisma-schema` and `go-orm-schema` and the Rust SDK's `hooks` feature are
-    removed. CEL in structural rules and custom comparators is unchanged
-    ([conventions](#conventions-options-then-code)).
+    design. Superseded by 0068, then by 0100, itself superseded by
+    [0117](../../../.decisions/0117-conventions-are-code.md): extractors take
+    options with no expression hooks, a team's own conventions are code, and the
+    CEL hooks of `prisma-schema` and `go-orm-schema` and the Rust SDK's `hooks`
+    feature are removed. CEL in structural rules and custom comparators is
+    unchanged ([conventions](#conventions-options-then-code)).
 
 20. **What ships bundled** (2026-12-18). The CLI bundles the extractors for
     language-neutral formats and the dependency and lockfile readers, in Rust.

@@ -3,7 +3,8 @@ description: >-
   Publish each projection the compare command's comparison changes as a pull request artifact, in the pull request's
   Artifacts tab: its pr-artifacts page (compare with pr-artifacts), named after the projection's title (Code breakdown
   projection) and tied to the compared head, updated on each run, and removed once the pull request no longer changes
-  that projection. Skips a run the pull request has moved on from. Needs pull-requests: write, and nothing else.
+  that projection. Skips a run the pull request has moved on from. A page GitHub refuses is left out with a warning,
+  and listed in the unpublished output, while the others still publish. Needs pull-requests: write, and nothing else.
 author: GitHub Next
 branding:
   icon: layers
@@ -24,11 +25,6 @@ inputs:
       same pull requests, give each but one a suffix of its own: each only updates and removes the names it gives. Up
       to 50 letters, numbers, spaces, ., - and _, without " - " or the word projection.
     default: ''
-  prefix:
-    description: >-
-      Deprecated: the prefix of the names artifacts had before they were named after their projections,
-      <prefix>.<projection id>. The command removes its own old ones as their projections' new artifacts replace them.
-    default: projections
   creator:
     description: >-
       The account token publishes as, whose artifacts it may update and remove: github-actions[bot] for the workflow's
@@ -44,6 +40,11 @@ outputs:
     description: >-
       A JSON array of the artifacts published, [{id, name, number, url}], for the comment command's pr-artifacts input
     value: ${{ steps.publish.outputs.artifacts }}
+  unpublished:
+    description: >-
+      A JSON array of the pages it couldn't publish this time, [{id, name, reason}]: each GitHub refused, or too large
+      for it, with a warning. The others still publish. For the comment command's pr-artifacts-unpublished input
+    value: ${{ steps.publish.outputs.unpublished }}
 runs:
   using: composite
   steps:
@@ -66,7 +67,6 @@ runs:
       env:
         GH_TOKEN: ${{ inputs.token }}
         PROJECTIONS_COMPARISON: ${{ inputs.comparison || format('{0}/projections-artifact', runner.temp) }}
-        PROJECTIONS_PREFIX: ${{ inputs.prefix }}
         PROJECTIONS_SUFFIX: ${{ inputs.suffix }}
         PROJECTIONS_CREATOR: ${{ inputs.creator }}
       run: node "$GITHUB_ACTION_PATH/../packages/integrations/github-action/src/pull-request/publish-artifacts.mjs"

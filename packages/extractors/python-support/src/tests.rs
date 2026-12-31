@@ -298,6 +298,15 @@ fn the_machines_program_runs_with_a_path_without_the_repository_or_a_relative_di
         machine_path(&cx).unwrap(),
         ("PATH".to_owned(), machine.to_string_lossy().into_owned())
     );
+    // With nothing kept, a search path that searches nothing, never an empty one (the working directory on Unix).
+    let cx = cx.with_environment(BTreeMap::from([(
+        "PATH".to_owned(),
+        root.join("bin").to_string_lossy().into_owned(),
+    )]));
+    assert_eq!(
+        machine_path(&cx).unwrap(),
+        ("PATH".to_owned(), projections_extractor_sdk::programs::NO_SEARCH_PATH.to_owned())
+    );
 }
 
 /// A `git` in `directory` that leaves `marker` behind when it runs, and fails.

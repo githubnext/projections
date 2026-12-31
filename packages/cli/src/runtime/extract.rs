@@ -316,6 +316,12 @@ impl Runner {
         // `node`, `@githubnext/projections-sdk/extractor`; built-ins run their own
         // helpers, beside code that may have a `projections` of its own.
         let custom = !definition["extractor"].is_string();
+        // A built-in that builds its program with the machine's runtime gets where that runtime's parts are, as this
+        // process has it; its bridge checks the value before the build uses it.
+        if self.isolation.is_none() {
+            let id = extractors::builtin(definition).unwrap_or_default();
+            Self::add_machine_variables(id, &mut environment);
+        }
         // A built-in composed by a script runs as the built-in does, in its own process under its memory ceiling.
         let builtin = extractors::builtin(definition).is_some();
         let python = custom.then(|| self.python_module()).flatten();
@@ -532,13 +538,14 @@ pub fn determinism(definition: &Value) -> projections_extractor_sdk::Determinism
 }
 
 /// The scope that applies to a definition, repository-relative: its own
-/// `execution.scope`, else the files a built-in's inputs name, else, in a
-/// nested project, the project itself. Its paths are relative to the project;
+/// `execution.scope`, else the files a built-in's inputs name (not for a
+/// scripted built-in, whose script may read others through its stages), else,
+/// in a nested project, the project itself. Its paths are relative to the project;
 /// one that resolves to the repository's root means the whole revision (`None`).
 pub fn effective_scope(definition: &Value) -> Option<Vec<String>> {
     let paths = definition_scope(definition)
         .or_else(|| {
-            let builtin = extractors::builtin(definition)?;
+            let builtin = extractors::builtin(definition).filter(|_| extractors::script(definition).is_none())?;
             let scope = extractors::scope(builtin, &definition["inputs"])?;
             artifact::scope(&json!(scope)).ok().map(|value| {
                 value
@@ -623,5 +630,17 @@ mod tests {
         assert_eq!(timeout_text(30_000), "30 s");
         assert_eq!(timeout_text(180_000), "3 min");
         assert_eq!(timeout_text(150_000), "2 min 30 s");
+    }
+
+    #[test]
+    fn a_scripted_built_in_is_scoped_only_by_its_definition_s_declared_scope() {
+        let inputs = json!({"workflowPath": ".github/workflows/ci.yml"});
+        let named = json!({"id": "jobs", "extractor": "github-actions-jobs", "inputs": inputs});
+        assert_eq!(effective_scope(&named), Some(vec![".github/workflows/ci.yml".to_owned()]));
+        // Its script's stages may read files the inputs don't name.
+        let mut scripted = json!({"id": "jobs", "extractor": {"builtin": "github-actions-jobs", "script": "jobs.star"}, "inputs": inputs});
+        assert_eq!(effective_scope(&scripted), None);
+        scripted["execution"] = json!({"scope": [".github/workflows"]});
+        assert_eq!(effective_scope(&scripted), Some(vec![".github/workflows".to_owned()]));
     }
 }

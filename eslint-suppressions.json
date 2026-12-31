@@ -642,7 +642,7 @@
   },
   "packages/host/core/src/embedding/theme.ts": {
     "ternaries/no-returned-after-if": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/host/core/src/embedding/view.ts": {
@@ -842,11 +842,6 @@
   "packages/host/core/src/running.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    }
-  },
-  "packages/host/core/src/scope.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
     }
   },
   "packages/host/core/src/settings.ts": {
@@ -4958,11 +4953,6 @@
     }
   },
   "tools/scripts/reference-docs/schemas.mjs": {
-    "ternaries/no-returned-after-if": {
-      "count": 1
-    }
-  },
-  "tools/scripts/sdk-conformance/tool-cases.mjs": {
     "ternaries/no-returned-after-if": {
       "count": 1
     }

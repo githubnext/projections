@@ -78,10 +78,10 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
         "diff" => crate::snapshot::Mode::Diff,
         _ => crate::snapshot::Mode::SideBySide,
     });
-    let theme = if input["colorMode"] == "dark" {
-        crate::snapshot::Theme::Dark
+    let color_mode = if input["colorMode"] == "dark" {
+        crate::snapshot::ColorMode::Dark
     } else {
-        crate::snapshot::Theme::Light
+        crate::snapshot::ColorMode::Light
     };
     let page_theme = input["theme"].as_str().map(page_theme).transpose()?;
     let px = |key: &str| input[key].as_u64().map(|px| px as u32);
@@ -128,7 +128,7 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
                 on: focus.on.filter(|_| before.is_some()),
                 ..focus
             },
-            theme,
+            color_mode,
             page_theme,
             fitted: true,
             frame: crate::snapshot::Frame::Card,
@@ -164,7 +164,7 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
     let (width, height) = png_size(&rendered.png).unwrap_or_default();
     let mut text = format!(
         "Rendered {projection} on {pair} ({presented}, {}, {width}×{height}): {follows}.\n",
-        theme.name()
+        color_mode.name()
     );
     for notice in &rendered.notices {
         let _ = writeln!(text, "Note: {notice}");
@@ -176,7 +176,7 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
         text,
         json!({"projection": projection, "scenario": input["scenario"], "before": before.filter(|_| !input["scenario"].is_string()),
             "after": (!input["scenario"].is_string()).then_some(&after), "mode": mode.map(|mode| mode.name()),
-            "progress": progress, "theme": theme.name(), "colorMode": theme.name(), "width": width, "height": height,
+            "progress": progress, "colorMode": color_mode.name(), "width": width, "height": height,
             "notices": rendered.notices.iter().chain(&rendered.warnings).chain(&rendered.incomplete).collect::<Vec<_>>(),
             "complete": rendered.incomplete.is_none(), "bytes": rendered.png.len()}),
     );

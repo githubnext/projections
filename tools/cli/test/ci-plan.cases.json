@@ -20,7 +20,6 @@
           "coverage": false,
           "renderer-coverage": false,
           "mutants-diff": false,
-          "advisories": false,
           "actions-lock": false,
           "quick": false
         },
@@ -212,7 +211,6 @@
       "expect": {
         "jobs": {
           "windows": false,
-          "advisories": false,
           "mutants-diff": false,
           "verus": false,
           "coverage": false
@@ -223,7 +221,7 @@
       }
     },
     {
-      "name": "CI itself (the planner and the scripts browser jobs run included), toolchain, lockfile and rules changes, and unrecognised files, run every job on every platform",
+      "name": "CI itself (the planner and the scripts browser jobs run included), toolchain, lockfile and rules changes, and unrecognized files, run every job on every platform",
       "each": true,
       "files": [
         ".github/workflows/ci.yml",
@@ -240,29 +238,11 @@
         "allBrowserJobs": true,
         "jobs": {
           "actions-lock": true,
-          "advisories": true,
           "release-config": true,
           "mutants-diff": true,
           "docs": true
         },
         "platforms": true
-      }
-    },
-    {
-      "name": "A dependency manifest or lockfile runs the advisory scan, which dependency review can let a locked advisory past",
-      "each": true,
-      "files": [
-        "packages/extractors/prisma-typescript/package.json",
-        "packages/engine/Cargo.toml",
-        "packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/packages.lock.json",
-        "packages/extractors/sdk-go/go.mod",
-        "packages/extractors/sdk-python/django/projections_django/schema/helper/requirements.txt"
-      ],
-      "expect": {
-        "full": false,
-        "jobs": {
-          "advisories": true
-        }
       }
     },
     {
@@ -302,7 +282,6 @@
           "windows-node": false,
           "package": false,
           "renderer-coverage": false,
-          "advisories": true,
           "actions-lock": true,
           "quick": false
         },
@@ -474,6 +453,23 @@
       "expect": {
         "jobs": {
           "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust", "macos-latest, Node"],
+          "windows-node": true
+        }
+      }
+    },
+    {
+      "name": "The Swift built-ins' library, its manifest among it, runs the upgrade test as the Rust built-ins' code does, beside the macOS checks and windows-node its reads need",
+      "each": true,
+      "files": ["packages/extractors/swift-api/Sources/ProjectionsSwiftAPI/Model.swift", "packages/extractors/swift-api/Package.swift"],
+      "expect": {
+        "jobs": {
+          "public-product": [
+            "ubuntu-latest, checks",
+            "ubuntu-latest, Node",
+            "ubuntu-latest, Rust",
+            "ubuntu-latest, upgrade",
+            "macos-latest, Node"
+          ],
           "windows-node": true
         }
       }

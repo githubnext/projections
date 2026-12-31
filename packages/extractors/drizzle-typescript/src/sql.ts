@@ -19,14 +19,20 @@ function tokens(literals: RegExp) {
 
 // SQLite escapes a quote only by doubling it. A backslash is ordinary text.
 const sqliteTokens = tokens(/'(?:''|[^'])*'|\[[^\]]*\]/u)
-const escapedTokens = tokens(/'(?:''|\\.|[^'\\])*'|\$(\w*)\$.*?\$\1\$/su)
+// PostgreSQL (standard_conforming_strings) reads a backslash as an escape only in an E'...' string. Strings parted
+// only by whitespace holding a newline (and `--` comments) are one string, so an E'...' string's escapes carry on.
+const continuation = String.raw`'[ \t\f\v]*(?:--[^\n\r]*)?[\n\r](?:[ \t\n\r\f\v]|--[^\n\r]*[\n\r])*'`
+const postgresTokens = tokens(new RegExp(String.raw`[Ee]'(?:''|\\.|${continuation}|[^'\\])*'|'(?:''|[^'])*'|\$(\w*)\$.*?\$\1\$`, 'su'))
+// MySQL reads a backslash as an escape in every string.
+const mysqlTokens = tokens(/'(?:''|\\.|[^'\\])*'|\$(\w*)\$.*?\$\1\$/su)
+
+const dialectTokens: Record<Dialect, RegExp> = {postgresql: postgresTokens, mysql: mysqlTokens, sqlite: sqliteTokens}
 
 export function unqualified(dialect: Dialect, table: string, sql: string): string {
   const quote = dialect === 'mysql' ? '`' : '"'
   const name = quote + table.replaceAll(quote, quote + quote) + quote
   if (!sql.includes(`${name}.`)) return sql
-  const pattern = dialect === 'sqlite' ? sqliteTokens : escapedTokens
-  const words = [...sql.matchAll(pattern)].filter(([word]) => !word.startsWith('/*') && !word.startsWith('--'))
+  const words = [...sql.matchAll(dialectTokens[dialect])].filter(([word]) => !word.startsWith('/*') && !word.startsWith('--'))
   let start = 0
   let result = ''
   for (const [i, token] of words.entries()) {

@@ -52,10 +52,10 @@ Built-in extractors that use it by default:
   circles wrapping their contents.
 - **Colors.** Programming and markup languages use muted GitHub language colors
   (TypeScript blue, Rust tan, Go cyan) so change rings always stand out. Data,
-  config, docs, and asset files draw distinct colors from the theme palette, and
-  the rarest types share a neutral gray. Language colors match `code-statistics`
-  and stay consistent from Before to After. The host renders the legend with the
-  largest types followed by "N other types".
+  config, docs, and asset files draw distinct colors from the categorical
+  palette, and the rarest types share a neutral gray. Language colors match
+  `code-statistics` and stay consistent from Before to After. The host renders
+  the legend with the largest types followed by "N other types".
 - **Kinds and flags (weighted hierarchies).** Leaves are colored by entity kind.
   You can assign a semantic color in `presentation.kinds` (for example,
   `"secret": {"color": "danger"}`, mapped to theme tokens); remaining kinds pick

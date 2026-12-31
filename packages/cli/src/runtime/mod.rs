@@ -542,17 +542,6 @@ impl Runner {
         }
     }
 
-    /// Whether `program`, in a process that is a built-in's launch (`builtin`), is the executable this runner starts
-    /// built-in extractors with ([`Runner::executable`]), named exactly: compared as the paths they are, so a file whose
-    /// name only reads the same once made Unicode (`tool-\xFF` and `tool-�`) is another. Any other process naming it
-    /// starts it as it would any path.
-    fn launches_itself(&self, builtin: bool, program: &str) -> bool {
-        builtin
-            && self
-                .executable()
-                .is_ok_and(|executable| executable.as_os_str() == std::ffi::OsStr::new(program))
-    }
-
     /// A runner for the Git checkout enclosing `path` (a working tree's top level,
     /// found the way `git rev-parse --show-toplevel` does), so commands work from
     /// any subdirectory. A bare repository or a path Git doesn't recognize is used

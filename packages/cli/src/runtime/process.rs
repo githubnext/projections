@@ -199,7 +199,8 @@ impl Runner {
         let shown = program_name(if bounds.own { argv } else { &launched });
         // Without trust, a program named by a path runs only outside `excluded`, but for this executable launching a
         // built-in, which the runner starts by its own path.
-        let from = (!self.launches_itself(bounds.builtin, &launched[0])).then_some(cwd);
+        let executable = self.executable().ok();
+        let from = (!program::launches_itself(bounds.builtin, executable.as_deref(), &launched[0])).then_some(cwd);
         let found = program::found_bare(&launched, environment, finding, from).map_err(|error| super::StartFailure {
             program: launched[0].clone(),
             error,

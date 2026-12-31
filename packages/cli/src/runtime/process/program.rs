@@ -163,6 +163,14 @@ fn named(program: &str, from: &Path, excluded: &[&Path]) -> std::io::Result<Stri
     })
 }
 
+/// Whether `program`, in a process that is a built-in's launch (`builtin`), is `executable`, the one the runner starts
+/// built-in extractors with ([`crate::runtime::Runner::executable`]), named exactly: compared as the paths they are, so a
+/// file whose name only reads the same once made Unicode (`tool-\xFF` and `tool-�`) is another. Any other process naming
+/// it starts it as it would any path.
+pub(crate) fn launches_itself(builtin: bool, executable: Option<&Path>, program: &str) -> bool {
+    builtin && executable.is_some_and(|executable| executable.as_os_str() == std::ffi::OsStr::new(program))
+}
+
 /// The directories a process the runner starts among `places` (the repository, the directory it runs in and the
 /// revision's workspace) never runs a program from without trust: each of them and the checkout each is in, and this
 /// runner's own directory with its checkout only when it is in a checkout

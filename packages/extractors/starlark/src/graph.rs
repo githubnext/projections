@@ -39,6 +39,9 @@ pub struct GraphRules {
     /// What a script adds takes none of them as its ID or a previous ID, so a comparison never matches it to an entity
     /// the built-in drew in another revision.
     pub drawn_ids: &'static [&'static str],
+    /// The kinds of relationship besides `contains` whose target is its source's own, and so goes with it when a script
+    /// removes it, at once (a policy's `declares` its probes).
+    pub owns: &'static [&'static str],
 }
 
 /// The values the built-in's stages wrote on each entity (the names in its `data`), recorded as each script stage
@@ -247,7 +250,8 @@ fn context_methods(builder: &mut MethodsBuilder) {
         Ok(heap.alloc(AllocList(relationships)))
     }
 
-    /// Removes the entity `id`, what it contains (through `contains` relationships, at any depth), and every
+    /// Removes the entity `id`, what it contains or owns (through `contains` relationships and those of a kind
+    /// [`GraphRules::owns`] names, at any depth), and every
     /// relationship to or from them.
     fn remove<'v>(
         #[starlark(this)] _this: Value<'v>,
@@ -261,7 +265,12 @@ fn context_methods(builder: &mut MethodsBuilder) {
             let contained: Vec<String> = host
                 .relationships
                 .iter()
-                .filter(|r| r["kind"] == "contains" && r["from"].as_str().is_some_and(|from| removed.contains(from)))
+                .filter(|r| {
+                    r["kind"]
+                        .as_str()
+                        .is_some_and(|kind| kind == "contains" || host.rules.owns.contains(&kind))
+                })
+                .filter(|r| r["from"].as_str().is_some_and(|from| removed.contains(from)))
                 .filter_map(|r| r["to"].as_str().map(str::to_owned))
                 .filter(|to| !removed.contains(to))
                 .collect();

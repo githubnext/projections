@@ -139,6 +139,8 @@ const RULES: GraphRules = GraphRules {
         "declares:",
         "filters:",
     ],
+    // A policy's probes, and a probe's selectors, go with it when a script removes it, as what they contain does.
+    owns: &["declares", "filters"],
 };
 
 /// The extraction `script` composes, of the policies the definition selects at the revision `cx` examines: as

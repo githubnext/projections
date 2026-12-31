@@ -53,7 +53,8 @@ pub fn diagnostics(front: &Map<String, Value>, imported: &[Import], deprecated: 
     for (via, unknown, renamed) in sources {
         let place = via.map(|via| format!(" in `{via}`")).unwrap_or_default();
         let subject = |field: &str| {
-            let mut facts = json!({"field": field});
+            // A field's name is a YAML key, which is literal; the import's path is read from YAML, already marked.
+            let mut facts = json!({"field": crate::lock::literal(json!(field))});
             if let Some(via) = via {
                 facts["file"] = json!(via);
             }

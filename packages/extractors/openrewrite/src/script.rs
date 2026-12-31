@@ -62,6 +62,7 @@ const RULES: GraphRules = GraphRules {
         "depends-on:",
         "uses:",
     ],
+    owns: &[],
 };
 
 /// The extraction `script` composes, of the data tables the definition selects at the revision `cx` examines: as

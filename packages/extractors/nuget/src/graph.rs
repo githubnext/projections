@@ -49,24 +49,30 @@ impl Dependencies<'_> {
         let paths: Vec<&str> = self.projects.iter().map(|project| project.path.as_str()).collect();
         let labels = labels(&names.iter().map(String::as_str).collect::<Vec<_>>(), &paths);
         // A project reference names the project file relative to the referencing project's directory, which may be outside
-        // the projection's (`../Shared/Shared.csproj`): each is matched by its path in the repository. A restored project's
-        // is its own; an imported one's is the one its assets record, among the repository's files in scope (a sibling's,
-        // whose imported assets are identified by their own path), else its own.
+        // the projection's (`../Shared/Shared.csproj`): each is matched by its path in the repository. A restored project's,
+        // and an imported one's that the import found, is its own; one whose import fell back to its assets file's path is
+        // the one its assets record, among the repository's files in scope (a sibling's).
         let files: BTreeSet<&str> = self.cx.repository_files()?.iter().map(String::as_str).collect();
-        let in_repository = |project: &crate::Project, relative: &str| {
-            let restore = &project.assets["project"]["restore"];
-            let recorded = restore["projectPath"].as_str().or_else(|| restore["projectUniqueName"].as_str());
-            recorded
-                .filter(|_| !self.restored)
-                .and_then(|recorded| located(recorded, &files))
-                .or_else(|| self.cx.repository_path(relative).ok())
+        // An import found its project when it identifies it by that file rather than by its assets file: one it found for
+        // several assets files is no project's in particular.
+        let found = |project: &crate::Project| self.restored || project.path != project.source;
+        let location = |project: &crate::Project| {
+            if found(project) {
+                self.cx.repository_path(&project.path).ok()
+            } else {
+                recorded(project).and_then(|recorded| located(&recorded, &files))
+            }
         };
-        // Every project at each path: two imported assets files can be one project's, and then neither is the one a
-        // reference names.
+        // When the project files aren't in scope (an import scoped to its assets files), the paths the assets record,
+        // as each machine wrote them, are matched with each other instead.
         let mut by_path: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        let mut by_recorded: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for project in &self.projects {
-            if let Some(path) = in_repository(project, &project.path) {
+            if let Some(path) = location(project) {
                 by_path.entry(path).or_default().push(project_id(&project.path));
+            }
+            if let Some(path) = recorded(project) {
+                by_recorded.entry(path).or_default().push(project_id(&project.path));
             }
         }
         let mut by_name: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -98,12 +104,12 @@ impl Dependencies<'_> {
                     project_references.insert(library.name.to_lowercase());
                     // The project it references, by its path; else by its name, when only one project has it.
                     // `path` can name a project.json beside the project file `msbuildProject` names.
-                    let by_reference = library
-                        .reference
-                        .as_deref()
-                        .and_then(|relative| joined(&in_repository(project, &project.file)?, relative))
-                        .and_then(|referenced| by_path.get(&referenced));
-                    let referenced = match by_reference.map(Vec::as_slice) {
+                    let by_reference = library.reference.as_deref().and_then(|relative| {
+                        let at =
+                            |base: Option<String>, among: &BTreeMap<String, Vec<String>>| among.get(&joined(&base?, relative)?).cloned();
+                        at(location(project), &by_path).or_else(|| at(recorded(project), &by_recorded))
+                    });
+                    let referenced = match by_reference.as_deref() {
                         Some([only]) => Some(only.clone()),
                         // Several projects at the path: none is the one it names, and its name says no more.
                         Some(_) => None,
@@ -151,4 +157,12 @@ impl Dependencies<'_> {
 /// An entity as the built-in draws it: what the restore resolved.
 pub(crate) fn entity(id: &str, kind: &str, label: &str, data: serde_json::Value) -> serde_json::Value {
     json!({"id": id, "kind": kind, "label": label, "data": data, "confidence": crate::constants::AUTHORITATIVE})
+}
+
+/// The project file `project`'s assets record (`projectPath`, else `projectUniqueName`), as the machine that restored it
+/// wrote it, with `/` between its parts.
+fn recorded(project: &crate::Project) -> Option<String> {
+    let restore = &project.assets["project"]["restore"];
+    let recorded = restore["projectPath"].as_str().or_else(|| restore["projectUniqueName"].as_str())?;
+    Some(recorded.replace('\\', "/"))
 }

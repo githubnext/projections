@@ -48,7 +48,7 @@ pub fn requires_trust(_inputs: &Value) -> bool {
 }
 
 /// Checks `inputs` when the definition loads: its conventions (`inputs.conventions`, `docs/contracts/conventions.md`,
-/// deprecated by `.decisions/0117-conventions-are-code.md`): data fields from documentation tags, drawn on tables,
+/// deprecated by `.decisions/0120-every-built-in-can-be-customized.md`): data fields from documentation tags, drawn on tables,
 /// views, columns and enums by `@githubnext/projections-prisma`'s ready-made `tags()` stage (`src/prisma.ts`).
 pub fn check_inputs(inputs: &Value) -> Result<(), Problems> {
     conventions(inputs)

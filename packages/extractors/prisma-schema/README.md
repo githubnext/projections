@@ -121,11 +121,11 @@ file's freshness and claims are its producer's responsibility.
 ## Conventions
 
 `inputs.conventions` is deprecated
-([decision 0117](../../../.decisions/0117-conventions-are-code.md)): a team's
-conventions are code. It keeps working here: its `fields` draw documentation
-tags (`/// @pii`, `/// @owner payments`) as data on the tables, views, columns
-and enums they document, as `@githubnext/projections-prisma`'s ready-made
-`tags()` stage does, which the built-in composes from them
+([decision 0120](../../../.decisions/0120-every-built-in-can-be-customized.md)):
+a team's conventions are code. It keeps working here: its `fields` draw
+documentation tags (`/// @pii`, `/// @owner payments`) as data on the tables,
+views, columns and enums they document, as `@githubnext/projections-prisma`'s
+ready-made `tags()` stage does, which the built-in composes from them
 ([Conventions](../../../docs/contracts/conventions.md)). A Prisma 8 contract
 records no documentation comments, so they draw nothing there.
 

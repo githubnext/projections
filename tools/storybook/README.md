@@ -38,7 +38,7 @@ files reload live.
 | Core / Custom host | A whole custom UI on the core alone, with plain elements and no UI package: the view model (`useViewChoice`, `viewControls`, `scopeChoice`), playback (`playButton`, the Space shortcut), roving choice, a table of `visibleRows` and the summary's filter toggles |
 | Harness / … | The pages the host's browser suites drive, on synthetic data with known IDs and query parameters (see their READMEs) |
 
-The toolbar's **Theme** (light or dark) applies to the UI and its renderer
+The toolbar's **Color mode** (light or dark) applies to the UI and its renderer
 frames; **Viewport** offers a phone, tablet and desktop size, and the `Mobile`
 stories open at the phone size.
 
@@ -86,7 +86,7 @@ Another UI on the host's headless core can build its Storybook on these
 scenarios, helpers and assets. The package's `exports` are that surface, and
 nothing else is supported: `./stories` (arguments, loaders and consumer
 content), `./controller` (`WithProjection`), `./fixtures`, `./runtime`,
-`./theme`, `./env` (the `scenarios` virtual module's types), `./frame.css`,
+`./color-mode`, `./env` (the `scenarios` virtual module's types), `./frame.css`,
 `./fill.css`, `./page-styles`, and the Node scripts `./scripts/assets`
 (`prepareStatic`), `./scripts/scenarios` (`scenariosPlugin`) and
 `./scripts/serve` (`startStorybookServer`). Changing one of them changes that

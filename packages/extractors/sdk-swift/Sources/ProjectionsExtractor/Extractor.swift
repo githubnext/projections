@@ -93,11 +93,19 @@ public enum Extractor {
             return 0
         } catch {
             // A stage's failure arrives wrapped in its stage's; the report is the failure's, stderr says which stage.
-            let failure = Failures.failure(in: error) ?? fail(Failures.summary(of: error, summaries))
+            let failure: ExtractorFailure
+            var words: [FailureWord]?
+            if let found = Failures.failure(in: error) {
+                failure = found
+            } else {
+                let summarized = Failures.summarized(error, summaries)
+                failure = fail(summarized.summary)
+                words = summarized.words
+            }
             // Bounded by the runner's own limit for a report, never `result.maxBytes`: the runner reads a report up to
             // 256 KiB whatever the extraction's limit (docs/contracts/extractor-result.md), so one saying the extraction
             // was too large still fits under the smallest.
-            let report = bounded(failure, warnings: request?.warnings ?? [])
+            let report = bounded(failure, warnings: request?.warnings ?? [], words: words)
             // A destination that can't take the report still leaves stderr to say why.
             try? Publishing.publish(report, to: Publishing.target(request?.json), standardOutput: standardOutput)
             standardError(Failures.errorLine(Failures.logged(error)))
@@ -136,25 +144,32 @@ public enum Extractor {
         try JSONValue.object(Normalization.normalized(Request.document(extraction))).decode()
     }
 
-    /// The failure report for `failure` and `warnings`.
-    /// The report of `failure` with `warnings`, within the bytes the runner reads of one
-    /// (``Limits/maxReportBytes``), whatever the request's `result.maxBytes`: whole when it fits, else without the
-    /// warnings, else its summary alone, cut as an uncaught error's is.
-    static func bounded(_ failure: ExtractorFailure, warnings: [Diagnostic], to maxBytes: Int = Limits.maxReportBytes)
-        -> Data
-    {
-        let encoded = { (failure: ExtractorFailure, warnings: [Diagnostic]) in
-            Data(JSONValue.object(report(failure, warnings: warnings)).json.utf8)
+    /// The report of `failure` with `warnings` and its summary's `words` (``FailureWords``), within the bytes the
+    /// runner reads of one (``Limits/maxReportBytes``), whatever the request's `result.maxBytes`: whole when it fits,
+    /// else without the warnings, else its summary alone, cut as an uncaught error's is, without words.
+    static func bounded(
+        _ failure: ExtractorFailure,
+        warnings: [Diagnostic],
+        words: [FailureWord]? = nil,
+        to maxBytes: Int = Limits.maxReportBytes
+    ) -> Data {
+        let encoded = { (failure: ExtractorFailure, warnings: [Diagnostic], words: [FailureWord]?) in
+            Data(JSONValue.object(report(failure, warnings: warnings, words: words)).json.utf8)
         }
-        let whole = encoded(failure, warnings)
+        let whole = encoded(failure, warnings, words)
         guard whole.count > maxBytes else { return whole }
-        let alone = encoded(failure, [])
+        let alone = encoded(failure, [], words)
         guard alone.count > maxBytes else { return alone }
-        return encoded(ExtractorFailure(summary: Failures.bounded(failure.summary), first: nil), [])
+        return encoded(ExtractorFailure(summary: Failures.bounded(failure.summary), first: nil), [], nil)
     }
 
-    static func report(_ failure: ExtractorFailure, warnings: [Diagnostic]) -> JSONObject {
+    /// The failure report for `failure` and `warnings`, with `words`, its summary as the SDKs' messages, when its
+    /// summary is in the SDK's own words.
+    static func report(_ failure: ExtractorFailure, warnings: [Diagnostic], words: [FailureWord]? = nil) -> JSONObject {
         var reported: JSONObject = ["summary": .string(failure.summary)]
+        if let words {
+            reported["words"] = .array(words.map(\.json))
+        }
         if let first = failure.first {
             reported["first"] = .object(first.json)
         }

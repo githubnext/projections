@@ -46,6 +46,8 @@ excludes everything else:
   length scales with its rules.
 - Design records under `docs/design/` (including proposals), because a decision
   record is meant to be read end to end as a single page.
+- The CI planner's rules (`.github/ci-rules.json`), configuration data that
+  grows with each language and platform.
 
 Documentation and GitHub Actions workflows _are_ checked — workflows may be
 YAML, but they're still programs.

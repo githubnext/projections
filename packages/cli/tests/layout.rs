@@ -1,5 +1,5 @@
 //! The projection folder layout (`.github/projections/<id>/projection.json`),
-//! the deprecated flat layout it replaces, `projections migrate`, what
+//! the flat layout it replaced and no longer reads, `projections migrate`, what
 //! `projections list` finds with and without definitions, and what an earlier
 //! CLI says of a repository that uses a newer layout or format.
 
@@ -87,7 +87,7 @@ fn ids(list: &Value) -> Vec<&str> {
 }
 
 #[test]
-fn both_layouts_are_discovered_and_only_the_flat_one_is_warned_of() {
+fn a_flat_definition_is_invalid_and_says_how_to_move_it_into_its_folder() {
     let repo = repository();
     let root = repo.path();
     write(root, ".github/projections/folder/projection.json", &definition("folder"));
@@ -100,47 +100,29 @@ fn both_layouts_are_discovered_and_only_the_flat_one_is_warned_of() {
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
     let (list, stderr) = listed(root);
-    assert_eq!(ids(&list), ["flat", "folder"]);
-    assert_eq!(list["invalid"], serde_json::json!([]));
-    assert!(
-        stderr.contains(
-            "warning: .github/projections/flat.json uses the flat projection layout, which is deprecated and will stop being read in a future release: run `projections migrate` to move it to .github/projections/flat/projection.json"
-        ),
-        "{stderr}"
+    assert_eq!(ids(&list), ["folder"]);
+    let (id, message) = only_invalid(&list);
+    assert_eq!(id, "flat");
+    assert_eq!(list["invalid"][0]["path"], ".github/projections/flat.json");
+    assert_eq!(
+        message,
+        ".github/projections/flat.json is in the flat projection layout, which Projections no longer reads: run `projections migrate` to move it, with its rules and comparator files, into its projection's folder, as .github/projections/flat/projection.json"
     );
-    assert_eq!(stderr.matches("flat projection layout").count(), 1, "{stderr}");
-    assert!(!stderr.contains("folder"), "{stderr}");
+    assert!(!stderr.contains("warning"), "{stderr}");
+    let output = cli(root, &["show", "-p", "flat", "--json"]);
+    assert!(!output.status.success());
 }
 
 #[test]
-fn several_flat_definitions_are_warned_of_once_whichever_projection_a_command_names() {
-    let repo = repository();
-    let root = repo.path();
-    for id in ["one", "two", "three"] {
-        write(root, &format!(".github/projections/{id}.json"), &definition(id));
-    }
-    git(root, &["add", "-A"]);
-    git(root, &["commit", "--quiet", "-m", "Start"]);
-    let (_, stderr) = listed(root);
-    assert_eq!(stderr.matches("flat projection layout").count(), 1, "{stderr}");
-    assert!(
-        stderr.contains(
-            "warning: .github/projections/one.json and 2 other files each uses the flat projection layout, which is deprecated and will stop being read in a future release: run `projections migrate`"
-        ),
-        "{stderr}"
-    );
-    let output = cli(root, &["check", "-p", "two"]);
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert_eq!(stderr.matches("flat projection layout").count(), 1, "{stderr}");
-}
-
-#[test]
-fn a_projection_in_both_layouts_is_an_error_not_a_choice() {
+fn a_flat_file_left_beside_its_projection_s_folder_makes_the_projection_invalid() {
     let repo = repository();
     let root = repo.path();
     write(root, ".github/projections/map/projection.json", &definition("map"));
     write(root, ".github/projections/map.json", &definition("map"));
     write(root, ".github/projections/other/projection.json", &definition("other"));
+    // A folder in the other definition directory stands in the way too.
+    write(root, ".projections/second/projection.json", &definition("second"));
+    write(root, ".github/projections/second.json", &definition("second"));
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
     let (list, _) = listed(root);
@@ -150,9 +132,14 @@ fn a_projection_in_both_layouts_is_an_error_not_a_choice() {
     assert_eq!(invalid["path"], ".github/projections/map.json");
     let message = invalid["diagnostics"][0]["message"].as_str().unwrap();
     assert!(
-        message.starts_with(
-            "Projection map is defined in both layouts: .github/projections/map/projection.json and the deprecated flat .github/projections/map.json"
+        message.ends_with(
+            "and .github/projections/map/projection.json already defines its projection: delete .github/projections/map.json, or move what it holds into that folder"
         ),
+        "{message}"
+    );
+    let message = list["invalid"][1]["diagnostics"][0]["message"].as_str().unwrap();
+    assert!(
+        message.contains("and .projections/second/projection.json already defines its projection: delete"),
         "{message}"
     );
     let output = cli(root, &["show", "-p", "map", "--json"]);
@@ -175,27 +162,6 @@ fn a_folder_names_its_projection() {
             .contains("a projection's folder is named after its ID"),
         "{list}"
     );
-}
-
-#[test]
-fn rules_are_found_in_the_folder_and_the_flat_layout() {
-    let repo = repository();
-    let root = repo.path();
-    let rules = "format: projections.rules\nversion: 0\nrules: []\n";
-    write(root, ".github/projections/folder/projection.json", &definition("folder"));
-    write(root, ".github/projections/folder/rules.yaml", rules);
-    write(root, ".github/projections/flat.json", &definition("flat"));
-    write(root, ".github/projections/flat.rules.yaml", rules);
-    git(root, &["add", "-A"]);
-    git(root, &["commit", "--quiet", "-m", "Start"]);
-    for (id, path) in [
-        ("folder", ".github/projections/folder/rules.yaml"),
-        ("flat", ".github/projections/flat.rules.yaml"),
-    ] {
-        let output = cli(root, &["enforce", "-p", id, "--json"]);
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        assert!(stdout.contains(path), "{id}: {stdout}{}", String::from_utf8_lossy(&output.stderr));
-    }
 }
 
 #[test]
@@ -265,9 +231,8 @@ fn migrate_moves_flat_projections_with_git_mv_once_and_dry_runs_change_nothing()
 
     let (again, _) = succeed(cli(root, &["migrate"]));
     assert!(again.starts_with("Nothing to migrate"), "{again}");
-    let (list, stderr) = listed(root);
+    let (list, _) = listed(root);
     assert_eq!(ids(&list), ["kept", "map"]);
-    assert!(!stderr.contains("deprecated"), "{stderr}");
 }
 
 #[test]
@@ -397,10 +362,10 @@ fn folders_without_any_definition_are_warned_of_when_nothing_is_defined() {
 }
 
 #[test]
-fn a_newer_layout_s_projection_is_not_taken_from_an_older_layout_beside_it() {
+fn a_newer_layout_s_projection_is_not_taken_from_another_definition_directory() {
     let repo = repository();
     let root = repo.path();
-    write(root, ".github/projections/map.json", &definition("map"));
+    write(root, ".projections/map/projection.json", &definition("map"));
     write(root, ".github/projections/map/projection.yaml", "id: map\n");
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);

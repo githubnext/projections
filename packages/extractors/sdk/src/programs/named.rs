@@ -75,10 +75,11 @@ fn resolved_directory(program: &str, named: &Path) -> Option<PathBuf> {
     Some(directory.join(named.file_name()?))
 }
 
-/// Whether `path`, as named, is inside one of `excluded` (or with them, their repositories' other places), on Windows
-/// without regard to case; and when one of `excluded` can't be resolved, as nothing is outside then.
+/// Whether `path`, as named, is held by `excluded` ([`super::Roots::hold`]: in one of them or their repositories' other
+/// places, or in a checkout whose `.git` leads into one of those repositories, or under a `.git` that can't be placed),
+/// on Windows without regard to case; and when one of `excluded` can't be resolved, as nothing is outside then.
 fn lexically_inside(path: &Path, excluded: &[&Path]) -> bool {
-    super::roots(excluded).is_none_or(|roots| roots.iter().any(|root| super::within(path, root, cfg!(windows))))
+    super::roots(excluded).is_none_or(|roots| roots.hold(path, cfg!(windows)))
 }
 
 /// Whether `program` names, on `windows`, a path from a drive's current directory: a drive with no root after it

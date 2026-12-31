@@ -1,7 +1,10 @@
 # Proposal: testing an extractor
 
-Status: **proposed**, with some questions [settled](#settled-questions). Nothing
-here is implemented. The commands it uses follow
+Status: **decided**: the owner settled every question
+([settled questions](#settled-questions)), and one
+[feasibility check](#feasibility-check-preparation) remains before the
+`extractor.test.yaml` format is final. Nothing here is implemented. The commands
+it uses follow
 [0121](https://github.com/githubnext/projections/blob/agorischek-cli-verification/.decisions/0121-check-validates-test-runs-tests.md)
 (in [#2084](https://github.com/githubnext/projections/pull/2084)):
 `projections check` validates and runs nothing, and `projections test` runs
@@ -58,7 +61,7 @@ paused issues close.
 - [Order of work](#order-of-work)
 - [Alternatives considered](#alternatives-considered)
 - [Settled questions](#settled-questions)
-- [Open questions](#open-questions)
+- [Feasibility check: preparation](#feasibility-check-preparation)
 
 ## Recommendation in brief
 
@@ -79,9 +82,9 @@ paused issues close.
   reason: 0065 rejected "calling extractors in-process from the test" because
   "it skips the CLI's definition, trust, normalization and failure reporting,
   which are what users get". The customer-facing helpers are that rejected
-  alternative. 0065's own runner stays as it is; whether it later runs on
-  `projections test extractors` is an [open question](#open-questions), and
-  would be a record that amends 0065.
+  alternative. 0065's runner stays as it is until `extractor.test.yaml` can
+  express its cases; then it moves onto `projections test extractors`, with a
+  record that supersedes 0065 ([settled](#settled-questions)).
 - [0111](../../../.decisions/0111-extractor-sdks-language-alone-and-idiomatic.md)
   Each SDK depends on its language alone. This is about the SDK package's
   runtime dependencies, not about how a team tests. Nothing here adds a
@@ -154,18 +157,18 @@ Two things are called "conformance" today, and only one is in question here.
 
 ## What ships today
 
-| SDK        | Package                                                                                                                                                                                                                                                      | Helpers                                                                                    | First released                                                                   |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| TypeScript | `@githubnext/projections-sdk/extractor/testing` ([`testing.ts`](../../../packages/sdk/src/extractor/testing.ts), 169 lines)                                                                                                                                  | `fixtureRequest`, `isolated`, `matchGolden`, `compose`, `UPDATE_GOLDEN`                    | `compose` v0.7.0, as `/decomposition/testing`; the rest v0.10.0 (#1351, #1357)   |
-| Python     | `projections.testing` ([`testing.py`](../../../packages/cli/python/projections/testing.py), 291 lines)                                                                                                                                                       | `fixture_request`, `isolated`, `match_golden`, `compose`                                   | v0.12.0 (#1569)                                                                  |
-| Go         | `extractor/pipeline` ([`preserve.go`](../../../packages/extractors/sdk-go/extractor/pipeline/preserve.go), 148 lines); `requestflows/flowstest` ([`flowstest.go`](../../../packages/extractors/sdk-go/requestflows/flowstest/flowstest.go))                  | `pipeline.Preserve`; `flowstest.Compose`                                                   | `Preserve` v0.10.0; `flowstest` v0.6.0                                           |
-| Rust       | `projections_extractor_sdk::testing` ([`testing.rs`](../../../packages/extractors/sdk/src/testing.rs), [`preservation.rs`](../../../packages/extractors/sdk/src/testing/preservation.rs)); not on crates.io, and its README tells teams to pin a release tag | `request`, `context`, `trusted`, `Process`, `extract`, `golden`, `compose`, `compose_with` | fixtures and goldens v0.1.0; `compose` v0.10.0, each as a Git tag                |
-| .NET       | `GitHubNext.Projections.Extractor.Testing` ([`Preservation.cs`](../../../packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor.Testing/Preservation.cs), 239 lines)                                                                                | `Preservation.Compose`, `ComposeAsync`                                                     | built in v0.10.0 (#1292); its package attached to releases since v0.13.0 (#1800) |
-| Java       | `projections-extractor-testing` ([`Preservation.java`](../../../packages/extractors/sdk-java/extractor-testing/src/main/java/com/githubnext/projections/extractor/testing/Preservation.java), 200 lines)                                                     | `Preservation.compose`                                                                     | v0.13.0 (#1795, #1799)                                                           |
-| PHP        | `GitHubNext\Projections\Extractor\Testing` ([`src/Testing/`](../../../packages/extractors/sdk-php/src/Testing/), 457 lines)                                                                                                                                  | `Fixtures::request`, `Golden::match`, `Preservation::compose`; `WellFormed` is internal    | v0.13.0 (#1887)                                                                  |
-| Elixir     | `Projections.Testing` ([`testing.ex`](../../../packages/extractors/sdk-elixir/lib/projections/testing.ex) and [`testing/`](../../../packages/extractors/sdk-elixir/lib/projections/testing/), 455 lines)                                                     | `fixture_request/2`, `match_golden/2`, `Preservation.compose/3`                            | v0.14.0 (#1891)                                                                  |
-| Ruby       | `GitHubNext::Projections::Testing` ([`testing.rb`](../../../packages/extractors/sdk-ruby/lib/githubnext/projections/testing.rb) and [`testing/checks.rb`](../../../packages/extractors/sdk-ruby/lib/githubnext/projections/testing/checks.rb), 329 lines)    | `fixture_request`, `match_golden`, `compose`                                               | Never released: removed before 0.15.0 (owner's decision)                         |
-| Swift      | `ProjectionsExtractorTesting` ([`Sources/ProjectionsExtractorTesting/`](../../../packages/extractors/sdk-swift/Sources/ProjectionsExtractorTesting/), 459 lines in seven files)                                                                              | `Preservation.compose`                                                                     | Never released: removed before 0.15.0 (owner's decision)                         |
+| SDK        | Package                                                                                                                                                                                                                                                                                                                                                                                                                 | Helpers                                                                                    | First released                                                                   |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| TypeScript | `@githubnext/projections-sdk/extractor/testing` ([`testing.ts`](../../../packages/sdk/src/extractor/testing.ts), 169 lines)                                                                                                                                                                                                                                                                                             | `fixtureRequest`, `isolated`, `matchGolden`, `compose`, `UPDATE_GOLDEN`                    | `compose` v0.7.0, as `/decomposition/testing`; the rest v0.10.0 (#1351, #1357)   |
+| Python     | `projections.testing` ([`testing.py`](../../../packages/cli/python/projections/testing.py), 291 lines)                                                                                                                                                                                                                                                                                                                  | `fixture_request`, `isolated`, `match_golden`, `compose`                                   | v0.12.0 (#1569)                                                                  |
+| Go         | `extractor/pipeline` ([`preserve.go`](../../../packages/extractors/sdk-go/extractor/pipeline/preserve.go), 148 lines); `requestflows/flowstest` ([`flowstest.go`](../../../packages/extractors/sdk-go/requestflows/flowstest/flowstest.go))                                                                                                                                                                             | `pipeline.Preserve`; `flowstest.Compose`                                                   | `Preserve` v0.10.0; `flowstest` v0.6.0                                           |
+| Rust       | `projections_extractor_sdk::testing` ([`testing.rs`](../../../packages/extractors/sdk/src/testing.rs), [`preservation.rs`](../../../packages/extractors/sdk/src/testing/preservation.rs)); not on crates.io, and its README tells teams to pin a release tag                                                                                                                                                            | `request`, `context`, `trusted`, `Process`, `extract`, `golden`, `compose`, `compose_with` | fixtures and goldens v0.1.0; `compose` v0.10.0, each as a Git tag                |
+| .NET       | `GitHubNext.Projections.Extractor.Testing` ([`Preservation.cs`](../../../packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor.Testing/Preservation.cs), 239 lines)                                                                                                                                                                                                                                           | `Preservation.Compose`, `ComposeAsync`                                                     | built in v0.10.0 (#1292); its package attached to releases since v0.13.0 (#1800) |
+| Java       | `projections-extractor-testing` ([`Preservation.java`](../../../packages/extractors/sdk-java/extractor-testing/src/main/java/com/githubnext/projections/extractor/testing/Preservation.java), 200 lines)                                                                                                                                                                                                                | `Preservation.compose`                                                                     | v0.13.0 (#1795, #1799)                                                           |
+| PHP        | `GitHubNext\Projections\Extractor\Testing` ([`src/Testing/`](../../../packages/extractors/sdk-php/src/Testing/), 457 lines)                                                                                                                                                                                                                                                                                             | `Fixtures::request`, `Golden::match`, `Preservation::compose`; `WellFormed` is internal    | v0.13.0 (#1887)                                                                  |
+| Elixir     | `Projections.Testing` ([`testing.ex`](../../../packages/extractors/sdk-elixir/lib/projections/testing.ex) and [`testing/`](../../../packages/extractors/sdk-elixir/lib/projections/testing/), 455 lines)                                                                                                                                                                                                                | `fixture_request/2`, `match_golden/2`, `Preservation.compose/3`                            | v0.14.0 (#1891)                                                                  |
+| Ruby       | `GitHubNext::Projections::Testing` ([`testing.rb`](https://github.com/githubnext/projections/blob/1e0d7da8935cf1ce7f5dec195e98aeb411e53b6d/packages/extractors/sdk-ruby/lib/githubnext/projections/testing.rb) and [`testing/checks.rb`](https://github.com/githubnext/projections/blob/1e0d7da8935cf1ce7f5dec195e98aeb411e53b6d/packages/extractors/sdk-ruby/lib/githubnext/projections/testing/checks.rb), 329 lines) | `fixture_request`, `match_golden`, `compose`                                               | Never released: removed before 0.15.0 (owner's decision)                         |
+| Swift      | `ProjectionsExtractorTesting` ([`Sources/ProjectionsExtractorTesting/`](https://github.com/githubnext/projections/blob/1e0d7da8935cf1ce7f5dec195e98aeb411e53b6d/packages/extractors/sdk-swift/Sources/ProjectionsExtractorTesting/), 459 lines in seven files)                                                                                                                                                          | `Preservation.compose`                                                                     | Never released: removed before 0.15.0 (owner's decision)                         |
 
 About 3,000 lines across ten SDKs, most of it the same harness written ten
 times. The
@@ -207,7 +210,7 @@ built-in's items"). None of the `projections init` starters uses these helpers.
   `extraction_item.ex`, Python's `_check_extraction`). Each says in a comment
   that domain schemas and vocabularies are the Engine's to check
   ([`testing.py:189-191`](../../../packages/cli/python/projections/testing.py),
-  [`WellFormed.swift:3-5`](../../../packages/extractors/sdk-swift/Sources/ProjectionsExtractorTesting/WellFormed.swift)).
+  [`WellFormed.swift:3-5`](https://github.com/githubnext/projections/blob/1e0d7da8935cf1ce7f5dec195e98aeb411e53b6d/packages/extractors/sdk-swift/Sources/ProjectionsExtractorTesting/WellFormed.swift)).
   The Engine checks them
   ([`validate_domain`](../../../packages/engine/src/validate/domain.rs), called
   from
@@ -622,10 +625,18 @@ A case's directory is the examined revision's project:
   runner builds for that copy (its file list, the declared scope, the project, a
   result file). With `--container-image`, a case runs in the container, as any
   run does.
-- **What it doesn't do, in its first version.** It runs no
-  [prepare steps](../../runner/environments.md) and gives no build outputs: a
-  case that needs them is an [open question](#open-questions). An extractor that
-  builds (a Swift package, which `swift run` builds in the projection's
+- **Preparation.** A case runs its definition's `execution.prepare` steps (the
+  [environment's prepare steps](../../runner/environments.md) it names, or all
+  of them when it names none) in its copy, under `--trust`, exactly as a real
+  run of another commit does, and gives the extractor the build outputs it
+  declares. An extractor that reads only files (`access: files`) runs none, as
+  in a real run. Without `--trust`, a case that needs preparation is listed as
+  skipped, with why. Extractors differ from comparators here: a comparator reads
+  two extractions and needs nothing set up, while an extractor often needs its
+  project installed, restored or built first, so preparation is part of a case
+  from the first version, pending the
+  [feasibility check](#feasibility-check-preparation). An extractor that builds
+  itself (a Swift package, which `swift run` builds in the projection's
   extractor cache) may reuse that cache from case to case, but each case still
   launches it.
 - **Offline.** Cases run with `--offline`'s rules. Outside a container that is
@@ -642,7 +653,9 @@ A case's directory is the examined revision's project:
 
 Before the step ships, it should be proved on a nested Node project, a
 files-only extractor, a Swift package and a Java program run by the source
-launcher, which cover the placements and the SDKs the CLI hands an extractor.
+launcher, which cover the placements and the SDKs the CLI hands an extractor,
+and on the four built-ins of the
+[feasibility check](#feasibility-check-preparation), which cover preparation.
 
 ### Where fixtures live
 
@@ -776,16 +789,16 @@ them doesn't name `preserves`; its expectations say what it changed.
 
 ## What happens to each helper
 
-| Helper                                                                                                                 | Where                                                        | What replaces it                                                                                          | Fate                                                                                                                                                                   |
-| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fixtureRequest` / `fixture_request` / `Fixtures::request`                                                             | TypeScript, Python, PHP, Ruby, Elixir                        | Unit tests of a pure parse function; extractor tests for the read step; `--keep` to debug                 | Deprecated when extractor tests ship, then removed                                                                                                                     |
-| `isolated`                                                                                                             | TypeScript, Python                                           | Per-request subject anchors                                                                               | Deprecated once that state is per request, then removed                                                                                                                |
-| `matchGolden` / `match_golden` / `Golden::match`, `UPDATE_GOLDEN`                                                      | TypeScript, Python, PHP, Ruby, Elixir                        | `snapshot` in `extractor.test.yaml` with `--update`; for other values, the test framework's own snapshots | Deprecated when extractor tests ship, then removed                                                                                                                     |
-| `compose` / `Preserve` / `Preservation.compose` / `ComposeAsync`                                                       | TypeScript, Python, Go, .NET, Java, PHP, Elixir, Ruby, Swift | `preserves` in an extractor test; in a unit test, two graphs compared                                     | Frozen now; deprecated when `preserves` ships and the built-ins have moved; then removed                                                                               |
-| `flowstest.Compose`                                                                                                    | Go `requestflows`                                            | `preserves` with `exceptionsOf: go-request-flows`                                                         | As `compose`                                                                                                                                                           |
-| Well-formed checks (`WellFormed`, `checks.rb`, `extraction.ex`, `_check_extraction`, the schema check in `testing.ts`) | Internal to each harness                                     | The Engine, through the CLI                                                                               | Frozen now; removed with `compose`                                                                                                                                     |
-| `testing::compose`, `compose_with`                                                                                     | Rust                                                         | `preserves`                                                                                               | Calls the Engine's preservation function once it exists; then as `compose`                                                                                             |
-| `request`, `context`, `trusted`, `Process`, `extract`, `golden`                                                        | Rust                                                         | As the other SDKs' fixture helpers                                                                        | As `fixtureRequest` and `matchGolden`: teams pin the Rust SDK's tags, so these have shipped; the Rust built-ins' own tests move to cases (0065) before they're removed |
+| Helper                                                                                                                 | Where                                                        | What replaces it                                                                                          | Fate                                                                                                                                                                                                   |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `fixtureRequest` / `fixture_request` / `Fixtures::request`                                                             | TypeScript, Python, PHP, Ruby, Elixir                        | Unit tests of a pure parse function; extractor tests for the read step; `--keep` to debug                 | Deprecated when extractor tests ship, then removed; reading splits into a pure parse plus a thin read (owner's decision)                                                                               |
+| `isolated`                                                                                                             | TypeScript, Python                                           | Per-request subject anchors                                                                               | Deprecated once that state is per request, then removed                                                                                                                                                |
+| `matchGolden` / `match_golden` / `Golden::match`, `UPDATE_GOLDEN`                                                      | TypeScript, Python, PHP, Ruby, Elixir                        | `snapshot` in `extractor.test.yaml` with `--update`; for other values, the test framework's own snapshots | Deprecated when extractor tests ship, then removed                                                                                                                                                     |
+| `compose` / `Preserve` / `Preservation.compose` / `ComposeAsync`                                                       | TypeScript, Python, Go, .NET, Java, PHP, Elixir, Ruby, Swift | `preserves` in an extractor test; in a unit test, two graphs compared                                     | Frozen now; deprecated when `preserves` ships and the built-ins have moved; then removed                                                                                                               |
+| `flowstest.Compose`                                                                                                    | Go `requestflows`                                            | `preserves` with `exceptionsOf: go-request-flows`                                                         | As `compose`                                                                                                                                                                                           |
+| Well-formed checks (`WellFormed`, `checks.rb`, `extraction.ex`, `_check_extraction`, the schema check in `testing.ts`) | Internal to each harness                                     | The Engine, through the CLI                                                                               | Frozen now; removed with `compose`                                                                                                                                                                     |
+| `testing::compose`, `compose_with`                                                                                     | Rust                                                         | `preserves`                                                                                               | Calls the Engine's preservation function once it exists; then as `compose`                                                                                                                             |
+| `request`, `context`, `trusted`, `Process`, `extract`, `golden`                                                        | Rust                                                         | Extractor test cases                                                                                      | Removed, with no deprecation period, once the Rust built-ins' tests that use them (such as [`drizzle`'s](../../../packages/extractors/drizzle/tests/extend.rs)) have moved to cases (owner's decision) |
 
 **The `well-formed` family and the paused issues.** Stop all work on them now.
 Take the family out of the SDK conformance suite at once, with its 314 gaps
@@ -812,10 +825,9 @@ test that composes a convention through the library's public API
 That requirement stays, as a separate check: it proves the parts are public and
 compose in the built-in's language. Those tests stop calling the harness and
 assert, in memory, what their convention adds. The preservation they assert
-today moves to a `preserves` case, which the built-ins' runner can only run once
-it runs on `projections test extractors` or learns `preserves` itself
-([open question 3](#open-questions)). Until then they keep the frozen harness,
-and `compose` isn't deprecated.
+today moves to a `preserves` case, which the built-ins' runner runs once it has
+moved onto `projections test extractors` ([settled](#settled-questions)). Until
+then they keep the frozen harness, and `compose` isn't deprecated.
 
 ## Migration and compatibility
 
@@ -837,14 +849,12 @@ each only once what replaces it covers what its callers do:
    changes for a team.
 2. **When `extractor.test.yaml` ships** (in `projections test extractors`, with
    `--case`, `--update` and `--keep`), and once first-party code no longer calls
-   them: deprecate `fixtureRequest`, `matchGolden`, Rust's fixture helpers
-   (which the Rust built-ins' extension tests, such as
-   [`drizzle`'s](../../../packages/extractors/drizzle/tests/extend.rs), call
-   today) and their equivalents in each SDK, in its language's way
-   (`@deprecated` in TypeScript and PHP, `warnings.warn(DeprecationWarning)` in
-   Python, `@deprecated` in Elixir, Ruby's `warn` with `category: :deprecated`,
-   `#[deprecated]` in Rust), each note naming the replacement and linking the
-   guide.
+   them: deprecate `fixtureRequest`, `matchGolden` and their equivalents in each
+   SDK, in its language's way (`@deprecated` in TypeScript and PHP,
+   `warnings.warn(DeprecationWarning)` in Python, `@deprecated` in Elixir), each
+   note naming the replacement and linking the guide. Rust's fixture helpers
+   aren't deprecated: they're removed once the Rust built-ins' tests have moved
+   to cases, since only first-party tests use them.
 3. **When `preserves` ships and the built-ins' extension tests have moved**:
    deprecate `compose`, `Preserve`, `Preservation.compose`, `ComposeAsync`,
    `flowstest.Compose` and Rust's `compose` (`[Obsolete]` in .NET, `@Deprecated`
@@ -924,14 +934,18 @@ from the gem). Nothing to deprecate there.
    descriptors. The Rust SDK's `testing::compose` calls it.
 4. TypeScript and Python: a failure that is an error, and subject anchors and
    warnings on the request. Then deprecate `isolated`.
-5. Decide how the built-ins' runner runs `preserves`
-   ([open question 3](#open-questions)); move the built-ins' extension tests;
-   then deprecate `compose` and its equivalents.
+5. Move the built-ins' cases onto `projections test extractors`, with a record
+   that supersedes
+   [0065](../../../.decisions/0065-end-to-end-tests-are-data-cases.md) (the
+   format already expresses expected failures, expected warnings and
+   before/after comparisons); move the built-ins' extension tests; then
+   deprecate `compose` and its equivalents, and remove Rust's fixture helpers.
 6. Remove each deprecated helper in a later release, closing its issue, and the
    `preservation` family with the harnesses.
 
 Steps 2, 3 and 4 are independent. Step 1 needs nothing but this proposal's
-acceptance.
+acceptance. Step 2's format is final only after the
+[feasibility check](#feasibility-check-preparation).
 
 ## Alternatives considered
 
@@ -953,9 +967,19 @@ acceptance.
   runs with `preserves`. A thin `compose` would still be nine copies, run on a
   hand-made request.
 - **A thin wrapper per SDK** that runs `projections test --json` and reports
-  each case as a test in the language's runner. Deferred: it is ten small
+  each case as a test in the language's runner. Not now: it is ten small
   packages again, and the CLI's exit status and JSON already work in every test
-  script and CI job. See [open questions](#open-questions).
+  script and CI job. If teams ask, `projections test` gets an export instead:
+  JUnit XML, which nearly every CI system and editor reads, and optionally CTRF;
+  `projections.test` stays the canonical document.
+- **Each team's own test framework** (Jest, pytest, xUnit, JUnit) running
+  extractor cases. Considered and rejected for now: Starlark scripts and the
+  built-ins for formats with no language have no framework to run in; the format
+  would fragment into one dialect per framework; and preparation would happen
+  outside the runner, so a case would no longer run the extractor as Projections
+  runs it. If it's wanted later, the middle path is an SDK function that runs a
+  case file after the team's own setup, with the runner still doing the
+  extraction and the Engine still judging it.
 - **The built-ins' case format for teams** (a directory per case with
   `case.yaml` and `expected*.json`,
   [0065](../../../.decisions/0065-end-to-end-tests-are-data-cases.md)). Close,
@@ -966,57 +990,83 @@ acceptance.
 
 ## Settled questions
 
+The owner settled every question this proposal raised.
+
 - **A flag or a command?** Settled by
   [0121](https://github.com/githubnext/projections/blob/agorischek-cli-verification/.decisions/0121-check-validates-test-runs-tests.md)
   and the
   [CLI verification proposal](https://github.com/githubnext/projections/blob/agorischek-cli-verification/docs/design/proposals/cli-verification.md):
   extractor tests run with `projections test extractors`. There's no `--tests`
   flag on `check`.
-- **Should plain `projections check` run extractor tests?** Settled: no. `check`
+- **Should plain `projections check` run extractor tests?** No. `check`
   validates and runs nothing; plain `projections test --trust` runs extractor
   tests beside comparator and rule tests.
-- **Ruby's and Swift's testing helpers before their first release.** Decided by
-  the owner: they don't ship in 0.15.0, and they're removed before it.
+- **Ruby's and Swift's testing helpers before their first release.** They don't
+  ship in 0.15.0, and they're removed before it.
+- **How the built-ins' cases run `preserves`.** `extractor.test.yaml` expresses
+  expected failures, expected warnings and before/after comparisons from its
+  first version. Then the built-ins' runner moves onto
+  `projections test extractors`, keeping its toolchain skip and fail policy
+  (`PROJECTIONS_REQUIRE_TOOLCHAINS`) and its placeholders, with a record that
+  supersedes
+  [0065](../../../.decisions/0065-end-to-end-tests-are-data-cases.md). Until
+  then the built-ins' extension tests keep the frozen harness, and `compose`
+  isn't deprecated.
+- **`fixtureRequest` as an aid for testing a read step.** Dropped. Reading
+  splits into a pure parse, which unit tests call, and a thin read through the
+  request, which extractor tests cover.
+- **Where a preservation exception is declared.** As data: in the built-in's
+  descriptor for its own documented exceptions (which a program baseline names
+  with `exceptionsOf`), and in a case's `except`, with a required `reason`.
+  Never as code.
+- **A per-SDK wrapper, so cases show in each language's test runner.** None for
+  now. If teams ask, `projections test` gets an export: JUnit XML for reach, and
+  optionally [CTRF](https://ctrf.io); `projections.test` stays canonical.
+- **Cases that need preparation.** In scope from the first version, not
+  deferred: a case runs its definition's `execution.prepare` steps in its copy,
+  under `--trust`, exactly as a real run does, and is listed as skipped without
+  trust ([how a case runs](#how-a-case-runs)). The owner's concern, recorded:
+  extractors differ from comparators in needing preparation. Teams' own test
+  frameworks were considered and rejected for now
+  ([alternatives](#alternatives-considered)). The format is final only after the
+  [feasibility check](#feasibility-check-preparation).
+- **The Rust SDK's fixture helpers.** Removed once the Rust built-ins' tests
+  (such as [`drizzle`'s](../../../packages/extractors/drizzle/tests/extend.rs))
+  have moved to cases, with no deprecation period in between.
+- **Extractor test cases in VS Code's Testing view.** One item per case, like
+  comparator and rule cases, once the CLI side ships.
 
-## Open questions
+## Feasibility check: preparation
 
-Each is a recommendation, not yet decided.
+Before the `extractor.test.yaml` format is final, check that a case can run its
+definition's preparation as a real run does, on four built-ins that differ in
+what they need:
 
-1. **How do the built-ins' cases run `preserves`?** The owner deferred moving
-   the built-ins' cases
-   ([0065](../../../.decisions/0065-end-to-end-tests-are-data-cases.md)) until
-   `test` can express expected failures and comparisons. Recommendation: make
-   `extractor.test.yaml` express both from its first version (it has
-   `expect.failure` and `before`/`after` cases), and expected warnings and the
-   0065 runner's placeholders too; then move the built-ins' runner onto
-   `projections test extractors`, keeping its toolchain skip and fail policy
-   (`PROJECTIONS_REQUIRE_TOOLCHAINS`), with a record that supersedes 0065. Until
-   then the built-ins' extension tests keep the frozen harness, and `compose`
-   isn't deprecated. It's decided before step 5 of the
-   [order of work](#order-of-work).
-2. **Keep `fixtureRequest` as a narrow aid for testing a read step?**
-   Recommendation: no. A read step that is a thin call to `request.readText` and
-   a pure parse needs no request in a unit test, and the extractor tests run the
-   real one. Revisit if a team shows a read step that can't be split.
-3. **Where a preservation exception is declared.** Recommendation: in the
-   built-in's descriptor for its own documented exceptions (which a program
-   baseline names with `exceptionsOf`), and in the case's `except`, with a
-   required `reason`, for anything else; never as code.
-4. **A per-SDK wrapper around `projections test`, so cases show in each
-   language's test runner.** Recommendation: not now. Add one only if teams ask,
-   and then as a runner-side output format of `projections test` (JUnit XML,
-   say) rather than ten packages.
-5. **Cases that need prepare steps or build outputs.** An extractor that reads
-   generated files, or a project that must be built first, can't be tested by a
-   case in the first version. Recommendation: leave it out until a team needs
-   it, then let a case name the environment's prepare steps to run in its copy,
-   as a workspace runs them for a commit.
-6. **The Rust SDK's fixture helpers.** They've shipped through Git tags, and the
-   Rust built-ins' own tests use them. Recommendation: deprecate them with the
-   other SDKs' fixture helpers, and remove them only once the Rust built-ins'
-   tests (such as
-   [`drizzle`'s](../../../packages/extractors/drizzle/tests/extend.rs)) have
-   moved to cases.
-7. **Extractor test cases in VS Code's Testing view.** Recommendation: yes, one
-   item per case, like comparator and rule cases, through a case-scoped stdio
-   route, once extractor tests ship.
+| Built-in                | What it needs                                                                                                      | Where it's checked                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| `spring-di`             | A JDK, and Maven or Gradle to resolve the project's dependencies                                                   | CI: this kind of check needs a JDK, which a contributor's machine may lack |
+| `efcore-schema`         | The .NET SDK the extractor targets, and `dotnet restore` (or a build) of the project                               | CI, where the pinned .NET SDK is installed                                 |
+| `prisma-schema`         | Nothing: it reads files (`access: files`), so it runs no prepare steps                                             | Locally: the control case, proving a files-only extractor is unaffected    |
+| `typescript-public-api` | The project's own Node packages, installed by a prepare step or by the runner's own install of a commit's packages | Locally                                                                    |
+
+For each, the check builds a small synthetic fixture (0015) with an
+`environment.json` whose prepare steps the definition names, commits it, and
+extracts a commit that isn't checked out, so the runner prepares a temporary
+copy as a case would. It records:
+
+- whether preparation ran in the copy and only there, with nothing written to
+  the checkout or to the fixture directory;
+- whether the extraction matches the same fixture extracted in place after the
+  same steps;
+- how long preparation took, cold and with the package managers' caches warm,
+  and so whether running it once per case is acceptable or cases need to share a
+  prepared copy;
+- what happens offline, without `--trust`, and when a step fails, so a case can
+  report each as skipped or failed in the runner's own words.
+
+The results either confirm the format or change it (for example, a case-level
+`prepare` override, or one prepared copy shared by the cases of one fixture)
+before step 2 of the [order of work](#order-of-work) ships. Heavy runs go
+through the machine's resource throttle locally, and the toolchains a machine
+lacks are covered by a CI job that installs them, as
+`PROJECTIONS_REQUIRE_TOOLCHAINS` does for the built-ins' cases.

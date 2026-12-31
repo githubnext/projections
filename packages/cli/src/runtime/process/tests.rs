@@ -55,6 +55,8 @@ fn run(ceiling: u64, environment: &[(&str, &str)]) -> anyhow::Result<()> {
         result: None,
         workspace: None,
         own: false,
+        // This executable, as the runner launches a built-in: the only process it holds to a memory ceiling.
+        builtin: true,
     };
     runner
         .run_within(&argv, directory.path(), None, 120_000, &environment, &bounds)
@@ -79,7 +81,8 @@ fn a_process_within_its_memory_ceiling_runs_as_it_would() {
     run(256 * MIB, &[]).unwrap();
 }
 
-/// A prepare step's relative program (`.venv/bin/python`) is found from the step's directory, not this process's.
+/// A prepare step's relative program (`.venv/bin/python`) is found from the step's directory, not this process's. A step
+/// runs only under `--trust`, so a program in the repository runs.
 #[test]
 fn a_step_s_relative_program_is_found_from_its_directory() {
     let directory = tempfile::tempdir().unwrap();
@@ -89,7 +92,7 @@ fn a_step_s_relative_program_is_found_from_its_directory() {
     if std::fs::hard_link(&own, directory.path().join(&name)).is_err() {
         std::fs::copy(&own, directory.path().join(&name)).unwrap();
     }
-    let runner = Runner::new(directory.path().into(), false);
+    let runner = Runner::new(directory.path().into(), true);
     let argv: Vec<String> = [name.as_str(), "runtime::process::tests::allocates", "--exact", "--ignored"]
         .map(str::to_owned)
         .to_vec();

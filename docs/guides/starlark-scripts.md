@@ -70,10 +70,14 @@ enforces is what would let them run without `--trust`
 Otherwise the CLI treats a scripted definition as its built-in:
 `projections doctor` checks the programs the built-in runs with the definition's
 inputs, and the network it reaches with them is declared and gated (`--offline`,
-`--remote`) as the built-in's is. One difference: the files the built-in's
-inputs name don't limit what a script's stages read, so only the definition's
-own `execution.scope` scopes it, and `projections doctor` doesn't check the
-version of a lockfile the inputs name, since the script may read another.
+`--remote`) as the built-in's is, and it reads what the built-in reads: the
+scope its inputs imply, so a script that changes nothing can't rename an item
+([0127](../../.decisions/0127-a-scripted-built-in-reads-what-the-built-in-reads.md)).
+A script whose stages read other files lists them in `execution.scope`, which
+replaces that scope. Two differences: sweeps don't take the built-in's relevance
+hints for it (give it `relevance` of its own), and `projections doctor` doesn't
+check the version of a lockfile the inputs name, since the script may read
+another.
 
 ## What a script has
 
@@ -346,28 +350,31 @@ The lockfile readers offer the same, each as its own module, with the stage
 names and a factory for each stage that takes its inputs as named arguments,
 checked as the definition's are:
 
-| Built-in                | Module                  | Stages                              | Factories                                                                             |
-| ----------------------- | ----------------------- | ----------------------------------- | ------------------------------------------------------------------------------------- |
-| `bundler-dependencies`  | `@projections/bundler`  | `FILES`, `READ`, `GRAPH`            | `files(gemspec = None, lockfile = None)`, `read()`, `graph()`                         |
-| `composer-dependencies` | `@projections/composer` | `PROJECTS`, `LOCKFILES`, `GRAPH`    | `projects(root = None, exclude = [])`, `lockfiles()`, `graph()`                       |
-| `mix-dependencies`      | `@projections/mix`      | `PROJECTS`, `LOCKFILE`, `GRAPH`     | `projects(root = None)`, `lockfile()`, `graph()`                                      |
-| `cargo-dependencies`    | `@projections/cargo`    | `METADATA`, `PACKAGES`, `GRAPH`     | `metadata(path = None, manifest = None, cargo = None)`, `packages()`, `graph()`       |
-| `go-dependencies`       | `@projections/go`       | `MANIFEST`, `REQUIREMENTS`, `GRAPH` | `manifest(module = None)`, `requirements()`, `graph()`                                |
-| `python-dependencies`   | `@projections/python`   | `PROJECTS`, `LOCKFILE`, `GRAPH`     | `projects(root = None, manager = None, requirements = None)`, `lockfile()`, `graph()` |
+| Built-in                     | Module                   | Stages                                     | Factories                                                                                                                               |
+| ---------------------------- | ------------------------ | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `bundler-dependencies`       | `@projections/bundler`   | `FILES`, `READ`, `GRAPH`                   | `files(gemspec = None, lockfile = None)`, `read()`, `graph()`                                                                           |
+| `composer-dependencies`      | `@projections/composer`  | `PROJECTS`, `LOCKFILES`, `GRAPH`           | `projects(root = None, exclude = [])`, `lockfiles()`, `graph()`                                                                         |
+| `mix-dependencies`           | `@projections/mix`       | `PROJECTS`, `LOCKFILE`, `GRAPH`            | `projects(root = None)`, `lockfile()`, `graph()`                                                                                        |
+| `cargo-dependencies`         | `@projections/cargo`     | `METADATA`, `PACKAGES`, `GRAPH`            | `metadata(path = None, manifest = None, cargo = None)`, `packages()`, `graph()`                                                         |
+| `go-dependencies`            | `@projections/go`        | `MANIFEST`, `REQUIREMENTS`, `GRAPH`        | `manifest(module = None)`, `requirements()`, `graph()`                                                                                  |
+| `python-dependencies`        | `@projections/python`    | `PROJECTS`, `LOCKFILE`, `GRAPH`            | `projects(root = None, manager = None, requirements = None)`, `lockfile()`, `graph()`                                                   |
+| `nuget-dependencies`         | `@projections/nuget`     | `ASSETS`, `GRAPH`, `LIMITATIONS`           | `assets(paths = None, projects = None, dotnet = None)`, `graph()`, `limitations()`                                                      |
+| `swift-package-dependencies` | `@projections/swift`     | `PACKAGES`, `PINS`, `GRAPH`, `LIMITATIONS` | `packages(root = None, manifest = None, manifest_json_path = None, swift_path = None)`, `pins(root = None)`, `graph()`, `limitations()` |
+| `workspace-dependencies`     | `@projections/workspace` | `WORKSPACE`, `LOCKFILE`, `GRAPH`           | `workspace(root = None, package_manager = None)`, `lockfile()`, `graph()`                                                               |
 
 A team's stage goes after the graph stage, and its context is the graph context
 those built-ins share. Before the graph stage, the context fails.
 
-| Method                               | What it does                                                                                                                                                                                             |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `entities(kind = None, type = None)` | The project and its packages, each a `graph/v0` entity (`id`, `kind`, `label`, `data`, `evidence`). `kind` is `project` or `package`.                                                                    |
-| `entity(id)`                         | One entity, or `None`.                                                                                                                                                                                   |
-| `relationships(kind = None)`         | The relationships drawn: what depends on what.                                                                                                                                                           |
-| `remove(id)`                         | Removes an entity, what it contains, and every relationship to them.                                                                                                                                     |
-| `value(id, name, value)`             | Sets one of an entity's values (`data[name]`): a string, number, bool or `None`. A value the graph stage drew from the lockfile, such as a package's `version`, isn't a script's to change; its own are. |
-| `add(entity, evidence_from = [])`    | Adds an entity: a dict with at least `id`, `kind` and `label`.                                                                                                                                           |
-| `relate(kind, source, target)`       | Relates two entities with a relationship of `kind`.                                                                                                                                                      |
-| `warn(message, at = None)`           | Reports a warning, at the entity `at` names, else at the script's line.                                                                                                                                  |
+| Method                               | What it does                                                                                                                                                                                                                                            |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entities(kind = None, type = None)` | The project and its packages, each a `graph/v0` entity (`id`, `kind`, `label`, `data`, `evidence`). `kind` is `project` or `package` for most; each built-in's README names its kinds (`external-package`, `target`, `product`, `target-framework`, …). |
+| `entity(id)`                         | One entity, or `None`.                                                                                                                                                                                                                                  |
+| `relationships(kind = None)`         | The relationships drawn: what depends on what.                                                                                                                                                                                                          |
+| `remove(id)`                         | Removes an entity, what it contains, and every relationship to them.                                                                                                                                                                                    |
+| `value(id, name, value)`             | Sets one of an entity's values (`data[name]`): a string, number, bool or `None`. A value the graph stage drew from the lockfile, such as a package's `version`, isn't a script's to change; its own are.                                                |
+| `add(entity, evidence_from = [])`    | Adds an entity: a dict with at least `id`, `kind` and `label`.                                                                                                                                                                                          |
+| `relate(kind, source, target)`       | Relates two entities with a relationship of `kind`.                                                                                                                                                                                                     |
+| `warn(message, at = None)`           | Reports a warning, at the file the entity `at` names is drawn from, else (or when its evidence names none) at the script's line.                                                                                                                        |
 
 A team's convention, which names the owner of its own packages:
 
@@ -383,6 +390,12 @@ def owners(context):
         if package["label"].startswith("acme"):
             context.value(package["id"], "owner", "platform")
 ```
+
+A factory reads only its own stage's inputs, so a script that moves
+`swift-package-dependencies` to another root replaces both
+`swift.packages(root = ...)` and `swift.pins(root = ...)`. Only a static read or
+an import (`manifest_json_path`) can move: `dump-package` runs only in the
+definition's own `inputs.root`.
 
 Each built-in's `tests/script.rs` checks that a script's convention gives
 exactly the extraction the same stage in Rust does.

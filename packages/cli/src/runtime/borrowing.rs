@@ -41,11 +41,14 @@ pub(super) struct Reads {
 }
 
 impl Reads {
-    /// What an extraction with `definition` of `revision` may read (of any revision, without it).
+    /// What an extraction with `definition` of `revision` may read (of any revision, without it). A built-in reads its
+    /// own ecosystems' installed packages, with a script or without (a script runs its tools only as the definition's
+    /// inputs say), and none when its inputs have it run no tool (a NuGet import).
     pub(super) fn of(definition: &Value, revision: Option<&dyn RevisionFiles>) -> Self {
-        let packages = match &definition["extractor"] {
-            Value::String(id) => crate::extractors::packages(id, &definition["inputs"], revision),
-            _ => Packages::Any,
+        let packages = match crate::extractors::builtin(definition) {
+            Some(id) if crate::extractors::runs_no_tool(id, &definition["inputs"]) => Packages::Of(&[]),
+            Some(id) => crate::extractors::packages(id, &definition["inputs"], revision),
+            None => Packages::Any,
         };
         Self {
             packages,
@@ -122,6 +125,27 @@ mod tests {
         assert!(scoped.concerns("packages/server/tools/package-lock.json"));
         assert!(!scoped.concerns("packages/front/package-lock.json"));
         assert!(!scoped.concerns("packages/server-old/package-lock.json"));
+    }
+
+    #[test]
+    fn a_built_in_that_runs_no_tool_reads_no_installed_package_with_a_script_or_without() {
+        let inputs = json!({"assetsPaths": ["obj/project.assets.json"]});
+        let import = Reads::of(&json!({"extractor": "nuget-dependencies", "inputs": inputs}), None);
+        let scripted = Reads::of(
+            &json!({"extractor": {"builtin": "nuget-dependencies", "script": "nuget.star"}, "inputs": inputs}),
+            None,
+        );
+        let restore = Reads::of(&json!({"extractor": "nuget-dependencies", "inputs": {}}), None);
+        let scripted_restore = Reads::of(
+            &json!({"extractor": {"builtin": "nuget-dependencies", "script": "nuget.star"}, "inputs": {}}),
+            None,
+        );
+        assert!(!import.concerns("packages.lock.json"));
+        assert!(!scripted.concerns("packages.lock.json"));
+        assert!(restore.concerns("packages.lock.json"));
+        // A script runs `dotnet restore` only as the definition says: it reads .NET's packages alone, as the built-in does.
+        assert!(scripted_restore.concerns("packages.lock.json"));
+        assert!(!scripted_restore.concerns("package-lock.json"));
     }
 
     /// A revision of `files` under the project.

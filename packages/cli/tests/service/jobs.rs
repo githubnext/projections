@@ -128,7 +128,7 @@ async fn concurrent_posts_are_bounded_and_cancel_waits_for_process_cleanup() {
         )
         .await;
     assert_eq!(cancelled.status, 200, "{}", cancelled.text());
-    assert_eq!(cancelled.json()["status"], "cancelled");
+    assert_eq!(cancelled.json()["status"], "canceled");
     assert!(!alive(pid), "collector {pid} survived cancellation");
     // The waiting job runs next; cancelling it stops it too.
     let second = fixture
@@ -139,7 +139,7 @@ async fn concurrent_posts_are_bounded_and_cancel_waits_for_process_cleanup() {
             b"{}",
         )
         .await;
-    assert_eq!(second.json()["status"], "cancelled");
+    assert_eq!(second.json()["status"], "canceled");
     fixture.close().await;
 }
 

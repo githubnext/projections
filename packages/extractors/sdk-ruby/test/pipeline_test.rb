@@ -44,6 +44,8 @@ class PipelineTest < Minitest::Test
     assert_equal 'Stage "a/fails" failed', error.message
     assert_instance_of KeyError, error.cause
     assert_equal 'Stage "a/fails" failed with KeyError', Projections.const_get(:FailureSummary).of(error)
+    assert_equal [{"id" => "sdk.stage-failed-with-type", "args" => {"stage" => '"a/fails"', "type" => "KeyError"}}],
+                 Projections.const_get(:FailureSummary).with_words(error).last
   end
 
   def test_text_added_to_a_stage_failures_message_never_reaches_the_summary

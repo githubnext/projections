@@ -1,9 +1,9 @@
 /*
  * Where a project keeps its projections. Each is a folder named after its ID in a definition directory
  * (`.github/projections` or `.projections`), holding its definition (`<id>/projection.json`), rules, comparator and
- * code. The flat layout (`<directory>/<id>.json` beside the others) is deprecated but still read for one release: a
- * projection's folder is looked for first, then the flat files. Comparator files are `comparator.yaml` in a
- * projection's folder or any `<name>.comparator.yaml`, their tests beside them. Nothing here imports VS Code.
+ * code. The flat layout (`<directory>/<id>.json` beside the others) is no longer read: the CLI reports each such file
+ * as an invalid definition. Comparator files are `comparator.yaml` in a projection's folder or any
+ * `<name>.comparator.yaml`, their tests beside them. Nothing here imports VS Code.
  */
 
 /** The directories, relative to a project, that hold projections, in the order they are read. */
@@ -18,14 +18,11 @@ const environmentFileName = 'environment.json'
 /** The definition file of projection `id` in the folder layout, relative to the project. */
 export const folderDefinitionPath = (directory: string, id: string) => `${directory}/${id}/${definitionFileName}`
 
-/** The environment file of the definition directory holding a definition file (either layout), relative to the project. */
+/** The environment file of the definition directory holding a definition file, relative to the project. */
 export function environmentPath(definition: string): string | undefined {
   const directory = definitionDirectories.find(candidate => definition.startsWith(`${candidate}/`))
   return directory === undefined ? undefined : `${directory}/${environmentFileName}`
 }
-
-/** Whether a file directly in a definition directory is a flat (deprecated) definition. */
-const isFlatDefinition = (name: string) => name.endsWith('.json') && name !== environmentFileName
 
 /** One entry of a directory listing. */
 export interface LayoutEntry {
@@ -52,18 +49,9 @@ async function declaredId(reader: LayoutReader, path: string): Promise<string | 
   return undefined
 }
 
-/** The flat definition files directly in a definition directory, by name. */
-async function flatFiles(reader: LayoutReader, directory: string): Promise<string[]> {
-  const entries = await reader.list(directory)
-  return entries
-    .filter(entry => !entry.directory && isFlatDefinition(entry.name))
-    .map(entry => `${directory}/${entry.name}`)
-    .toSorted()
-}
-
 /**
- * Each definition file in a project, by the ID it declares: every projection folder's `projection.json` first, then
- * the flat files; the first file for an ID wins (defining one in both layouts is the CLI's error to report).
+ * Each definition file in a project, by the ID it declares: every projection folder's `projection.json`; the first file
+ * for an ID wins (defining one in both definition directories is the CLI's error to report).
  */
 export async function definitionFiles(reader: LayoutReader): Promise<Map<string, string>> {
   const found = new Map<string, string>()
@@ -75,18 +63,14 @@ export async function definitionFiles(reader: LayoutReader): Promise<Map<string,
     const folders = (await reader.list(directory)).filter(entry => entry.directory).map(entry => entry.name)
     for (const folder of folders.toSorted()) await add(folderDefinitionPath(directory, folder))
   }
-  for (const directory of definitionDirectories) for (const path of await flatFiles(reader, directory)) await add(path)
   return found
 }
 
-/** The definition file that defines projection `id`: its folder's `projection.json`, else a flat file declaring it. */
+/** The definition file that defines projection `id`: its folder's `projection.json`. */
 export async function definitionFile(reader: LayoutReader, id: string): Promise<string | undefined> {
   for (const directory of definitionDirectories) {
     const path = folderDefinitionPath(directory, id)
     if ((await declaredId(reader, path)) === id) return path
-  }
-  for (const directory of definitionDirectories) {
-    for (const path of await flatFiles(reader, directory)) if ((await declaredId(reader, path)) === id) return path
   }
   return undefined
 }
@@ -163,14 +147,10 @@ export const comparatorTestsWatchGlob = '**/*comparator.test.{yaml,yml}'
 /** Globs file watchers take for every rules file and rule tests file (`rules.yaml`, `X.rules.test.yaml`). */
 export const rulesWatchGlobs = ['**/*rules.{yaml,yml}', '**/*rules.test.{yaml,yml}']
 
-/**
- * Where a definition's structural rules may be: `rules.yaml` (or `.yml`) beside a folder's `projection.json`, or, in
- * the deprecated flat layout, `<id>.rules.yaml` beside `<id>.json`.
- */
+/** Where a definition's structural rules may be: `rules.yaml` (or `.yml`) beside a folder's `projection.json`. */
 export function rulesPathCandidates(definition: string): string[] {
   const folder = /^(.*\/)projection\.json$/u.exec(definition)
-  const stem = folder ? `${folder[1]}rules` : definition.replace(/\.json$/u, '.rules')
-  return [`${stem}.yaml`, `${stem}.yml`]
+  return folder ? [`${folder[1]}rules.yaml`, `${folder[1]}rules.yml`] : []
 }
 
 /**

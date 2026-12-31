@@ -25,12 +25,11 @@ its reasoning are in the
 
 A rules file, `rules.yaml` (or `rules.yml`), sits in the
 [projection's folder](definitions.md#a-projections-folder) beside the
-`projection.json` it belongs to. (The deprecated flat layout names it for the
-projection instead: `<id>.rules.yaml` beside `<id>.json`.) It is read from the
-same commit as the extraction it judges, so a pull request that loosens a rule
-or adds an exception changes a file reviewers see. It is written in the same
-YAML subset as comparator files: no anchors, aliases or tags, so named selectors
-and tables are the only shared definitions.
+`projection.json` it belongs to. It is read from the same commit as the
+extraction it judges, so a pull request that loosens a rule or adds an exception
+changes a file reviewers see. It is written in the same YAML subset as
+comparator files: no anchors, aliases or tags, so named selectors and tables are
+the only shared definitions.
 
 ```yaml
 format: projections.rules

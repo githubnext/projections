@@ -291,37 +291,26 @@ fn skill(root: &Path, options: &crate::skill::install::Options, report: &mut Rep
     Ok(())
 }
 
-/// Where projection `id`'s definition is: the one file that defines it in
-/// either of the project's definition directories, in either layout (a flat
-/// one, deprecated, gets the parts added where it is), else a new folder's
-/// `projection.json` in `directory`. More than one is an error.
+/// Where projection `id`'s definition is: its folder's `projection.json` in
+/// whichever of the project's definition directories has one, else a new
+/// folder's `projection.json` in `directory`. More than one is an error, and so
+/// is a file in the flat layout that defines it, which has to move first.
 fn definition_file(root: &Path, directory: &str, id: &str) -> Result<String> {
-    let mut found = Vec::new();
-    for candidate in crate::project::directories() {
-        let folder = crate::layout::folder_definition(&candidate, id);
-        let flat = crate::layout::flat_definition(&candidate, id);
-        if exists(root, &folder) {
-            found.push((folder.clone(), None));
-        }
-        // The environment file is never a definition, whatever the ID.
-        if exists(root, &flat) && crate::layout::classify(&format!("{id}.json")).is_some() {
-            found.push((flat, Some(folder)));
-        }
+    if let Some(error) = crate::layout::flat_file_in_the_way(root, id) {
+        bail!("{error}");
     }
+    let found: Vec<String> = crate::project::directories()
+        .into_iter()
+        .map(|candidate| crate::layout::folder_definition(&candidate, id))
+        .filter(|folder| exists(root, folder))
+        .collect();
     match found.as_slice() {
         [] => Ok(crate::layout::folder_definition(directory, id)),
-        [(path, None)] => Ok(path.clone()),
-        [(flat, Some(folder))] => {
-            eprintln!("{}", crate::layout::flat_warning(flat, folder));
-            Ok(flat.clone())
-        }
-        [..] => {
-            let paths: Vec<&str> = found.iter().map(|(path, _)| path.as_str()).collect();
-            bail!(
-                "Projection {id} is defined more than once, in {}: keep its folder's projection.json and delete the others",
-                paths.join(" and ")
-            )
-        }
+        [path] => Ok(path.clone()),
+        [..] => bail!(
+            "Projection {id} is defined more than once, in {}: keep one folder's projection.json and delete the others",
+            found.join(" and ")
+        ),
     }
 }
 

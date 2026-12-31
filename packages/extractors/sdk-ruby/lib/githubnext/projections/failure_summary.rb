@@ -43,29 +43,37 @@ module GitHubNext
       ID = BasicObject.instance_method(:__id__)
       private_constant :CAUSE, :CLASS, :NAME, :TO_S, :HELD, :ID
 
-      # The errors pipelines raised for stages that failed, each with its words: an error raised another way, whatever
-      # it says, never reaches a summary as a stage's. Held weakly, so a handled failure and what it holds are freed, and
-      # by identity, so no error's own `hash` or `eql?` runs.
+      # The errors pipelines raised for stages that failed, each with its words and them as the SDKs' message: an error
+      # raised another way, whatever it says, never reaches a summary as a stage's. Held weakly, so a handled failure and
+      # what it holds are freed, and by identity, so no error's own `hash` or `eql?` runs.
       STAGES = ObjectSpace::WeakMap.new
       private_constant :STAGES
 
       module_function
 
-      # Records that a pipeline raised `error` for a stage that failed, saying `words`: a frozen copy, so text added to
-      # the error's message after it was raised never reaches a summary as the pipeline's. A weak map holds its values
-      # weakly too, so the error holds the copy, which lives as long as it does.
-      def stage_failed(error, words)
-        held = words.dup.freeze
+      # Records that a pipeline raised `error` for a stage that failed, saying `words`, `worded` as the SDKs' message: a
+      # frozen copy, so text added to the error's message after it was raised never reaches a summary as the pipeline's.
+      # A weak map holds its values weakly too, so the error holds the copy, which lives as long as it does.
+      def stage_failed(error, words, worded)
+        held = [words.dup.freeze, worded].freeze
         error.instance_variable_set(:@projections_stage_words, held)
         STAGES[error] = held
       end
 
       # The summary of `error`, as `summaries` (`:sdk` or `:messages`) says.
       def of(error, summaries = :sdk)
+        with_words(error, summaries).first
+      end
+
+      # The summary of `error` (`of`), and it as the SDKs' messages, shown in order (`Words`,
+      # .decisions/0119-producer-words-are-a-catalog-beside-it.md): nil with `:messages` summaries, which are the
+      # extractor's own, and for a summary not all in the SDK's words or cut to its bound.
+      def with_words(error, summaries = :sdk)
         messages = summaries == :messages
         visited = {}
         said = []
         stages = []
+        staged = []
         kind = nil
         at = error
         MAX_CAUSES.times do
@@ -76,13 +84,14 @@ module GitHubNext
 
           visited[id] = true
           tool = tool_failure(at)
-          return with_tool(at, tool, stages, said, messages) if tool
+          return with_tool(at, tool, [stages, staged], said, messages) if tool
 
-          stage = STAGES[at]
+          stage, worded = STAGES[at]
           if stage.nil?
             kind ||= type_of(at)
           elsif !stages.include?(stage)
             stages << stage
+            staged << worded
           end
           # An error's text is asked for only when it may be shared. A stage's failure says the pipeline's words,
           # whatever its message says since.
@@ -90,10 +99,12 @@ module GitHubNext
           said << message unless message.empty? || said.include?(message)
           at = cause_of(at)
         end
-        return summarized(said) if messages
+        return [summarized(said), nil] if messages
 
         failed = stages.pop || Messages.say(:extractor_failed)
-        bounded([*stages, kind ? "#{failed} with #{kind}" : failed].join(": "))
+        last = staged.pop || Words.message(Words::EXTRACTOR_FAILED)
+        summary = [*stages, kind ? "#{failed} with #{kind}" : failed].join(": ")
+        [bounded(summary), Words.fitting(summary, Words.of([*staged, Words.with_type(last, kind)]))]
       end
 
       # The summary when messages are shared: the messages' own words, else the shared one.
@@ -102,39 +113,67 @@ module GitHubNext
         own.empty? ? Messages.say(:extractor_failed) : bounded(own.join(": "))
       end
 
-      # The summary of an error chain that reaches a failed tool, `at`, which says `tool`: led by the purpose its run was
-      # given, either way. With messages shared, the tool follows the words around it, its own message never: nor does
-      # a message holding the tool's whole message, which ends with what a tool the SDK's runner ran wrote, or holds the
+      # The summary of an error chain that reaches a failed tool, `at`, which says `tool` (its words, and them as the
+      # SDKs' message), after the `stages` that failed (their words, and theirs): led by the purpose its run was given,
+      # either way. With messages shared, the tool follows the words around it, its own message never: nor does a
+      # message holding the tool's whole message, which ends with what a tool the SDK's runner ran wrote, or holds the
       # command `Kernel#system` ran.
       def with_tool(at, tool, stages, said, messages)
         ran = CLASS.bind_call(at) <= ToolError
         purpose = ran ? HELD.bind_call(at, :@purpose) : nil
-        return led(purpose, [*stages, tool].join(": ")) unless messages
+        return in_sdk_words(purpose, tool, *stages) unless messages
 
         whole = ran ? HELD.bind_call(at, :@raised) || message_of(at) : message_of(at)
         # A `Kernel#system` error's message can grow after a wrapper quoted it, so a wrapper is cut where it quotes the
         # message's fixed start.
         quoted = ran ? whole : SYSTEM_QUOTED
         own = own_words(said, whole).map { |message| without_tool(message, quoted) }.reject(&:empty?)
-        led(purpose, [*own, tool].join(": "))
+        [led(purpose, [*own, tool.first].join(": ")), nil]
       end
 
-      # What a failed tool says: one the SDK's runner ran (`ToolError`), which tool and how, in the SDK's words; one
-      # `Kernel#system` ran with `exception: true`, how it ended, never its program or its command line, which can hold
-      # a token and which the summary never parses. Nil for any other error.
+      # The summary of a failed tool that says `tool`, after `stages` that failed, led by `purpose` when there is one,
+      # all in the SDK's words, and it as the SDKs' messages: the purpose's, the stages' and the tool's, in order.
+      def in_sdk_words(purpose, tool, stages, staged)
+        ended = [*stages, tool.first].join(": ")
+        summary = purpose ? "#{purpose} failed: #{ended}" : ended
+        purposed = purpose ? [Words.message(Words::PURPOSE_FAILED, purpose:)] : []
+        [bounded(summary), Words.fitting(summary, Words.of([*purposed, *staged, tool.last]))]
+      end
+
+      # What a failed tool says, and it as the SDKs' message: one the SDK's runner ran (`ToolError`), which tool and how,
+      # in the SDK's words; one `Kernel#system` ran with `exception: true`, how it ended, never its program or its
+      # command line, which can hold a token and which the summary never parses. Nil for any other error.
       def tool_failure(error)
         klass = CLASS.bind_call(error)
-        return HELD.bind_call(error, :@words) || "#{A_COMMAND} failed" if klass <= ToolError
+        return ran_tool(error) if klass <= ToolError
         return nil unless klass == RuntimeError
 
         ended = TO_S.bind_call(error).match(SYSTEM_FAILED)
         return nil unless ended
+        return command_exited(ended[1]) if ended[1]
 
-        return "#{A_COMMAND} exited with exit code #{ended[1]}" if ended[1]
-
-        "#{A_COMMAND} was stopped by #{Tools.stopped_by(Integer(ended[2] || ended[3]))}"
+        number = Integer(ended[2] || ended[3])
+        ["#{A_COMMAND} was stopped by #{Tools.stopped_by(number)}",
+         Words.message(Words::COMMAND_STOPPED, **Words.stopped(number))]
       rescue StandardError
         nil
+      end
+
+      # What a tool the SDK's runner ran says (`ToolError`), and it as the SDKs' message: nil for one the SDK didn't
+      # raise, whose words are its author's.
+      def ran_tool(error)
+        words = HELD.bind_call(error, :@words)
+        return ["#{A_COMMAND} failed", Words.message(Words::COMMAND_FAILED)] unless words
+
+        [words, HELD.bind_call(error, :@worded)]
+      end
+
+      # What a command that exited with `code`, as `Kernel#system`'s message writes it, says, and it as the SDKs'
+      # message: none when that isn't how a whole number is written.
+      def command_exited(code)
+        number = Integer(code, 10)
+        worded = number.to_s == code ? Words.message(Words::COMMAND_EXITED, code: number) : nil
+        ["#{A_COMMAND} exited with exit code #{code}", worded]
       end
 
       # The error `error` was raised from or while handling: its cause.

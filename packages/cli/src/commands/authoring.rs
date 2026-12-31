@@ -296,7 +296,7 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
         report
             .updated
             .iter()
-            .any(|path| path.ends_with(&format!("/{id}/{}", crate::layout::DEFINITION)) || path.ends_with(&format!("/{id}.json")))
+            .any(|path| path.ends_with(&format!("/{id}/{}", crate::layout::DEFINITION)))
     });
     let prompt = match extended {
         Some(id) => scaffold::parts_prompt(id, report.renderer.as_deref(), args_comparator),
@@ -305,7 +305,6 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
             // The projection's own directory, when init created files in it other than the definition.
             let directory = definition
                 .strip_suffix(&format!("/{}", crate::layout::DEFINITION))
-                .or_else(|| definition.strip_suffix(".json"))
                 .map(str::to_owned);
             let scaffold = directory.filter(|directory| {
                 report

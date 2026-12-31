@@ -6,13 +6,13 @@ import type {FilterPayload} from '@githubnext/projections-renderer-sdk/protocol'
 import type {ComparisonModel} from '../../model.js'
 import {changesScope, isFold, scopedModel, type ChangesScope, type ScopeView} from '../../scope.js'
 import {drawnBeyondScope, subsetContext} from '../../scope-context.js'
-import type {NeighbourGroup} from '../../scope-neighbourhood.js'
+import type {NeighborGroup} from '../../scope-neighborhood.js'
 import {undeclaredNouns, type KindNounOf} from '../../scope-parts.js'
 import type {DocumentModel} from './document.js'
 import type {MountOptions} from './props.js'
 
 const none: ReadonlySet<string> = new Set()
-const noGroups: ReadonlyMap<string, NeighbourGroup> = new Map()
+const noGroups: ReadonlyMap<string, NeighborGroup> = new Map()
 
 /**
  * The renderer's `scope` and the document it presents: the host's Changes scope (`changesScope`) with what the person

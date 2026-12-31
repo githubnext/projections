@@ -434,6 +434,9 @@ fn every_link_free_built_in_names_operating_systems_once() {
     assert_eq!(link_free("prisma-schema", &json!({})), ["windows"]);
     assert!(link_free("prisma-schema", &json!({"snapshot": "schema.json"})).is_empty());
     assert_eq!(link_free("drizzle-schema", &json!({})), ["windows"]);
+    // swift-public-api reads saved symbol graphs from the copy on Windows; a dump reads the compiler's output, with none.
+    assert_eq!(link_free("swift-public-api", &json!({"symbolGraphPath": "graphs"})), ["windows"]);
+    assert!(link_free("swift-public-api", &json!({})).is_empty());
 }
 
 #[test]

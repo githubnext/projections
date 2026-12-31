@@ -161,7 +161,7 @@ export function comparisonIndex(state, run, attempt, {expectedBase, profile, cha
   else if (baseGap) q = {id: 'q', status: 'unavailable', notable: false}
   return {
     format: 'projections.pull-request-comparison',
-    version: 0,
+    version: 1,
     repository,
     number,
     head,

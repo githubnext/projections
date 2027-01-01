@@ -166,6 +166,41 @@ test('an anchor moved to its first use leaves each place its own comment', () =>
   assert.match(laidOut, /b\.rs:\n {4}reason: \*proofs # where it was said\n/u)
 })
 
+test('an anchor name used twice keeps each alias bound to the value it had', () => {
+  const reused = `variances:
+  b.rs:
+    reason: &proofs 'B'
+  c.rs:
+    reason: *proofs
+  a.rs:
+    reason: &proofs 'A'
+  d.rs:
+    reason: *proofs
+`
+  const laidOut = layout(reused)
+  assert.deepEqual(parse(laidOut), parse(reused))
+  assert.equal(parse(laidOut).variances['d.rs'].reason, 'A')
+  assert.equal(layoutProblem(laidOut), undefined)
+})
+
+test('an alias to an anchor before the variances stays, and later aliases are still put after their anchors', () => {
+  const outside = `kinds:
+  rust: &rust
+    - '**/*.rs'
+variances:
+  b.rs:
+    kinds: *rust
+    reason: &proofs 'Proofs count as branches.'
+  a.rs:
+    kinds: *rust
+    reason: *proofs
+`
+  const laidOut = layout(outside)
+  assert.deepEqual(parse(laidOut), parse(outside))
+  assert.ok(laidOut.indexOf('&proofs') < laidOut.indexOf('*proofs'))
+  assert.equal(layoutProblem(laidOut), undefined)
+})
+
 test('laid out, a ceiling lowered on one side and the next variance renamed on the other merge without a conflict', () => {
   const base = layout(unsorted)
   const ours = base.replace('max: 600', 'max: 590')

@@ -48,24 +48,54 @@ export const formatCommand = 'node tools/scripts/considered.mjs format'
 function layOut(document) {
   const variances = document.get('variances')
   if (!variances?.items) return
+  uniqueAnchors(document)
   variances.items.sort((a, b) => (String(a.key) < String(b.key) ? -1 : Number(String(a.key) > String(b.key))))
   for (const [index, item] of variances.items.entries()) {
     if (item.key && typeof item.key === 'object') item.key.spaceBefore = index > 0
   }
-  anchorFirst(variances)
+  anchorFirst(document)
+}
+
+/**
+ * Gives each anchor in `document` a name of its own, renaming one that reuses an earlier anchor's name and the aliases
+ * bound to it. YAML binds an alias to the nearest anchor of its name before it, which sorting can change; with each
+ * name used once, every alias keeps the value it had.
+ */
+function uniqueAnchors(document) {
+  const names = new Set()
+  visit(document, (_, node) => {
+    if (!isAlias(node) && node.anchor) names.add(node.anchor)
+  })
+  const bound = new Map()
+  const used = new Set()
+  visit(document, (_, node) => {
+    if (isAlias(node)) {
+      node.source = bound.get(node.source) ?? node.source
+    } else if (node.anchor) {
+      const original = node.anchor
+      if (used.has(original)) {
+        let suffix = 2
+        while (names.has(`${original}-${suffix}`)) suffix += 1
+        node.anchor = `${original}-${suffix}`
+        names.add(node.anchor)
+      }
+      used.add(original)
+      bound.set(original, node.anchor)
+    }
+  })
 }
 
 /** The comments and spacing that belong to a node's place in the document rather than to the node. */
 const PLACE_PROPERTIES = ['comment', 'commentBefore', 'spaceBefore']
 
 /**
- * Moves each anchor in `collection` to its first use in document order, where sorting may have put one of its aliases
+ * Moves each anchor in `document` to its first use in document order, where sorting may have put one of its aliases
  * before it: YAML can only refer to an anchor after it. The anchored node takes the first alias's place, and an alias
  * takes its own; each place keeps its own comments. Each move only brings an anchor (and any nested in it) earlier, so
  * finding the first misplaced alias afresh after each one ends once none is left.
  */
-function anchorFirst(collection) {
-  for (let misplaced = firstMisplaced(collection); misplaced; misplaced = firstMisplaced(collection)) {
+function anchorFirst(document) {
+  for (let misplaced = firstMisplaced(document); misplaced; misplaced = firstMisplaced(document)) {
     const {alias, anchored} = misplaced
     const moved = new Alias(alias.node.source)
     for (const property of PLACE_PROPERTIES) {
@@ -77,12 +107,12 @@ function anchorFirst(collection) {
   }
 }
 
-/** The first alias in `collection`, in document order, that comes before its anchor, with where each of them is. */
-function firstMisplaced(collection) {
+/** The first alias in `document`, in document order, that comes before its anchor, with where each of them is. */
+function firstMisplaced(document) {
   const defined = new Set()
   const anchors = new Map()
   let alias
-  visit(collection, (key, node, path) => {
+  visit(document, (key, node, path) => {
     const at = {node, key, parent: path.at(-1)}
     if (isAlias(node)) {
       if (!defined.has(node.source)) alias ??= at

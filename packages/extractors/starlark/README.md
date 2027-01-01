@@ -32,13 +32,6 @@ Each extractor owns its module (`Binding`): its stage names and factories,
 `openapi-spec`'s is
 [`projections_extractor_openapi::script`](../openapi/src/script.rs).
 
-## Scope
-
-A script reads what its built-in reads without one: the scope the built-in's
-inputs imply, or the definition's `execution.scope`. Reading beyond it fails as
-out of scope, so adding a script that changes nothing can't change what the
-extraction reads, or rename or drop an item.
-
 ## Tests
 
 The behavior is tested where it's integrated, through `openapi-spec`:

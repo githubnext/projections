@@ -104,13 +104,13 @@ export const citationExempt = [
 
 /**
  * How a file cites a record: its path, `decision 0201` (or `decisions`, `decision record`; not a date such as
- * `decision 2026-12-08`), or a `decision:` field.
+ * `decision 2026-12-08`), or a `decision:` field, in YAML or JSON.
  */
-const citation = /\.decisions\/(\d{4})|\b[Dd]ecisions? (?:record )?(\d{4})(?![\d-])|\bdecision: '?(\d{4})\b/gu
+const citation = /\.decisions\/(\d{4})|\b[Dd]ecisions? (?:record )?(\d{4})(?![\d-])|\bdecision["']?: ["']?(\d{4})\b/gu
 
 /** Each citation in the repository's tracked files of a record `ids` doesn't hold, such as one retired before 0200. */
 export function citationProblems(root: string, ids: ReadonlySet<string>): Problem[] {
-  const pattern = String.raw`\.decisions/[0-9]{4}|[Dd]ecisions? (record )?[0-9]{4}|decision: '?[0-9]{4}`
+  const pattern = String.raw`\.decisions/[0-9]{4}|[Dd]ecisions? (record )?[0-9]{4}|decision["']?: ["']?[0-9]{4}`
   const exempt = citationExempt.map(glob => `:(exclude,glob)${glob}`)
   const found = git(root, ['grep', '-nIE', '-e', pattern, '--', '.', ...exempt]) ?? ''
   return found

@@ -279,11 +279,17 @@ test('a citation of a record that does not exist is a problem; a date and the ex
       "// decision 0201 holds.\n// See .decisions/0100-gone.md (decision 0100).\n// A deck decision 2026-12-08-legibility.\nconst x = {decision: '0099'}\n",
     )
     writeFileSync(join(root, 'tools/cli/test/b.ts'), '// .decisions/0001-synthetic.md\n')
+    writeFileSync(join(root, 'src/c.json'), '{"decision": "0098"}\n')
     execFileSync('git', ['init', '-q'], {cwd: root})
     execFileSync('git', ['add', '.'], {cwd: root})
     assert.deepEqual(
       decisionProblems(root, {}).problems.map(problem => `${problem.file}:${problem.line}: ${problem.message.slice(0, 20)}`),
-      ['src/a.ts:2: cites decision 0100,', 'src/a.ts:2: cites decision 0100,', 'src/a.ts:4: cites decision 0099,'],
+      [
+        'src/a.ts:2: cites decision 0100,',
+        'src/a.ts:2: cites decision 0100,',
+        'src/a.ts:4: cites decision 0099,',
+        'src/c.json:1: cites decision 0098,',
+      ],
     )
   })
 })

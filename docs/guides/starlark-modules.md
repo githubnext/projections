@@ -323,7 +323,8 @@ def owners(context):
   the definition's `inputs.indexer` and `inputs.root` say.
 - **The context** is the graph context the lockfile readers share (above), over
   the files and which refers to which, after `scip.GRAPH`. What the index says
-  of a reference (`references`, `symbolCount`, `symbols`) stays as it says it.
+  of a reference (`references`, `symbolCount`, `symbols`) stays as it says it,
+  and only the index draws a `references` relationship.
 
 ```python
 load("@projections/scip", "scip")

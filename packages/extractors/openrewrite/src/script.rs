@@ -62,6 +62,7 @@ const RULES: GraphRules = GraphRules {
         "depends-on:",
         "uses:",
     ],
+    drawn_kinds: &[],
     owns: &[],
 };
 

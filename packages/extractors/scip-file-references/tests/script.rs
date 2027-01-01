@@ -202,7 +202,31 @@ def relate(context):
 "#,
     );
     assert_eq!(failed.line, Some(10), "{}", failed.message);
-    assert!(failed.message.contains("is an ID the index draws"), "{}", failed.message);
+    assert!(
+        failed.message.contains("draws every \"references\" relationship"),
+        "{}",
+        failed.message
+    );
+
+    // Even between files the index draws: a reference's ID names them by their paths, so this one's would name another
+    // revision's reference between files named `file:src%2Flib.ts` and `file:src%2Futil.ts`.
+    let failed = first(
+        r#"load("@projections/scip", "scip")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return scip.defaults(options).after(scip.GRAPH, stage("acme/relate", relate))
+
+def relate(context):
+    context.relate("references", "file:src%2Flib.ts", "file:src%2Futil.ts")
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(
+        failed.message.contains("draws every \"references\" relationship"),
+        "{}",
+        failed.message
+    );
 }
 
 #[test]

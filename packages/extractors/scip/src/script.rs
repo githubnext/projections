@@ -53,6 +53,9 @@ const RULES: GraphRules = GraphRules {
     // What the index says of a reference between two files: never a script's to say, even on a relationship of its own.
     drawn_values: &["references", "symbolCount", "symbols"],
     drawn_ids: &["file:", "references:"],
+    // A reference's ID names two files by their paths, not their IDs: a script's, even between files the index
+    // draws, could name another revision's reference between different ones.
+    drawn_kinds: &["references"],
     owns: &[],
 };
 

@@ -62,6 +62,7 @@ const RULES: GraphRules = GraphRules {
     // Addresses, which have no namespace of their own: a script's own IDs have one, so none is an address another
     // revision plans (one this plan destroys, say).
     drawn_ids: &[UNNAMESPACED],
+    drawn_kinds: &[],
     owns: &[],
 };
 

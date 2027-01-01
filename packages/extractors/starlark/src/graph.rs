@@ -39,6 +39,9 @@ pub struct GraphRules {
     /// What a script adds takes none of them as its ID or a previous ID, so a comparison never matches it to an entity
     /// the built-in drew in another revision.
     pub drawn_ids: &'static [&'static str],
+    /// The kinds of relationship only that stage draws, whose IDs don't name their entities by their IDs: a script
+    /// relates nothing by them.
+    pub drawn_kinds: &'static [&'static str],
     /// The kinds of relationship besides `contains` whose target is its source's own, and so goes with it when a script
     /// removes it, at once (a policy's `declares` its probes).
     pub owns: &'static [&'static str],
@@ -429,6 +432,12 @@ fn context_methods(builder: &mut MethodsBuilder) {
         let host = host(eval)?;
         if kind.is_empty() {
             bail!("A relationship's kind is a nonempty string, such as \"contains\"");
+        }
+        if host.rules.drawn_kinds.contains(&kind) {
+            bail!(
+                "{} draws every {kind:?} relationship: relate {source:?} to {target:?} by another kind",
+                host.rules.drawn_from
+            );
         }
         known(host.entities, source, host.rules.noun)?;
         known(host.entities, target, host.rules.noun)?;

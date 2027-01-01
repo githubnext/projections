@@ -64,20 +64,20 @@ else { process.stderr.write('unexpected: ' + args.join(' ')); process.exit(1) }
   return {run, writes, cleanup: () => rmSync(directory, {recursive: true, force: true})}
 }
 
-test('the first known good nightly creates the branch at its commit', posixOnly, t => {
+test('the first known good nightly creates the branch at its commit, when a maintainer moves it', posixOnly, t => {
   const gh = fakeGh({onMain: 'identical'})
   t.after(gh.cleanup)
-  const result = gh.run()
+  const result = gh.run({MOVE: '1'})
   assert.equal(result.status, 0, result.stderr)
   assert.deepEqual(gh.writes(), [
     ['api', '-X', 'POST', `repos/${repo}/git/refs`, '-f', 'ref=refs/heads/last-known-good', '-f', `sha=${commit}`],
   ])
 })
 
-test('a known good commit ahead of the branch fast-forwards it, with force off', posixOnly, t => {
+test('a known good commit ahead of the branch fast-forwards it, with force off, when a maintainer moves it', posixOnly, t => {
   const gh = fakeGh({onMain: 'behind', branch: current, ahead: 'ahead'})
   t.after(gh.cleanup)
-  const result = gh.run()
+  const result = gh.run({MOVE: '1'})
   assert.equal(result.status, 0, result.stderr)
   // -F sends force as the boolean false, not the string "false".
   assert.deepEqual(gh.writes(), [
@@ -85,7 +85,7 @@ test('a known good commit ahead of the branch fast-forwards it, with force off',
   ])
 })
 
-test('the branch stays put for a commit off main, behind or beside it, or in a dry run', posixOnly, t => {
+test('the branch stays put for a commit off main, behind or beside it, and the nightly only prints the move', posixOnly, t => {
   for (const world of [
     {onMain: 'ahead'},
     {onMain: 'diverged'},
@@ -94,14 +94,16 @@ test('the branch stays put for a commit off main, behind or beside it, or in a d
   ]) {
     const gh = fakeGh(world)
     t.after(gh.cleanup)
-    const result = gh.run()
+    const result = gh.run({MOVE: '1'})
     assert.equal(result.status, 0, result.stderr)
     assert.deepEqual(gh.writes(), [], JSON.stringify(world))
   }
-  const dry = fakeGh({onMain: 'identical'})
-  t.after(dry.cleanup)
-  const result = dry.run({DRY_RUN: '1'})
+  // Without MOVE, as the nightly workflow runs it: nothing is written, and the summary gives the command that moves it.
+  const nightly = fakeGh({onMain: 'behind', branch: current, ahead: 'ahead'})
+  t.after(nightly.cleanup)
+  const result = nightly.run()
   assert.equal(result.status, 0, result.stderr)
-  assert.match(result.stdout, /Would create \x60last-known-good\x60/u)
-  assert.deepEqual(dry.writes(), [])
+  assert.match(result.stdout, /\x60last-known-good\x60 can fast-forward at c{12}/u)
+  assert.ok(result.stdout.includes(`MOVE=1 GITHUB_REPOSITORY=${repo} HEAD_SHA=${commit} node tools/scripts/last-known-good.mjs`))
+  assert.deepEqual(nightly.writes(), [])
 })

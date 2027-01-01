@@ -1,16 +1,17 @@
 #!/usr/bin/env node
-// Moves the `last-known-good` branch (docs/maintainers/last-known-good.md) to the commit of a nightly full run of the
-// Projections workflow once that commit is known good (tools/cli/src/lib/last-known-good.ts decides). It creates the
-// branch on the first good commit, only ever fast-forwards it after that, and leaves it where it is otherwise. It
-// reads runs and refs through the GitHub API with `gh` and never checks a commit out: GH_TOKEN, GITHUB_REPOSITORY,
-// HEAD_SHA (the nightly run's commit), and GITHUB_STEP_SUMMARY for the report. DRY_RUN=1 says what it would do and
-// writes nothing.
+// Says whether the `last-known-good` branch (docs/maintainers/last-known-good.md) can move to the commit of a nightly
+// full run of the Projections workflow: when that commit is known good (tools/cli/src/lib/last-known-good.ts decides),
+// the branch is created there the first time and only ever fast-forwarded after that. It reads runs and refs through
+// the GitHub API with `gh` and never checks a commit out: GITHUB_REPOSITORY, HEAD_SHA (the nightly run's commit), and
+// GITHUB_STEP_SUMMARY for the report. By default it writes nothing and prints the command that moves the branch; the
+// nightly workflow holds no credential that can. A maintainer runs that command, MOVE=1, which checks the rule again
+// and moves the branch with their own `gh`.
 import {spawnSync} from 'node:child_process'
 import {appendFileSync} from 'node:fs'
 import {branchMove, commitVerdict} from '../cli/src/lib/last-known-good.ts'
 import {ghCommitRuns} from '../cli/src/lib/last-known-good-github.ts'
 
-const {GITHUB_REPOSITORY: repo, HEAD_SHA: sha, GITHUB_STEP_SUMMARY: summary, DRY_RUN: dryRun} = process.env
+const {GITHUB_REPOSITORY: repo, HEAD_SHA: sha, GITHUB_STEP_SUMMARY: summary, MOVE: moveIt} = process.env
 const branch = 'last-known-good'
 if (!repo || !sha) throw new Error('GITHUB_REPOSITORY and HEAD_SHA are required')
 
@@ -42,10 +43,11 @@ if (!verdict.good) {
     const comparison =
       current === undefined || current === sha ? undefined : api([`repos/${repo}/compare/${current}...${sha}`, '--jq', '{status}']).status
     const move = branchMove(sha, current, comparison)
-    if (dryRun && move.action !== 'none') {
+    if (!moveIt && move.action !== 'none') {
       say(
-        `Would ${move.action === 'create' ? 'create' : 'fast-forward'} \`${branch}\` at ${short} (dry run): full runs ${verdict.passed.join(', ')} passed.`,
+        `\`${branch}\` can ${move.action === 'create' ? 'be created' : 'fast-forward'} at ${short}: full runs ${verdict.passed.join(', ')} passed and none failed. To move it, from a checkout of main with gh signed in:`,
       )
+      say(`\`\`\`sh\nMOVE=1 GITHUB_REPOSITORY=${repo} HEAD_SHA=${sha} node tools/scripts/last-known-good.mjs\n\`\`\``)
     } else if (move.action === 'create') {
       api(['-X', 'POST', `repos/${repo}/git/refs`, '-f', `ref=refs/heads/${branch}`, '-f', `sha=${sha}`])
       say(`Created \`${branch}\` at ${short}: full runs ${verdict.passed.join(', ')} passed and none failed.`)

@@ -10,8 +10,9 @@ merge settings, and
 [The `last-known-good` branch](../../maintainers/last-known-good.md) says what
 the branch is and how to use it. This proposal designs two parts it leaves open:
 
-1. [Moving the branch](#moving-the-branch): a small plain workflow fast-forwards
-   it after each nightly full run on `main` whose commit is known good.
+1. [Moving the branch](#moving-the-branch): after each nightly full run on
+   `main` whose commit is known good, a small plain workflow gives the command
+   that fast-forwards it, and a maintainer runs it.
 2. [Pinning a release](#pinning-a-release): once a release's notes are approved,
    what ships is exactly that code with exactly those notes, while other
    maintainers keep merging.
@@ -74,7 +75,7 @@ in a row, each time on something different:
 Nobody tracked which commit was last good everywhere, so no recent commit was
 known to be releasable.
 [The `last-known-good` branch](../../maintainers/last-known-good.md) records
-that commit; this proposal moves it automatically.
+that commit; this proposal says when to move it, and how.
 
 Releases have a second problem. A version pull request folds the changelog
 fragments that have merged into one section, and a maintainer approves it. Today
@@ -92,11 +93,13 @@ hold.
 ### What runs
 
 A small plain GitHub Actions workflow,
-[`last-known-good.yml`](../../../.github/workflows/last-known-good.yml), moves
-the branch. It runs when the nightly full run on `main` finishes, and creates or
-fast-forwards `last-known-good` to that run's commit when the commit is known
-good. No agent or model is involved: moving the branch is a pure rule, so it
-runs in Actions on every nightly, whether or not anyone is around.
+[`last-known-good.yml`](../../../.github/workflows/last-known-good.yml), decides
+whether the branch moves. It runs when the nightly full run on `main` finishes,
+and when that run's commit is known good and ahead of the branch, its job
+summary gives the command that creates or fast-forwards `last-known-good` there.
+A maintainer runs it with their own `gh`. No agent or model is involved: the
+decision is a pure rule, and the workflow holds no credential that can write a
+ref.
 
 | Trigger                                                                                     | What it does                                                                                                                                |
 | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -126,25 +129,29 @@ full run of it passed and no run of it, full or not, failed in any attempt:
 - A run is full when it's a nightly or manual run, or a push whose `ci-plan`
   artifact ran everything.
 
-Then, if the commit is on `main`, the workflow creates the branch at it, or
-fast-forwards it through the REST API with `force: false`, so GitHub refuses
-anything but a fast-forward. A commit that isn't ahead of the branch leaves it
-where it is.
+Then, if the commit is on `main` and ahead of the branch, the summary gives the
+command. Run with `MOVE=1`, the same script checks the rule again, then creates
+the branch at the commit or fast-forwards it through the REST API with
+`force: false`, so GitHub refuses anything but a fast-forward. A commit that
+isn't ahead of the branch leaves it where it is.
 
 ### Identity and permissions
 
 The workflow's job uses its `GITHUB_TOKEN` (`github-actions[bot]`) with
 `actions: read`, for the runs, their jobs and the `ci-plan` artifacts, and
-`contents: write`, for the ref. A ref the token updates starts no other
-workflow, so moving the branch runs no CI. It runs only on `main`'s nightly
-runs, never on a fork's pull request, so no fork code runs in its context, and
-it reads nothing a pull request author writes.
+`contents: read`, for `main`'s checkout and the branch's ref. It can't write a
+ref. Moving the branch through `GITHUB_TOKEN` wouldn't work anyway: GitHub
+refuses a ref update that brings in changes to `.github/workflows/` without the
+`workflows` permission, which `GITHUB_TOKEN` can't be given, and a GitHub App
+with it would be the most powerful credential the repository holds. So a
+maintainer moves the branch with their own `gh`, whose token has the `workflow`
+scope. It runs only on `main`'s nightly runs, never on a fork's pull request, so
+no fork code runs in its context, and it reads nothing a pull request author
+writes.
 
-The branch's ruleset blocks deletion and non-fast-forward updates for everyone.
-It doesn't restrict updates: GitHub doesn't accept the Actions app as a
-ruleset's bypass actor ([releasing](../../maintainers/releasing.md)), so
-restricting them would stop the workflow too. Nobody pushes to the branch by
-hand.
+The branch's ruleset blocks deletion and non-fast-forward updates for everyone,
+with no bypass actors. A ref update starts no CI of its own: the commit's runs
+already happened on `main`.
 
 ### Cost
 

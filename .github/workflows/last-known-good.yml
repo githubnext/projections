@@ -1,9 +1,9 @@
-# Moves the last-known-good branch (docs/maintainers/last-known-good.md) to the commit of main's nightly full run once
-# that commit is known good: a full run of it passed and no run of it on main failed, in any attempt, apart from jobs
-# that only report (tools/cli/src/lib/last-known-good.ts). The first good commit creates the branch; after that it only
-# fast-forwards, through the API with force off, and never moves back. It runs from main and checks main out for its
-# script alone: it reads the nightly run's results through the API, and never checks out, builds, extracts or projects
-# that commit. A ref updated with GITHUB_TOKEN starts no other workflow.
+# Says whether the last-known-good branch (docs/maintainers/last-known-good.md) can move to the commit of main's
+# nightly full run: whether that commit is known good (a full run of it passed and no run of it on main failed, in any
+# attempt, apart from jobs that only report; tools/cli/src/lib/last-known-good.ts) and ahead of the branch. It holds no
+# credential that can write a ref: the job summary gives the command a maintainer runs to move the branch with their
+# own gh, which checks the rule again. It runs from main and checks main out for its script alone: it reads the nightly
+# run's results through the API, and never checks out, builds, extracts or projects that commit.
 name: Last known good
 on:
   workflow_run:
@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       actions: read # the commit's runs and their jobs
-      contents: write # create or fast-forward the branch
+      contents: read # main's checkout, and the branch's ref
     steps:
       - uses: actions/checkout@v6.1.0
         with: {persist-credentials: false}

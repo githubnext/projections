@@ -5,11 +5,18 @@ platform. This page says what that means and how to use it. How the branch is
 moved, and how a release could be cut from it, are designed in the
 [`last-known-good` proposal](../design/proposals/last-known-good.md).
 
-The `last-known-good.yml` workflow moves the branch after each nightly full run
-of `main`, and the first nightly whose commit is known good creates it. Until it
-exists, find the last known good commit by hand: the newest `main` commit with a
-full run that passed and no run, full or not, that failed (the Projections
-workflow's runs of it). Don't create or move the branch by hand.
+After each nightly full run of `main`, the `last-known-good.yml` workflow checks
+whether the branch can move to that run's commit. It holds no credential that
+can write a ref, so when the commit is known good, its job summary gives the
+command that moves the branch:
+`MOVE=1 GITHUB_REPOSITORY=githubnext/projections HEAD_SHA=<commit> node tools/scripts/last-known-good.mjs`.
+A maintainer runs it from a checkout of `main` with `gh` signed in (its token
+needs the `workflow` scope, since the move can cover workflow changes: run
+`gh auth refresh -s workflow` once). It checks the rule again and only creates
+the branch or fast-forwards it. Until the branch exists, find the last known
+good commit by hand: the newest `main` commit with a full run that passed and no
+run, full or not, that failed (the Projections workflow's runs of it). Move the
+branch only with that command.
 
 ## Why
 

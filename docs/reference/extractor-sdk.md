@@ -110,10 +110,10 @@ Said when a subject anchor is empty or not a path.
 ### `contract::messages::ANCHOR_OUTSIDE_PROJECT`
 
 ```rust
-pub const ANCHOR_OUTSIDE_PROJECT: &str = "The anchor {anchor} isn't within the project; name it relative to the project"
+pub const ANCHOR_OUTSIDE_PROJECT: &str = "The anchor {anchor} isn't within the repository; name it relative to the project"
 ```
 
-Said when a subject anchor leaves the project.
+Said when a subject anchor leaves the repository.
 
 ### `contract::messages::ANCHOR_OUTSIDE_SCOPE`
 
@@ -330,6 +330,22 @@ pub const NUMBER_NOT_FINITE: &str = "JSON numbers are finite, not {value}"
 ```
 
 Said when a value to write as JSON holds a number JSON cannot hold.
+
+### `contract::messages::PATH_BACKSLASH`
+
+```rust
+pub const PATH_BACKSLASH: &str = "Use / to separate the folders of a declared path, not \\: {path}"
+```
+
+Said when a path the definition declares (an input, a subject anchor or a scope) holds a `\`, which no declared path may, on any system.
+
+### `contract::messages::PATH_OUTSIDE_REPOSITORY`
+
+```rust
+pub const PATH_OUTSIDE_REPOSITORY: &str = "Path must stay within the repository: {path}"
+```
+
+Said when a path an extractor reads leaves the repository: it is absolute, holds a NUL, or climbs above the root with `..`.
 
 ### `contract::messages::REQUEST_NO_PROTOCOL_VERSION`
 
@@ -1986,7 +2002,7 @@ The shared protocol messages, each with `{placeholder}`s the SDK fills.
 | Member | Signature | Description |
 |---|---|---|
 | `ANCHOR_INVALID` | `pub const ANCHOR_INVALID: &str = "An anchor of the subject is a nonempty project-relative path or glob, not {anchor}"` | Said when a subject anchor is empty or not a path. |
-| `ANCHOR_OUTSIDE_PROJECT` | `pub const ANCHOR_OUTSIDE_PROJECT: &str = "The anchor {anchor} isn't within the project; name it relative to the project"` | Said when a subject anchor leaves the project. |
+| `ANCHOR_OUTSIDE_PROJECT` | `pub const ANCHOR_OUTSIDE_PROJECT: &str = "The anchor {anchor} isn't within the repository; name it relative to the project"` | Said when a subject anchor leaves the repository. |
 | `ANCHOR_OUTSIDE_SCOPE` | `pub const ANCHOR_OUTSIDE_SCOPE: &str = "The anchor {anchor} is outside the declared scope ({scope}); declare it in the definition's scope"` | Said when a subject anchor is outside the definition's declared scope. |
 | `BASIS_PART_COUNT` | `pub const BASIS_PART_COUNT: &str = "A basis has 1 to {maxBasisParts} parts, not {count}"` | Said when a basis has no parts, or too many. |
 | `BASIS_PART_NAME` | `pub const BASIS_PART_NAME: &str = "Basis part {name}: a letter, then up to 63 letters, digits, _ or -"` | Said when a basis part's name is not a letter, then up to 63 letters, digits, `_` or `-`. |
@@ -2014,6 +2030,8 @@ The shared protocol messages, each with `{placeholder}`s the SDK fills.
 | `NO_REQUEST` | `pub const NO_REQUEST: &str = "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id> --trust); to run it by hand, pipe a request in"` | Said when stdin is a terminal, so no runner sent a request. |
 | `NO_ROOT` | `pub const NO_ROOT: &str = "This request has no repository.root, so the extractor can't read the examined revision"` | Said when the request has no repository root to read files from. |
 | `NUMBER_NOT_FINITE` | `pub const NUMBER_NOT_FINITE: &str = "JSON numbers are finite, not {value}"` | Said when a value to write as JSON holds a number JSON cannot hold. |
+| `PATH_BACKSLASH` | `pub const PATH_BACKSLASH: &str = "Use / to separate the folders of a declared path, not \\: {path}"` | Said when a path the definition declares (an input, a subject anchor or a scope) holds a `\`, which no declared path may, on any system. |
+| `PATH_OUTSIDE_REPOSITORY` | `pub const PATH_OUTSIDE_REPOSITORY: &str = "Path must stay within the repository: {path}"` | Said when a path an extractor reads leaves the repository: it is absolute, holds a NUL, or climbs above the root with `..`. |
 | `REQUEST_NO_PROTOCOL_VERSION` | `pub const REQUEST_NO_PROTOCOL_VERSION: &str = "The extractor request has no protocolVersion; this module speaks {protocolVersion}. Use the module of the Projections that runs the extractor"` | Said when the request has no protocol version. |
 | `REQUEST_NOT_JSON` | `pub const REQUEST_NOT_JSON: &str = "The extractor request on stdin is not JSON: {error}"` | Said when the request is not JSON. |
 | `REQUEST_NOT_OBJECT` | `pub const REQUEST_NOT_OBJECT: &str = "The extractor request on stdin is not a JSON object"` | Said when the request is JSON but not an object. |

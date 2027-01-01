@@ -302,6 +302,7 @@ def _failing(case):
 FAMILIES = {
     "protocol": _protocol,
     "scope-globs": _protocol,
+    "declared-paths": _protocol,
     "round-trip": _round_trip,
     "failures": _failures,
     "result": _result,

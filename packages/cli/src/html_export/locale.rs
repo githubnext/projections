@@ -18,10 +18,19 @@ pub(super) fn english_within(lang: &str) -> &'static str {
     }
 }
 
-/// `document` (an extraction or a comparison's two) with only the definition catalogs a view in `locale` reads: those
-/// of its fallback chain, as the renderer SDK walks it (`localeChain`): the tag, then each shorter one, then English.
+/// Two-letter codes `Intl.Locale` (and so the renderer SDK, which keys catalogs by `Intl.Locale(tag).baseName`) reads as
+/// another language, beyond the deprecated codes a catalog may not be named by (`artifact::preferred_locale`): `sh` is
+/// `sr-Latn`, `tl` is `fil`. Listed by canonicalizing every two-letter code with `Intl.Locale`.
+const LANGUAGE_ALIASES: &[(&str, &str)] = &[("bh", "bho"), ("sh", "sr"), ("tl", "fil"), ("tw", "ak")];
+
+/// `document` (an extraction or a comparison's two) with only the definition catalogs a view in `locale` may read: those
+/// of its language and English's, as the renderer SDK's chain (`localeChain`) reaches no further. A language the CLI
+/// can't tell for certain, which `Intl` may read as another (any but a two-letter code), keeps its catalogs, and a
+/// `locale` of such a language keeps every catalog.
 pub(super) fn catalogs_read_in(mut document: Value, locale: &str) -> Value {
-    let chain = locale_chain(locale);
+    let Some(language) = two_letter_language(locale) else {
+        return document;
+    };
     let sides: &[&str] = if document["format"] == "projections.comparison" {
         &["before", "after"]
     } else {
@@ -34,29 +43,22 @@ pub(super) fn catalogs_read_in(mut document: Value, locale: &str) -> Value {
             &mut document[*side]["provenance"]
         };
         if let Some(catalogs) = provenance.get_mut("definitionCatalogs").and_then(Value::as_object_mut) {
-            catalogs.retain(|key, _| chain.contains(&base_locale(key)));
+            catalogs.retain(|key, _| two_letter_language(key).is_none_or(|of| of == language || of == ENGLISH));
         }
     }
     document
 }
 
-/// The locales a view in `locale` reads catalogs of, lowercase: its base tag, each shorter one, then English.
-fn locale_chain(locale: &str) -> Vec<String> {
-    let base = base_locale(locale);
-    let subtags: Vec<&str> = base.split('-').collect();
-    let mut chain: Vec<String> = (1..=subtags.len()).rev().map(|count| subtags[..count].join("-")).collect();
-    if !chain.iter().any(|tag| tag == ENGLISH) {
-        chain.push(ENGLISH.to_owned());
-    }
-    chain
-}
-
-/// A locale tag's base, as a catalog is matched by: without its extensions and private use (from its first singleton),
-/// a deprecated code as the one replacing it, lowercase.
-fn base_locale(tag: &str) -> String {
+/// A locale tag's language as the renderer SDK reads it, lowercase, when it is a two-letter code (a deprecated or
+/// aliased one as the language replacing it); `None` for any other, which `Intl` may read as another language.
+fn two_letter_language(tag: &str) -> Option<String> {
     let current = crate::artifact::preferred_locale(tag).unwrap_or_else(|| tag.to_owned());
-    let base: Vec<&str> = current.split('-').take_while(|subtag| subtag.len() != 1).collect();
-    base.join("-").to_ascii_lowercase()
+    let language = current.split('-').next()?.to_ascii_lowercase();
+    let language = LANGUAGE_ALIASES
+        .iter()
+        .find_map(|(alias, replacing)| (*alias == language).then(|| (*replacing).to_owned()))
+        .unwrap_or(language);
+    (language.len() == 2 || LANGUAGE_ALIASES.iter().any(|(_, replacing)| *replacing == language)).then_some(language)
 }
 
 #[cfg(test)]
@@ -65,22 +67,29 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn a_page_in_a_locale_keeps_only_the_catalogs_its_view_reads() {
-        assert_eq!(locale_chain("de-CH"), ["de-ch", "de", "en"]);
-        assert_eq!(locale_chain("zh-Hant-TW-u-nu-hanidec"), ["zh-hant-tw", "zh-hant", "zh", "en"]);
-        assert_eq!(locale_chain("en-GB"), ["en-gb", "en"]);
-        let catalogs = json!({"de": {}, "de-CH": {}, "de-AT": {}, "fr": {}, "en": {}, "en-u-nu-latn": {}});
+    fn a_page_in_a_locale_keeps_the_catalogs_of_its_language_and_english() {
+        let catalogs = json!({"de": {}, "de-CH": {}, "de-AT": {}, "fr": {}, "en": {}, "en-u-nu-latn": {}, "gsw": {}});
         let side = json!({"provenance": {"definitionCatalogs": catalogs}});
         let comparison = json!({"format": "projections.comparison", "before": side, "after": side});
         let kept = catalogs_read_in(comparison, "de-ch");
         for side in ["before", "after"] {
             let locales: Vec<&String> = kept[side]["provenance"]["definitionCatalogs"].as_object().unwrap().keys().collect();
-            assert_eq!(locales, ["de", "de-CH", "en", "en-u-nu-latn"], "{side}");
+            // `gsw` isn't a two-letter code: `Intl` could read it as another language, so it stays.
+            assert_eq!(locales, ["de", "de-AT", "de-CH", "en", "en-u-nu-latn", "gsw"], "{side}");
         }
-        // A deprecated code is read as the one replacing it.
-        let extraction = json!({"format": "projections.extraction", "provenance": {"definitionCatalogs": {"iw": {}, "he": {}, "de": {}}}});
-        let kept = catalogs_read_in(extraction, "he-IL");
-        assert_eq!(kept["provenance"]["definitionCatalogs"], json!({"iw": {}, "he": {}}));
+        let extraction = |catalogs: Value| json!({"format": "projections.extraction", "provenance": {"definitionCatalogs": catalogs}});
+        let kept =
+            |catalogs: Value, locale: &str| catalogs_read_in(extraction(catalogs), locale)["provenance"]["definitionCatalogs"].clone();
+        // A deprecated or aliased code is read as the language replacing it, either way round.
+        assert_eq!(kept(json!({"iw": {}, "he": {}, "de": {}}), "he-IL"), json!({"iw": {}, "he": {}}));
+        assert_eq!(
+            kept(json!({"sr-Latn": {}, "sr": {}, "hr": {}}), "sh"),
+            json!({"sr-Latn": {}, "sr": {}})
+        );
+        assert_eq!(kept(json!({"tl": {}, "fil": {}, "es": {}}), "fil"), json!({"tl": {}, "fil": {}}));
+        assert_eq!(kept(json!({"id": {}, "in": {}, "ms": {}}), "in"), json!({"id": {}, "in": {}}));
+        // A locale whose language isn't a two-letter code (`ind` is `id`) keeps every catalog.
+        assert_eq!(kept(json!({"id": {}, "ms": {}}), "ind"), json!({"id": {}, "ms": {}}));
     }
 
     #[test]

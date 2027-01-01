@@ -365,6 +365,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
       connector: value('connector'),
       selectable,
       medium: mediumOf(options),
+      locale: viewLocale(options),
       search: filters.search,
       selectedId,
       selection,

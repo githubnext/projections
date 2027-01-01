@@ -379,6 +379,8 @@ export interface ProjectionController {
    * summary bar's controls) reads it the way renderers read `RendererEnvironment.medium`.
    */
   medium: RendererMedium
+  /** The BCP 47 locale the view words and formats in (`ProjectionOptions.locale`, else the browser's): its own chrome's too. */
+  locale: string
   search: string
   selectedId: string | null
   /** The selected row with the targets it presents, and the specific target when one was chosen. */

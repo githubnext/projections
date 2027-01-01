@@ -92,6 +92,8 @@ export default defineConfig(
       'packages/cli/templates/renderer/**',
       // Generated from packages/sdk/src/extractor.ts, which is linted.
       'packages/cli/node/extractor.mjs',
+      // Generated from packages/renderers/sdk/src/presentation/messages.ts, which is linted.
+      'packages/integrations/github-action/src/words.generated.mjs',
       '**/playwright-report/**',
       // Build and test output, as the .gitignore files list it.
       '**/pkg/**',

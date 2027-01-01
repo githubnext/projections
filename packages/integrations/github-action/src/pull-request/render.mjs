@@ -435,6 +435,8 @@ const index = {
   artifactName: plan.artifactName,
   requestedRun: plan.requestedRun,
   cli: plan.cli,
+  // The locale the images were drawn in, which the comment command words the comment in (words.mjs); none in English.
+  ...(imageLocale.locale === undefined ? {} : {locale: imageLocale.locale}),
   notes: plan.notes ?? [],
   projections,
 }

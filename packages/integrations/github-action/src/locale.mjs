@@ -30,6 +30,11 @@ export function localeInput(text) {
   return value
 }
 
+/** Whether `value` is a locale tag the `locale` input takes (`localeInput`), as it is. */
+export function takesLocale(value) {
+  return typeof value === 'string' && isLocale(value)
+}
+
 /** Whether a CLI run refused `--locale`, as a CLI from before it does. */
 export function predatesLocale(result) {
   return result.status === 2 && /unexpected argument '--locale'/u.test(String(result.stderr ?? ''))
@@ -38,12 +43,16 @@ export function predatesLocale(result) {
 /**
  * The `--locale` that `show` draws in, from the `locale` input (`localeInput`), until a CLI refuses it: `drawing` runs
  * `run` with a run's `options` and `--locale`, and, when the CLI refuses it (`predatesLocale`), calls `onRefused` and
- * runs them again without it, as every later run is.
+ * runs them again without it, as every later run is. `locale` is the locale it draws in: undefined without one, or once
+ * the CLI refused it.
  */
 export function showLocale(text, {onRefused}) {
   const locale = localeInput(text)
   let given = locale !== undefined
   return {
+    get locale() {
+      return given ? locale : undefined
+    },
     async drawing(options, run) {
       if (!given) return run(options)
       const result = await run([...options, '--locale', locale])

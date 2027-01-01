@@ -5,6 +5,9 @@ import {baseState, invalidBaseField} from './base-state.mjs'
 import {invalidPrArtifact, unpublishedLine} from './artifacts.mjs'
 import {picture} from './picture.mjs'
 import {comparisonRank, invalidRankField, rankLine} from './ranking.mjs'
+import {comparedLine, resultLine, tableResult} from './comment-lines.mjs'
+import {takesLocale} from '../locale.mjs'
+import {commentWords} from '../words.mjs'
 import {
   animationName,
   htmlName,
@@ -22,8 +25,6 @@ import {
 export const comparisonMarker = '<!-- projections:pull-request-comparison -->'
 /** The most projections an index lists: every projection either side's artifact (at most 60 each) has. */
 const maxIndexed = 120
-/** The most characters of the CLI version the comment names. */
-const maxVersionText = 100
 const statuses = new Set([
   'changed',
   'unchanged',
@@ -56,6 +57,7 @@ export function checkIndex(index) {
   const count = value => Number.isSafeInteger(value) && value >= 0
   const id = value => Number.isSafeInteger(value) && value > 0
   if (!id(index.head.run) || (index.base.run !== undefined && !id(index.base.run))) fail('a run ID is invalid')
+  if (index.locale !== undefined && !takesLocale(index.locale)) fail('the locale is invalid')
   const unranked = invalidRankField(index)
   if (unranked) fail(`${unranked} is invalid`)
   if (typeof index.base.ref !== 'string' || !index.base.ref) fail('no base branch')
@@ -97,33 +99,10 @@ export function shownState(body) {
   return head ? {head, base} : undefined
 }
 
-const short = sha => markdownCode(String(sha).slice(0, 7))
-const plural = (number, one, many) => `${number} ${number === 1 ? one : many}`
 /** A fenced code block holding any text: its fence is longer than any run of backticks in it. */
 function fenced(text) {
   const fence = '`'.repeat(Math.max(3, ...(text.match(/\x60+/gu) ?? []).map(run => run.length + 1)))
   return [`${fence}text`, text, fence]
-}
-
-/** How many items a changed projection adds, removes and modifies, as a sentence. */
-function countsLine(counts) {
-  const parts = [
-    counts?.added ? `${counts.added} added` : '',
-    counts?.removed ? `${counts.removed} removed` : '',
-    counts?.modified ? `${counts.modified} modified` : '',
-  ].filter(Boolean)
-  return parts.length ? `${parts.join(', ')}.` : 'Changed.'
-}
-
-/** What one projection's heading says happened to it. */
-const resultLines = {
-  changed: projection => countsLine(projection.counts),
-  unchanged: () => 'Its extraction is unchanged.',
-  added: () => 'New in this pull request.',
-  removed: () => 'This pull request removes it.',
-  redefined: () => "This pull request changes the projection's definition, so its two extractions don't compare; this is the head alone.",
-  failed: projection => `It fails at the head: ${markdownText(projection.message ?? 'see the workflow run')}`,
-  error: projection => `It couldn't be compared: ${markdownText(projection.message ?? 'see the workflow run')}`,
 }
 
 /**
@@ -136,23 +115,7 @@ function quoted(notes, {label = '', count = maxNotes, length = maxNoteText} = {}
 }
 
 /** How the comment quotes a compared projection's notices: each whole, as the CLI's text says it (`Note: …`). */
-const noticeQuoting = {label: '**Note:** ', count: maxNotices, length: maxNoticeText}
-
-/** How the table of projections the comment doesn't show describes each. */
-const tableResult = {
-  changed: 'changed',
-  unchanged: 'unchanged',
-  added: 'new',
-  removed: 'removed',
-  redefined: 'definition changed',
-  failed: 'failed at the head',
-  'not-produced': 'not produced at the head',
-  unavailable: 'not extracted at the base',
-  error: "couldn't be compared",
-  'custom-comparator': 'not compared: its custom comparator was unavailable',
-  withheld: 'not compared: the base came from the pull request below',
-  absent: 'not produced at the base or the head',
-}
+const noticeQuoting = say => ({label: `**${say('action.note')}** `, count: maxNotices, length: maxNoticeText})
 
 /**
  * The sticky comment: each projection the pull request affects, with its images where they were published (else a
@@ -163,7 +126,8 @@ const tableResult = {
  * With the artifact command's links (`prArtifacts`, by projection ID), each projection links its pull request artifact;
  * one it couldn't publish this time (`prArtifactsUnpublished`, why by projection ID) says so, and why.
  * With `identity` (comparisonIdentity's line), the comment records the comparison that wrote it after its state.
- * @param {{images?: Record<string, string>, artifactUrl?: string, htmlArtifactUrl?: string, prArtifacts?: Record<string, string>, prArtifactsUnpublished?: Record<string, string>, runUrl?: string, server?: string, limit?: number, identity?: string}} [options]
+ * Its own words are in the index's `locale` (English without one), from the Action's catalogs (`catalogs`, for tests).
+ * @param {{images?: Record<string, string>, artifactUrl?: string, htmlArtifactUrl?: string, prArtifacts?: Record<string, string>, prArtifactsUnpublished?: Record<string, string>, runUrl?: string, server?: string, limit?: number, identity?: string, catalogs?: Record<string, Record<string, string>>}} [options]
  */
 export function comparisonComment(
   index,
@@ -177,10 +141,10 @@ export function comparisonComment(
     server = 'https://github.com',
     limit = commentLimit,
     identity,
+    catalogs,
   } = {},
 ) {
-  const commit = sha => `[${short(sha)}](${server}/${index.repository}/commit/${sha})`
-  const run = id => (id ? ` ([run](${server}/${index.repository}/actions/runs/${id}))` : '')
+  const say = commentWords(index.locale, catalogs)
   const shown = index.projections.filter(projection => projection.notable)
   const rest = index.projections.filter(projection => !projection.notable)
   const incomplete = rest.some(incompleteProjection)
@@ -193,28 +157,20 @@ export function comparisonComment(
     '',
   ]
   if (index.base.missing) {
-    const lead = index.base.moved ? "This pull request's comparison is out of date" : "This pull request can't be compared yet"
-    head.push(
-      `${lead}: ${markdownText(String(index.base.missing).slice(0, maxNoteText))} Projections compares the artifacts CI uploads and never extracts the base itself.`,
-    )
+    const reason = markdownText(String(index.base.missing).slice(0, maxNoteText))
+    head.push(say('action.not-compared', {state: index.base.moved ? 'moved' : 'waiting', reason}))
   } else if (shown.length) {
-    head.push(
-      `This pull request affects ${plural(shown.length, 'projection', 'projections')}: ${shown.map(projection => markdownCode(projection.id)).join(', ')}.`,
-    )
-    if (incomplete) head.push('', 'Some projections could not be compared. See their results below.')
+    const ids = shown.map(projection => markdownCode(projection.id)).join(', ')
+    head.push(say('action.affects', {count: shown.length, ids}))
+    if (incomplete) head.push('', say('action.some-incomplete'))
   } else if (incomplete) {
-    head.push('This pull request changes none of the projections it could be compared in.')
-  } else head.push('This pull request changes no projection.')
+    head.push(say('action.none-comparable-changed'))
+  } else head.push(say('action.nothing-changed'))
   const withImages = shown.filter(projection => projection.images?.length)
   const published = withImages.every(projection => images?.[imageName(projection.id, 'light')])
-  if (withImages.length && !published && artifactUrl) head.push('', `The images are in the [comparison artifact](${artifactUrl}).`)
+  if (withImages.length && !published && artifactUrl) head.push('', say('action.images-in-artifact', {url: artifactUrl}))
   // One artifact holds every viewer: an artifact's files can't be linked one by one.
-  if (htmlArtifactUrl && shown.some(projection => projection.html)) {
-    head.push(
-      '',
-      `**[Open the viewers](${htmlArtifactUrl})** to explore the changes interactively: one \`<id>.html\` per projection, in one download.`,
-    )
-  }
+  if (htmlArtifactUrl && shown.some(projection => projection.html)) head.push('', say('action.open-viewers', {url: htmlArtifactUrl}))
 
   const sections = shown.map(projection => {
     // A heading is Markdown: the title is escaped as Markdown, so it can't add an image or a link.
@@ -225,46 +181,44 @@ export function comparisonComment(
       '',
       `#### ${title}`,
       '',
-      resultLines[projection.status]?.(projection) ?? '',
+      resultLine(projection, say),
       // A compared projection's notices qualify every change it shows, such as a changed extractor configuration: they
       // lead, under its result and before its images, each as the CLI's text says it (`Note: …`).
-      ...quoted(projection.notices, noticeQuoting),
+      ...quoted(projection.notices, noticeQuoting(say)),
       ...picture(projection, published ? images : undefined),
       ...(prArtifacts && Object.hasOwn(prArtifacts, projection.id)
-        ? ['', `[Open in the Artifacts tab](${prArtifacts[projection.id]}) to explore it interactively.`]
+        ? ['', say('action.open-artifacts-tab', {url: prArtifacts[projection.id]})]
         : []),
-      ...unpublishedLine(prArtifactsUnpublished, projection.id, runUrl),
+      ...unpublishedLine(prArtifactsUnpublished, projection.id, runUrl, say),
     ]
     block.push(...quoted(projection.notes))
     const details = projection.text
-      ? ['', '<details><summary>Changes</summary>', '', ...fenced(String(projection.text).slice(0, maxChangeText)), '', '</details>']
+      ? [
+          '',
+          `<details><summary>${say('action.changes')}</summary>`,
+          '',
+          ...fenced(String(projection.text).slice(0, maxChangeText)),
+          '',
+          '</details>',
+        ]
       : []
     return {block, details}
   })
   const table = rest.length
     ? [
         '',
-        `<details><summary>${plural(rest.length, 'other projection', 'other projections')}</summary>`,
+        `<details><summary>${say('action.other-projections', {count: rest.length})}</summary>`,
         '',
-        '| Projection | Result |',
+        `| ${say('action.table-projection')} | ${say('action.table-result')} |`,
         '| --- | --- |',
-        ...rest.map(projection => `| ${markdownCode(projection.id)} | ${tableResult[projection.status]} |`),
+        ...rest.map(projection => `| ${markdownCode(projection.id)} | ${tableResult(projection, say)} |`),
         '',
         '</details>',
       ]
     : []
   // Bounded, like everything outside the projections' sections, so the comment fits GitHub's limit.
   const notes = quoted(index.notes)
-  // In a stack, the pull request below's run projected the base commit's files: its merge commit has the same tree.
-  const stackedBy =
-    index.base.stacked && index.base.run
-      ? ` (projected by pull request #${index.base.stacked}'s run, whose merge commit has its files)`
-      : ''
-  const tail = [
-    ...notes,
-    '',
-    `<sub>Compared ${commit(index.base.revision)}${run(index.base.run)}, the base branch commit${stackedBy}, with ${commit(index.head.revision)}${run(index.head.run)}, the merge commit of head ${short(index.head.head)}${index.cli ? `, using Projections ${markdownText(String(index.cli).slice(0, maxVersionText))}` : ''}.${runUrl ? ` [Comparison run](${runUrl}).` : ''}</sub>`,
-  ]
+  const tail = [...notes, '', `<sub>${comparedLine(index, {server, runUrl}, say)}</sub>`]
   // A projection's change list goes first when the comment would be too long, then whole projections.
   const size = lines => lines.join('\n').length + 1
   let budget = limit - size(head) - size(table) - size(tail) - 200
@@ -279,6 +233,6 @@ export function comparisonComment(
       budget -= size(block)
     } else omitted++
   }
-  if (omitted) body.push('', `${plural(omitted, 'more projection', 'more projections')} didn't fit here; see the comparison artifact.`)
+  if (omitted) body.push('', say('action.omitted', {count: omitted}))
   return [...head, ...body, ...table, ...tail].join('\n')
 }

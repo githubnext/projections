@@ -32,6 +32,8 @@ exclude:
     - '**/*.generated.ts'
     # Generated from packages/sdk/src/extractor.ts, which is measured.
     - 'packages/cli/node/extractor.mjs'
+    # Generated from the renderer SDK's src/presentation/messages.ts, which is measured.
+    - 'packages/integrations/github-action/src/words.generated.mjs'
     # ESLint's bulk suppressions, written by `npm run lint -- --prune-suppressions` (docs/maintainers/linting.md#turning-on-a-rule).
     - 'eslint-suppressions.json'
     - 'packages/schemas/schemas/**'
@@ -45,6 +47,7 @@ exclude:
     - 'packages/comparators/*/messages/*.json'
     - 'packages/extractors/sdk/messages/*.json'
     - 'packages/cli/messages/*.json'
+    - 'packages/integrations/github-action/messages/*.json'
     # The token estimator's fitted weight tables, written by tools/scripts/tokens/calibrate.py, which is measured, and
     # their copies in the SDKs, and the SDK contract's constants and messages, written by tools/sdkgen, which is measured.
     - 'packages/tokens/weights/**'

@@ -2470,10 +2470,14 @@ test(
     assert.match(german.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark --locale de-CH --theme github$/mu)
     assert.match(german.stdout, /^projections show --from \S+ --html \S+ --locale de-CH --theme github$/mu)
     assert.match(german.stdout, /^projections show --from \S+ --pr-artifact \S+ --locale de-CH$/mu)
+    // The index records the locale, which the comment is worded in.
+    const recorded = result => JSON.parse(readFileSync(path.join(result.outputs.directory, comparisonIndex), 'utf8')).locale
+    assert.equal(recorded(german), 'de-CH')
     // Empty words them in English: no --locale, as before.
     const english = await render('english', {INPUT_LOCALE: ''})
     assert.equal(english.status, 0, english.stderr)
     assert.doesNotMatch(english.stdout, /--locale/u)
+    assert.equal(recorded(english), undefined)
     // Anything but a locale tag fails the step, naming the input, before anything is drawn.
     for (const [name, locale] of [
       ['underscore', 'de_DE'],
@@ -2504,6 +2508,7 @@ test(
     assert.match(old.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark --theme github$/mu)
     assert.doesNotMatch(old.stdout, /--html \S+ --locale/u)
     assert.doesNotMatch(old.stdout, /unexpected argument '--locale'/u)
+    assert.equal(recorded(old), undefined)
     rmSync(directory, {recursive: true, force: true})
   },
 )

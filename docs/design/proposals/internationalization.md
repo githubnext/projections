@@ -505,7 +505,12 @@ reader (`locale` in their data) and carry only the definition catalogs of its
 chain. Without it, images draw in English and pages follow their reader, as
 before. The compare command and the pull request workflow take a `locale` input,
 which they pass to every `show` they draw with; a CLI from before `--locale`
-draws in English. The comment's own words are next.
+draws in English. The comment's own words are a catalog of the Action's,
+`packages/integrations/github-action/messages/en.json` (`action.*`), formatted
+by a generated, dependency-free bundle of the renderer SDK's formatter in the
+locale the compare command recorded in its comparison, each message falling back
+to English. Why a comparison waits for its base is still English text the
+compare command records.
 
 **Checks.** The Action's input is documented and tested; a picture drawn with
 `--locale de` sets `lang` and the renderer's `locale`, and differs from the

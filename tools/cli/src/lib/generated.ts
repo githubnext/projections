@@ -148,6 +148,37 @@ export const generators: Generator[] = [
     fix: true,
   },
   {
+    name: 'action-words-module',
+    description:
+      "packages/integrations/github-action/src/words.generated.mjs: the renderer SDK's message formatter bundled into one module, which the Action words its pull request comment with",
+    outputs: ['packages/integrations/github-action/src/words.generated.mjs'],
+    // The formatter reads the schemas' constants and code spans from their build, which runs first.
+    inputs: [
+      'packages/renderers/sdk/src/presentation/messages.ts',
+      'packages/renderers/sdk/src/presentation/messages/**',
+      'packages/renderers/sdk/src/constants.ts',
+      'packages/renderers/sdk/package.json',
+      // What the bundle takes from the schemas: their constants and `codeSpan`.
+      'packages/schemas/src/index.ts',
+      'packages/schemas/src/constants.ts',
+      'packages/schemas/src/database-rules.ts',
+      'packages/integrations/github-action/scripts/words-module.mjs',
+    ],
+    generate: [
+      npm('run', 'build', '--workspace', '@githubnext/projections-schemas'),
+      npm('run', 'generate:words', '--workspace', '@githubnext/projections-action'),
+    ],
+    check: {
+      mode: 'script',
+      commands: [
+        npm('run', 'build', '--workspace', '@githubnext/projections-schemas'),
+        node('packages/integrations/github-action/scripts/words-module.mjs', '--check'),
+      ],
+    },
+    needs: [],
+    fix: true,
+  },
+  {
     name: 'product-icons',
     description: "The Projections mark and the parts' icons: brand/parts SVGs, the VS Code icon font and the SDK's default icon tokens",
     outputs: [

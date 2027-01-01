@@ -101,4 +101,7 @@ test("a side's label is the host's own, else its revision's, so a chip drawing a
   assert.equal(sideLabel('v1 · base', facts, 'Before'), 'v1 · base')
   assert.equal(sideLabel(undefined, facts, 'Before'), 'main · "Add auth"')
   assert.equal(sideLabel(undefined, undefined, 'After'), 'After')
+  // A null label, which a ReactNode label may be, is no label.
+  assert.equal(sideLabel(null, facts, 'Before'), 'main · "Add auth"')
+  assert.equal(sideLabel(null, undefined, 'After'), 'After')
 })

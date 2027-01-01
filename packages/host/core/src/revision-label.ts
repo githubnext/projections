@@ -109,15 +109,15 @@ export function revisionAge(date: string | undefined, now = Date.now(), messages
 /**
  * A side's label, as views say it in accessible names and tooltips: the host's own (`label`), else its revision's
  * (`revisionLabelText`, in `messages`), so a side whose chip draws its revision is named by it too, else `side`, the
- * side in words (`Before`).
+ * side in words (`Before`). A `null` label is no label, as `undefined` is.
  */
 export function sideLabel<Label>(
-  label: Label | undefined,
+  label: Label | null | undefined,
   revision: RevisionFacts | undefined,
   side: string,
   messages: HostMessages = hostMessages,
 ): Label | string {
-  if (label !== undefined) return label
+  if (label !== undefined && label !== null) return label
   else if (revision) return revisionLabelText(revision, messages)
   else return side
 }

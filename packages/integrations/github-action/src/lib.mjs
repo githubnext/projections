@@ -13,6 +13,7 @@ import {
   writerProfile,
 } from './artifact.mjs'
 import {predatesLocale} from './locale.mjs'
+import {noticeTexts} from './notice-texts.mjs'
 import {explainMaxWidth, maxWidthArguments} from './max-width.mjs'
 import {packRenderer} from './renderers.mjs'
 import {extractionPresence, extractionSize} from './presence.mjs'
@@ -91,16 +92,6 @@ function diagnostics(values) {
   }))
   return list.length ? list : [{severity: 'error', code: 'RUNNER_ERROR', path: '', message: 'The projection failed'}]
 }
-/**
- * The notices `value` (a comparison, or a result of the CLI's batch) records, in English: its entries' messages
- * (`noticeEntries`), else, from a CLI that wrote none, its `notices`. The Action shows them in English.
- */
-export function noticeTexts(value) {
-  const entries = value?.noticeEntries
-  if (Array.isArray(entries)) return entries.map(entry => entry?.message)
-  else return Array.isArray(value?.notices) ? value.notices : []
-}
-
 function notices(values) {
   const list = Array.isArray(values)
     ? values

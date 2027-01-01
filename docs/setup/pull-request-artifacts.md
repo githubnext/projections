@@ -81,7 +81,8 @@ does the same for `--pr-artifact`.
 ## Turn it on
 
 Start from the workflow in [Pull request comments](pull-request-comments.md) and
-give the pull request workflow `pr-artifacts: true`:
+give the pull request workflow `pr-artifacts: true` (call it by a release's
+commit SHA to [pin it](pinning.md#the-pull-request-workflows-a-commit-sha)):
 
 ```yaml
 # .github/workflows/projections-pull-request.yml
@@ -162,6 +163,9 @@ jobs:
           pr-artifacts: ${{ steps.artifact.outputs.artifacts }}
           pr-artifacts-unpublished: ${{ steps.artifact.outputs.unpublished }}
 ```
+
+A [lockfile](pinning.md#the-steps-a-lockfile) pins these steps as it does the
+project step.
 
 Keep compare in a job of its own, without write permissions, as here: only the
 job that publishes needs `pull-requests: write`. Compare reads commits

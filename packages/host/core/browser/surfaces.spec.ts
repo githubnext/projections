@@ -55,7 +55,8 @@ const tokenValue = (page: Page, name: string) =>
 
 /**
  * Waits until the animations and transitions in the regions `tintedRegions` reads have ended, and those any of them
- * started in turn: a fill read mid-transition is a blend of two tokens.
+ * started in turn: a fill read mid-transition is a blend of two tokens. None running counts only once it holds after the
+ * next frame too, which starts a transition a style change still due (a slow runner's hover leaving) brings.
  */
 const settled = (page: Page) =>
   page.evaluate(async scopes => {
@@ -63,8 +64,16 @@ const settled = (page: Page) =>
       [...document.querySelectorAll(scopes)]
         .flatMap(element => element.getAnimations({subtree: true}))
         .filter(animation => animation.playState !== 'finished')
-    for (let animations = running(); animations.length; animations = running()) {
-      await Promise.allSettled(animations.map(animation => animation.finished))
+    const nextFrame = () =>
+      new Promise<void>(resolve => {
+        requestAnimationFrame(() => resolve())
+      })
+    for (;;) {
+      for (let animations = running(); animations.length; animations = running()) {
+        await Promise.allSettled(animations.map(animation => animation.finished))
+      }
+      await nextFrame()
+      if (running().length === 0) return
     }
   }, regionSelectors)
 
@@ -146,6 +155,7 @@ for (const scheme of ['light', 'dark'] as const) {
     // Off the selected row, so its fill is the selection's, once its hover's transition has ended: a fixed wait read a
     // slow runner's row mid-blend, a tint no token has.
     await page.mouse.move(0, 0)
+    await expect(page.locator('.ph-table-view tbody [data-row-id]:hover')).toHaveCount(0)
     await settled(page)
     const details = await paint(page.locator('.ph-detail-card'))
     expect(details.background).toEqual(raised)

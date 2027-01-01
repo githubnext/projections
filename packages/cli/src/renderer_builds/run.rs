@@ -322,12 +322,13 @@ impl RendererBuilds {
             if !running {
                 return;
             }
+            // Set before anything else, so the waiter, whenever it sees the build end, records it as stopped for its time.
+            stopped.store(true, Ordering::SeqCst);
             builds.note(
                 &projection,
                 id,
                 &format!("The build was stopped after {} seconds.", timeout.as_secs()),
             );
-            stopped.store(true, Ordering::SeqCst);
             kill(pid);
             // Whatever ignores being asked to stop is stopped.
             std::thread::sleep(KILL_GRACE);

@@ -9,6 +9,7 @@ import {existsSync, readFileSync, readdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {LineCounter, parseDocument} from 'yaml'
+import {secretsRead} from './check-workflow-caches/secrets.mjs'
 import {actionName, violations} from './check-workflow-caches/setups.mjs'
 
 /** The scopes `permissions` lets the token write: `*` for write-all. */
@@ -21,40 +22,6 @@ export function writable(permissions) {
   } else {
     return []
   }
-}
-
-/**
- * A reference to the secrets context in an expression: `secrets.NAME`, `secrets.*`, `secrets[…]`, or the whole context
- * (`toJSON(secrets)`). A property of another context, such as `inputs.secrets`, isn't one.
- */
-const secretReference = /(?<![\w.-])secrets(?![\w-])(?:\s*\.\s*([\w-]+|\*)|\s*(\[))?/gu
-
-/** A string literal in an expression, single-quoted with '' for a quote: its text is no reference. */
-const stringLiteral = /'(?:[^']|'')*'/gu
-
-/** How a secret reference reads: `secrets.NAME`, `secrets.*`, `secrets[…]`, or `secrets` for the whole context. */
-function secretLabel(name, index) {
-  if (name !== undefined) return `secrets.${name}`
-  else if (index !== undefined) return 'secrets[…]'
-  else return 'secrets'
-}
-
-/** The secrets `values` (a job, say) read in their expressions, the workflow's own token aside. */
-export function secretsRead(...values) {
-  const labels = new Set()
-  const visit = value => {
-    if (typeof value === 'string') {
-      for (const [expression] of value.matchAll(/\$\{\{.*?\}\}/gsu)) {
-        for (const [, name, index] of expression.replaceAll(stringLiteral, "''").matchAll(secretReference)) {
-          if (name !== 'GITHUB_TOKEN') labels.add(secretLabel(name, index))
-        }
-      }
-    } else if (value && typeof value === 'object') {
-      Object.values(value).forEach(visit)
-    }
-  }
-  values.forEach(visit)
-  return [...labels]
 }
 
 /** The workflow-level `env` values `job` gets: those its own `env` doesn't set again. */

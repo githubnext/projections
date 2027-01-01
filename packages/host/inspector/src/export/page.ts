@@ -1,20 +1,17 @@
 // The page of an HTML export (`projections show|compare --html FILE`): one file that opens from `file://` with no
 // server and no network, and presents its document as the Inspector's chrome-free view does. The CLI writes this
 // script, the Inspector's stylesheet and everything the view reads into the file (see `readExport`): the document,
-// the engine's Worker and Wasm modules, and the renderer documents, gzipped (see `unpackExport`). Nothing is fetched: the transport answers from
-// the file, Workers start from `data:` URLs (a `file://` page can't start a module Worker from a Blob URL), and
-// renderer documents open as Blob documents in their sandboxed frames, with this page's nonce on their scripts.
-import {
-  loadRendererCatalog,
-  mountInspector,
-  relayRendererFrames,
-  rendererDocumentHtml,
-  type InspectorAssets,
-  type MountedInspector,
-} from '../mount.js'
-import {InspectorRequestError, type InspectorTransport} from '../transport.js'
+// the engine's Worker and Wasm modules (or, on a pull request artifact, its Engine's answers), and the renderer
+// documents, gzipped (see `unpackExport`). Nothing is fetched: the page has no runner and presents only that document,
+// Workers start from `data:` URLs (a `file://` page can't start a module Worker from a Blob URL), and renderer
+// documents open as Blob documents in their sandboxed frames, with this page's nonce on their scripts. It starts the
+// Inspector with `startInspector`, not `mountInspector`, so it carries none of the runner's views (fixtures, Explore,
+// snapshots), the runner's client or the JSON Schemas' validators.
+import {loadWrittenArtifact} from '@githubnext/projections-engine/artifacts/written'
+import {loadRendererCatalog, rendererDocumentHtml, setRendererDocuments} from '@githubnext/projections-host'
+import {relayRendererFrames} from '../frames.js'
+import {artifactLoader, inspectorApp, startInspector, type MountedInspector, type StartAssets} from '../start.js'
 import {addBundledFonts} from '../fonts.js'
-import {setRendererDocuments} from '@githubnext/projections-host'
 import {bundledTheme, urlColorMode} from '../viewer/theme.js'
 import {readExport, unpackExport, type ExportData} from './data.js'
 import {httpNotFound} from '../constants.js'
@@ -25,35 +22,15 @@ import {withBundledFonts} from './fonts.js'
 import {exportPageTheme} from './theme.js'
 import {savedEngine} from './saved-engine.js'
 
-/** The origin the page's transport names. It is never fetched: `.invalid` never resolves, and nothing here fetches. */
+/** The origin the page's renderer URLs name. It is never fetched: `.invalid` never resolves, and nothing here fetches. */
 const origin = 'https://projections.invalid'
 const customRenderers = `${origin}/custom-renderers/`
 
 /** A module Worker's source as a `data:` URL. */
 const moduleUrl = (source: string) => `data:text/javascript;charset=utf-8,${encodeURIComponent(source)}`
 
-/** The runner, answered from the file: its document, and its custom renderer when it has one. */
-export function exportTransport(data: ExportData): InspectorTransport {
-  return {
-    origin,
-    request({path}) {
-      const route = path.split('?')[0]
-      if (route === '/api/document') return Promise.resolve({document: data.document})
-      if (route === '/api/renderers') {
-        return Promise.resolve({
-          renderers: [],
-          ...(data.custom === undefined ? {} : {customRendererBase: '/custom-renderers/'}),
-          ...(data.withheld === undefined ? {} : {customRendererWithheld: data.withheld}),
-          ...(data.origin === undefined ? {} : {customRendererOrigin: data.origin}),
-        })
-      }
-      return Promise.reject(new InspectorRequestError(`${route} is not part of an exported page`, httpNotFound))
-    },
-  }
-}
-
 /** The engine the page holds: its Worker and Wasm modules, or its document's answers from the CLI's Engine. */
-function exportEngine(data: ExportData): InspectorAssets['engine'] {
+function exportEngine(data: ExportData): StartAssets['engine'] {
   const {engine} = data
   if ('saved' in engine) return {inDocument: () => Promise.resolve(savedEngine(data.document, engine.saved))}
   return {workerUrl: moduleUrl(engine.worker), wasm: {module: engine.wasm}, comparator: {module: engine.comparator}}
@@ -62,8 +39,8 @@ function exportEngine(data: ExportData): InspectorAssets['engine'] {
 /** The URL a built-in renderer's frame is given where its document opens as `srcdoc`, never loaded. */
 const srcdocRenderer = (name: string) => `${origin}/renderers/${name}/index.html`
 
-/** The Inspector's assets, from the file. */
-export function exportAssets(data: ExportData, nonce: string): InspectorAssets {
+/** The Inspector's engine and built-in renderers, from the file. */
+export function exportAssets(data: ExportData, nonce: string): StartAssets {
   const documents = new Map(Object.entries(data.renderers.documents))
   const inline: typeof fetch = input => {
     const url = new URL(input instanceof Request ? input.url : String(input))
@@ -74,8 +51,6 @@ export function exportAssets(data: ExportData, nonce: string): InspectorAssets {
   }
   return {
     engine: exportEngine(data),
-    // Custom comparators don't run here: the document's comparison is presented as it was computed.
-    comparator: {workerUrl: moduleUrl('throw new Error("An exported page runs no comparator")'), rulesInterpreterUrl: 'data:,'},
     async renderers() {
       const entries = await loadRendererCatalog({base: `${origin}/renderers/`, fetch: inline})
       return entries.flatMap(entry => {
@@ -147,17 +122,33 @@ export function mountExport(element: HTMLElement, held: ExportData, nonce: strin
     onActivate: bridge.annotationActivated,
   }
   const host = theme ? {theme, ...(data.revisionsNamed ? {revisionsNamed: true} : {}), ...(annotations ? {annotations} : {})} : undefined
-  const mounted = mountInspector(element, {
-    transport: exportTransport(data),
-    assets: exportAssets(data, nonce),
-    chrome: 'none',
+  const options = {
+    chrome: 'none' as const,
     // A file that is shared opens for each reader as it was made: what one dismisses lasts only while the page is open.
-    noticeStorage: 'page',
+    noticeStorage: 'page' as const,
     // A page with its Engine's answers holds no comparator: its comparison is presented as saved.
     ...('saved' in data.engine ? {comparisons: 'saved' as const} : {}),
     ...(data.details === 'panel' ? {detailsPanel: true} : {}),
-    ...(host ? {host} : {}),
-  })
+  }
+  const mounted = startInspector(
+    element,
+    {...options, host, assets: exportAssets(data, nonce)},
+    // Custom comparators don't run here, and the page has no runner: it presents the one document the CLI wrote into
+    // it, loaded as the CLI's Engine loaded it (`loadWrittenArtifact`), with its custom renderer if it has one.
+    async started => {
+      const decode = artifactLoader(loadWrittenArtifact, started.engine, options)
+      return inspectorApp(options, started, {
+        engine: started.engine,
+        loadArtifact: decode,
+        initialDocument: await decode(JSON.stringify(data.document)),
+        renderers: await started.builtins,
+        rendererFailure: await started.rendererFailure,
+        ...(data.custom === undefined ? {} : {customRendererBase: customRenderers}),
+        ...(data.withheld === undefined ? {} : {customRendererWithheld: data.withheld}),
+        ...(data.origin === undefined ? {} : {customRendererOrigin: data.origin}),
+      })
+    },
+  )
   embedding?.attach(data.document, mounted.handle())
   return mounted
 }

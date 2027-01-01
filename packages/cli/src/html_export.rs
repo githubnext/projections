@@ -109,11 +109,17 @@ enum Nested {
     Declared(Vec<String>),
 }
 
-/// The licenses of everything the page bundles: Projections' own (MIT), the Inspector build's third-party notices
-/// (the page script, the Engine, the fonts and the built-in renderers), and a custom renderer's, when its build wrote
-/// them.
-fn notices(custom: Option<&[u8]>) -> Result<String> {
-    let mut text = format!("{LICENSE}\n{}", text_asset("THIRD_PARTY_NOTICES.txt")?);
+/// The licenses of everything the page bundles: Projections' own (MIT), the third-party notices the Inspector build
+/// wrote for the page (its script, the fonts and the built-in renderers, each license text once, and the Wasm Engine
+/// for an `--html` page, which runs it; a pull request artifact page doesn't), and a custom renderer's, when its build
+/// wrote them.
+fn notices(custom: Option<&[u8]>, pr_artifact: bool) -> Result<String> {
+    let file = if pr_artifact {
+        "export/THIRD_PARTY_NOTICES.pr-artifact.txt"
+    } else {
+        "export/THIRD_PARTY_NOTICES.txt"
+    };
+    let mut text = format!("{LICENSE}\n{}", text_asset(file)?);
     if let Some(custom) = custom {
         text.push_str("\n\n===== The custom renderer's own notices =====\n\n");
         text.push_str(&String::from_utf8_lossy(custom));
@@ -328,7 +334,7 @@ pub fn export(request: &Request) -> Result<Exported> {
     // Every renderer document the page holds, the custom renderer's too, shares the page script's fonts.
     let fonts = fonts::of_script(&text_asset("export/page.js")?);
     let (catalog, documents) = builtin_renderers(&request.document, &nested, &fonts)?;
-    let notices = packed(notices(custom.as_ref().and_then(|custom| custom.notices.as_deref()))?.as_bytes())?;
+    let notices = packed(notices(custom.as_ref().and_then(|custom| custom.notices.as_deref()), artifact.is_some())?.as_bytes())?;
     let (document, engine) = match artifact {
         // No Engine: the page presents the document as the CLI's Engine loads it, with its answers about it, and names
         // no comparator but the one the comparison records, which made it.

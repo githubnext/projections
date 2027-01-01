@@ -3,7 +3,6 @@ id: '0001'
 title: One engine serves every host
 status: proposed
 date: 2026-12-01
-kind: invariant
 supersedes: []
 superseded_by: []
 keywords: [engine, semantics]

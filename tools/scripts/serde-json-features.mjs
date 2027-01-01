@@ -1,7 +1,7 @@
 // Fails when a crate turns on a serde_json feature that changes how JSON numbers or objects behave. Cargo unifies a
 // crate's features across everything built with it, so one dependency that enables `arbitrary_precision` changes how
 // the native Engine parses, compares and prints numbers, while the Wasm Engine, built without that dependency, keeps
-// the default: their canonical forms and digests would differ, against decision 0004 (one Engine). The Engine's
+// the default: their canonical forms and digests would differ, against decision 0207 (one Engine). The Engine's
 // conformance suite doesn't see it, because it builds without the crates that turn the feature on.
 //
 //   node tools/scripts/serde-json-features.mjs    check every workspace crate, on every target, dev-dependencies too
@@ -13,7 +13,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url))
 /** The serde_json features no crate in the workspace's builds may turn on, and why. */
 export const FORBIDDEN = {
   arbitrary_precision:
-    'serde_json::Number keeps its text, so the native Engine parses, compares and canonicalizes numbers differently from the Wasm Engine (decision 0004)',
+    'serde_json::Number keeps its text, so the native Engine parses, compares and canonicalizes numbers differently from the Wasm Engine (decision 0207)',
 }
 
 /** Whether `line` of `cargo tree` is a feature node of serde_json, and which feature: `├── serde_json feature "x"`. */

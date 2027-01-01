@@ -30,7 +30,7 @@ ignores the difference, since a read of either could find the other's file;
 point `TMPDIR` at a case-sensitive file system for such a revision. The copy is
 made for every run on a system the definition names, whatever version of its
 runtime the command starts, so name only the systems that need it
-([0072](../../.decisions/0072-runner-gives-a-link-free-copy.md)).
+([0218](../../.decisions/0218-declared-paths-stay-in-the-repository.md)).
 
 ## Built-ins
 

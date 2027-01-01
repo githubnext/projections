@@ -1,5 +1,5 @@
 // The physical CSS properties, keywords and units that have flow-relative equivalents, as an inline style writes them
-// (camel case), for tools/scripts/logical-rule.mjs (.decisions/0094-css-logical-properties.md). Box sizes (`width`,
+// (camel case), for tools/scripts/logical-rule.mjs (docs/maintainers/linting.md). Box sizes (`width`,
 // `height`) and `overflowX`/`overflowY` aren't here: they may stay physical, as in stylesheets.
 
 /** Physical sides, as they're written in a camel-case property name, and their flow-relative names. */

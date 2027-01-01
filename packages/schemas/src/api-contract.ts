@@ -239,7 +239,7 @@ export const writtenKinds = ['keyword', 'name', 'parameter', 'label', 'receiver'
 
 /**
  * A declaration's written form (`data.written`): its text as its language writes it, as ordered fragments, each pointing
- * into `contract` at the structure it belongs to (docs/design/signature-pieces.md, decision 0049).
+ * into `contract` at the structure it belongs to (docs/design/signature-pieces.md).
  */
 export const apiWritten = {
   type: 'array',

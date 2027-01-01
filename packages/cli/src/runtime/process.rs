@@ -428,10 +428,11 @@ impl Runner {
             stop_child_group(&mut child)?;
             child.1 = true;
         }
+        // Settled once it has ended, whatever becomes of what it wrote.
+        start.settled(status, timed_out);
         child.2.drain()?;
         let _ = stdout.join();
         let _ = stderr.join();
-        start.settled(status, timed_out);
         match failure {
             Some(error) => Err(error),
             None => Ok(status),

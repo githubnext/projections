@@ -556,8 +556,14 @@ language's share translated. A `messages/en.json` in `packages/` that no owner
 registers is an error too. Adding an owner, such as a built-in renderer once it
 has a catalog, is one entry in the script's list. Not yet checked: an English
 message missing for an ID in use, and a noun's missing case, variant or trait,
-which need the IDs and nouns messages use. The CLI's check of a repository's own
-catalogs (its definitions' and custom renderers') awaits a decision.
+which need the IDs and nouns messages use.
+
+**Landed for a repository's definitions.** `projections check` reports each
+definition's catalogs in a languages step: for each locale, how many of the
+definition's texts (its title, description, nouns and field phrases) it words,
+and, in `--json`, which it leaves to English. The step never fails for a gap: a
+catalog with errors already makes the definition invalid. Custom renderers'
+catalogs aren't checked yet.
 
 ## Functions
 

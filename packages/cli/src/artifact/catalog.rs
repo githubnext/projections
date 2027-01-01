@@ -276,5 +276,8 @@ fn error_at(error: &anyhow::Error) -> String {
         .unwrap_or_default()
 }
 
+mod coverage;
+pub use coverage::catalog_coverage;
+
 #[cfg(test)]
 mod tests;

@@ -61,7 +61,7 @@ function sideOf(course: readonly Point[], card: CardBox): string | undefined {
 }
 
 /**
- * The deliberate exception to a relationship staying drawn while it moves (decision 0054): where the two layouts a move
+ * The deliberate exception to a relationship staying drawn while it moves (the round-card exception in the kit graphs guide): where the two layouts a move
  * runs between route it past a card both draw, but on opposite sides, any route between would cross the card, so it
  * fades out on one course and in on the other instead. True when, of the frames holding courses and cards (at progress
  * 0 and 1, and where the renderer holds still between), the nearest either side of `progress` that draw it in full
@@ -123,7 +123,7 @@ export function droppedEdges(frames: readonly EdgeFrame[], known: KnownFades = {
   for (const id of Object.keys(known)) {
     if (!dropping.has(id)) failures.push(`known drop ${id} is drawn in full throughout: take it off known-fades.json`)
     else if (!uncovered.has(id)) {
-      failures.push(`known drop ${id} passes a card on opposite sides (decision 0054): take it off known-fades.json`)
+      failures.push(`known drop ${id} passes a card on opposite sides: take it off known-fades.json`)
     }
   }
   return failures

@@ -5,8 +5,8 @@
  * turn needs less), the route's start (all of the first leg), or the arrowhead's lead-in (all of the last leg but the
  * lead-in). No turn is wider than `routeRadius`. The one named exception to square runs and quarter turns is a jog
  * that shifts the route sideways by less than two full turns need: a brief S (`briefSpline`), two bends of one radius
- * joined by a short slant, at most two full turns long along the route. It is deliberate (decision 0047 in
- * `.decisions/`): don't replace it with two quarter turns.
+ * joined by a short slant, at most two full turns long along the route. It is deliberate (see the kit graphs
+ * guide's edge routing): don't replace it with two quarter turns.
  */
 import type {Point} from '../edge-arrows.js'
 import {joinSplines, lineSpline, type Spline} from '../splines.js'

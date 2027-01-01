@@ -13,7 +13,7 @@ const scrub = (before, after) => [
   {progress: 1, edges: [edge(after)], cardBoxes: [card]},
 ]
 
-test('a relationship whose two routes pass a card on opposite sides may fade (decision 0054)', () => {
+test('a relationship whose two routes pass a card on opposite sides may fade', () => {
   assert.deepEqual(droppedEdges(scrub(down(80), down(220))), [])
 })
 

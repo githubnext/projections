@@ -378,9 +378,13 @@ target perpendicular to its face, finishing with the arrowhead's lead-in
 (`arrowHeadReach`). Joins are tangent-continuous, with one inflection and no
 doubling back. `orthogonalSpline` builds every route: horizontal and vertical
 runs joined by quarter turns of `routeRadius` (20), smaller only where a leg is
-too short. Its one named exception is a shift under two radii: a **brief S**
-(`briefSpline`), not two quarter turns
-([0047](../../.decisions/0047-brief-s.md)). `sTurn` only computes one.
+too short. Its one named exception is a sideways shift under two turns
+(`2 × routeRadius`, decided by `isBriefShift`): a **brief S** (`briefSpline`),
+two matching bends of one radius joined by a short slant of at most 10 units, no
+longer than two turns along the route. Two quarter turns can't make so small a
+shift at the standard radius without pinching into smaller turns, so don't
+replace a brief S with two. Any other slant in a route is a defect, and
+`link-shape` fails it. `sTurn` only computes one.
 
 A route prefers to turn in the gap immediately after its source (its band to the
 next layer) so edges leaving the same card in the same direction share a single
@@ -447,8 +451,20 @@ routes morph segment-by-segment by arc position while preserving tangent
 continuity; if morphing would clip a card, wiggle, bend further than either
 endpoint, or slant a straight run, the route crossfades out and in instead while
 anchoring its tail stub and lead-in to its cards so their lengths never distort.
-A route between still cards keeps one course that fits every layout; only one
-passing a card on opposite sides may fade (0054). See `drawnEdge`, `cardBox`.
+A route between still cards keeps one course that fits every layout. See
+`drawnEdge`, `cardBox`.
+
+**The round-card exception.** A relationship drawn at both ends of an animation
+stays drawn in every frame, moving continuously from one route to the other, but
+for one case: where its two layouts route it past a card both draw, on opposite
+sides, it fades out on its old route and in on its new one, since any continuous
+path from one side to the other would cross the card. The fades check
+(`droppedEdges`, run by the harness's `fades.spec.ts` and the kit's
+`scrubSuite`) recognizes the case itself, from the routes and cards at progress
+0 and 1 (`passesRoundCard`: both routes run past the card from beyond one end of
+it to beyond the other, on opposite sides). So such an arrow is never listed in
+`known-fades.json`, and an entry it covers must come off the list. A route that
+only nears a card isn't covered.
 
 **Arrowheads.** Every kit renderer draws the same arrowhead via
 `arrowHead(tip, direction)` and `arrowHeadStyle(color)`: an equilateral triangle

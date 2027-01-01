@@ -8,7 +8,7 @@
 //                                      views that place it or leave it out;
 //                                      and, drawn at both ends of an animated comparison, its least opacity in between,
 //                                      with the reason the known fades list it (`knownFade`), when they do, and
-//                                      `roundCard` when every drop is the kit's round-card exception (decision 0054).
+//                                      `roundCard` when every drop is the kit's round-card exception.
 //
 // A scenario lists the known fades that name no relationship it draws (`unknownFades`): a stale or renamed key.
 //
@@ -101,8 +101,8 @@ function leastOpacities(steps) {
 }
 
 /**
- * The relationships every drop of which (a step drawn below 0.999) is the kit's round-card exception (`passesRoundCard`,
- * decision 0054): the layouts held either side (`scenario.held`) run it past a card both draw on opposite sides.
+ * The relationships every drop of which (a step drawn below 0.999) is the kit's round-card exception (`passesRoundCard`):
+ * the layouts held either side (`scenario.held`) run it past a card both draw on opposite sides.
  */
 function roundCards(scenario, least) {
   const held = (scenario.held ?? []).map(frame => ({

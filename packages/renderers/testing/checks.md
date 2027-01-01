@@ -270,10 +270,10 @@ run them and the rest of the helpers.
   `routeRadius` (20 px) with no kink, smaller only to meet a turn, its start or
   lead-in. The one named exception is a brief S for a shift under two turns,
   never two quarter turns
-  ([decision 0047](../../../.decisions/0047-brief-s.md)). Fails on links marked
-  square (`routeMark`'s `shape`, as the built-ins mark theirs), at rest, half
-  way through the animation and in every frame of a scope switch; advises on
-  other links. Checked where `link-routes` is, and while the scope switches.
+  ([edge routing](../../../docs/guides/renderer-kit-graphs.md)). Fails on links
+  marked square (`routeMark`'s `shape`, as the built-ins mark theirs), at rest,
+  half way through the animation and in every frame of a scope switch; advises
+  on other links. Checked where `link-routes` is, and while the scope switches.
 - `status-glyphs`: Change status is drawn with the kit's change icons
   (`statusIcons`), never a text character. Fails for a glyph (`+`, `−`, `-`,
   `~`, `±`, `→` or `−/+`) drawn before a status word (`− Removed`), and, where a

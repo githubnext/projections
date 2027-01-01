@@ -228,8 +228,8 @@ export const checkDescriptions: Record<CheckId, string> = {
   'link-shape':
     'Every link a renderer routes between cards (data-projections-route) is drawn square, read ' +
     "from its path data: horizontal and vertical runs joined by quarter turns of 20px (the kit's `routeRadius`), " +
-    "smaller only where a turn meets the next, the route's start or its straight lead-in. The one named exception " +
-    '(decision 0047): a sideways shift under two turns is a brief S, two matching bends and a slant of at most 10px, ' +
+    "smaller only where a turn meets the next, the route's start or its straight lead-in. The one named exception: " +
+    'a sideways shift under two turns is a brief S, two matching bends and a slant of at most 10px, ' +
     'no longer than two turns (`briefSpline`), never two quarter turns. ' +
     "Fails for a diagonal run, a swoop (a small shift stretched longer), a curve that isn't a quarter turn square to " +
     'the page, a turn of any other radius and a kink (a join where the tangents either side differ: a corner without ' +

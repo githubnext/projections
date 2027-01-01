@@ -1672,7 +1672,12 @@ process.stdout.write(String(status))
 
 test('a release waits for a person to approve the release environment, which must be protected, and only then is attested', async t => {
   const {check, approve} = (await workflow('release-approval.yml')).jobs
-  assert.deepEqual(check.permissions, {actions: 'read'})
+  assert.deepEqual(check.permissions, {actions: 'read', contents: 'read'})
+  // The known-good rule runs from the tagged commit's checkout, which keeps no credentials.
+  const checkout = check.steps.findIndex(step => step.uses?.startsWith('actions/checkout@'))
+  const known = check.steps.findIndex(step => step.run?.includes('node tools/scripts/known-good.mjs'))
+  assert.ok(checkout > 0 && checkout < known, 'the checkout comes before the known-good check')
+  assert.deepEqual(check.steps[checkout].with, {'persist-credentials': false})
   assert.deepEqual(check.steps[0].env, {GH_TOKEN: '${{ github.token }}', ENVIRONMENT: 'release', TAGS: 'v*.*.*'})
   assert.deepEqual(approve.needs, ['check', 'local-checksums', 'global-checksums'], "dist's checksum files are rewritten first")
   assert.equal(approve.environment, 'release')

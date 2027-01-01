@@ -2693,15 +2693,22 @@ async fn the_port_and_pipe_transports_render_the_same_image() {
     }
 }
 
-/// A picture drawn in English (`--locale en-US`) is the one drawn without a locale, and one in another language draws.
+/// A picture drawn in English (`--locale en-US`) is the one drawn without a locale, and one in German says the
+/// definition's German: its summary names files by the noun its German catalog gives.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_locale_draws_and_english_is_the_default() {
+async fn a_locale_draws_in_its_language_and_english_is_the_default() {
     let Some(browser) = prerequisites("snapshot locale") else {
         return;
     };
     let (repo, base, head) = repository();
     let runner = crate::support::runner(repo.path().to_owned(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
-    let document = runner.compare_with("files", &base, &head, DefinitionSource::Base).unwrap().document;
+    let mut document = runner.compare_with("files", &base, &head, DefinitionSource::Base).unwrap().document;
+    for side in ["before", "after"] {
+        let provenance = &mut document[side]["provenance"];
+        provenance["definition"]["presentation"] = json!({"kinds": {"file": {"noun": {"singular": "file", "plural": "files"}}}});
+        provenance["definitionCatalogs"] =
+            json!({"de": {"/presentation/kinds/file/noun": {"forms": {"one": "Datei", "other": "Dateien"}}}});
+    }
     let request = |locale: Option<&str>| snapshot::Request {
         locale: locale.map(str::to_owned),
         document: document.clone(),
@@ -2735,6 +2742,7 @@ async fn a_locale_draws_and_english_is_the_default() {
     }
     let german = snapshot::render(request(Some("de"))).await.unwrap();
     assert_eq!(dimensions(&german.png), (400, 300));
+    assert!(same_image(&default.png, &german.png).is_err(), "German drew the English summary");
 }
 
 /// Renders that share a browser draw what a fresh browser draws: each page's context leaves nothing to the next.

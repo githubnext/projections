@@ -498,7 +498,7 @@ fn open(options: &Capture, browsers: &browser::Pool) -> Result<(Browser, Page)> 
     // Best effort: older browsers may lack some of these.
     for (method, params) in [
         ("Emulation.setTimezoneOverride", json!({"timezoneId": "UTC"})),
-        ("Emulation.setLocaleOverride", json!({"locale": "en-US"})),
+        ("Emulation.setLocaleOverride", json!({"locale": options.language()})),
         ("Emulation.setScrollbarsHidden", json!({"hidden": true})),
     ] {
         let _ = browser.call(method, params, Some(session), deadline);

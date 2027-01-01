@@ -38,8 +38,9 @@ pub(super) fn record(data: &mut Value, locale: Option<&str>) {
 
 /// Two-letter codes `Intl.Locale` (and so the renderer SDK, which keys catalogs by `Intl.Locale(tag).baseName`) reads as
 /// another language, beyond the deprecated codes a catalog may not be named by (`artifact::preferred_locale`): `sh` is
-/// `sr-Latn`, `tl` is `fil`. Listed by canonicalizing every two-letter code with `Intl.Locale`.
-const LANGUAGE_ALIASES: &[(&str, &str)] = &[("bh", "bho"), ("sh", "sr"), ("tl", "fil"), ("tw", "ak")];
+/// `sr-Latn`, `tl` is `fil`. Listed by canonicalizing every two-letter code with `Intl.Locale`. Norwegian's three count
+/// as one, since `no-bokmal` is `nb` and `no-nynorsk` `nn`.
+const LANGUAGE_ALIASES: &[(&str, &str)] = &[("bh", "bho"), ("sh", "sr"), ("tl", "fil"), ("tw", "ak"), ("nb", "no"), ("nn", "no")];
 
 /// `document` (an extraction or a comparison's two) with only the definition catalogs a view in `locale` may read: those
 /// of its language and English's, as the renderer SDK's chain (`localeChain`) reaches no further. A language the CLI
@@ -106,6 +107,14 @@ mod tests {
         );
         assert_eq!(kept(json!({"tl": {}, "fil": {}, "es": {}}), "fil"), json!({"tl": {}, "fil": {}}));
         assert_eq!(kept(json!({"id": {}, "in": {}, "ms": {}}), "in"), json!({"id": {}, "in": {}}));
+        let norwegian = json!({"nb": {}, "nn": {}, "no": {}, "no-bokmal": {}, "da": {}});
+        for locale in ["no-bokmal", "nb", "nn-NO"] {
+            assert_eq!(
+                kept(norwegian.clone(), locale),
+                json!({"nb": {}, "nn": {}, "no": {}, "no-bokmal": {}}),
+                "{locale}"
+            );
+        }
         // A locale whose language isn't a two-letter code (`ind` is `id`) keeps every catalog.
         assert_eq!(kept(json!({"id": {}, "ms": {}}), "ind"), json!({"id": {}, "ms": {}}));
     }

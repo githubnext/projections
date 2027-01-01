@@ -1,6 +1,6 @@
 # The workflows that run on pull_request_target or workflow_run: the default branch's workflow, run with the base
 # repository's token and secrets on a pull request's behalf, a fork's included (tools/scripts/check-workflow-triggers.mjs,
-# run by npm run check:workflow-triggers; decision 0128). Each entry names the workflow, the trigger and why it needs
+# run by npm run check:workflow-triggers). Each entry names the workflow, the trigger and why it needs
 # one; any other workflow that takes one fails, and so does an entry that no longer matches.
 allow:
   - workflow: .github/workflows/projections-pull-request.yml

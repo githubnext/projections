@@ -1,4 +1,4 @@
-// Privileged-trigger rule (decision 0128): a workflow that runs on `pull_request_target` or `workflow_run` runs the
+// Privileged-trigger rule: a workflow that runs on `pull_request_target` or `workflow_run` runs the
 // default branch's workflow with the base repository's token and secrets on a pull request's behalf, a fork's
 // included, so a mistake in one can hand them to code or input that pull request controls. Fails on any such trigger
 // that .github/privileged-triggers.yaml doesn't list, each entry with the workflow, the trigger and why it needs it;
@@ -56,7 +56,7 @@ if (import.meta.main) {
   ]
   if (problems.length) {
     throw new Error(
-      `A workflow runs on ${privileged.join(' or ')} only with a reason in ${list} (decision 0128): use another trigger, such as a schedule, or list it with why it needs one:\n${problems.join('\n')}`,
+      `A workflow runs on ${privileged.join(' or ')} only with a reason in ${list}: use another trigger, such as a schedule, or list it with why it needs one:\n${problems.join('\n')}`,
     )
   }
   console.log(

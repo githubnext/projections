@@ -124,7 +124,7 @@ export const PortabilitySchema = Closed({
 
 /**
  * `.github/privileged-triggers.yaml`: the workflows that may run on pull_request_target or workflow_run, each with why
- * (tools/scripts/check-workflow-triggers.mjs, decision 0128).
+ * (tools/scripts/check-workflow-triggers.mjs).
  */
 export const PrivilegedTriggersSchema = Closed({
   allow: Type.Array(

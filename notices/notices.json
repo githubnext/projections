@@ -31,7 +31,7 @@
     },
     {
       "name": "typebox",
-      "version": "1.4.3",
+      "version": "1.4.12",
       "license": "MIT",
       "path": "packages/extractors/drizzle-typescript/notices/typebox",
       "files": ["license"]

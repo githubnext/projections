@@ -4,6 +4,8 @@ import {StageBody} from './stage/body.js'
 import type {Side} from './modes.js'
 import type {PaneState} from './pane.js'
 import type {PaneEdge, PaneLabels} from './stage/layout.js'
+import {sideLabel, type RevisionFacts} from './revision-label.js'
+import {useHostMessages} from './ui/messages.js'
 import {ProjectionLegend} from './stage/legend.js'
 import {Medium} from '@githubnext/projections-renderer-sdk/react'
 
@@ -12,6 +14,12 @@ export interface ProjectionStageProps {
   projection: ProjectionController
   /** Visible labels for the before and after panes, for example revision names. Accessible names always say "Before revision" and "After revision". */
   labels?: {before?: ReactNode; after?: ReactNode}
+  /**
+   * The before and after revisions' parts as data (`RevisionFacts`), beside `labels`: a pane's chip or band draws the
+   * revision's name and subject from them, worded in the host's messages, rather than reading a string label back.
+   * The labels stay what the panes are named by (their headings for assistive technology, their tooltips).
+   */
+  revisions?: {before?: RevisionFacts | undefined; after?: RevisionFacts | undefined}
   /**
    * How side by side and swipe show each pane's label: as a header band above it (default `visible`), or as a quiet chip
    * overlaid on its frame (`chips`), on the renderer's own stage, taking no height. In side by side each pane has its
@@ -102,6 +110,7 @@ export function ProjectionStage(props: ProjectionStageProps) {
 function StageContent({
   projection,
   labels,
+  revisions,
   paneLabels = 'visible',
   hidden = false,
   stackBelow = 640,
@@ -115,6 +124,7 @@ function StageContent({
   className,
   style,
 }: ProjectionStageProps) {
+  const messages = useHostMessages()
   if (!projection.renderer) return null
   return (
     <div
@@ -131,8 +141,9 @@ function StageContent({
     >
       <StageBody
         projection={projection}
-        beforeLabel={labels?.before ?? 'Before'}
-        afterLabel={labels?.after ?? 'After'}
+        beforeLabel={sideLabel(labels?.before, revisions?.before, 'Before', messages)}
+        afterLabel={sideLabel(labels?.after, revisions?.after, 'After', messages)}
+        revisions={revisions ?? {}}
         stackBelow={stackBelow}
         renderStatus={renderStatus}
         fill={fill}

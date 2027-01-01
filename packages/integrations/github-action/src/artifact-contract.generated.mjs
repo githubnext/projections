@@ -55,4 +55,5 @@ export const artifactContract = {
       documentBytes: {extraction: 335544320, verification: 33554432},
     },
   },
+  pullRequestArtifact: {maxBytes: 1048576},
 }

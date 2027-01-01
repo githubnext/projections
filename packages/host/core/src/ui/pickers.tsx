@@ -1,15 +1,15 @@
 import {useEffect, useId, useRef, type ComponentProps} from 'react'
 import {ArrowLeftRight, ChevronDown} from 'lucide-react'
-import type {ComparisonPair} from '../pair.js'
+import type {ComparisonPair, ExtractionChoice} from '../pair.js'
 import {Button} from './components/button.js'
 import {Label} from './components/label.js'
 import {NativeSelect} from './components/native-select.js'
 import {cn} from './lib/utils.js'
 import {ToolbarPopover} from './toolbar-popover.js'
-import {revisionLabelName} from '../revision-label.js'
+import {readRevisionLabel, revisionName} from '../revision-label.js'
 import {pickerFocusMs} from '../constants.js'
 import {useHostMessages} from './messages.js'
-import {formatHostMessage} from '../messages.js'
+import {formatHostMessage, type HostMessages} from '../messages.js'
 
 // Choosing another pair remounts the picker (the view is recomputed), so the control the person used gets focus back.
 let pendingFocus: {slot: 'before' | 'after' | 'swap'; until: number} | undefined
@@ -18,7 +18,14 @@ const remember = (slot: 'before' | 'after' | 'swap') => {
   pendingFocus = {slot, until: Date.now() + pickerFocusMs}
 }
 
-/** The short part of a revision label: "v1 · base" → "v1". */
+/**
+ * The short name of a choice's revision, for a compact trigger: its facts' name (`revisionName`) when it has them, else
+ * its label's name read back ("v1 · base" → "v1"), for hosts that send only the text.
+ */
+function choiceName(choice: ExtractionChoice, words: HostMessages): string {
+  if (choice.revision) return revisionName(choice.revision, words)
+  else return readRevisionLabel(choice.label).name
+}
 
 /**
  * A revision select. `short` draws a compact trigger: the short revision name (truncated, with the full one as its
@@ -102,7 +109,7 @@ export function PairPicker({
       </Label>
       <RevisionSelect
         short={short}
-        label={pair.before ? revisionLabelName(pair.before.label) : words['revisions.none']}
+        label={pair.before ? choiceName(pair.before, words) : words['revisions.none']}
         ref={before}
         id={`${id}-before`}
         className={select}
@@ -142,7 +149,7 @@ export function PairPicker({
       </Label>
       <RevisionSelect
         short={short}
-        label={revisionLabelName(pair.after.label)}
+        label={choiceName(pair.after, words)}
         ref={after}
         id={`${id}-after`}
         className={select}
@@ -183,12 +190,12 @@ export function PairPicker({
             <span className="pj:min-w-0 pj:truncate">
               {comparing ? (
                 <>
-                  {revisionLabelName(pair.before!.label)}
+                  {choiceName(pair.before!, words)}
                   <span className="pj:px-1 pj:text-muted-foreground">→</span>
-                  {revisionLabelName(pair.after.label)}
+                  {choiceName(pair.after, words)}
                 </>
               ) : (
-                revisionLabelName(pair.after.label)
+                choiceName(pair.after, words)
               )}
             </span>
             <ChevronDown className="pj:size-3.5! pj:shrink-0 pj:text-muted-foreground" />

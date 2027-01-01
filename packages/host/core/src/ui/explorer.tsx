@@ -166,7 +166,12 @@ export function ComparisonExplorer(props: ComparisonExplorerProps) {
           renderer={resolution.renderer}
           rendererNotice={resolution.notice}
           {...(subject.mode === 'comparison'
-            ? {beforeLabel: pair.subjectLabels.before ?? 'Before', afterLabel: pair.subjectLabels.after ?? 'After'}
+            ? {
+                beforeLabel: pair.subjectLabels.before ?? 'Before',
+                afterLabel: pair.subjectLabels.after ?? 'After',
+                beforeRevision: pair.subjectRevisions?.before,
+                afterRevision: pair.subjectRevisions?.after,
+              }
             : {})}
           colorMode={colorMode}
           {...(props.themeTokens ? {themeTokens: props.themeTokens} : {})}

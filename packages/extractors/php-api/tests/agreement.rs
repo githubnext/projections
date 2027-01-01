@@ -2,6 +2,10 @@
 //! (`GitHubNext\Projections\PhpApi\Composer`, which `php-public-api` reads packages with) agree: both run over the same
 //! layouts and manifests, and the test fails when they differ. It runs the library with the PHP on `PATH`, as CI's
 //! runners provide it.
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; extractors start theirs through Context::tool"
+)]
 
 use projections_extractor_php_api::composer;
 use serde_json::{Value, json};

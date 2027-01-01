@@ -308,6 +308,9 @@ impl Runner {
         crate::network::declared::add_offline_variables(self, &mut environment);
         // Set by the runner for this run only, such as reading apart (`super::apart`).
         environment.extend(overrides);
+        // The extractor reports the programs its own code started beside its extraction or failure report, which the
+        // record of this run's starts adds as its own (`super::process::started`).
+        environment.insert(projections_extractor_sdk::launch::REPORT_STARTED.to_owned(), "1".to_owned());
         // An extractor reading the revision from Git objects runs Git itself.
         if request["repository"]["git"].is_object() && self.isolation.is_none() {
             Self::add_git_installation(&mut environment);
@@ -415,6 +418,13 @@ impl Runner {
             .map_err(|error| start_advice(definition, error))
             .map_err(|error| super::temporary::disk_advice(error, &parent))
         };
+        // What a failed extractor reported it started is recorded before its log lists the run's starts.
+        let output = output.inspect_err(|error| {
+            if let Some(failure) = error.downcast_ref::<super::ProcessFailure>() {
+                let reported = projections_extractor_sdk::launch::read_started(&failure.stdout);
+                super::process::started::reported(&purpose, &reported);
+            }
+        });
         // Outside CI, a failure's whole error goes to a file of its own, which the failure names.
         let output = output.map_err(|error| super::failure_log::recorded(self.cache_base().ok(), definition, argv, error))?;
         self.record_output(
@@ -423,7 +433,10 @@ impl Runner {
             &output.recorded_stderr(),
         );
         let bytes = output.stdout.len() as u64;
-        let (extraction, mut warnings) = super::limits::decode(definition, &output.stdout)?;
+        let mut reported = Vec::new();
+        let decoded = super::limits::decode(definition, &output.stdout, &mut reported);
+        super::process::started::reported(&purpose, &reported);
+        let (extraction, mut warnings) = decoded?;
         // The bundled SDK says on stderr that it ran in place of one the project installed.
         let fallbacks = [
             node.is_some().then(|| crate::node::fallback_warning(&output.stderr)).flatten(),

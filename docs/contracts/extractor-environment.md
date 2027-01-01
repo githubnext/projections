@@ -16,6 +16,7 @@ The runner gives the extractor process a minimal, explicit environment:
 | `GOCACHE`                                         | Projections' own Go build cache, replacing a granted value              |
 | `CARGO_TARGET_DIR`                                | A Cargo target directory Projections keeps, replacing a granted value   |
 | `PROJECTIONS_EXTRACTOR_CACHE` (custom extractors) | The projection's own cache directory, as `cache.directory`              |
+| `PROJECTIONS_REPORT_STARTED`                      | `1`: report `started` ([the programs it started](extractor-started.md)) |
 
 A Python, TypeScript or PHP built-in runs its program, and that program's
 interpreter's version probe, with this environment but for three variables, set

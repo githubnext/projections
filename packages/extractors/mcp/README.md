@@ -50,7 +50,8 @@ serde_json = "1"
 - `Stdio::start` starts the server without a shell, in the extractor's own
   process group (which the runner stops whole when the extractor finishes, times
   out or is cancelled, so what the server starts stops too), with exactly the
-  environment it's given; `list(exchange, version)` speaks MCP to it over any
+  environment it's given, through the SDK's `launch`, which records the start
+  and how the server ended; `list(exchange, version)` speaks MCP to it over any
   `Exchange`: `initialize` (`PROTOCOL_VERSION`), then
   `notifications/initialized`, then `tools/list`, `resources/list`,
   `resources/templates/list` and `prompts/list` for each capability the server

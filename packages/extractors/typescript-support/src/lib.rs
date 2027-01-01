@@ -2,6 +2,13 @@
 //! TypeScript extractors (`typescript-public-api`, `effect-di`, `nestjs-di`, `nestjs-routes` and `prisma-schema`),
 //! and states the rules it reads a package's manifest by for callers that
 //! don't run it ([`manifest`]).
+#![cfg_attr(
+    test,
+    allow(
+        clippy::disallowed_methods,
+        reason = "tests start their fixtures' programs directly; extractors start theirs through Context::tool"
+    )
+)]
 
 use anyhow::{Result, ensure};
 use projections_extractor_sdk::{Context, Diagnostic, Failed, Failure, fail, parse_json, programs};
@@ -199,7 +206,7 @@ fn total_memory_mib() -> Option<u64> {
     }
     #[cfg(target_os = "macos")]
     {
-        let output = std::process::Command::new("/usr/sbin/sysctl")
+        let output = projections_extractor_sdk::launch::launch("/usr/sbin/sysctl", Some("Reading the machine's memory"))
             .args(["-n", "hw.memsize"])
             .output()
             .ok()?;

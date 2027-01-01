@@ -56,6 +56,8 @@ pub(crate) enum Outcome {
     Ended(String),
     /// Ran past its time and was stopped.
     TimedOut,
+    /// Stopped by the code that started it.
+    Stopped,
     /// Couldn't start, and why.
     DidNotStart(String),
 }
@@ -84,6 +86,7 @@ impl Entry {
             Outcome::Running => "started".to_owned(),
             Outcome::Ended(ended) => ended.clone(),
             Outcome::TimedOut => "timed out and was stopped".to_owned(),
+            Outcome::Stopped => "was stopped".to_owned(),
             Outcome::DidNotStart(reason) => format!("didn't start: {reason}"),
         };
         let directory = self.directory.as_deref().map_or_else(
@@ -157,6 +160,32 @@ pub(super) fn record(program: &OsStr, purpose: &str, directory: Option<PathBuf>,
     Start(number)
 }
 
+/// Records the programs an extractor reported it started (`started`, beside its extraction or failure report), each
+/// attributed to it: `by` is its own start's purpose (`extractor of api`). What an extractor reports is its own
+/// account, read as it says it.
+pub(crate) fn reported(by: &str, starts: &[projections_extractor_sdk::launch::Started]) {
+    use projections_extractor_sdk::launch::Outcome as Reported;
+    for start in starts {
+        let purpose = match &start.purpose {
+            Some(purpose) => format!("{purpose}, by the {by}"),
+            None => format!("by the {by}"),
+        };
+        let outcome = match &start.outcome {
+            Reported::Running => Outcome::Running,
+            Reported::Exited(code) => Outcome::Ended(format!("exited with {code}")),
+            Reported::Ended(how) => Outcome::Ended(format!("ended: {how}")),
+            Reported::Stopped => Outcome::Stopped,
+            Reported::NotStarted(reason) => Outcome::DidNotStart(reason.clone()),
+        };
+        record(
+            OsStr::new(&start.program),
+            &purpose,
+            start.directory.as_deref().map(PathBuf::from),
+            outcome,
+        );
+    }
+}
+
 /// Records how start `number` went, and says it under `--verbose`.
 fn update(number: u64, outcome: Outcome) {
     let mut starts = STARTS.lock().unwrap_or_else(|error| error.into_inner());
@@ -212,6 +241,46 @@ mod tests {
         assert!(line.contains(&format!(": {} (", found.display())), "the program as found: {line}");
         assert!(line.ends_with(": exited with 0"), "{line}");
         assert!(line.contains(&format!(" in {}: ", directory.path().display())), "{line}");
+    }
+
+    #[test]
+    fn an_extractors_starts_are_recorded_as_its_own() {
+        use projections_extractor_sdk::launch::{Outcome as Reported, Started};
+        let directory = std::env::temp_dir();
+        reported(
+            "extractor of reported-starts",
+            &[
+                Started {
+                    program: "/usr/bin/git".into(),
+                    purpose: Some("Reading the revision with Git".into()),
+                    directory: directory.to_str().map(str::to_owned),
+                    outcome: Reported::Exited(0),
+                },
+                Started {
+                    program: "npm".into(),
+                    purpose: None,
+                    directory: None,
+                    outcome: Reported::NotStarted("No such file or directory".into()),
+                },
+            ],
+        );
+        let lines: Vec<String> = listed()
+            .into_iter()
+            .filter(|line| line.contains("by the extractor of reported-starts)"))
+            .collect();
+        assert_eq!(lines.len(), 2, "{lines:?}");
+        assert!(
+            lines[0].contains(": /usr/bin/git (Reading the revision with Git, by the extractor of reported-starts) in ")
+                && lines[0].ends_with(": exited with 0"),
+            "{}",
+            lines[0]
+        );
+        assert!(
+            lines[1]
+                .contains(": npm (by the extractor of reported-starts) in an unknown directory: didn't start: No such file or directory"),
+            "{}",
+            lines[1]
+        );
     }
 
     #[test]

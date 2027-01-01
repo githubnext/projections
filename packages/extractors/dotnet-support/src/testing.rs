@@ -7,7 +7,6 @@ use anyhow::{Result, anyhow, ensure};
 use projections_extractor_sdk::{Context, parse_json};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::OnceLock;
 
 /// The tool that writes the facts, in `sdk-dotnet`, whose `global.json` selects the SDK that builds it.
@@ -41,7 +40,7 @@ fn build(executable: &str) -> Result<PathBuf> {
     let crate_directory = Path::new(env!("CARGO_MANIFEST_DIR"));
     let workspace = crate_directory.join("..").join("..").join("..");
     let output = workspace.join("target").join("dotnet-support-facts");
-    let status = Command::new(executable)
+    let status = projections_extractor_sdk::launch::launch(executable, Some("Building the facts tool"))
         .current_dir(crate_directory.join("..").join("sdk-dotnet"))
         .args([
             "build",

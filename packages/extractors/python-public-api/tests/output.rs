@@ -3,7 +3,7 @@
 //! Python 3, as an extraction does.
 
 use projections_extractor_python_public_api::{ID, collect};
-use projections_extractor_sdk::{repository_files, spawn_bounded, testing};
+use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
@@ -72,7 +72,7 @@ fn check(name: &str, root: &Path, inputs: Value) {
     let cx = testing::context(&root, definition)
         .with_files(repository_files(&root).unwrap())
         .with_environment(BTreeMap::from([("PATH".to_owned(), path)]))
-        .with_tools(|call| spawn_bounded(call.argv, call.cwd, call.stdin, call.environment, call.max_stdout));
+        .with_tools(testing::run_tool);
     match testing::extract(&cx, collect) {
         Ok(extraction) => golden(
             &goldens.join(format!("{name}.json")),

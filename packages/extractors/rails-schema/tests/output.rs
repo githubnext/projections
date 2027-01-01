@@ -8,7 +8,7 @@
 //! is read in, so they are compared in that order; everything else is compared byte for byte.
 
 use projections_extractor_rails_schema::collect;
-use projections_extractor_sdk::{repository_files, spawn_bounded, testing};
+use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
@@ -131,7 +131,7 @@ fn check(case: &Value, root: &Path) {
     let cx = testing::context(root, definition)
         .with_files(files)
         .with_environment(BTreeMap::from([("PATH".to_owned(), path)]))
-        .with_tools(|call| spawn_bounded(call.argv, call.cwd, call.stdin, call.environment, call.max_stdout));
+        .with_tools(testing::run_tool);
     match testing::extract(&cx, collect) {
         Ok(value) => extraction(name, &case["extraction"], &value),
         Err(error) => golden(name, "failure", case["failure"].as_str(), &format!("{error:#}\n")),

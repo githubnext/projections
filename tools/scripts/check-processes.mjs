@@ -1,8 +1,10 @@
 // Rule `processes/chokepoint`: the CLI starts its programs through one recorded place, so a run lists what the CLI
-// started (`--verbose`, and a failed extraction's log). The list is an audit trail of the CLI's own code, not a
-// guarantee: what those programs start in turn is invisible to it. This flags a process start anywhere else in the code
-// each language's entry reads, tests aside; later languages add their own entry to `languages`. Rust is also checked by
-// Clippy (`disallowed-methods` in packages/cli/clippy.toml); this fails before a build does.
+// started (`--verbose`, and a failed extraction's log), and the Rust SDK and the Rust built-ins start theirs through one
+// of their own, which an extractor reports to the runner. The list is an audit trail of that code, not a guarantee: what
+// those programs start in turn is invisible to it. This flags a process start anywhere else in the code each language's
+// entry reads, tests aside; later languages add their own entry to `languages`. Rust is also checked by Clippy
+// (`disallowed-methods` in packages/cli/clippy.toml and packages/extractors/clippy.toml); this fails before a build
+// does.
 import {execFileSync} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
@@ -16,20 +18,25 @@ export function rustTestFile(path) {
   return /(?:^|\/)(?:tests|test_support|[\w-]+_tests)\.rs$/u.test(path) || /\/tests\//u.test(path)
 }
 
+/** Whether `path` is Rust source of the CLI or of an extractor crate (the Rust SDK and the built-ins written with it). */
+function rustSource(path) {
+  return (path.startsWith('packages/cli/src/') || /^packages\/extractors\/[^/]+\/src\//u.test(path)) && path.endsWith('.rs')
+}
+
 /**
- * The languages checked: the files each reads (`read`), the one file per language that may start a process
- * (`chokepoint`), what starts one there (`starts`, matched against code with its strings and comments blanked) and what
- * to do instead (`advice`).
+ * The languages checked: the files each reads (`read`), the files that may start a process (`chokepoints`: one for
+ * each program of the language, the CLI and the SDK its extractors are written with), what starts one there (`starts`,
+ * matched against code with its strings and comments blanked) and what to do instead (`advice`).
  */
 export const languages = [
   {
     name: 'Rust',
-    chokepoint: 'packages/cli/src/runtime/process/launch.rs',
-    read: path => path.startsWith('packages/cli/src/') && path.endsWith('.rs') && !rustTestFile(path),
+    chokepoints: ['packages/cli/src/runtime/process/launch.rs', 'packages/extractors/sdk/src/launch.rs'],
+    read: path => rustSource(path) && !rustTestFile(path),
     starts: /\bCommand\s*::\s*new\s*\(/gu,
     withoutTests: rustWithoutTests,
     advice:
-      "Start a process with crate::runtime::launch (packages/cli/src/runtime/process/launch.rs), which records it for --verbose and the run's log",
+      "Start a process with crate::runtime::launch in the CLI (packages/cli/src/runtime/process/launch.rs), or with Context::tool in an extractor (projections_extractor_sdk::launch for what it can't run), which records it for --verbose and the run's log",
   },
 ]
 
@@ -95,7 +102,7 @@ if (import.meta.main) {
   const problems = []
   const counts = []
   for (const language of languages) {
-    const paths = tracked.filter(path => language.read(path) && path !== language.chokepoint)
+    const paths = tracked.filter(path => language.read(path) && !language.chokepoints.includes(path))
     for (const path of paths) {
       let text
       try {

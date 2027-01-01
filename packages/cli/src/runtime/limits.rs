@@ -163,9 +163,14 @@ pub(super) fn record_warnings(document: &mut Value, warnings: &[projections_extr
 }
 
 /// The extraction the extractor wrote, read by the Engine ([`super::extractor_output`]) with its warnings, within the
-/// definition's entity limit; an extraction over it says which setting to raise.
-pub(super) fn decode(definition: &Value, stdout: &str) -> Result<(Value, Vec<projections_extractor_sdk::Diagnostic>)> {
-    let (extraction, warnings) = super::extractor_output::read(stdout).map_err(|error| entities_advice(definition, error))?;
+/// definition's entity limit; an extraction over it says which setting to raise. The programs the extractor reported it
+/// started go in `started`.
+pub(super) fn decode(
+    definition: &Value,
+    stdout: &str,
+    started: &mut Vec<projections_extractor_sdk::launch::Started>,
+) -> Result<(Value, Vec<projections_extractor_sdk::Diagnostic>)> {
+    let (extraction, warnings) = super::extractor_output::read(stdout, started).map_err(|error| entities_advice(definition, error))?;
     let count = extraction["entities"].as_array().map_or(0, Vec::len) as u64;
     if let Some(message) = entities_error(definition, count) {
         bail!(message);

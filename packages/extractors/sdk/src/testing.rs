@@ -71,7 +71,7 @@ pub fn request(root: &Path, definition: Value, trusted: bool) -> Value {
 /// When Git doesn't run or fails.
 pub fn git_objects(checkout: &Path, definition: Value, trusted: bool) -> Value {
     let git = |args: &[&str]| {
-        let output = std::process::Command::new("git")
+        let output = crate::launch::launch("git", Some("Preparing a test's Git objects"))
             .args(args)
             .current_dir(checkout)
             .output()
@@ -115,6 +115,16 @@ fn with_trust(root: &Path, definition: Value, trusted: bool) -> Context {
             let missing = std::io::Error::new(std::io::ErrorKind::NotFound, "No such file");
             Err(anyhow::Error::new(missing).context(format!("Could not start {}", invocation.argv[0])))
         })
+}
+
+/// Runs `call` as a child process, its program as its argv names it, bounded as it says, through [`crate::launch`]: for a
+/// test context's [`Context::with_tools`] that runs real tools, as `spawn_bounded` did.
+///
+/// # Errors
+///
+/// As a tool [`Context::tool`] runs fails.
+pub fn run_tool(call: &crate::Invocation<'_>) -> anyhow::Result<Output> {
+    crate::process::bounded(call.argv, call.cwd, call.stdin, call.environment, call.max_stdout, call.purpose)
 }
 
 /// A stand-in for a tool: argv and working directory in, output out.

@@ -9,12 +9,13 @@
 //! the tree is listed when the extractor first lists or reads it.
 //! A declared scope narrows the files and refuses reads outside it.
 
+use crate::launch::{Launch, Start};
 use crate::paths::{path, read_beneath, repository_files, repository_path};
 use anyhow::{Context as _, Result, anyhow, bail, ensure};
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::process::{Child, ChildStdin, ChildStdout, Stdio};
 use std::sync::{Mutex, OnceLock};
 
 /// One file of the examined revision.
@@ -57,6 +58,7 @@ pub(crate) struct GitObjects {
 
 struct Batch {
     child: Child,
+    start: Start,
     input: ChildStdin,
     output: BufReader<ChildStdout>,
 }
@@ -65,14 +67,22 @@ impl Drop for Batch {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
+        self.start.stopped();
     }
 }
 
+/// Why the SDK starts Git, as the record of the programs it started says it ([`crate::launch`]).
+const GIT_PURPOSE: &str = "Reading the revision with Git";
+
 /// Git, configured as the runner configures it: no system or global
 /// configuration, hooks, filesystem monitor or replacement objects. It is the
-/// machine's Git, found as a program run without trust is ([`git_program`]).
-pub(crate) fn git(directory: Option<&Path>, cwd: Option<&Path>, args: &[&str]) -> Result<Command> {
-    let mut command = Command::new(git_program(directory, cwd)?);
+/// machine's Git, found as a program run without trust is ([`git_program`]), and started through [`crate::launch`].
+pub(crate) fn git(directory: Option<&Path>, cwd: Option<&Path>, args: &[&str]) -> Result<Launch> {
+    let program = git_program(directory, cwd).inspect_err(|error| {
+        let here = std::env::current_dir().unwrap_or_default();
+        crate::launch::not_started("git", Some(GIT_PURPOSE), cwd.unwrap_or(&here), &format!("{error:#}"));
+    })?;
+    let mut command = crate::launch::launch(program, Some(GIT_PURPOSE));
     if let Some(directory) = directory {
         command.arg("--git-dir").arg(directory);
     }
@@ -116,7 +126,7 @@ fn git_program_on(directory: Option<&Path>, cwd: Option<&Path>, path: &std::ffi:
 /// What `command` wrote to stdout. When Git fails, its error is a [`crate::Failure`], so what Git wrote stays in the
 /// run's log and out of the failure the extractor reports ([`crate::Failed::of`]); its stdout, the listing it was
 /// asked for, is left out.
-fn git_output(mut command: Command) -> Result<Vec<u8>> {
+fn git_output(mut command: Launch) -> Result<Vec<u8>> {
     let output = command
         .stdout(Stdio::piped())
         .output()
@@ -194,7 +204,7 @@ impl GitObjects {
 
     /// A `git cat-file` reading object IDs from its standard input, one per line.
     fn start(&self, mode: &str) -> Result<Batch> {
-        let mut child = git(Some(&self.directory), None, &["cat-file", mode])?
+        let (mut child, start) = git(Some(&self.directory), None, &["cat-file", mode])?
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -202,7 +212,12 @@ impl GitObjects {
             .context("Could not start git, which reading the revision needs")?;
         let input = child.stdin.take().context("git stdin")?;
         let output = BufReader::new(child.stdout.take().context("git stdout")?);
-        Ok(Batch { child, input, output })
+        Ok(Batch {
+            child,
+            start,
+            input,
+            output,
+        })
     }
 
     /// The size of blob `object`, looked up when first asked for: only files the extractor reads within its scope

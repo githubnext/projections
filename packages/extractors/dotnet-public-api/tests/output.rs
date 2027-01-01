@@ -6,6 +6,10 @@
 //! `PROJECTIONS_NATIVE_TESTS=1`), with a .NET SDK (`PROJECTIONS_DOTNET_EXECUTABLE`, default `dotnet` on `PATH`). The
 //! fixtures' packages are restored once from `PROJECTIONS_NUGET_SOURCE` (default the package feed proxy CI uses), then
 //! extraction restores only from that cache.
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; extractors start theirs through Context::tool"
+)]
 
 use projections_extractor_dotnet_public_api::collect;
 use projections_extractor_dotnet_support::{Contract, testing::facts};

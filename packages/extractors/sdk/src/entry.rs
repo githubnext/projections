@@ -79,7 +79,11 @@ pub fn serve_with(summaries: Summaries, context: Result<Context>, collect: impl 
             // Every failure is published where the runner reads it: the one the extractor said ([`crate::fail`]), else
             // its own error without what a tool wrote, so the runner never has to pick a line of stderr.
             let failed = Failed::summarized(&error, summaries);
-            let report = format!("{}\n", failure_report(&failed, &warnings));
+            let mut report = failure_report(&failed, &warnings);
+            if let Some(report) = report.as_object_mut() {
+                with_started(report);
+            }
+            let report = format!("{report}\n");
             if let Err(unpublished) = publish(target.as_ref(), report.as_bytes(), &mut stdout) {
                 let _ = writeln!(stderr, "The failure report could not be published: {unpublished}");
             }
@@ -114,7 +118,8 @@ fn within(target: Option<&Target>, extraction: String) -> Result<String> {
     }
 }
 
-/// `extraction` as JSON with the warnings reported while extracting it, its own (a helper's, say) first.
+/// `extraction` as JSON with the warnings reported while extracting it, its own (a helper's, say) first, and the
+/// programs started ([`with_started`]).
 fn with_warnings(cx: &Context, mut extraction: Value) -> Result<String> {
     if let Some(object) = extraction.as_object_mut() {
         for warning in take_warnings(object) {
@@ -124,8 +129,20 @@ fn with_warnings(cx: &Context, mut extraction: Value) -> Result<String> {
         if !warnings.is_empty() {
             object.insert("warnings".to_owned(), warnings.iter().map(Diagnostic::json).collect());
         }
+        with_started(object);
     }
     Ok(serde_json::to_string(&extraction)?)
+}
+
+/// `document` (an extraction or a failure report) with `started`, the programs this process started
+/// ([`crate::launch`]), after those a helper it ran reported in it, when the runner asks for them
+/// ([`crate::launch::REPORT_STARTED`]); without it, with none, as a runner that doesn't ask would reject the name.
+fn with_started(document: &mut serde_json::Map<String, Value>) {
+    crate::launch::adopt(crate::launch::take_started(document));
+    let started = crate::launch::started();
+    if crate::launch::reporting() && !started.is_empty() {
+        document.insert("started".to_owned(), started.iter().map(crate::launch::Started::json).collect());
+    }
 }
 
 /// `text` without credentials ([`crate::redaction::without_credentials`]), cut at `maximum` bytes with a marker: removed

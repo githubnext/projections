@@ -327,27 +327,20 @@ words: it says where the problem is with `path`, `line` and `code`, and never
 quotes the sources or a tool's output, which can hold a credential. Those belong
 on stderr, the run's log.
 
-The protocol reserves the top-level names `failure` and `warnings` in what an
-extractor writes: neither is a field of an extraction in any schema, and the
-Engine rejects an extraction that has one, so a schema's own warnings or
-failures go in `metadata` or an item's `data`. The runner parses the extractor's
-stdout as JSON once, takes these from the parsed top-level object (whatever way
-the key is spelled, `"warn\u0069ngs"` included), and gives the Engine the rest
-as the extraction. A `failure` in the output of an extractor that exited
-successfully is an error.
+The protocol reserves the top-level names `failure`, `warnings` and `started`
+([the programs an extractor started](extractor-started.md)) in what an extractor
+writes: none is a field of an extraction in any schema, and the Engine rejects
+an extraction that has one, so a schema's own warnings or failures go in
+`metadata` or an item's `data`. The runner parses the extractor's stdout as JSON
+once, takes these from the parsed top-level object (whatever way the key is
+spelled, `"warn\u0069ngs"` included), and gives the Engine the rest as the
+extraction. A `failure` in the output of an extractor that exited successfully
+is an error.
 
 ### Reading apart
 
 An extractor whose input is too large to read at once can ask to be run again
-reading it in parts: it fails with a report whose `first.code` is `retry-apart`.
-The runner then runs it once more, with `PROJECTIONS_READ_APART=1` in its
-environment and a fresh timeout of the same size (`execution.timeoutMs`), since
-the first run spent its time finding it couldn't. Run so, it reads its parts one
-at a time and announces each it begins on stderr (`Reading apart: <part>`), so a
-run that still runs out of time says which part it was reading. A grouped
-`typescript-public-api` whose packages run out of memory read together does
-this. The Rust SDK's `apart` module has `retry_apart`, `reading_apart` and
-`announce_part`.
+reading it in parts: see [reading apart](extractor-reading-apart.md).
 
 ## An absent subject
 
@@ -492,6 +485,7 @@ lists both):
 | `pipeline` | `composition` |
 | `extension-harness` | `preservation`, `well-formed` |
 | `redaction` | — none yet |
+| `process-starts` | `started` |
 
 <!-- end generated: sdk-tiers -->
 

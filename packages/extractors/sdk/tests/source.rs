@@ -1,4 +1,8 @@
 //! How an extractor reads the revision: Git objects, a checkout in place, and a scope.
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; extractors start theirs through Context::tool"
+)]
 
 use projections_extractor_sdk::Context;
 use serde_json::{Value, json};

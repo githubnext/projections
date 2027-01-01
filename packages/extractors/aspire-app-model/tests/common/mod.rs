@@ -1,9 +1,12 @@
 //! What the tests that run the built-in's program share: its fixtures, and a context that runs it as an extraction
 //! does, on this machine's .NET runtime.
-
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; extractors start theirs through Context::tool"
+)]
 #![allow(dead_code)]
 
-use projections_extractor_sdk::{Context, spawn_bounded, testing};
+use projections_extractor_sdk::{Context, testing};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -73,5 +76,5 @@ pub fn context(root: &Path, inputs: Value) -> Context {
         .context(root, definition)
         .with_files(files)
         .with_environment(path())
-        .with_tools(|call| spawn_bounded(call.argv, call.cwd, call.stdin, call.environment, call.max_stdout))
+        .with_tools(testing::run_tool)
 }

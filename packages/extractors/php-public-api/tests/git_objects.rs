@@ -1,6 +1,10 @@
 //! php-public-api reads a commit from Git objects, with nothing on disk, as the runner gives a built-in that declares
 //! `access: files` a commit (`repository.mode` `git-objects`): its extraction is the one it writes for the same files in a
 //! directory, pinned in `tests/fixtures/goldens`.
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; extractors start theirs through Context::tool"
+)]
 
 use projections_extractor_php_public_api::{ID, collect};
 use projections_extractor_sdk::{Context, testing};

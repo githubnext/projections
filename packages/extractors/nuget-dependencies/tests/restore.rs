@@ -1,4 +1,8 @@
 //! Importing a revision's assets, and restoring each revision when they aren't part of it.
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; extractors start theirs through Context::tool"
+)]
 
 use projections_extractor_dotnet_support::FIRST_RUN;
 use projections_extractor_nuget_dependencies::{collect, requires_trust};

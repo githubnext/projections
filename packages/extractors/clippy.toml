@@ -1,0 +1,8 @@
+# Projections' own code starts programs only through one place per language, so a run lists what our code started
+# (`--verbose`, and a failed extraction's log). In the extractor crates, the Rust SDK and the built-ins written with
+# it, that place is `projections_extractor_sdk::launch` (sdk/src/launch.rs), the only function that creates a
+# `Command`: run a tool with `Context::tool`, which starts it there. Tests, which start their fixtures' programs
+# directly, allow it (npm run check:processes checks the same).
+disallowed-methods = [
+  { path = "std::process::Command::new", reason = "start a process with Context::tool, or projections_extractor_sdk::launch, which records it" },
+]

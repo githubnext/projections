@@ -15,7 +15,7 @@ fn by_default_a_summary_is_only_the_sdks_words() {
 #[test]
 fn a_tool_that_never_started_says_only_which() {
     let argv = ["/nonexistent/tool".to_owned()];
-    let missing = crate::spawn_bounded(&argv, std::path::Path::new("/"), None, &Default::default(), 10).unwrap_err();
+    let missing = crate::process::bounded(&argv, std::path::Path::new("/"), None, &Default::default(), 10, None).unwrap_err();
     let error = missing.context("Token s3cr3t-wrapper failed");
     assert_eq!(
         Failed::summarized(&error, Summaries::Sdk).summary,
@@ -27,14 +27,14 @@ fn a_tool_that_never_started_says_only_which() {
 #[test]
 fn a_summary_cut_to_its_bound_has_no_words_which_would_say_more() {
     let exited = ["/bin/sh", "-c", "exit 3"].map(str::to_owned);
-    let failure = || crate::spawn_bounded(&exited, std::path::Path::new("/"), None, &Default::default(), 10).unwrap_err();
+    let failure = || crate::process::bounded(&exited, std::path::Path::new("/"), None, &Default::default(), 10, None).unwrap_err();
     let short = Failed::summarized(&purposed(Some("Building"), failure()), Summaries::Sdk);
     assert_eq!(short.words.len(), 2, "{short:?}");
     let long = Failed::summarized(&purposed(Some(&"Building ".repeat(120)), failure()), Summaries::Sdk);
     assert!(long.summary.ends_with('…'), "{}", long.summary);
     assert!(long.words.is_empty(), "{:?}", long.words);
     let tool = format!("/{}", "t".repeat(1100));
-    let missing = crate::spawn_bounded(&[tool], std::path::Path::new("/"), None, &Default::default(), 10).unwrap_err();
+    let missing = crate::process::bounded(&[tool], std::path::Path::new("/"), None, &Default::default(), 10, None).unwrap_err();
     let unstarted = Failed::summarized(&missing, Summaries::Sdk);
     assert!(unstarted.summary.ends_with('…'), "{}", unstarted.summary);
     assert!(unstarted.words.is_empty(), "{:?}", unstarted.words);
@@ -44,7 +44,7 @@ fn a_summary_cut_to_its_bound_has_no_words_which_would_say_more() {
 #[test]
 fn a_purpose_leads_either_summary_once_and_the_tool_s_error_stays_its_root() {
     let argv = ["/nonexistent/tool".to_owned()];
-    let missing = crate::spawn_bounded(&argv, std::path::Path::new("/"), None, &Default::default(), 10).unwrap_err();
+    let missing = crate::process::bounded(&argv, std::path::Path::new("/"), None, &Default::default(), 10, None).unwrap_err();
     let purposed_twice = purposed(Some(" Reading\tthe\n packages "), purposed(Some("Reading the packages"), missing));
     let error = crate::tool_failure("/nonexistent/tool", purposed_twice);
     assert!(error.downcast_ref::<crate::process::NotStarted>().is_some(), "{error:#}");
@@ -59,7 +59,7 @@ fn a_purpose_leads_either_summary_once_and_the_tool_s_error_stays_its_root() {
     );
     assert_eq!(shared.matches("Reading the packages").count(), 1, "{shared}");
     let exited = ["/bin/sh", "-c", "exit 3"].map(str::to_owned);
-    let failure = crate::spawn_bounded(&exited, std::path::Path::new("/"), None, &Default::default(), 10).unwrap_err();
+    let failure = crate::process::bounded(&exited, std::path::Path::new("/"), None, &Default::default(), 10, None).unwrap_err();
     let error = purposed(Some("Building the application"), failure);
     assert!(error.downcast_ref::<crate::Failure>().is_some());
     assert_eq!(
@@ -67,7 +67,7 @@ fn a_purpose_leads_either_summary_once_and_the_tool_s_error_stays_its_root() {
         "Building the application failed: /bin/sh exited with exit code 3"
     );
     let wordy = ["/bin/sh", "-c", "echo too much"].map(str::to_owned);
-    let over = crate::spawn_bounded(&wordy, std::path::Path::new("/"), None, &Default::default(), 1).unwrap_err();
+    let over = crate::process::bounded(&wordy, std::path::Path::new("/"), None, &Default::default(), 1, None).unwrap_err();
     assert!(purposed(Some("Listing"), over).downcast_ref::<crate::TooMuchOutput>().is_some());
 }
 

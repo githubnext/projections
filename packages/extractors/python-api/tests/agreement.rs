@@ -4,6 +4,10 @@
 //! same: the packages found, their modules, whether it declares a project and setuptools builds it, the Python it
 //! requires and whether an interpreter is too old for it. The cases are the layout tests' and the built-in's fixtures,
 //! read from disk. It runs the library with this machine's Python 3.
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; extractors start theirs through Context::tool"
+)]
 
 use projections_extractor_python_api::layout::{self, Package};
 use projections_extractor_python_api::modules::modules;

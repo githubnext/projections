@@ -3,12 +3,16 @@
 //! scope reads an AppHost in: its extraction is the one it writes for the same files in a directory, pinned in
 //! `tests/fixtures/goldens`. It runs the built-in's program, so it runs where the program is published and a .NET 10
 //! runtime is on PATH, and always with the native .NET suites.
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; extractors start theirs through Context::tool"
+)]
 
 mod common;
 
 use common::{fixtures, ready};
 use projections_extractor_aspire_app_model::{ID, collect};
-use projections_extractor_sdk::{Context, spawn_bounded, testing};
+use projections_extractor_sdk::{Context, testing};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
@@ -87,7 +91,7 @@ fn objects(root: &Path, tree: &str, inputs: Value, path: String) -> Context {
     Context::new(ID, request)
         .unwrap()
         .with_environment(BTreeMap::from([("PATH".to_owned(), path)]))
-        .with_tools(|call| spawn_bounded(call.argv, call.cwd, call.stdin, call.environment, call.max_stdout))
+        .with_tools(testing::run_tool)
 }
 
 fn golden(name: &str) -> Value {

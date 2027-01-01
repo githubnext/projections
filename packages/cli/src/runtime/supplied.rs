@@ -181,8 +181,9 @@ impl Runner {
     /// The extraction document the working tree's definition of `id` makes of extractor output `text`.
     fn supplied_output(&self, id: &str, text: &str, written: u64, path: &Path, accepted: Accepted) -> Result<Value> {
         let rejected = |reason: anyhow::Error| InvalidInput::error(path, accepted, true, reason);
-        // As an extractor's output is read when it runs: the warnings beside it go among the limitations.
-        let (extraction, warnings) = super::extractor_output::read(text).map_err(rejected)?;
+        // As an extractor's output is read when it runs: the warnings beside it go among the limitations. The programs
+        // it says it started were started by the run that wrote it, not this one.
+        let (extraction, warnings) = super::extractor_output::read(text, &mut Vec::new()).map_err(rejected)?;
         let mut document = self
             .supplied_within(id, vec![(extraction, path.to_path_buf(), Some(written))])?
             .remove(0)

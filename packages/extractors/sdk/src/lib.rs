@@ -1,6 +1,13 @@
 //! Write Projections extractors in Rust: the extractor request and process,
 //! repository paths and extraction values. Every built-in extractor is written
 //! with this crate and nothing else from Projections; see the README.
+#![cfg_attr(
+    test,
+    allow(
+        clippy::disallowed_methods,
+        reason = "tests start their fixtures' programs directly; extractors start theirs through Context::tool"
+    )
+)]
 
 pub mod apart;
 mod beneath;
@@ -13,6 +20,7 @@ pub use environment::WINDOWS_BASE;
 mod descriptor;
 mod entry;
 mod generation;
+pub mod launch;
 mod lines;
 mod marked;
 mod network;
@@ -49,7 +57,9 @@ pub use paths::{
     Scratch, basename, canonical, exported_path, glob, globs, parent, path, project_path, read_beneath, read_file, read_json, read_source,
     relative_path, repository_files, repository_path, slashed, windows_reason, without_bom,
 };
-pub use process::{DEFAULT_STDOUT, Failure, MAX_STDERR, MAX_STDOUT, Output, TooMuchOutput, spawn, spawn_bounded, tool_failure};
+pub use process::{DEFAULT_STDOUT, Failure, MAX_STDERR, MAX_STDOUT, Output, TooMuchOutput, tool_failure};
+#[allow(deprecated, reason = "still exported until their removal (deprecations: rust-sdk-spawn)")]
+pub use process::{spawn, spawn_bounded};
 pub use projections_engine::messages::Arg as MessageArg;
 /// Token estimates, from the reference estimator: `estimate_tokens(text, version, family)`, the versions it ships and
 /// the newest of them. [`Context::estimate_tokens`] takes the version from the definition's `tokens`.

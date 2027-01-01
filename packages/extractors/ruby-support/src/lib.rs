@@ -11,6 +11,13 @@
 //! `rails-routes`'), with the machine's Ruby, isolated: interim, until the Ruby
 //! extractors publish to RubyGems
 //! (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
+#![cfg_attr(
+    test,
+    allow(
+        clippy::disallowed_methods,
+        reason = "tests start their fixtures' programs directly; extractors start theirs through Context::tool"
+    )
+)]
 
 mod ast;
 pub mod inflect;

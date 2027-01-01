@@ -9,6 +9,13 @@
 //! that composes its own stages on top. The program uses only the Go standard library, so building it needs neither a
 //! module cache nor the network, and it reads the repository's Go source as text, running none of its code, so the
 //! built-in needs no `--trust`.
+#![cfg_attr(
+    test,
+    allow(
+        clippy::disallowed_methods,
+        reason = "tests start their fixtures' programs directly; extractors start theirs through Context::tool"
+    )
+)]
 
 use anyhow::Result;
 use projections_extractor_conventions::constants::{COLUMNS, NAMING, TABLES};

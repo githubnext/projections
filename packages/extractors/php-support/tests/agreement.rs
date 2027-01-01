@@ -2,6 +2,10 @@
 //! `laravel-schema` reads applications with) agree: Laravel application discovery, Laravel's `Str` names, and the Unicode
 //! data the library reads text with, which is Rust's. Each runs over the same cases, and the test fails when they differ.
 //! It runs the library with the PHP on `PATH`, as CI's runners provide it.
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; extractors start theirs through Context::tool"
+)]
 
 use projections_extractor_php_support::laravel;
 use serde_json::{Value, json};

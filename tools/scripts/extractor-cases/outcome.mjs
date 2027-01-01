@@ -58,10 +58,13 @@ export function portable(value, places) {
 export function warningsOf(document) {
   const entries = document?.provenance?.limitationEntries
   if (Array.isArray(entries)) {
-    return entries
-      .map(entry => entry?.words?.[0])
-      .filter(words => words?.id === WARNED_ID && typeof words.args?.warning === 'string')
-      .map(words => words.args.warning)
+    return (
+      entries
+        // Any of an entry's messages may say it.
+        .flatMap(entry => (Array.isArray(entry?.words) ? entry.words : []))
+        .filter(word => word?.id === WARNED_ID && typeof word.args?.warning === 'string')
+        .map(word => word.args.warning)
+    )
   }
   return (document?.provenance?.limitations ?? [])
     .filter(limitation => typeof limitation === 'string' && limitation.startsWith(WARNED))

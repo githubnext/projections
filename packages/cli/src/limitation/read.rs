@@ -13,7 +13,13 @@ pub fn supplied_output(provenance: &Value) -> Option<&str> {
     match provenance["limitationEntries"].as_array() {
         Some(entries) => entries
             .iter()
-            .find(|entry| entry["words"][0]["id"] == SUPPLIED_OUTPUT)
+            .find(|entry| {
+                entry["words"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .any(|word| word["id"] == SUPPLIED_OUTPUT)
+            })
             .and_then(|entry| entry["message"].as_str()),
         None => provenance["limitations"]
             .as_array()

@@ -54,7 +54,8 @@ type Provenance = ExtractionDocument['provenance']
 function suppliedPath(provenance: Provenance): string | undefined {
   const entries = provenance.limitationEntries
   if (entries) {
-    const file = entries.find(entry => entry.words?.[0]?.id === suppliedOutputId)?.words?.[0]?.args.file
+    // Any of an entry's messages may say it.
+    const file = entries.flatMap(entry => entry.words ?? []).find(word => word.id === suppliedOutputId)?.args.file
     return typeof file === 'string' ? file : undefined
   }
   const limitation = provenance.limitations?.find(text => text.startsWith(suppliedPrefix))

@@ -242,7 +242,16 @@ test("a side's supplied file is read from its limitation's words, not its Englis
       revision: {kind: 'working-tree', ref: 'working-tree', commit: 'a'.repeat(40), dirty: true},
       reproducibility: 'unknown',
       limitations: [english],
-      limitationEntries: [{message: english, words: [{id: 'cli.supplied-output', args: {file}}]}],
+      // Any of the entry's messages may say it, not only its first.
+      limitationEntries: [
+        {
+          message: english,
+          words: [
+            {id: 'cli.other', args: {}},
+            {id: 'cli.supplied-output', args: {file}},
+          ],
+        },
+      ],
     },
   })
   const {choices} = artifactChoices({

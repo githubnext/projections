@@ -84,7 +84,8 @@ function assess(state: SnapshotState): {failure: string} | {waiting: string} | '
   const title = projection.renderer!.title
   const failure = paneFailure(title, panes)
   if (failure) return {failure}
-  if (panes.some(pane => pane.status !== 'ready')) return {waiting: 'its renderer is still loading'}
+  const loading = panes.find(pane => pane.status !== 'ready')
+  if (loading) return {waiting: loadingWaiting(loading, state)}
   if (panes.some(pane => !pane.capabilities)) return {waiting: "its renderer hasn't said what it can draw yet"}
   const unavailable = comparing ? modeFailure(title, state) : undefined
   if (unavailable) return {failure: unavailable}
@@ -103,6 +104,17 @@ function assess(state: SnapshotState): {failure: string} | {waiting: string} | '
   // renderer paints again, which on a busy machine can take seconds (`paintedAtFrameSize`).
   if (panes.every(paintedAtFrameSize)) return 'painted'
   else return {waiting: sizeWaiting(panes) ?? 'its renderer has not painted at the size its frame has now'}
+}
+
+/**
+ * What a pane that isn't ready yet waits for: its renderer loading or, once the renderer has said what it can draw, the
+ * paint whose acknowledgment reveals its frame, then the page showing that frame (`paneLifecycle`).
+ */
+function loadingWaiting(pane: Pane, {projection, settings}: SnapshotState): string {
+  if (!pane.capabilities) return 'its renderer is still loading'
+  const unpainted = unpaintedPane({...projection, progress: settings.progress ?? 1})
+  if (unpainted) return paintWaiting(unpainted)
+  else return "its renderer has painted, and the page hasn't shown its frame yet"
 }
 
 /** What a pane that hasn't acknowledged painting what it was asked waits for: the progress, and what it last acknowledged. */

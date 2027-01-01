@@ -186,7 +186,10 @@ test('a snapshot that waits says for what: its renderer loading, its mode, or th
     ...more,
   })
   const waits = [
-    [state(pane('loading')), 'its renderer is still loading'],
+    [state(pane('loading', undefined, {capabilities: undefined})), 'its renderer is still loading'],
+    // Said what it can draw, but the paint that reveals its frame isn't acknowledged, or the page hasn't shown it yet.
+    [state(pane('loading')), "its renderer hasn't acknowledged painting progress 0.5; it has acknowledged no paint"],
+    [state(pane('loading', 0.5)), "its renderer has painted, and the page hasn't shown its frame yet"],
     [state(pane('ready', undefined, {capabilities: undefined})), "its renderer hasn't said what it can draw yet"],
     [state(pane('ready', 0.5), 'diff'), "the stage is still in diff mode, which its renderer doesn't offer"],
     [state(pane('ready')), "its renderer hasn't acknowledged painting progress 0.5; it has acknowledged no paint"],

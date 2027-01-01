@@ -609,11 +609,12 @@ test('npm publishing, once configured, needs a protected npm environment', async
   await assertEnvironmentCheck(t, protection.run, 'npm')
 })
 
-test('npm publishing publishes every npm package the release attaches, each after those it requires', async () => {
-  const {steps} = (await workflow('publish-npm.yml')).jobs.publish
-  const prepare = steps.find(step => step.id === 'prepare')
-  assert.deepEqual(prepare.env.PACKAGES.split(' '), NPM_PACKAGES)
-  assert.match(prepare.run, /node packages\/sdk\/scripts\/manifest\.mjs strip "\$\{unpublished\[@\]\}"/u)
+test('npm publishing packs every npm package the release attaches, each after those it requires, and publishes the tarballs', async () => {
+  const {pack, publish} = (await workflow('publish-npm.yml')).jobs
+  const packing = pack.steps.find(step => step.name === 'Pack the packages')
+  assert.deepEqual(packing.env.PACKAGES.split(' '), NPM_PACKAGES)
+  assert.match(packing.run, /node packages\/sdk\/scripts\/manifest\.mjs strip \$PACKAGES/u)
+  assert.match(packing.run, /for directory in \$PACKAGES; do\n.*npm pack --ignore-scripts --workspace "\$directory"/su)
   const order = NPM_PACKAGES.map(directory =>
     JSON.parse(readFileSync(new URL(`../../../${directory}/package.json`, import.meta.url), 'utf8')),
   )
@@ -621,12 +622,18 @@ test('npm publishing publishes every npm package the release attaches, each afte
     const required = Object.keys({...manifest.dependencies, ...manifest.peerDependencies})
     for (const later of order.slice(index + 1)) assert.ok(!required.includes(later.name), `${manifest.name} publishes after ${later.name}`)
   }
-  const build = steps.find(step => step.name === 'Build and check the packages').run
+  const build = pack.steps.find(step => step.name === 'Build and check the packages').run
   for (const directory of NPM_PACKAGES) assert.ok(build.includes(` ${directory}`), `${directory} is built`)
+  // The release's code runs without a credential: the job that holds one checks out nothing and publishes the tarballs
+  // in the order they were packed.
+  assert.deepEqual(pack.permissions, {contents: 'read'})
+  assert.deepEqual(publish.permissions, {'id-token': 'write'})
+  assert.ok(!publish.steps.some(step => step.uses?.startsWith('actions/checkout@')), 'the publish job checks out nothing')
+  assert.match(publish.steps.find(step => step.id === 'prepare').run, /done < order/u)
   for (const name of ['Publish with trusted publishing', 'Publish with a token']) {
-    const publish = steps.find(step => step.name === name)
-    assert.equal(publish.env.PACKAGES, '${{ steps.prepare.outputs.packages }}')
-    assert.match(publish.run, /for directory in \$PACKAGES; do\n.*publish --workspace "\$directory"/su)
+    const step = publish.steps.find(candidate => candidate.name === name)
+    assert.equal(step.env.TARBALLS, '${{ steps.prepare.outputs.tarballs }}')
+    assert.match(step.run, /for file in \$TARBALLS; do\n.*npm --ignore-scripts publish "\.\/\$file"/su)
   }
 })
 

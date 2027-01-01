@@ -525,9 +525,10 @@ pub fn determinism(id: &str, inputs: &Value) -> Option<projections_extractor_sdk
 /// The scope a built-in extractor's inputs imply: the files it reads when its
 /// inputs name them (a workflow, schema files or folders, restored assets), the
 /// projection with the directories of the projects outside it that a NuGet
-/// restore names (`../Shared/Shared.csproj`), or `None` when it reads the whole
-/// revision. Each is the path it names, never a glob, though it may hold a `[`
-/// or `{` (`obj/[old]/project.assets.json`): the runner never matches one as a
+/// restore names (`../Shared/Shared.csproj`), nothing for NuGet inputs the
+/// built-in refuses, or `None` when it reads the whole revision. Each is the
+/// path it names, never a glob, though it may hold a `[` or `{`
+/// (`obj/[old]/project.assets.json`): the runner never matches one as a
 /// pattern, and a glob input (a `jpa-schema` source with a wildcard) scopes
 /// nothing. [`scope_paths`] says which of them name a file only.
 pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
@@ -573,7 +574,13 @@ pub fn scope_paths(id: &str, inputs: &Value) -> Option<Vec<Named>> {
                 .and_then(files_or_folders)
                 .filter(|named| !named.iter().any(|named| named.path.contains(['*', '?'])))
         }),
-        "nuget-dependencies" => files(&inputs["assetsPaths"]),
+        // Read as the built-in reads them: an import scopes its assets files, a restore none, and inputs it refuses read
+        // nothing, since it fails before reading anything.
+        "nuget-dependencies" => match nuget_options(inputs).map(|options| options.assets) {
+            Ok(projections_extractor_nuget_dependencies::Assets::Import(assets)) => files(&json!(assets)),
+            Ok(projections_extractor_nuget_dependencies::Assets::Restore { .. }) => None,
+            Err(_) => Some(Vec::new()),
+        },
         "openrewrite-data-tables" => files_or_folders(&inputs["tables"]),
         "openapi-spec" => files(&inputs["document"]),
         "drizzle-schema" => inputs.get("out").and_then(files_or_folders),
@@ -605,32 +612,16 @@ pub fn scope_inputs(id: &str) -> &'static [&'static str] {
 /// Whether the built-in extractor `id`'s `inputs` name a file outside the projection it examines, so by default it
 /// reads the whole revision rather than the projection's directory: a NuGet restore of a project with a path that, with
 /// `.` and each `name/..` folded away (`sub/../../Shared/Shared.csproj` is `../Shared/Shared.csproj`), still starts with
-/// `..`. Restoring it can read shared build files anywhere above it, such as a `Directory.Packages.props`.
+/// `..` ([`projections_extractor_nuget_dependencies::Options::restores_beyond_project`]). Restoring it can read shared
+/// build files anywhere above it, such as a `Directory.Packages.props`. Decided from the options the built-in reads, so
+/// inputs it refuses (an `assetsPaths` that isn't a list, say) never widen what it reads.
 pub fn reads_beyond_project(id: &str, inputs: &Value) -> bool {
-    id == "nuget-dependencies"
-        && inputs["assetsPaths"].is_null()
-        && inputs["projects"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .any(|project| folded(project) == ".." || folded(project).starts_with("../"))
+    id == projections_extractor_nuget_dependencies::ID && nuget_options(inputs).is_ok_and(|options| options.restores_beyond_project())
 }
 
-/// `path` with `.` and each `name/..` folded away, keeping the `..` that leave where it starts. Its parts are split at
-/// the platform's separators, as the SDK resolves a project path: a `\\` is one on Windows only.
-fn folded(path: &str) -> String {
-    let mut parts: Vec<&str> = Vec::new();
-    for part in path.split(std::path::is_separator) {
-        match part {
-            "" | "." => {}
-            ".." if parts.last().is_some_and(|last| *last != "..") => {
-                parts.pop();
-            }
-            part => parts.push(part),
-        }
-    }
-    parts.join("/")
+/// `nuget-dependencies`' options for `inputs`, read and checked as the built-in reads them, or why it refuses them.
+fn nuget_options(inputs: &Value) -> Result<projections_extractor_nuget_dependencies::Options> {
+    projections_extractor_nuget_dependencies::options(&json!({ "inputs": inputs }))
 }
 
 /// How long the built-in extractor `id` may run when its definition sets no

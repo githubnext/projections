@@ -393,7 +393,9 @@ jobs:
       plan: ${{ needs.plan.outputs.val }}
     secrets: inherit
     permissions:
+      "actions": "read"
       "contents": "read"
+      "deployments": "read"
       "id-token": "write"
 
   custom-publish-npm:
@@ -407,6 +409,7 @@ jobs:
     permissions:
       "actions": "write"
       "contents": "read"
+      "deployments": "read"
       "id-token": "write"
 
   custom-publish-nuget:
@@ -421,6 +424,7 @@ jobs:
       "actions": "write"
       "attestations": "read"
       "contents": "read"
+      "deployments": "read"
       "id-token": "write"
 
   custom-publish-packagist:
@@ -435,6 +439,7 @@ jobs:
       "actions": "write"
       "attestations": "read"
       "contents": "read"
+      "deployments": "read"
 
   custom-publish-hex:
     needs:
@@ -448,6 +453,7 @@ jobs:
       "actions": "write"
       "attestations": "read"
       "contents": "read"
+      "deployments": "read"
       "id-token": "write"
 
   custom-publish-pypi:
@@ -462,6 +468,7 @@ jobs:
       "actions": "write"
       "attestations": "read"
       "contents": "read"
+      "deployments": "read"
       "id-token": "write"
 
   custom-publish-rubygems:
@@ -476,6 +483,7 @@ jobs:
       "actions": "write"
       "attestations": "read"
       "contents": "read"
+      "deployments": "read"
       "id-token": "write"
 
   custom-tag-go-module:
@@ -488,6 +496,7 @@ jobs:
     secrets: inherit
     permissions:
       "contents": "write"
+      "deployments": "read"
 
   custom-sync-swift-mirror:
     needs:
@@ -500,6 +509,7 @@ jobs:
     permissions:
       "attestations": "read"
       "contents": "read"
+      "deployments": "read"
 
   custom-move-major-tag:
     needs:
@@ -511,3 +521,4 @@ jobs:
     secrets: inherit
     permissions:
       "contents": "read"
+      "deployments": "read"

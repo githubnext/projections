@@ -62,7 +62,8 @@ pub fn options(definition: &Value) -> Result<Options> {
 /// The projects stage reads it so.
 pub(crate) fn project_root(root: &str) -> Result<String> {
     text(&json!(root), "inputs.root")
-        .and_then(repository_path)
+        // A declared path separates its folders with `/` alone, on every system.
+        .and_then(|root| projections_extractor_sdk::declared(root).and_then(|()| repository_path(root)))
         .map_err(|error| invalid_root(&error))
 }
 
@@ -81,7 +82,9 @@ pub(crate) fn check_requirements(requirements: &[String]) -> Result<()> {
         text(&json!(requirement), "inputs.requirements").map_err(|error| invalid_requirements(&error))?;
     }
     for requirement in requirements {
-        repository_path(requirement).map_err(|error| invalid_requirements(&error))?;
+        projections_extractor_sdk::declared(requirement)
+            .and_then(|()| repository_path(requirement))
+            .map_err(|error| invalid_requirements(&error))?;
     }
     Ok(())
 }

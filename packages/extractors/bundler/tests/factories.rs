@@ -52,9 +52,32 @@ fn the_files_stage_rejects_what_the_inputs_reject() {
         (None, Some(" "), json!({"lockfile": " "})),
         (None, Some("../x.lock"), json!({"lockfile": "../x.lock"})),
         (Some("a.gemspec"), Some(""), json!({"gemspec": "a.gemspec", "lockfile": ""})),
+        // A declared path separates its folders with `/` alone, on every system.
+        (Some("my\\gem.gemspec"), None, json!({"gemspec": "my\\gem.gemspec"})),
+        (None, Some("app\\Gemfile.lock"), json!({"lockfile": "app\\Gemfile.lock"})),
     ] {
         let failure = run(directory.path(), by_hand(gemspec, lockfile)).expect_err(&inputs.to_string());
         let input = options(&json!({"inputs": inputs})).unwrap_err();
         assert_eq!(format!("{failure:#}"), format!("{input:#}"), "{inputs}");
     }
+}
+
+/// A gemspec found beside an untracked lockfile is one the revision lists, not a declared path: where the system allows
+/// a `\` in a file's name, it is still the subject.
+#[cfg(unix)]
+#[test]
+fn a_listed_gemspec_with_a_backslash_in_its_name_is_the_subject() {
+    let directory = tempfile::tempdir().unwrap();
+    fs::write(
+        directory.path().join("my\\gem.gemspec"),
+        "Gem::Specification.new do |spec|\n  spec.name = \"mygem\"\n  spec.add_dependency \"rake\"\nend\n",
+    )
+    .unwrap();
+    let options = Options {
+        gemspec: None,
+        lockfile: None,
+    };
+    let extraction = run(directory.path(), defaults(&options)).unwrap();
+    assert_eq!(extraction["presence"], "present", "{extraction}");
+    assert!(extraction.to_string().contains("rake"), "{extraction}");
 }

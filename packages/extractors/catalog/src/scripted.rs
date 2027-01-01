@@ -120,6 +120,16 @@ const SCRIPTED: &[Scripted] = &[
         module: projections_extractor_openrewrite_data_tables::SCRIPT_MODULE,
         collect: projections_extractor_openrewrite_data_tables::collect_script,
     },
+    Scripted {
+        id: projections_extractor_xcode_modules::ID,
+        module: projections_extractor_xcode_modules::SCRIPT_MODULE,
+        collect: projections_extractor_xcode_modules::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_scip_file_references::ID,
+        module: projections_extractor_scip_file_references::SCRIPT_MODULE,
+        collect: projections_extractor_scip_file_references::collect_script,
+    },
 ];
 
 /// The IDs of the built-in extractors that offer scripts.

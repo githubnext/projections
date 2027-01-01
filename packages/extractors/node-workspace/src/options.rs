@@ -67,7 +67,8 @@ fn invalid_package_manager(error: &anyhow::Error) -> anyhow::Error {
 pub(crate) fn workspace_root(root: &str) -> Result<String> {
     let value = json!(root);
     text(&value, "inputs.root")
-        .and_then(repository_path)
+        // A declared path separates its folders with `/` alone, on every system.
+        .and_then(|root| projections_extractor_sdk::declared(root).and_then(|()| repository_path(root)))
         .map_err(|error| invalid_root(&error))
 }
 

@@ -188,6 +188,39 @@ The [`scip` README](../scip/README.md) describes the core (the indexer runner,
 symbol keys and document roots), the stages and what each leaves in the
 `Database`, and the example its extension conformance test runs.
 
+**Without Rust (experimental):** a convention can be a
+[Starlark script](../../../docs/guides/starlark-modules.md#scip-file-references)
+the CLI runs itself, with no toolchain or build. Its stage goes after the graph
+stage and gets the shared graph context: it reads the files and which refers to
+which, sets values of its own, removes a file with every relationship to it, and
+reports warnings. What the index says stays as it says it, and a script's index
+stage runs the indexer only as the definition's inputs say. The definition names
+the built-in and the script, and runs with `--trust`:
+
+```python
+load("@projections/scip", "scip")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return scip.defaults(options).after(scip.GRAPH, stage("acme/owners", owners))
+
+def owners(context):
+    for file in context.entities(kind = "file"):
+        if file["label"].startswith("src/"):
+            context.value(file["id"], "owner", "web")
+```
+
+```json
+{
+  "id": "impact",
+  "extractor": { "builtin": "scip-file-references", "script": ".github/projections/impact/extract.star" },
+  "inputs": { "index": "index.scip" }
+}
+```
+
+[`tests/script.rs`](tests/script.rs) checks that a script's convention gives
+exactly the extraction the same stage in Rust does.
+
 ## Tests
 
 `tests/references.rs` builds indexes with the `scip` bindings and runs a

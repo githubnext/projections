@@ -380,21 +380,19 @@ fn a_missing_root_manifest_is_named_as_missing_instead_of_extracting_nothing_sil
     }
 }
 
-/// Outside Windows, `\` is a file-name character, as Git treats it: a root
-/// named `back\slash` is that directory, not `back/slash`.
-#[cfg(unix)]
+/// A root the definition declares separates its folders with `/` alone, on every system: one with a `\` is refused,
+/// saying to use `/`, rather than read as a separator on Windows and a file-name character elsewhere.
 #[test]
-fn a_backslash_in_the_root_is_part_of_its_name_on_unix() {
+fn a_backslash_in_the_root_is_refused_on_every_system() {
     let scratch = Scratch::new(
         "backslash",
-        &[
-            ("back\\slash/package.json", r#"{"name":"root","workspaces":["packages/*"]}"#),
-            ("back\\slash/packages/a/package.json", r#"{"name":"a","version":"1.0.0"}"#),
-        ],
+        &[("back/slash/package.json", r#"{"name":"root","workspaces":["packages/*"]}"#)],
     );
-    let extraction = extract(&scratch.0, json!({"root":"back\\slash"})).unwrap();
-    assert_eq!(extraction["missingInputs"], Value::Null);
-    entity(&extraction, "workspace:./packages/a");
+    let error = extract(&scratch.0, json!({"root":"back\\slash"})).unwrap_err();
+    assert!(
+        format!("{error:#}").contains("Use / to separate the folders of a declared path, not \\: back\\slash"),
+        "{error:#}"
+    );
 }
 
 #[test]

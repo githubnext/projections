@@ -52,7 +52,7 @@ impl Reads {
         };
         Self {
             packages,
-            scope: super::effective_scope(definition),
+            scope: super::effective_scope(definition).map(|scope| super::scope::paths(&scope)),
         }
     }
 

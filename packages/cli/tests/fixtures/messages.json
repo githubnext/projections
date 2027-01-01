@@ -1,5 +1,5 @@
 {
-  "description": "Sample arguments for each message of the CLI's catalog (messages/en.json), with the English the CLI writes for them: each the English it wrote before its limitations were messages, byte for byte. The CLI's unit tests format each case with the Engine's formatter, and the renderer SDK's tests with `messageformat`, so the two can't drift.",
+  "description": "Sample arguments for each message of the CLI's catalog (messages/en.json), with the English the CLI writes for them: each the English it wrote before its limitations and notices were messages, byte for byte. The CLI's unit tests format each case with the Engine's formatter, and the renderer SDK's tests with `messageformat`, so the two can't drift.",
   "cases": [
     {
       "id": "cli.isolation",
@@ -760,6 +760,318 @@
         "more": 5
       },
       "english": "The revision is too large to copy whole (1500000 bytes), so only the projection's scope and its own files were copied: f0, f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15, f16, f17, f18, f19 and 5 more."
+    },
+    {
+      "id": "cli.entries-not-compared",
+      "args": {
+        "entries": [
+          "vendor/lib"
+        ],
+        "more": 0
+      },
+      "english": "Submodules and special entries are not materialized, as git archive omits them, so this comparison does not cover vendor/lib"
+    },
+    {
+      "id": "cli.entries-not-compared",
+      "args": {
+        "entries": [
+          "a",
+          "b"
+        ],
+        "more": 0
+      },
+      "english": "Submodules and special entries are not materialized, as git archive omits them, so this comparison does not cover a, b"
+    },
+    {
+      "id": "cli.entries-not-compared",
+      "args": {
+        "entries": [
+          "m0",
+          "m1",
+          "m2",
+          "m3",
+          "m4",
+          "m5",
+          "m6",
+          "m7",
+          "m8",
+          "m9"
+        ],
+        "more": 2
+      },
+      "english": "Submodules and special entries are not materialized, as git archive omits them, so this comparison does not cover m0, m1, m2, m3, m4, m5, m6, m7, m8, m9 and 2 more"
+    },
+    {
+      "id": "cli.comparator-file-changed",
+      "args": {
+        "projection": "api"
+      },
+      "english": "The head changes the comparator file for api."
+    },
+    {
+      "id": "cli.undefined-at-revision",
+      "args": {
+        "revision": "HEAD~3",
+        "projection": "api"
+      },
+      "english": "HEAD~3 doesn't define projection api, so it was extracted with the working tree's definition."
+    },
+    {
+      "id": "cli.undefined-at-both",
+      "args": {
+        "projection": "api"
+      },
+      "english": "Neither revision defines projection api, so both were extracted with the working tree's definition."
+    },
+    {
+      "id": "cli.bookmark-undefined",
+      "args": {
+        "bookmark": "release",
+        "projection": "api",
+        "definition": "working-tree"
+      },
+      "english": "Neither revision of bookmark release defines projection api, so both were extracted with the working tree's definition, where the bookmarks file is."
+    },
+    {
+      "id": "cli.bookmark-undefined",
+      "args": {
+        "bookmark": "release",
+        "projection": "api",
+        "definition": "main"
+      },
+      "english": "Neither revision of bookmark release defines projection api, so both were extracted with the main definition, where the bookmarks file is."
+    },
+    {
+      "id": "cli.extracted-with-definition",
+      "args": {
+        "definition": "working-tree",
+        "projection": "api"
+      },
+      "english": "Both revisions were extracted with the working tree's definition of api."
+    },
+    {
+      "id": "cli.extracted-with-definition",
+      "args": {
+        "definition": "v1.2.0",
+        "projection": "api"
+      },
+      "english": "Both revisions were extracted with the v1.2.0 definition of api."
+    },
+    {
+      "id": "cli.other-revision-undefined",
+      "args": {
+        "side": "base",
+        "projection": "api"
+      },
+      "english": "The head revision does not define projection `api`. This comparison uses the base revision's definition"
+    },
+    {
+      "id": "cli.other-revision-changes-definition",
+      "args": {
+        "side": "base",
+        "projection": "api"
+      },
+      "english": "The head revision changes the definition of projection `api`. This comparison uses the base revision's definition; compare with `--definition head` to use the head revision's version, which runs the head revision's projection code"
+    },
+    {
+      "id": "cli.other-revision-changes-code",
+      "args": {
+        "side": "base",
+        "projection": "api",
+        "sources": [
+          "src/**/*.ts",
+          "tools/extract`it`.mjs"
+        ]
+      },
+      "english": "The head revision changes the component code of projection `api` (declared sources: `src/**/*.ts`, `tools/extract\\`it\\`.mjs`). This comparison uses the base revision's definition; compare with `--definition head` to use the head revision's version, which runs the head revision's projection code"
+    },
+    {
+      "id": "cli.shown-at-one-revision",
+      "args": {
+        "side": "base",
+        "projection": "api"
+      },
+      "english": "Projection api is not defined at the base revision, so it is shown at the head revision alone. Compare with --definition head to compare both revisions with the head revision's definition, which runs its projection code"
+    },
+    {
+      "id": "cli.other-revision-undefined",
+      "args": {
+        "side": "head",
+        "projection": "api"
+      },
+      "english": "The base revision does not define projection `api`. This comparison uses the head revision's definition"
+    },
+    {
+      "id": "cli.other-revision-changes-definition",
+      "args": {
+        "side": "head",
+        "projection": "api"
+      },
+      "english": "The base revision changes the definition of projection `api`. This comparison uses the head revision's definition; compare with `--definition base` to use the base revision's version, which runs the base revision's projection code"
+    },
+    {
+      "id": "cli.other-revision-changes-code",
+      "args": {
+        "side": "head",
+        "projection": "api",
+        "sources": [
+          "extract.py"
+        ]
+      },
+      "english": "The base revision changes the component code of projection `api` (declared sources: `extract.py`). This comparison uses the head revision's definition; compare with `--definition base` to use the base revision's version, which runs the base revision's projection code"
+    },
+    {
+      "id": "cli.shown-at-one-revision",
+      "args": {
+        "side": "head",
+        "projection": "api"
+      },
+      "english": "Projection api is not defined at the head revision, so it is shown at the base revision alone. Compare with --definition base to compare both revisions with the base revision's definition, which runs its projection code"
+    },
+    {
+      "id": "cli.package-manager-missing",
+      "args": {
+        "unavailable": "yarn isn't on PATH (package.json declares packageManager yarn@4.5.0): enable Corepack (corepack enable) or install it",
+        "count": 1,
+        "commits": [
+          "0123456789ab"
+        ]
+      },
+      "english": "yarn isn't on PATH (package.json declares packageManager yarn@4.5.0): enable Corepack (corepack enable) or install it. Without it, commit `0123456789ab` couldn't install its own Node packages, so it borrowed the working tree's (approximate)."
+    },
+    {
+      "id": "cli.package-manager-missing",
+      "args": {
+        "unavailable": "yarn isn't on PATH (package.json declares packageManager yarn@4.5.0): enable Corepack (corepack enable) or install it",
+        "count": 2,
+        "commits": [
+          "0123456789ab",
+          "ba9876543210"
+        ]
+      },
+      "english": "yarn isn't on PATH (package.json declares packageManager yarn@4.5.0): enable Corepack (corepack enable) or install it. Without it, commits `0123456789ab`, `ba9876543210` couldn't install their own Node packages, so they borrowed the working tree's (approximate)."
+    },
+    {
+      "id": "cli.own-packages-not-installed",
+      "args": {
+        "count": 1,
+        "commits": [
+          "0123456789ab"
+        ],
+        "failure": "Prepare step node-install (yarn install --immutable) failed: exited with exit status: 1",
+        "lines": 0,
+        "said": [],
+        "logged": 0,
+        "logs": []
+      },
+      "english": "Installing the own Node packages of commit `0123456789ab` failed, so the working tree's were borrowed (approximate). Prepare step node-install (yarn install --immutable) failed: exited with exit status: 1:"
+    },
+    {
+      "id": "cli.own-packages-not-installed",
+      "args": {
+        "count": 1,
+        "commits": [
+          "0123456789ab"
+        ],
+        "failure": "Prepare step node-install (yarn install --immutable) failed: exited with exit status: 1",
+        "lines": 1,
+        "said": [
+          "➤ YN0028: The lockfile would have been modified"
+        ],
+        "logged": 1,
+        "logs": [
+          "/tmp/projections/install.log"
+        ]
+      },
+      "english": "Installing the own Node packages of commit `0123456789ab` failed, so the working tree's were borrowed (approximate). Prepare step node-install (yarn install --immutable) failed: exited with exit status: 1:\n  ➤ YN0028: The lockfile would have been modified\n  Its log: /tmp/projections/install.log"
+    },
+    {
+      "id": "cli.own-packages-not-installed",
+      "args": {
+        "count": 2,
+        "commits": [
+          "0123456789ab",
+          "ba9876543210"
+        ],
+        "failure": "Prepare step node-install (yarn install --immutable) failed: exited with exit status: 1",
+        "lines": 2,
+        "said": [
+          "➤ YN0028: no",
+          "➤ YN0000: Failed"
+        ],
+        "logged": 2,
+        "logs": [
+          "/tmp/a.log",
+          "/tmp/b.log"
+        ]
+      },
+      "english": "Installing the own Node packages of commits `0123456789ab`, `ba9876543210` failed, so the working tree's were borrowed (approximate). Prepare step node-install (yarn install --immutable) failed: exited with exit status: 1:\n  ➤ YN0028: no\n  ➤ YN0000: Failed\n  Their logs: /tmp/a.log, /tmp/b.log"
+    },
+    {
+      "id": "cli.own-packages-not-installed",
+      "args": {
+        "count": 2,
+        "commits": [
+          "0123456789ab",
+          "ba9876543210"
+        ],
+        "failure": "Prepare step node-install (yarn install --immutable) failed: exited with exit status: 1",
+        "lines": 0,
+        "said": [],
+        "logged": 1,
+        "logs": [
+          "/tmp/a.log"
+        ]
+      },
+      "english": "Installing the own Node packages of commits `0123456789ab`, `ba9876543210` failed, so the working tree's were borrowed (approximate). Prepare step node-install (yarn install --immutable) failed: exited with exit status: 1:\n  Its log: /tmp/a.log"
+    },
+    {
+      "id": "cli.own-packages-not-installed",
+      "args": {
+        "count": 1,
+        "commits": [
+          "0123456789ab"
+        ],
+        "failure": "Prepare step node-install (yarn install --immutable) failed: exited with exit status: 1",
+        "lines": 1,
+        "said": [
+          "error"
+        ],
+        "logged": 0,
+        "logs": []
+      },
+      "english": "Installing the own Node packages of commit `0123456789ab` failed, so the working tree's were borrowed (approximate). Prepare step node-install (yarn install --immutable) failed: exited with exit status: 1:\n  error"
+    },
+    {
+      "id": "cli.extracted-here",
+      "args": {
+        "projection": "files",
+        "commit": "abc1234def56",
+        "reason": "run 7 is in_progress, so it may not be produced yet"
+      },
+      "english": "CI hasn't projected `files` at `abc1234def56`: run 7 is in_progress, so it may not be produced yet. It was extracted here instead."
+    },
+    {
+      "id": "cli.comparator-file-applied",
+      "args": {
+        "file": "order.comparator.yaml"
+      },
+      "english": "Compared with the comparator file `order.comparator.yaml` in place of the definition's default comparator: the definition names no comparator file."
+    },
+    {
+      "id": "cli.saved-comparator-version",
+      "args": {
+        "comparator": "default",
+        "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "english": "Another version of the default comparator (sha256:0000000000000000000000000000000000000000000000000000000000000000) compared these extractions: this is the comparison as saved, checked against them. Compare them again to apply this version's."
+    },
+    {
+      "id": "cli.candidate-definition",
+      "args": {
+        "projection": "github-actions"
+      },
+      "english": "github-actions isn't adopted here; this uses the built-in definition that projections explore proposes. Run projections adopt github-actions to keep it."
     }
   ]
 }

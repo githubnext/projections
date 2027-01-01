@@ -403,6 +403,16 @@ rest), `terraform-infrastructure`, `azure-what-if`, `tetragon-policies`,
 [built-in modules for Starlark scripts](starlark-modules.md) lists each one's
 stages and factories, and what its context reads.
 
+### Dependency lockfiles
+
+Moved to
+[built-in modules for Starlark scripts](starlark-modules.md#dependency-lockfiles).
+
+### Terraform plans
+
+Moved to
+[built-in modules for Starlark scripts](starlark-modules.md#terraform-plans).
+
 ## What a script can't do
 
 A script is deterministic: the same script, inputs and revision give the same

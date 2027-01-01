@@ -16,7 +16,8 @@ import java.util.List;
  * @param consumes the media types it accepts
  * @param produces the media types it answers with
  * @param params the request parameters it asks for
- * @param headers the headers it asks for, but for {@code Content-Type} and {@code Accept}, which are in the two above
+ * @param headers the headers it asks for, but for {@code Content-Type}, which is in {@code consumes}, and
+ *     {@code Accept}, which is in {@code produces}
  * @param version the API version it asks for, such as {@code 1.1} or {@code 1.2+}, or null. Spring Framework 7 only
  * @param customCondition the class of a condition of the application's own and that condition's text, such as
  *     {@code com.example.TenantCondition [north]}, or null. Of several it has the classes and then the texts, in order
@@ -29,7 +30,8 @@ import java.util.List;
  *     when none does, or more than one may
  * @param line the first line of the method's body that has code, or null when its class file doesn't say
  * @param application whether the controller's class is in one of the application's packages. It is false for Spring
- *     Boot's {@code /error}, Actuator's endpoints and a library's controllers
+ *     Boot's {@code /error}, Actuator's endpoints, a library's controllers and those that the application imports from
+ *     other packages
  */
 public record Route(String method, String path, List<String> consumes, List<String> produces, List<String> params,
         List<String> headers, String version, String customCondition, String handlerClass, String handlerMethod,

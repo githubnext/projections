@@ -102,7 +102,8 @@ servlet path, which aren't part of a mapping.
   `launch()` (`LaunchOptions`: `project`, `build`, `mainClass`, `properties`,
   `profiles`). `include` is `application`, which keeps only the routes of
   controllers in the application's packages, or `all`, which also keeps Spring
-  Boot's `/error`, Actuator's endpoints and the controllers of libraries.
+  Boot's `/error`, Actuator's endpoints, the controllers of libraries and those
+  that the application imports from other packages.
 - `Route` is a route as Spring registered it: what it asks of a request, its
   controller, handler and parameter types, the class that declares the handler
   and that class's file and line, and whether it's the application's own.

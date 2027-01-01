@@ -58,10 +58,10 @@ public final class SpringRoutes {
 
     private static final List<String> LIMITATIONS = List.of(
             "Functional routes (RouterFunction), view controllers, static resources, the paths of other servlets and WebFlux's routes aren't read.",
-            "The application starts without a web server, so routes that a Lifecycle bean or a runner registers, Actuator's endpoints on a port of their own (management.server.port) and the routes of a DispatcherServlet with a context of its own are missing.",
+            "The application's web server, Lifecycle beans and runners aren't started, so the routes that they register, Actuator's endpoints on a port of their own (management.server.port) and the routes of a DispatcherServlet with a context of its own are missing.",
             "Paths leave out server.servlet.context-path and spring.mvc.servlet.path.");
     private static final String APPLICATION =
-            "Only the routes of controllers in the application's packages: those of Spring Boot (/error, Actuator's endpoints) and of libraries are left out, unless inputs.include is all.";
+            "Only the routes of controllers in the application's packages: those of Spring Boot (/error, Actuator's endpoints), of libraries and of controllers imported from other packages are left out, unless inputs.include is all.";
 
     private SpringRoutes() {}
 

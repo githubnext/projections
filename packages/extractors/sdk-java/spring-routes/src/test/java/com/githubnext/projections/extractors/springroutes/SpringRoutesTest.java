@@ -146,7 +146,8 @@ public final class SpringRoutesTest {
         assertEqual("application", application.metadata().string("include"));
         String limitations = application.metadata().array("limitations").toString();
         for (String missing : List.of("RouterFunction", "view controllers", "servlets", "WebFlux", "Lifecycle", "runner", "management.server.port",
-                "DispatcherServlet", "server.servlet.context-path", "spring.mvc.servlet.path", "inputs.include")) {
+                "DispatcherServlet", "server.servlet.context-path", "spring.mvc.servlet.path", "imported from other packages",
+                "inputs.include")) {
             assertTrue(limitations.contains(missing), missing + ": " + limitations);
         }
         Extraction all = drawn(Include.ALL);

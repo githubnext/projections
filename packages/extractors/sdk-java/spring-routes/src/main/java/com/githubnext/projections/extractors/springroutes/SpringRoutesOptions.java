@@ -17,7 +17,7 @@ import java.util.Objects;
  * @param snapshot {@code inputs.snapshot}: the path of a saved extraction to read, relative to the project, in place of
  *     starting the application; or null
  * @param include {@code inputs.include}: whether to keep only the routes of controllers in the application's packages
- *     ({@link Include#APPLICATION}), or also those of Spring Boot and of libraries ({@link Include#ALL})
+ *     ({@link Include#APPLICATION}), or every route ({@link Include#ALL})
  * @param launch {@code inputs.project}, {@code build}, {@code mainClass}, {@code properties} and {@code profiles}: the
  *     application to start, and how
  */

@@ -43,7 +43,7 @@ export const currentFocus = <F extends {id?: string | undefined}>(focus: F | und
 type Rings = {controller: Pick<RingController, 'set'>; release: () => void} | null
 
 /** The rings of the document the kit draws in, if it has one. */
-const ownRings = (): Rings => (typeof window === 'undefined' ? null : documentRings(window))
+const ownRings = (): Rings => ('window' in globalThis ? documentRings(globalThis.window) : null)
 
 /**
  * A host's message with the ID it names as the kit writes it now (`currentRowId`). `connectRenderer` rings a selection

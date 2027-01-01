@@ -39,7 +39,8 @@ npm only has to trust one workflow (see
 manually from the Actions tab by picking the release tag under **Use workflow
 from** and passing that same tag as `tag`.
 
-The workflow runs three steps:
+The workflow runs in two jobs, so no code from the release runs while a job
+holds a credential. The **pack** job has only read access to the repository:
 
 1. **Verify versions.** It checks that the tag is a valid release tag (like
    `v0.2.0` or `v0.3.0-beta.1`) and that every shipped manifest — including each
@@ -56,23 +57,29 @@ The workflow runs three steps:
    `projections init --renderer custom`, installing the SDK's tarball, and
    verifying its build and checks pass, and running the Prisma extractor
    installed beside it.
-3. **Publish with provenance.** It publishes each package, the SDK first, to
+3. **Pack.** `node packages/sdk/scripts/manifest.mjs strip <directory>...`
+   strips devDependencies (such as the internal workspaces used to build the
+   SDK) from each package's `package.json`, since npm takes the manifest in the
+   tarball as registry metadata too. Then `npm pack --ignore-scripts` packs each
+   package, and the job uploads the tarballs as the run's `npm-packages`
+   artifact, with the order they publish in.
+
+The **publish** job runs in the `npm` environment with `id-token: write`. It
+checks out nothing: it installs the Node the pack job used, downloads the
+tarballs and publishes them.
+
+4. **Publish with provenance.** It checks that each tarball's `package.json` has
+   the release's version, then publishes each package, the SDK first, to
    `https://registry.npmjs.org/` with
    [provenance](https://docs.npmjs.com/generating-provenance-statements), using
    the `latest` dist-tag for stable releases and `next` for prereleases. If a
    package's version is already on npm, the job leaves it alone, so rerunning is
-   safe. Right before publishing,
-   `node packages/sdk/scripts/manifest.mjs strip <directory>...` strips
-   devDependencies (such as the internal workspaces used to build the SDK) from
-   each package's `package.json`, since npm stores that manifest as registry
-   metadata as well as inside the tarball. The job calls
-   `npm --ignore-scripts publish` so lifecycle scripts won't run while npm holds
-   a credential. The packages have no `prepack` or `prepublishOnly` script, and
-   the previous step already built them. With trusted publishing, the job leaves
-   `NODE_AUTH_TOKEN` unset and doesn't write a token line to `.npmrc`, so npm
-   authenticates using only the job's OIDC token. The Node version from
-   `.node-version` ships npm 11.5.1 or later (required for trusted publishing),
-   and the job fails if it doesn't.
+   safe. The job calls `npm --ignore-scripts publish <tarball>` so lifecycle
+   scripts won't run while npm holds a credential. With trusted publishing, the
+   job leaves `NODE_AUTH_TOKEN` unset and doesn't write a token line to
+   `.npmrc`, so npm authenticates using only the job's OIDC token. The Node
+   version from `.node-version` ships npm 11.5.1 or later (required for trusted
+   publishing), and the job fails if it doesn't.
 
 Before any of this, once publishing is configured, the workflow checks the `npm`
 environment as release-approval checks `release`: it must exist, require a

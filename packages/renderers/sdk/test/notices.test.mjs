@@ -191,6 +191,16 @@ test('license texts that differ only in whitespace, indentation included, are pr
   assert.match(grouped, /for 2 packages =====\n- itoa 1\.0\.0 \(Apache-2\.0\): LICENSE\n- ryu 1\.0\.0 \(Apache-2\.0\): LICENSE\n/u)
 })
 
+test('a package version two bundles list keeps the copyright notices and license files of both', () => {
+  const bundle = (copyright, file) => `A bundle.\n\n===== lib 1.0.0 (MIT) =====\n${copyright}\n--- ${file} ---\n${mit('Lib authors')}`
+  const grouped = groupNotices('Page.', [bundle('Copyright (c) 2020 A', 'LICENSE'), bundle('Copyright (c) 2021 B', 'LICENSE.md')])
+  assert.equal(grouped.match(/^- lib /gmu).length, 1)
+  assert.match(
+    grouped,
+    /^- lib 1\.0\.0 \(MIT\): LICENSE, LICENSE\.md\n {2}Copyright \(c\) 2020 A\n {2}Copyright \(c\) 2021 B\n {2}Copyright \(c\) Lib authors$/mu,
+  )
+})
+
 test('a license text keeps copyright lines that are not its opening notices', () => {
   assert.deepEqual(licenseTerms(mit('Someone')), {
     copyrights: ['Copyright (c) Someone'],

@@ -258,8 +258,8 @@ function sectionParts(section) {
 }
 
 /**
- * Notices files as one, each distinct license text once: every package version the texts list (once, as
- * `mergeNotices` keeps them) is named under each license text it ships, with its version and license, its license
+ * Notices files as one, each distinct license text once: every package version the texts list (once, with the notes
+ * and license files of every text that lists it) is named under each license text it ships, with its version and license, its license
  * file's name, and its own copyright notices and notes, and the text follows them. Texts that differ only in
  * whitespace count as one. `exclude` names packages the including app lists already.
  *
@@ -268,24 +268,30 @@ function sectionParts(section) {
  * @param {ReadonlySet<string>} [exclude]
  */
 export function groupNotices(title, texts, exclude = new Set()) {
+  // Each package version once, with the notes and license files of every text that lists it: two bundles that include
+  // different files of one package each name the copyright notices of theirs.
   const sections = new Map()
   for (const text of texts) {
     for (const [heading, section] of noticeSections(text)) {
-      if (!exclude.has(heading.slice(6).split(' ')[0]) && !sections.has(heading)) sections.set(heading, section)
+      if (exclude.has(heading.slice(6).split(' ')[0])) continue
+      const {lines, files} = sectionParts(section)
+      const found = sections.get(heading) ?? {lines: new Set(), files: new Map()}
+      for (const line of lines) found.lines.add(line)
+      for (const file of files) found.files.set(`${file.name}\n${file.text.replaceAll(/\s+/gu, ' ').trim()}`, file)
+      sections.set(heading, found)
     }
   }
   const groups = new Map()
   for (const heading of [...sections.keys()].toSorted()) {
-    const section = sections.get(heading)
+    const {lines, files} = sections.get(heading)
     const name = heading.slice(6, -6)
-    const {lines, files} = sectionParts(section)
-    for (const file of files) {
+    for (const file of files.values()) {
       const {copyrights: notices, terms} = licenseTerms(file.text)
       const key = terms.replaceAll(/\s+/gu, ' ').trim()
       if (!groups.has(key)) groups.set(key, {terms, packages: new Map()})
       const packages = groups.get(key).packages
       const entry = packages.get(name) ?? {files: [], lines: new Set(lines)}
-      if (file.name) entry.files.push(file.name)
+      if (file.name && !entry.files.includes(file.name)) entry.files.push(file.name)
       for (const line of notices) entry.lines.add(line)
       packages.set(name, entry)
     }

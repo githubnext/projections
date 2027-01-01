@@ -268,15 +268,31 @@ fn step_ids_are_filename_safe_and_unique() {
 }
 
 #[test]
-fn an_install_outside_a_sparse_scope_is_named() {
+fn an_install_outside_a_sparse_scope_is_named_with_what_a_copy_of_the_scope_needs_for_it() {
     let files = [
         ("package-lock.json", "{}"),
+        ("package.json", "{}"),
         ("packages/api/package-lock.json", "{}"),
+        ("packages/api/package.json", "{}"),
         ("packages/api/src/index.ts", ""),
     ];
     let definition = json!({"extractor": "typescript-public-api", "inputs": {"entrypoints": ["packages/api/src/index.ts"]}});
-    let found = install(&files, definition, &["packages/api/package-lock.json"]).expect("an install");
+    let examined = revision(&files);
+    let differing = ["packages/api/package-lock.json".to_owned()];
+    let found = Runner::new(std::env::temp_dir(), true)
+        .node_install(&examined, &definition, &differing)
+        .expect("an install");
     // A scope of the sources alone holds neither the package's directory nor the root, where its installs run.
     assert_eq!(found.outside(&["packages/api/src".to_owned()]), [".", "packages/api"]);
     assert_eq!(found.outside(&["packages/api".to_owned()]), ["."]);
+    // A copy of that scope holds each install's lockfile and manifest too.
+    assert_eq!(
+        found.inputs(&examined),
+        [
+            "package-lock.json",
+            "package.json",
+            "packages/api/package-lock.json",
+            "packages/api/package.json"
+        ]
+    );
 }

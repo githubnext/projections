@@ -32,9 +32,32 @@ pub(super) struct Dependencies {
     pub(super) limitations: Vec<Limitation>,
 }
 
+/// What a run plans for the commit's Node packages, from one comparison of the working tree's lockfiles: those that
+/// differ and concern the extraction, and the install of the commit's own that they call for, if any. Placement chooses
+/// the workspace by it and [`Runner::node_dependencies`] borrows or installs by it, so the two always agree.
+#[derive(Default)]
+pub(super) struct Plan {
+    differing: Vec<String>,
+    install: Option<super::install::Install>,
+}
+
+impl Plan {
+    /// The install the run makes: it is trusted and holds no extractor fixed.
+    pub(super) fn installing(&self, runner: &Runner) -> Option<&super::install::Install> {
+        self.install.as_ref().filter(|_| runner.trust && !runner.holds_extractor())
+    }
+}
+
 impl Runner {
+    /// The [`Plan`] for the Node packages an extraction of `examined` with `definition` runs with.
+    pub(super) fn plan_packages(&self, examined: &Revision, definition: &Value) -> Result<Plan> {
+        let differing = self.borrowed_lockfiles_for(examined, definition)?;
+        let install = self.node_install(examined, definition, &differing);
+        Ok(Plan { differing, install })
+    }
+
     /// The Node packages `examined` (commit `commit`, in the workspace or copy at `root`, whose prepare runs `records`
-    /// keeps) runs `definition`'s extractor with, when its environment prepares nothing.
+    /// keeps) runs its definition's extractor with, as `plan` says, when its environment prepares nothing.
     #[expect(
         clippy::too_many_arguments,
         reason = "the workspace a placement leased, passed through rather than kept in a struct of its own"
@@ -42,17 +65,16 @@ impl Runner {
     pub(super) fn node_dependencies(
         &self,
         examined: &Revision,
-        definition: &Value,
         commit: &str,
         root: &Path,
         records: &crate::environment::Records,
         lease: Option<&crate::workspaces::Lease>,
         repository: &Path,
+        plan: Plan,
     ) -> Result<Dependencies> {
         let mut out = Dependencies::default();
-        // Only the lockfiles that may pin what it reads: another's say nothing about this extraction.
-        let differing = self.borrowed_lockfiles_for(examined, definition)?;
-        let mut install = self.node_install(examined, definition, &differing);
+        // Only the lockfiles that may pin what it reads, as placement compared them: another's say nothing about it.
+        let Plan { differing, mut install } = plan;
         let held = self.holds_extractor();
         let mut checkout = repository.to_path_buf();
         let mut failure = None;

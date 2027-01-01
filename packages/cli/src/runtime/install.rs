@@ -66,6 +66,19 @@ pub(super) struct Install {
 }
 
 impl Install {
+    /// The files each of its installs reads that `examined` holds, repository-relative: its lockfile and the
+    /// `package.json` beside it, which a copy holding only a scope must hold too.
+    pub(super) fn inputs(&self, examined: &Revision) -> Vec<String> {
+        self.lockfiles
+            .iter()
+            .flat_map(|lockfile| {
+                let directory = lockfile.rsplit_once('/').map_or("", |(parent, _)| parent);
+                [lockfile.clone(), joined(directory, "package.json")]
+            })
+            .filter(|path| examined.entries.contains_key(path))
+            .collect()
+    }
+
     /// The directories it installs in that `scope` (as a revision holds it) doesn't hold, repository-relative, `.` for
     /// the root: a sparse checkout of that scope lacks their `package.json` and lockfile.
     pub(super) fn outside(&self, scope: &[String]) -> Vec<String> {
@@ -207,13 +220,13 @@ impl<'a> ProjectFiles<'a> {
         }
     }
 
-    /// Whether the definition may read `file` (repository-relative): it is at or under a path of its scope.
-    /// The paths the definition's scope names in the revision ([`Revision::scope`], [`super::scope::named`]): none
-    /// when its globs match nothing there; `None` when it may read the whole revision.
-    pub(super) fn scope(&self) -> Option<Vec<String>> {
-        self.scope.as_deref().map(|scope| super::scope::named(scope, &self.revision.files))
+    /// The definition's scope as the revision resolves it ([`Revision::scope`]); `None` when it may read the whole
+    /// revision.
+    pub(super) fn scope(&self) -> Option<&[String]> {
+        self.scope.as_deref()
     }
 
+    /// Whether the definition may read `file` (repository-relative): it is at or under a path of its scope.
     fn in_scope(&self, file: &str) -> bool {
         self.scope.as_ref().is_none_or(|scope| {
             scope
@@ -397,7 +410,7 @@ impl Runner {
             return None;
         }
         // Only those that concern it ([`super::borrowing`]): a renderer's beside what it reads is Projections' own.
-        let reads = super::borrowing::Reads::of(definition, Some(&files)).resolved(files.scope().as_deref());
+        let reads = super::borrowing::Reads::of(definition, Some(&files)).resolved(files.scope());
         let mut lockfiles = governing(examined, definition);
         lockfiles.retain(|lockfile| reads.concerns(lockfile));
         let changed: Vec<String> = lockfiles.iter().filter(|path| differing.contains(path)).cloned().collect();

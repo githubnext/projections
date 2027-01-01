@@ -107,37 +107,6 @@ impl Runner {
         Ok(placement)
     }
 
-    /// `strategy`, unless it is a sparse checkout of `scope` (as the commit holds it) that doesn't hold a directory the
-    /// run installs the commit's Node packages in ([`Runner::node_install`]): installing there would miss its
-    /// `package.json` and lockfile, so a full worktree is used, and `limitations` say so. The run installs them only when
-    /// it is trusted, holds no extractor fixed and runs none of its environment's prepare steps.
-    fn holding_installs(
-        &self,
-        strategy: crate::workspaces::Strategy,
-        examined: &Revision,
-        definition: &Value,
-        environment: Option<&crate::environment::Environment>,
-        scope: Option<&[String]>,
-        limitations: &mut Vec<Limitation>,
-    ) -> Result<crate::workspaces::Strategy> {
-        let (crate::workspaces::Strategy::Sparse, Some(scope)) = (strategy, scope) else {
-            return Ok(strategy);
-        };
-        if !self.trust || self.holds_extractor() || !super::unprepared::selected(definition, environment).is_empty() {
-            return Ok(strategy);
-        }
-        let differing = self.borrowed_lockfiles_for(examined, definition)?;
-        let Some(install) = self.node_install(examined, definition, &differing) else {
-            return Ok(strategy);
-        };
-        let outside = install.outside(scope);
-        if outside.is_empty() {
-            return Ok(strategy);
-        }
-        limitations.push(limitation::sparse_without_install(&outside));
-        Ok(crate::workspaces::Strategy::Worktree)
-    }
-
     /// [`Runner::place`], before its scope is resolved.
     fn place_anywhere(&self, examined: &Revision, program: &Revision, definition: &Value, files_only: bool) -> Result<Placement> {
         let repository = self.repository_root()?;
@@ -304,14 +273,14 @@ impl Runner {
         let commit = examined.repository["commit"].as_str().unwrap_or_default();
         let scope = examined.scope(definition);
         let mut limitations = Vec::new();
-        let strategy = self.holding_installs(
-            choice.strategy,
-            examined,
-            definition,
-            environment.as_ref(),
-            scope.as_deref(),
-            &mut limitations,
-        )?;
+        // Declared, but they run repository code, which runs only with --trust.
+        let selected = super::unprepared::selected(definition, environment.as_ref());
+        // The environment's steps prepare its packages, or else the run borrows or installs them as one plan says.
+        let plan = (selected.is_empty() || !self.trust)
+            .then(|| self.plan_packages(examined, definition))
+            .transpose()?;
+        let installing = plan.as_ref().and_then(|plan| plan.installing(self));
+        let strategy = holding_installs(choice.strategy, installing, scope.as_deref(), &mut limitations);
         let mut scratches = Vec::new();
         let (mode, source, strategy, root, records, lease, paths) = match strategy {
             crate::workspaces::Strategy::None => bail!(
@@ -326,7 +295,9 @@ impl Runner {
             ),
             crate::workspaces::Strategy::Fresh => {
                 let holds_program = (examined.repository == program.repository).then_some(definition);
-                let copy = self.materialize_noting(examined, scoped_paths(examined, definition).as_deref(), holds_program, &mut notes)?;
+                // A copy holding only the scope, when the whole is too large, holds what the run's install reads too.
+                let paths = with_inputs(scoped_paths(examined, definition), installing, examined);
+                let copy = self.materialize_noting(examined, paths.as_deref(), holds_program, &mut notes)?;
                 let root = copy.root().to_path_buf();
                 let files = copy.files.clone();
                 held.push(copy);
@@ -362,8 +333,6 @@ impl Runner {
         let files = Some(listing::files_list(&paths)?);
         // Its dependencies: prepared there by the environment's steps, or
         // borrowed from the user's checkout.
-        // Declared, but they run repository code, which runs only with --trust.
-        let selected = super::unprepared::selected(definition, environment.as_ref());
         let unprepared = super::unprepared::steps(&selected, environment.as_ref(), self.trust);
         limitations.extend(super::unprepared::limitation(&selected, environment.as_ref(), self.trust));
         let dependencies = match &environment {
@@ -381,7 +350,15 @@ impl Runner {
                     ..Default::default()
                 }
             }
-            _ => self.node_dependencies(examined, definition, commit, &root, &records, lease.as_ref(), &repository)?,
+            _ => self.node_dependencies(
+                examined,
+                commit,
+                &root,
+                &records,
+                lease.as_ref(),
+                &repository,
+                plan.unwrap_or_default(),
+            )?,
         };
         let fidelity = if unprepared.is_some() || dependencies.approximate {
             "approximate"
@@ -502,6 +479,38 @@ pub(super) fn scoped_paths(examined: &Revision, definition: &Value) -> Option<Ve
     paths.extend(program_paths(definition));
     paths.sort();
     paths.dedup();
+    Some(paths)
+}
+
+/// `strategy`, unless it is a sparse checkout of `scope` (as the commit holds it) that doesn't hold a directory
+/// `installing`, the run's install of the commit's Node packages, installs in: installing there would miss its
+/// `package.json` and lockfile, so a full worktree is used, and `limitations` say so.
+fn holding_installs(
+    strategy: crate::workspaces::Strategy,
+    installing: Option<&super::install::Install>,
+    scope: Option<&[String]>,
+    limitations: &mut Vec<Limitation>,
+) -> crate::workspaces::Strategy {
+    let (crate::workspaces::Strategy::Sparse, Some(scope), Some(install)) = (strategy, scope, installing) else {
+        return strategy;
+    };
+    let outside = install.outside(scope);
+    if outside.is_empty() {
+        return strategy;
+    }
+    limitations.push(limitation::sparse_without_install(&outside));
+    crate::workspaces::Strategy::Worktree
+}
+
+/// `paths`, a copy's paths, with the files `installing` reads ([`super::install::Install::inputs`]), which a copy of
+/// only the scope would otherwise lack. The extractor's own scope stays as it is.
+fn with_inputs(paths: Option<Vec<String>>, installing: Option<&super::install::Install>, examined: &Revision) -> Option<Vec<String>> {
+    let mut paths = paths?;
+    if let Some(install) = installing {
+        paths.extend(install.inputs(examined));
+        paths.sort();
+        paths.dedup();
+    }
     Some(paths)
 }
 

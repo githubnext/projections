@@ -24,7 +24,10 @@ Three kinds of privileged jobs still run code from a checkout, and are accepted:
   turning that off also drops the job's read-only `contents` permission and
   leaves it with the workflow's `contents: write`, which is worse. So it stays.
   release-approval attests the same assets again once a person approves the
-  release, and every publish job verifies that attestation, not dist's.
+  release. The publish jobs that download release assets (NuGet, PyPI, Hex,
+  RubyGems, Packagist and the Swift mirror) verify that attestation, not dist's.
+  npm and schema publishing build from the release's commit instead, and verify
+  no attestation.
 - **The pull request comment.** The comment and image jobs of the pull request
   workflows have `pull-requests: write`, and the image job also has
   `contents: write`. They run the Action's own code (its `artifact`, `comment`

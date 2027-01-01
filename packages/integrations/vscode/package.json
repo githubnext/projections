@@ -1669,7 +1669,7 @@
     "build": "node scripts/build.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --test test/*.test.mjs",
-    "test:vscode": "node test/smoke/run.mjs",
+    "test:vscode": "node test/smoke/run.mjs && node test/smoke/restricted.mjs",
     "screenshots": "node scripts/screenshots/screenshots.mjs",
     "screenshots:rules": "node scripts/screenshots/rules-screenshots.mjs",
     "screenshots:structural-rules": "node scripts/screenshots/structural-rules-screenshots.mjs",

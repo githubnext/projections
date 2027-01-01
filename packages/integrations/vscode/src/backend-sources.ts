@@ -1,6 +1,7 @@
 import * as vscode from 'vscode'
 import type {BackendPool} from './backends.js'
 import {networkArguments, workspaceArguments} from './environment-model.js'
+import {count} from './probe.js'
 import {startRunner, type Runner} from './runner.js'
 import {ensureExecutable, incompatibility, resolveCli} from './runner/cli.js'
 import {rendererPackage, restrictedRefusal, sourceArguments} from './sources.js'
@@ -42,6 +43,8 @@ export function sourceRoot(source: PanelSource): vscode.Uri {
  */
 export async function launch(context: vscode.ExtensionContext, output: vscode.LogOutputChannel, source: PanelSource): Promise<Runner> {
   const refused = restrictedRefusal(source.kind, vscode.workspace.isTrusted)
+  // Counted for tests (`probe.ts`): the Restricted Mode smoke test checks which backends started and which were refused.
+  count(`backend.${refused ? 'refused' : 'start'}.${source.kind}`)
   if (refused) throw refused
   const cli = resolveCli({
     setting: vscode.workspace.getConfiguration('projections').get<string>('cliPath'),

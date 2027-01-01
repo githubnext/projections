@@ -35,7 +35,7 @@ const workflows = [
 exports.run = async function run() {
   assert.equal(vscode.workspace.getConfiguration('json').get('schemaDownload.enable'), false)
   // @vscode/test-electron starts VS Code with --disable-workspace-trust, so the workspace is trusted and its backends
-  // start: Restricted Mode, where none does, is covered by the unit tests (test/extension.test.mjs, test/testing.test.mjs).
+  // start. Restricted Mode, where none does, has its own run without that flag (restricted.mjs).
   assert.equal(vscode.workspace.isTrusted, true)
   const shared = await session()
   for (const workflow of workflows) await workflow(shared)

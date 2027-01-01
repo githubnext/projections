@@ -10,6 +10,7 @@ import {sha256, snapshotIndex} from '../src/lib.mjs'
 import {checkSnapshots, maxImageBytes} from '../src/publish-target.mjs'
 import {animateProjection} from '../src/pull-request/animations.mjs'
 import {cliFailure, runBounded} from '../src/pull-request/run-cli.mjs'
+import {started as launched} from '../src/launch.mjs'
 import {GitHubError, gitHub, maxErrorAnswer, maxErrorAnswerMs} from '../src/github.mjs'
 import {unzip} from '../src/zip.mjs'
 import {shortened, shortenedMinSummary} from '../src/shortened.mjs'
@@ -2856,17 +2857,27 @@ test(
 
 test('a CLI run stopped at its timeout says so, and one that ends otherwise says how in words', async () => {
   // Never exits on its own: only the timeout ends it.
-  const stuck = await runBounded(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {timeout: 50})
+  const stuck = await runBounded('Waiting forever', process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {timeout: 50})
   assert.equal(stuck.timedOut, true)
   assert.equal(stuck.status, null)
   assert.equal(cliFailure(stuck), `stopped by ${stuck.signal}`)
   // Fails at once, well inside its timeout: the CLI's own error line, and not timed out.
   const source =
     "process.stderr.write('projections: note: drawing\\nprojections: the renderer did not finish painting\\n'); process.exit(3)"
-  const failed = await runBounded(process.execPath, ['-e', source], {timeout: 60_000})
+  const failed = await runBounded('Failing at once', process.execPath, ['-e', source], {timeout: 60_000})
   assert.deepEqual({status: failed.status, timedOut: failed.timedOut}, {status: 3, timedOut: false})
   assert.equal(cliFailure(failed), 'the renderer did not finish painting')
   assert.equal(cliFailure({status: 1, signal: null, stderr: ''}), 'exit status 1')
+  // Both went through launch.mjs, which recorded why each started and how it ended.
+  assert.deepEqual(
+    launched()
+      .filter(entry => ['Waiting forever', 'Failing at once'].includes(entry.purpose))
+      .map(({purpose, program, outcome, exitCode}) => ({purpose, program, outcome, exitCode})),
+    [
+      {purpose: 'Waiting forever', program: process.execPath, outcome: 'ended', exitCode: undefined},
+      {purpose: 'Failing at once', program: process.execPath, outcome: 'exited', exitCode: 3},
+    ],
+  )
 })
 
 test(

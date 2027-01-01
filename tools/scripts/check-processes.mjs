@@ -1,22 +1,28 @@
-// Rule `processes/chokepoint`: the CLI starts its programs through one recorded place, so a run lists what the CLI
-// started (`--verbose`, and a failed extraction's log), and the Rust SDK and the Rust built-ins start theirs through one
-// of their own, which an extractor reports to the runner. The list is an audit trail of that code, not a guarantee: what
-// those programs start in turn is invisible to it. This flags a process start anywhere else in the code each language's
-// entry reads, tests aside; later languages add their own entry to `languages`. Rust is also checked by Clippy
-// (`disallowed-methods` in packages/cli/clippy.toml and packages/extractors/clippy.toml); this fails before a build
-// does. The TypeScript and Python SDKs (and the Node and Python helpers) start programs through one recorded place each
-// too, and have an entry each; the TypeScript sources are also checked by ESLint (`no-restricted-imports`).
-// The Go, Java and .NET SDKs start programs through one recorded place each too (their `Launch`), and have an entry
-// each, as do the Ruby, PHP, Elixir and Swift SDKs.
+// Rule `processes/chokepoint`: Projections' own code starts programs only through one place per language, so a run
+// lists what our code started. The CLI starts its programs through `runtime::launch`, which `--verbose` and a failed
+// extraction's log list; each SDK (and the built-ins written with it, and the Node and Python helpers) through its own,
+// which an extractor reports to the runner; and the local hosts (the VS Code extension, the Copilot canvas, the GitHub
+// Action's scripts) and the engine's and comparator runtime's Node bindings through one module each, which records
+// what it started (the extension's output channel, the canvas's standard error, the Action's log). The list is an audit
+// trail of our own code, not a guarantee and not a boundary: programs those programs start, and third-party extensions
+// and libraries that start processes internally, are invisible to it.
+//
+// This flags a process start anywhere else in the repository's files of each language in `languages`, leaving out only
+// that language's tests and the paths in check-processes/exemptions.mjs (tools/, build scripts, fixtures, conformance
+// drivers and the rest, each with why), so shipped code is covered wherever it is added. Rust is also checked by Clippy
+// (`disallowed-methods` in packages/cli/clippy.toml and packages/extractors/clippy.toml), and the TypeScript sources
+// by ESLint (`no-restricted-imports`); this fails before a build does.
 import {execFileSync} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {codeOnly} from './check-network.mjs'
 import {blanked, cFamilyLanguages} from './check-processes/c-family.mjs'
+import {exempt, exemptions} from './check-processes/exemptions.mjs'
 import {rubyPhpElixirSwiftLanguages} from './check-processes/ruby-php-elixir-swift.mjs'
 
 export const rule = 'processes/chokepoint'
+export {exemptions} from './check-processes/exemptions.mjs'
 export {csharpTestFile, goTestFile, javaTestFile} from './check-processes/c-family.mjs'
 export {elixirTestFile, phpTestFile, rubyTestFile, swiftTestFile} from './check-processes/ruby-php-elixir-swift.mjs'
 
@@ -25,9 +31,9 @@ export function rustTestFile(path) {
   return /(?:^|\/)(?:tests|test_support|[\w-]+_tests)\.rs$/u.test(path) || /\/tests\//u.test(path)
 }
 
-/** Whether `path` is Rust source of the CLI or of an extractor crate (the Rust SDK and the built-ins written with it). */
+/** Whether `path` is Rust source the check reads: any in the repository, the exemptions aside. */
 function rustSource(path) {
-  return (path.startsWith('packages/cli/src/') || /^packages\/extractors\/[^/]+\/src\//u.test(path)) && path.endsWith('.rs')
+  return path.endsWith('.rs') && !exempt(path)
 }
 
 /** Whether `path` is a TypeScript or JavaScript file of tests alone, by its name or its directory. */
@@ -35,13 +41,9 @@ export function scriptTestFile(path) {
   return /\.(?:test|spec)\.[cm]?[jt]sx?$/u.test(path) || /(?:^|\/)(?:test|tests|browser)\//u.test(path)
 }
 
-/**
- * Whether `path` is TypeScript or JavaScript source of the TypeScript SDK or of an extractor package (the built-ins
- * written with it, and the Node helper the Rust ones run). The CLI's copy of the SDK (packages/cli/node) is generated
- * from the SDK's source, which is read.
- */
+/** Whether `path` is TypeScript or JavaScript source the check reads: any in the repository, the exemptions aside. */
 function scriptSource(path) {
-  return (path.startsWith('packages/sdk/src/') || /^packages\/extractors\/[^/]+\/src\//u.test(path)) && /\.[cm]?[jt]sx?$/u.test(path)
+  return /\.[cm]?[jt]sx?$/u.test(path) && !exempt(path)
 }
 
 /** Whether `path` is a Python file of tests alone, or of the conformance driver, which starts the extractor it tests. */
@@ -49,16 +51,9 @@ export function pythonTestFile(path) {
   return /(?:^|\/)(?:test_[^/]*|[^/]*_test|conftest)\.py$/u.test(path) || /(?:^|\/)(?:tests|conformance)\//u.test(path)
 }
 
-/**
- * Whether `path` is Python source of the Python SDK (packages/cli/python, which the CLI bundles) or of the built-ins'
- * libraries and programs written with it (packages/extractors/sdk-python), its vendored third-party code aside.
- */
+/** Whether `path` is Python source the check reads: any in the repository, the exemptions (vendored code too) aside. */
 function pythonSource(path) {
-  return (
-    (path.startsWith('packages/cli/python/') || path.startsWith('packages/extractors/sdk-python/')) &&
-    path.endsWith('.py') &&
-    !path.includes('/_vendor/')
-  )
+  return path.endsWith('.py') && !exempt(path)
 }
 
 /** The characters after which a `/` in JavaScript starts a regular expression rather than dividing. */
@@ -137,9 +132,10 @@ export function pythonCode(text) {
 }
 
 /**
- * The languages checked: the files each reads (`read`), the files that may start a process (`chokepoints`: one for
- * each program of the language, the CLI and the SDK its extractors are written with), what starts one there (`starts`,
- * matched against `code`, the file's code as the language's entry reads it) and what to do instead (`advice`).
+ * The languages checked: the files each reads (`read`: every file of the language, its tests and the exemptions aside),
+ * the files that may start a process (`chokepoints`: one for each program or package of the language that starts any),
+ * what starts one there (`starts`, matched against `code`, the file's code as the language's entry reads it) and what
+ * to do instead (`advice`).
  */
 export const languages = [
   {
@@ -153,15 +149,26 @@ export const languages = [
   },
   {
     name: 'TypeScript and JavaScript',
-    // The SDK's, and the Node helper's, a program of its own that can't import the SDK.
-    chokepoints: ['packages/sdk/src/extractor/launch.ts', 'packages/extractors/typescript-support/src/launch.ts'],
+    chokepoints: [
+      // The SDK's, and the Node helper's, a program of its own that can't import the SDK.
+      'packages/sdk/src/extractor/launch.ts',
+      'packages/extractors/typescript-support/src/launch.ts',
+      // The local hosts': the VS Code extension's, the Copilot canvas's (one file the CLI installs, whose `launch` is its
+      // place) and the GitHub Action's scripts'.
+      'packages/integrations/vscode/src/launch.ts',
+      'packages/integrations/copilot-canvas/extension.mjs',
+      'packages/integrations/github-action/src/launch.mjs',
+      // The engine's and the comparator runtime's Node bindings'.
+      'packages/engine/js/src/launch.ts',
+      'packages/comparators/runtime/js/src/launch.ts',
+    ],
     read: path => scriptSource(path) && !scriptTestFile(path),
     // A process module imported or required (`node:child_process`, execa and its kind), or Bun's or Deno's own.
     starts:
       /['"\x60](?:node:)?child_process['"\x60]|['"\x60](?:execa|cross-spawn|nano-spawn|tinyexec|zx)(?:\/[^'"\x60]*)?['"\x60]|\bBun\s*\.\s*(?:spawnSync|spawn|\$)|\bDeno\s*\.\s*(?:Command|run)\b/gu,
     code: scriptCode,
     advice:
-      "Start a process with request.run in an extractor, or with the SDK's launchSync or launchFileSync (@githubnext/projections-sdk/extractor, packages/sdk/src/extractor/launch.ts) for what it can't run, which record it for --verbose and the run's log",
+      "Start a process with request.run in an extractor, or with the SDK's launchSync or launchFileSync (@githubnext/projections-sdk/extractor, packages/sdk/src/extractor/launch.ts) for what it can't run, which record it for --verbose and the run's log; a host or binding starts one through its own launch module (the chokepoints above)",
   },
   {
     name: 'Python',
@@ -263,5 +270,7 @@ if (import.meta.main) {
     counts.push(`${paths.length} ${language.name} sources`)
   }
   if (problems.length) throw new Error(`Process starts outside their language's chokepoint:\n${problems.join('\n')}`)
-  console.log(`Processes: every start goes through its chokepoint in ${counts.join(', ')}`)
+  console.log(
+    `Processes: every start goes through its chokepoint in ${counts.join(', ')} (not read: tests and ${exemptions.length} exemptions, tools/scripts/check-processes/exemptions.mjs)`,
+  )
 }

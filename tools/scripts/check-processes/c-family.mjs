@@ -1,5 +1,7 @@
 // The Go, Java and C# entries of `processes/chokepoint` (../check-processes.mjs): the Go, Java and .NET SDKs start
-// programs through one recorded place each (their `Launch`), and these find a start anywhere else in their sources.
+// programs through one recorded place each (their `Launch`), and these find a start anywhere else in the repository's
+// Go, Java and C#, tests and the exemptions aside.
+import {exempt} from './exemptions.mjs'
 
 /** `text` blanked from `from` to `to`, line breaks kept, so findings keep their line numbers. */
 export function blanked(characters, from, to) {
@@ -11,19 +13,19 @@ export function goTestFile(path) {
   return path.endsWith('_test.go') || /(?:^|\/)(?:testdata|internal\/conformance)\//u.test(path)
 }
 
-/** Whether `path` is Go source of the Go SDK module: the SDK and the built-ins' libraries and programs written with it. */
+/** Whether `path` is Go source the check reads: any in the repository, the exemptions aside. */
 function goSource(path) {
-  return path.startsWith('packages/extractors/sdk-go/') && path.endsWith('.go')
+  return path.endsWith('.go') && !exempt(path)
 }
 
-/** Whether `path` is a Java file of tests alone, the conformance driver, which starts the extractor it tests, or the build script. */
+/** Whether `path` is a Java file of tests alone, or of the conformance driver, which starts the extractor it tests. */
 export function javaTestFile(path) {
-  return /(?:^|\/)(?:src\/test|tests|conformance)\//u.test(path) || path === 'packages/extractors/sdk-java/Build.java'
+  return /(?:^|\/)(?:src\/test|tests|conformance)\//u.test(path)
 }
 
-/** Whether `path` is Java source of the Java SDK: the SDK and the built-ins' libraries and programs written with it. */
+/** Whether `path` is Java source the check reads: any in the repository, the exemptions (the build script too) aside. */
 function javaSource(path) {
-  return path.startsWith('packages/extractors/sdk-java/') && path.endsWith('.java')
+  return path.endsWith('.java') && !exempt(path)
 }
 
 /** Whether `path` is a C# file of tests alone, or of the conformance driver, which starts the extractor it tests. */
@@ -31,9 +33,9 @@ export function csharpTestFile(path) {
   return /Tests?\.cs$/u.test(path) || /(?:^|\/)(?:test|tests|conformance)\//u.test(path)
 }
 
-/** Whether `path` is C# source of the .NET SDK: the SDK and the built-ins' libraries and programs written with it. */
+/** Whether `path` is C# source the check reads: any in the repository, the exemptions aside. */
 function csharpSource(path) {
-  return path.startsWith('packages/extractors/sdk-dotnet/') && path.endsWith('.cs')
+  return path.endsWith('.cs') && !exempt(path)
 }
 
 /** The openings of a string or character literal in C-family code, longest first: text blocks before strings. */

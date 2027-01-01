@@ -14,6 +14,7 @@ import {createBridge} from '../src/bridge.ts'
 import {customRendererPath} from '../src/bridge/responses.ts'
 import {contentSecurityPolicy, skeletonHtml, webviewHtml} from '../src/html.ts'
 import {position, relativePath, revision} from '../src/protocol.ts'
+import {launch, launchFile, started} from '../src/launch.ts'
 import {parseInfo, startRunner} from '../src/runner.ts'
 import {bundledCli, cliPath, compatibleVersion, incompatibility, resolveCli} from '../src/runner/cli.ts'
 import {createRpcClient, RpcError} from '../src/runner/rpc.ts'
@@ -167,6 +168,38 @@ test('the JSON-RPC client matches replies by id, cancels on abort, relays notifi
   client.close('The Projections backend exited (1)')
   await assert.rejects(pending, /exited \(1\)/u)
   await assert.rejects(client.call('initialize'), /exited \(1\)/u)
+})
+
+test('launch records each start and logs how it ended, and a program that never started says why', async () => {
+  const logged = []
+  const log = line => logged.push(line)
+  const before = started().length
+  await new Promise(resolve => {
+    launch('Exiting', process.execPath, ['-e', 'process.exit(4)'], {cwd: tmpdir()}, log).once('exit', resolve)
+  })
+  await new Promise(resolve => {
+    launchFile('Printing', process.execPath, ['-e', 'console.log(1)'], {cwd: tmpdir()}, log, (error, stdout) => {
+      assert.equal(error, null)
+      assert.equal(stdout, '1\n')
+      resolve()
+    })
+  })
+  const missing = path.join(tmpdir(), 'projections-no-such-program')
+  await new Promise(resolve => {
+    launch('Missing', missing, [], {cwd: tmpdir()}, log).once('error', () => setImmediate(resolve))
+  })
+  assert.deepEqual(
+    started()
+      .slice(before)
+      .map(({purpose, outcome, exitCode}) => ({purpose, outcome, exitCode})),
+    [
+      {purpose: 'Exiting', outcome: 'exited', exitCode: 4},
+      {purpose: 'Printing', outcome: 'exited', exitCode: 0},
+      {purpose: 'Missing', outcome: 'not-started', exitCode: undefined},
+    ],
+  )
+  assert.equal(logged[0], `Exiting: ${process.execPath} in ${path.resolve(tmpdir())}, exited 4`)
+  assert.match(logged[2], /^Missing: .+, not started: .*ENOENT/u)
 })
 
 test(

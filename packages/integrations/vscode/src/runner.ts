@@ -1,5 +1,5 @@
-import {spawn, type ChildProcess} from 'node:child_process'
 import {createInterface} from 'node:readline'
+import {launch} from './launch.ts'
 import {createRpcClient} from './runner/rpc.ts'
 import {noop} from './noop.ts'
 import {askedProtocol, msPerSecond, serveStartMs, serveStopMs, unexpectedQuoted} from './constants.ts'
@@ -187,7 +187,13 @@ export async function startRunner({
 }): Promise<Runner> {
   const args = ['serve', '--stdio', ...(trust ? ['--trust'] : []), ...extra]
   log(`Starting ${executable} ${args.join(' ')} in ${repository}`)
-  const child: ChildProcess = spawn(executable, args, {cwd: repository, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true})
+  const child = launch(
+    'Starting the Projections backend',
+    executable,
+    args,
+    {cwd: repository, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true},
+    log,
+  )
   const client = createRpcClient({input: child.stdout!, output: child.stdin!, log})
   // A backend that exits never answers; writing to it must not throw.
   child.stdin!.on('error', noop)

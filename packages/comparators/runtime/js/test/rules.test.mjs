@@ -132,7 +132,7 @@ test('stops rules at the deadline and rejects non-UTF-8 rules', async () => {
 })
 
 test('the native runner (wasmi) checks and compares exactly as the Worker does', async () => {
-  const {createNativeRulesRuntime} = await import('../dist/node.js')
+  const {createNativeRulesRuntime, started} = await import('../dist/node.js')
   const native = createNativeRulesRuntime()
   const worker = createRulesRuntime()
   const rules = await read('examples/comparators/moved-components/moved-components.comparator.yaml')
@@ -145,6 +145,14 @@ test('the native runner (wasmi) checks and compares exactly as the Worker does',
     options: {},
   }
   assert.deepEqual(await native.compare(rules, input), await worker.compare(rules, input))
+  // Each call started the runner through launch.ts, which recorded it and how it ended.
+  assert.ok(started().length >= 2)
+  for (const entry of started()) {
+    assert.deepEqual(
+      {purpose: entry.purpose, outcome: entry.outcome, exitCode: entry.exitCode},
+      {purpose: 'Running the rules interpreter', outcome: 'exited', exitCode: 0},
+    )
+  }
   await assert.rejects(native.check(new TextEncoder().encode('format: x\n')), error => {
     assert.ok(error instanceof ComparatorRuntimeError)
     assert.equal(error.code, 'invalid-module')

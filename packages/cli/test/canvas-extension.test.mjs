@@ -56,7 +56,22 @@ echo '{"url":"http://127.0.0.1:1/"}'
           input: {projection: `p${index}`, viewer: `v${index}`},
           session: {workingDirectory: workspace},
         })
-      await Promise.all([0, 1, 2, 3].map(open))
+      // Each start of the CLI goes through the canvas's `launch`, which says on standard error how it ended.
+      const said = []
+      const write = process.stderr.write
+      process.stderr.write = (chunk, ...rest) => {
+        said.push(String(chunk))
+        return write.call(process.stderr, chunk, ...rest)
+      }
+      try {
+        await Promise.all([0, 1, 2, 3].map(open))
+      } finally {
+        process.stderr.write = write
+      }
+      assert.equal(
+        said.filter(line => line === `projections canvas: Opening the canvas on the viewer: ${cli} in ${workspace}, exited 0\n`).length,
+        4,
+      )
       const record = join(workspace, 'projections-canvas.json')
       const shown = JSON.parse(await readFile(record, 'utf8'))
       assert.deepEqual(Object.keys(shown).toSorted(), ['canvas-0', 'canvas-1', 'canvas-2', 'canvas-3'])

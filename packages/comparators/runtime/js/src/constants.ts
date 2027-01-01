@@ -75,3 +75,6 @@ export const leb128Payload = 0x7f
 export const leb128Continues = 0x80
 /** What each LEB128 byte's payload is worth relative to the one before: 2^7, multiplied so values past 2^31 stay exact. */
 export const leb128Radix = 128
+
+/** The most starts `launch` keeps in its record: the oldest go first, so a long-lived process's record stays bounded. */
+export const maxStarted = 500

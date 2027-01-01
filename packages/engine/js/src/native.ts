@@ -1,4 +1,3 @@
-import {spawn} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import type {ProjectionEngine} from '@githubnext/projections-schemas'
@@ -8,8 +7,10 @@ import {engine} from './engine.js'
 import {EngineTransportError, limits} from './transport.js'
 import {createComparatorTransport} from './comparator-transport.js'
 import {bytesPerKibibyte, defaultTimeoutMs, maxTimeoutMs, nativeStderrBytes} from './constants.js'
+import {launch} from './launch.js'
 
 export {EngineError, EngineTransportError, limits} from './transport.js'
+export {started, type Started} from './started.js'
 
 /** How `createNativeEngine` runs the engine executable. */
 export interface NativeEngineOptions {
@@ -83,7 +84,7 @@ export function createNativeEngine(options: NativeEngineOptions = {}): Projectio
   return engine(async request => {
     const input = encode(request)
     return new Promise((resolve, reject) => {
-      const child = spawn(command, [], {stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true})
+      const child = launch('Running the engine', command, [])
       const chunks: Buffer[] = []
       const errors: Buffer[] = []
       let outputBytes = 0

@@ -10,6 +10,7 @@ import {
   phpTestFile,
   pythonTestFile,
   rubyTestFile,
+  exemptions,
   rustTestFile,
   rustWithoutTests,
   scriptTestFile,
@@ -57,8 +58,9 @@ test('an item compiled only for tests is left out, and the lines after it keep t
   assert.deepEqual(findings('#[cfg(test)]\nmod tests;\nfn e() { Command::new("git"); }', rust), [3])
 })
 
-test('test files, the chokepoints and code outside the CLI and the extractor crates are not read', () => {
+test('Rust anywhere is read, its tests and the exemptions aside', () => {
   assert.equal(rust.read('packages/cli/src/doctor/go.rs'), true)
+  assert.equal(rust.read('packages/engine/src/lib.rs'), true)
   assert.equal(rust.read('packages/cli/src/runtime/process.rs'), true)
   assert.equal(rust.read('packages/extractors/sdk/src/process.rs'), true)
   assert.equal(rust.read('packages/extractors/mcp/src/session.rs'), true)
@@ -72,7 +74,7 @@ test('test files, the chokepoints and code outside the CLI and the extractor cra
     'packages/extractors/sdk/src/launch/tests.rs',
     'packages/extractors/mcp/tests/session.rs',
     'packages/extractors/sdk/examples/conformance.rs',
-    'packages/engine/src/lib.rs',
+    'packages/vendor/starlark/build.rs',
   ]) {
     assert.equal(rust.read(path), false, path)
   }
@@ -114,11 +116,16 @@ test('a Python process start outside the chokepoint is found, and its words in a
   assert.deepEqual(findings(text, python), [2, 3, 4, 5, 6, 7])
 })
 
-test('the TypeScript and Python sources read are the SDKs and the extractors, tests and drivers aside', () => {
+test('TypeScript and Python anywhere are read, their tests and the exemptions aside', () => {
   for (const path of [
     'packages/sdk/src/extractor/tool-runner.ts',
     'packages/extractors/typescript-support/src/listing.ts',
     'packages/extractors/prisma-typescript/src/read.ts',
+    'packages/integrations/vscode/src/runner.ts',
+    'packages/integrations/github-action/src/collect.mjs',
+    'packages/engine/js/src/native.ts',
+    'packages/comparators/runtime/js/src/node.ts',
+    'packages/host/core/src/index.ts',
   ]) {
     assert.equal(script.read(path), true, path)
   }
@@ -127,7 +134,14 @@ test('the TypeScript and Python sources read are the SDKs and the extractors, te
     'packages/sdk/test/launch.test.ts',
     'packages/extractors/typescript-support/scripts/build.mjs',
     'packages/cli/node/extractor.mjs',
-    'packages/integrations/vscode/src/runner.ts',
+    'packages/integrations/vscode/scripts/package.mjs',
+    'packages/integrations/github-action/test/e2e/fixture.mjs',
+    'packages/renderers/graph/fixtures/make-sources.mjs',
+    'packages/renderers/testing/playwright/server.ts',
+    'tools/cli/src/launch.ts',
+    'examples/extractors/test-support.mjs',
+    '.github/projections/self-topology/files.mjs',
+    'eslint.config.js',
   ]) {
     assert.equal(script.read(path), false, path)
   }
@@ -147,7 +161,17 @@ test('the TypeScript and Python sources read are the SDKs and the extractors, te
     assert.equal(python.read(path), false, path)
   }
   assert.equal(pythonTestFile('packages/extractors/sdk-python/python/tests/test_helper.py'), true)
-  assert.deepEqual(script.chokepoints, ['packages/sdk/src/extractor/launch.ts', 'packages/extractors/typescript-support/src/launch.ts'])
+  // A package's scripts/ is a build script; a scripts/ in what it ships is read.
+  assert.equal(script.read('packages/host/core/src/scripts/run.ts'), true)
+  assert.deepEqual(script.chokepoints, [
+    'packages/sdk/src/extractor/launch.ts',
+    'packages/extractors/typescript-support/src/launch.ts',
+    'packages/integrations/vscode/src/launch.ts',
+    'packages/integrations/copilot-canvas/extension.mjs',
+    'packages/integrations/github-action/src/launch.mjs',
+    'packages/engine/js/src/launch.ts',
+    'packages/comparators/runtime/js/src/launch.ts',
+  ])
   assert.deepEqual(python.chokepoints, ['packages/cli/python/projections/_launch.py'])
 })
 
@@ -180,7 +204,7 @@ test('a Go comment, a string or an exit error starts nothing', () => {
   assert.deepEqual(findings(text, go), [])
 })
 
-test('Go tests and the conformance driver are not read, nor Go outside the Go SDK module', () => {
+test('Go tests, the conformance driver and the starter template are not read', () => {
   assert.equal(go.read('packages/extractors/sdk-go/goprogram/tool.go'), true)
   assert.equal(go.read('packages/extractors/sdk-go/extractor/tool_run.go'), true)
   for (const path of [
@@ -388,5 +412,30 @@ test('the Ruby, PHP, Elixir and Swift sources read are the SDKs and the built-in
     [swiftTestFile, 'packages/extractors/sdk-swift/Sources/ProjectionsExtractor/Platform/Launch.swift'],
   ]) {
     assert.equal(testFile(path), false, path)
+  }
+})
+
+test('every exemption names its paths and says why in one line', () => {
+  for (const exemption of exemptions) {
+    assert.ok(exemption.paths.trim(), 'paths')
+    assert.match(exemption.reason, /^[A-Z][^\n]+[^.]$/u, exemption.paths)
+  }
+  for (const path of [
+    'tools/scripts/lint.mjs',
+    'packages/cli/build.rs',
+    'packages/extractors/sdk-java/Build.java',
+    'packages/extractors/sdk-swift/Package.swift',
+  ]) {
+    assert.ok(
+      exemptions.some(exemption => exemption.matches(path)),
+      path,
+    )
+  }
+  for (const path of [
+    'packages/integrations/vscode/src/launch.ts',
+    'packages/cli/src/runtime/process/launch.rs',
+    'packages/sdk/src/extractor/launch.ts',
+  ]) {
+    assert.ok(!exemptions.some(exemption => exemption.matches(path)), path)
   }
 })

@@ -1,4 +1,3 @@
-import {spawn} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 import {readFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
@@ -16,11 +15,13 @@ import {
 } from './rules.js'
 import {ComparatorRuntimeError, abortable, canceled, isObject, limits, type ComparatorErrorCode} from './abi.js'
 import {runnerEnvelopeBytes} from './constants.js'
+import {launch} from './launch.js'
 
 const noop = () => undefined
 
 export {ComparatorRuntimeError, limits, type ComparatorErrorCode} from './abi.js'
 export type {RunComparatorOptions} from './host.js'
+export {started, type Started} from './started.js'
 export {
   RulesError,
   isComparatorFile,
@@ -155,7 +156,7 @@ function runNative(executable: string, interpreter: string, request: unknown, de
       reject(canceled(signal))
       return
     }
-    const child = spawn(executable, ['--interpreter', interpreter], {stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true})
+    const child = launch('Running the rules interpreter', executable, ['--interpreter', interpreter])
     const chunks: Buffer[] = []
     let size = 0
     let settled = false

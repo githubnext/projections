@@ -6,10 +6,10 @@
 // installed and built. It runs no Git command and looks up no other run: what
 // it produces depends only on that commit. Comparing is for consumers of the
 // artifact, such as `projections compare --remote`.
-import {spawnSync} from 'node:child_process'
 import {appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
 import {cliArguments} from './cli-arguments.mjs'
+import {launchSync} from './launch.mjs'
 import {artifactManifest, eventSubject, readProfile, splitBatch, uploadsSarif} from './lib.mjs'
 import {failedVerifications, verificationAnnotations} from './verification.mjs'
 
@@ -46,13 +46,13 @@ const sarifPath = uploadsSarif(environment.INPUT_SARIF === 'true', eventName, ev
   : undefined
 const args = ['-C', repo, ...cliArguments(subject, {trust, output: batchPath, sarif: sarifPath})]
 console.log(`projections ${args.join(' ')}`)
-const result = spawnSync(cli, args, {cwd: repo, stdio: 'inherit'})
+const result = launchSync('Projecting the checked-out commit', cli, args, {cwd: repo, stdio: 'inherit'})
 if (result.error) throw result.error
 // The CLI writes the complete batch, then exits unsuccessfully if any projection failed.
 if (!existsSync(batchPath)) throw new Error(`The Projections CLI failed with exit status ${result.status} before producing a result`)
 
 const [owner, name] = (environment.GITHUB_REPOSITORY ?? '').split('/')
-const version = spawnSync(cli, ['--version'], {encoding: 'utf8'}).stdout?.trim() || 'unknown'
+const version = launchSync("Reading the CLI's version", cli, ['--version'], {encoding: 'utf8'}).stdout?.trim() || 'unknown'
 const {manifest, files} = splitBatch(JSON.parse(readFileSync(batchPath, 'utf8')), {
   subject,
   trust,

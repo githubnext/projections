@@ -96,7 +96,8 @@ test('public entrypoints and Wasm exports use the primary Engine names', async (
   const shared = ['EngineError', 'EngineTransportError', 'limits']
   for (const [entry, factories] of [
     ['index', []],
-    ['native', ['createNativeEngine']],
+    // `started`: what the native engine started, which its one place to start a process records.
+    ['native', ['createNativeEngine', 'started']],
     ['browser', ['createJsEngine', 'createWasmEngine']],
     ['worker', ['createWorkerEngine']],
   ]) {

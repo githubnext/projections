@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 import {test} from 'node:test'
-import {createNativeEngine, EngineError} from '../dist/native.js'
+import {createNativeEngine, EngineError, started} from '../dist/native.js'
 import {runInThisContext} from 'node:vm'
 import {createJsEngine, createWasmEngine} from '../dist/browser.js'
 import {comparatorCases, engineCall, engineCases} from './vectors.mjs'
@@ -334,6 +334,14 @@ for (const [name, engine] of Object.entries(engines)) {
     }
   })
 }
+
+test('native: each call starts the engine through launch.ts, which records it and how it ended', async () => {
+  const before = started().length
+  await engines.native.canonicalize({format: 'projections.extraction'}).catch(noop)
+  const [entry] = started().slice(before)
+  assert.equal(entry.purpose, 'Running the engine')
+  assert.equal(entry.outcome, 'exited')
+})
 
 test('native/Wasm parity on seeded reorderings and numeric encodings', async () => {
   let seed = 0x12345678

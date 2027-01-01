@@ -1430,7 +1430,8 @@ test('no install path asks a GitHub API or passes a token to anything it runs', 
   for (const source of sources) {
     assert.doesNotMatch(source, /api\.\$\{|api\.github|\/api\/v3|attestations\/sha256|\/releases\?/u)
   }
-  assert.deepEqual(sources[0].match(/tool\('gh'\), \[[^\]]*\]/gu), [
+  // Read as one line: the formatter may break a call's arguments across lines.
+  assert.deepEqual(sources[0].replaceAll(/\s+/gu, ' ').match(/tool\('gh'\), \[[^\]]*\]/gu), [
     "tool('gh'), ['attestation', 'verify', file, ...policy, '--bundle', bundle, '--format', 'json']",
   ])
 

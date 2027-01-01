@@ -1987,11 +1987,6 @@
       "count": 1
     }
   },
-  "packages/integrations/vscode/src/new-projection/wizard.ts": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
   "packages/integrations/vscode/src/panels/inspector-webview.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1

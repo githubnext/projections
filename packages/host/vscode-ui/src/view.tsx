@@ -4,9 +4,11 @@ import {
   useProjection,
   useViewChoice,
   viewControls,
+  sideLabel,
   type ProjectionController,
   type ProjectionSelection,
 } from '@githubnext/projections-host'
+import {useHostMessages} from '@githubnext/projections-host/ui'
 import {OverlayLayer} from './overlay/overlay.js'
 import {StageNoticeSlot} from './stage-notice.js'
 import {ScopeNotice} from './scope-switch.js'
@@ -59,8 +61,9 @@ function VscodeView({
   const controls = viewControls(p, {features, view, ...(props.playbackInViews ? {playbackInViews: props.playbackInViews} : {})})
   // The modes the features offer that the renderer supports, in the renderer's order.
   const {modes} = controls
-  const beforeLabel = props.beforeLabel ?? 'Before'
-  const afterLabel = props.afterLabel ?? 'After'
+  const messages = useHostMessages()
+  const beforeLabel = sideLabel(props.beforeLabel, props.beforeRevision, 'Before', messages)
+  const afterLabel = sideLabel(props.afterLabel, props.afterRevision, 'After', messages)
   // One full-screen state for the view: its control moves between the toolbar and More as the layout collapses.
   const fullscreen = useFullscreen(root, {fallbackClass: fullscreenFallbackClass})
   // Overlays open inside the view, so they stay visible when it is full screen.
@@ -125,6 +128,8 @@ function VscodeView({
                 renderer={renderer}
                 view={view}
                 {...labels}
+                beforeRevision={props.beforeRevision}
+                afterRevision={props.afterRevision}
                 fill={fill}
                 recoverView={recoverView}
                 setView={setView}

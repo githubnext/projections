@@ -10,7 +10,8 @@
 //!    for a .NET build) can't change what it reads. A built-in says whose it reads ([`crate::extractors::packages`]);
 //!    a custom extractor may read any, whatever its program: a Python script can read `node_modules`.
 //! 3. [`within_reach`]: a lockfile pins the directory it is in and those below it, so it concerns an extraction reading
-//!    a scope only when it is at, above or inside a path of that scope.
+//!    a scope only when it is at, above or inside a path of that scope: of the scope as the examined revision resolves
+//!    its globs ([`Reads::resolved`]), or, without that revision, of the directory each glob starts in ([`reach`]).
 
 use crate::extractors::{Ecosystem, Packages, RevisionFiles};
 use serde_json::Value;
@@ -36,7 +37,7 @@ pub(super) const LOCKFILES: [(&str, Ecosystem); 14] = [
 /// What an extraction may read, as far as lockfiles are concerned: whose installed packages, and where.
 pub(super) struct Reads {
     packages: Packages,
-    /// Its scope, repository-relative; `None` when it may read the whole revision.
+    /// Where its scope reaches, repository-relative paths; `None` when it may read the whole revision.
     scope: Option<Vec<String>>,
 }
 
@@ -52,7 +53,16 @@ impl Reads {
         };
         Self {
             packages,
-            scope: super::effective_scope(definition),
+            scope: super::effective_scope(definition).map(|scope| reach(&scope)),
+        }
+    }
+
+    /// What it may read with its scope as a revision resolves it (`resolved`, repository-relative, its globs matched to
+    /// the paths they match there, as [`super::revision::Revision::scope`] gives it), rather than where its globs start.
+    pub(super) fn resolved(self, resolved: Option<&[String]>) -> Self {
+        Self {
+            scope: resolved.map(<[String]>::to_vec),
+            ..self
         }
     }
 
@@ -77,6 +87,24 @@ fn of_its_ecosystems(lockfile: &str, packages: Packages) -> bool {
         (Packages::Any, _) | (_, None) => true,
         (Packages::Of(ecosystems), Some((_, ecosystem))) => ecosystems.contains(ecosystem),
     }
+}
+
+/// Where a declared scope reaches without a revision to resolve its globs: each path as it is, and each glob as the
+/// directory it starts in, before its first segment with a wildcard (`packages/*/src` reaches `packages`, `**/x` the
+/// whole revision), so a lockfile any path it matches may be under is within reach.
+fn reach(scope: &[String]) -> Vec<String> {
+    scope
+        .iter()
+        .map(|path| {
+            if !super::scope::is_glob(path) {
+                return path.clone();
+            }
+            path.split('/')
+                .take_while(|segment| !super::scope::is_glob(segment))
+                .collect::<Vec<_>>()
+                .join("/")
+        })
+        .collect()
 }
 
 /// Rule 3: whether `lockfile`'s directory is at, above or inside a path of `scope` (anywhere, without one).
@@ -125,6 +153,31 @@ mod tests {
         assert!(scoped.concerns("packages/server/tools/package-lock.json"));
         assert!(!scoped.concerns("packages/front/package-lock.json"));
         assert!(!scoped.concerns("packages/server-old/package-lock.json"));
+    }
+
+    #[test]
+    fn a_lockfile_is_within_reach_of_the_paths_a_scopes_glob_matches() {
+        let definition = json!({"extractor": {"command": ["node", "extract.mjs"]}, "execution": {"scope": ["packages/*/src"]}});
+        // Without a revision, a glob reaches the directory it starts in.
+        let unresolved = Reads::of(&definition, None);
+        assert!(unresolved.concerns("packages/api/package-lock.json"));
+        assert!(unresolved.concerns("package-lock.json"));
+        assert!(!unresolved.concerns("tools/package-lock.json"));
+        // With one, the paths it matches there.
+        let resolved = Reads::of(&definition, None).resolved(Some(&["packages/api/src".to_owned()]));
+        assert!(resolved.concerns("packages/api/package-lock.json"));
+        assert!(resolved.concerns("packages/api/src/package-lock.json"));
+        assert!(!resolved.concerns("packages/web/package-lock.json"));
+        // A glob that matches nothing there reaches no lockfile below the root.
+        let nothing = Reads::of(&definition, None).resolved(Some(&[super::super::scope::NOTHING.to_owned()]));
+        assert!(!nothing.concerns("packages/api/package-lock.json"));
+        assert!(
+            Reads::of(
+                &json!({"extractor": {"command": ["node", "x.mjs"]}, "execution": {"scope": ["**/src"]}}),
+                None
+            )
+            .concerns("packages/api/package-lock.json")
+        );
     }
 
     #[test]

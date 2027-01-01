@@ -70,12 +70,12 @@ extractor; see [Extending](#extending).
   [filtering truth table](https://tetragon.io/docs/concepts/tracing-policy/k8s-filtering/#filtering-semantics),
   and `nodeSelector`.
 
-Fields it doesn't model are kept in `data.unmodelled` and listed in the
-extraction's limitations, so a newer Tetragon is read without failing and a
-change to a new field is still reported. An unknown action makes its selector's
-effect `unknown`. `${…}` placeholders, as in Tetragon's own `envsubst` examples,
-are read as literal text and the policy is marked `templated`. `matchCEL` is
-shown as text.
+Fields it doesn't model are kept in `data.unmodeled` (and in `data.unmodelled`,
+its earlier spelling, until 0.17.0) and listed in the extraction's limitations,
+so a newer Tetragon is read without failing and a change to a new field is still
+reported. An unknown action makes its selector's effect `unknown`. `${…}`
+placeholders, as in Tetragon's own `envsubst` examples, are read as literal text
+and the policy is marked `templated`. `matchCEL` is shown as text.
 
 ## Deployment facts
 

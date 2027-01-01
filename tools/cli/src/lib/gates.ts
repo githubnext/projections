@@ -9,13 +9,12 @@ import {affectedCrates, serdeJsonGate} from './rust-gates.ts'
 import {inDependencyOrder, npmName, readmeProblems, type Unit, unitsAt} from './packages.ts'
 import {parseConsidered, parseFormatCheck, parseProblems, parseStalePages, plain, tail, type Problem} from './problems.ts'
 import {crashBacktrace} from './swift-problems.ts'
-import {display, git, run, type Command} from './repo.ts'
+import {display, run, type Command} from './repo.ts'
 import {fastTypecheck, lintPlan, npm} from './typed-gates.ts'
 import {versionProblems} from './release-check.ts'
 import {deprecationProblems} from './deprecations.ts'
-import {changelogProblems, fragmentDirectory, fragmentFiles} from './changelog.ts'
-import {cargoVersion} from './release.ts'
-import {foldedOnMergedSide, mergedSideOutOfReach, releaseSince, type VersionChange} from './release-fragments.ts'
+import {changelogProblems} from './changelog.ts'
+import {releaseFragmentsPlan} from './release-fragments.ts'
 import {releaseCommitPlan} from './release-commit.ts'
 import {existsSync} from 'node:fs'
 import {filesShownPerCommand, gateProblemLimit} from '../constants.ts'
@@ -70,42 +69,6 @@ function workspaceCommands(context: GateContext, script: string): Plan {
   return units.length
     ? {commands: units.map(unit => npm('run', script, '--workspace', npmName(unit)))}
     : {skip: `no affected workspace has a ${script} script`}
-}
-
-/** A release (the release version differs from the base's) leaves no fragment in changelog.d/; any other change passes. */
-/**
- * What to do about a fragment left over: on a release branch merging back, one its version commit folded came back in a
- * merge of main, so delete it there (folding again would pull in the fragments merged after the cut); otherwise it
- * merged after the bump, so fold it.
- */
-function leftOverMessage(release: VersionChange, mergingBack: boolean): string {
-  if (mergingBack) {
-    return `This merge keeps a fragment from the release ${release.to}'s cut, which its version commit folds: likely one kept while resolving a merge of main into the release branch, or one the fold missed. Delete it there (git rm), with its note in CHANGELOG.md, keeping the fragments merged after the cut, and don't fold again: ${TOOLS} version ${release.to} would pull those into this release`
-  } else {
-    return `This change releases ${release.to} (from ${release.from}), but this fragment is still in ${fragmentDirectory}/: it merged after the release's bump, so its change would ship in ${release.to} without its note. Run ${TOOLS} version ${release.to} again on the release branch to fold it into CHANGELOG.md`
-  }
-}
-
-function releaseFragmentsPlan(context: GateContext): Plan {
-  if (!context.base) return {skip: 'no base commit to compare the release version with'}
-  const release = releaseSince(context.root, context.base)
-  if (!release) return {skip: 'not a release: the release version is unchanged'}
-  // A merge with a version commit on one side is a release branch coming back: fragments merged after its cut stay for
-  // the next release, and only one at a path it folded is left over. Otherwise every fragment still here is, and so is
-  // every one under a bump not committed yet, which the merge at HEAD says nothing about.
-  const committed = cargoVersion(git(context.root, ['show', 'HEAD:./Cargo.toml']) ?? '') === release.to
-  if (committed && mergedSideOutOfReach(context.root)) {
-    return {skip: "a merge whose release side this shallow checkout doesn't hold: the release-fragments job reads it"}
-  }
-  const folded = committed ? foldedOnMergedSide(context.root) : undefined
-  const mergingBack = folded !== undefined
-  const leftOver = (file: string) => !mergingBack || folded.has(file)
-  return {
-    internal: () =>
-      fragmentFiles(context.root)
-        .filter(leftOver)
-        .map(file => ({file, line: undefined, message: leftOverMessage(release, mergingBack)})),
-  }
 }
 
 export const gates: Gate[] = [
@@ -281,7 +244,7 @@ export const gates: Gate[] = [
     fast: true,
     description:
       'A change to the release version (a release) leaves no fragment in changelog.d/, so none merged after its bump misses its notes (npm run check:release-fragments)',
-    plan: releaseFragmentsPlan,
+    plan: context => releaseFragmentsPlan(context.root, context.base),
     fix: `${TOOLS} version <version>`,
   },
   {

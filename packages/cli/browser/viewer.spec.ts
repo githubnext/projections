@@ -5,6 +5,7 @@
 // projection from its title. Where a browser won't load renderer frames' URLs, the page opens their documents itself.
 import {test, expect, chromium, type Page, type Request} from '@playwright/test'
 import {execFileSync, spawn, spawnSync, type ChildProcess} from 'node:child_process'
+import {createHmac} from 'node:crypto'
 import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -421,17 +422,15 @@ test("where a browser blocks renderer frames from loading the viewer's URLs, the
 test("once the server at the viewer's address stops proving it holds the token, the page sends it nothing more", async ({page}) => {
   const token = new URL(url).pathname.split('/').find(part => part !== '') ?? ''
   // The page asks for a proof before each request it sends with the token (its fetches, and its renderer frames'
-  // loads), and sends the request once the proof is good. A request the viewer itself proved before another process took
-  // the port may still go out after (a report, proven on a slow machine just before): `proven` counts the proofs the
-  // viewer gave (not a proof request that failed or was cut off, nor another process's answer), and a request beyond
-  // them is one sent without the viewer's proof. The page reads a proof's answer before it sends the request, so its
-  // response comes first.
+  // loads), and sends the request once it has read a good one. A request the viewer itself proved before another
+  // process took the port may still go out after (a report, proven on a slow machine just before). So the test logs, in
+  // order, each proof the page finished reading and each request with the token, and afterwards credits each proof that
+  // was the right one (not one that failed, was cut off or was wrong, as another process's is) to the next guarded
+  // request: a request after the takeover with no proof to its credit was sent without one.
   let takenOver = false
-  let proven = 0
-  const forged = new Set<Request>()
-  const sent: string[] = []
-  page.on('response', answer => {
-    if (answer.url().includes('/proof?') && answer.ok() && !forged.has(answer.request())) proven++
+  const log: ({proof: Request} | {requested: string; guarded: boolean; afterTakeover: boolean})[] = []
+  page.on('requestfinished', finished => {
+    if (finished.url().includes('/proof?')) log.push({proof: finished})
   })
   page.on('request', outgoing => {
     const requested = outgoing.url()
@@ -440,15 +439,20 @@ test("once the server at the viewer's address stops proving it holds the token, 
     const guarded =
       (['fetch', 'xhr'].includes(outgoing.resourceType()) && !new URL(requested).pathname.includes('/engine/')) ||
       (outgoing.resourceType() === 'document' && outgoing.frame() !== page.mainFrame())
-    if (guarded && proven > 0) proven--
-    else if (takenOver) sent.push(requested)
+    log.push({requested, guarded, afterTakeover: takenOver})
   })
+  // Whether a proof the page read is the viewer's answer to its challenge, as the page checks it (`serverProves`).
+  const proves = async (proof: Request) => {
+    const answer = await proof.response()
+    const body = answer?.ok() ? await answer.text().catch(() => undefined) : undefined
+    const challenge = new URL(proof.url()).searchParams.get('challenge') ?? ''
+    return body?.trim() === createHmac('sha256', token).update(`projections-viewer-proof\n${challenge}`).digest('hex')
+  }
   await openCanvas(page)
   // Another process now answers at the port: it can't give the token's proof.
   let asked = 0
   await page.route(/\/proof\?/u, route => {
     asked++
-    forged.add(route.request())
     return route.fulfill({status: 200, contentType: 'text/plain', body: 'not a proof'})
   })
   takenOver = true
@@ -456,6 +460,14 @@ test("once the server at the viewer's address stops proving it holds the token, 
   expect((await control('control/show', {projection: 'packages', choice: 'now'})).status).toBe(200)
   // The page keeps asking for the proof, and sends nothing with the token meanwhile.
   await expect.poll(() => asked, {timeout: 30_000}).toBeGreaterThanOrEqual(3)
+  let proven = 0
+  const sent: string[] = []
+  for (const entry of log) {
+    if ('proof' in entry) {
+      if (await proves(entry.proof)) proven++
+    } else if (entry.guarded && proven > 0) proven--
+    else if (entry.afterTakeover) sent.push(entry.requested)
+  }
   expect(sent).toEqual([])
 })
 

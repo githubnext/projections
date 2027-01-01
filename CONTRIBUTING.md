@@ -420,9 +420,8 @@ proxy doesn't reliably serve npm's audit endpoint, so `.npmrc` and CI set
   ([decision 0123](.decisions/0123-dependency-advisories-block-only-their-change.md)).
 - **Dependabot** (`.github/dependabot.yml`) opens security updates only,
   grouping fixes into one pull request per ecosystem when an advisory affects a
-  locked npm package, Rust crate or workflow action (its lockfile entries too),
-  and alerting on what's already locked. Routine version updates are disabled
-  (`open-pull-requests-limit: 0`; see
+  locked npm package, Rust crate or workflow action, and alerting on what's
+  already locked. Version updates are off (`open-pull-requests-limit: 0`; see
   [Dependency updates](#dependency-updates)). With no cooldown, CI may wait up
   to a week for the proxy to serve an npm or Rust fix.
 - **OSV** (`npm run check:advisories`, nightly in the **Advisories** workflow)

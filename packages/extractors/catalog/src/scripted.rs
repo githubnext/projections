@@ -105,6 +105,11 @@ const SCRIPTED: &[Scripted] = &[
         module: projections_extractor_tetragon_policies::SCRIPT_MODULE,
         collect: projections_extractor_tetragon_policies::collect_script,
     },
+    Scripted {
+        id: projections_extractor_github_agentic_workflows::ID,
+        module: projections_extractor_github_agentic_workflows::SCRIPT_MODULE,
+        collect: projections_extractor_github_agentic_workflows::collect_script,
+    },
 ];
 
 /// The IDs of the built-in extractors that offer scripts.

@@ -94,39 +94,71 @@ export function visible(decision: Decision, includeSuperseded: boolean): boolean
 
 /**
  * Files that write a record's ID without citing one of this repository's records: the decisions projection's and the
- * tools tests' synthetic records, and a snapshot corpus whose bytes its goldens fix.
+ * tools tests' synthetic records, a snapshot corpus whose bytes its goldens fix, and built bundles and SVG drawings,
+ * whose numbers are code and coordinates.
  */
 export const citationExempt = [
   '.github/projections/decisions/**',
   'tools/cli/test/**',
   'packages/extractors/php-public-api/tests/fixtures/corpus/**',
+  '**/dist/**',
+  '**/*.svg',
 ]
 
 /**
- * How a file cites a record: its path, `decision 0201` (or `decisions`, `decision record`; not a date such as
- * `decision 2026-12-08`), or a `decision:` field, in YAML or JSON.
+ * How a file cites a record by name: its path, `decision 0201` (or `decisions`, `decision record`; not a date such as
+ * `decision 2026-12-08`), or a `decision:` field, in YAML or JSON. Any ID counts, however high.
  */
 const citation = /\.decisions\/(\d{4})|\b[Dd]ecisions? (?:record )?(\d{4})(?![\d-])|\bdecision["']?: ["']?(\d{4})\b/gu
 
-/** Each citation in the repository's tracked files of a record `ids` doesn't hold, such as one retired before 0200. */
-export function citationProblems(root: string, ids: ReadonlySet<string>): Problem[] {
-  const pattern = String.raw`\.decisions/[0-9]{4}|[Dd]ecisions? (record )?[0-9]{4}|decision["']?: ["']?[0-9]{4}`
+/**
+ * A record's ID written on its own: `(NNNN)`, `NNNN's`, `as NNNN allows`, the second ID of `decisions NNNN and NNNN`,
+ * or the ID that starts a line after a wrapped `(decision`. Never one inside a word, a path, a version, a date, a hex
+ * value, a quoted string or code: `0x`, `v0.`, `2026-`, `#` or a quote, bracket or backtick before it.
+ */
+const bareId = /(?<![\w.#:/\\'"\x60{-])(0\d{3})(?![\w:"\x60}-]|'(?!s\b)|\.\d)/gu
+
+/** The lines git finds for an extended regular expression in the tracked text files, less the exempt ones. */
+function grep(root: string, pattern: string): {file: string; line: number; text: string}[] {
   const exempt = citationExempt.map(glob => `:(exclude,glob)${glob}`)
-  const found = git(root, ['grep', '-nIE', '-e', pattern, '--', '.', ...exempt]) ?? ''
-  return found
+  return (git(root, ['grep', '-nIE', '-e', pattern, '--', '.', ...exempt]) ?? '')
     .split('\n')
     .filter(Boolean)
-    .flatMap(line => {
-      const [, file = '', number = '', text = ''] = /^(.*?):(\d+):(.*)$/su.exec(line) ?? []
-      return [...text.matchAll(citation)]
-        .map(match => match[1] ?? match[2] ?? match[3] ?? '')
-        .filter(id => !ids.has(id))
-        .map(id => ({
-          file,
-          line: Number(number),
-          message: `cites decision ${id}, which no record in .decisions/ holds: cite the record that holds it now (the records before 0200 were retired; see .decisions/README.md)`,
-        }))
+    .map(found => {
+      const [, file = '', line = '', text = ''] = /^(.*?):(\d+):(.*)$/su.exec(found) ?? []
+      return {file, line: Number(line), text}
     })
+}
+
+/**
+ * Each citation in the repository's tracked files of a record `ids` doesn't hold, such as one retired before 0200: by
+ * name, any ID; on its own, an ID no higher than the last record's, so a file mode such as `0644` isn't one.
+ */
+export function citationProblems(root: string, ids: ReadonlySet<string>): Problem[] {
+  const last = [...ids].toSorted().at(-1) ?? ''
+  const named = grep(root, String.raw`\.decisions/[0-9]{4}|[Dd]ecisions? (record )?[0-9]{4}|decision["']?: ["']?[0-9]{4}`).flatMap(found =>
+    [...found.text.matchAll(citation)].map(match => ({...found, id: match[1] ?? match[2] ?? match[3] ?? ''})),
+  )
+  const bare = grep(root, String.raw`(^|[^0-9A-Za-z.#:/_-])0[0-9]{3}([^0-9A-Za-z_:-]|$)`).flatMap(found =>
+    [...found.text.matchAll(bareId)]
+      .map(match => ({...found, id: match[1] ?? ''}))
+      .filter(cited => /[1-9]/u.test(cited.id) && cited.id <= last),
+  )
+  const seen = new Set<string>()
+  return [...named, ...bare]
+    .filter(cited => !ids.has(cited.id))
+    .filter(cited => {
+      const key = `${cited.file}:${cited.line}:${cited.id}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    .toSorted((a, b) => a.file.localeCompare(b.file) || a.line - b.line)
+    .map(cited => ({
+      file: cited.file,
+      line: cited.line,
+      message: `cites decision ${cited.id}, which no record in .decisions/ holds: cite the record that holds it now (the records before 0200 were retired; see .decisions/README.md)`,
+    }))
 }
 
 /** Every problem with the records, then every citation of a record that doesn't exist. For `tools check`. */

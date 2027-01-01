@@ -344,6 +344,74 @@ def pipeline(options, inputs):
 [`tests/script.rs`](../../packages/extractors/terraform-modules/tests/script.rs)
 checks that it gives exactly the extraction the README's Rust stage does.
 
+## Terraform plans
+
+`terraform-infrastructure` offers the same, as `@projections/plan`:
+`"extractor": {"builtin": "terraform-infrastructure", "script": "<path>.star"}`.
+Its `options` are `planJsonPath`, or `terraformPath` with `planPath`, or
+`terraformPath` with `directory` and `planArguments`, as the built-in read them.
+
+- **`load("@projections/plan", "plan")`** gives `plan.defaults(options)`; the
+  stage names `plan.PLAN` and `plan.GRAPH`; a factory for each
+  (`plan.plan(path = None, saved = None, terraform = None, directory = None, arguments = None)`,
+  `plan.graph()`); and `plan.VERSION`.
+- **The context** is the graph context the lockfile readers share (below), over
+  the resources, data sources and modules the plan changes, after `plan.GRAPH`.
+  A value Terraform marks sensitive already reads `(sensitive value)`, so a
+  script can't copy it; what the plan says stays as it says it.
+
+```python
+load("@projections/plan", "plan")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return plan.defaults(options).after(plan.GRAPH, stage("acme/owners", owners))
+
+def owners(context):
+    for resource in context.entities(kind = "resource"):
+        if resource["data"]["type"].startswith("aws_db_"):
+            context.value(resource["id"], "owner", "data-platform")
+```
+
+## Azure what-if results
+
+`azure-what-if` offers the same, as `@projections/azure`:
+`"extractor": {"builtin": "azure-what-if", "script": "<path>.star"}`. Its
+`options` are its inputs, as the built-in read them.
+
+- **`load("@projections/azure", "azure")`** gives `azure.defaults(options)`; the
+  stage names `azure.WHAT_IF`, `azure.RESOURCES`, `azure.CONTAINMENT`,
+  `azure.REFERENCES` and `azure.DEPENDENCIES`; a factory for each
+  (`azure.what_if(path = None, template = None, az = None, template_file = None, scope = None, resource_group = None, mode = None, location = None, management_group_id = None, subscription = None, parameters = None)`,
+  `azure.resources(secret_words = [], identifiers = [], back_references = [])`,
+  `azure.containment()`, `azure.references(back_references = [])`,
+  `azure.dependencies()`); and `azure.VERSION`.
+- **Secrets are data.** `azure.resources` takes the words that, anywhere in a
+  property's name, say it holds a secret (`secret_words`, besides the
+  built-in's), and the name endings that say a property only identifies one
+  (`identifiers`, such as `id`). Both are case-insensitive, and nothing of the
+  script runs while the payloads are read.
+- **The context** is the graph context the lockfile readers share (below), over
+  the resources and resource groups, after `azure.CONTAINMENT`. A property that
+  holds a secret already reads `(sensitive value)`, so a script can't copy it;
+  what the what-if result says stays as it says it. `relationships()` includes
+  the references drawn so far. A resource a script removes is left out of the
+  later stages too, so the references and dependencies after it draw nothing to
+  it.
+
+```python
+load("@projections/azure", "azure")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    peppers = azure.resources(secret_words = ["pepper"])
+    return azure.defaults(options).replace(azure.RESOURCES, peppers).after(azure.DEPENDENCIES, stage("acme/owners", owners))
+
+def owners(context):
+    for vault in context.entities(type = "Microsoft.KeyVault/vaults"):
+        context.value(vault["id"], "owner", "security")
+```
+
 ## Dependency lockfiles
 
 The lockfile readers offer the same, each as its own module, with the stage

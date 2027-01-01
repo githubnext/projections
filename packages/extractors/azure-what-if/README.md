@@ -159,7 +159,7 @@ secrets and template expressions), the stages and what each leaves in the
 `Database`, and the example its extension conformance test runs.
 
 **Without Rust (experimental):** a convention can be a
-[Starlark script](../../../docs/guides/starlark-scripts.md#azure-what-if-results)
+[Starlark script](../../../docs/guides/starlark-modules.md#azure-what-if-results)
 the CLI runs itself, with no toolchain or build. Its stage goes after the
 containment stage and gets the shared graph context: it reads the resources,
 their values with the properties that hold a secret already replaced, and the

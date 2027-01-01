@@ -32,7 +32,7 @@ impl Code {
         }
     }
 
-    /// The failure's summary, in the SDK's words (decision 0034), naming the script and, when it was running one, the
+    /// The failure's summary, in the SDK's words (decision 0216), naming the script and, when it was running one, the
     /// stage.
     fn summary(self, path: &str, stage: Option<&str>) -> String {
         let what = match self {

@@ -374,6 +374,12 @@ export const decisionIdDigits = 4
 export const decisionSummaryLength = 200
 /** Characters of a rejected alternative a problem with it quotes. */
 export const decisionAlternativeShown = 60
+/** Most sentences in a record's Decision section: a decision is stated in one or two (.decisions/0200). */
+export const decisionMostSentences = 2
+/** Most words in a record's Decision section. */
+export const decisionMostWords = 60
+/** Most words in a record's body, its title and every section included; its front matter isn't counted. */
+export const decisionRecordMostWords = 200
 /** Decisions `tools decisions <words…>` lists by default, best first. */
 export const decisionResults = 12
 /** Score for a query word found in a decision's title or ID. */

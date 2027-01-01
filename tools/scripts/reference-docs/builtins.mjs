@@ -180,7 +180,7 @@ export async function builtins() {
     for (const entry of entries) {
       const name = entry.name
       // A page that reached the length limit is split into topic pages in a directory named after it (graph/ for
-      // graph.md), the page staying their index (.decisions/0031-split-long-docs.md).
+      // graph.md), the page staying their index (.decisions/0228-long-pages-split-or-declared-whole.md).
       if (entry.isDirectory()) {
         if (!regionsByFile.has(`${builtinsDir}/${kind}/${name}.md`)) {
           fail(`${builtinsDir}/${kind}/${name}/ holds topic pages of no built-in's page; name it after one (${name}.md)`)

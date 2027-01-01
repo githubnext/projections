@@ -128,7 +128,7 @@ fn candidates(path: &str) -> Option<Vec<String>> {
 }
 
 /// The names of the scripts that generate code, in the order a step is chosen from them. Only a script's name is read,
-/// never what it runs: a script is a shell command line, which Projections never parses (decision record 0033).
+/// never what it runs: a script is a shell command line, which Projections never parses (decision record 0217).
 const GENERATING_SCRIPTS: [&str; 4] = ["generate", "prisma:generate", "codegen", "graphql:codegen"];
 
 /// A code generator a package uses, as its manifest and files show it.

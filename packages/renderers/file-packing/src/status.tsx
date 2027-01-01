@@ -170,8 +170,8 @@ export function changePiece(id: string, modified: StatusPart, change: ChangePart
 
 /**
  * A change's status as one centred line, for a circle's reserved status band: one icon and one string (`Added`,
- * `Renamed and modified`: its parts joined, decision 0076), or for a modified item what changed in it
- * (`61 → 70 lines`), which states the change, so without an icon, marked as that item's change (the SDK's
+ * `Renamed and modified`: its parts joined, packages/renderers/README.md#change-marks), or for a modified item what
+ * changed in it (`61 → 70 lines`), which states the change, so without an icon, marked as that item's change (the SDK's
  * `changedValueOf`). The line names the item whose status it is (`statusOf`), as it is drawn
  * apart from its circle.
  */

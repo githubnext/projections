@@ -64,7 +64,7 @@ export async function collectBuiltin(context: HelperContext): Promise<Warned<Ext
     case 'prisma-schema':
       // The built-in's own entry, beside its Rust crate: @githubnext/projections-prisma's composition. It reads the
       // project's directory, and a Prisma 5–7 schema with the project's own installed Prisma, resolved from the checkout.
-      // Interim, until the package publishes to npm (decision 0102).
+      // Interim, until the package publishes to npm (docs/builtins/README.md#interim-bundling).
       return prismaSchema(context)
     default:
       throw new Error(`The Node extractor helper does not implement ${extractor}`)

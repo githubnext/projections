@@ -1,4 +1,4 @@
-// The failures family's verdict on a report's `words` (decision 0119): the summary as messages of the extractor SDKs'
+// The failures family's verdict on a report's `words` (decision 0222): the summary as messages of the extractor SDKs'
 // English catalog, which a viewer words in their language, so they must say exactly what the summary says.
 import {readFileSync} from 'node:fs'
 

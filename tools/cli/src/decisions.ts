@@ -1,4 +1,4 @@
-// `decisions`: the settled decisions, invariants and principles (.decisions/) relevant to a topic or a change.
+// `decisions`: the settled decisions (.decisions/) relevant to a topic or a change.
 import {Cli, z} from 'incur'
 import {decisionsReport} from './commands/decisions.ts'
 import {guard, next} from './outcome.ts'
@@ -8,16 +8,15 @@ const since = z.string().optional().describe('Compare with this ref instead of t
 
 export function decisionsCommand(root: string) {
   return Cli.create('decisions', {
-    description:
-      'The settled decisions, invariants and principles (.decisions/) relevant to a topic or a change: ID, title, the decision in a line and its record',
+    description: 'The settled decisions (.decisions/) relevant to a topic or a change: ID, title, the decision in a line and its record',
     hint: 'Before feature work or a bug fix, run `decisions --changed` and `decisions <topic>`, and follow what they return.',
     args: z.object({words: z.array(z.string()).default([]).describe('A topic: matched against titles, keywords and text, ranked')}),
     options: z.object({
       changed: z
         .boolean()
         .default(false)
-        .describe('Decisions governing the files changed since the merge base, and every invariant and principle'),
-      paths: z.array(z.string()).default([]).describe('Decisions governing these paths or globs, and every invariant and principle'),
+        .describe('Decisions governing the files changed since the merge base first, then every other decision'),
+      paths: z.array(z.string()).default([]).describe('Decisions governing these paths or globs first, then every other decision'),
       all: z.boolean().default(false).describe('Every decision'),
       includeSuperseded: z.boolean().default(false).describe('Superseded decisions too, for their history'),
       since,
@@ -34,7 +33,6 @@ export function decisionsCommand(root: string) {
         z.object({
           id: z.string(),
           title: z.string(),
-          kind: z.string(),
           status: z.string().optional(),
           decision: z.string(),
           file: z.string(),

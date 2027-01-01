@@ -111,7 +111,7 @@ and complexity via Considered, installed with
 unfiltered TypeScript, lint, and Node tests. Rust and browser suites run
 separately. A page that a change would take past the line limit is split or
 given a variance, never tweaked to fit
-([decision 0089](.decisions/0089-docs-split-or-declared-whole.md)). While
+([decision 0228](.decisions/0228-long-pages-split-or-declared-whole.md)). While
 working on `packages/host/core/` or `packages/host/vscode-ui/`, run
 `npm run storybook` to serve Storybook on port 6006, and add a story alongside
 the existing ones for each new prebuilt view or building block (see
@@ -216,8 +216,7 @@ intentional exception in `.portability.yaml` with its justification.
 
 #### What CI runs
 
-What runs where
-([decision 0051](.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md)):
+What runs where:
 
 | Run                                                                    | What runs                                                                                                                                                                                                                                         |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -231,7 +230,7 @@ What runs where
 
 A break that shows only on macOS, Windows or WebKit is caught by the nightly
 run, and `main` may be red until it's fixed, as it may between releases
-([decision 0027](.decisions/0027-no-merge-queue.md)).
+([decision 0226](.decisions/0226-merge-on-own-checks.md)).
 
 Pull requests run only the jobs their changes reach, as
 [`.github/ci-rules.json`](.github/ci-rules.json) decides. The first job,
@@ -319,23 +318,22 @@ shared verified artifact loading. Capability acceptance stays decoupled from
 source availability, and public components never import files outside this
 repository.
 
-## Invariants
+## Decisions
 
-First, the one every design must start from:
-**[extraction runs only on the repository owner's compute](.decisions/0001-extraction-on-owners-compute.md)**,
+First, the decision every design must start from:
+**[extraction runs only on the repository owner's compute](.decisions/0201-extraction-on-owners-compute.md)**,
 their own machine or their own CI, because it runs the repository's code.
 Nothing Projections operates (hosted views, the website, any service, the pull
 request commenter) runs an extractor; they only read published artifacts.
 
-Every change must uphold the repository's invariants. Each is a
-`kind: invariant` decision record in `.decisions/`;
-[its README](.decisions/README.md#invariants) lists them, and
-`npm run tools -- context` prints them. Generated files are never edited by
+Every change follows the decisions in [`.decisions/`](.decisions/README.md).
+Before feature work or a bug fix, run `npm run tools -- decisions --changed`
+(and `npm run tools -- decisions <topic>` for the area) and follow what it
+returns. When the project's thinking on one changes, add a record that
+supersedes it in the same pull request. Generated files are never edited by
 hand: change their sources and regenerate them with
-`npm run tools -- generated`. Before feature work or a bug fix, run
-`npm run tools -- decisions --changed` (and `npm run tools -- decisions <topic>`
-for the area) and follow what it returns. When a decision changes, add a record
-that supersedes it in the same pull request.
+`npm run tools -- generated`. A failing check is evidence to investigate, never
+a reason to weaken it.
 
 ## Package sources
 
@@ -492,7 +490,9 @@ workspaces depending on each other at that exact version, while `tools/` and
 and Wasm on the single Rust semantic implementation without adding a JavaScript
 fallback, keep collection, acquisition, semantic processing, and presentation
 separate, and ensure browser-safe host and renderer SDK packages never import
-Node execution, authentication, or host-specific UI dependencies.
+Node execution, authentication, or host-specific UI dependencies. Workspaces
+depend strictly downward
+([linting](docs/maintainers/linting.md#workspace-order)).
 
 Follow [runner and extractor guidance](docs/runner.md) and the language-neutral
 examples when building new extractors; supported-domain extractors shouldn't
@@ -516,15 +516,15 @@ credential changes. First-party contributions fall under the repository's
 ### Deprecating something
 
 Before 1.0 a change may break at once; deprecating instead is a choice made
-change by change ([0048](.decisions/0048-deprecation-optional-before-1-0.md)).
-When you deprecate something (an API, a flag, a setting, a value Projections
-emits, a schema field, a built-in), keep the old form working with a warning
-that names its replacement, and, in the same pull request:
+change by change ([0213](.decisions/0213-deprecation-before-1-0.md)). When you
+deprecate something (an API, a flag, a setting, a value Projections emits, a
+schema field, a built-in), keep the old form working with a warning that names
+its replacement, and, in the same pull request:
 
 - add its entry to [`.deprecations.yaml`](.deprecations.yaml), its schedule
-  ([0126](.decisions/0126-scheduled-removals-in-deprecations-yaml.md)): what it
-  is, what replaces it, the release that deprecates it, the release it must be
-  gone by (`remove`, usually the next minor) and where it lives;
+  ([0213](.decisions/0213-deprecation-before-1-0.md)): what it is, what replaces
+  it, the release that deprecates it, the release it must be gone by (`remove`,
+  usually the next minor) and where it lives;
 - name that entry in every deprecation marker in code, `(deprecations: <id>)`:
   ``@deprecated Use `newName` (deprecations: old-name).``, or
   ``note = "use `new_name` (deprecations: old-name)"`` in Rust;

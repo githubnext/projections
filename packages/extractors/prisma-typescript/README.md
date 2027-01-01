@@ -22,7 +22,7 @@ database that Prisma documents for tools
 ([Data Contract](https://github.com/prisma/orm/blob/main/docs/architecture%20docs/subsystems/1.%20Data%20Contract.md)).
 Prisma 8 projects commit it, so reading it runs nothing. This package is
 Projections' Prisma extractor
-([decision 0116](https://github.com/githubnext/projections/blob/main/.decisions/0116-prisma-read-by-the-prisma-package.md)):
+([prisma-schema](https://github.com/githubnext/projections/blob/main/docs/builtins/extractors/prisma-schema.md)):
 the built-in `prisma-schema` runs it, bundled with the CLI until the package
 publishes to npm, with its own inputs: the same IDs, so a project that moves
 from the built-in to the package keeps its items' history.

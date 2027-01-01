@@ -1,4 +1,4 @@
-//! The SDKs' own words for a failure (decisions 0034 and 0119): each message's ID in the extractor SDKs' English
+//! The SDKs' own words for a failure (decisions 0216 and 0222): each message's ID in the extractor SDKs' English
 //! catalog, `messages/en.json`, whose IDs and arguments every SDK emits alike, and its English, formatted from that
 //! catalog, so a failure's summary and its words can't drift.
 

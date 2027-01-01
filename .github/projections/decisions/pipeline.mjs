@@ -1,7 +1,7 @@
 // The decisions extraction from the records' facts (record.mjs), drawn by a pipeline of named stages over one context
 // (`@githubnext/projections-sdk/extractor`), so a team can insert, replace or drop a stage of its own (`DECISIONS`):
 //
-//   decisions/records       an entity per record, of the kind it declares, by the ID it declares; a record whose ID
+//   decisions/records       an entity per record, a `decision`, by the ID it declares; a record whose ID
 //                           another record already took, or that declares none, by its file's name instead
 //                           (`0027-no-merge-queue`), so the rules can see both
 //   decisions/paths         an entity per path a record governs (`path:<glob>`), with whether the revision has it or
@@ -23,11 +23,10 @@ import {
   NOT_RECORDS,
   PATH_ID_PREFIX,
   PATH_KIND,
-  RECORD_KINDS,
+  RECORD_KIND,
   RECORDS_DIRECTORY,
   SCHEMA,
   SUPERSEDES,
-  UNKNOWN_RECORD_KIND,
 } from './constants.mjs'
 import {readRecord} from './record.mjs'
 
@@ -114,7 +113,7 @@ function recordEntity(record, id, exists) {
   const localLinks = record.links.filter(localLink).map(link => ({link, exists: exists(repositoryPath(link))}))
   return {
     id,
-    kind: RECORD_KINDS.includes(record.kind) ? record.kind : UNKNOWN_RECORD_KIND,
+    kind: RECORD_KIND,
     label: record.title ?? record.name,
     confidence: 'authoritative',
     data: {...facts, localLinks, rejectedAlternatives: record.alternatives.length},
@@ -159,7 +158,7 @@ function relationshipStage(name, relationships) {
   }
 }
 
-/** Each record, as the entity of its kind. */
+/** Each record, as a `decision` entity. */
 export const recordsStage = {
   name: DECISIONS.RECORDS,
   run({analysis: {records, ids, exists}, graph}) {

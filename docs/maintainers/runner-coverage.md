@@ -44,7 +44,7 @@ cache and the workspace's registry (the package feed proxy) for third-party
 dependencies, with lifecycle scripts disabled and no root overrides or cached
 metadata. (Vulnerability gating happens via dependency review and Dependabot,
 not here; see
-[Vulnerabilities in dependencies](../../CONTRIBUTING.md#vulnerabilities-in-dependencies).)
+[Vulnerabilities in dependencies](dependencies.md#vulnerabilities-in-dependencies).)
 After install, review and comparison run completely offline. The test confirms
 packaged HTML/JS/Wasm serving, trusted server jobs, and offline review, then
 cleans up its temporary directory.

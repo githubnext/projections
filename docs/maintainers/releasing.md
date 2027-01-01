@@ -265,7 +265,7 @@ first release:
   can't be modified after the fact.
 
 The release's jobs that hold a credential run no code from the repository, with
-two accepted kinds of exception ([privileged jobs](privileged-jobs.md)).
+three accepted kinds of exception ([privileged jobs](privileged-jobs.md)).
 
 ## Cutting a release
 

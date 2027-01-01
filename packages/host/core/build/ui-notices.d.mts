@@ -5,6 +5,11 @@
  */
 export declare function hostUiNotices(): Promise<string>
 /**
+ * The notice for shadcn/ui, whose components the default UI copies in rather than installs, so a bundle's module IDs
+ * don't name it: add it to the notices of a bundle that includes the default UI.
+ */
+export declare function shadcnNotice(): Promise<string>
+/**
  * Every runtime dependency reachable from the package whose manifest is at `manifestPath`, as `[name, manifest path]`
  * in name order: what a browser app bundling the package ships. React, React DOM, Scheduler and `@githubnext/`
  * packages are left out, and so is an optional dependency that isn't installed.

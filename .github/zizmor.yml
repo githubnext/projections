@@ -32,15 +32,15 @@ rules:
       - release.yml:322:11
       - release.yml:376:11
       - release.yml:391:11
-      - release.yml:403:11
-      - release.yml:416:11
-      - release.yml:430:11
-      - release.yml:443:11
-      - release.yml:457:11
-      - release.yml:471:11
-      - release.yml:485:11
-      - release.yml:496:11
-      - release.yml:508:11
+      - release.yml:405:11
+      - release.yml:419:11
+      - release.yml:434:11
+      - release.yml:448:11
+      - release.yml:463:11
+      - release.yml:478:11
+      - release.yml:493:11
+      - release.yml:505:11
+      - release.yml:518:11
   template-injection:
     ignore:
       - release.yml:79:91

@@ -85,7 +85,7 @@ run lists what our code started:
   the runner merges that with its own list. `--verbose` prints the list, and the
   run's log keeps it.
 - **A lint keeps our code in the chokepoint.** Clippy's `disallowed-methods` and
-  `check:processes`, modelled on [`check:network`](network-inventory.md), flag a
+  `check:processes`, modeled on [`check:network`](network-inventory.md), flag a
   process start outside the chokepoint in our own code, in every language
   Projections ships.
 

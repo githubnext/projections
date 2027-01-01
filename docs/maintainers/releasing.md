@@ -285,12 +285,13 @@ squash-merges ([merging](merging.md)).
    `CHANGELOG.md`, commit the result as one commit, the version commit, and push
    the branch: `git push -u origin release/0.2.0`.
 2. **Prove the version commit.** A push to a `release/*` branch whose commit is
-   the bump alone runs the release set (`release` in `.github/ci-rules.json`):
-   the builds, lockfiles, documentation, packages and dist's plan the bump could
-   break. Anything else there runs everything. Wait for its `ci-ok`, re-running
-   a flaky job if one fails; the release approval needs it and a known good cut.
-   An older cut's push runs nothing, and `tools version --at` says to start it.
-   A real failure is fixed on `main`, then cut again.
+   the bump alone, on a `main` commit, runs the release set (`release` in
+   `.github/ci-rules.json`): the builds, lockfiles, documentation, packages and
+   dist's plan the bump could break. Anything else there runs everything. Wait
+   for its `ci-ok`, re-running a flaky job if one fails; the release approval
+   needs it and a known good cut. An older cut's push runs nothing, and
+   `tools version --at` says to start it. A real failure is fixed on `main`,
+   then cut again.
 3. **Merge back.** Open a pull request from `release/0.2.0` into `main`, with
    the `no changelog` label, and have its notes approved. Merge it with **Create
    a merge commit**, not squash: only a release branch merging back uses a merge

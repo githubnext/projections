@@ -377,7 +377,16 @@ test("a push is compared with the branch's commit before it, or runs everything 
   assert.match(present(pushBaseFull(pushBase('', false, known)), 'missing'), /new branch/u)
   assert.match(present(pushBaseFull(pushBase(sha, true, known)), 'forced'), /force-push/u)
   assert.match(present(pushBaseFull(pushBase(sha, false, () => false)), 'unfetched'), /couldn't be fetched/u)
-  assert.deepEqual(pushBase(sha, false, known, 'refs/heads/release/0.16.0'), {release: 'HEAD^1'})
+  assert.deepEqual(
+    pushBase(sha, false, known, 'refs/heads/release/0.16.0', () => true),
+    {release: 'HEAD^1'},
+  )
+  // More commits than the bump on the cut, or a fix after it: the commit's parent isn't on main, so everything runs.
+  assert.match(
+    present(pushBaseFull(pushBase(sha, false, known, 'refs/heads/release/0.16.0', () => false)), 'not on main'),
+    /isn't on main/u,
+  )
+  assert.match(present(pushBaseFull(pushBase(sha, false, known, 'refs/heads/release/0.16.0')), 'unasked'), /isn't on main/u)
   assert.deepEqual(pushBase(sha, false, known, 'refs/heads/main'), {since: sha})
   // A push of a code commit then a documentation commit: the plan sees both, not just the last.
   const commits = ['packages/engine/src/lib.rs', 'README.md']

@@ -46,16 +46,19 @@ const releaseBranch = 'refs/heads/release/'
  * What a push is compared with (decision 0051): the commit the branch was at before it (`github.event.before`), however
  * many commits the push holds, or, when there's none to compare with (a new branch's all-zero ID, a force-push, a
  * commit Git doesn't have), a reason to run everything. A push to a release branch is compared with its commit's
- * parent: the version commit's own change, which runs the release set when it's the bump alone (ci-release.ts) and
- * everything otherwise (docs/maintainers/releasing.md).
+ * parent when that parent, the cut, is on main (`cutOnMain`): the version commit's own change, which runs the release
+ * set when it's the bump alone (ci-release.ts) and everything otherwise (docs/maintainers/releasing.md). Any other
+ * push to a release branch (commits on top of the cut besides the bump, or a fix after it) runs everything.
  */
 export function pushBase(
   before: string,
   forced: boolean,
   known: (commit: string) => boolean,
   ref = '',
+  cutOnMain: () => boolean = () => false,
 ): {since: string} | {full: string} | {release: string} {
-  if (ref.startsWith(releaseBranch)) return {release: 'HEAD^1'}
+  if (ref.startsWith(releaseBranch) && cutOnMain()) return {release: 'HEAD^1'}
+  if (ref.startsWith(releaseBranch)) return {full: "a push to a release branch whose commit's parent isn't on main"}
   if (forced) return {full: 'a force-push: no earlier commit of the branch to compare it with'}
   if (!objectId.test(before) || /^0+$/u.test(before)) return {full: 'a push with no earlier commit to compare it with (a new branch)'}
   if (!known(before)) return {full: `a push whose earlier commit ${before} couldn't be fetched`}

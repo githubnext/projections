@@ -553,6 +553,24 @@ fn a_scripted_definition_is_looked_up_as_the_built_in_it_composes() {
     assert!(!relevance(&restore(json!(["App/App.csproj"]))).is_empty());
     // Only Windows separates a path's parts at `\`, as the SDK resolves it: elsewhere `sub\part` is one name.
     assert_eq!(beyond(json!(["sub\\part/../../Domain/Domain.csproj"])), cfg!(unix));
+    // Its scope follows the options the built-in reads: an import reads its assets files, a valid restore the
+    // projection, and inputs it refuses (a present `assetsPaths` that isn't a list) nothing, never the whole revision.
+    let nuget_scope = |inputs: Value| scope("nuget-dependencies", &inputs);
+    assert_eq!(
+        nuget_scope(json!({"assetsPaths": ["./obj/project.assets.json"], "projects": ["../Shared/Shared.csproj"]})),
+        Some(vec!["obj/project.assets.json".to_owned()])
+    );
+    assert_eq!(nuget_scope(json!({"projects": ["App/App.csproj"]})), None);
+    for refused in [
+        json!({"assetsPaths": null, "projects": ["../Shared/App.csproj"]}),
+        json!({"assetsPaths": "obj/project.assets.json"}),
+        json!({"assetsPaths": []}),
+        json!({"projects": "../Shared/App.csproj"}),
+        json!({"projects": ["../Shared/App.csproj"], "dotnet": ""}),
+    ] {
+        assert!(!reads_beyond_project("nuget-dependencies", &refused), "{refused}");
+        assert_eq!(nuget_scope(refused.clone()), Some(vec![]), "{refused}");
+    }
 }
 
 #[test]

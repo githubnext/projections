@@ -49,3 +49,11 @@ test fails without the fix.
 - **Time budgets with little slack.** An expiry 200 ms apart from the test's
   next step, or a job a minute inside its limit, fails on a loaded runner. Leave
   room, and poll for a condition instead of sleeping a fixed time.
+- **A tool's first run, every run.** A test that gives a tool a new home each
+  run makes it do its first-run work each time. The .NET SDK's first run, under
+  the installed-package proof's isolated home, changes the machine: on Windows
+  it appends to the persistent user `PATH` and creates a development
+  certificate. It also ran when `dotnet --version` crashed as it exited
+  (0xC0000005) on windows-node's `test:installed`, once, on December 31. The
+  proof now turns those steps off, as .NET extraction does (`FIRST_RUN` in
+  dotnet-support). Watch whether the crash comes back.

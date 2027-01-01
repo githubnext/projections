@@ -38,8 +38,11 @@ command the viewer refused, which prints `{"error": …}`. Pass `--output FILE` 
 write that JSON to a new file (never overwriting an existing one),
 pretty-printed with two-space indentation (falling back to compact JSON only if
 needed to fit the size limits) and printing nothing to stdout. Comparison
-documents include definition notices in `notices` (omitted when empty), as do
-batch items; in JSON modes, notices are also echoed to stderr as
+documents include definition notices in `noticeEntries`, each its English and
+the CLI's words for it, and in English alone in the deprecated `notices` (both
+omitted when empty; see
+[saved comparisons](../contracts/comparisons.md#saved-comparisons)), as do batch
+items; in JSON modes, notices are also echoed to stderr as
 `projections: note: ...`.
 
 If a declared input (a file, folder, or glob named in a built-in's `inputs`)

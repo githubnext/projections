@@ -44,7 +44,7 @@ cache and the workspace's registry (the package feed proxy) for third-party
 dependencies, with lifecycle scripts disabled and no root overrides or cached
 metadata. (Vulnerability gating happens via dependency review and Dependabot,
 not here; see
-[Vulnerabilities in dependencies](../../CONTRIBUTING.md#vulnerabilities-in-dependencies).)
+[Vulnerabilities in dependencies](dependencies.md#vulnerabilities-in-dependencies).)
 After install, review and comparison run completely offline. The test confirms
 packaged HTML/JS/Wasm serving, trusted server jobs, and offline review, then
 cleans up its temporary directory.
@@ -103,10 +103,9 @@ on one side. A CLI that can't extract or compare is always a failure, never a
 known one. Failures on `main` are listed in
 [`known.json`](../../tools/scripts/upgrade/known.json), each with a reason and
 the items that fail with their verdicts, so a known failure hides no other
-item's regression; the list only shrinks
-([0011](../../.decisions/0011-debt-only-steps-down.md)). Both CLIs extract the
-fixtures the run checked out, so it checks out and extracts no other commit
-([0003](../../.decisions/0003-ci-job-projects-own-commit.md)).
+item's regression; the list only shrinks ([AGENTS.md](../../AGENTS.md)). Both
+CLIs extract the fixtures the run checked out, so it checks out and extracts no
+other commit ([0203](../../.decisions/0203-ci-job-projects-own-commit.md)).
 
 The release is downloaded from its GitHub Release once per pin, checked against
 the pinned SHA-256 and cached (`PROJECTIONS_UPGRADE_CACHE`, else
@@ -133,6 +132,7 @@ run on Linux and macOS.
 | Release executable without Node (`test:binary`)                | release proof                          | release proof              | release proof                                       |
 | Portability, boundaries, casing, links and READMEs             | `public-product`                       | `public-product`           | `windows-node`                                      |
 | Format, lint, types, file standards, TSDoc and notices         | `public-product`                       | `public-product`           | —                                                   |
+| Clippy (`cargo clippy --all-targets`)                          | `public-product`                       | `public-product`           | `windows`: the extractor SDK crates                 |
 | Generated reference documentation                              | `public-product`                       | —                          | —                                                   |
 | .NET extractor SDK (build, `dotnet format`, tests)             | `dotnet (ubuntu-24.04)`                | —                          | `dotnet (windows-2025)`                             |
 | Native tool suites (.NET, Django, Spring, SCIP) and Docker     | `public-product`                       | —                          | —                                                   |
@@ -152,7 +152,8 @@ Rust, native tool and Docker suites); on macOS, `macos-latest, Rust 1/2` and
 `macos-latest, checks` (static checks, types and lint, the SDKs' checks among
 them) and `macos-latest, Node` (the Node suites, the SDKs' tests, installed
 proofs and the Action end to end). `windows` runs the Rust suites in two nextest
-slices too. `windows-integration` runs as two parallel jobs too: `browser` (the
+slices too, and Clippy on the extractor SDK crates with the second, for Windows'
+own `cfg`. `windows-integration` runs as two parallel jobs too: `browser` (the
 browser suites and the Action) and `VS Code`. This table describes what the
 nightly run and every full run cover; pull requests run only the jobs their
 changes reach, on Linux and in Chromium unless the change is platform-dependent

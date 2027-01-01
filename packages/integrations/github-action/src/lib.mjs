@@ -90,6 +90,16 @@ function diagnostics(values) {
   }))
   return list.length ? list : [{severity: 'error', code: 'RUNNER_ERROR', path: '', message: 'The projection failed'}]
 }
+/**
+ * The notices `value` (a comparison, or a result of the CLI's batch) records, in English: its entries' messages
+ * (`noticeEntries`), else, from a CLI that wrote none, its `notices`. The Action shows them in English.
+ */
+export function noticeTexts(value) {
+  const entries = value?.noticeEntries
+  if (Array.isArray(entries)) return entries.map(entry => entry?.message)
+  else return Array.isArray(value?.notices) ? value.notices : []
+}
+
 function notices(values) {
   const list = Array.isArray(values)
     ? values
@@ -152,7 +162,7 @@ export function splitBatch(parsed, {subject, repository, run, cli, action, trust
         status: found.every(diagnostic => diagnostic.code === buildOutputsUnavailable) ? 'not-produced' : 'error',
         ...(typeof title === 'string' && title ? {title: truncate(title, 200)} : {}),
         diagnostics: found,
-        ...notices(item.notices),
+        ...notices(noticeTexts(item)),
       })
       continue
     }
@@ -176,7 +186,7 @@ export function splitBatch(parsed, {subject, repository, run, cli, action, trust
     const path = artifactPath(id, 'extraction')
     place(files, path, bytes)
     const verification = withVerification(id, item, (file, contents) => place(files, file, contents))
-    projections.push({id, status: item.status, path, sha256: sha256(bytes), ...reference, ...notices(item.notices), ...verification})
+    projections.push({id, status: item.status, path, sha256: sha256(bytes), ...reference, ...notices(noticeTexts(item)), ...verification})
   }
   const manifest = {
     format: 'projections.artifact',

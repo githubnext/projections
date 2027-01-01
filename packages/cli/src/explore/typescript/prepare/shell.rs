@@ -1,5 +1,5 @@
 //! A prepare step's command, read only from its argument list: a shell script is opaque
-//! (`.decisions/0033-no-shell-string-parsing.md`).
+//! (`.decisions/0217-shell-strings-are-never-parsed.md`).
 
 use super::basename;
 

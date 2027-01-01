@@ -8,6 +8,7 @@ use super::attribution::{attribution, check_saved_attribution, ordered_notices};
 use super::builtin::{builtin_comparator, definition_builtin};
 use super::missing::missing_input_notices;
 use super::{byte_sha256, extraction::sha256_digest, fields, validate_extraction};
+use crate::notice::{self, Notice};
 use projections_engine::Pairing;
 
 /// A comparator that failed as it ran, in the runtime's words: `Comparator {comparator} failed ({code}): {message}`.
@@ -319,7 +320,8 @@ pub fn compare_extractions_from(before: &Value, after: &Value, rules: Option<&[u
             ),
         },
     };
-    let mut notices = missing_input_notices(&before, &after);
+    // Worded from the sides' `missingInputs`, which hosts word themselves: English alone ([`crate::notice`]).
+    let mut notices: Vec<Notice> = missing_input_notices(&before, &after).into_iter().map(Notice::plain).collect();
     if overrides(definition, &comparator["id"]) {
         notices.insert(0, override_notice(text_of(&comparator["id"])));
     }
@@ -358,17 +360,15 @@ fn overrides(definition: &Value, id: &Value) -> bool {
 
 /// The notice a comparison by a comparator file its definition doesn't name
 /// leads with, when `document` is one.
-pub fn override_notice_of(document: &Value) -> Option<String> {
+pub fn override_notice_of(document: &Value) -> Option<Notice> {
     let id = &document["comparator"]["id"];
     overrides(&document["before"]["provenance"]["definition"], id).then(|| override_notice(text_of(id)))
 }
 
 /// The notice a comparison by a comparator file its definition doesn't name
 /// leads with.
-fn override_notice(name: &str) -> String {
-    format!(
-        "Compared with the comparator file `{name}` in place of the definition's default comparator: the definition names no comparator file."
-    )
+fn override_notice(name: &str) -> Notice {
+    notice::comparator_file_applied(name)
 }
 
 fn text_of(value: &Value) -> &str {
@@ -388,15 +388,15 @@ fn set_attribution(document: &mut Value) {
     }
 }
 
-/// A comparison document's notices.
+/// A comparison document's notices, in English: its entries' (`noticeEntries`), else, in a document saved before it had
+/// entries, `notices`.
 pub fn notices(document: &Value) -> Vec<String> {
-    document["notices"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .map(str::to_owned)
-        .collect()
+    notice::english_of(document)
+}
+
+/// A comparison document's notices with their words, as [`notices`] reads them.
+pub fn notice_entries(document: &Value) -> Vec<Notice> {
+    notice::entries_of(document)
 }
 
 fn json_equal(left: &Value, right: &Value) -> bool {
@@ -449,44 +449,80 @@ pub const MAX_NOTICES: usize = 20;
 pub const MAX_NOTICE_CHARS: usize = 4096;
 
 /// Records how the compared revisions define the projection differently on a
-/// comparison document. Notices are informational; an empty list is omitted.
+/// comparison document, twice while the string list is replaced in three steps
+/// (docs/maintainers/schema-publishing.md#replacing-a-field):
+/// their English (`notices`) and their entries (`noticeEntries`), in the same
+/// order. Notices are informational; an empty list is omitted.
 /// Its attribution notices ([`document_attribution_notices`]) are always among
 /// them, wherever `notices` put them or whether it had them
 /// ([`ordered_notices`]): the lead first, since it qualifies every change, and
 /// the note last. Past [`MAX_NOTICES`], the others are cut from the end.
-pub fn set_notices(document: &mut Value, notices: &[String]) {
+pub fn set_notices(document: &mut Value, notices: &[Notice]) {
     let notices = ordered_notices(document, notices, MAX_NOTICES);
-    if notices.is_empty() {
-        if let Some(object) = document.as_object_mut() {
-            object.remove("notices");
-        }
-    } else {
-        document["notices"] = json!(notices);
-    }
+    notice::set_on(document, &notices);
 }
 
-/// A saved comparison's optional notices: at most `MAX_NOTICES` nonempty strings.
-fn comparison_notices(value: &Value) -> Result<Vec<String>> {
-    let Some(notices) = value.get("notices") else {
-        return Ok(Vec::new());
+/// One notice's English, as a saved comparison holds it: a nonblank string of at most [`MAX_NOTICE_CHARS`] characters.
+fn notice_text<'a>(notice: &'a Value, label: &str) -> Result<&'a str> {
+    notice
+        .as_str()
+        .filter(|text| !text.trim().is_empty() && text.chars().count() <= MAX_NOTICE_CHARS)
+        .with_context(|| format!("{label} must be a nonempty string of at most {MAX_NOTICE_CHARS} characters"))
+}
+
+/// A saved comparison's optional notices: at most `MAX_NOTICES`, read from its entries when it has them (whose English
+/// must be its `notices`, when it has those too), else from its strings.
+fn comparison_notices(value: &Value) -> Result<Vec<Notice>> {
+    let strings = match value.get("notices") {
+        Some(notices) => {
+            let notices = notices.as_array().context("Comparison notices must be an array")?;
+            ensure!(notices.len() <= MAX_NOTICES, "Comparison has more than {MAX_NOTICES} notices");
+            let strings = notices
+                .iter()
+                .map(|notice| notice_text(notice, "Each of a comparison's notices").map(str::to_owned))
+                .collect::<Result<Vec<_>>>()?;
+            Some(strings)
+        }
+        None => None,
     };
-    let notices = notices.as_array().context("Comparison notices must be an array")?;
-    ensure!(notices.len() <= MAX_NOTICES, "Comparison has more than {MAX_NOTICES} notices");
-    notices
-        .iter()
-        .map(|notice| {
-            let notice = notice
-                .as_str()
-                .filter(|text| !text.trim().is_empty() && text.chars().count() <= MAX_NOTICE_CHARS)
-                .with_context(|| format!("Comparison notices must be nonempty strings of at most {MAX_NOTICE_CHARS} characters"))?;
-            Ok(notice.to_owned())
-        })
-        .collect()
+    let Some(entries) = value.get("noticeEntries") else {
+        return Ok(strings.unwrap_or_default().into_iter().map(Notice::plain).collect());
+    };
+    let entries = super::entries::notice_entries(entries, |message, label| notice_text(message, label).map(drop))?;
+    ensure!(
+        entries.len() <= MAX_NOTICES,
+        "Comparison has more than {MAX_NOTICES} notice entries"
+    );
+    let notices: Vec<Notice> = entries.iter().filter_map(Notice::from_entry).collect();
+    if let Some(strings) = strings {
+        ensure!(
+            strings.iter().map(String::as_str).eq(notices.iter().map(Notice::english)),
+            "Comparison noticeEntries must say its notices, in the same order"
+        );
+    }
+    Ok(notices)
+}
+
+/// `validated`, a saved comparison validated again, with its notices in the forms `saved` holds them, as normalization
+/// keeps each form as written while the string list is replaced
+/// (docs/maintainers/schema-publishing.md#replacing-a-field): a comparison saved before entries keeps only `notices`,
+/// and one saved with entries alone keeps only `noticeEntries`. One saved with neither had no notices, so no form to
+/// keep: a notice added to it (`unreproduced`) is in both, as this CLI writes a comparison's.
+fn in_saved_form(saved: &Value, mut validated: Value) -> Value {
+    let dropped = match (saved.get("notices").is_some(), saved.get("noticeEntries").is_some()) {
+        (true, false) => Some("noticeEntries"),
+        (false, true) => Some("notices"),
+        _ => None,
+    };
+    if let (Some(field), Some(object)) = (dropped, validated.as_object_mut()) {
+        object.remove(field);
+    }
+    validated
 }
 
 /// A saved comparison whose comparator can't be rerun here, as saved: its extractions validated and paired, and its
-/// changes checked against them by the Engine.
-fn as_saved(value: &Value, notices: Vec<String>) -> Result<Value> {
+/// changes checked against them by the Engine, with its notices in both forms ([`checked`] keeps the saved one).
+fn as_saved(value: &Value, notices: Vec<Notice>) -> Result<Value> {
     let before = validate_extraction(&value["before"])?;
     let after = validate_extraction(&value["after"])?;
     if let Some(mismatch) = pairing_mismatch(&before, &after) {
@@ -523,13 +559,22 @@ pub fn validate_comparison(value: &Value) -> Result<Value> {
 /// they are; its `attribution` is derived again from its extractions, never
 /// taken as saved, and its notices follow it.
 pub fn validate_comparison_with(value: &Value, rules: Option<&[u8]>) -> Result<Value> {
-    checked_comparison(value, rules).map(|(comparison, _)| comparison)
+    checked_comparison(value, rules).map(|checked| checked.document)
 }
 
 /// A saved comparison validated as [`validate_comparison_with`] does, and whether its comparator was rerun and
 /// reproduced it (`false` when it was checked against its extractions as saved: a custom comparator without its
 /// file, or another version's default or built-in comparator, whose notice says so).
-pub fn checked_comparison(value: &Value, rules: Option<&[u8]>) -> Result<(Value, bool)> {
+/// A saved comparison checked: the document as saved (its notices in the forms it was saved with), whether its
+/// comparator reproduced it, and its notices with the words this CLI said them in (`validate --json` reports these,
+/// so a notice added here, such as why it wasn't reproduced, keeps its words even in an older document).
+pub struct Checked {
+    pub document: Value,
+    pub reproduced: bool,
+    pub notices: Vec<Notice>,
+}
+
+pub fn checked_comparison(value: &Value, rules: Option<&[u8]>) -> Result<Checked> {
     fields(
         value,
         &[
@@ -541,6 +586,7 @@ pub fn checked_comparison(value: &Value, rules: Option<&[u8]>) -> Result<(Value,
             "comparator",
             "attribution",
             "notices",
+            "noticeEntries",
         ],
         "Comparison",
     )?;
@@ -560,13 +606,13 @@ pub fn checked_comparison(value: &Value, rules: Option<&[u8]>) -> Result<(Value,
             "Comparison names comparator {} but its definition uses {path}",
             value["comparator"]["id"]
         );
-        return Ok((as_saved(value, notices)?, false));
+        return unreproduced(value, notices);
     }
     // A comparator file applied over the definition's default comparator: rerun when it is supplied again, else
     // checked against its extractions as a custom comparator's is.
     let overridden = overrides(&value["before"]["provenance"]["definition"], &value["comparator"]["id"]);
     if overridden && rules.is_none() {
-        return Ok((as_saved(value, notices)?, false));
+        return unreproduced(value, notices);
     }
     let file = value["comparator"]["id"].as_str().filter(|_| overridden);
     let mut comparison = compare_extractions_from(&value["before"], &value["after"], rules, file)?;
@@ -579,13 +625,12 @@ pub fn checked_comparison(value: &Value, rules: Option<&[u8]>) -> Result<(Value,
         let mut notices = notices;
         notices.insert(
             0,
-            format!(
-            "Another version of the {} comparator ({}) compared these extractions: this is the comparison as saved, checked against them. Compare them again to apply this version's.",
-            id.as_str().unwrap_or_default(),
-            value["comparator"]["digest"].as_str().unwrap_or_default()
+            notice::saved_comparator_version(
+                id.as_str().unwrap_or_default(),
+                value["comparator"]["digest"].as_str().unwrap_or_default(),
             ),
         );
-        return Ok((as_saved(value, notices)?, false));
+        return unreproduced(value, notices);
     }
     ensure!(
         value["comparator"] == comparison["comparator"],
@@ -597,5 +642,21 @@ pub fn checked_comparison(value: &Value, rules: Option<&[u8]>) -> Result<(Value,
         "Comparison does not match the comparator result"
     );
     set_notices(&mut comparison, &notices);
-    Ok((comparison, true))
+    Ok(checked(value, comparison, true))
+}
+
+/// `validated` (its notices in both forms, ordered and limited as saved) checked: as `value` was saved, and with the
+/// notices it holds, their words included.
+fn checked(value: &Value, validated: Value, reproduced: bool) -> Checked {
+    let notices = notice_entries(&validated);
+    Checked {
+        document: in_saved_form(value, validated),
+        reproduced,
+        notices,
+    }
+}
+
+/// A saved comparison whose comparator couldn't be rerun, checked as saved ([`as_saved`]), with `notices`.
+fn unreproduced(value: &Value, notices: Vec<Notice>) -> Result<Checked> {
+    Ok(checked(value, as_saved(value, notices)?, false))
 }

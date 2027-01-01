@@ -31,6 +31,10 @@
       "types": "./dist/artifacts/index.d.ts",
       "import": "./dist/artifacts/index.js"
     },
+    "./artifacts/written": {
+      "types": "./dist/artifacts/written.d.ts",
+      "import": "./dist/artifacts/written.js"
+    },
     "./engine.wasm": "./artifacts/engine.wasm",
     "./default-comparator.wasm": "./artifacts/default-comparator.wasm",
     "./engine.factory.js": "./artifacts/engine.factory.js",

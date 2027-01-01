@@ -65,7 +65,7 @@ tools as entry points with their capabilities, and lets the built-in's own reach
 analysis draw everything else.
 
 The repository already holds that
-[first-party extractors, comparators, and renderers use the same public SDKs as third parties](../../CONTRIBUTING.md#invariants).
+[first-party extractors, comparators, and renderers use the same public SDKs as third parties](../../CONTRIBUTING.md#decisions).
 Built-ins made of public parts extend the same idea from the SDKs to the
 built-ins themselves.
 
@@ -119,8 +119,8 @@ utility there.
 
 **Where a library lives.** An integration with a code ecosystem is an extractor
 in that ecosystem's language
-([0018](../../.decisions/0018-integrations-as-extractors.md)), and how it reads
-its source is its own. `efcore-schema`'s library is
+([0208](../../.decisions/0208-integrations-in-their-ecosystems-language.md)),
+and how it reads its source is its own. `efcore-schema`'s library is
 `GitHubNext.Projections.Extractors.EfCore`, in C#: it runs the .NET helper,
 which loads the application and hands over its EF Core model in a format private
 to the extractor ([facts](../contracts/facts.md)), and its stages draw from the

@@ -143,7 +143,7 @@ and gemspec readers and the graph), the stages, and the complete example its
 extension conformance test runs, which also names each gem's owner.
 
 **Without Rust (experimental):** a convention can be a
-[Starlark script](../../../docs/guides/starlark-scripts.md#dependency-lockfiles)
+[Starlark script](../../../docs/guides/starlark-modules.md#dependency-lockfiles)
 the CLI runs itself, with no toolchain or build. Its stage goes after the graph
 stage and gets the shared graph context: it reads the project and its packages,
 sets values of its own, removes a package with every relationship to it, and

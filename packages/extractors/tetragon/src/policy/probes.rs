@@ -1,7 +1,7 @@
 //! The hooks each probe item attaches to, one per call, list entry or symbol.
 
 use super::fields::{KPROBE_FIELDS, LSM_FIELDS, TRACEPOINT_FIELDS, UPROBE_FIELDS, USDT_FIELDS};
-use super::values::{flag, locate, scalars, text, unmodelled, yaml_value};
+use super::values::{flag, keep_unmodeled, locate, scalars, text, unmodeled, yaml_value};
 use super::{Policy, Probe};
 use crate::hooks::{function_category, function_stability, tracepoint_category};
 use anyhow::{Context, Result};
@@ -44,7 +44,7 @@ impl Policy<'_> {
             "uprobe" => UPROBE_FIELDS,
             _ => USDT_FIELDS,
         };
-        let extra = unmodelled(item, known, path, limitations);
+        let extra = unmodeled(item, known, path, limitations);
         let mut base = json!({"hookType":family});
         for field in [
             "message",
@@ -62,7 +62,7 @@ impl Policy<'_> {
             }
         }
         if let Some(extra) = extra {
-            base["unmodelled"] = extra;
+            keep_unmodeled(&mut base, extra);
         }
         let mut probes = vec![];
         match family {

@@ -1,14 +1,25 @@
-# Dependabot opens security updates only. Maintainers make routine upgrades by hand (CONTRIBUTING.md#dependency-updates).
+# Dependabot opens security updates only. Maintainers make routine upgrades by hand (docs/maintainers/dependencies.md#dependency-updates).
 #
 # open-pull-requests-limit: 0 turns version updates off for each ecosystem; it doesn't apply to security updates, which
 # have their own fixed limit. Security updates and alerts are turned on in the repository's settings (this file alone
 # doesn't enable them); with dependency review on pull requests (.github/workflows/ci.yml) they are the vulnerability
 # gate (SECURITY.md). The groups put each ecosystem's security fixes in one pull request. Security updates have no
-# cooldown, so a fix younger than the package feed proxy's week (CONTRIBUTING.md#package-sources) may fail CI's install
-# until the proxy serves it. Their pull requests carry the `no changelog` label (changelog.d/README.md).
+# cooldown, so an npm or Rust fix younger than the package feed proxy's week (CONTRIBUTING.md#package-sources) may fail
+# CI's install until the proxy serves it. Their pull requests carry the `no changelog` label (changelog.d/README.md).
+#
+# GitHub Actions gets security updates whether or not it's listed here; the entry groups them and labels them. Actions
+# don't come through the proxy, so a fix needs no wait, and `cooldown` and `exclude-paths` wouldn't apply: both are for
+# version updates only. Dependabot regenerates .github/workflows/actions.lock in the same pull request
+# (CONTRIBUTING.md#workflow-dependency-lockfile). `directories` lists every action.yml that pins actions: the root and
+# each other command of the published Action, which keep commit SHAs that .github/actions/action-dependencies mirrors
+# (a test checks the list), and the composite actions, so one group moves every copy of an action at once. Alerts come
+# from the workflows alone, so an action that only a composite action uses gets neither an alert nor a fix. When a fix
+# moves an action release.yml uses, finish it on the pull request's branch as CONTRIBUTING.md's dist note says.
 version: 2
 updates:
-  - package-ecosystem: npm
+  # Version updates are off (open-pull-requests-limit: 0), and a cooldown doesn't apply to security updates, so each
+  # entry ignores zizmor's dependabot-cooldown.
+  - package-ecosystem: npm # zizmor: ignore[dependabot-cooldown]
     directory: /
     schedule:
       interval: weekly
@@ -18,7 +29,7 @@ updates:
       npm-security:
         applies-to: security-updates
         patterns: ['*']
-  - package-ecosystem: cargo
+  - package-ecosystem: cargo # zizmor: ignore[dependabot-cooldown]
     directory: /
     schedule:
       interval: weekly
@@ -26,5 +37,21 @@ updates:
     labels: [dependencies, no changelog]
     groups:
       cargo-security:
+        applies-to: security-updates
+        patterns: ['*']
+  - package-ecosystem: github-actions # zizmor: ignore[dependabot-cooldown]
+    directories:
+      - /
+      - /artifact
+      - /comment
+      - /compare
+      - /publish
+      - /.github/actions/*
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    labels: [dependencies, no changelog]
+    groups:
+      github-actions-security:
         applies-to: security-updates
         patterns: ['*']

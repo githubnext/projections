@@ -7,9 +7,9 @@ description: "This repository's command line for agents and people"
 `tools` is this repository's command line, built for coding agents first and
 people second. It reads the repository instead of restating it: package
 descriptions come from README front matter, the package map from the npm
-workspaces and Cargo members, the invariants and other decisions from the
-records in [`.decisions/`](../../.decisions/README.md), and the checks are the
-same scripts `npm run check` and CI run. Output is short
+workspaces and Cargo members, the decisions from the records in
+[`.decisions/`](../../.decisions/README.md), and the checks are the same scripts
+`npm run check` and CI run. Output is short
 [TOON](https://github.com/toon-format/toon) by default (`--json`,
 `--format yaml|md` on request), problems are `{file, line, message}`, and every
 result ends with `next`: the commands to run next. Exit codes: 0 success, 1 the
@@ -58,10 +58,10 @@ launcher's absolute path.
 <!-- prettier-ignore -->
 | Command | What it does |
 | --- | --- |
-| `context` | Purpose, areas, toolchains, git state, changed packages, invariants |
+| `context` | Purpose, areas, toolchains, git state, changed packages, decisions |
 | `map [filter]` | Every workspace and crate with its description and dependencies |
 | `explain <path>` | The owning package, nearby tests, whether it is generated, which checks apply |
-| `decisions [words…] [--changed] [--paths <globs>] [--all]` | The settled decisions, invariants and principles ([`.decisions/`](../../.decisions/README.md)) for a topic, ranked, or for a change: those governing its files, and every invariant and principle |
+| `decisions [words…] [--changed] [--paths <globs>] [--all]` | The settled decisions ([`.decisions/`](../../.decisions/README.md)) for a topic, ranked, or for a change: those governing its files first, then every other one |
 | `docs search <words>`, `docs read <path or title>` | Local Markdown search and reading, by section |
 | `doctor` | Toolchains, the npm registry, installed dependencies, stale builds, Playwright browsers, memory |
 | `affected` | Changed workspaces and crates, their dependants, generated files to regenerate |

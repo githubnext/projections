@@ -10,7 +10,7 @@
 //       the test case runs, not only in a comment, a string or an unused helper (check-built-ins/conformance.mjs);
 //   (d) its README has an "Extending" section;
 //   (e) for an extractor, its library has an exported factory for each exported stage name, and (f) only its options
-//       module reads the definition's inputs (decision 0019; check-built-ins/stages.mjs). Libraries that don't yet are
+//       module reads the definition's inputs (decision 0209; check-built-ins/stages.mjs). Libraries that don't yet are
 //       listed in .built-ins/stages-pending.json, which only shrinks as `pending` does.
 // Each language's library, entry and test are read by its adapter, check-built-ins/languages/<language>.mjs, which its
 // SDK's .sdks/<language>.yaml names (`gate`): a new language is a new adapter, not edits across the check.

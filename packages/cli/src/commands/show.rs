@@ -13,7 +13,9 @@ use serde_json::Value;
 use super::image::{Drawn, Png, draw, draw_with, ready_to_draw, renderer_revision};
 use super::{Definition, Execution, batch_failed, install_cancellation, install_cancellation_for, present, write_sarif};
 use crate::{
-    artifact, help_text, render,
+    artifact, help_text,
+    notice::Notice,
+    render,
     runtime::{self, DefinitionSource, Runner},
 };
 
@@ -128,7 +130,7 @@ pub(super) fn projection(runner: &Runner, named: Option<String>, reference: &str
 /// can be shown before it is adopted; and a notice saying so. Without a working tree (a bare repository) explore
 /// proposes nothing, so the runner is unchanged. A working tree's definition file of `named` that isn't valid is an
 /// error, never a reason to try the candidate ([`Runner::require_definition_file_valid`]).
-fn with_candidate(runner: Runner, named: Option<&str>, references: &[&str]) -> Result<(Runner, Option<String>)> {
+fn with_candidate(runner: Runner, named: Option<&str>, references: &[&str]) -> Result<(Runner, Option<Notice>)> {
     let Some(id) = named else {
         return Ok((runner, None));
     };
@@ -153,10 +155,7 @@ fn with_candidate(runner: Runner, named: Option<&str>, references: &[&str]) -> R
     if trials.is_empty() {
         return Ok((runner, None));
     }
-    let notice = format!(
-        "{id} isn't adopted here; this uses the built-in definition that projections explore proposes. Run projections adopt {id} to keep it."
-    );
-    Ok((runner.with_trials(trials)?, Some(notice)))
+    Ok((runner.with_trials(trials)?, Some(crate::notice::candidate_definition(id))))
 }
 
 /// The bundle `--renderer-bundle` supplies, when the saved document's definition names a custom renderer: a directory
@@ -247,7 +246,12 @@ pub async fn show(directory: &Path, mut args: Show) -> Result<()> {
     // tree's definition, as compare does.
     let (value, fallback) = runner.show_by_default(&id, reference, args.definition_revision.as_deref())?;
     let unprojected = runner.take_ci_notices();
-    let said: Vec<String> = candidate.iter().chain(&fallback).chain(&unprojected).cloned().collect();
+    let said: Vec<String> = candidate
+        .iter()
+        .chain(&fallback)
+        .chain(&unprojected)
+        .map(|notice| notice.english().to_owned())
+        .collect();
     let notices: Vec<String> = said.iter().cloned().chain(artifact::missing_input_notice(&value)).collect();
     let text = |value: &Value| {
         let mut text = render::extraction(value);
@@ -347,9 +351,7 @@ pub async fn compare(directory: &Path, mut args: Compare) -> Result<()> {
         (None, None) => runner.compare_by_default(&id, &before, &after)?,
     };
     if let Some(notice) = candidate {
-        compared.notices.insert(0, notice);
-        artifact::set_notices(&mut compared.document, &compared.notices);
-        compared.notices = artifact::notices(&compared.document);
+        compared = compared.lead_with(notice);
     }
     let notices = compared.notices;
     present_and_draw(
@@ -411,8 +413,12 @@ async fn compare_saved(directory: &Path, args: &Compare, before_file: &Path) -> 
     let now = render::saved_side(&render::shown_path(after_file), &value["after"]);
     // Its attribution notices, as `compare <range>` says them beside a JSON document. A comparator file applied in place
     // of the definition's default comparator is said too.
-    let overridden: Vec<String> = artifact::override_notice_of(&value).into_iter().collect();
-    let said = artifact::ordered_notices(&value, &overridden, artifact::MAX_NOTICES);
+    let overriding: Vec<Notice> = artifact::override_notice_of(&value).into_iter().collect();
+    let overridden: Vec<String> = overriding.iter().map(|notice| notice.english().to_owned()).collect();
+    let said: Vec<String> = artifact::ordered_notices(&value, &overriding, artifact::MAX_NOTICES)
+        .iter()
+        .map(|notice| notice.english().to_owned())
+        .collect();
     let cancel = Arc::new(AtomicBool::new(false));
     install_cancellation_for(cancel.clone())?;
     present_and_draw(

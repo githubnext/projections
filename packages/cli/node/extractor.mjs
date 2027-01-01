@@ -40,7 +40,7 @@ const MAX_BASIS_PART_BYTES = 256
 /** What a tool may write to stdout unless the definition's `execution.maxOutputBytes` raises it: what the extractor itself may write. */
 const DEFAULT_STDOUT = 67108864
 /** The most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow. */
-const MAX_STDOUT = 134217728
+const MAX_STDOUT = 0x8000000
 /** How much of a tool's stderr is kept: its end, as a build's warnings can run far longer. */
 const MAX_STDERR = 65536
 /** The shared protocol messages, by name, each with `{placeholder}`s that `fill()` fills. */
@@ -89,8 +89,12 @@ const messages$1 = {
     'The extraction is {bytes} bytes, more than the {maxBytes} the runner reads; raise execution.maxOutputBytes or extract less',
   /** Said when a subject anchor is empty or not a path. */
   anchorInvalid: 'An anchor of the subject is a nonempty project-relative path or glob, not {anchor}',
-  /** Said when a subject anchor leaves the project. */
-  anchorOutsideProject: "The anchor {anchor} isn't within the project; name it relative to the project",
+  /** Said when a subject anchor leaves the repository. */
+  anchorOutsideProject: "The anchor {anchor} isn't within the repository; name it relative to the project",
+  /** Said when a path an extractor reads leaves the repository: it is absolute, holds a NUL, or climbs above the root with `..`. */
+  pathOutsideRepository: 'Path must stay within the repository: {path}',
+  /** Said when a path the definition declares (an input, a subject anchor or a scope) holds a `\`, which no declared path may, on any system. */
+  pathBackslash: 'Use / to separate the folders of a declared path, not \\: {path}',
   /** Said when a subject anchor is outside the definition's declared scope. */
   anchorOutsideScope: "The anchor {anchor} is outside the declared scope ({scope}); declare it in the definition's scope",
   /** Said when no subject anchor exists, and the extraction has items. */
@@ -967,9 +971,9 @@ function shown(thrown) {
   try {
     const text = inspect(thrown, {
       customInspect: false,
-      depth: Infinity,
-      maxArrayLength: Infinity,
-      maxStringLength: Infinity,
+      depth: 1e400,
+      maxArrayLength: 1e400,
+      maxStringLength: 1e400,
     })
     if (text) return messages(thrown).every(message => text.includes(message)) ? text : `${text}\n${said(thrown)}`
   } catch {}
@@ -1372,7 +1376,7 @@ function errorLike(value) {
  * child process that failed (`execFileSync`, `execSync`, `spawnSync`'s or `execFile`'s error) says: how it ended,
  * in the SDK's own words, never its program, its command line or what it wrote. Its program isn't named: Node's error
  * doesn't say whether a shell ran the command, so its command line can't be told from an argument list, and Projections
- * never parses one (.decisions/0033-no-shell-string-parsing.md). Undefined for any other value, which a summary gives by
+ * never parses one (.decisions/0217-shell-strings-are-never-parsed.md). Undefined for any other value, which a summary gives by
  * its type alone.
  */
 function toolFailure(thrown) {
@@ -1584,7 +1588,7 @@ function setSummaries(chosen) {
 const purposeSaid = purpose => (purpose === void 0 ? [] : [sdkMessage(PURPOSE_FAILED, {purpose})])
 /**
  * A failure's summary ({@link failureSummary}) and, in the SDK's own words, those words as messages of the SDKs'
- * catalog, shown in order (decision 0119): none with messages shared, which are the extractor's own.
+ * catalog, shown in order (decision 0222): none with messages shared, which are the extractor's own.
  */
 function failureSaid(error, chosen = shared.summaries) {
   const whole = chosen === 'messages' ? toolMessageIn(error) : ''
@@ -4266,7 +4270,7 @@ function runTool(tool, args, run) {
       purpose,
       cause: ran.error,
     })
-  const overflowed = ran.error?.code === 'ENOBUFS' && ran.stdout.length > 134217728
+  const overflowed = ran.error?.code === 'ENOBUFS' && ran.stdout.length > 0x8000000
   if (overflowed || ran.stdout.length > limit)
     throw new ToolOutputTooLargeError(tool, limit, overflowed ? void 0 : ran.stdout.length, {
       purpose,

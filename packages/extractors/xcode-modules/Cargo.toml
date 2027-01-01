@@ -9,7 +9,8 @@ rust-version.workspace = true
 [dependencies]
 anyhow = "1"
 projections-extractor-sdk = { path = "../sdk" }
-projections-extractor-xcode-project = { path = "../xcode-project" }
+# `scripts`: a definition may compose the built-in with a Starlark script (experimental).
+projections-extractor-xcode-project = { path = "../xcode-project", features = ["scripts"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [dev-dependencies]

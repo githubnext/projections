@@ -112,7 +112,10 @@ fn lexical(path: &Path) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use super::{Refused, drive_relative, named_path};
+    use super::drive_relative;
+    #[cfg(unix)]
+    use super::{Refused, named_path};
+    #[cfg(unix)]
     use std::path::Path;
 
     #[cfg(unix)]

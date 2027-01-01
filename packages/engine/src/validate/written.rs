@@ -1,7 +1,7 @@
 //! The rules of an `api/v0` declaration's written form (`data.written`) beyond
 //! its shape: its fragments join to its `signature` (when it has one), each points at a structure
 //! of its `contract`, each structure's fragments are contiguous, and a parameter
-//! list's run holds a run for each of its parameters (decision 0049).
+//! list's run holds a run for each of its parameters (docs/design/signature-pieces.md).
 
 use crate::model::{Datum, Fields};
 use crate::{Failure, JsonPointer, Path, fail_at};

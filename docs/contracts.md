@@ -68,8 +68,9 @@ Schemas live on their own dedicated host,
   lists it with what replaces it. The next major version leaves it out, and code
   for that version reads older documents through one upgrade step. Before 1.0 a
   release may still change behavior and output, but never drop from a schema
-  what an older release wrote ([0012](../.decisions/0012-additive-schemas.md),
-  [0093](../.decisions/0093-schema-field-replaced-in-three-steps.md)).
+  what an older release wrote
+  ([0212](../.decisions/0212-schemas-evolve-additively.md),
+  [replacing a field](maintainers/schema-publishing.md#replacing-a-field)).
 - **Every release publishes an immutable snapshot** of each schema at
   `<name>/v<major>/<release>.json` (for example,
   `https://schemas.projections.githubnext.com/graph/v0/0.2.0.json`), where
@@ -196,6 +197,8 @@ rules shared across all of them.
   variables an extractor process receives, by default and when granted.
 - [The failure's log](contracts/extractor-failure-log.md) says where, on your
   own machine, the CLI keeps a failed extraction's whole error.
+- [Extractor SDKs](contracts/extractor-sdks.md) lists each SDK's names for the
+  extractor contract's concepts and the conformance suite every SDK runs.
 - [Projection definitions](contracts/definitions.md) documents the definition
   file format.
 - [Conventions](contracts/conventions.md) specifies `inputs.conventions`, the

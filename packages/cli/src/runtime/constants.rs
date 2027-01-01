@@ -17,7 +17,7 @@ pub(super) const SHORTENED_START_CHARS: usize = 100;
 pub(super) const SHORTENED_MIN_SUMMARY_CHARS: usize = 40;
 
 /// What starts the sentence that ends every shared failure, saying where the whole error is ([`super::shared::pointer`]):
-/// the run's log in CI, else the file the CLI wrote it to (`.decisions/0034`).
+/// the run's log in CI, else the file the CLI wrote it to (`.decisions/0216`).
 pub(super) const WHOLE_ERROR: &str = "The whole error is in ";
 
 /// How a shared failure names the run's log: a CI job's log, linked when CI says where it is

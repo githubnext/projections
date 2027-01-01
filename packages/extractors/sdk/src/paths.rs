@@ -16,10 +16,19 @@ pub(crate) const SEPARATORS: &[char] = if cfg!(windows) { &['/', '\\'] } else { 
 /// Windows and read anywhere.
 const EXPORTED_SEPARATORS: &[char] = &['/', '\\'];
 
-/// Whether `path` starts at a root or (on Windows) a drive, so it can't be
-/// relative to the repository.
-fn rooted(path: &str) -> bool {
-    path.starts_with(SEPARATORS) || (cfg!(windows) && path.as_bytes().get(1) == Some(&b':'))
+/// Whether `path` starts at a root, or on Windows holds a `:` in any segment (a
+/// drive, or an alternate data stream), so it can't be relative to the
+/// repository, as every SDK reads it. Windows reads a segment with a drive
+/// (`D:cache`) on that drive, whatever segments come before it, so joining one
+/// onto a directory replaces the directory.
+pub(crate) fn rooted(path: &str) -> bool {
+    leaves_at_once(path, cfg!(windows))
+}
+
+/// [`rooted`], as Windows reads `path` when `windows` is set and as other
+/// systems do when it isn't, so both are tested on every system.
+fn leaves_at_once(path: &str, windows: bool) -> bool {
+    path.starts_with('/') || (windows && (path.starts_with('\\') || path.contains(':')))
 }
 
 pub fn relative_path(relative: &str) -> Result<PathBuf> {
@@ -171,6 +180,8 @@ pub fn path(root: &Path, relative: &str, allow_final_symlink: bool, allow_missin
     let mut cursor = root.to_path_buf();
     for (i, segment) in components.iter().enumerate() {
         cursor.push(segment.as_os_str());
+        // A segment that replaced the root (a drive on Windows) is refused before anything outside it is looked at.
+        ensure!(cursor.starts_with(root), "Path must stay within the repository: {relative}");
         match fs::symlink_metadata(&cursor) {
             Ok(stat) => {
                 ensure!(
@@ -494,5 +505,40 @@ mod separator_tests {
         assert!(relative_path("/absolute").is_err());
         assert!(repository_path("../outside").is_err());
         assert_eq!(repository_path(".").unwrap(), "");
+    }
+
+    #[test]
+    fn on_windows_a_colon_in_any_segment_leaves_the_repository() {
+        for path in [
+            "D:cache",
+            "a/D:cache",
+            "a/b/D:cache/x",
+            "a\\D:cache",
+            "a/file.txt:stream",
+            "\\\\server\\share",
+        ] {
+            assert!(leaves_at_once(path, true), "{path}");
+        }
+        for path in ["a/D:cache", "a\\D:cache", "c:inside"] {
+            assert!(!leaves_at_once(path, false), "{path}");
+        }
+        assert!(leaves_at_once("/a", false));
+        assert!(!leaves_at_once("a/b", true));
+        // Every check a join relies on refuses one on Windows, where the segment could replace the root.
+        for path in ["a/D:cache/x", "a\\D:cache", "a/../D:cache"] {
+            assert_eq!(project_path("src", path).is_err(), cfg!(windows), "{path}");
+            assert_eq!(repository_path(path.trim_start_matches("a/../")).is_err(), cfg!(windows), "{path}");
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_drive_segment_never_replaces_the_root() {
+        let root = tempfile::tempdir().unwrap();
+        for relative in ["a/D:cache", "a\\D:cache\\x", "a/C:"] {
+            assert!(path(root.path(), relative, false, true).is_err(), "{relative}");
+            assert!(relative_path(relative).is_err(), "{relative}");
+            assert!(crate::open_beneath(root.path(), relative).is_err(), "{relative}");
+        }
     }
 }

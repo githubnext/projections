@@ -43,11 +43,10 @@ runs:
         df -h /
         nohup sudo rm -rf /usr/local/lib/android /usr/local/.ghcup /opt/ghc /usr/share/swift \
           /usr/local/julia* /opt/hostedtoolcache/PyPy /opt/hostedtoolcache/CodeQL >/dev/null 2>&1 &
-    - uses: actions/setup-node@v6.5.0
+    # Node.js, and npm's cache, which a pull request restores and doesn't save (see the node action).
+    - uses: $/.github/actions/node
       with:
-        node-version-file: ${{ inputs.workspace }}/.node-version
-        cache: npm
-        cache-dependency-path: ${{ inputs.workspace }}/package-lock.json
+        workspace: ${{ inputs.workspace }}
     # When WebKit's web process dies mid-test, Playwright says only "Target page, context or browser has been closed".
     # The runner knows why (the kernel's OOM killer, a crash, WebKit terminating it), so a failed job prints what its
     # kernel and WebKit's own log say and the memory at its lowest (tools/cli/src/lib/ci-browser-deaths.ts). WebKit

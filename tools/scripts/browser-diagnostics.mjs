@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Records what ends browser processes during a Linux CI browser job, and says so when the job fails
-// (tools/cli/src/lib/ci-browser-deaths.ts says why). On macOS it samples memory alone: the report says how low it ran,
-// though it reads neither the kernel's log nor WebKit's there. The browser action runs it around the suites:
+// (tools/cli/src/lib/ci-browser-deaths.ts says why). On macOS it samples memory and reads the processes the kernel
+// killed for memory (memorystatus, which ends them with SIGKILL), but not WebKit's log. The browser action runs it
+// around the browser suites, and the check action around macOS's Rust suites, whose browser snapshots start Chrome:
 //
 //   node tools/scripts/browser-diagnostics.mjs start <directory>    before: notes the time and samples memory
 //   node tools/scripts/browser-diagnostics.mjs report <directory>   after a failure: the kernel's and WebKit's logs
@@ -66,6 +67,13 @@ function sample() {
   }
 }
 
+/** `seconds` since the epoch as `log show --start` reads a time: `YYYY-MM-DD HH:MM:SS`, in local time. */
+function localTime(seconds) {
+  const date = new Date(seconds * millisecondsPerSecond)
+  const two = value => String(value).padStart(2, '0')
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())} ${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}`
+}
+
 /** A command's output, or, when it fails, what stopped it: the report goes on without that log, and says so. */
 function output(command, args, what) {
   try {
@@ -104,11 +112,23 @@ if (mode === 'start') {
     }
   }
   // Both logs from when the job's diagnostics started, so nothing from before the job reads as its own. journald is
-  // Linux's; on macOS the report has the memory alone.
-  const since = `--since=@${readFileSync(path('started'), 'utf8').trim()}`
-  const unreadOnMacos = {text: '', unread: "The kernel's and WebKit's logs aren't read on macOS: only the memory is."}
+  // Linux's; on macOS the unified log has the kernel's memorystatus kills, from its local time.
+  const started = Number.parseInt(readFileSync(path('started'), 'utf8'), 10)
+  const since = `--since=@${started}`
   const kernel = macos
-    ? unreadOnMacos
+    ? output(
+        'log',
+        [
+          'show',
+          '--style',
+          'compact',
+          '--start',
+          localTime(started),
+          '--predicate',
+          'process == "kernel" AND eventMessage CONTAINS "memorystatus"',
+        ],
+        "the kernel's log",
+      )
     : output('sudo', ['-n', 'journalctl', '--no-pager', '-o', 'short-precise', '-k', since], "the kernel's log")
   const journal = macos ? {text: ''} : output('sudo', ['-n', 'journalctl', '--no-pager', '-o', 'short-precise', since], "WebKit's log")
   const webkit = journal.text.split('\n').filter(fromWebKit).join('\n')
@@ -116,8 +136,14 @@ if (mode === 'start') {
   const unread = [kernel.unread, journal.unread].filter(Boolean)
   const diagnosis = browserDiagnosis({kernel: kernel.text, journal: webkit, memory, unread})
   const died = diagnosis.died
-  // On macOS neither log was read, so that neither reports a death says nothing.
-  const lines = macos ? diagnosis.lines.filter(line => !line.startsWith('Neither the kernel nor WebKit')) : diagnosis.lines
+  // On macOS WebKit's log isn't read, so only the kernel's silence is news.
+  const lines = macos
+    ? diagnosis.lines.map(line =>
+        line.startsWith('Neither the kernel nor WebKit')
+          ? "The kernel's log reports no process it killed for memory during this job (WebKit's log isn't read on macOS)."
+          : line,
+      )
+    : diagnosis.lines
   console.log('::group::What ended browser processes during this job (tools/scripts/browser-diagnostics.mjs)')
   for (const line of lines) console.log(line)
   console.log('::endgroup::')

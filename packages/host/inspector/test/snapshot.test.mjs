@@ -17,6 +17,9 @@ test('snapshot settings come from the query string, with the light color mode, t
   })
   assert.equal(snapshotSettings('?progress=0').progress, 0)
   assert.equal(snapshotSettings('?definition=working-tree').definition, 'working-tree')
+  // --locale, as Intl writes the tag.
+  assert.equal(snapshotSettings('?locale=de-ch').locale, 'de-CH')
+  assert.throws(() => snapshotSettings('?locale=not_a_locale'), /isn't a BCP 47 locale tag/u)
   // --focus, --entity and --fit become the renderers' focus.
   assert.deepEqual(snapshotSettings('?focus=changes&fit=1').focus, {on: 'changes', fit: true})
   assert.deepEqual(snapshotSettings('?entity=service%3Aapi').focus, {id: 'service:api'})

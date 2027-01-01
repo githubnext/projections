@@ -37,6 +37,8 @@ export interface Change {
   draft?: boolean
   /** Why everything runs, from outside the change: a push with no earlier commit to compare with. */
   reasons?: readonly string[]
+  /** Whether it's a release's version commit, which runs the release set alone (ci-release.ts). */
+  release?: boolean
 }
 
 export interface CiPlan {
@@ -143,7 +145,7 @@ function narrowed(facts: RepoFacts, rules: CiRules, files: readonly ClassifiedFi
 }
 
 export function ciPlan(facts: RepoFacts, rules: CiRules, change: Change): CiPlan {
-  const {paths, event = 'pull_request', labels = [], contents, draft = false, reasons: outside = []} = change
+  const {paths, event = 'pull_request', labels = [], contents, draft = false, reasons: outside = [], release = false} = change
   const problems = ruleProblems(
     rules,
     facts.browserSuites.map(suite => suite.path),
@@ -159,7 +161,7 @@ export function ciPlan(facts: RepoFacts, rules: CiRules, change: Change): CiPlan
     files.every(file => file.class === 'docs'),
     access,
   )
-  const run = runOf(rules, files, base, {event, labels, draft, reasons: outside})
+  const run = runOf(rules, files, base, {event, labels, draft, reasons: outside, release})
   const {mode, full, docsOnly, platforms} = run
   const all = full.length > 0
   const state: Context = {...base, docsOnly}
@@ -169,6 +171,7 @@ export function ciPlan(facts: RepoFacts, rules: CiRules, change: Change): CiPlan
   const jobReasons = (given: string[], description: string): string[] => {
     if (all) return [FULL]
     if (mode === 'smoke') return [rules.smoke.description]
+    if (mode === 'release') return [rules.release.description]
     return given.length ? given : [description]
   }
   const jobs: CiPlan['jobs'] = {}
@@ -191,6 +194,7 @@ export function ciPlan(facts: RepoFacts, rules: CiRules, change: Change): CiPlan
   const suites = {
     draft: [],
     smoke: allSuites.filter(path => rules.smoke.suites.includes(path)),
+    release: [],
     change: allSuites.filter(path => all || suiteRuns(facts, rules, path, state)),
   }[mode]
   const narrow = all || mode !== 'change' ? undefined : narrowed(facts, rules, files, state, suites)

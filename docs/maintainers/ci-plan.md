@@ -3,8 +3,8 @@
 # What CI runs for what
 
 Each case of the CI planner's table (`tools/cli/test/ci-plan.cases.json`), with
-what a pull request of that change runs (or the event or draft it names). A case
-of several files planned one at a time shows its first.
+what a pull request of that change runs (or the event, draft or release branch
+it names). A case of several files planned one at a time shows its first.
 [How the CI planner decides](ci-rules.md) explains the rules, and
 `npm run tools -- ci explain <files>` explains any change. Every pull request
 also runs `changes`, `dollarlint`, `release-fragments`, `dependency-review` and
@@ -38,6 +38,7 @@ suites run in Chromium alone.
 | A push of a CI change runs the smoke set: its pull request ran everything | `.github/workflows/ci.yml` (push) | `public-product (ubuntu-latest, checks)`, `public-product (ubuntu-latest, Node)`, `public-product (ubuntu-latest, Rust)`, `actions-lock`; browser in Chromium: rest (examples/renderers/minimal, cli) |
 | A push of documentation alone runs the docs job | `README.md` (push) | `docs` |
 | The push of a release's version bump runs everything: the release commit's own full run | `Cargo.toml`, `CHANGELOG.md` (push) | Everything |
+| A release branch's version commit, the bump alone, runs the release set: its cut already passed a full run | `Cargo.toml`, `Cargo.lock`, `package.json`, `package-lock.json`, `CHANGELOG.md`, `changelog.d/2112.md` (push) (a release branch's version commit) | `docs`, `quick`, `public-product (ubuntu-latest, checks)`, `package`, `release-config`, `actions-lock` |
 | A draft runs its cheap checks alone | `packages/engine/src/lib.rs` (a draft) | `quick` |
 | A draft that changes CI runs its cheap checks, the workflow lockfile and the workflow lint, not everything | `.github/workflows/ci.yml` (a draft) | `quick`, `actions-lock`, `workflow-lint` |
 | A draft of documentation alone runs the docs job | `README.md` (a draft) | `docs` |

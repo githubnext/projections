@@ -4,7 +4,8 @@
 // (changelog-credit.ts; --offline leaves the credit unresolved), then checks, its release notes' length among them. It
 // refuses a version while .deprecations.yaml has an entry due by it (deprecations.ts), changing nothing. A bump also lists
 // the advisories in dependencies changed since the previous release for the maintainer to weigh (release-advisories.ts;
-// never a failure, and --offline skips it).
+// never a failure, and --offline skips it). With --at, it first checks that the commit is known good
+// (lib/last-known-good.ts) and branches release/<version> there.
 import {changelogFile, readFragments, type Fragment} from '../lib/changelog.ts'
 import {CreditError, creditFragments, creditHint, type CreditLookup} from '../lib/changelog-credit.ts'
 import {ghCreditLookup} from '../lib/changelog-credit-github.ts'
@@ -16,6 +17,8 @@ import {deprecationsFile, overdueDeprecations} from '../lib/deprecations.ts'
 import {versionProblems} from '../lib/release-check.ts'
 import {releaseNotesReport} from '../lib/release-notes.ts'
 import {advisoryNote, listReleaseAdvisories, type AdvisoryListing, type AdvisoryLister} from '../lib/release-advisories.ts'
+import type {CommitRun} from '../lib/last-known-good.ts'
+import {prepareAt, pushSteps, unprepareAt, type PreparedAt} from './version-at.ts'
 import {feedbackRepository} from './feedback.ts'
 import {UsageError} from './work/change-set.ts'
 
@@ -36,6 +39,10 @@ export interface VersionOptions {
   lookup?: CreditLookup | undefined
   /** How the bump lists advisories since the previous release: the OSV scan, unless a test says otherwise. */
   advisories?: AdvisoryLister | undefined
+  /** With a version: prepare it at this commit, which must be known good, on a new `release/<version>` branch. */
+  at?: string | undefined
+  /** How `--at` reads a commit's CI runs: `gh`, unless a test says otherwise. */
+  runs?: ((commit: string) => CommitRun[]) | undefined
 }
 
 /** The fragments `set` folds, credited, or a usage error naming every problem before anything changes. */
@@ -62,6 +69,8 @@ export interface VersionReport {
   tag?: string
   released: {crates: number; workspaces: number}
   changed?: string[]
+  /** With --at: where the release was prepared. */
+  at?: PreparedAt
   /** With a version: how many changelog fragments became its notes in CHANGELOG.md. */
   notes?: number
   /** With a version, online: advisories in dependencies changed since the previous release, to weigh, never a failure. */
@@ -109,22 +118,34 @@ export function versionReport(root: string, options: VersionOptions): VersionRep
   if (options.set !== undefined && !isVersion(options.set)) {
     throw new UsageError(`${options.set} is not a release version`, 'MAJOR.MINOR.PATCH, optionally with a prerelease: 0.2.0, 0.2.0-beta.1')
   }
+  if (options.at !== undefined && options.set === undefined) {
+    throw new UsageError('--at prepares a release, so it needs a version', 'npm run tools -- version <version> --at <commit>')
+  }
+  // --at switches to the release branch first, so everything after reads the commit the release is prepared at.
+  const at = options.at === undefined || options.set === undefined ? undefined : prepareAt(root, options.at, options.set, options)
   // Everything that can stop the bump, credit lookups included, runs before it changes anything.
-  const pending = options.set === undefined ? [] : pendingRemovals(root, options.set)
-  if (pending.length) {
-    throw new UsageError(
-      `${options.set} is a major release, but ${pending.length} schema field(s) still await removal:\n${pending.map(problem => `${problem.file}${problem.line === undefined ? '' : `:${problem.line}`}: ${problem.message}`).join('\n')}`,
-      "Ship each schema's next major without them and empty the ledger (docs/maintainers/schema-publishing.md#replacing-a-field), then bump again: nothing was changed",
-    )
+  let fragments: Fragment[]
+  try {
+    const pending = options.set === undefined ? [] : pendingRemovals(root, options.set)
+    if (pending.length) {
+      throw new UsageError(
+        `${options.set} is a major release, but ${pending.length} schema field(s) still await removal:\n${pending.map(problem => `${problem.file}${problem.line === undefined ? '' : `:${problem.line}`}: ${problem.message}`).join('\n')}`,
+        "Ship each schema's next major without them and empty the ledger (docs/maintainers/schema-publishing.md#replacing-a-field), then bump again: nothing was changed",
+      )
+    }
+    const overdue = options.set === undefined ? [] : overdueDeprecations(root, options.set)
+    if (overdue.length) {
+      throw new UsageError(
+        `${overdue.length} problem(s) with the scheduled removals in ${deprecationsFile} stop ${options.set}:\n${overdue.map(problem => `${problem.file}${problem.line === undefined ? '' : `:${problem.line}`}: ${problem.message}`).join('\n')}`,
+        `Remove each, deleting its entry in the same pull request, or move its \`remove\` to a later release if it can't go yet, then bump again: nothing was changed (docs/maintainers/scheduled-removals.md)`,
+      )
+    }
+    fragments = options.set === undefined ? [] : creditedFragments(root, options)
+  } catch (error) {
+    // Nothing has changed yet, so a stop here leaves the checkout as --at found it.
+    if (at !== undefined) unprepareAt(root, at)
+    throw error
   }
-  const overdue = options.set === undefined ? [] : overdueDeprecations(root, options.set)
-  if (overdue.length) {
-    throw new UsageError(
-      `${overdue.length} problem(s) with the scheduled removals in ${deprecationsFile} stop ${options.set}:\n${overdue.map(problem => `${problem.file}${problem.line === undefined ? '' : `:${problem.line}`}: ${problem.message}`).join('\n')}`,
-      `Remove each, deleting its entry in the same pull request, or move its \`remove\` to a later release if it can't go yet, then bump again: nothing was changed (docs/maintainers/scheduled-removals.md)`,
-    )
-  }
-  const fragments = options.set === undefined ? [] : creditedFragments(root, options)
   const bumped = options.set === undefined ? undefined : setReleaseVersion(root, options.set)
   const notes = options.set === undefined ? [] : foldFragments(root, options.set, fragments)
   const changed = bumped === undefined ? undefined : [...bumped, ...notes]
@@ -136,7 +157,7 @@ export function versionReport(root: string, options: VersionOptions): VersionRep
   const advisories =
     options.set === undefined || options.offline ? undefined : (options.advisories ?? listReleaseAdvisories)(root, options.set)
   const note = advisoryNote(advisories)
-  const next = versionNext({
+  const steps = versionNext({
     set: options.set,
     tag: options.tag,
     version,
@@ -145,6 +166,8 @@ export function versionReport(root: string, options: VersionOptions): VersionRep
     changed,
     noted: notes.length > 0,
   })
+  // A prepared release goes up as the version pull request from its branch.
+  const next = at !== undefined && steps.some(step => step.startsWith('git commit')) ? [...steps, ...pushSteps(at)] : steps
   if (note !== undefined) next.unshift(note)
   return {
     status: problems.length ? 'fail' : 'pass',
@@ -155,6 +178,7 @@ export function versionReport(root: string, options: VersionOptions): VersionRep
       workspaces: workspaces.filter(workspace => workspace.released).length,
     },
     ...(changed === undefined ? {} : {changed}),
+    ...(at === undefined ? {} : {at: {commit: at.commit, branch: at.branch, runs: at.runs}}),
     ...(options.set === undefined ? {} : {notes: Math.max(notes.length - 1, 0)}),
     ...(advisories === undefined ? {} : {advisories}),
     problems,

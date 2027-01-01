@@ -8,13 +8,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "githubnext-projections-django"
-version = "0.15.0"
+version = "0.16.0"
 description = "Django for Projections extractors: the django-schema and django-migrations built-ins' library, to compose your conventions on"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.9"
-dependencies = ["githubnext-projections==0.15.0"]
+dependencies = ["githubnext-projections==0.16.0"]
 keywords = ["projections", "extractor", "django"]
 classifiers = ["Programming Language :: Python :: 3", "Framework :: Django"]
 

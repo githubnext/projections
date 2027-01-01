@@ -15,6 +15,8 @@ import {maxCustomRendererBase} from '../constants.js'
 export interface SnapshotSettings extends SnapshotFrameSettings, SnapshotPlaybackSettings {
   /** The color mode it is drawn in (`color-mode`). */
   colorMode: 'light' | 'dark'
+  /** The BCP 47 locale it is drawn in (`locale`, `--locale`); omitted, the browser's. */
+  locale?: string
   /** The theme it is drawn in (`theme`): a built-in theme's name or a seed; omitted, Projections' own, `projector`. */
   theme?: ThemeChoice
   /** Explicitly requested; omitted, animated when the renderer has it, else its default. */
@@ -47,6 +49,7 @@ export function snapshotSettings(search: string): SnapshotSettings {
   const themeText = query.get('theme')
   const chosen = themeText === null ? undefined : parseThemeChoiceText(themeText)
   if (chosen?.error !== undefined) throw new Error(`The snapshot theme isn't one: ${chosen.error}`)
+  const locale = snapshotLocale(query.get('locale'))
   const framing = snapshotFrameSettings(query)
   const mode = query.get('mode') ?? undefined
   if (mode !== undefined && !modes.has(mode as SnapshotMode)) throw new Error(`Unknown snapshot mode ${mode}`)
@@ -75,6 +78,7 @@ export function snapshotSettings(search: string): SnapshotSettings {
   return {
     colorMode,
     ...(chosen?.choice ? {theme: chosen.choice} : {}),
+    ...(locale ? {locale} : {}),
     ...framing,
     withheld: query.get('withheld') === '1',
     ...(Object.keys(focus).length ? {focus} : {}),
@@ -84,6 +88,16 @@ export function snapshotSettings(search: string): SnapshotSettings {
     ...(mode ? {mode: mode as SnapshotMode} : {}),
     ...(definition ? {definition} : {}),
     ...(Object.keys(subjects).length ? {subjects} : {}),
+  }
+}
+
+/** The snapshot's locale (`locale`), as `Intl` writes its tag; omitted, none. */
+function snapshotLocale(text: string | null): string | undefined {
+  if (text === null) return undefined
+  try {
+    return Intl.getCanonicalLocales(text)[0]
+  } catch {
+    throw new Error(`The snapshot locale isn't a BCP 47 locale tag: ${text}`)
   }
 }
 

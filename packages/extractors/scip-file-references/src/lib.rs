@@ -74,3 +74,11 @@ pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults)
 }
+
+/// The module a Starlark script loads to compose the built-in (experimental).
+pub use projections_extractor_scip::script::SCRIPT_MODULE;
+
+/// The pipeline `script` composes from the `scip` library's stages, and its own (experimental).
+pub fn collect_script(cx: &Context, script: &projections_extractor_scip::script::Script) -> Result<Value> {
+    projections_extractor_scip::script::collect_script(cx, script)
+}

@@ -7,7 +7,10 @@ use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use super::{Runner, determinism, document::Origin, effective_scope, placement::Placement, revision::Revision, utc_now};
+use super::{
+    Runner, constants::SCOPE_RESOLUTION, determinism, document::Origin, effective_scope, placement::Placement, revision::Revision,
+    scope::Entry, utc_now,
+};
 use crate::{artifact, extractors};
 
 impl Runner {
@@ -236,7 +239,7 @@ impl Runner {
     }
 
     /// Whether `projections check` verified this definition's scope: a run
-    /// limited to the scope matched a full one.
+    /// limited to the scope matched a full one ([`vouches`]).
     fn scope_verified(&self, definition: &Value, digest: &str) -> Result<bool> {
         let Some(scope) = effective_scope(definition) else {
             return Ok(false);
@@ -245,7 +248,7 @@ impl Runner {
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or(Value::Null);
-        Ok(recorded[digest]["scope"] == json!(scope))
+        Ok(vouches(&recorded[digest], &scope))
     }
 
     /// Verifies projection `id`'s scope in the working tree: extracts it in
@@ -328,7 +331,7 @@ impl Runner {
                 .filter(Value::is_object)
                 .unwrap_or_else(|| json!({}));
             if verified {
-                recorded[&key] = json!({"scope": scope, "at": utc_now()});
+                recorded[&key] = record(&scope);
             } else if let Some(recorded) = recorded.as_object_mut() {
                 recorded.remove(&key);
             }
@@ -406,6 +409,18 @@ impl Runner {
 /// What [`Runner::verify_scope`] found: the scope, how the scoped run differed, and the lent packages linked to
 /// source outside it.
 pub type ScopeVerification = (Vec<String>, crate::determinism::Variation, Vec<String>);
+
+/// What `projections check` records of a scope it verified: the scope, how the runner resolved it
+/// ([`SCOPE_RESOLUTION`]) and when.
+fn record(scope: &[Entry]) -> Value {
+    json!({"scope": scope, "resolution": SCOPE_RESOLUTION, "at": utc_now()})
+}
+
+/// Whether `recorded`, what `check` recorded for a definition, vouches for its `scope`: it verified that scope, as
+/// this runner resolves it. A record without a resolution predates recording one.
+fn vouches(recorded: &Value, scope: &[Entry]) -> bool {
+    recorded["scope"] == json!(scope) && recorded["resolution"] == json!(SCOPE_RESOLUTION)
+}
 
 #[cfg(test)]
 mod tests;

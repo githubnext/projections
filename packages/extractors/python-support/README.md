@@ -6,8 +6,9 @@ description: "Interim: the bridge from a Rust built-in to its Python extractor, 
 
 `projections-extractor-python-support` is shared by the Python built-ins; it
 registers no extractor itself. It is interim
-([0061](../../../.decisions/0061-python-extractors-bundled-until-pypi.md)): it
-is deleted when the Python extractors publish to PyPI and move out of the CLI.
+([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)):
+it is deleted when the Python extractors publish to PyPI and move out of the
+CLI.
 
 The Python built-ins are `django-schema` and `python-public-api`. Each is a
 program of its own, [`sdk-python/cmd/<id>/main.py`](../sdk-python/README.md),
@@ -25,16 +26,20 @@ const PROGRAM: Program = Program {
 projections_extractor_python_support::run(cx, &PROGRAM)
 ```
 
-`run` runs the program with the machine's Python, the request on stdin and the
-revision's files listed for it. The Python runs isolated (`-I -B`), so it reads
-no `PYTHON*` variable, and a small bootstrap puts the program's own directory,
-the Python SDK (`projections`) and the built-in's libraries first on `sys.path`.
-Nothing the repository holds is imported before the standard library, even when
-a granted `PYTHONPATH` names the working directory, and what the program runs,
-such as a helper, gets the granted variables exactly as they are. Its warnings
-are the extractor's, a failure it reports is the extractor's failure, in its
-words, and its extraction is read again here, so its numbers are written as a
-Rust built-in writes them, and checked against its schema and `validate`.
+`run` runs the program with the machine's Python, in the run's own directory,
+never the repository's, the request on stdin and the revision's files listed for
+it. Python is the first launcher on `PATH` found as the runner finds a program
+without `--trust`: only in absolute directories, never in, or linking into, the
+repository, another checkout of it or the checkout the run started in. The
+Python runs isolated (`-I -B`), so it reads no `PYTHON*` variable, and a small
+bootstrap puts the program's own directory, the Python SDK (`projections`) and
+the built-in's libraries first on `sys.path`. Nothing the repository holds is
+imported before the standard library, even when a granted `PYTHONPATH` names the
+working directory, and what the program runs, such as a helper, gets the granted
+variables exactly as they are. Its warnings are the extractor's, a failure it
+reports is the extractor's failure, in its words, and its extraction is read
+again here, so its numbers are written as a Rust built-in writes them, and
+checked against its schema and `validate`.
 
 ## Requirements
 

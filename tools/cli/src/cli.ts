@@ -172,7 +172,7 @@ cli.command(ciCommands(root))
 
 const gateNames = gates.map(gate => gate.name).join(', ')
 cli.command('check', {
-  description: `Run the repository's gates and summarise each, with the first problems as {file, line, message}. Gates: ${gateNames}`,
+  description: `Run the repository's gates and summarize each, with the first problems as {file, line, message}. Gates: ${gateNames}`,
   hint: 'Gates run one at a time in a fixed order; build-dependent gates are skipped when build fails. clippy runs only with --clippy or --only. Start with --fast: it fails in seconds on what a full check would find minutes later.',
   options: z.object({
     affected: z.boolean().default(false).describe('Only what the change touches (changed files, affected workspaces)'),
@@ -264,7 +264,7 @@ const workspaceCoverage = z.object({
 
 cli.command('test', {
   description:
-    "Run workspace unit tests and Rust tests, and a built-in extractor's end-to-end cases, summarising failures, first building what each workspace tests that is out of date. Browser suites run only with --browser: one project, at most 2 workers",
+    "Run workspace unit tests and Rust tests, and a built-in extractor's end-to-end cases, summarizing failures, first building what each workspace tests that is out of date. Browser suites run only with --browser: one project, at most 2 workers",
   args: z.object({
     target: z.string().optional().describe('A workspace or crate (path, npm or crate name), sdk-conformance, extractor-cases or upgrade'),
   }),

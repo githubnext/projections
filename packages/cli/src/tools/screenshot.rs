@@ -78,11 +78,12 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
         "diff" => crate::snapshot::Mode::Diff,
         _ => crate::snapshot::Mode::SideBySide,
     });
-    let theme = if input["theme"] == "dark" {
-        crate::snapshot::Theme::Dark
+    let color_mode = if input["colorMode"] == "dark" {
+        crate::snapshot::ColorMode::Dark
     } else {
-        crate::snapshot::Theme::Light
+        crate::snapshot::ColorMode::Light
     };
+    let page_theme = input["theme"].as_str().map(page_theme).transpose()?;
     let px = |key: &str| input[key].as_u64().map(|px| px as u32);
     let size = crate::snapshot::Size {
         width: crate::snapshot::Extent::given(px("width"), px("maxWidth"), "width")?,
@@ -127,8 +128,8 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
                 on: focus.on.filter(|_| before.is_some()),
                 ..focus
             },
-            theme,
-            look: crate::snapshot::Look::Projections,
+            color_mode,
+            page_theme,
             fitted: true,
             frame: crate::snapshot::Frame::Card,
             matte: None,
@@ -163,7 +164,7 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
     let (width, height) = png_size(&rendered.png).unwrap_or_default();
     let mut text = format!(
         "Rendered {projection} on {pair} ({presented}, {}, {width}×{height}): {follows}.\n",
-        theme.name()
+        color_mode.name()
     );
     for notice in &rendered.notices {
         let _ = writeln!(text, "Note: {notice}");
@@ -175,7 +176,7 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
         text,
         json!({"projection": projection, "scenario": input["scenario"], "before": before.filter(|_| !input["scenario"].is_string()),
             "after": (!input["scenario"].is_string()).then_some(&after), "mode": mode.map(|mode| mode.name()),
-            "progress": progress, "theme": theme.name(), "colorMode": theme.name(), "width": width, "height": height,
+            "progress": progress, "colorMode": color_mode.name(), "width": width, "height": height,
             "notices": rendered.notices.iter().chain(&rendered.warnings).chain(&rendered.incomplete).collect::<Vec<_>>(),
             "complete": rendered.incomplete.is_none(), "bytes": rendered.png.len()}),
     );
@@ -250,4 +251,16 @@ fn png_size(png: &[u8]) -> Option<(u32, u32)> {
         u32::from_be_bytes(header[..4].try_into().ok()?),
         u32::from_be_bytes(header[4..].try_into().ok()?),
     ))
+}
+
+/// The theme a screenshot is drawn in (its `theme`), as the snapshot page's `?theme=` takes it: a built-in theme's name or
+/// a seed's JSON, checked, and never a file, which an agent's input doesn't name.
+fn page_theme(theme: &str) -> anyhow::Result<String> {
+    let given = theme.trim();
+    anyhow::ensure!(
+        crate::view::theme::is_built_in(given) || given.starts_with('{'),
+        "theme names a built-in theme ({}) or holds a theme seed's JSON, not {given}",
+        crate::view::theme::built_in_names().join(", ")
+    );
+    crate::view::theme::read(theme)
 }

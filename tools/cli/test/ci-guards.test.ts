@@ -123,13 +123,15 @@ test("a semicolon inside an item's signature doesn't end its guard", () => {
   )
   assert.deepEqual(guardedLines(rust), [{from: 1, to: 5}])
   // authoring.rs's Unix-only timing_out_repository(slow: [bool; 7]), edited in its body.
-  assert.ok(plan('packages/cli/tests/authoring.rs', 2966).platforms.length > 0)
+  assert.ok(plan('packages/cli/tests/authoring.rs', 3250).platforms.length > 0)
 })
 
 test('a guard reads on past a block an expression carries on, and stops at the end of what it guards', () => {
   // Measured against tree-sitter: the scanner ended these two early, at their first block.
   assert.ok(plan('packages/cli/src/browser/session.rs', 144).platforms.length > 0, '`let … = if … { … } else { None };`')
-  assert.ok(plan('packages/cli/src/view/registry.rs', 400).platforms.length > 0, '`if unsafe { … } != 0 { … }`')
+  const registry = 'packages/cli/src/view/registry.rs'
+  const guarded = (readText(root, registry) ?? '').split('\n').findIndex(text => text.includes('if unsafe {')) + 1
+  assert.ok(guarded > 0 && plan(registry, guarded).platforms.length > 0, '`if unsafe { … } != 0 { … }`')
   const rust = [
     'fn main() {', //  1
     '    #[cfg(unix)]', //  2

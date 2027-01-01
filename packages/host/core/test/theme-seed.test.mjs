@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {appThemeTokens, hostChromeVariables, formatThemeSeed, parseThemeSeed, parseThemeSeedText, themeSeedTokens} from '../dist/index.js'
+import {themeColorTokens, hostChromeVariables, formatThemeSeed, parseThemeSeed, parseThemeSeedText, themeSeedTokens} from '../dist/index.js'
 
 /** A warm off-white harness and its dark twin. */
 const harness = {
@@ -12,7 +12,7 @@ test('a seed takes both modes, trimmed, and maps each onto the app theme', () =>
   const {seed, error} = parseThemeSeed({...harness, light: {...harness.light, background: ' #f7f6f3 '}})
   assert.equal(error, undefined)
   assert.deepEqual(seed, harness)
-  for (const mode of ['light', 'dark']) assert.deepEqual(themeSeedTokens(seed, mode), appThemeTokens(harness[mode], mode, 'app'))
+  for (const mode of ['light', 'dark']) assert.deepEqual(themeSeedTokens(seed, mode), themeColorTokens(harness[mode], mode, 'app'))
   assert.equal(themeSeedTokens(seed, 'light')['color-surface-canvas'], '#f7f6f3')
   assert.equal(themeSeedTokens(seed, 'light')['color-border'], '#e4e2dd')
   assert.equal(themeSeedTokens(seed, 'light')['font-family'], 'Inter, sans-serif')
@@ -22,8 +22,8 @@ test("a seed's rules and card edges are its border as given, and lines that carr
   const {seed} = parseThemeSeed({dark: {background: '#191919', border: '#303030'}})
   const tokens = themeSeedTokens(seed, 'dark')
   assert.equal(tokens['color-divider'], '#303030')
-  assert.equal(appThemeTokens({background: '#191919', border: '#303030'}, 'dark')['color-divider'], tokens['color-connector'])
-  assert.equal(appThemeTokens({background: '#191919', border: '#303030'}, 'dark')['color-connector'], undefined)
+  assert.equal(themeColorTokens({background: '#191919', border: '#303030'}, 'dark')['color-divider'], tokens['color-connector'])
+  assert.equal(themeColorTokens({background: '#191919', border: '#303030'}, 'dark')['color-connector'], undefined)
   // The chrome's rules are the seed's; its controls keep their 3:1 boundary.
   const chrome = hostChromeVariables(tokens, 'dark')
   assert.equal(chrome['--pj-divider'], '#303030')

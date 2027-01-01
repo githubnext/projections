@@ -44,14 +44,18 @@ const PROBE_POLL: Duration = Duration::from_millis(10);
 /// failure saying why it fails, or a warning when `dotnet` didn't answer either time doctor asked. `None` when it
 /// works, when the extractor restores nothing, or when doctor doesn't ask (it would run the checkout's own `dotnet`).
 pub(crate) fn need(root: &Path, definition: &Value) -> Option<(&'static str, String)> {
-    let id = definition["extractor"].as_str()?;
-    if !BUILTINS.contains(&id) || !crate::extractors::requires_trust(definition) {
+    let id = crate::extractors::builtin(definition)?;
+    if !BUILTINS.contains(&id) || !crate::extractors::builtin_requires_trust(definition) {
         return None;
     }
     // Whatever it builds or restores, even none named: `nuget-dependencies` without `inputs.projects` restores every
     // project it finds. A composition read from `inputs.assembly` runs only the prebuilt helper, and no NuGet.
-    built(id, &definition["inputs"])?;
+    built(id, &definition["inputs"], &[])?;
     let dotnet = executable(root, &definition["inputs"])?.ok()?;
+    // Doctor never runs a batch file ([`crate::runtime::runs_as_batch`]), so it can't check one.
+    if crate::runtime::runs_as_batch(&dotnet.to_string_lossy()) {
+        return None;
+    }
     let granted: Vec<String> = definition["execution"]["environment"]
         .as_array()
         .map(|names| names.iter().filter_map(Value::as_str).map(str::to_owned).collect())
@@ -65,12 +69,11 @@ pub(crate) fn need(root: &Path, definition: &Value) -> Option<(&'static str, Str
             return None;
         }
         let base = crate::runtime::Runner::new(root.to_owned(), false).environment(granted).ok()?;
-        answered(
-            &dotnet,
-            scratch.path(),
-            &extraction_environment(base, scratch.path(), cfg!(windows)),
-            PROBE_TIMEOUT,
-        )
+        let mut environment = extraction_environment(base, scratch.path(), cfg!(windows));
+        // What it runs by a bare name is never found in the checkout or a relative directory.
+        let searched = crate::runtime::probe_path(&environment, &[root]);
+        environment.extend(searched);
+        answered(&dotnet, scratch.path(), &environment, PROBE_TIMEOUT)
     })?;
     let said = match said {
         Probed::Works => return None,
@@ -103,6 +106,7 @@ pub(crate) fn need(root: &Path, definition: &Value) -> Option<(&'static str, Str
 /// The granted variables that say where .NET and NuGet keep their files, which the probe passes on, in any case as
 /// Windows reads names. Doctor runs without trust, and a grant is not an execution grant: a granted variable that makes
 /// `dotnet` load code, such as `DOTNET_STARTUP_HOOKS`, could run the checkout's, so no other grant reaches the probe.
+/// A Python launcher's version probe has an allowlist of its own (`PROBE_ALLOWED` in `python/probe.rs`).
 const LOCATING: [&str; 12] = [
     "DOTNET_ROOT",
     "DOTNET_CLI_HOME",
@@ -246,6 +250,17 @@ fn drain(mut pipe: impl Read + Send + 'static) -> std::sync::mpsc::Receiver<Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_scripted_import_needs_no_dotnet() {
+        let scratch = tempfile::tempdir().unwrap();
+        let import = serde_json::json!({
+            "extractor": {"builtin": "nuget-dependencies", "script": "deps.star"},
+            "inputs": {"assetsPaths": ["obj/project.assets.json"]},
+        });
+        assert_eq!(need(scratch.path(), &import), None);
+        assert_eq!(super::super::need(scratch.path(), scratch.path(), &[], &import), None);
+    }
 
     #[test]
     fn the_probe_runs_with_the_environment_extraction_gives_dotnet() {

@@ -13,13 +13,13 @@ use std::{
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::json;
 
-use super::{Capture, Snapshot, Theme, UNSETTLED, navigate, open, pause, stable_capture, validate_settings};
+use super::{Capture, ColorMode, Snapshot, UNSETTLED, navigate, open, pause, stable_capture, validate_settings};
 
 /// The viewer page to capture, and how.
 pub struct PageRequest {
     /// The viewer page's URL, with its token (and `?viewer=` for a named viewer).
     pub url: String,
-    pub theme: Theme,
+    pub color_mode: ColorMode,
     pub width: u32,
     pub height: u32,
     pub browser: PathBuf,
@@ -37,7 +37,7 @@ pub async fn page(request: PageRequest) -> Result<Snapshot> {
         browser: request.browser,
         transport: Default::default(),
         sandbox: crate::browser::Sandbox::from_environment(),
-        theme: request.theme,
+        color_mode: request.color_mode,
         transparent: false,
         width: request.width,
         height: request.height,
@@ -60,7 +60,7 @@ pub async fn page(request: PageRequest) -> Result<Snapshot> {
         snapshot: false,
         step: None,
         also: Vec::new(),
-        themed: Vec::new(),
+        redrawn: Vec::new(),
         lent: Duration::ZERO,
         timeout: request.timeout,
         cancel: Arc::new(AtomicBool::new(false)),
@@ -230,7 +230,7 @@ mod tests {
         );
         for fatal in [
             "The browser closed its DevTools connection",
-            "Cancelled",
+            "Canceled",
             "The browser did not answer Runtime.evaluate in time",
         ] {
             assert_eq!(super::reading(Err(anyhow::anyhow!(fatal))).unwrap_err().to_string(), fatal);
@@ -244,14 +244,14 @@ mod tests {
             Duration::from_secs(5),
         );
         assert!(result.is_ok(), "{result:?}");
-        let mut answers = vec![Err(anyhow::anyhow!("Cancelled"))];
+        let mut answers = vec![Err(anyhow::anyhow!("Canceled"))];
         let result = super::settle(
             || super::reading(answers.pop().unwrap()),
             || Ok(()),
             Instant::now() + Duration::from_secs(5),
             Duration::from_secs(5),
         );
-        assert_eq!(result.unwrap_err().to_string(), "Cancelled");
+        assert_eq!(result.unwrap_err().to_string(), "Canceled");
     }
 
     /// Only the page saying it failed, or not being ready in time, fails the capture; out of time, it names the renderer

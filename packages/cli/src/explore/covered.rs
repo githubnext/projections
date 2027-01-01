@@ -223,7 +223,10 @@ mod tests {
                 "server/main.go",
                 "package main\n\nimport \"net/http\"\n\nfunc main() { http.HandleFunc(\"/\", nil) }\n".to_owned(),
             ),
-            (&format!("{definitions}/projection.json"), composed(json!(["server"])).to_string()),
+            (
+                &format!("{definitions}/stack/projection.json"),
+                composed(json!(["server"])).to_string(),
+            ),
         ] {
             let path = root.join(file);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();

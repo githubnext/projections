@@ -18,6 +18,16 @@ export * from './presentation/context.js'
 export * from './presentation/keys.js'
 export * from './presentation/review.js'
 export * from './presentation/no-changes.js'
+export * from './presentation/messages.js'
+export {
+  catalogNounData,
+  definitionNoun,
+  definitionPointer,
+  frameMessages,
+  localizedProjection,
+  type LocalizedKind,
+  type LocalizedProjection,
+} from './presentation/definition-words.js'
 export * from './presentation/presence.js'
 export {presentationFields, type PresentationFields} from '@githubnext/projections-schemas'
 export * from './presentation/code-text.js'
@@ -119,7 +129,7 @@ export const declaredFont = (font: 'text' | 'code' | undefined): Record<string, 
 
 /**
  * Marks the element that draws one run of an item's label (`labelRuns`), with the run's declared format, `code` or
- * `text`. The `code-font` check judges each run on its own, never joined with its neighbours: a run declared text that
+ * `text`. The `code-font` check judges each run on its own, never joined with its neighbors: a run declared text that
  * holds code, or one set as code that reads as words, is a mistake in the declaration or the drawing.
  */
 export const labelRunAttribute = 'data-projections-label-run'

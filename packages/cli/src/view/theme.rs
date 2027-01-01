@@ -2,7 +2,7 @@
 //! theme's name, which the page resolves (host core's `builtInThemes`), or a
 //! theme seed, an embedding app's few colors and families for each color mode,
 //! which the page maps onto its whole theme (host core's `parseThemeSeed` and
-//! `appThemeTokens`). A seed is checked here as the page checks it, so one the
+//! `themeColorTokens`). A seed is checked here as the page checks it, so one the
 //! page would ignore is refused before its link is printed. Either reaches the
 //! page only in that link's `?theme=`.
 
@@ -34,6 +34,17 @@ pub fn built_in() -> &'static Map<String, Value> {
 /// Whether `theme`, as the page's `?theme=` takes it, is a built-in theme's name rather than a seed.
 pub fn is_built_in(theme: &str) -> bool {
     built_in().contains_key(theme)
+}
+
+/// `argument`, a `--theme`, as the -C directory `directory` has it: a seed file's path joined to it, since the command
+/// may run elsewhere; a built-in theme's name or inline JSON as it is.
+pub fn in_directory(argument: &str, directory: &Path) -> String {
+    let trimmed = argument.trim();
+    if is_built_in(trimmed) || trimmed.starts_with('{') {
+        return argument.to_owned();
+    }
+    let path = directory.join(argument);
+    std::path::absolute(&path).unwrap_or(path).to_string_lossy().into_owned()
 }
 
 /// The built-in themes' names.

@@ -1,7 +1,7 @@
 import {test, expect, type Locator, type Page} from '@playwright/test'
 
 /**
- * Measuring text centred by its cap height, not its line box (packages/host/vscode-ui/README.md): in pixels at 2× on a
+ * Measuring text centered by its cap height, not its line box (packages/host/vscode-ui/README.md): in pixels at 2× on a
  * screenshot, a probe "E" replaces a label's text, and its ink is where the screenshot departs from the container's
  * background by half its peak contrast. Shared by cap-height.spec.ts and stage-notice.spec.ts.
  */
@@ -111,7 +111,7 @@ export async function capGaps(page: Page, container: Locator, label: Locator, af
 }
 
 /** Top and bottom within a pixel of each other, and unless the label follows an icon, the left inset within a pixel of each. */
-export function expectCentred(gaps: Gaps, what: string, afterIcon = false) {
+export function expectCentered(gaps: Gaps, what: string, afterIcon = false) {
   const measured = `${what} ${JSON.stringify(gaps)}`
   test.info().annotations.push({type: 'gaps', description: measured})
   expect.soft(Math.abs(gaps.top - gaps.bottom), measured).toBeLessThanOrEqual(1)
@@ -164,7 +164,7 @@ export interface RowInsets {
  * its own top hairline) is measured inside that hairline, and the first row above it; row containers (`rows`) each
  * reach across the gap between them to the next. Controls are the outermost interactive, bordered or filled elements (and
  * text runs), not the layout regions (`wrappers`) holding them; a text run's or slider's top and bottom are the row's
- * tallest control's, since text is centred by its cap height instead.
+ * tallest control's, since text is centered by its cap height instead.
  */
 export const toolbarInsets = (toolbar: Locator, options: {wrappers: string; secondRow?: string; rows?: string}) =>
   toolbar.evaluate((element, {wrappers, secondRow, rows}) => {

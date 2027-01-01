@@ -1,8 +1,10 @@
 name: Publish npm package
-# A dist post-announce job (post-announce-jobs in dist-workspace.toml): once a release is announced, publishes
-# @githubnext/projections-sdk (packages/sdk/) to npm at the release's version, with provenance. The package's version is the
-# CLI's: a release whose tag, Cargo.toml and packages/sdk/package.json disagree publishes nothing. Run it by hand to publish
-# a release again; a version already on npm is left as it is.
+# A dist post-announce job (post-announce-jobs in dist-workspace.toml): once a release is announced, publishes the npm
+# packages the release attaches (NPM_PACKAGES in packages/sdk/scripts/manifest.mjs), @githubnext/projections-sdk
+# (packages/sdk/) and then @githubnext/projections-prisma (packages/extractors/prisma-typescript/), which requires it, to
+# npm at the release's version, with provenance. Each package's version is the CLI's: a release whose tag, Cargo.toml and
+# package.json files disagree publishes nothing. Run it by hand to publish a release again; a version already on npm is
+# left as it is.
 #
 # Every publish runs as this workflow, started by workflow_dispatch. npm's trusted publishing checks the workflow that
 # started the run, so when release.yml calls this one it would check release.yml instead. The release therefore
@@ -10,7 +12,8 @@ name: Publish npm package
 #
 # Inert until configured: until the NPM_PUBLISHING repository variable says how it authenticates (trusted publishing,
 # or an NPM_TOKEN secret in the npm environment), it only says so. npm publishing awaits security approval, so it stays
-# unconfigured; meanwhile every release attaches the packed package, which renderers depend on by URL (release-proof.yml).
+# unconfigured; meanwhile every release attaches the packed packages, which renderers and extractors depend on by URL
+# (release-proof.yml).
 # docs/maintainers/npm-publishing.md describes the setup.
 on:
   workflow_call:
@@ -169,13 +172,14 @@ jobs:
             echo "::error title=npm too old::Trusted publishing needs npm 11.5.1 or later, but this Node ships npm $npm_version."
             exit 1
           fi
-      - name: Build and check the package
+      - name: Build and check the packages
         shell: bash
         run: |
-          for workspace in packages/schemas packages/machine packages/renderers/sdk packages/renderers/kit packages/renderers/testing packages/sdk; do
+          for workspace in packages/schemas packages/machine packages/renderers/sdk packages/renderers/kit packages/renderers/testing packages/sdk packages/extractors/prisma-typescript; do
             npm run build --workspace "$workspace"
           done
           node packages/sdk/scripts/check-pack.mjs --contents
+          node packages/extractors/prisma-typescript/scripts/check-pack.mjs --contents
       - id: prepare
         name: Prepare the publish
         shell: bash
@@ -184,45 +188,63 @@ jobs:
           METHOD: ${{ vars.NPM_PUBLISHING }}
           # Whether the secret is set, not the secret: only the token publish step sees NPM_TOKEN.
           HAS_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
+          # The packages, in the order they publish: each after those it requires (NPM_PACKAGES in
+          # packages/sdk/scripts/manifest.mjs).
+          PACKAGES: packages/sdk packages/extractors/prisma-typescript
         run: |
           set -euo pipefail
           if [ "$METHOD" = token ] && [ "$HAS_TOKEN" != true ]; then
             echo "::error title=No npm token::NPM_PUBLISHING is token, but the npm environment has no NPM_TOKEN secret."
             exit 1
           fi
-          if npm view "@githubnext/projections-sdk@$VERSION" version --registry https://registry.npmjs.org/ > /dev/null 2>&1; then
-            echo "::notice title=Already published::@githubnext/projections-sdk@$VERSION is already on npm; versions are immutable."
-            exit 0
-          fi
+          unpublished=()
+          for directory in $PACKAGES; do
+            name=$(jq -r .name "$directory/package.json")
+            if npm view "$name@$VERSION" version --registry https://registry.npmjs.org/ > /dev/null 2>&1; then
+              echo "::notice title=Already published::$name@$VERSION is already on npm; versions are immutable."
+            else
+              unpublished+=("$directory")
+            fi
+          done
+          if [ "${#unpublished[@]}" -eq 0 ]; then exit 0; fi
           # A prerelease such as 0.3.0-beta.1 is published under the next tag, so latest stays the latest stable.
           dist_tag=latest
           if [[ "$VERSION" == *-* ]]; then dist_tag=next; fi
           echo "dist-tag=$dist_tag" >> "$GITHUB_OUTPUT"
           # npm uploads package.json as the version's registry metadata too, so it is the published manifest on disk
           # (without the internal workspaces it is built from) before publishing starts.
-          node packages/sdk/scripts/manifest.mjs strip
+          node packages/sdk/scripts/manifest.mjs strip "${unpublished[@]}"
+          echo "packages=${unpublished[*]}" >> "$GITHUB_OUTPUT"
           echo publish=true >> "$GITHUB_OUTPUT"
-      # The package was built above; --ignore-scripts keeps npm from running lifecycle scripts while it holds the
+      # The packages were built above; --ignore-scripts keeps npm from running lifecycle scripts while it holds the
       # credential.
       - name: Publish with trusted publishing
         if: steps.prepare.outputs.publish == 'true' && vars.NPM_PUBLISHING == 'trusted'
         shell: bash
-        # No NODE_AUTH_TOKEN: npm exchanges the job's OIDC token for a short-lived one that can publish only this package.
+        # No NODE_AUTH_TOKEN: for each package, npm exchanges the job's OIDC token for a short-lived one that can
+        # publish only that package.
         env:
           DIST_TAG: ${{ steps.prepare.outputs.dist-tag }}
-        run: >-
-          npm --ignore-scripts publish --workspace packages/sdk --registry https://registry.npmjs.org/ --access public
-          --provenance --tag "$DIST_TAG"
+          PACKAGES: ${{ steps.prepare.outputs.packages }}
+        run: |
+          set -euo pipefail
+          for directory in $PACKAGES; do
+            npm --ignore-scripts publish --workspace "$directory" --registry https://registry.npmjs.org/ --access public \
+              --provenance --tag "$DIST_TAG"
+          done
       - name: Publish with a token
         if: steps.prepare.outputs.publish == 'true' && vars.NPM_PUBLISHING == 'token'
         shell: bash
         env:
           DIST_TAG: ${{ steps.prepare.outputs.dist-tag }}
+          PACKAGES: ${{ steps.prepare.outputs.packages }}
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           set -euo pipefail
           # npm expands ${NODE_AUTH_TOKEN} itself, so the token is never written to disk.
           # shellcheck disable=SC2016
           printf '%s\n' '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' > "$RUNNER_TEMP/.npmrc"
-          NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/.npmrc" npm --ignore-scripts publish --workspace packages/sdk \
-            --registry https://registry.npmjs.org/ --access public --provenance --tag "$DIST_TAG"
+          for directory in $PACKAGES; do
+            NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/.npmrc" npm --ignore-scripts publish --workspace "$directory" \
+              --registry https://registry.npmjs.org/ --access public --provenance --tag "$DIST_TAG"
+          done

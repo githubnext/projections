@@ -11,6 +11,8 @@
 
 use serde_json::{Map, Value};
 
+pub use crate::marked::{literal, mark_data};
+
 /// Marks a string holding an integer's digits: a private-use character. A document's own string that starts with it
 /// gains a second one when [`parse`] reads it, so one mark followed by digits is only ever an integer.
 pub(crate) const INTEGER: char = '\u{E000}';

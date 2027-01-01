@@ -104,6 +104,7 @@ impl Views {
             hold_extractor: crate::runtime::hold::held(),
             offline: crate::network::offline(),
             theme_names: true,
+            screenshot_color_mode: true,
         };
         if let Err(error) = registry::write(&root, &record) {
             eprintln!("projections: the viewer isn't recorded for other processes: {error:#}");
@@ -144,21 +145,29 @@ impl Views {
     }
 
     /// What a viewer shows (the default one, or the one `viewer` names), for the other tools' defaults; none when
-    /// nothing is shown.
-    pub async fn defaults(&self, viewer: Option<&str>) -> Option<ViewDefaults> {
-        let name = super::viewer_name(viewer).ok()?;
-        match self.target(false).await.ok()?? {
-            Target::Local(shared) => {
-                let view = shared.views.get(Some(name.as_str())).ok()?;
-                defaults(&shared, &view).await
-            }
-            Target::Remote(record) => {
+    /// nothing is shown. With it, why it can't say which color mode it shows: a viewer an earlier version started
+    /// ([`earlier_defaults`]).
+    pub async fn defaults(&self, viewer: Option<&str>) -> (Option<ViewDefaults>, Option<&'static str>) {
+        let Ok(name) = super::viewer_name(viewer) else {
+            return (None, None);
+        };
+        match self.target(false).await {
+            Ok(Some(Target::Local(shared))) => match shared.views.get(Some(name.as_str())) {
+                Ok(view) => (defaults(&shared, &view).await, None),
+                Err(_) => (None, None),
+            },
+            Ok(Some(Target::Remote(record))) => {
                 let path = format!("control/defaults?viewer={name}");
-                let response = client::request(record.endpoint(), "GET", &path, None, Duration::from_secs(10))
+                let value = match client::request(record.endpoint(), "GET", &path, None, Duration::from_secs(10))
                     .await
-                    .ok()?;
-                parse_defaults(&response.json().ok()?)
+                    .map(|response| response.json())
+                {
+                    Ok(Ok(value)) => value,
+                    _ => Value::Null,
+                };
+                (parse_defaults(&value), earlier_defaults(&value).then_some(EARLIER_DEFAULTS))
             }
+            _ => (None, None),
         }
     }
 
@@ -177,11 +186,29 @@ pub(super) fn defaults_json(defaults: &ViewDefaults) -> Value {
         "projection": defaults.projection, "title": defaults.title, "compared": defaults.compared,
         "pair": defaults.pair.as_ref().map(|(before, after)| json!({"before": before, "after": after})),
         "scenario": defaults.scenario,
-        "parts": defaults.parts, "mode": defaults.mode, "progress": defaults.progress, "theme": defaults.theme,
+        "parts": defaults.parts, "mode": defaults.mode, "progress": defaults.progress, "colorMode": defaults.color_mode,
         "width": defaults.width, "height": defaults.height, "definitionRevision": defaults.definition_revision,
         "document": defaults.document, "documentBundle": defaults.document_bundle, "surface": defaults.surface,
     })
 }
+
+/// Whether `defaults`, a viewer's `control/defaults`, are an earlier version's, which names its color mode `theme`
+/// (decision 0122), so this version can't tell which color mode its page shows.
+pub fn earlier_defaults(defaults: &Value) -> bool {
+    defaults.get("colorMode").is_none() && defaults.get("theme").is_some()
+}
+
+/// Whether the tool `tool`'s `input` takes the color mode of the projection the view `shown` shows: a screenshot that
+/// names no color mode, of that projection, named or by default. A screenshot of another projection draws in light,
+/// whatever the view shows.
+pub fn inherits_color_mode(tool: &str, input: &Value, shown: Option<&ViewDefaults>) -> bool {
+    tool == "screenshot"
+        && input.get("colorMode").is_none()
+        && shown.is_some_and(|view| input["projection"].as_str().is_none_or(|projection| projection == view.projection))
+}
+
+/// Why a screenshot that names no color mode fails for a viewer an earlier version started ([`earlier_defaults`]).
+pub const EARLIER_DEFAULTS: &str = "The running viewer was started by an earlier version of Projections, which doesn't say which color mode its page shows: give colorMode, or stop it with projections view stop and start this version's with projections view show";
 
 /// The defaults a host sends as `control/defaults` carries them (VS Code's `tools/defaults`).
 pub fn parse_defaults(value: &Value) -> Option<ViewDefaults> {
@@ -196,7 +223,7 @@ pub fn parse_defaults(value: &Value) -> Option<ViewDefaults> {
         parts: value["parts"].clone(),
         mode: value["mode"].as_str().map(str::to_owned),
         progress: value["progress"].as_f64(),
-        theme: value["theme"].as_str().map(str::to_owned),
+        color_mode: value["colorMode"].as_str().map(str::to_owned),
         width: value["width"].as_u64(),
         height: value["height"].as_u64(),
         definition_revision: value["definitionRevision"].as_str().map(str::to_owned),
@@ -247,7 +274,7 @@ pub(super) async fn defaults(shared: &Shared, view: &NamedView) -> Option<ViewDe
         parts: json!({"extractor": definition["extractor"], "comparator": definition["comparator"], "renderer": definition["renderer"]}),
         mode: state["mode"].as_str().map(str::to_owned),
         progress: page["progress"].as_f64().filter(|_| shown),
-        theme: page["colorMode"].as_str().filter(|_| shown).map(str::to_owned),
+        color_mode: page["colorMode"].as_str().filter(|_| shown).map(str::to_owned),
         width: page["width"].as_u64().filter(|_| shown),
         height: page["height"].as_u64().filter(|_| shown),
         definition_revision: state["definitionRevision"].as_str().map(str::to_owned),

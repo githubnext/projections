@@ -1,5 +1,5 @@
 //! The projection folder layout (`.github/projections/<id>/projection.json`),
-//! the deprecated flat layout it replaces, `projections migrate`, what
+//! the flat layout it replaced and no longer reads, `projections migrate`, what
 //! `projections list` finds with and without definitions, and what an earlier
 //! CLI says of a repository that uses a newer layout or format.
 
@@ -87,7 +87,7 @@ fn ids(list: &Value) -> Vec<&str> {
 }
 
 #[test]
-fn both_layouts_are_discovered_and_only_the_flat_one_is_warned_of() {
+fn a_flat_definition_is_invalid_and_says_how_to_move_it_into_its_folder() {
     let repo = repository();
     let root = repo.path();
     write(root, ".github/projections/folder/projection.json", &definition("folder"));
@@ -100,47 +100,29 @@ fn both_layouts_are_discovered_and_only_the_flat_one_is_warned_of() {
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
     let (list, stderr) = listed(root);
-    assert_eq!(ids(&list), ["flat", "folder"]);
-    assert_eq!(list["invalid"], serde_json::json!([]));
-    assert!(
-        stderr.contains(
-            "warning: .github/projections/flat.json uses the flat projection layout, which is deprecated and will stop being read in a future release: run `projections migrate` to move it to .github/projections/flat/projection.json"
-        ),
-        "{stderr}"
+    assert_eq!(ids(&list), ["folder"]);
+    let (id, message) = only_invalid(&list);
+    assert_eq!(id, "flat");
+    assert_eq!(list["invalid"][0]["path"], ".github/projections/flat.json");
+    assert_eq!(
+        message,
+        ".github/projections/flat.json is in the flat projection layout, which Projections no longer reads: run `projections migrate` to move it, with its rules and comparator files, into its projection's folder, as .github/projections/flat/projection.json"
     );
-    assert_eq!(stderr.matches("flat projection layout").count(), 1, "{stderr}");
-    assert!(!stderr.contains("folder"), "{stderr}");
+    assert!(!stderr.contains("warning"), "{stderr}");
+    let output = cli(root, &["show", "-p", "flat", "--json"]);
+    assert!(!output.status.success());
 }
 
 #[test]
-fn several_flat_definitions_are_warned_of_once_whichever_projection_a_command_names() {
-    let repo = repository();
-    let root = repo.path();
-    for id in ["one", "two", "three"] {
-        write(root, &format!(".github/projections/{id}.json"), &definition(id));
-    }
-    git(root, &["add", "-A"]);
-    git(root, &["commit", "--quiet", "-m", "Start"]);
-    let (_, stderr) = listed(root);
-    assert_eq!(stderr.matches("flat projection layout").count(), 1, "{stderr}");
-    assert!(
-        stderr.contains(
-            "warning: .github/projections/one.json and 2 other files each uses the flat projection layout, which is deprecated and will stop being read in a future release: run `projections migrate`"
-        ),
-        "{stderr}"
-    );
-    let output = cli(root, &["check", "-p", "two"]);
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert_eq!(stderr.matches("flat projection layout").count(), 1, "{stderr}");
-}
-
-#[test]
-fn a_projection_in_both_layouts_is_an_error_not_a_choice() {
+fn a_flat_file_left_beside_its_projection_s_folder_makes_the_projection_invalid() {
     let repo = repository();
     let root = repo.path();
     write(root, ".github/projections/map/projection.json", &definition("map"));
     write(root, ".github/projections/map.json", &definition("map"));
     write(root, ".github/projections/other/projection.json", &definition("other"));
+    // A folder in the other definition directory stands in the way too.
+    write(root, ".projections/second/projection.json", &definition("second"));
+    write(root, ".github/projections/second.json", &definition("second"));
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
     let (list, _) = listed(root);
@@ -150,9 +132,14 @@ fn a_projection_in_both_layouts_is_an_error_not_a_choice() {
     assert_eq!(invalid["path"], ".github/projections/map.json");
     let message = invalid["diagnostics"][0]["message"].as_str().unwrap();
     assert!(
-        message.starts_with(
-            "Projection map is defined in both layouts: .github/projections/map/projection.json and the deprecated flat .github/projections/map.json"
+        message.ends_with(
+            "and .github/projections/map/projection.json already defines its projection: delete .github/projections/map.json, or move what it holds into that folder"
         ),
+        "{message}"
+    );
+    let message = list["invalid"][1]["diagnostics"][0]["message"].as_str().unwrap();
+    assert!(
+        message.contains("and .projections/second/projection.json already defines its projection: delete"),
         "{message}"
     );
     let output = cli(root, &["show", "-p", "map", "--json"]);
@@ -178,34 +165,24 @@ fn a_folder_names_its_projection() {
 }
 
 #[test]
-fn rules_are_found_in_the_folder_and_the_flat_layout() {
-    let repo = repository();
-    let root = repo.path();
-    let rules = "format: projections.rules\nversion: 0\nrules: []\n";
-    write(root, ".github/projections/folder/projection.json", &definition("folder"));
-    write(root, ".github/projections/folder/rules.yaml", rules);
-    write(root, ".github/projections/flat.json", &definition("flat"));
-    write(root, ".github/projections/flat.rules.yaml", rules);
-    git(root, &["add", "-A"]);
-    git(root, &["commit", "--quiet", "-m", "Start"]);
-    for (id, path) in [
-        ("folder", ".github/projections/folder/rules.yaml"),
-        ("flat", ".github/projections/flat.rules.yaml"),
-    ] {
-        let output = cli(root, &["enforce", "-p", id, "--json"]);
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        assert!(stdout.contains(path), "{id}: {stdout}{}", String::from_utf8_lossy(&output.stderr));
-    }
-}
-
-#[test]
 fn migrate_moves_flat_projections_with_git_mv_once_and_dry_runs_change_nothing() {
     let repo = repository();
     let root = repo.path();
+    // A definition laid out one key to a line, as one usually is: Git finds a rename by how much of the file stays the
+    // same, and rewriting the comparator's path changes one line of it. Written on a single line, the definition kept
+    // only half of itself, right at Git's threshold, so one Git found the rename and another didn't.
     write(
         root,
         ".github/projections/map.json",
-        r#"{"id": "map", "extractor": "repository-map", "renderer": "file-packing", "comparator": ".github/projections/map.comparator.yaml"}"#,
+        r#"{
+  "id": "map",
+  "title": "Repository map",
+  "description": "Every file in the repository, packed by folder and sized by its lines.",
+  "extractor": "repository-map",
+  "renderer": "file-packing",
+  "comparator": ".github/projections/map.comparator.yaml"
+}
+"#,
     );
     write(
         root,
@@ -254,9 +231,8 @@ fn migrate_moves_flat_projections_with_git_mv_once_and_dry_runs_change_nothing()
 
     let (again, _) = succeed(cli(root, &["migrate"]));
     assert!(again.starts_with("Nothing to migrate"), "{again}");
-    let (list, stderr) = listed(root);
+    let (list, _) = listed(root);
     assert_eq!(ids(&list), ["kept", "map"]);
-    assert!(!stderr.contains("deprecated"), "{stderr}");
 }
 
 #[test]
@@ -386,10 +362,10 @@ fn folders_without_any_definition_are_warned_of_when_nothing_is_defined() {
 }
 
 #[test]
-fn a_newer_layout_s_projection_is_not_taken_from_an_older_layout_beside_it() {
+fn a_newer_layout_s_projection_is_not_taken_from_another_definition_directory() {
     let repo = repository();
     let root = repo.path();
-    write(root, ".github/projections/map.json", &definition("map"));
+    write(root, ".projections/map/projection.json", &definition("map"));
     write(root, ".github/projections/map/projection.yaml", "id: map\n");
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
@@ -522,4 +498,178 @@ fn list_marks_built_in_defaults_at_any_revision_and_leaves_out_built_ins_defined
     let (list, _) = listed(root);
     assert_eq!(list["invalid"][0]["id"], "github-actions-jobs-ci");
     assert_eq!(built_in_ids(&list), ["workspace-dependencies"]);
+}
+
+/// A projection `map` whose definition has a title and a noun, committed with `catalogs` (`(locale file, text)`) in its
+/// `messages` folder.
+fn translated(catalogs: &[(&str, &str)]) -> tempfile::TempDir {
+    let repo = repository();
+    let root = repo.path();
+    write(
+        root,
+        ".github/projections/map/projection.json",
+        r#"{"id": "map", "title": "Map", "extractor": "repository-map", "renderer": "file-packing",
+            "presentation": {"noun": {"singular": "file", "plural": "files"}}}"#,
+    );
+    for (name, text) in catalogs {
+        write(root, &format!(".github/projections/map/messages/{name}"), text);
+    }
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    repo
+}
+
+/// The saved extraction of projection `map` at the working tree.
+fn shown(root: &Path) -> Value {
+    serde_json::from_str(&succeed(cli(root, &["show", "-p", "map", "--json"])).0).unwrap()
+}
+
+#[test]
+fn catalogs_are_recorded_with_the_definition_outside_its_digest() {
+    let spanish = r#"{"/title": "Mapa", "/presentation/noun": {"forms": {"one": "archivo", "other": "archivos"}, "gender": "masculine"}}"#;
+    let repo = translated(&[
+        ("es.json", spanish),
+        ("pt-BR.json", r#"{"/title": "Mapa", "kit.summary.none": "Nada"}"#),
+    ]);
+    let root = repo.path();
+    let document = shown(root);
+    assert_eq!(
+        document["provenance"]["definitionCatalogs"],
+        serde_json::json!({"es": serde_json::from_str::<Value>(spanish).unwrap(),
+            "pt-BR": {"/title": "Mapa", "kit.summary.none": "Nada"}})
+    );
+    // Words never keep two extractions from being compared: without its catalogs, the definition digests the same.
+    fs::remove_dir_all(root.join(".github/projections/map/messages")).unwrap();
+    let untranslated = shown(root);
+    assert_eq!(untranslated["provenance"].get("definitionCatalogs"), None, "{untranslated}");
+    assert_eq!(
+        untranslated["provenance"]["definitionDigest"],
+        document["provenance"]["definitionDigest"]
+    );
+}
+
+#[test]
+fn a_catalog_that_does_not_fit_its_definition_makes_it_invalid() {
+    for (name, text, message) in [
+        ("fr.json", r#"{"/description": "Carte"}"#, "names no text the definition has"),
+        (
+            "fr.json",
+            r#"{"/presentation/noun": {"forms": {"one": "fichier"}}}"#,
+            "has no other",
+        ),
+        ("fr.json", r#"{"/presentation/noun": "fichiers"}"#, "is a noun"),
+        ("french.json", "{}", "isn't named after a BCP 47 locale tag"),
+        ("iw.json", "{}", "use he.json"),
+    ] {
+        let repo = translated(&[(name, text)]);
+        let (list, _) = listed(repo.path());
+        let (id, said) = only_invalid(&list);
+        assert_eq!(id, "map");
+        assert!(said.contains(message), "{name}: {said}");
+        assert_eq!(
+            list["invalid"][0]["path"],
+            format!(".github/projections/map/messages/{name}"),
+            "{list}"
+        );
+    }
+}
+
+#[test]
+fn a_catalog_that_is_not_utf_8_makes_its_definition_invalid() {
+    let repo = translated(&[]);
+    let root = repo.path();
+    fs::create_dir_all(root.join(".github/projections/map/messages")).unwrap();
+    fs::write(
+        root.join(".github/projections/map/messages/fr.json"),
+        b"{\"/title\": \"Carte \xff\"}",
+    )
+    .unwrap();
+    let (list, _) = listed(root);
+    let (id, said) = only_invalid(&list);
+    assert_eq!(id, "map");
+    assert!(said.contains("isn't UTF-8 text"), "{said}");
+}
+
+#[test]
+fn a_catalog_git_skips_is_refused_as_a_symlink_on_windows_is() {
+    // A gitlink is a special entry Git lists but nothing materializes, on every platform, as a symlink is on Windows.
+    let repo = translated(&[]);
+    let root = repo.path();
+    let head = String::from_utf8(
+        std::process::Command::new("git")
+            .args(["rev-parse", "HEAD"])
+            .current_dir(root)
+            .output()
+            .unwrap()
+            .stdout,
+    )
+    .unwrap();
+    // Checked out, a submodule is a directory.
+    fs::create_dir_all(root.join(".github/projections/map/messages/fr.json")).unwrap();
+    let entry = format!("160000,{},.github/projections/map/messages/fr.json", head.trim());
+    git(root, &["update-index", "--add", "--cacheinfo", &entry]);
+    let (list, _) = listed(root);
+    let (id, said) = only_invalid(&list);
+    assert_eq!(id, "map");
+    assert!(said.contains("not a symlink or another special entry"), "{said}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_symlinked_catalog_or_catalogs_folder_is_refused() {
+    let repo = translated(&[]);
+    let root = repo.path();
+    write(root, "elsewhere/fr.json", r#"{"/title": "Carte"}"#);
+    std::os::unix::fs::symlink(root.join("elsewhere"), root.join(".github/projections/map/messages")).unwrap();
+    let (list, _) = listed(root);
+    assert!(only_invalid(&list).1.contains("not a file or a symlink"), "{list}");
+    fs::remove_file(root.join(".github/projections/map/messages")).unwrap();
+    fs::create_dir(root.join(".github/projections/map/messages")).unwrap();
+    std::os::unix::fs::symlink(
+        root.join("elsewhere/fr.json"),
+        root.join(".github/projections/map/messages/fr.json"),
+    )
+    .unwrap();
+    let (list, _) = listed(root);
+    assert!(only_invalid(&list).1.contains("must be a regular file, not a symlink"), "{list}");
+}
+
+#[test]
+fn a_translation_leaves_the_digest_of_an_extractor_whose_sources_hold_its_folder() {
+    let repo = repository();
+    let root = repo.path();
+    let folder = ".github/projections/probe";
+    write(
+        root,
+        &format!("{folder}/projection.json"),
+        &serde_json::json!({"id": "probe", "title": "Probe", "renderer": "graph",
+            "extractor": {"command": ["node", format!("{folder}/extract.mjs")], "sources": [folder]}})
+        .to_string(),
+    );
+    write(
+        root,
+        &format!("{folder}/extract.mjs"),
+        "process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', entities: [], relationships: []}))\n",
+    );
+    write(root, &format!("{folder}/messages/es.json"), r#"{"/title": "Sonda"}"#);
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let digest = |root: &Path| -> Value {
+        let shown: Value = serde_json::from_str(&succeed(cli(root, &["show", "-p", "probe", "--trust", "--json"])).0).unwrap();
+        shown["provenance"]["definitionDigest"].clone()
+    };
+    let before = digest(root);
+    write(root, &format!("{folder}/messages/es.json"), r#"{"/title": "Sonda de prueba"}"#);
+    assert_eq!(digest(root), before, "a translation changed the digest");
+    // A file in the folder that isn't a catalog is a source like any other.
+    write(root, &format!("{folder}/messages/data/table.json"), "{}");
+    let with_data = digest(root);
+    assert_ne!(with_data, before, "a source beside the catalogs no longer counts");
+    let before = with_data;
+    write(
+        root,
+        &format!("{folder}/extract.mjs"),
+        "// changed\nprocess.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', entities: [], relationships: []}))\n",
+    );
+    assert_ne!(digest(root), before, "the extractor's own source no longer counts");
 }

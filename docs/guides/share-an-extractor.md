@@ -24,6 +24,10 @@ semantic version.
 
 ## Contribute it to Projections
 
+Before you share it either way, check it against
+[keep an extractor safe](extractor-safety.md): the people who run it trust it
+with their repositories.
+
 An extractor that many unrelated repositories would want may belong in
 Projections as a built-in.
 [Contribute a built-in extractor](contribute-a-built-in-extractor.md) says what

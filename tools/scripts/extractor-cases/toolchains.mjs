@@ -29,6 +29,8 @@ export const TOOLCHAINS = {
   java: {programs: ['java'], home: 'JAVA_HOME', args: ['-version'], version: new RegExp(`version "${DOTTED}`, 'u')},
   dotnet: {programs: ['dotnet'], args: ['--version'], version: new RegExp(`^${DOTTED}`, 'mu')},
   node: {programs: ['node'], args: ['--version'], version: new RegExp(`^v${DOTTED}`, 'mu')},
+  // Without php.ini, as the PHP built-ins run it.
+  php: {programs: ['php'], args: ['-n', '-r', 'echo PHP_VERSION;'], version: new RegExp(`^${DOTTED}`, 'mu')},
 }
 
 /** A requirement as case.yaml writes it: a toolchain, alone or with the oldest version it may be (`go>=1.24`). */

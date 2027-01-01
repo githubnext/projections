@@ -3,7 +3,8 @@
 
 import subprocess
 
-from ._tools import ToolError, _stopped_by
+from ._tools import ToolError, _signal_name, _stopped_by
+from ._words import COMMAND_EXITED, COMMAND_FAILED, COMMAND_STOPPED, COMMAND_TIMED_OUT, _is_message, _message, _stopped_args
 
 
 # What a failure's summary calls a failed subprocess: Projections names a program only from its own tool runner
@@ -12,31 +13,42 @@ _A_COMMAND = "A command"
 
 
 def _tool_failure(error):
+    """What `_tool_said` says of `error`, in the SDK's words; `None` for any other exception."""
+    said = _tool_said(error)
+    return None if said is None else said[0]
+
+
+def _tool_said(error):
     """What a tool the SDK's runner ran says when it failed (`ToolError`): which tool and how, in the SDK's words. What a
     subprocess that failed (`CalledProcessError`, `TimeoutExpired`) says: how it ended, never its program, its
     command or what it wrote. Those can hold a token, and the summary is shared beyond the run's log, which keeps the
     whole error. Its program isn't named either: `cmd` is a command line or an argument list, and a list given with
-    `shell=True` is a command line too, which Projections never parses. `None` for any other exception. Its class is
-    asked of its type, never its own `__class__`, which could run anything."""
+    `shell=True` is a command line too, which Projections never parses. Those words, and them as the SDKs' message
+    (`None` for a `ToolError` the SDK's runner didn't raise, whose words are its author's); `None` for any other
+    exception. Its class is asked of its type, never its own `__class__`, which could run anything."""
     kind = type(error)
     if not issubclass(kind, subprocess.SubprocessError):
         return None
     if issubclass(kind, ToolError):
         # A tool the SDK's own runner ran is named: the runner was given an argument list.
         words = _stored(error, "_words")
-        return words if type(words) is str else f"{_A_COMMAND} failed"
+        if type(words) is not str:
+            return f"{_A_COMMAND} failed", _message(COMMAND_FAILED)
+        worded = _stored(error, "_worded")
+        return words, worded if _is_message(worded) else None
     if issubclass(kind, subprocess.TimeoutExpired):
-        return f"{_A_COMMAND} timed out"
+        return f"{_A_COMMAND} timed out", _message(COMMAND_TIMED_OUT)
     try:
         code = _stored(error, "returncode")
         # Only a plain int is said: a subclass's own comparison and text could say anything.
         if type(code) is int and code < 0:
-            return f"{_A_COMMAND} was stopped by {_stopped_by(-code)}"
+            stopped = _stopped_args(_signal_name(-code), -code)
+            return f"{_A_COMMAND} was stopped by {_stopped_by(-code)}", _message(COMMAND_STOPPED, **stopped)
         if type(code) is int:
-            return f"{_A_COMMAND} exited with exit code {code}"
+            return f"{_A_COMMAND} exited with exit code {code}", _message(COMMAND_EXITED, code=code)
     except BaseException:  # noqa: BLE001 - how it ended can't be read or said: it failed
         pass
-    return f"{_A_COMMAND} failed"
+    return f"{_A_COMMAND} failed", _message(COMMAND_FAILED)
 
 
 def _tool_purpose(error):

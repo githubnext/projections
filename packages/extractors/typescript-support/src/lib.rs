@@ -1,12 +1,24 @@
 //! Runs the Node extractor helper this package builds, for the built-in
-//! TypeScript compiler extractors (`typescript-public-api`, `effect-di` and `nestjs-di`),
+//! TypeScript extractors (`typescript-public-api`, `effect-di`, `nestjs-di`, `nestjs-routes` and `prisma-schema`),
 //! and states the rules it reads a package's manifest by for callers that
 //! don't run it ([`manifest`]).
 
 use anyhow::{Result, ensure};
-use projections_extractor_sdk::{Context, Diagnostic, Failed, Failure, fail, parse_json};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Failure, fail, parse_json, programs};
 use serde_json::Value;
 use std::path::Path;
+
+/// Node.js, which runs the helper.
+const NODE: &str = "node";
+
+/// The built-ins whose helper loads packages installed in the checkout (the TypeScript compiler, the application's
+/// framework). That runs repository code, so they need `--trust`.
+pub const LOADS_INSTALLED_PACKAGES: [&str; 3] = ["typescript-public-api", "effect-di", "nestjs-di"];
+
+/// The built-ins whose helper reads a package installed in the checkout without running its JavaScript: `prisma-schema`
+/// loads only the project's Prisma schema engine, WebAssembly in V8's sandbox with no imports beyond building errors.
+/// They get the checkout, and need no `--trust`.
+pub const READS_INSTALLED_ENGINES: [&str; 1] = ["prisma-schema"];
 
 /// The most bytes the helper reads as its request on stdin (`MAX_REQUEST_BYTES` in its `constants.ts`).
 const HELPER_REQUEST_BYTES: usize = 2 * 1024 * 1024;
@@ -27,9 +39,13 @@ pub const INSTALL_NODE: &str = "install Node.js 20 or newer (https://nodejs.org/
 /// extractors.
 ///
 /// These extractors examine Node projects, so they use the project's own Node.js
-/// (`node` on PATH) and its own installed `typescript` package, resolved
-/// from the repository checkout. The helper itself is one self-contained file that
-/// needs nothing else; Projections never installs packages.
+/// (`node` on PATH, outside the repository) and, those that load the project's code, its own installed `typescript`
+/// package, resolved from the repository checkout. Loading an installed package runs repository code, so those run only
+/// with `--trust`. The helper's `PATH` holds only absolute directories outside the
+/// repository, those of Node and of the Git it runs by name first ([`programs::confine`]). A built-in that only reads
+/// files runs without a checkout, on a commit read from Git
+/// objects too. The helper itself is one self-contained file that needs nothing else; Projections never installs
+/// packages.
 pub fn node_helper(cx: &Context) -> Result<Value> {
     node_helper_with(cx, cx.request())
 }
@@ -45,6 +61,17 @@ pub fn node_helper_with(cx: &Context, request: &Value) -> Result<Value> {
 /// read one package at a time.
 pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) -> Result<Value> {
     let id = cx.extractor().to_owned();
+    // A built-in that resolves the project's installed packages needs the checkout, which a commit read from Git objects
+    // or a run under container isolation doesn't give: the helper says so for those. Loading them runs repository code,
+    // so it's refused without --trust before Node starts. One that only reads files runs without either.
+    let checkout = if LOADS_INSTALLED_PACKAGES.contains(&id.as_str()) {
+        cx.require_trust()?;
+        cx.checkout().ok()
+    } else if READS_INSTALLED_ENGINES.contains(&id.as_str()) {
+        cx.checkout().ok()
+    } else {
+        None
+    };
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("dist").join("extractor.mjs");
     let helper = cx.helper("helpers/node/extractor.mjs", source)?;
     if !helper.is_file() {
@@ -57,39 +84,93 @@ pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) ->
             ))),
         ));
     }
-    let path = cx.environment(&[]).get("PATH").cloned().unwrap_or_default();
-    if !std::env::split_paths(&path).any(|directory| ["node", "node.exe"].iter().any(|name| directory.join(name).is_file())) {
+    let mut argv = vec![helper.to_string_lossy().into_owned(), id];
+    argv.extend(checkout.map(|checkout| checkout.to_string_lossy().into_owned()));
+    if let Some(only) = only {
+        argv.extend(["--only".to_owned(), only.to_owned()]);
+    }
+    let output = run_node(cx, request, argv, HELPER_NODE)?;
+    parse_json(&output.stdout)
+}
+
+/// The Node.js releases the helper runs on, as its failures name them.
+const HELPER_NODE: &str = "Node.js 20 or newer";
+
+/// A built-in's own Node program, shipped with Projections as `installed` (built at `source` in a source checkout, with
+/// `build` its build command), run as an extractor with the machine's Node.js, one of the releases `requires` names
+/// (`Node.js 20.19 or newer`), which a missing Node's failure names too: `request` on stdin, and its extraction, whose
+/// warnings are reported to `cx`, read from stdout. Interim, until the built-in's library publishes to npm
+/// (.decisions/0102-built-ins-bundled-until-their-package-publishes.md): delete it with the built-in's bridge.
+pub fn node_program(cx: &Context, installed: &str, source: std::path::PathBuf, build: &str, requires: &str) -> Result<Value> {
+    let id = cx.extractor().to_owned();
+    let program = cx.helper(installed, source)?;
+    if !program.is_file() {
         return Err(fail(
-            "Node.js isn't on PATH: install Node.js 20 or newer, as the project's own build does",
+            "This installation of Projections is missing a built-in's Node program: reinstall it, or build the program in a source checkout",
             Some(Diagnostic::new(format!(
-                "{id} examines a Node project with the repository's own Node.js 20 or newer, \
-                 which was not found on PATH. Install Node.js as the project's own build does"
+                "{id} runs the Node program shipped with Projections ({}); this distribution is incomplete. In a source checkout, build it with `{build}`",
+                program.display()
             ))),
         ));
     }
-    let checkout = cx.checkout()?;
+    // The program writes its extraction to stdout, which this reads: the request's result file is this process's own.
+    let mut request = cx.request().clone();
+    if let Some(fields) = request.as_object_mut() {
+        fields.remove("result");
+    }
+    let output = run_node(cx, &request, vec![program.to_string_lossy().into_owned()], requires)?;
+    let mut value = parse_json(&output.stdout)?;
+    if let Some(object) = value.as_object_mut() {
+        for warning in projections_extractor_sdk::take_warnings(object) {
+            cx.warn(warning);
+        }
+    }
+    Ok(value)
+}
+
+/// Runs `argv` (a script and its arguments) with the machine's Node.js, found outside the repository, `request` on stdin.
+/// Node and the Git it runs by name to list a checkout or read a commit from Git objects are its only `PATH`, and it runs
+/// in the project's directory, or the run's temporary directory when the revision has none on disk. `requires` names the
+/// Node.js releases it runs on, for the failure when Node isn't found.
+fn run_node(cx: &Context, request: &Value, script: Vec<String>, requires: &str) -> Result<projections_extractor_sdk::Output> {
+    let id = cx.extractor().to_owned();
+    let mut environment = cx.environment(&cx.granted()?);
+    let confined = programs::confine(cx, &mut environment, &[NODE, programs::GIT])?;
+    let Some(node) = confined.found(NODE) else {
+        return Err(fail(
+            format!("Node.js isn't on PATH: install {requires}, as the project's own build does"),
+            Some(Diagnostic::new(format!(
+                "{id} examines a Node project with the machine's {requires}, \
+                 which was not found on PATH outside the repository. Install Node.js as the project's own build does"
+            ))),
+        ));
+    };
     let request = serde_json::to_string(request)?;
     ensure!(request.len() <= HELPER_REQUEST_BYTES, "Extractor request exceeds 2 MiB");
     let mut argv = Vec::new();
     // A definition that sets Node's heap itself (NODE_OPTIONS in execution.environment) keeps it.
-    let options = cx.environment(&cx.granted()?).get("NODE_OPTIONS").cloned().unwrap_or_default();
+    let options = environment.get("NODE_OPTIONS").cloned().unwrap_or_default();
     if !sets_heap(&options)
         && let Some(heap) = heap_mib(total_memory_mib())
     {
         argv.push(format!("--max-old-space-size={heap}"));
     }
-    argv.extend([helper.to_string_lossy().into_owned(), id, checkout.to_string_lossy().into_owned()]);
-    if let Some(only) = only {
-        argv.extend(["--only".to_owned(), only.to_owned()]);
-    }
-    let output = cx
-        .tool("node")
+    argv.extend(script);
+    // A commit read from Git objects has no directory on disk: the program, which reads it through the request, runs in
+    // the run's temporary directory instead of the project's.
+    let directory = cx
+        .directory()
+        .filter(|directory| directory.is_dir())
+        .map_or_else(std::env::temp_dir, Path::to_path_buf);
+    cx.tool(node.to_string_lossy())
         .args(argv)
+        .dir(directory)
         .stdin(request)
+        .env_clear()
+        .envs(environment)
         .skip_trust_check()
         .run_reporting()
-        .map_err(out_of_memory)?;
-    parse_json(&output.stdout)
+        .map_err(out_of_memory)
 }
 
 /// The heap Node may grow the helper's to, in MiB, for a machine (or container) with `total` MiB of memory: three
@@ -217,235 +298,9 @@ fn out_of_memory(error: anyhow::Error) -> anyhow::Error {
     anyhow::Error::new(OutOfMemory).context(Failed {
         summary: OUT_OF_MEMORY.to_owned(),
         first: None,
+        words: Vec::new(),
     })
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-    use std::collections::BTreeMap;
-
-    #[test]
-    fn the_heap_grows_with_the_machine_up_to_a_bound() {
-        assert_eq!(super::heap_mib(None), None);
-        // No more than Node's own default: left to Node.
-        assert_eq!(super::heap_mib(Some(2 * 1024)), None);
-        assert_eq!(super::heap_mib(Some(3 * 1024)), None);
-        assert_eq!(super::heap_mib(Some(6 * 1024)), None);
-        // A 16 GiB machine gives each of a sweep's two extractions the 4 GiB a monorepo's packages read together needed.
-        assert_eq!(super::heap_mib(Some(16 * 1024)), Some(4915));
-        assert_eq!(super::heap_mib(Some(64 * 1024)), Some(8 * 1024));
-        assert!(super::total_memory_mib().is_none_or(|total| total > 0));
-    }
-
-    #[test]
-    fn the_heap_node_options_set_is_kept_in_either_spelling() {
-        assert!(sets_heap("--max-old-space-size=4096"));
-        assert!(sets_heap("--trace-warnings --max_old_space_size=4096"));
-        assert!(!sets_heap("--trace-warnings"));
-    }
-
-    #[test]
-    fn the_memory_limit_is_the_tightest_of_the_process_groups_and_their_ancestors() {
-        let files = |entries: &[(&str, &str)]| {
-            let entries: BTreeMap<String, String> = entries
-                .iter()
-                .map(|(path, text)| ((*path).to_owned(), (*text).to_owned()))
-                .collect();
-            move |path: &str| entries.get(path).cloned()
-        };
-        const GIB: &str = "4294967296\n";
-        // A service limited to 4 GiB under a root without a limit.
-        let service = files(&[
-            ("/proc/self/cgroup", "0::/system.slice/build.service\n"),
-            ("/sys/fs/cgroup/memory.max", "max\n"),
-            ("/sys/fs/cgroup/system.slice/memory.max", "max\n"),
-            ("/sys/fs/cgroup/system.slice/build.service/memory.max", GIB),
-        ]);
-        assert_eq!(cgroup_limit_mib(service), Some(4096));
-        // cgroup v1, its limit on a parent group, the leaf's absent.
-        let v1 = files(&[
-            ("/proc/self/cgroup", "12:cpu,cpuacct:/a\n4:memory:/a/b\n"),
-            ("/sys/fs/cgroup/memory/memory.limit_in_bytes", "9223372036854771712\n"),
-            ("/sys/fs/cgroup/memory/a/memory.limit_in_bytes", GIB),
-        ]);
-        assert_eq!(cgroup_limit_mib(v1), Some(4096));
-        // A container's own group is the mount root; the host's path for it isn't under the mount.
-        let container = files(&[("/proc/self/cgroup", "0::/docker/abc\n"), ("/sys/fs/cgroup/memory.max", GIB)]);
-        assert_eq!(cgroup_limit_mib(container), Some(4096));
-        assert_eq!(
-            cgroup_limit_mib(files(&[("/proc/self/cgroup", "0::/\n"), ("/sys/fs/cgroup/memory.max", "max")])),
-            None
-        );
-    }
-
-    #[test]
-    fn a_helper_out_of_heap_says_it_ran_out_of_memory() {
-        let failure = |stderr: &str| {
-            anyhow::Error::from(Failure {
-                message: "node was stopped by SIGABRT".into(),
-                stdout: Vec::new(),
-                stderr: stderr.as_bytes().to_vec(),
-            })
-        };
-        let trace = "<--- Last few GCs --->\n[1:0x1]    25000 ms: Mark-Compact 4000.1 (4100.0) -> 3990.2 (4101.0) MB\n\nFATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory\n";
-        assert!(is_out_of_memory(&out_of_memory(failure(trace))));
-        let message = format!("{:#}", out_of_memory(failure(trace)));
-        assert!(message.starts_with("The TypeScript program ran out of memory"), "{message}");
-        // Its summary is the built-in's own words, which say what to do.
-        let failed = Failed::summarized(&out_of_memory(failure(trace)), projections_extractor_sdk::Summaries::Sdk);
-        assert_eq!(failed.summary, OUT_OF_MEMORY);
-        assert!(
-            message.contains("--max-old-space-size") && !message.contains("Mark-Compact"),
-            "{message}"
-        );
-        let other = format!("{:#}", out_of_memory(failure("TypeScript analysis failed")));
-        assert!(other.contains("TypeScript analysis failed"), "{other}");
-    }
-
-    #[test]
-    fn an_entry_point_pattern_is_present_when_it_matches_a_file() {
-        let root = tempfile::tempdir().unwrap();
-        for file in ["tsconfig.json", "src/index.ts", "src/button.ts", "src/deep/one.ts"] {
-            let path = root.path().join(file);
-            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(path, "export {};").unwrap();
-        }
-        let entrypoints = json!({".": "src/index.ts", "./*": "./src/./*.ts", "./components/*": "components/*.tsx"});
-        let definition =
-            json!({"id": "api", "extractor": "typescript-public-api", "inputs": {"tsconfig": "tsconfig.json", "entrypoints": entrypoints}});
-        let cx = projections_extractor_sdk::testing::context(root.path(), definition);
-        let request = present_inputs(&cx).unwrap().unwrap();
-        // A pattern that matches files is kept beside the fixed entry point; one that matches none is missing.
-        assert_eq!(
-            request["projection"]["definition"]["inputs"]["entrypoints"],
-            json!({".": "src/index.ts", "./*": "./src/./*.ts", "./components/*": null})
-        );
-        assert_eq!(cx.missing_inputs(), ["components/*.tsx"]);
-        // Outside a declared scope, a pattern can't be examined: that's an error, as it is for a path.
-        let mut request = projections_extractor_sdk::testing::request(
-            root.path(),
-            json!({"id": "api", "extractor": "typescript-public-api", "inputs": {"entrypoints": {".": "src/index.ts", "./*": "other/*.ts"}}}),
-            false,
-        );
-        request["repository"]["scope"] = json!(["src"]);
-        std::fs::create_dir_all(root.path().join("other")).unwrap();
-        std::fs::write(root.path().join("other/one.ts"), "export {};").unwrap();
-        let scoped = Context::new("typescript-public-api", request.clone()).unwrap();
-        let error = present_inputs(&scoped).unwrap_err();
-        assert!(format!("{error:#}").contains("outside its declared scope"), "{error:#}");
-        // A scope of files is one a pattern of their directory reaches.
-        request["repository"]["scope"] = json!(["src/index.ts", "src/button.ts"]);
-        request["projection"]["definition"]["inputs"]["entrypoints"] = json!({".": "src/index.ts", "./*": "src/*.ts"});
-        let files = Context::new("typescript-public-api", request).unwrap();
-        let kept = present_inputs(&files).unwrap().unwrap();
-        assert_eq!(
-            kept["projection"]["definition"]["inputs"]["entrypoints"],
-            json!({".": "src/index.ts", "./*": "src/*.ts"})
-        );
-        assert!(pattern_matches("src/*/*.ts", "src/one/one.ts"));
-        assert!(!pattern_matches("src/*/*.ts", "src/one/two.ts"));
-        assert!(!pattern_matches("src/*.ts", "src/.ts"));
-    }
-
-    #[test]
-    fn an_entry_point_pattern_anchors_the_subject() {
-        let root = tempfile::tempdir().unwrap();
-        std::fs::write(root.path().join("README.md"), "").unwrap();
-        let definition = json!({"id": "api", "extractor": "typescript-public-api", "inputs": {"entrypoints": {"./*": "src/*.ts"}}});
-        let cx = projections_extractor_sdk::testing::context(root.path(), definition);
-        assert!(present_inputs(&cx).unwrap().is_none());
-        // A pattern that matches nothing is the only anchor checked, so the subject is absent, and missing once.
-        let extraction = cx.finish(json!({"entities": [], "relationships": []})).unwrap();
-        assert_eq!(extraction["presence"], "absent");
-        assert_eq!(extraction["missingInputs"], json!(["src/*.ts"]));
-
-        std::fs::create_dir_all(root.path().join("src/deep")).unwrap();
-        std::fs::write(root.path().join("src/deep/one.ts"), "export {};").unwrap();
-        let entrypoints = json!({".": "src/index.ts", "./*": "src/*.ts"});
-        let definition = json!({"id": "api", "extractor": "typescript-public-api", "inputs": {"entrypoints": entrypoints}});
-        let cx = projections_extractor_sdk::testing::context(root.path(), definition);
-        assert!(present_inputs(&cx).unwrap().is_some());
-        // A pattern that matches (`*` spanning directories, as Node's does) keeps the subject present beside a missing path.
-        let extraction = cx.finish(json!({"entities": [], "relationships": []})).unwrap();
-        assert_eq!(extraction["presence"], "present");
-        assert_eq!(extraction["missingInputs"], json!(["src/index.ts"]));
-    }
-
-    #[test]
-    fn a_definition_without_inputs_keeps_none() {
-        let root = std::env::temp_dir();
-        let cx = projections_extractor_sdk::testing::context(&root, json!({"id": "api", "extractor": "typescript-public-api"}));
-        let request = present_inputs(&cx).unwrap().unwrap();
-        assert!(request["projection"]["definition"].get("inputs").is_none(), "{request}");
-    }
-
-    #[test]
-    fn several_packages_entry_points_keep_those_the_revision_has() {
-        let root = tempfile::tempdir().unwrap();
-        for file in ["a/tsconfig.json", "a/src/index.ts", "b/src/index.ts"] {
-            std::fs::create_dir_all(root.path().join(file).parent().unwrap()).unwrap();
-            std::fs::write(root.path().join(file), "").unwrap();
-        }
-        let cx = projections_extractor_sdk::testing::context(
-            root.path(),
-            json!({"id": "api", "extractor": "typescript-public-api", "inputs": {
-                "tsconfigs": ["a/tsconfig.json", "c/tsconfig.json"],
-                "entrypoints": [
-                    {".": "a/src/index.ts", "./gone": "a/src/gone.ts", "./internal/*": null},
-                    {".": "b/src/index.ts"},
-                    {".": "c/src/index.ts", "./internal/*": null},
-                ],
-            }}),
-        );
-        let request = present_inputs(&cx).unwrap().unwrap();
-        // A package the revision lacks entirely drops out, its `null`s with it, and an entry point it lacks is excluded,
-        // so no pattern beside it reaches it from another file.
-        assert_eq!(
-            request["projection"]["definition"]["inputs"],
-            json!({"tsconfigs": ["a/tsconfig.json"], "entrypoints": [{".": "a/src/index.ts", "./gone": null, "./internal/*": null}, {".": "b/src/index.ts"}]})
-        );
-        // One map's `null`s alone, once its sources are gone, are left out, while a map that never named a source, or
-        // names something else, is kept for the helper to reject.
-        let inputs = |entrypoints: Value| {
-            let definition = json!({"id": "api", "extractor": "typescript-public-api", "inputs": {"tsconfig": "a/tsconfig.json", "entrypoints": entrypoints}});
-            present_inputs(&projections_extractor_sdk::testing::context(root.path(), definition))
-                .unwrap()
-                .unwrap()["projection"]["definition"]["inputs"]
-                .clone()
-        };
-        assert_eq!(
-            inputs(json!({".": "a/src/gone.ts", "./internal/*": null})),
-            json!({"tsconfig": "a/tsconfig.json"})
-        );
-        assert_eq!(
-            inputs(json!([{"./internal/*": null}, {".": false}])),
-            json!({"tsconfig": "a/tsconfig.json", "entrypoints": [{"./internal/*": null}, {".": false}]})
-        );
-        assert_eq!(
-            inputs(json!({"./internal/*": null})),
-            json!({"tsconfig": "a/tsconfig.json", "entrypoints": {"./internal/*": null}})
-        );
-        // An exact entry point whose source is missing stays excluded beside a pattern that would reach it.
-        assert_eq!(
-            inputs(json!({"./*": "a/src/*.ts", "./index": "a/special.ts"})),
-            json!({"tsconfig": "a/tsconfig.json", "entrypoints": {"./*": "a/src/*.ts", "./index": null}})
-        );
-        // Entry points written empty, or holding a value that is neither a path nor `null`, stay for the helper to reject.
-        for entrypoints in [json!({}), json!([])] {
-            assert_eq!(
-                inputs(entrypoints.clone()),
-                json!({"tsconfig": "a/tsconfig.json", "entrypoints": entrypoints})
-            );
-        }
-        assert_eq!(
-            inputs(json!({".": "a/src/gone.ts", "./broken": false})),
-            json!({"tsconfig": "a/tsconfig.json", "entrypoints": {".": null, "./broken": false}})
-        );
-        assert_eq!(
-            inputs(json!([{".": "a/src/gone.ts", "./broken": false}])),
-            json!({"tsconfig": "a/tsconfig.json", "entrypoints": [{".": null, "./broken": false}]})
-        );
-    }
-}
+mod tests;

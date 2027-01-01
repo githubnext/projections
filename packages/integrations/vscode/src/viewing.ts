@@ -6,6 +6,7 @@
 // view's title stays "Viewing": the status bar item names the choice, and its click opens the Viewing quick pick, the
 // same rows (one item model, `present`) grouped by separators, with Show in Side Bar last.
 import * as vscode from 'vscode'
+import type {Disposable} from './disposable.js'
 import {changedProjections, escapeMarkdown} from './choices/recent.js'
 import {flatRows, viewingRows} from './choices/viewing-rows.js'
 import {pairChoiceId} from './choices/model.js'
@@ -30,7 +31,7 @@ export class ViewingView implements vscode.TreeDataProvider<Node>, vscode.Dispos
   readonly view: vscode.TreeView<Node>
   private readonly recent: RecentCommits
   private readonly pulls: PullRequests
-  private readonly disposables: vscode.Disposable[] = []
+  private readonly disposables: Disposable[] = []
   private readonly context: PresentContext = {
     pull: model => this.pulls.get(model),
     thumbnail: (model, key) => this.recent.state(model).thumbnails.get(key),

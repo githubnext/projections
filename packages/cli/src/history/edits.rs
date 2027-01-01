@@ -49,6 +49,8 @@ pub(crate) fn declared_files(definition: &Value) -> Vec<String> {
             (script || crate::project::path_argument(argument)).then_some(argument)
         }));
         files.extend(strings(&extractor["sources"]));
+        // A built-in's Starlark script (experimental).
+        files.extend(extractor["script"].as_str());
     }
     // A custom comparator's file, but not a built-in comparator's ID (`"comparator": "api-compatibility"`).
     files.extend(crate::artifact::custom_comparator(definition));
@@ -86,14 +88,15 @@ fn touched<'a>(definition: &str, files: &[String], status: &'a [StatusEntry]) ->
         .collect()
 }
 
-/// Each definition file in the project's working tree, repository-relative, by the ID it declares, with the
-/// definition: every projection folder first, then flat files, the first file for an ID winning.
+/// Each projection folder's definition file in the project's working tree, repository-relative, by the ID it
+/// declares, with the definition: the first file for an ID winning.
 pub(crate) fn definition_files(root: &Path) -> BTreeMap<String, (String, Value)> {
     let mut found = BTreeMap::new();
     for directory in crate::project::directories() {
-        let mut files = crate::layout::definition_files_on_disk(root, &directory);
-        files.sort_by_key(|(_, layout)| *layout != crate::layout::Layout::Folder);
-        for (path, _) in files {
+        for (path, layout) in crate::layout::definition_files_on_disk(root, &directory) {
+            if layout != crate::layout::Layout::Folder {
+                continue;
+            }
             let Some(definition) = read_definition(root, &path) else {
                 continue;
             };
@@ -258,6 +261,11 @@ mod tests {
         assert_eq!(
             declared_files(&json!({"extractor": {"command": ["./tools/extract.sh"]}})),
             ["tools/extract.sh"]
+        );
+        // A built-in's Starlark script, whatever its name.
+        assert_eq!(
+            declared_files(&json!({"extractor": {"builtin": "openapi-spec", "script": "-rules.star"}})),
+            ["-rules.star"]
         );
     }
 

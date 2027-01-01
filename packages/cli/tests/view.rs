@@ -79,8 +79,8 @@ impl Fixture {
         )
         .unwrap();
         fs::write(repo.join("packages/a/package.json"), r#"{"name": "a", "version": "1.0.0"}"#).unwrap();
-        fs::write(
-            repo.join(".github/projections/packages.json"),
+        crate::support::write(
+            repo.join(".github/projections/packages/projection.json"),
             r#"{"id": "packages", "title": "Package map", "extractor": "workspace-dependencies", "renderer": "dependencies"}"#,
         )
         .unwrap();
@@ -434,6 +434,7 @@ async fn a_viewer_hands_its_listening_socket_to_the_one_replacing_it() {
         hold_extractor: false,
         offline: false,
         theme_names: false,
+        screenshot_color_mode: false,
     };
     let (port, token) = record.address().unwrap();
     let limit = Duration::from_secs(10);
@@ -478,8 +479,8 @@ async fn a_viewer_hands_its_listening_socket_to_the_one_replacing_it() {
 async fn current_view_names_the_definition_the_viewer_applies_and_modes_in_host_order() {
     let fixture = Fixture::starting(false, Some("HEAD"), |_| {}).await;
     // A local edit the viewer deliberately doesn't apply.
-    fs::write(
-        fixture.repo.join(".github/projections/packages.json"),
+    crate::support::write(
+        fixture.repo.join(".github/projections/packages/projection.json"),
         r#"{"id": "packages", "title": "Edited map", "extractor": "workspace-dependencies", "renderer": "dependencies"}"#,
     )
     .unwrap();
@@ -697,8 +698,8 @@ async fn show_resolves_choices_and_pages_follow_and_report() {
 #[tokio::test]
 async fn named_viewers_show_projections_side_by_side_and_the_person_chooses() {
     let fixture = Fixture::with(false, |repo| {
-        fs::write(
-            repo.join(".github/projections/versions.json"),
+        crate::support::write(
+            repo.join(".github/projections/versions/projection.json"),
             r#"{"id": "versions", "title": "Versions", "extractor": "workspace-dependencies", "renderer": "dependencies"}"#,
         )
         .unwrap();
@@ -790,8 +791,8 @@ async fn the_shown_projections_renderer_builds_and_rebuilds_on_save() {
         // The build copies its source into the bundle, and says it built.
         let build = "node -e \"const fs=require('fs');fs.mkdirSync('dist',{recursive:true});fs.writeFileSync('dist/index.html',fs.readFileSync('src/main.ts'));console.log('built in 1ms')\"";
         fs::write(package.join("package.json"), json!({"scripts": {"build": build}}).to_string()).unwrap();
-        fs::write(
-            repo.join(".github/projections/cards.json"),
+        crate::support::write(
+            repo.join(".github/projections/cards/projection.json"),
             r#"{"id": "cards", "title": "Cards", "extractor": "workspace-dependencies", "renderer": {"bundle": "cards/dist"}}"#,
         )
         .unwrap();
@@ -868,8 +869,8 @@ fn a_stale_record_is_replaced_and_a_viewer_stops_or_is_replaced_with_trust() {
     assets(&root.join("assets"));
     fs::create_dir_all(repo.join(".github/projections")).unwrap();
     fs::write(repo.join("package.json"), r#"{"name": "root", "private": true}"#).unwrap();
-    fs::write(
-        repo.join(".github/projections/packages.json"),
+    crate::support::write(
+        repo.join(".github/projections/packages/projection.json"),
         r#"{"id": "packages", "title": "Package map", "extractor": "workspace-dependencies", "renderer": "dependencies"}"#,
     )
     .unwrap();
@@ -935,6 +936,7 @@ fn a_stale_record_is_replaced_and_a_viewer_stops_or_is_replaced_with_trust() {
         hold_extractor: false,
         offline: false,
         theme_names: false,
+        screenshot_color_mode: false,
     }
     .json();
     fs::write(&record_file, json.to_string()).unwrap();
@@ -1032,8 +1034,8 @@ fn a_viewer_that_cant_hand_over_its_port_is_replaced_with_a_new_token() {
     assets(&root.join("assets"));
     fs::create_dir_all(repo.join(".github/projections")).unwrap();
     fs::write(repo.join("package.json"), r#"{"name": "root", "private": true}"#).unwrap();
-    fs::write(
-        repo.join(".github/projections/packages.json"),
+    crate::support::write(
+        repo.join(".github/projections/packages/projection.json"),
         r#"{"id": "packages", "title": "Package map", "extractor": "workspace-dependencies", "renderer": "dependencies"}"#,
     )
     .unwrap();
@@ -1100,6 +1102,7 @@ fn a_viewer_that_cant_hand_over_its_port_is_replaced_with_a_new_token() {
             hold_extractor: false,
             offline: false,
             theme_names: false,
+            screenshot_color_mode: false,
         }
         .json(),
     );
@@ -1134,6 +1137,7 @@ fn a_viewer_that_cant_hand_over_its_port_is_replaced_with_a_new_token() {
         hold_extractor: false,
         offline: false,
         theme_names: false,
+        screenshot_color_mode: false,
     }
     .address()
     .unwrap();
@@ -1159,8 +1163,8 @@ fn a_restarted_viewer_keeps_its_port_with_a_new_token_and_ports_are_never_silent
     assets(&root.join("assets"));
     fs::create_dir_all(repo.join(".github/projections")).unwrap();
     fs::write(repo.join("package.json"), r#"{"name": "root", "private": true}"#).unwrap();
-    fs::write(
-        repo.join(".github/projections/packages.json"),
+    crate::support::write(
+        repo.join(".github/projections/packages/projection.json"),
         r#"{"id": "packages", "title": "Package map", "extractor": "workspace-dependencies", "renderer": "dependencies"}"#,
     )
     .unwrap();
@@ -1195,6 +1199,7 @@ fn a_restarted_viewer_keeps_its_port_with_a_new_token_and_ports_are_never_silent
             hold_extractor: false,
             offline: false,
             theme_names: false,
+            screenshot_color_mode: false,
         }
         .address()
         .unwrap()
@@ -1373,8 +1378,8 @@ fn a_nested_project_has_a_viewer_of_its_own() {
     let repo = root.join("repo");
     assets(&root.join("assets"));
     fs::create_dir_all(repo.join("sub/.github/projections")).unwrap();
-    fs::write(
-        repo.join("sub/.github/projections/files.json"),
+    crate::support::write(
+        repo.join("sub/.github/projections/files/projection.json"),
         r#"{"id": "files", "title": "Files", "extractor": "repository-map", "renderer": "tree"}"#,
     )
     .unwrap();
@@ -1480,8 +1485,8 @@ fn listing_definitions_runs_no_git_per_custom_renderer() {
             )
             .unwrap();
             fs::write(bundle.join("index.html"), format!("<!doctype html><p>{index}</p>")).unwrap();
-            fs::write(
-                repo.join(format!(".projections/custom{index}.json")),
+            crate::support::write(
+                repo.join(format!(".projections/custom{index}/projection.json")),
                 json!({"id": format!("custom{index}"), "extractor": "repository-map", "renderer": {"bundle": format!("ui{index}")}})
                     .to_string(),
             )
@@ -1509,9 +1514,12 @@ fn listing_definitions_runs_no_git_per_custom_renderer() {
             ),
         );
         let path = std::env::join_paths(std::iter::once(tools).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap()))).unwrap();
+        // Run from the repository, its own checkout: the wrapper beside it is outside every directory a run without
+        // trust keeps out of, which the checkout this test runs in, holding `target`, is among.
         let mut child = crate::support::projections()
             .args(["serve", "--stdio", "-C"])
             .arg(&repo)
+            .current_dir(&repo)
             .env("PATH", path)
             .env("PROJECTIONS_CACHE_DIR", root.join("cache"))
             .env("PROJECTIONS_INSPECTOR_ASSETS", root.join("assets"))
@@ -1618,9 +1626,12 @@ fn an_idle_working_tree_poll_runs_only_git_status() {
         &format!("#!/bin/sh\necho \"$*\" >> '{}'\nexec '{}' \"$@\"\n", log.display(), real.display()),
     );
     let path = std::env::join_paths(std::iter::once(tools).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap()))).unwrap();
+    // Run from the repository, its own checkout: the wrapper beside it is outside every directory a run without trust
+    // keeps out of, which the checkout this test runs in, holding `target`, is among.
     let mut child = crate::support::projections()
         .args(["serve", "--stdio", "-C"])
         .arg(&repo)
+        .current_dir(&repo)
         .env("PATH", path)
         .env("PROJECTIONS_CACHE_DIR", root.join("cache"))
         .env("PROJECTIONS_INSPECTOR_ASSETS", root.join("assets"))

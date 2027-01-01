@@ -167,13 +167,13 @@ fn an_invalid_definition_is_swept_and_fails_with_its_error() {
     let root = directory.path();
     let git = repository(root);
     std::fs::create_dir_all(root.join(".github/projections")).unwrap();
-    std::fs::write(
-        root.join(".github/projections/map.json"),
+    crate::test_support::write(
+        root.join(".github/projections/map/projection.json"),
         r#"{"id": "map", "extractor": "repository-map", "renderer": "file-packing"}"#,
     )
     .unwrap();
-    std::fs::write(
-        root.join(".github/projections/broken.json"),
+    crate::test_support::write(
+        root.join(".github/projections/broken/projection.json"),
         r#"{"id": "broken", "extractor": "repository-map", "renderer": 5}"#,
     )
     .unwrap();
@@ -202,11 +202,17 @@ fn an_invalid_definition_is_swept_and_fails_with_its_error() {
     let broken = rows.iter().find(|row| row["projection"] == "broken").unwrap();
     assert_eq!(broken["status"], "failed", "{broken}");
     assert!(
-        broken["error"].as_str().unwrap().contains(".github/projections/broken.json:1:"),
+        broken["error"]
+            .as_str()
+            .unwrap()
+            .contains(".github/projections/broken/projection.json:1:"),
         "{broken}"
     );
     let text = super::text(&[], &rows, &[], None);
-    assert!(text.contains("  broken: failed. .github/projections/broken.json:1:"), "{text}");
+    assert!(
+        text.contains("  broken: failed. .github/projections/broken/projection.json:1:"),
+        "{text}"
+    );
 }
 
 #[test]
@@ -1772,8 +1778,8 @@ fn a_reused_change_between_failures_breaks_their_run() {
          if grep -q ok \"$root/file.txt\"; then printf '%s' '{extraction}'; else echo 'error: no API here' >&2; exit 1; fi"
     );
     std::fs::create_dir_all(root.join(".projections")).unwrap();
-    std::fs::write(
-        root.join(".projections/a.json"),
+    crate::test_support::write(
+        root.join(".projections/a/projection.json"),
         json!({"id": "a", "title": "A", "renderer": "graph", "execution": {"determinism": "pure"},
             "extractor": {"command": ["/bin/sh", "-c", script]}})
         .to_string(),
@@ -1859,8 +1865,8 @@ fn broken_comparator_sweep(contents: &[&str]) -> (Vec<serde_json::Value>, super:
     let script = format!("cat >/dev/null; echo x >> '{}'; printf '%s' '{extraction}'", log.display());
     std::fs::create_dir_all(root.join(".projections")).unwrap();
     std::fs::write(root.join(".projections/broken.comparator.yaml"), "rules: [").unwrap();
-    std::fs::write(
-        root.join(".projections/a.json"),
+    crate::test_support::write(
+        root.join(".projections/a/projection.json"),
         json!({"id": "a", "title": "A", "renderer": "graph", "comparator": ".projections/broken.comparator.yaml",
             "extractor": {"command": ["/bin/sh", "-c", script]}})
         .to_string(),
@@ -1997,8 +2003,8 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
             r#"{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"one","kind":"item","label":"one"}],"relationships":[]}"#;
         let script = format!("echo run >> '{}'; printf '%s' '{extraction}'", log(id).display());
         std::fs::create_dir_all(root.join(".projections")).unwrap();
-        std::fs::write(
-            root.join(format!(".projections/{id}.json")),
+        crate::test_support::write(
+            root.join(format!(".projections/{id}/projection.json")),
             json!({"id": id, "title": title, "renderer": "graph", "execution": {"determinism": determinism},
                 "extractor": {"command": ["/bin/sh", "-c", script]}})
             .to_string(),
@@ -2110,10 +2116,10 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
     );
 
     // Version attributes change no extraction, but decide which cells are `versionOnly`: a changed definition too.
-    let file = root.join(".projections/a.json");
+    let file = root.join(".projections/a/projection.json");
     let mut versioned: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
     versioned["presentation"] = json!({"versionAttributes": ["version"]});
-    std::fs::write(&file, versioned.to_string()).unwrap();
+    crate::test_support::write(&file, versioned.to_string()).unwrap();
     let (_, swept) = counted_sweep(&runner, &two, Some(&results));
     assert_eq!((runs("a"), runs("b")), (14, 20));
     assert_eq!(reuse(&swept, "a").why, Why::Definition);
@@ -3086,10 +3092,30 @@ fn an_aspire_proposal_reads_an_app_host_an_older_revision_holds_elsewhere() {
     // Git's own spelling of its directory: on Windows the canonical root is a verbatim path (`\\?\C:\…`), which Git
     // doesn't take as a repository.
     let directory = output(&["rev-parse", "--absolute-git-dir"]).trim().to_owned();
+    // The scope holds the older revision's AppHost, wherever it is.
+    let older: Vec<&String> = files.iter().filter(|file| file.starts_with("samples/shop/Shop.AppHost/")).collect();
+    assert!(!older.is_empty());
+    for file in older {
+        assert!(
+            scope.iter().any(|path| file == path || file.starts_with(&format!("{path}/"))),
+            "{file} is outside {scope:?}"
+        );
+    }
+    // Its extraction is drawn by the built-in's program, where it is published and a .NET 10 runtime is on PATH.
+    if !aspire_program_runs() {
+        return;
+    }
     let request = json!({
         "protocolVersion": 0,
         "projection": {"id": definition["id"], "definition": definition},
-        "repository": {"mode": "git-objects", "git": {"directory": directory, "tree": tree}, "scope": scope, "declaredScope": declared},
+        "repository": {
+            "mode": "git-objects",
+            "git": {"directory": directory, "tree": tree},
+            "scope": scope,
+            "declaredScope": declared,
+            "revision": {"kind": "commit", "ref": "HEAD~1", "commit": "0".repeat(40), "dirty": false},
+        },
+        "capabilities": {"trusted": false, "network": false},
     });
     let cx = projections_extractor_sdk::Context::new("aspire-app-model", request).unwrap();
     let extraction = projections_extractor_catalog::collect("aspire-app-model", &cx).unwrap();
@@ -3102,6 +3128,32 @@ fn an_aspire_proposal_reads_an_app_host_an_older_revision_holds_elsewhere() {
         .collect();
     // The older revision's AppHost, at its own path, so a comparison draws it moved rather than only the new one added.
     assert_eq!(ids, ["app-host:samples/shop/Shop.AppHost"], "{extraction}");
+}
+
+/// Whether `aspire-app-model`'s program can run here: published (`node packages/extractors/dotnet-support/scripts/publish.mjs`),
+/// with a .NET 10 runtime on PATH. The native .NET suites (`PROJECTIONS_NATIVE_DOTNET=1`) require it.
+fn aspire_program_runs() -> bool {
+    let published = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../extractors/sdk-dotnet/cmd/publish/Projections.AspireAppModel.dll")
+        .is_file();
+    let runtime = std::process::Command::new("dotnet")
+        .arg("--list-runtimes")
+        .output()
+        .is_ok_and(|output| {
+            String::from_utf8_lossy(&output.stdout).lines().any(|line| {
+                line.strip_prefix("Microsoft.NETCore.App ")
+                    .and_then(|version| version.split('.').next()?.parse::<u32>().ok())
+                    .is_some_and(|major| major >= 10)
+            })
+        });
+    let required = ["PROJECTIONS_NATIVE_DOTNET", "PROJECTIONS_NATIVE_TESTS"]
+        .iter()
+        .any(|name| std::env::var(name).as_deref() == Ok("1"));
+    assert!(
+        !required || (published && runtime),
+        "aspire-app-model's program needs publishing and a .NET 10 runtime"
+    );
+    published && runtime
 }
 
 #[test]
@@ -3124,8 +3176,8 @@ fn api_repository(root: &std::path::Path, cache: &std::path::Path, changes: usiz
     let extraction =
         r#"{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"one","kind":"item","label":"one"}],"relationships":[]}"#;
     std::fs::create_dir_all(root.join(".projections")).unwrap();
-    std::fs::write(
-        root.join(".projections/api.json"),
+    crate::test_support::write(
+        root.join(".projections/api/projection.json"),
         json!({"id": "api", "renderer": "graph", "execution": {"determinism": "pure"},
             "extractor": {"command": ["/bin/sh", "-c", format!("printf '%s' '{extraction}'")]}})
         .to_string(),

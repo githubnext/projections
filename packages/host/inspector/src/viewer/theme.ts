@@ -10,6 +10,8 @@ import {
   type ThemeChoice,
   type ThemeChoiceModes,
   type ThemeChoiceResult,
+  type ThemeSeed,
+  type ThemeSeedMode,
 } from '@githubnext/projections-host'
 import type {InspectorHost, InspectorHostTheme} from '../host.js'
 
@@ -87,6 +89,15 @@ export function urlTheme(search: string = location.search): ThemeChoiceResult | 
   return text === null ? undefined : parseThemeChoiceText(text)
 }
 
+/**
+ * The color mode in the page URL's `?color-mode=`, `light` or `dark`, which the page opens in over a written one, a
+ * detected host's and the system's; nothing without one, or for anything else.
+ */
+export function urlColorMode(search: string = location.search): ColorMode | undefined {
+  const text = new URLSearchParams(search).get('color-mode')
+  return text === 'light' || text === 'dark' ? text : undefined
+}
+
 /** What the page reports of the theme in its link: the built-in theme it names, a seed, or why it was ignored. */
 export type ViewerThemeReport = {builtIn: string} | {seeded: true} | {ignored: string}
 
@@ -101,7 +112,7 @@ export function viewerTheme(hostTheme: InspectorHost['theme']): {
 } {
   if (hostTheme) return {theme: hostTheme}
   const linked = urlTheme()
-  const theme = pageTheme(document, linked?.choice)
+  const theme = pageTheme(document, linked?.choice, urlColorMode())
   if (!linked) return {theme}
   else if (linked.choice?.name !== undefined) return {theme, report: {builtIn: linked.choice.name}}
   else if (linked.choice) return {theme, report: {seeded: true}}
@@ -120,10 +131,12 @@ export function viewerTheme(hostTheme: InspectorHost['theme']): {
  * light or dark mode, and sends renderer frames the token overrides the link's theme or the app's variables map to
  * (`themeChoiceModes`, `copilotCanvasThemeTokens`), so the stage is the app's too; otherwise the default themes follow
  * `prefers-color-scheme`. `projector`, the default, covers both modes with the page's own theme, so the page draws in
- * it even in the app's canvas. A theme decides only colors, fonts and radii: the color mode is still the app's, else
- * the system's. All of it follows the app's theme as it changes.
+ * it even in the app's canvas. A theme decides only colors, fonts and radii: the color mode is the link's
+ * (`?color-mode=`, `pinned`), else the app's, else the system's. The app's variables are its own mode's colors, so in
+ * the other mode the page keeps them for that mode (a reader who chooses it gets them) and draws in its own theme. All
+ * of it follows the app's theme as it changes.
  */
-export function pageTheme(doc: Document = document, choice?: ThemeChoice): NonNullable<InspectorHost['theme']> {
+export function pageTheme(doc: Document = document, choice?: ThemeChoice, pinned?: ColorMode): NonNullable<InspectorHost['theme']> {
   const root = doc.documentElement
   const dark = matchMedia('(prefers-color-scheme: dark)')
   const chosen: ThemeChoiceModes = choice ? themeChoiceModes(choice) : {covers: [], tokens: {}}
@@ -132,10 +145,12 @@ export function pageTheme(doc: Document = document, choice?: ThemeChoice): NonNu
     const marked = root.getAttribute('data-color-mode') ?? (doc.body as HTMLElement | null)?.getAttribute('data-color-mode')
     const systemMode = dark.matches ? 'dark' : 'light'
     const markedMode = marked === 'dark' || marked === 'light' ? marked : systemMode
-    const colorMode: ColorMode = app?.colorMode ?? markedMode
-    const linked = chosen.covers.includes(colorMode)
-    const tokens = linked ? chosen.tokens[colorMode] : app && copilotCanvasThemeTokens(app.variables, app.colorMode)
-    return applyAppTheme(doc, {colorMode, tokens, modes: chosen.tokens}) ?? {colorMode}
+    const colorMode: ColorMode = pinned ?? app?.colorMode ?? markedMode
+    // The app's variables are its own mode's colors: they color that mode, whichever the page is in, unless the link's
+    // theme covers it.
+    const modes: Partial<Record<ColorMode, Tokens>> = {...chosen.tokens}
+    if (app && !chosen.covers.includes(app.colorMode)) modes[app.colorMode] = copilotCanvasThemeTokens(app.variables, app.colorMode)
+    return applyAppTheme(doc, {colorMode, tokens: modes[colorMode], modes}) ?? {colorMode}
   }
   let current = read()
   let key = JSON.stringify(current)
@@ -189,26 +204,55 @@ export function markStatusBar() {
   if (root.style.getPropertyValue('--status-bar-color') !== color) root.style.setProperty('--status-bar-color', color)
 }
 
+/** What a page another site frames draws one color mode in: its token overrides, and the font families it keeps. */
+export interface BundledMode {
+  /** Renderer token overrides; none for the page's own theme. */
+  tokens?: Tokens
+  /** The font families a framing page's seed keeps where it gives none. */
+  families: Pick<ThemeSeedMode, 'sans' | 'mono'>
+}
+
 /**
- * The theme of a page another site frames, such as an HTML export: the page's own for both color modes, if it brings one
- * (`tokensFor`, renderer token overrides for a mode, as GitHub's in a pull request artifact), applied as an app's theme
- * (`applyAppTheme`), with the system's color mode. A page that another site frames hears nothing of that site's theme
- * but `prefers-color-scheme`, and its own root's `data-color-mode` may be the framing document's rather than the
- * person's, so it is not read. Unless the framing page says otherwise over the embedding bridge (`embedder`): then its
- * color mode, and its colors where it sent them, are the page's, for that mode.
+ * The token overrides a framing page's theme seed gives each color mode it lists, keeping the page's own font families
+ * in a mode the seed gives none.
+ */
+function seededModes(seed: ThemeSeed | undefined, own: Partial<Record<ColorMode, BundledMode>>): Partial<Record<ColorMode, Tokens>> {
+  const modes: Partial<Record<ColorMode, Tokens>> = {}
+  for (const mode of ['light', 'dark'] as const) {
+    const given = seed?.[mode]
+    const tokens = given && themeSeedTokens({[mode]: {...own[mode]?.families, ...given}}, mode)
+    if (tokens) modes[mode] = tokens
+  }
+  return modes
+}
+
+/**
+ * The theme of a page another site frames, such as an HTML export: the theme it brings for each color mode it decides
+ * (`own`, as `exportPageTheme` resolves the one written into it and its URL's, GitHub's on a pull request artifact),
+ * applied as an app's theme (`applyAppTheme`), with the system's color mode. A page that another site frames hears
+ * nothing of that site's theme but `prefers-color-scheme`, and its own root's `data-color-mode` may be the framing
+ * document's rather than the person's, so it is not read. Unless the framing page says otherwise over the embedding
+ * bridge (`embedder`): then its color mode is the page's, and the theme seed it sent decides each color mode the seed
+ * lists, over the page's own theme, keeping the page's font families where the seed gives none. Without the framing
+ * page's color mode,
+ * the page opens in `pinned` (its URL's `?color-mode=`, else the one written into it), else the system's.
  */
 export function bundledTheme(
   doc: Document,
-  tokensFor?: (colorMode: ColorMode) => Tokens,
+  own: Partial<Record<ColorMode, BundledMode>> = {},
   embedder?: EmbeddingStore<EmbeddingTheme | undefined>,
+  pinned?: ColorMode,
 ): NonNullable<InspectorHost['theme']> {
-  const own: Partial<Record<ColorMode, Tokens>> = tokensFor ? {light: tokensFor('light'), dark: tokensFor('dark')} : {}
+  const ownTokens: Partial<Record<ColorMode, Tokens>> = {}
+  for (const mode of ['light', 'dark'] as const) {
+    const tokens = own[mode]?.tokens
+    if (tokens) ownTokens[mode] = tokens
+  }
   const dark = matchMedia('(prefers-color-scheme: dark)')
   const read = (): InspectorHostTheme => {
     const asked = embedder?.get()
-    const colorMode: ColorMode = asked?.colorMode ?? (dark.matches ? 'dark' : 'light')
-    const seeded = asked?.colors && themeSeedTokens({[colorMode]: asked.colors}, colorMode)
-    const modes: Partial<Record<ColorMode, Tokens>> = seeded ? {...own, [colorMode]: seeded} : own
+    const colorMode: ColorMode = asked?.colorMode ?? pinned ?? (dark.matches ? 'dark' : 'light')
+    const modes: Partial<Record<ColorMode, Tokens>> = {...ownTokens, ...seededModes(asked?.seed, own)}
     const tokens = modes[colorMode]
     const theme = applyAppTheme(doc, {colorMode, tokens, modes}) ?? {colorMode}
     const accent = tokens?.['color-accent']

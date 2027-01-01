@@ -25,12 +25,11 @@ its reasoning are in the
 
 A rules file, `rules.yaml` (or `rules.yml`), sits in the
 [projection's folder](definitions.md#a-projections-folder) beside the
-`projection.json` it belongs to. (The deprecated flat layout names it for the
-projection instead: `<id>.rules.yaml` beside `<id>.json`.) It is read from the
-same commit as the extraction it judges, so a pull request that loosens a rule
-or adds an exception changes a file reviewers see. It is written in the same
-YAML subset as comparator files: no anchors, aliases or tags, so named selectors
-and tables are the only shared definitions.
+`projection.json` it belongs to. It is read from the same commit as the
+extraction it judges, so a pull request that loosens a rule or adds an exception
+changes a file reviewers see. It is written in the same YAML subset as
+comparator files: no anchors, aliases or tags, so named selectors and tables are
+the only shared definitions.
 
 ```yaml
 format: projections.rules
@@ -239,6 +238,15 @@ and so on); a kind without one is named (`` is related to `b` by `wires` ``). A
 transitive `never` violation says the path:
 `` `ui` reaches `db` through `ui` → `api` → `db` (ui-never-reaches-db). `` and
 the description. Keys and exceptions always use IDs.
+
+A generated message also carries its `words`: the message's ID in the rules
+comparator's catalog,
+[`messages/en.json`](../../packages/comparators/rules/messages/en.json), and its
+arguments, which hosts word in the viewer's language, falling back to `message`
+([0119](../../.decisions/0119-producer-words-are-a-catalog-beside-it.md)). A
+relationship's message selects its verb by the relationship kind (`kind`) and
+names every kind (`kinds`); a list of names, such as a cycle's members or a
+transitive path, is a list argument. A rule's own `message` has no `words`.
 
 ## Exceptions
 
@@ -457,6 +465,18 @@ enforces rules on:
           "field": "data.capabilityModules.jsonValue",
           "value": "src/pairing",
           "message": "`crate:projections-engine` has `src/pairing` in `data.capabilityModules.jsonValue`, outside `src/main`, `src/parse` and `src/wasm` (engine-json-at-the-boundary).",
+          "words": [
+            {
+              "id": "rules.value-outside",
+              "args": {
+                "entity": "crate:projections-engine",
+                "value": "src/pairing",
+                "field": "data.capabilityModules.jsonValue",
+                "listed": ["src/main", "src/parse", "src/wasm"],
+                "rule": "engine-json-at-the-boundary"
+              }
+            }
+          ],
           "evidence": {"entities": ["crate:projections-engine"], "relationships": []},
           "exception": "/rules/1/exceptions/0",
           "reason": "…"

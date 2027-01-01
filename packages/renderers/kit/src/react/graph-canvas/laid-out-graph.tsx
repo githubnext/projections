@@ -23,9 +23,10 @@ import {useAnchoredScroll} from './anchored-scroll.js'
 import {shownIn, useOpenedView} from './opened-view.js'
 import {useSelectable} from '../shell/frame.js'
 import {useKitMessages} from '../messages.js'
+import {formatKitMessage} from '../../messages.js'
 import {useDrawnPart} from '../drawn-report.js'
 import {changedEnds, drawnSize} from '../../drawn.js'
-import {labelledPairs} from '../../graph-canvas/relationship-fields.js'
+import {labeledPairs} from '../../graph-canvas/relationship-fields.js'
 import {useCanvasLabels} from './canvas-labels.js'
 import {EdgeLabelLayer, EdgeLabelNote} from './edge-labels.js'
 /** The footer's selection strip: none where nothing is selectable, else reserved where a focus can fill it, else as needed. */
@@ -129,14 +130,14 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   const onItem = item !== undefined && !moved
   const view = useOpenedView(scroller, onItem, bounds, scale)
   const inView = shownIn({nodes, edges, junctions: frame.junctions}, view, scale, itemCards(item, nodeById, edges))
-  const draw = drawing({...props, sections}, diff, emphasisInset(borders), borders.normal, selectable)
+  const draw = drawing({...props, sections}, diff, emphasisInset(borders), borders.normal, selectable, messages)
   const caption = props.focus ? props.focus.label : ''
   // A block's tray holds only the cards drawn, so a view opened on one item draws none round cards it leaves out.
   const drawnById = new Map(inView.nodes.map(node => [node.id, node] as const))
   const blockOf = new Map(frame.blocks.flatMap(block => block.members.map(id => [id, block] as const)))
   // Edge labels (`kindsAmbiguous`): each pair two kinds of relationship join is drawn as one route, with one label, where
   // a declared vocabulary names every kind; whether any pair is labelled holds for the whole comparison.
-  const labelled = useMemo(() => labelledPairs(props.model), [props.model])
+  const labelled = useMemo(() => labeledPairs(props.model), [props.model])
   const labels = useCanvasLabels({
     labelled,
     diff,
@@ -213,7 +214,7 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
             <svg
               className="graph"
               role="group"
-              aria-label={`Graph, ${nodes.length} entities`}
+              aria-label={formatKitMessage('graph.label', {count: nodes.length}, messages)}
               data-orientation={orientation}
               viewBox={`${bounds.minX} ${bounds.minY} ${bounds.width} ${bounds.height}`}
               data-scale={scale}

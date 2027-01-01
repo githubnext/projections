@@ -26,7 +26,7 @@ fn review_selected_prisma_schema_can_read_adjacent_and_fallback_contracts() {
             path,
             json!({"formatVersion": 1, "targetFamily": "sql", "target": "postgres",
             "storage": {"namespaces": {"public": {"entries": {"table": {
-                "users": {"columns": {"id": {"codecId": "pg/int4@1", "dataType": "pg/int4"}}}
+                "users": {"columns": {"id": {"codecId": "pg/int4@1", "dataType": "pg/int4", "nullable": false}}}
             }}}}}})
             .to_string(),
         )
@@ -36,15 +36,121 @@ fn review_selected_prisma_schema_can_read_adjacent_and_fallback_contracts() {
         if let Some(paths) = scope("prisma-schema", &inputs) {
             request["repository"]["scope"] = json!(paths);
         }
+        // The revision's files, listed as the runner lists them, for the Node helper the built-in runs.
+        let listing = tempfile::NamedTempFile::new().unwrap();
+        fs::write(listing.path(), json!(repository_files(root.path()).unwrap()).to_string()).unwrap();
+        request["repository"]["files"] = json!({"file": listing.path()});
         let cx = Context::new("prisma-schema", request)
             .unwrap()
             .with_files(repository_files(root.path()).unwrap());
-        let extraction = collect("prisma-schema", &cx).unwrap();
+        let extraction = collect("prisma-schema", &cx).map_err(|error| format!("{error:#}")).unwrap();
         assert!(!extraction["entities"].as_array().unwrap().is_empty(), "{contract_path}");
     }
     assert_eq!(
         scope("prisma-schema", &json!({"snapshot": "snapshot.json"})),
         Some(vec!["snapshot.json".into()])
+    );
+}
+
+/// `prisma-schema` through the Node helper, as the runner gives it a nested project: the project's checkout is the
+/// helper's, and the repository's is where a hoisted Prisma is found.
+fn nested_prisma(files: &[(&str, &str)], inputs: Value) -> Value {
+    use projections_extractor_sdk::{Context, repository_files, testing};
+    let root = tempfile::tempdir().unwrap();
+    let installed = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../node_modules/prisma");
+    for file in ["package.json", "build/prisma_schema_build_bg.wasm"] {
+        let to = root.path().join("node_modules/prisma").join(file);
+        fs::create_dir_all(to.parent().unwrap()).unwrap();
+        fs::copy(installed.join(file), &to).unwrap();
+    }
+    for (path, text) in files {
+        let path = root.path().join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    let listed: Vec<String> = repository_files(root.path())
+        .unwrap()
+        .into_iter()
+        .filter(|file| !file.starts_with("node_modules/"))
+        .collect();
+    let listing = tempfile::NamedTempFile::new().unwrap();
+    fs::write(listing.path(), json!(listed).to_string()).unwrap();
+    let definition = json!({"id": "database", "extractor": "prisma-schema", "inputs": inputs});
+    let mut request = testing::request(root.path(), definition, false);
+    request["repository"]["project"] = json!("apps/api");
+    request["repository"]["files"] = json!({"file": listing.path()});
+    let cx = Context::new("prisma-schema", request).unwrap().with_files(listed);
+    collect("prisma-schema", &cx).map_err(|error| format!("{error:#}")).unwrap()
+}
+
+#[test]
+fn a_nested_project_reads_a_hoisted_prisma_and_its_data_as_written() {
+    // A Prisma 5–7 schema in apps/api, with Prisma installed at the repository's root.
+    let schema = nested_prisma(
+        &[("apps/api/schema.prisma", "model User {\n  id Int @id\n}\n")],
+        json!({"schema": "schema.prisma"}),
+    );
+    let tables: Vec<&str> = schema["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entity| entity["kind"] == "table")
+        .map(|entity| entity["label"].as_str().unwrap())
+        .collect();
+    assert_eq!(tables, ["User"], "{schema}");
+    // A Prisma 8 JSON default that looks like an exact number stays the object it is.
+    let contract = json!({"formatVersion": 1, "targetFamily": "sql", "target": "postgres",
+    "storage": {"namespaces": {"public": {"entries": {"table": {"settings": {"columns": {
+        "id": {"codecId": "pg/int4@1", "dataType": "pg/int4", "nullable": false},
+        "limits": {"codecId": "pg/jsonb@1", "dataType": "pg/jsonb", "nullable": false,
+            "default": {"kind": "literal", "value": {"exactNumber": "12"}}}
+    }}}}}}}});
+    let written = nested_prisma(
+        &[
+            ("apps/api/prisma/schema.prisma", "// use prisma-8\n"),
+            ("apps/api/prisma/schema.json", &contract.to_string()),
+        ],
+        json!({"schema": "prisma/schema.prisma"}),
+    );
+    let limits = written["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entity| entity["kind"] == "column" && entity["label"] == "limits")
+        .unwrap_or_else(|| panic!("{written}"));
+    assert_eq!(limits["data"]["default"], json!({"exactNumber": "12"}), "{limits}");
+}
+
+#[test]
+fn an_untrusted_copy_of_a_revision_reads_prisma_from_the_checkout_it_borrows() {
+    use projections_extractor_sdk::{Context, repository_files, testing};
+    // A materialized copy of the revision, and the user's checkout where its packages are installed.
+    let copy = tempfile::tempdir().unwrap();
+    let checkout = tempfile::tempdir().unwrap();
+    fs::write(copy.path().join("schema.prisma"), "model User {\n  id Int @id\n}\n").unwrap();
+    let installed = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../node_modules/prisma");
+    for file in ["package.json", "build/prisma_schema_build_bg.wasm"] {
+        let to = checkout.path().join("node_modules/prisma").join(file);
+        fs::create_dir_all(to.parent().unwrap()).unwrap();
+        fs::copy(installed.join(file), &to).unwrap();
+    }
+    let files = repository_files(copy.path()).unwrap();
+    let listing = tempfile::NamedTempFile::new().unwrap();
+    fs::write(listing.path(), json!(files).to_string()).unwrap();
+    let definition = json!({"id": "database", "extractor": "prisma-schema", "inputs": {}});
+    let mut request = testing::request(copy.path(), definition, false);
+    request["repository"]["mode"] = json!("materialized");
+    request["repository"]["checkout"] = json!(checkout.path());
+    request["repository"]["files"] = json!({"file": listing.path()});
+    let cx = Context::new("prisma-schema", request).unwrap().with_files(files);
+    let extraction = collect("prisma-schema", &cx).map_err(|error| format!("{error:#}")).unwrap();
+    assert!(
+        extraction["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|entity| entity["label"] == "User"),
+        "{extraction}"
     );
 }
 
@@ -90,7 +196,11 @@ fn cases() -> Vec<(&'static str, Value, &'static str)> {
         ("prisma-schema", json!({}), "absent"),
         ("drizzle-schema", json!({}), "absent"),
         ("jpa-schema", json!({}), "absent"),
-        ("rails-schema", json!({}), "absent"),
+        // Its schema files are read by its Ruby program, which this test's stand-in tool doesn't run; its own output test
+        // pins their absence.
+        ("rails-schema", json!({"snapshot": "schema.json"}), "absent"),
+        // Its routes files are read by its Ruby program, which this test's stand-in tool doesn't run
+        // (`PROGRAM_READ`); its own output test pins their absence.
         ("rails-routes", json!({}), "absent"),
         ("ecto-schema", json!({}), "absent"),
         ("phoenix-routes", json!({}), "absent"),
@@ -116,6 +226,11 @@ fn cases() -> Vec<(&'static str, Value, &'static str)> {
     ]
 }
 
+/// The built-ins whose subject only their program reads, with the machine's runtime, which this test's stand-in tool
+/// doesn't run, and that have no input read without it: their own output tests pin their absence and their invalid
+/// inputs (rails-routes' `absent` and `selected-none` goldens).
+const PROGRAM_READ: [&str; 1] = ["rails-routes"];
+
 #[test]
 fn every_built_in_reports_presence_at_a_revision_without_its_subject() {
     let cases = cases();
@@ -138,7 +253,7 @@ fn every_built_in_reports_presence_at_a_revision_without_its_subject() {
         checkout: root.clone(),
         runner: Some(runner),
     };
-    for (id, inputs, expected) in cases {
+    for (id, inputs, expected) in cases.into_iter().filter(|(id, _, _)| !PROGRAM_READ.contains(id)) {
         let cx = process.context(&root, json!({"id": "subject", "extractor": id, "inputs": inputs}));
         let extraction = collect(id, &cx)
             .and_then(|extraction| cx.finish(extraction))
@@ -199,7 +314,6 @@ fn an_empty_selection_is_an_error_rather_than_an_unreported_presence() {
     for (id, inputs) in [
         ("nuget-dependencies", json!({"assetsPaths": []})),
         ("nuget-dependencies", json!({"projects": []})),
-        ("rails-routes", json!({"routes": []})),
         ("phoenix-routes", json!({"router": []})),
         ("nestjs-routes", json!({"sources": []})),
         ("ecto-schema", json!({"paths": []})),

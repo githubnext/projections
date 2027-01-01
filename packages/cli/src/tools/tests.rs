@@ -403,7 +403,7 @@ fn shown() -> ViewDefaults {
         parts: json!({"extractor": "workspace-dependencies", "comparator": null, "renderer": "graph"}),
         mode: Some("swipe".into()),
         progress: Some(0.5),
-        theme: Some("dark".into()),
+        color_mode: Some("dark".into()),
         width: Some(5000),
         height: Some(600),
         definition_revision: None,
@@ -471,7 +471,10 @@ fn omitted_projections_and_revisions_come_from_the_viewer_and_say_so() {
         "the view's definition is its projection's"
     );
     let (input, _) = with_view_defaults("screenshot", json!({"projection": "other"}), Some(&view)).unwrap();
-    assert!(input.get("theme").is_none(), "the view's theme and size are its projection's");
+    assert!(
+        input.get("colorMode").is_none(),
+        "the view's color mode and size are its projection's"
+    );
     let (input, note) = with_view_defaults("check", json!({}), Some(&view)).unwrap();
     assert_eq!(input["projections"], json!(["map"]));
     assert!(note.unwrap().starts_with("Checked the projection the viewer shows (map)"));
@@ -490,8 +493,8 @@ fn omitted_projections_and_revisions_come_from_the_viewer_and_say_so() {
 
 #[test]
 fn screenshots_default_to_what_the_viewer_shows() {
-    let (input, _) = with_view_defaults("screenshot", json!({"theme": "light"}), Some(&shown())).unwrap();
-    assert_eq!(input["theme"], "light", "given values win");
+    let (input, _) = with_view_defaults("screenshot", json!({"colorMode": "light"}), Some(&shown())).unwrap();
+    assert_eq!(input["colorMode"], "light", "given values win");
     assert_eq!(input["progress"], 0.5);
     assert_eq!((input["width"].as_u64(), input["maxHeight"].as_u64()), (Some(2560), Some(600)));
     // A request that sizes an axis itself, either way, keeps the view's size off that axis.
@@ -565,4 +568,16 @@ fn a_swept_projection_names_the_changes_that_added_or_removed_its_subject() {
         text.contains("- ci: changed in 0 of 4; what it describes was added on #2 Change 2, removed on #4 Change 4, absent on 1"),
         "{text}"
     );
+}
+
+#[test]
+fn only_a_screenshot_of_the_shown_projection_without_a_color_mode_takes_the_views() {
+    use crate::view::surface::inherits_color_mode;
+    let view = shown();
+    assert!(inherits_color_mode("screenshot", &json!({}), Some(&view)));
+    assert!(inherits_color_mode("screenshot", &json!({"projection": "map"}), Some(&view)));
+    assert!(!inherits_color_mode("screenshot", &json!({"projection": "other"}), Some(&view)));
+    assert!(!inherits_color_mode("screenshot", &json!({"colorMode": "dark"}), Some(&view)));
+    assert!(!inherits_color_mode("compare", &json!({}), Some(&view)));
+    assert!(!inherits_color_mode("screenshot", &json!({}), None));
 }

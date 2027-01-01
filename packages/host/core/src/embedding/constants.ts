@@ -27,18 +27,14 @@ export const capabilitiesMax = 16
 /** The longest capability a `hello` names, in characters. */
 export const capabilityMaxLength = 32
 
-/** The most entries in a `theme` message's `tokens`. */
-export const themeTokensMax = 64
-/** The longest token name in a `theme` message's `tokens`, in characters. */
-export const themeTokenNameMaxLength = 64
-/** The longest token value in a `theme` message's `tokens`, in characters. */
-export const themeTokenValueMaxLength = 64
+/** A seed mode's colors, which the artifact resolves as CSS colors; its font families are kept as written. */
+export const themeColorKeys = ['background', 'text', 'muted', 'border', 'accent', 'focus'] as const
 /**
- * The CSS color functions a `theme` token's value may be written with (CSS Color 4): besides `#` hex and a named color,
+ * The CSS color functions a seed's color may be written with (CSS Color 4): besides `#` hex and a named color,
  * the forms the browser resolves to sRGB.
  */
 export const themeColorFunctions = ['rgb', 'rgba', 'hsl', 'hsla', 'hwb', 'lab', 'lch', 'oklab', 'oklch', 'color'] as const
-/** What a `theme` token's value may never contain: a reference to another value, a computation, or the text color. */
+/** What a seed's color may never contain: a reference to another value, a computation, or the text color. */
 export const themeColorRefusals = ['var(', 'url(', 'attr(', 'env(', 'calc(', 'currentcolor'] as const
 /**
  * The CSS-wide keywords, which `CSS.supports('color', …)` accepts but which name no color of their own (a canvas ignores

@@ -1,4 +1,4 @@
-//! Interim (`.decisions/0061-python-extractors-bundled-until-pypi.md`): the bridge from a Rust built-in to its Python
+//! Interim (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`): the bridge from a Rust built-in to its Python
 //! extractor, deleted when the Python extractors publish to PyPI and move out of the CLI.
 //!
 //! A Python built-in is a program (`packages/extractors/sdk-python/cmd/<id>/main.py`) composing its library's defaults,
@@ -10,11 +10,15 @@
 
 mod interpreter;
 
-pub use interpreter::DEFAULT_LAUNCHERS;
+pub use interpreter::{DEFAULT_LAUNCHERS, resolve};
+/// The directories holding the examined repository, which no interpreter inside runs from ([`interpreter::resolve`]).
+/// The PHP built-ins' bridge finds its PHP outside them too.
+pub use projections_extractor_sdk::programs::repository_directories as repositories;
 
 use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Context, Diagnostic, Failed, Scratch, exported, fail, numbers, take_warnings};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Scratch, exported, fail, numbers, programs, take_warnings};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// Where an installed distribution keeps the Python SDK's `projections` module, relative to its helper directory.
@@ -73,18 +77,23 @@ pub struct Program {
 /// The extraction `program` writes for the revision `cx` examines: its program run with the machine's Python, isolated
 /// ([`BOOTSTRAP`]), the request on stdin, its warnings reported to `cx` and its failure report read as its failure. The
 /// environment is the extractor's, with the variables the definition grants as they are, so what the library runs, such
-/// as a helper, gets them unchanged.
+/// as a helper, gets them unchanged; its `PATH`, the version probe's too, holds only absolute directories outside the
+/// repository, the one of the Git the SDK runs by name first ([`programs::confine`]).
 pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     let (main, path) = located(cx, program)?;
-    // The program lists the revision's files as this context does, whoever made the request.
+    // The program lists the revision's files as this context does, whoever made the request. It and Python's version
+    // probe run in the run's own directory, never the repository's, as the PHP built-ins' do: what Python or a version
+    // manager's shim finds from where it starts is never the repository's. The program finds an `inputs.python`
+    // without its working directory: by its absolute path, or a bare name on `PATH`'s absolute directories.
     let scratch = Scratch::temporary("python")?;
-    // The project's directory, where a relative `inputs.python` is found from, unless the revision has none on disk (a
-    // nested project before it was added, or one read from Git objects): then the run's own, so Python still starts.
-    let directory = cx
-        .directory()
-        .filter(|directory| directory.is_dir())
-        .map_or_else(|| scratch.0.clone(), Path::to_path_buf);
-    let (python, arguments) = machine_python(cx, program.id, &directory)?;
+    let directory = scratch.0.clone();
+    // The SDK runs Git by name to read a commit from Git objects, and a version manager's shim its own tools: the probe
+    // and the program search only `PATH`'s absolute directories outside the repository, Git's first.
+    // Python itself is found on the extractor's own `PATH`, in its order.
+    let mut environment = cx.environment(&cx.granted()?);
+    let search = programs::path_of(&environment, cfg!(windows)).map(|path| path.to_string_lossy().into_owned());
+    programs::confine(cx, &mut environment, &[programs::GIT])?;
+    let (python, arguments) = machine_python(cx, program.id, &directory, search.as_deref(), &environment)?;
     let listing = scratch.0.join(LISTING);
     std::fs::write(&listing, serde_json::to_vec(cx.repository_files()?)?)?;
     let mut request = cx.request().clone();
@@ -95,7 +104,6 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     }
     let bootstrap = scratch.0.join(BOOTSTRAP_FILE);
     std::fs::write(&bootstrap, BOOTSTRAP)?;
-    let environment = cx.environment(&cx.granted()?);
     let output = cx
         .tool(python.to_string_lossy())
         .args(arguments)
@@ -159,16 +167,21 @@ fn located(cx: &Context, program: &Program) -> Result<(PathBuf, Vec<PathBuf>)> {
     ))
 }
 
-/// The machine's Python 3, at least [`MINIMUM_PYTHON`]: the first of [`DEFAULT_LAUNCHERS`] on `PATH`, outside the
-/// examined repository, that says it is. Its file and the launcher's arguments (`-3` for `py`).
-fn machine_python(cx: &Context, id: &str, directory: &Path) -> Result<(PathBuf, Vec<String>)> {
-    let environment = cx.environment(&cx.granted()?);
-    let path = environment.get("PATH").cloned();
+/// The machine's Python 3, at least [`MINIMUM_PYTHON`]: the first of [`DEFAULT_LAUNCHERS`] on the search path `path`,
+/// outside the examined repository, that says it is, asked with `environment`. Its file and the launcher's arguments
+/// (`-3` for `py`).
+fn machine_python(
+    cx: &Context,
+    id: &str,
+    directory: &Path,
+    path: Option<&str>,
+    environment: &BTreeMap<String, String>,
+) -> Result<(PathBuf, Vec<String>)> {
     let repositories = repositories(cx);
     let mut reasons = Vec::new();
     for launcher in DEFAULT_LAUNCHERS {
         let name = launcher.join(" ");
-        let file = match interpreter::resolve(launcher[0], path.as_deref(), &repositories) {
+        let file = match interpreter::resolve(launcher[0], path, &repositories) {
             Ok(file) => file,
             Err(error) => {
                 reasons.push(format!("{error:#}"));
@@ -210,110 +223,41 @@ fn version(output: &str) -> Option<(u64, u64)> {
     Some((major.parse().ok()?, minor.parse().ok()?))
 }
 
-/// The directories holding the examined repository, canonical: its root and the working checkout, where there are any
-/// on disk, and, for a commit read from Git objects, its Git directory and every checkout of it. No interpreter inside
-/// them runs ([`interpreter::resolve`]).
-fn repositories(cx: &Context) -> Vec<PathBuf> {
-    let repository = &cx.request()["repository"];
-    let mut directories: Vec<PathBuf> = ["root", "checkout"]
-        .iter()
-        .filter_map(|key| repository[*key].as_str().map(PathBuf::from))
-        .collect();
-    // A commit read from Git objects has no root or checkout: its Git directory and its checkouts, one of which the
-    // run may have started in, are the repository's.
-    if let Some(git) = repository["git"]["directory"].as_str().map(Path::new) {
-        directories.push(git.to_path_buf());
-        directories.extend(checkouts(git));
-    }
-    directories.iter().filter_map(|directory| directory.canonicalize().ok()).collect()
+/// The machine's `program` (`dotnet`): the first on the extractor's `PATH` outside the examined repository, as the
+/// Python built-ins' interpreter is found ([`interpreter::resolve`]), so a program the repository holds, which it
+/// controls, never runs without trust. The .NET built-ins that only read files run their program on the `dotnet` this
+/// finds. Interim, as the bridges that use it are.
+pub fn machine_program(cx: &Context, program: &str) -> Result<PathBuf> {
+    let environment = cx.environment(&cx.granted()?);
+    let path = programs::path_of(&environment, cfg!(windows)).map(|path| path.to_string_lossy().into_owned());
+    interpreter::resolve(program, path.as_deref(), &repositories(cx))
 }
 
-/// The checkouts of the Git directory `git`: the one holding the `.git` it is in or under (a submodule's is in its
-/// superproject's `.git/modules`), the one its `core.worktree` names (a submodule's own), and its linked worktrees
-/// (each `worktrees/<name>/gitdir` names the `.git` file at the top of one).
-fn checkouts(git: &Path) -> Vec<PathBuf> {
-    let mut found: Vec<PathBuf> = git
-        .ancestors()
-        .find(|directory| directory.file_name().is_some_and(|name| name == ".git"))
-        .and_then(Path::parent)
-        .map(Path::to_path_buf)
-        .into_iter()
-        .collect();
-    if let Some(worktree) = std::fs::read(git.join("config")).ok().as_deref().and_then(core_worktree) {
-        found.push(git.join(worktree));
-    }
-    if let Ok(entries) = std::fs::read_dir(git.join("worktrees")) {
-        found.extend(entries.flatten().filter_map(|entry| {
-            let named = std::fs::read(entry.path().join("gitdir")).ok()?;
-            entry.path().join(os_path(named.trim_ascii_end())).parent().map(Path::to_path_buf)
-        }));
-    }
-    found
+/// The `PATH` the machine's `program` ([`machine_program`]) runs with: the extractor's, without relative directories or
+/// one in the examined repository ([`projections_extractor_sdk::programs::kept_directories`]), so what it runs by a bare
+/// name is never found there either, as the runner's probes without trust run. It reads the spelling a child sees
+/// ([`programs::path_of`]); set it with every other spelling of `PATH` removed ([`with_machine_path`]), or Windows may
+/// give the program another.
+pub fn machine_path(cx: &Context) -> Result<(String, String)> {
+    let environment = cx.environment(&cx.granted()?);
+    let path = programs::path_of(&environment, cfg!(windows)).unwrap_or_default();
+    let repositories = repositories(cx);
+    let excluded: Vec<&Path> = repositories.iter().map(PathBuf::as_path).collect();
+    let kept = projections_extractor_sdk::programs::kept_directories(&path, &excluded, cfg!(windows));
+    // A directory `PATH` can't hold leaves no search path rather than one that may hold a directory it shouldn't.
+    let kept = std::env::join_paths(kept)
+        .map(|kept| kept.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    Ok(("PATH".to_owned(), programs::or_no_search_path(kept)))
 }
 
-/// The `worktree` of the `[core]` section of a Git config's bytes, as Git writes it for a submodule.
-fn core_worktree(config: &[u8]) -> Option<PathBuf> {
-    let mut core = false;
-    for line in config.split(|byte| *byte == b'\n').map(<[u8]>::trim_ascii) {
-        if let Some(header) = line.strip_prefix(b"[") {
-            // The section's name runs to its `]`; a comment may follow.
-            let name = header.split(|byte| *byte == b']').next().unwrap_or_default();
-            core = name.trim_ascii().eq_ignore_ascii_case(b"core");
-        } else if core
-            && let Some((key, value)) = line.split(|byte| *byte == b'=').collect::<Vec<_>>().split_first()
-            && key.trim_ascii().eq_ignore_ascii_case(b"worktree")
-        {
-            return Some(os_path(&config_value(&value.join(&b'='))));
-        }
-    }
-    None
-}
-
-/// A Git config value as Git reads it: double quotes removed, `\\`, `\"`, `\n`, `\t` and `\b` unescaped, ended by
-/// `#` or `;` outside quotes, and trimmed of the whitespace outside quotes at its ends.
-fn config_value(raw: &[u8]) -> Vec<u8> {
-    let (mut value, mut kept, mut quoted, mut escaped) = (Vec::new(), 0, false, false);
-    for &byte in raw {
-        if escaped {
-            value.push(match byte {
-                b'n' => b'\n',
-                b't' => b'\t',
-                b'b' => 0x08,
-                other => other,
-            });
-            escaped = false;
-            kept = value.len();
-        } else if byte == b'\\' {
-            escaped = true;
-        } else if byte == b'"' {
-            quoted = !quoted;
-            kept = value.len();
-        } else if !quoted && (byte == b'#' || byte == b';') {
-            break;
-        } else if !quoted && byte.is_ascii_whitespace() && value.is_empty() {
-            continue;
-        } else {
-            value.push(byte);
-            if quoted || !byte.is_ascii_whitespace() {
-                kept = value.len();
-            }
-        }
-    }
-    value.truncate(kept);
-    value
-}
-
-/// A path from the bytes Git wrote for it: as they are on Unix, where a path may be any bytes, else as UTF-8.
-fn os_path(bytes: &[u8]) -> PathBuf {
-    #[cfg(unix)]
-    {
-        use std::os::unix::ffi::OsStrExt;
-        PathBuf::from(std::ffi::OsStr::from_bytes(bytes))
-    }
-    #[cfg(not(unix))]
-    {
-        PathBuf::from(String::from_utf8_lossy(bytes).into_owned())
-    }
+/// `environment` with [`machine_path`] its only search path: every spelling of `PATH` it holds (`Path` on Windows)
+/// removed first, so none but the vetted one reaches the program.
+pub fn with_machine_path(cx: &Context, environment: &mut BTreeMap<String, String>) -> Result<()> {
+    let (name, value) = machine_path(cx)?;
+    environment.retain(|name, _| !name.eq_ignore_ascii_case("PATH"));
+    environment.insert(name, value);
+    Ok(())
 }
 
 /// Why `id`'s program failed: the failure it reported, else that it failed, its error the first one, whose whole text

@@ -5,14 +5,23 @@
 // request changes, laid out once and drawn light and dark, in the browser's sandbox, with the built-in renderer for its
 // schema (a custom renderer is code the artifacts don't carry). It extracts nothing and needs no repository. It writes the images, each
 // comparison, comparison.json for the comment command and snapshots.json, which lists the images for the publish
-// command. With apng, it also records each changed projection's comparison as it plays, one animated PNG a theme.
+// command. With apng, it also records each changed projection's comparison as it plays, one animated PNG a color mode.
 import {spawnSync} from 'node:child_process'
 import {appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {randomUUID} from 'node:crypto'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
-import {drawThemes, predatesPlainPrArtifact, predatesRendererBundle, projectionId, refusedOption, sha256, snapshotIndex} from '../lib.mjs'
+import {
+  drawColorModes,
+  predatesPlainPrArtifact,
+  predatesRendererBundle,
+  projectionId,
+  refusedOption,
+  sha256,
+  snapshotIndex,
+} from '../lib.mjs'
 import {maxWidthInput} from '../max-width.mjs'
+import {showTheme} from '../theme.mjs'
 import {animatesProjection, animateProjections, publishedAnimations} from './animations.mjs'
 import {
   annotation,
@@ -67,6 +76,10 @@ const exportsPrArtifacts = environment.INPUT_PR_ARTIFACTS === 'true'
 const prArtifactArt = environment.INPUT_PR_ARTIFACT_ART !== 'false'
 // The most each image's width is; empty, they hug their content.
 const maxWidth = maxWidthInput(environment.INPUT_MAX_WIDTH)
+// The theme the images, recordings and viewers are drawn in (`github` by default), as `--theme`; empty draws them in
+// Projections' own. A CLI from before themes for images refuses it (`refuseTheme`), and draws in its own for the rest
+// of the run. The pull request artifact pages are always drawn in GitHub's.
+const imageTheme = showTheme(environment.INPUT_THEME, {onRefused: refuseTheme})
 rmSync(out, {recursive: true, force: true})
 rmSync(htmlOut, {recursive: true, force: true})
 mkdirSync(htmlOut, {recursive: true})
@@ -154,12 +167,25 @@ async function show(document, drawing, {timeout} = {}) {
 async function runShow(document, options, {timeout} = {}) {
   // Never --trust or --browser-no-sandbox: renderer code draws in the browser's sandbox. The only custom renderer is the
   // base's, as its push run packaged it (rendererArguments).
-  const args = ['show', '--from', document, ...options, ...rendererArguments]
-  console.log(`projections ${args.join(' ')}`)
-  const result = await runBounded(cli, args, {cwd: work, env: {...environment, NO_COLOR: '1'}, timeout})
+  const result = await imageTheme.drawing(options, themed => {
+    const args = ['show', '--from', document, ...themed, ...rendererArguments]
+    console.log(`projections ${args.join(' ')}`)
+    return runBounded(cli, args, {cwd: work, env: {...environment, NO_COLOR: '1'}, timeout})
+  })
   if (!predatesRendererBundle(result)) return result
   refuseCustomRenderers()
   return runShow(document, options, {timeout})
+}
+
+/** A CLI from before themes for images: it draws in Projections' own theme for the rest of the run, which the log says. */
+function refuseTheme() {
+  console.log(
+    annotation(
+      'warning',
+      'Projections compare',
+      `Projections ${plan.cli} can't draw images in a theme, so they're drawn in Projections' own`,
+    ),
+  )
 }
 
 /**
@@ -179,26 +205,30 @@ function refuseCustomRenderers() {
 }
 
 /**
- * Draws `document` light and dark into the output directory, laid out once and drawn in each theme (a CLI from before
- * that draws each theme on its own): its images, the CLI's text and notes.
+ * Draws `document` light and dark into the output directory, laid out once and drawn in each color mode (a CLI from before
+ * that draws each color mode on its own): its images, the CLI's text and notes.
  */
 async function draw(id, document) {
   const notes = []
   const images = []
   let text
-  for (const run of await drawThemes(out, id, drawing => show(document, drawing), {maxWidth})) {
+  for (const run of await drawColorModes(out, id, drawing => show(document, drawing), {maxWidth})) {
     const {result} = run
     // The CLI prints the change list before it draws, so it is kept even when drawing fails.
     text ??= result.stdout.trim()
     if (result.status !== 0) {
       const message = failure(result)
-      console.log(annotation('warning', `Projection ${id}`, `Couldn't draw it (${run.themes.join(' and ')}): ${message}`))
+      console.log(annotation('warning', `Projection ${id}`, `Couldn't draw it (${run.colorModes.join(' and ')}): ${message}`))
       notes.push(`Couldn't draw it: ${message}`)
       break
     }
     keepNotes(id, result.stderr, notes)
     images.push(
-      ...run.themes.map(theme => ({theme, path: imageName(id, theme), sha256: sha256(readFileSync(path.join(out, imageName(id, theme))))})),
+      ...run.colorModes.map(colorMode => ({
+        colorMode,
+        path: imageName(id, colorMode),
+        sha256: sha256(readFileSync(path.join(out, imageName(id, colorMode)))),
+      })),
     )
   }
   return {images, text, notes}
@@ -375,7 +405,7 @@ const animated = publishedAnimations(out, projections, animationSeconds)
 
 const index = {
   format: 'projections.pull-request-comparison',
-  version: 0,
+  version: 1,
   repository: plan.repository,
   number: plan.number,
   base: plan.base,
@@ -396,7 +426,7 @@ const snapshots = [
 ]
 writeFileSync(
   path.join(out, snapshotIndex),
-  `${JSON.stringify({format: 'projections.snapshots', version: 0, of: 'comparison', subject, snapshots}, null, 2)}\n`,
+  `${JSON.stringify({format: 'projections.snapshots', version: 1, of: 'comparison', subject, snapshots}, null, 2)}\n`,
 )
 rmSync(work, {recursive: true, force: true})
 const affected = projections.filter(projection => projection.notable).length

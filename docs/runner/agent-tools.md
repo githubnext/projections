@@ -146,7 +146,7 @@ breaking—and flags drift across surfaces such as a stale VS Code manifest. Run
 ## The viewer
 
 ```sh
-projections view [--open] [--trust] [--port N] [-p ID] [--choice CHOICE | --before REV --after REV] [--mode MODE] [--viewer NAME] [--theme SEED]
+projections view [--open] [--trust] [--port N] [-p ID] [--choice CHOICE | --before REV --after REV] [--mode MODE] [--viewer NAME] [--theme THEME]
 projections view show|current|screenshot|refresh [--viewer NAME]
 projections view stop [--rotate]
 ```
@@ -254,8 +254,8 @@ app's theme
 
 In Claude Code's Preview pane (the Claude app), `preview_start` only launches
 servers declared in `.claude/launch.json`. Have the agent add an entry that runs
-the viewer in the foreground on a fixed port with Claude's palette, start it,
-and navigate the Preview tab to the full URL printed by
+the viewer in the foreground on a fixed port in the claude theme, start it, and
+navigate the Preview tab to the full URL printed by
 `projections view show --theme claude` (the bare port only displays a prompt
 asking for the full link):
 
@@ -319,7 +319,7 @@ If an app embeds the viewer in its own browser pane—for instance, a custom age
 harness—it cannot push a theme the way the Copilot app or VS Code does, so the
 viewer's default whites and greys can clash with the surrounding UI. Instead,
 the agent can pass a **theme seed**: a small set of colors and font families for
-each color mode from which the viewer derives its full palette (stage, cards,
+each color mode from which the viewer derives its whole theme (stage, cards,
 bands, rules, focus ring, accent, and contrast-corrected change colors), just as
 it does for the Copilot app.
 
@@ -361,6 +361,14 @@ it does for the Copilot app.
   applied).
 - Precedence is: a theme in the URL, a seed or a built-in theme's name,
   overrides the Copilot app's theme, which overrides the default theme.
+- The self-contained page `projections show|compare --html FILE` writes takes a
+  theme too, with `--theme THEME`, written into the file, and from its own
+  `?theme=` (see [HTML pages](html-pages.md#theme)).
+- `?color-mode=light` or `?color-mode=dark` in the URL pins the page's color
+  mode over the app's and the system's. The person's own choice of light or
+  dark, and VS Code's color theme, still come first. An `--html` page takes it
+  too, over the one `--color-mode` wrote into it (see
+  [HTML pages](html-pages.md#color-mode)).
 
 #### Built-in themes
 

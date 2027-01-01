@@ -7,6 +7,7 @@ import {
   lineOf,
   lockedCrates,
   pathDependencies,
+  type PythonPackage,
   readRelease,
   table,
   tagVersion,
@@ -14,6 +15,7 @@ import {
   type VersionProblem,
 } from './release.ts'
 import {pendingRemovals} from './pending-removals.ts'
+import {overdueDeprecations} from './deprecations.ts'
 import {readText} from './repo.ts'
 import {isRecord, isString, optional, parseJson, recordOf, shape} from './guards.ts'
 
@@ -42,7 +44,7 @@ function ownVersionProblems(
  */
 export function versionProblems(root: string, tag?: string): VersionProblem[] {
   const problems: VersionProblem[] = []
-  const {version, crates, workspaces, python, dotnet, maven, composer, mix} = readRelease(root)
+  const {version, crates, workspaces, python, dotnet, maven, composer, mix, ruby} = readRelease(root)
   const cargo = readText(root, 'Cargo.toml') ?? ''
   if (!version) {
     problems.push({file: 'Cargo.toml', message: 'Cargo.toml has no [workspace.package] version, the release version'})
@@ -50,6 +52,7 @@ export function versionProblems(root: string, tag?: string): VersionProblem[] {
   }
   if (!isVersion(version)) problems.push({file: 'Cargo.toml', message: `The release version ${version} is not MAJOR.MINOR.PATCH`})
   problems.push(...pendingRemovals(root, version))
+  problems.push(...overdueDeprecations(root, version))
   if (tag !== undefined) {
     const tagged = tagVersion(tag)
     const index = cargo.indexOf(`"${version}"`)
@@ -99,15 +102,7 @@ export function versionProblems(root: string, tag?: string): VersionProblem[] {
     }
   }
 
-  for (const pythonPackage of python) {
-    problems.push(
-      ...ownVersionProblems(
-        pythonPackage,
-        version,
-        found => `The Python package is ${found}, not the release version ${version}: set [project] version`,
-      ),
-    )
-  }
+  for (const pythonPackage of python) problems.push(...pythonProblems(pythonPackage, version))
   for (const props of dotnet) {
     problems.push(
       ...ownVersionProblems(props, version, found => `The .NET packages are ${found}, not the release version ${version}: set <Version>`),
@@ -118,6 +113,7 @@ export function versionProblems(root: string, tag?: string): VersionProblem[] {
   const ownVersions = [
     ...composer.map(manifest => ({manifest, what: 'The Composer package', field: '"version"'})),
     ...mix.map(manifest => ({manifest, what: 'The Hex package', field: '@version'})),
+    ...ruby.map(manifest => ({manifest, what: 'The Ruby gem', field: 'VERSION'})),
   ]
   for (const {manifest, what, field} of ownVersions) {
     problems.push(
@@ -213,4 +209,22 @@ function workspaceDependencies(manifest: Record<string, unknown>): [string, unkn
 /** What a lockfile entry must agree with its manifest on: the version and the ranges of every dependency. */
 function lockEntry(manifest: Record<string, unknown>) {
   return {version: manifest.version, ...Object.fromEntries(dependencyFields.map(field => [field, manifest[field] ?? {}]))}
+}
+
+/** A Python package's own version and its exact requirements of those that release with it, held to `version`. */
+function pythonProblems(pythonPackage: PythonPackage, version: string): VersionProblem[] {
+  return [
+    ...ownVersionProblems(
+      pythonPackage,
+      version,
+      found => `The Python package is ${found}, not the release version ${version}: set [project] version`,
+    ),
+    ...pythonPackage.dependencies.flatMap(dependency =>
+      ownVersionProblems(
+        {...pythonPackage, version: dependency},
+        version,
+        found => `The Python package requires ${dependency.name}==${found}, which releases with it at ${version}`,
+      ),
+    ),
+  ]
 }

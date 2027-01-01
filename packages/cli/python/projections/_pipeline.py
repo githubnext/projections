@@ -16,6 +16,7 @@ from typing import Any, Generic, TypeVar
 from ._canonical import canonical_json
 from ._extraction import _sort_key
 from ._messages import _say
+from ._words import STAGE_FAILED, _message
 
 Analysis = TypeVar("Analysis")
 Step = TypeVar("Step")
@@ -240,17 +241,25 @@ class StageFailedError(Exception):
         self.stage = stage
 
 
-# The errors pipelines raised for stages that failed, each with its words: an error raised another way, whatever it
-# says, never reaches a summary as a stage's. Held weakly, so a handled failure and what it holds are freed.
-_raised: weakref.WeakKeyDictionary[StageFailedError, str] = weakref.WeakKeyDictionary()
+# The errors pipelines raised for stages that failed, each with its words and those words as the SDKs' message: an
+# error raised another way, whatever it says, never reaches a summary as a stage's. Held weakly, so a handled failure
+# and what it holds are freed.
+_raised: weakref.WeakKeyDictionary[StageFailedError, tuple[str, dict]] = weakref.WeakKeyDictionary()
 
 
-def _stage_words(error: object) -> str | None:
-    """The words a pipeline raised `error` with, for a stage that failed; `None` for any other value."""
+def _stage_said(error: object) -> tuple[str, dict] | None:
+    """The words a pipeline raised `error` with, for a stage that failed, and them as the SDKs' message; `None` for any
+    other value."""
     # Its type, never its own `__class__`, which could run anything: the registry holds only `StageFailedError`s.
     if type(error) is not StageFailedError:
         return None
     return _raised.get(error)
+
+
+def _stage_words(error: object) -> str | None:
+    """The words a pipeline raised `error` with, for a stage that failed; `None` for any other value."""
+    said = _stage_said(error)
+    return None if said is None else said[0]
 
 
 class Pipeline(Generic[Analysis, Step]):
@@ -307,6 +316,7 @@ class Pipeline(Generic[Analysis, Step]):
                 stage.run(context)
             except Exception as error:
                 failure = StageFailedError(stage.name)
-                _raised[failure] = str(failure)
+                # The name as written, quoted as the words quote it.
+                _raised[failure] = (str(failure), _message(STAGE_FAILED, stage=json.dumps(stage.name, ensure_ascii=False)))
                 raise failure from error
         context.finish()

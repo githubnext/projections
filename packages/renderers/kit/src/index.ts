@@ -14,7 +14,9 @@ export * from './layout.js'
 export {boxEdgeTurn, corridorLanes, corridorWidth, type CorridorRun, type EdgeTurn} from './edge-arrows/corridor.js'
 export {NoRouteError, boxEdge, routeBoxEdge, type BlockedBoxEdge, type BoxEdge, type BoxEdgeOptions} from './edge-arrows/box-edge.js'
 export {boundaryAround, boundaryCornerClearance, boundaryGutter, boundaryPadding, type ArrowBoundary} from './edge-arrows/boundaries.js'
-export {boundaryGaps, gapCentre, type BoundaryGap, type GapRun, type GapRunEnd} from './edge-arrows/gaps.js'
+// eslint-disable-next-line @typescript-eslint/no-deprecated -- The UK-spelled names stay until 0.17.0 (deprecations: renderer-uk-names).
+export {gapCentre} from './edge-arrows/gaps.js'
+export {boundaryGaps, gapCenter, type BoundaryGap, type GapRun, type GapRunEnd} from './edge-arrows/gaps.js'
 export {gapLanes} from './edge-arrows/gap-lanes.js'
 export {gapAlignedPort} from './edge-arrows/gap-alignment.js'
 export * from './edge-arrows.js'
@@ -38,11 +40,25 @@ export * from './morph-clearance.js'
 export * from './padded-morph.js'
 export type * from './graph-transition.js'
 export * from './emphasis.js'
-export {kitMessages, type KitMessageId, type KitMessages} from './messages.js'
+export {
+  formatKitMessage,
+  kitCatalogProblems,
+  kitMessageProblems,
+  type KitCatalog,
+  type KitCatalogs,
+  kitWord,
+  kitMessages,
+  type KitMessageArguments,
+  type KitMessageId,
+  type KitMessages,
+  type KitMessageWithArguments,
+  type KitWordId,
+} from './messages.js'
 export * from './domain.js'
 export * from './diff/model.js'
 export * from './diff/fields.js'
 export * from './diff/lines.js'
+export * from './diff/line-words.js'
 export * from './diff/relationship-lines.js'
 export * from './diff/prose-diff.js'
 export * from './diff/list-diff.js'
@@ -73,8 +89,10 @@ export * from './mass-fold.js'
 export * from './change-groups.js'
 export {changedEnds, drawnItem, drawnSize, drawsChange, nothingDrawn, totalDrawn, type DrawnLink, type DrawnRow} from './drawn.js'
 export {followContext, placingContext} from './scope-context.js'
-export {connectingContext, isNeighbourGroup, neighbourGroupMinimum, neighbourGroupPrefix, unconnectedCards} from './scope-neighbourhood.js'
-export type {ConnectingContext, NeighbourGroup} from './scope-neighbourhood.js'
+export {connectingContext, isNeighborGroup, neighborGroupMinimum, neighborGroupPrefix, unconnectedCards} from './scope-neighborhood.js'
+export type {ConnectingContext, NeighborGroup} from './scope-neighborhood.js'
+// eslint-disable-next-line @typescript-eslint/no-deprecated -- The UK-spelled names stay until 0.17.0 (deprecations: renderer-uk-names).
+export {isNeighbourGroup, neighbourGroupMinimum, neighbourGroupPrefix, type NeighbourGroup} from './scope-neighborhood.js'
 export {layoutFilter, partOwners} from './scope-filter.js'
 export type {ContextPaths} from './scope-context.js'
 export type {ChangesScope, Folded, ScopedModel, ScopedParts, ScopeView} from './scope.js'
@@ -84,7 +102,9 @@ export {listCap, type ListCap} from './list-cap.js'
 export {cardBox, drawnEdge, edgeEnd, raisedEdges, type OrderedEdge} from './graph-canvas/edges.js'
 export {relationshipFieldLines} from './graph-canvas/relationship-fields.js'
 export {declaredKindLabels, edgeLabels, kindsAmbiguous, labelText} from './graph-canvas/edge-labels.js'
-export type {EdgeLabel, EdgeLabelContext, EdgeLabelPart, EdgeLabelTone, LabelledEdge} from './graph-canvas/edge-labels.js'
+export type {EdgeLabel, EdgeLabelContext, EdgeLabelPart, EdgeLabelTone, LabeledEdge} from './graph-canvas/edge-labels.js'
+// eslint-disable-next-line @typescript-eslint/no-deprecated -- The UK-spelled names stay until 0.17.0 (deprecations: renderer-uk-names).
+export type {LabelledEdge} from './graph-canvas/edge-labels.js'
 export {straightRuns, type StraightRun} from './graph-canvas/edge-label-runs.js'
 export {placeEdgeLabels, pillSize} from './graph-canvas/edge-label-placement.js'
 export type {EdgeLabelObstacles, EdgeLabelRequest, LabelBox, PlacedEdgeLabel, TextMeasure} from './graph-canvas/edge-label-placement.js'

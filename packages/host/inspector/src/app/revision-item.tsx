@@ -103,11 +103,11 @@ function StatusIcon({status}: {status: RowState['status'] | undefined}) {
   return <GitCommitHorizontal aria-hidden="true" className="pj:h-3.5 pj:w-3.5 pj:text-muted-foreground" />
 }
 
-/** A revision's status line: why it failed, cancelled, extracting or queued, how long it took once extracted, else its detail. */
+/** A revision's status line: why it failed, canceled, extracting or queued, how long it took once extracted, else its detail. */
 function statusLine(state: RowState | undefined, detail: string | undefined): string {
   const status = state?.status
   if (status === 'failed') return state?.error ?? 'Extraction failed'
-  if (status === 'cancelled') return 'Cancelled'
+  if (status === 'canceled') return 'Canceled'
   if (status === 'running') return 'Extracting…'
   if (status === 'queued') return 'Queued'
   if (status !== 'done') return detail ?? ''

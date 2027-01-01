@@ -19,9 +19,10 @@ use crate::{
 
 mod color_mode;
 mod pages;
+mod theme;
 
 pub use color_mode::ColorMode;
-pub(super) use color_mode::chosen_color_mode;
+pub(super) use theme::{screenshot_theme, theme_argument};
 
 #[derive(Clone, Copy, ValueEnum)]
 pub enum Side {
@@ -76,9 +77,18 @@ impl Png {
         })
     }
 
-    /// The color modes images draw in, in order: `--color-mode`'s, or the deprecated `--theme`'s.
-    fn color_modes(&self) -> &[ColorMode] {
-        color_mode::given(&self.color_mode, &self.theme)
+    /// The color modes images draw in, in order: `--color-mode`'s; light without it.
+    fn color_modes(&self) -> Vec<ColorMode> {
+        theme::color_modes(&self.color_mode)
+    }
+
+    /// The color mode the `--html` page opens in: the one mode `--color-mode` gives; none for both or neither, so the
+    /// page follows its reader's system.
+    fn page_color_mode(&self) -> Option<&'static str> {
+        match self.color_mode.as_slice() {
+            [mode] => Some(mode.name()),
+            _ => None,
+        }
     }
 
     /// The images `--png` writes: one for each color mode, in its order, at FILE itself for one mode, else at
@@ -93,7 +103,7 @@ impl Png {
         let Some(path) = path else {
             return Vec::new();
         };
-        match self.color_modes() {
+        match self.color_modes().as_slice() {
             [theme] => vec![(*theme, path.to_owned())],
             themes => themes.iter().map(|theme| (*theme, themed_path(path, *theme))).collect(),
         }
@@ -127,17 +137,18 @@ impl Png {
     next_help_heading = "Image",
     group(clap::ArgGroup::new("image").args(["png", "frames", "apng"]).multiple(true)),
     group(clap::ArgGroup::new("playback").args(["frames", "apng"]).multiple(true)),
+    group(clap::ArgGroup::new("colored").args(["png", "frames", "apng", "html"]).multiple(true)),
     group(clap::ArgGroup::new("drawing").args(["png", "frames", "apng", "pr_artifact"]).multiple(true))
 )]
 pub struct Png {
     /// Also draw it with its real renderer in a headless browser, to a new PNG FILE
     #[arg(long, value_name = "FILE", conflicts_with_all = ["frames", "apng"])]
     pub png: Option<PathBuf>,
-    /// Also write it to a new self-contained HTML FILE that presents it with its real renderer, interactively, from file:// with no server or network. The image options don't apply to it
+    /// Also write it to a new self-contained HTML FILE that presents it with its real renderer, interactively, from file:// with no server or network. --theme and --color-mode apply to it; the other image options don't
     #[arg(long, value_name = "FILE")]
     pub html: Option<PathBuf>,
     /// Also write a self-contained HTML FILE to publish as a GitHub pull request artifact (embedded_html): the --html
-    /// page in GitHub's look, its engine in JavaScript, presenting the comparison as saved (it holds no comparator).
+    /// page in GitHub's theme, its engine in JavaScript, presenting the comparison as saved (it holds no comparator).
     /// It shows a loading indicator from its first paint until the view has drawn, and the text summary wherever its
     /// scripts can't run. It leaves custom renderers out
     #[arg(long, value_name = "FILE", conflicts_with = "playback")]
@@ -158,26 +169,19 @@ pub struct Png {
     /// The color mode to draw in, light or dark, or both, comma-separated (light,dark): both lays the image out once, in
     /// the first, and redraws it in the second at the same size rather than drawing it again from scratch; --png FILE
     /// then writes one image for each, the color mode before FILE's extension (--png files.png writes files.light.png and
-    /// files.dark.png), and --apng FILE and --frames DIR likewise record the playback in each, on the same page
-    #[arg(
-        long,
-        value_enum,
-        value_name = "MODE",
-        value_delimiter = ',',
-        default_value = "light",
-        requires = "image"
-    )]
+    /// files.dark.png), and --apng FILE and --frames DIR likewise record the playback in each, on the same page. One
+    /// mode is also the one the --html page opens in, unless its reader chooses one, a page framing it says one or its
+    /// URL's ?color-mode= names one; both, or none, leaves the page to its reader's system [default: light]
+    #[arg(long, value_enum, value_name = "MODE", value_delimiter = ',', requires = "colored")]
     pub color_mode: Vec<ColorMode>,
-    /// Deprecated: --color-mode replaces it
-    #[arg(
-        long,
-        value_enum,
-        value_delimiter = ',',
-        hide = true,
-        requires = "image",
-        conflicts_with = "color_mode"
-    )]
-    pub theme: Vec<ColorMode>,
+    /// The theme images and the --html page are drawn in, as the site that shows them: a built-in theme's name (`projector`,
+    /// Projections' own; `github`, GitHub's; `claude`; `chatgpt`; `t3code`), or a theme seed, inline JSON or a JSON file
+    /// (`./github` for a file named github), `{"light": {"background": …, "border": …}, "dark": {…}}`, as `view --theme`
+    /// takes one. The page takes it in the color modes it covers, whichever mode it opens in (see --color-mode), a theme
+    /// in its URL's `?theme=` overrides it mode by mode, and a framing page's `theme` message overrides both. A seed's fonts are family names the reader already has: the page loads none. The --pr-artifact page is
+    /// drawn in `github` [default: the page's own theme, projector]
+    #[arg(long, value_name = "THEME", value_parser = theme_argument)]
+    pub theme: Option<String>,
     /// How the image frames the renderer's content
     #[arg(long, value_enum, default_value = "card", requires = "image")]
     pub frame: ImageFrame,
@@ -208,7 +212,7 @@ pub struct Png {
     /// Open the image on a comparison's changes or on everything [default: the start of the view, a diff included]
     #[arg(long, value_enum, value_name = "WHAT", requires = "image")]
     pub focus: Option<FocusOn>,
-    /// Open the image on one item, by its ID, centred with what it connects to (an unchanged item the Changes scope
+    /// Open the image on one item, by its ID, centered with what it connects to (an unchanged item the Changes scope
     /// leaves out opens on every item, as `--focus all`)
     #[arg(long, value_name = "ID", requires = "image")]
     pub entity: Option<String>,
@@ -311,7 +315,8 @@ pub(super) async fn draw_with(
     let exported = document.clone();
     let export = {
         let (document, revision, bundle) = (document.clone(), override_revision.clone(), renderer_bundle.clone());
-        let (repo, trust) = (runner.repo.clone(), runner.trust);
+        let (repo, trust, theme) = (runner.repo.clone(), runner.trust, png.theme.clone());
+        let color_mode = png.page_color_mode();
         move |target: html_export::Target| html_export::Request {
             document: document.clone(),
             repo: repo.clone(),
@@ -320,6 +325,8 @@ pub(super) async fn draw_with(
             definition_revision: revision.clone(),
             renderer_bundle: bundle.clone(),
             withhold: None,
+            theme: theme.clone(),
+            color_mode,
             target,
         }
     };
@@ -374,8 +381,8 @@ pub(super) async fn draw_with(
         }),
         progress: png.progress,
         focus: png.focus(),
-        theme: png.color_modes()[0].snapshot(),
-        look: snapshot::Look::Projections,
+        color_mode: png.color_modes()[0].snapshot(),
+        page_theme: png.theme.clone(),
         fitted: true,
         frame: match png.frame {
             ImageFrame::Card => snapshot::Frame::Card,
@@ -391,7 +398,7 @@ pub(super) async fn draw_with(
         cancel,
     };
     if png.plays() {
-        let also: Vec<snapshot::Theme> = png.color_modes()[1..].iter().map(|theme| theme.snapshot()).collect();
+        let also: Vec<snapshot::ColorMode> = png.color_modes()[1..].iter().map(|mode| mode.snapshot()).collect();
         let recording = snapshot::record(request, 1000.0 / png.fps, &also).await?;
         for notice in &recording.notices {
             eprintln!("projections: note: {}", crate::render::printable_lines(notice));
@@ -414,10 +421,10 @@ pub(super) async fn draw_with(
         return Ok(Drawn::Complete);
     }
     let images = png.images();
-    let also: Vec<snapshot::Theme> = images[1..].iter().map(|(theme, _)| theme.snapshot()).collect();
-    let rendered = snapshot::render_themes(request, &also, &browser::Pool::single_use()).await?;
-    // Every theme's image has the first's notices and warnings: only what differs is said again.
-    let (first, _) = rendered.split_first().expect("an image for each theme");
+    let also: Vec<snapshot::ColorMode> = images[1..].iter().map(|(mode, _)| mode.snapshot()).collect();
+    let rendered = snapshot::render_color_modes(request, &also, &browser::Pool::single_use()).await?;
+    // Every color mode's image has the first's notices and warnings: only what differs is said again.
+    let (first, _) = rendered.split_first().expect("an image for each color mode");
     for notice in &first.notices {
         eprintln!("projections: note: {}", crate::render::printable_lines(notice));
     }
@@ -513,11 +520,6 @@ fn check_drawing(png: &Png, comparison: bool) -> Result<()> {
         png.fps.is_finite() && (1.0..=60.0).contains(&png.fps),
         "--fps must be between 1 and 60"
     );
-    let modes = png.color_modes();
-    ensure!(
-        modes.len() == 1 || (modes.len() == 2 && modes[0] != modes[1]),
-        "--color-mode names light or dark, or both once each"
-    );
     ensure!(
         comparison || !matches!(png.focus, Some(FocusOn::Changes)),
         "--focus changes applies to comparisons"
@@ -532,6 +534,13 @@ fn check_drawing(png: &Png, comparison: bool) -> Result<()> {
 /// Fails before any extraction when `--png` can't be written or drawn.
 /// `comparison` is unknown for a saved document until it is read.
 pub(super) fn ready_to_draw(png: &Png, comparison: Option<bool>) -> Result<()> {
+    png.check_theme()?;
+    // Checked for the --html page too, which opens in the one mode given.
+    let modes = png.color_modes();
+    ensure!(
+        modes.len() == 1 || (modes.len() == 2 && modes[0] != modes[1]),
+        "--color-mode names light or dark, or both once each"
+    );
     pages::ready(png)?;
     let images: Vec<PathBuf> = [png.png.as_deref(), png.frames.as_deref(), png.apng.as_deref()]
         .into_iter()

@@ -1,6 +1,6 @@
 //! A projection's custom renderer, as the CI producer packages it in its batch (`show --all`, artifact version 3):
 //! the renderer's output, read from the job's checkout when the batch projects it (where the job's own build wrote
-//! it, it was committed, or, with trust, its package's `build.command` builds it now), or from another revision's
+//! it, it was committed, or its package's `build.command` builds it now), or from another revision's
 //! commit, where only committed output is there; or why there is none. Only a self-contained output travels for now:
 //! a bundle's or a directory output's `index.html`, or a single-document output.
 
@@ -132,7 +132,7 @@ impl Runner {
         })
     }
 
-    /// The renderer's output in `tree`: built now only in the checkout, with trust.
+    /// The renderer's output in `tree`: built now only in the checkout.
     fn package_renderer(&self, definition: &Value, location: &Location, tree: &Tree) -> Result<Packaged> {
         let root = self.repository_root()?;
         let (directory, single) = match location {
@@ -157,24 +157,13 @@ impl Runner {
                             ),
                         )));
                     }
-                } else if let Some(build) = &source.build {
-                    if !root.join(&output).join("index.html").is_file() && !self.trust {
-                        return Ok(Packaged::Missing(diagnostic(
-                            UNAVAILABLE,
-                            format!(
-                                "The renderer {package}'s output {output} isn't there: build it in the job before Projections runs (`{}`), or grant trust (`trust: true`) so the Action builds it",
-                                build.display()
-                            ),
-                        )));
-                    }
-                    if self.trust
-                        && let Err(error) = crate::renderer_builds::build_once(&root, definition)
-                    {
-                        return Ok(Packaged::Missing(diagnostic(
-                            INVALID,
-                            format!("The renderer {package} didn't build: {error}"),
-                        )));
-                    }
+                } else if source.build.is_some()
+                    && let Err(error) = crate::renderer_builds::build_once(&root, definition)
+                {
+                    return Ok(Packaged::Missing(diagnostic(
+                        INVALID,
+                        format!("The renderer {package} didn't build: {error}"),
+                    )));
                 }
                 match source.output {
                     Output::Directory(_) => (output, None),

@@ -31,8 +31,8 @@ pub fn projections() -> Command {
 }
 
 /// A runner of `root`, in this process, with [`cache`] as its per-user cache.
-pub fn runner(root: PathBuf, trust: bool) -> Runner {
-    Runner::new(root, trust).with_cache_base(&cache())
+pub fn runner(root: PathBuf) -> Runner {
+    Runner::new(root).with_cache_base(&cache())
 }
 
 /// Installs the project's own Prisma in the repository at `root`, as a project installs its packages, and has Git ignore

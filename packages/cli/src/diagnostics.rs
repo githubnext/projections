@@ -4,7 +4,7 @@
 //! with `--json`, as a `projections.error` document; the Inspector shows the
 //! same diagnostics.
 
-use crate::runtime::{InstallNeedsNetwork, InvalidDefinition, InvalidInput, ProcessFailure, TrustRequired};
+use crate::runtime::{InstallNeedsNetwork, InvalidDefinition, InvalidInput, ProcessFailure};
 use serde_json::{Value, json};
 
 /// How an error carrying the Engine's diagnostics starts, the diagnostics as JSON after it.
@@ -61,14 +61,6 @@ pub fn error_diagnostics(error: &anyhow::Error) -> Vec<Value> {
 /// A failure report: `{code, message, hint?, diagnostics, stderr?}`.
 pub fn report(error: &anyhow::Error) -> Value {
     let message = format!("{error:#}");
-    if error.chain().any(|cause| cause.is::<TrustRequired>()) {
-        return json!({
-            "code": "TRUST_REQUIRED",
-            "message": message,
-            "hint": "This projection runs repository code. Review it, then add --trust.",
-            "diagnostics": [],
-        });
-    }
     if let Some(blocked) = error.chain().find_map(|cause| cause.downcast_ref::<InstallNeedsNetwork>()) {
         return json!({
             "code": "INSTALL_NEEDS_NETWORK",

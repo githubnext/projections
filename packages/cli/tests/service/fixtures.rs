@@ -191,12 +191,11 @@ async fn fixtures_mode_serves_scenarios_and_renderers_without_a_repository() {
     fixture.close().await;
 }
 
-/// A bundle the scenarios name is repository code: without --trust it is served
-/// only when named with --renderer, and otherwise withheld with why.
+/// A bundle the scenarios name is served, named with --renderer or not.
 #[tokio::test]
-async fn bundles_the_scenarios_name_need_trust_or_renderer() {
-    for (trust, named, served) in [(false, false, false), (false, true, true), (true, false, true)] {
-        let fixture = Fixture::fixtures_with(trust, named, |_| {}).await.unwrap();
+async fn bundles_the_scenarios_name_are_served() {
+    for named in [false, true] {
+        let fixture = Fixture::fixtures_with(named, |_| {}).await.unwrap();
         let fixtures = fixture.get("/api/fixtures").await.json();
         let custom = &fixtures["scenarios"][1];
         let renderer = fixtures["renderers"]
@@ -206,14 +205,9 @@ async fn bundles_the_scenarios_name_need_trust_or_renderer() {
             .find(|renderer| renderer["key"] == custom["renderer"]["bundle"])
             .unwrap()
             .clone();
-        assert_eq!(renderer["url"].is_string(), served, "{trust} {named}: {renderer}");
-        if served {
-            let document = fixture.request("GET", renderer["url"].as_str().unwrap(), vec![], b"").await;
-            assert_eq!(document.status, 200);
-        } else {
-            assert!(renderer["withheld"].as_str().unwrap().contains("--trust"), "{renderer}");
-            assert!(renderer.get("manifest").is_none());
-        }
+        assert!(renderer["url"].is_string(), "{named}: {renderer}");
+        let document = fixture.request("GET", renderer["url"].as_str().unwrap(), vec![], b"").await;
+        assert_eq!(document.status, 200);
         fixture.close().await;
     }
 }
@@ -307,11 +301,7 @@ async fn fixtures_mode_requires_a_safe_probe_and_existing_paths() {
             custom_renderers: false,
             renderer_bundle: None,
             assets: viewer.clone(),
-            fixtures: Some(service::FixturesOptions {
-                sources,
-                renderers,
-                trust: false,
-            }),
+            fixtures: Some(service::FixturesOptions { sources, renderers }),
             executable: Some(env!("CARGO_BIN_EXE_projections").into()),
             explore: None,
             candidates: Vec::new(),
@@ -357,11 +347,11 @@ async fn repository_mode_has_no_fixtures_api_or_probe() {
 impl Fixture {
     /// Fixtures mode over the `graph` scenarios, trusted to serve the bundle they name.
     async fn fixtures(viewer_setup: impl FnOnce(&Path)) -> Result<Self> {
-        Self::fixtures_with(true, false, viewer_setup).await
+        Self::fixtures_with(false, viewer_setup).await
     }
 
     /// Fixtures mode over the `graph` scenarios; `named` passes their bundle as `--renderer`.
-    async fn fixtures_with(trust: bool, named: bool, viewer_setup: impl FnOnce(&Path)) -> Result<Self> {
+    async fn fixtures_with(named: bool, viewer_setup: impl FnOnce(&Path)) -> Result<Self> {
         let root = std::env::current_dir()
             .unwrap()
             .join("target")
@@ -381,7 +371,6 @@ impl Fixture {
             fixtures: Some(service::FixturesOptions {
                 renderers: if named { vec![graph.join("dist")] } else { Vec::new() },
                 sources: vec![graph],
-                trust,
             }),
             executable: Some(env!("CARGO_BIN_EXE_projections").into()),
             explore: None,

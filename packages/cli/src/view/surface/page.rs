@@ -93,15 +93,9 @@ fn mode_line(view: &Value) -> String {
     )
 }
 
-/// What the agent does about trust; the page asks the person to ask the agent for it.
-pub(super) const RESTART_WITH_TRUST: &str = "Review the projection's code (its extractor and renderer), then run `projections view --trust`: it replaces this viewer at the same URL, and the page reconnects. Ask the person first if the code isn't yours to judge.";
-
 fn status(lines: &mut Vec<String>, summary: &Value) {
     match summary["status"].as_str() {
         Some("extracting") => lines.push("Status: extracting; what follows may be the pair shown before.".to_owned()),
-        Some("trust") => lines.push(format!(
-            "Status: needs trust: its extractor is repository code and the viewer runs without --trust. {RESTART_WITH_TRUST}"
-        )),
         Some("failed") => {
             lines.push("Status: failed. The page says only that the extractor didn't run; why:".to_owned());
             for failure in summary["failures"].as_array().into_iter().flatten() {

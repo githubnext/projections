@@ -5,8 +5,7 @@
 //! `prepare` steps (such as `npm ci`) run in a workspace before a toolchain
 //! extractor runs there, each only when the hash of its key files (typically
 //! lockfiles) changed since its last successful run there. They run repository
-//! code, so they need trust exactly as extractors do; unlike extraction they may
-//! use the network. Nothing runs in the user's working tree unless asked
+//! code, as extractors do; unlike extraction they may use the network. Nothing runs in the user's working tree unless asked
 //! (`projections prepare`), as with tests.
 
 use anyhow::{Context, Result, bail, ensure};
@@ -16,10 +15,8 @@ use std::collections::BTreeSet;
 
 mod run;
 
-pub(crate) use run::PREPARE_VARIABLES;
 pub use run::{
-    Options, PrepareTrustRequired, Records, StepFailure, blobs, checkout_keys, contents, current, error_first, files, keys, prepare,
-    status, step_variables,
+    Options, Records, StepFailure, blobs, checkout_keys, contents, current, error_first, files, keys, prepare, status, step_variables,
 };
 
 /// The environment file's name in a definition directory.

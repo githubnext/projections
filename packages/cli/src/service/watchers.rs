@@ -101,7 +101,7 @@ pub(super) async fn watch_workspace(
         // A change is reported once the files are quiet, so a save that truncates
         // and then writes, or writes in chunks, is one change, read whole.
         let Ok(current) = tokio::task::spawn_blocking(move || {
-            let runner = Runner::new(root.clone(), false);
+            let runner = Runner::new(root.clone());
             let current = crate::workspace::state(&runner, &root, &default_branch);
             if current == unchanged {
                 return current;
@@ -119,7 +119,7 @@ pub(super) async fn watch_workspace(
         }
         // The new identity, so a client can tell which results are out of date.
         let root = state.repo.clone();
-        let tree = tokio::task::spawn_blocking(move || Runner::new(root, false).working_tree().ok())
+        let tree = tokio::task::spawn_blocking(move || Runner::new(root).working_tree().ok())
             .await
             .ok()
             .flatten();
@@ -155,14 +155,9 @@ pub(super) async fn watch_fixtures(state: Weak<ServiceState>, mut previous: fixt
         if current == previous {
             continue;
         }
-        let (sources, renderers, base, trust) = (
-            fixtures.sources.clone(),
-            fixtures.renderers.clone(),
-            fixtures.base.clone(),
-            fixtures.trust,
-        );
+        let (sources, renderers, base) = (fixtures.sources.clone(), fixtures.renderers.clone(), fixtures.base.clone());
         let Ok((loaded, fingerprint)) = tokio::task::spawn_blocking(move || {
-            let loaded = fixtures::load(&sources, &renderers, &base, false, trust);
+            let loaded = fixtures::load(&sources, &renderers, &base, false);
             // The fingerprint taken before reading, so a file written while
             // loading still differs at the next poll and is loaded again. Only
             // paths the load newly watches are fingerprinted after it.

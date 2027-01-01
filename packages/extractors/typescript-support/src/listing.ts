@@ -7,7 +7,7 @@ import {MAX_INPUT_FILES, MAX_LISTING_BYTES} from './constants.js'
 const NO_GIT = '-'
 
 /** What listing a checkout fails with when the bridge found no Git. */
-const GIT_NEEDED = 'git is needed on PATH, outside the repository: install Git'
+const GIT_NEEDED = 'git is needed on PATH: install Git'
 
 /** Orders paths by their UTF-16 code units, whatever the locale. */
 function byCodeUnits(a: string, b: string): number {

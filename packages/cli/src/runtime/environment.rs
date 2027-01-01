@@ -190,8 +190,8 @@ impl Runner {
     }
 
     /// The programs `environment`'s prepare steps and toolchain commands run that aren't found on the search path `path`
-    /// as their trusted runs find them, without running repository code. A bare Python launcher outside the checkout at
-    /// `root` is asked its version with the environment its command runs with: a step's own
+    /// as their runs find them. A bare Python launcher is asked its version in the checkout at `root` with the
+    /// environment its command runs with: a step's own
     /// ([`crate::environment::step_variables`]), so a version manager's shim finds the Python a variable the step is
     /// granted selects; a toolchain command's, only this process's `PATH` and `SystemRoot`.
     fn missing_programs(
@@ -214,9 +214,8 @@ impl Runner {
             .into_iter()
             .filter(|(program, variables)| {
                 !super::process::has_directory(program)
-                    && super::trusted(program, path).is_none()
-                    && !(crate::python::launches_python(program)
-                        && crate::python::find_trusted_on(program, path, variables, root).is_some())
+                    && super::found_on(program, path).is_none()
+                    && !(crate::python::launches_python(program) && crate::python::find_on(program, path, variables, root).is_some())
             })
             .map(|(program, _)| program.clone())
             .collect::<BTreeSet<_>>()
@@ -350,14 +349,10 @@ impl Runner {
     }
 
     /// The outputs of the working tree's environment file's `toolchain`
-    /// commands (run once per runner, only when trusted), hashed.
+    /// commands (run once per runner), hashed.
     pub(super) fn toolchain_identity(&self) -> String {
         self.toolchain
             .get_or_init(|| {
-                // Toolchain commands are repository code: only trusted runs read them.
-                if !self.trust {
-                    return String::new();
-                }
                 let commands = match self.working_environment() {
                     Ok(Some(environment)) => environment.toolchain,
                     _ => return String::new(),

@@ -106,7 +106,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
 pub fn programs(_inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
     vec![projections_extractor_sdk::Program::fixed(
         PHP,
-        "install PHP 8.3 or newer (https://www.php.net/downloads) on PATH, outside the repository, which runs the built-in's program; only its built-in extensions are used",
+        "install PHP 8.3 or newer (https://www.php.net/downloads) on PATH, which runs the built-in's program; only its built-in extensions are used",
     )]
 }
 

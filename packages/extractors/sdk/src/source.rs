@@ -70,9 +70,9 @@ impl Drop for Batch {
 
 /// Git, configured as the runner configures it: no system or global
 /// configuration, hooks, filesystem monitor or replacement objects. It is the
-/// machine's Git, found as a program run without trust is ([`git_program`]).
+/// Git found on `PATH` as the runner finds a program ([`git_program`]).
 pub(crate) fn git(directory: Option<&Path>, cwd: Option<&Path>, args: &[&str]) -> Result<Command> {
-    let mut command = Command::new(git_program(directory, cwd)?);
+    let mut command = Command::new(git_program()?);
     if let Some(directory) = directory {
         command.arg("--git-dir").arg(directory);
     }
@@ -92,25 +92,18 @@ pub(crate) fn git(directory: Option<&Path>, cwd: Option<&Path>, args: &[&str]) -
     Ok(command)
 }
 
-/// The Git an extractor reads the revision with, on this process's `PATH`: never one the examined repository holds, as
-/// the runner finds the programs it starts without trust ([`crate::programs::search`]). Never in a relative or empty
-/// `PATH` entry, the Git directory `directory`, the directory Git runs in (`cwd`), this process's, or the checkout
-/// each of those is in ([`crate::programs::enclosing_checkout`]); by its absolute path; and on Windows only as `git.exe`,
-/// never a batch file of the name.
-fn git_program(directory: Option<&Path>, cwd: Option<&Path>) -> Result<PathBuf> {
-    git_program_on(directory, cwd, &std::env::var_os("PATH").unwrap_or_default(), cfg!(windows))
+/// The Git an extractor reads the revision with, on this process's `PATH`, as the runner finds the programs it starts
+/// ([`crate::programs::search`]): never in a relative or empty `PATH` entry; by its absolute path; and on Windows only as
+/// `git.exe`, never a batch file of the name.
+fn git_program() -> Result<PathBuf> {
+    git_program_on(&std::env::var_os("PATH").unwrap_or_default(), cfg!(windows))
 }
 
 /// [`git_program`] on the search path `path`, as `windows` would, or not.
-fn git_program_on(directory: Option<&Path>, cwd: Option<&Path>, path: &std::ffi::OsStr, windows: bool) -> Result<PathBuf> {
-    let here = std::env::current_dir().ok();
-    let places: Vec<&Path> = [directory, cwd, here.as_deref()].into_iter().flatten().collect();
-    let checkouts: Vec<PathBuf> = places.iter().map(|place| crate::programs::enclosing_checkout(place)).collect();
-    let excluded: Vec<&Path> = places.iter().copied().chain(checkouts.iter().map(PathBuf::as_path)).collect();
+fn git_program_on(path: &std::ffi::OsStr, windows: bool) -> Result<PathBuf> {
     let name = if windows { "git.exe" } else { "git" };
-    crate::programs::search(name, path, windows, Some(&excluded)).with_context(|| {
-        "Could not start git, which reading the revision needs: there is no git on PATH outside the repository and the directory it runs in"
-    })
+    crate::programs::search(name, path, windows, Some(&[]))
+        .with_context(|| "Could not start git, which reading the revision needs: there is no git on PATH")
 }
 
 /// What `command` wrote to stdout. When Git fails, its error is a [`crate::Failure`], so what Git wrote stays in the
@@ -435,13 +428,6 @@ mod tests {
         assert_eq!(objects.listings.load(Ordering::SeqCst), 1);
     }
 
-    /// A `.git` directory Git takes for a checkout's.
-    fn checkout_in(directory: &std::path::Path) {
-        std::fs::create_dir_all(directory.join(".git").join("objects")).unwrap();
-        std::fs::create_dir_all(directory.join(".git").join("refs")).unwrap();
-        std::fs::write(directory.join(".git").join("HEAD"), "ref: refs/heads/main\n").unwrap();
-    }
-
     /// A program named `name` in `directory` that runs.
     fn program(directory: &std::path::Path, name: &str) -> std::path::PathBuf {
         std::fs::create_dir_all(directory).unwrap();
@@ -461,64 +447,28 @@ mod tests {
         let planted = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
         program(planted.path(), "git");
         let relative = std::ffi::OsString::from(planted.path().file_name().unwrap());
-        assert!(super::git_program_on(None, None, &relative, false).is_err());
+        assert!(super::git_program_on(&relative, false).is_err());
         // An empty entry too, which the system's lookup reads as the directory it runs in.
         let empty = std::ffi::OsString::from(":");
-        assert!(super::git_program_on(None, Some(planted.path()), &empty, false).is_err());
+        assert!(super::git_program_on(&empty, false).is_err());
     }
 
     #[test]
-    fn git_is_never_one_a_sibling_worktree_of_the_checkout_plants() {
+    fn git_is_the_first_on_path_and_on_windows_only_git_exe() {
         let scratch = tempfile::tempdir().unwrap();
         let base = crate::canonical(scratch.path()).unwrap();
-        let (_, one, two) = crate::programs::tests::linked_worktrees(&base);
-        program(&two.join("bin"), "git.exe");
-        let installed = program(&base.join("machine"), "git.exe");
-        // As on Windows, so the files need no execute bit; from the worktree being read.
-        let both = std::env::join_paths([two.join("bin"), base.join("machine")]).unwrap();
-        assert_eq!(super::git_program_on(None, Some(&one), &both, true).unwrap(), installed);
-        let planted = std::env::join_paths([two.join("bin")]).unwrap();
-        assert!(super::git_program_on(None, Some(&one), &planted, true).is_err());
-    }
-
-    #[test]
-    fn git_reading_a_bare_repository_is_never_one_its_worktree_plants() {
-        let scratch = tempfile::tempdir().unwrap();
-        let base = crate::canonical(scratch.path()).unwrap();
-        let (bare, _, two) = crate::programs::tests::bare_with_worktrees(&base);
-        program(&two.join("bin"), "git.exe");
-        let installed = program(&base.join("machine"), "git.exe");
-        let both = std::env::join_paths([two.join("bin"), base.join("machine")]).unwrap();
-        // Only the Git directory is known, as when reading a commit from Git objects.
-        assert_eq!(super::git_program_on(Some(&bare), None, &both, true).unwrap(), installed);
-    }
-
-    #[test]
-    fn git_is_never_one_the_checkout_plants_in_a_directory_on_path() {
-        let scratch = tempfile::tempdir().unwrap();
-        let base = crate::canonical(scratch.path()).unwrap();
-        let (checkout, machine) = (base.join("checkout"), base.join("machine"));
-        checkout_in(&checkout);
-        std::fs::create_dir_all(checkout.join("sub")).unwrap();
-        program(&checkout.join("bin"), "git");
-        let installed = program(&machine, "git");
-        // From a subdirectory of the checkout, with its `bin` first on PATH: the machine's Git, never the checkout's.
-        let both = std::env::join_paths([checkout.join("bin"), machine.clone()]).unwrap();
-        let found = super::git_program_on(None, Some(&checkout.join("sub")), &both, false).unwrap();
-        assert_eq!(found, installed);
-        let planted = std::env::join_paths([checkout.join("bin")]).unwrap();
-        let error = super::git_program_on(None, Some(&checkout.join("sub")), &planted, false).unwrap_err();
-        assert!(format!("{error:#}").contains("no git on PATH outside the repository"), "{error:#}");
-        // Reading Git's objects, the checkout its Git directory is in is excluded too.
-        assert!(super::git_program_on(Some(&checkout.join(".git")), None, &planted, false).is_err());
-        // A `.git` file planted in the subdirectory that names no Git directory doesn't move the boundary down to it.
-        std::fs::write(checkout.join("sub").join(".git"), "junk\n").unwrap();
-        assert!(super::git_program_on(None, Some(&checkout.join("sub")), &planted, false).is_err());
-        std::fs::remove_file(checkout.join("sub").join(".git")).unwrap();
+        let (first, machine) = (base.join("first"), base.join("machine"));
+        let found = program(&first, "git");
+        program(&machine, "git");
+        let both = std::env::join_paths([first.clone(), machine.clone()]).unwrap();
+        assert_eq!(super::git_program_on(&both, false).unwrap(), found);
+        let none = std::env::join_paths([base.join("absent")]).unwrap();
+        let error = super::git_program_on(&none, false).unwrap_err();
+        assert!(format!("{error:#}").contains("there is no git on PATH"), "{error:#}");
         // On Windows, only `git.exe`, never a batch file of the name earlier on PATH.
-        program(&machine, "git.cmd");
+        program(&first, "git.cmd");
         let exe = program(&machine, "git.exe");
-        assert_eq!(super::git_program_on(None, Some(&checkout), &both, true).unwrap(), exe);
+        assert_eq!(super::git_program_on(&both, true).unwrap(), exe);
     }
 
     #[test]

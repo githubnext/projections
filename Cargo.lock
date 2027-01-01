@@ -3311,7 +3311,6 @@ version = "0.15.0"
 dependencies = [
  "anyhow",
  "libc",
- "projections-extractor-python-support",
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",

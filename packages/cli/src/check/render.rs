@@ -40,7 +40,7 @@ impl Checker<'_> {
             ));
             return Ok(());
         }
-        let loaded = fixtures::load(&sources, target.bundle.as_slice(), "", true, self.runner.trust);
+        let loaded = fixtures::load(&sources, target.bundle.as_slice(), "", true);
         for error in loaded.errors() {
             steps.push(step("render", "Renderer scenarios", "fail", error));
         }
@@ -98,7 +98,6 @@ impl Checker<'_> {
             Scenarios {
                 sources: &sources,
                 bundle: target.bundle,
-                trust: self.runner.trust,
                 keys: &keys,
                 checks: &self.options.only,
             },
@@ -142,7 +141,6 @@ impl Checker<'_> {
                 renderer_bundle: None,
                 custom_renderer: snapshot::CustomRenderer::Defined,
                 repo: self.root.clone(),
-                trust: self.runner.trust,
                 definition: DefinitionSource::Base,
                 assets: assets::inspector_assets()?.path.clone(),
                 mode: None,

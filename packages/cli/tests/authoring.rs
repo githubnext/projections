@@ -1239,7 +1239,7 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
     assert!(!root.join(".github").exists());
 
     // A trial definition runs like an authored one, without its file.
-    let runner = crate::support::runner(root.to_path_buf(), false)
+    let runner = crate::support::runner(root.to_path_buf())
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_trials(vec![prisma["definition"].clone()])
         .unwrap();
@@ -1338,25 +1338,23 @@ fn explore_proposes_an_mcp_server_its_configuration_starts_and_lists_its_surface
     assert_eq!(definition["comparator"], "api-compatibility");
     assert_eq!(definition["tokens"], json!({"estimator": "1"}));
 
-    // Untrusted, the trial doesn't start the server; trusted, it lists its tools.
-    let trial = |trust: bool| {
-        crate::support::runner(root.to_path_buf(), trust)
+    // The trial starts the server and lists its tools.
+    let trial = || {
+        crate::support::runner(root.to_path_buf())
             .with_executable(env!("CARGO_BIN_EXE_projections"))
             .with_trials(vec![definition.clone()])
             .unwrap()
             .show("mcp-server", "HEAD", None)
     };
-    let refused = format!("{:#}", trial(false).unwrap_err());
-    assert!(refused.contains("--trust"), "{refused}");
     if !Command::new("node")
         .arg("--version")
         .output()
         .is_ok_and(|output| output.status.success())
     {
-        eprintln!("skipping the MCP server's trusted run: node is not on PATH");
+        eprintln!("skipping the MCP server's run: node is not on PATH");
         return;
     }
-    let shown = trial(true).unwrap();
+    let shown = trial().unwrap();
     let tools: Vec<&str> = shown["extraction"]["entities"]
         .as_array()
         .unwrap()
@@ -1409,7 +1407,7 @@ fn explore_proposes_each_independent_prisma_schema_on_its_own() {
         ]
     );
     // Each trial reads its own schema, and only it.
-    let runner = crate::support::runner(root.to_path_buf(), false)
+    let runner = crate::support::runner(root.to_path_buf())
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_trials(prisma.iter().map(|item| item["definition"].clone()).collect())
         .unwrap();
@@ -1476,7 +1474,7 @@ fn explore_proposes_jpa_schema_only_where_sources_declare_entities() {
         crate::support::java_programs(),
         "jpa-schema's program can't be built: it needs a JDK 17 or newer"
     );
-    let runner = crate::support::runner(root.to_path_buf(), false)
+    let runner = crate::support::runner(root.to_path_buf())
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_trials(vec![jpa["definition"].clone()])
         .unwrap();
@@ -1512,7 +1510,7 @@ fn explore_proposes_the_rails_schema_of_an_application_that_keeps_structure_sql(
         .find(|item| item["id"] == "rails-schema")
         .unwrap_or_else(|| panic!("{listed}"));
     assert_eq!(schema["basis"]["examples"], json!(["db/structure.sql"]));
-    let runner = crate::support::runner(root.to_path_buf(), false)
+    let runner = crate::support::runner(root.to_path_buf())
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_trials(vec![schema["definition"].clone()])
         .unwrap();

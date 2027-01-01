@@ -12,12 +12,12 @@ use std::path::Path;
 const NODE: &str = "node";
 
 /// The built-ins whose helper loads packages installed in the checkout (the TypeScript compiler, the application's
-/// framework). That runs repository code, so they need `--trust`.
+/// framework): they get the checkout.
 pub const LOADS_INSTALLED_PACKAGES: [&str; 3] = ["typescript-public-api", "effect-di", "nestjs-di"];
 
 /// The built-ins whose helper reads a package installed in the checkout without running its JavaScript: `prisma-schema`
 /// loads only the project's Prisma schema engine, WebAssembly in V8's sandbox with no imports beyond building errors.
-/// They get the checkout, and need no `--trust`.
+/// They get the checkout too.
 pub const READS_INSTALLED_ENGINES: [&str; 1] = ["prisma-schema"];
 
 /// The most bytes the helper reads as its request on stdin (`MAX_REQUEST_BYTES` in its `constants.ts`).
@@ -38,13 +38,10 @@ pub const INSTALL_NODE: &str = "install Node.js 20 or newer (https://nodejs.org/
 /// Runs the Node helper shipped with Projections for the TypeScript compiler
 /// extractors.
 ///
-/// These extractors examine Node projects, so they use the project's own Node.js
-/// (`node` on PATH, outside the repository) and, those that load the project's code, its own installed `typescript`
-/// package, resolved from the repository checkout. Loading an installed package runs repository code, so those run only
-/// with `--trust`. The helper's `PATH` holds only absolute directories outside the
-/// repository, those of Node and of the Git it runs by name first ([`programs::confine`]). A built-in that only reads
-/// files runs without a checkout, on a commit read from Git
-/// objects too. The helper itself is one self-contained file that needs nothing else; Projections never installs
+/// These extractors examine Node projects, so they use the project's own Node.js (`node` on PATH) and, those that load
+/// the project's code, its own installed `typescript` package, resolved from the repository checkout. The helper's
+/// `PATH` holds only absolute directories, those of Node and of the Git it runs by name first ([`programs::confine`]).
+/// A built-in that only reads files runs without a checkout, on a commit read from Git objects too. The helper itself is one self-contained file that needs nothing else; Projections never installs
 /// packages.
 pub fn node_helper(cx: &Context) -> Result<Value> {
     node_helper_with(cx, cx.request())
@@ -62,12 +59,9 @@ pub fn node_helper_with(cx: &Context, request: &Value) -> Result<Value> {
 pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) -> Result<Value> {
     let id = cx.extractor().to_owned();
     // A built-in that resolves the project's installed packages needs the checkout, which a commit read from Git objects
-    // or a run under container isolation doesn't give: the helper says so for those. Loading them runs repository code,
-    // so it's refused without --trust before Node starts. One that only reads files runs without either.
-    let checkout = if LOADS_INSTALLED_PACKAGES.contains(&id.as_str()) {
-        cx.require_trust()?;
-        cx.checkout().ok()
-    } else if READS_INSTALLED_ENGINES.contains(&id.as_str()) {
+    // or a run under container isolation doesn't give: the helper says so for those. One that only reads files runs
+    // without it.
+    let checkout = if LOADS_INSTALLED_PACKAGES.contains(&id.as_str()) || READS_INSTALLED_ENGINES.contains(&id.as_str()) {
         cx.checkout().ok()
     } else {
         None
@@ -128,7 +122,7 @@ pub fn node_program(cx: &Context, installed: &str, source: std::path::PathBuf, b
     Ok(value)
 }
 
-/// Runs `argv` (a script and its arguments) with the machine's Node.js, found outside the repository, `request` on stdin.
+/// Runs `argv` (a script and its arguments) with the machine's Node.js, found on `PATH`, `request` on stdin.
 /// Node and the Git it runs by name to list a checkout or read a commit from Git objects are its only `PATH`, and it runs
 /// in the project's directory, or the run's temporary directory when the revision has none on disk. `requires` names the
 /// Node.js releases it runs on, for the failure when Node isn't found.
@@ -141,7 +135,7 @@ fn run_node(cx: &Context, request: &Value, script: Vec<String>, requires: &str) 
             format!("Node.js isn't on PATH: install {requires}, as the project's own build does"),
             Some(Diagnostic::new(format!(
                 "{id} examines a Node project with the machine's {requires}, \
-                 which was not found on PATH outside the repository. Install Node.js as the project's own build does"
+                 which was not found on PATH. Install Node.js as the project's own build does"
             ))),
         ));
     };

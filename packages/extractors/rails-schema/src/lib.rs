@@ -105,7 +105,7 @@ pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
     }
     vec![projections_extractor_sdk::Program::fixed(
         LAUNCHER,
-        "install Ruby 3.3 or newer (https://www.ruby-lang.org/en/downloads/) on PATH, outside the repository, which runs the built-in's program; only its standard library is used",
+        "install Ruby 3.3 or newer (https://www.ruby-lang.org/en/downloads/) on PATH, which runs the built-in's program; only its standard library is used",
     )]
 }
 

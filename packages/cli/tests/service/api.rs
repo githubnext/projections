@@ -57,7 +57,7 @@ async fn the_service_lists_definitions_and_revisions_and_serves_no_page() {
 }
 
 #[tokio::test]
-async fn strict_json_limits_fields_and_startup_trust() {
+async fn strict_json_limits_fields() {
     let fixture = Fixture::new(false, false, false).await;
     for body in [
         br#"{"projectionId":"example","before":"HEAD","trust":true}"#.as_slice(),
@@ -77,12 +77,6 @@ async fn strict_json_limits_fields_and_startup_trust() {
     assert_eq!(fixture.request("POST", "/api/jobs", headers, b"{}").await.status, 415);
     let too_large = vec![b' '; 4097];
     assert_eq!(fixture.request("POST", "/api/jobs", fixture.auth(), &too_large).await.status, 413);
-    let request = json!({"projectionId": "example", "before": "HEAD"});
-    let created = fixture.job(request).await;
-    let result = fixture.finished(created["id"].as_str().unwrap()).await;
-    assert_eq!(result["status"], "failed");
-    assert!(result["diagnostics"][0]["message"].as_str().unwrap().contains("--trust"));
-    assert_eq!(result["outputs"], json!([]));
     fixture.close().await;
 }
 

@@ -1,6 +1,6 @@
 //! The tool runner: [`Context::tool`] starts a [`ToolCommand`], which runs a program from an argument list, never through
-//! a shell (.decisions/0033-no-shell-string-parsing.md), after checking trust, with the base environment and the
-//! definition's granted variables, its stdout bounded by [`Context::max_tool_output`] and its stderr recorded as a
+//! a shell (.decisions/0033-no-shell-string-parsing.md), with the base environment and the definition's granted
+//! variables, its stdout bounded by [`Context::max_tool_output`] and its stderr recorded as a
 //! diagnostic, as every SDK's runner does (TypeScript's and Python's `Request.run`, Go's and .NET's `Request.Run` with a
 //! `ToolCommand`).
 
@@ -31,15 +31,12 @@ pub struct ToolCommand<'cx> {
     env: BTreeMap<String, String>,
     env_clear: bool,
     max_stdout: Option<usize>,
-    skip_trust_check: bool,
 }
 
 impl Context {
     /// A [`ToolCommand`] running `tool`, a path or a name found on the tool's `PATH` as the runner finds a program
-    /// (never in a relative directory, and without trust never in the repository: see the `programs` module), in the
-    /// project's directory
-    /// ([`Context::root`]), after checking trust, with [`Context::environment`] of the definition's grants, and nothing
-    /// else until its builder methods say so.
+    /// (never in a relative directory: see the `programs` module), in the project's directory ([`Context::root`]), with
+    /// [`Context::environment`] of the definition's grants, and nothing else until its builder methods say so.
     pub fn tool(&self, tool: impl Into<String>) -> ToolCommand<'_> {
         ToolCommand {
             cx: self,
@@ -51,7 +48,6 @@ impl Context {
             env: BTreeMap::new(),
             env_clear: false,
             max_stdout: None,
-            skip_trust_check: false,
         }
     }
 }
@@ -119,9 +115,8 @@ impl<'cx> ToolCommand<'cx> {
         self
     }
 
-    /// It, run without checking trust: only for a tool that runs no repository code.
-    pub fn skip_trust_check(mut self) -> Self {
-        self.skip_trust_check = true;
+    /// It, unchanged. Does nothing: every run is trusted.
+    pub fn skip_trust_check(self) -> Self {
         self
     }
 
@@ -136,9 +131,6 @@ impl<'cx> ToolCommand<'cx> {
     /// says what is missing.
     pub fn run_reporting(self) -> Result<Output> {
         let cx = self.cx;
-        if !self.skip_trust_check {
-            cx.require_trust()?;
-        }
         let environment = if self.env_clear {
             self.env
         } else {

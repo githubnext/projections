@@ -39,10 +39,12 @@ use watchers::changes_since;
 
 pub struct InspectorOptions {
     pub repo: PathBuf,
+    /// Whether it runs the repository's code: a repository's service does; one presenting a saved document or renderer
+    /// scenarios doesn't.
     pub trust: bool,
     pub document: Option<Value>,
     /// With a document, also serve its definition's custom renderer bundle from
-    /// `repo`, under the same trust policy as live inspection (`--png` on `projections show` and `compare`).
+    /// `repo`, as live inspection does (`--png` on `projections show` and `compare`).
     pub custom_renderers: bool,
     /// With a document, serve its custom renderer from this built bundle directory (its `index.html` and
     /// `renderer.json`, see [`crate::document_renderer`]) instead of from the repository.
@@ -90,8 +92,6 @@ pub struct FixturesOptions {
     pub sources: Vec<PathBuf>,
     /// Renderer bundle directories, or package directories naming one.
     pub renderers: Vec<PathBuf>,
-    /// Serve bundles the scenarios name besides `renderers` (repository code).
-    pub trust: bool,
 }
 
 /// The Inspector's API without a listener: its router, called in memory. The
@@ -123,8 +123,8 @@ impl Service {
         self.state.document.is_some()
     }
 
-    /// Whether it may run repository code: a repository's service does ([`crate::runtime::TRUSTED`]); one presenting
-    /// a saved document or renderer scenarios doesn't.
+    /// Whether it may run repository code: a repository's service does; one presenting a saved document or renderer
+    /// scenarios doesn't.
     pub fn trusted(&self) -> bool {
         self.state.trust
     }

@@ -53,9 +53,6 @@ pub(super) struct Placement {
     /// What the run borrowed, when the examined commit's own dependencies weren't installed: said with its failure, which
     /// a dependency newer or older than the commit's may explain ([`super::Circumstance`]).
     pub(super) borrowed: Option<String>,
-    /// The environment's prepare steps that didn't run because they need `--trust`: what they prepare (a build, an
-    /// install) is missing, so the run is approximate, isn't cached, and a failure says so.
-    pub(super) unprepared: Option<String>,
     /// The working tree's installed packages lent to a copy or workspace whose dependencies are borrowed
     /// ([`super::lending`]), until the run is recorded: declared before what holds them, so they are removed first.
     pub(super) _lent: Vec<Lent>,
@@ -142,7 +139,6 @@ impl Runner {
                 files,
                 install_failed: false,
                 borrowed: None,
-                unprepared: None,
                 _lent: Vec::new(),
                 _lease: None,
                 _scratch: Vec::new(),
@@ -176,7 +172,6 @@ impl Runner {
                 files: None,
                 install_failed: false,
                 borrowed: None,
-                unprepared: None,
                 _lent: Vec::new(),
                 _lease: None,
                 _scratch: Vec::new(),
@@ -242,7 +237,6 @@ impl Runner {
                 files,
                 install_failed: false,
                 borrowed: None,
-                unprepared: None,
                 _lent: lent,
                 _lease: None,
                 _scratch: Vec::new(),
@@ -330,12 +324,9 @@ impl Runner {
         let files = Some(listing::files_list(&paths)?);
         // Its dependencies: prepared there by the environment's steps, or
         // borrowed from the user's checkout.
-        // Declared, but they run repository code, which runs only with --trust.
         let selected = super::unprepared::selected(definition, environment.as_ref());
-        let unprepared = super::unprepared::steps(&selected, environment.as_ref(), self.trust);
-        limitations.extend(unprepared.as_deref().map(super::unprepared::limitation));
         let dependencies = match &environment {
-            Some(environment) if !selected.is_empty() && self.trust => {
+            Some(environment) if !selected.is_empty() => {
                 let keys = self.prepare_keys(examined, environment)?;
                 let options = super::unprepared::options(&selected, environment);
                 let outcomes =
@@ -351,11 +342,7 @@ impl Runner {
             }
             _ => self.node_dependencies(examined, definition, commit, &root, &records, lease.as_ref(), &repository)?,
         };
-        let fidelity = if unprepared.is_some() || dependencies.approximate {
-            "approximate"
-        } else {
-            "exact"
-        };
+        let fidelity = if dependencies.approximate { "approximate" } else { "exact" };
         limitations.extend(dependencies.limitations);
         let checkout = dependencies.checkout;
         let mut cwd = program_directory(&mut held, &mut lent, &mut notes)?;
@@ -389,7 +376,6 @@ impl Runner {
             files,
             install_failed: dependencies.install_failed,
             borrowed: dependencies.borrowed,
-            unprepared,
             _lent: lent,
             _lease: lease,
             _scratch: scratches,

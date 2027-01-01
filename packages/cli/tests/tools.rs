@@ -107,7 +107,7 @@ async fn service(root: &Path, trust: bool, explore_session: bool) -> Service {
     let viewer = root.join("../viewer");
     assets(&viewer);
     let root = fs::canonicalize(root).unwrap();
-    let candidates = explore::candidates(&crate::support::runner(root.clone(), false), &root).unwrap();
+    let candidates = explore::candidates(&crate::support::runner(root.clone()), &root).unwrap();
     Service::new(InspectorOptions {
         repo: root,
         trust,
@@ -157,7 +157,7 @@ fn explore_fails_with_why_when_the_definitions_cant_be_read() {
     fs::write(root.join("schema.prisma"), "model User {\n  id Int @id\n}\n").unwrap();
     git(&root, &["add", "."]);
     git(&root, &["commit", "--quiet", "-m", "Start"]);
-    let error = explore::candidates(&crate::support::runner(root.clone(), false), &root).unwrap_err();
+    let error = explore::candidates(&crate::support::runner(root.clone()), &root).unwrap_err();
     let message = format!("{error:#}");
     assert!(message.contains("can't tell which candidates are adopted"), "{message}");
     assert!(message.contains("regular directory"), "{message}");
@@ -168,7 +168,7 @@ fn explore_fails_with_why_when_the_definitions_cant_be_read() {
     std::os::unix::fs::symlink("projection.json", root.join(".projections/schema/projection.json")).unwrap();
     git(&root, &["add", "-A"]);
     git(&root, &["commit", "--quiet", "-m", "Loop"]);
-    let error = explore::candidates(&crate::support::runner(root.clone(), false), &root).unwrap_err();
+    let error = explore::candidates(&crate::support::runner(root.clone()), &root).unwrap_err();
     assert!(
         format!("{error:#}").contains("can't tell which candidates are adopted"),
         "{error:#}"
@@ -237,14 +237,6 @@ async fn read_only_tools_answer_from_the_repository() {
         "{}",
         explicit.text
     );
-    let refused = call(
-        &service,
-        "compare",
-        json!({"projection": "deps", "before": "HEAD~1", "after": "HEAD"}),
-    )
-    .await;
-    assert!(refused.error);
-    assert!(refused.text.contains("--trust is required"), "{}", refused.text);
     let invalid = call(&service, "compare", json!({"projection": "map", "after": "HEAD"})).await;
     assert!(invalid.error && invalid.text.contains("Give before too"), "{}", invalid.text);
     let unknown = call(&service, "compare", json!({"projection": "map", "pair": 1})).await;
@@ -271,7 +263,8 @@ async fn read_only_tools_answer_from_the_repository() {
         "{}",
         swept.text
     );
-    assert!(swept.text.contains("- deps: skipped."), "{}", swept.text);
+    // Its extractor's program isn't committed, so every extraction of it fails.
+    assert!(swept.text.contains("- deps: blocked: "), "{}", swept.text);
     let latest = call(&service, "sweep", json!({"latest": true})).await;
     assert_eq!(latest.text, swept.text);
 

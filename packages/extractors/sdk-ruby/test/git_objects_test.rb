@@ -54,7 +54,7 @@ class GitObjectsTest < Minitest::Test
       end
       with_git("-") do
         error = assert_raises(Projections::RequestError) { Fixtures.request(nil, repository:).files }
-        assert_equal "git is needed on PATH, outside the repository: install Git", error.message
+        assert_equal "git is needed on PATH: install Git", error.message
       end
     end
   end

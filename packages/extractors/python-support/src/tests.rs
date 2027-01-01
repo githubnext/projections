@@ -282,7 +282,7 @@ fn the_first_python_new_enough_runs_the_program() {
 }
 
 #[test]
-fn the_machines_program_runs_with_a_path_without_the_repository_or_a_relative_directory() {
+fn the_machines_program_runs_with_a_path_without_a_relative_directory() {
     let scratch = tempfile::tempdir().unwrap();
     let root = scratch.path().join("repository");
     let machine = scratch.path().join("machine");
@@ -296,13 +296,16 @@ fn the_machines_program_runs_with_a_path_without_the_repository_or_a_relative_di
     // What `dotnet` runs by a bare name (its SDK resolver, a muxer it starts) is found on this PATH alone.
     assert_eq!(
         machine_path(&cx).unwrap(),
-        ("PATH".to_owned(), machine.to_string_lossy().into_owned())
+        (
+            "PATH".to_owned(),
+            std::env::join_paths([root.join("bin"), machine.clone()])
+                .unwrap()
+                .to_string_lossy()
+                .into_owned()
+        )
     );
     // With nothing kept, a search path that searches nothing, never an empty one (the working directory on Unix).
-    let cx = cx.with_environment(BTreeMap::from([(
-        "PATH".to_owned(),
-        root.join("bin").to_string_lossy().into_owned(),
-    )]));
+    let cx = cx.with_environment(BTreeMap::from([("PATH".to_owned(), "bin".to_owned())]));
     assert_eq!(
         machine_path(&cx).unwrap(),
         ("PATH".to_owned(), projections_extractor_sdk::programs::NO_SEARCH_PATH.to_owned())
@@ -321,7 +324,7 @@ fn planted_git(directory: &Path, marker: &Path) {
 
 #[cfg(unix)]
 #[test]
-fn a_commit_read_from_git_objects_never_runs_a_git_the_repository_puts_on_path() {
+fn a_commit_read_from_git_objects_never_runs_a_git_a_relative_entry_or_a_grant_names() {
     if !python_here() {
         return;
     }
@@ -335,30 +338,28 @@ fn a_commit_read_from_git_objects_never_runs_a_git_the_repository_puts_on_path()
     let definition = json!({"id": "echo", "extractor": "echo", "execution": {"environment": ["PROJECTIONS_GIT"]}});
     let request = testing::git_objects(&checkout, definition, false);
     let marker = base.join("planted-git-ran");
-    // One in the checkout's `bin`, and one through a relative directory, found from where the program runs: the run's
-    // own directory, beside this test's in the temporary directory.
+    // One through a relative directory, found from where the program runs: the run's own directory, beside this test's
+    // in the temporary directory. The grant names another.
     planted_git(&checkout.join("bin"), &marker);
     planted_git(&base.join("relative"), &marker);
     let relative = Path::new("..").join(installed.scratch.path().file_name().unwrap()).join("relative");
     let machine = std::env::var_os("PATH").unwrap_or_default();
-    for planted in [checkout.join("bin"), relative] {
-        let path = std::env::join_paths(std::iter::once(planted.clone()).chain(std::env::split_paths(&machine))).unwrap();
-        let helpers = installed.helpers();
-        let cx = Context::new("echo", request.clone())
-            .unwrap()
-            .with_environment(BTreeMap::from([
-                ("PATH".to_owned(), path.to_string_lossy().into_owned()),
-                (
-                    "PROJECTIONS_GIT".to_owned(),
-                    checkout.join("bin").join("git").to_string_lossy().into_owned(),
-                ),
-            ]))
-            .with_helpers(move || Ok(Some(helpers.clone())));
-        // The machine's Git reads the commit.
-        let extraction = run(&cx, &ECHO).unwrap();
-        assert_eq!(extraction["metadata"]["notes"], "committed\n", "{}", planted.display());
-        assert!(!marker.exists(), "the git on {} ran", planted.display());
-    }
+    let path = std::env::join_paths(std::iter::once(relative).chain(std::env::split_paths(&machine))).unwrap();
+    let helpers = installed.helpers();
+    let cx = Context::new("echo", request)
+        .unwrap()
+        .with_environment(BTreeMap::from([
+            ("PATH".to_owned(), path.to_string_lossy().into_owned()),
+            (
+                "PROJECTIONS_GIT".to_owned(),
+                checkout.join("bin").join("git").to_string_lossy().into_owned(),
+            ),
+        ]))
+        .with_helpers(move || Ok(Some(helpers.clone())));
+    // The machine's Git reads the commit.
+    let extraction = run(&cx, &ECHO).unwrap();
+    assert_eq!(extraction["metadata"]["notes"], "committed\n");
+    assert!(!marker.exists(), "a planted git ran");
 }
 
 /// A script at `file` that may run, holding `body` after its `#!/bin/sh` line.
@@ -370,45 +371,7 @@ fn script(file: &Path, body: &str) {
     fs::set_permissions(file, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
-#[cfg(unix)]
-#[test]
-fn a_version_managers_shim_finds_its_own_tools_never_the_repositorys() {
-    if !python_here() {
-        return;
-    }
-    let installed = Installed::new("from projections import result\n\nresult([], metadata={'ran': True})\n");
-    let root = installed.scratch.path().join("repository").canonicalize().unwrap();
-    let base = installed.scratch.path().canonicalize().unwrap();
-    let machine = std::env::var_os("PATH").unwrap_or_default();
-    let real = std::env::split_paths(&machine)
-        .map(|directory| directory.join("python3"))
-        .find(|file| file.is_file())
-        .unwrap();
-    // A shim `python3`, as a version manager installs, that runs its tool by name; the machine's tool runs Python.
-    let shims = base.join("shims");
-    script(&shims.join("python3"), "exec projections-version-manager \"$@\"");
-    script(
-        &shims.join("projections-version-manager"),
-        &format!("exec '{}' \"$@\"", real.display()),
-    );
-    // The repository's tool of that name, first on PATH, which must never run, for the probe or the program.
-    let marker = base.join("planted-tool-ran");
-    script(
-        &root.join("bin").join("projections-version-manager"),
-        &format!("touch '{}'\nexit 1", marker.display()),
-    );
-    let path = std::env::join_paths([root.join("bin"), shims]).unwrap();
-    let helpers = installed.helpers();
-    let cx = Context::new("echo", testing::request(&root, json!({"id": "echo", "extractor": "echo"}), false))
-        .unwrap()
-        .with_environment(BTreeMap::from([("PATH".to_owned(), path.to_string_lossy().into_owned())]))
-        .with_files(vec![])
-        .with_helpers(move || Ok(Some(helpers.clone())));
-    assert_eq!(run(&cx, &ECHO).unwrap()["metadata"]["ran"], true);
-    assert!(!marker.exists(), "the repository's tool ran");
-}
-
-// Python is asked its version, and runs the program, in the run's own directory, never the project's: a shim that logs
+// Python is asked its version, and runs the program, in the run's own directory, not the project's: a shim that logs
 // where it starts sees neither the repository nor its project.
 #[cfg(unix)]
 #[test]
@@ -499,10 +462,7 @@ result([], metadata={"signal": os.environ.get("PROJECTIONS_GIT"), "refused": ref
     let cx = installed.context(vec![]).with_environment(environment);
     let extraction = run(&cx, &ECHO).unwrap();
     assert_eq!(extraction["metadata"]["signal"], programs::NO_GIT);
-    assert_eq!(
-        extraction["metadata"]["refused"],
-        "git is needed on PATH, outside the repository: install Git"
-    );
+    assert_eq!(extraction["metadata"]["refused"], "git is needed on PATH: install Git");
 }
 
 #[test]
@@ -584,66 +544,4 @@ fn a_shim_that_runs_a_versioned_interpreter_by_name_finds_it_after_gits_director
         .with_files(vec![])
         .with_helpers(move || Ok(Some(helpers.clone())));
     assert_eq!(run(&cx, &ECHO).unwrap()["metadata"]["ran"], true);
-}
-
-#[test]
-fn an_interpreter_in_a_checkout_the_request_doesnt_name_is_passed_over_from_inside_it() {
-    let scratch = tempfile::tempdir().unwrap();
-    // Without Windows' `\\?\` prefix, which Git refuses.
-    let base = projections_extractor_sdk::canonical(scratch.path()).unwrap();
-    let (checkout, metadata, machine) = (base.join("checkout"), base.join("metadata"), base.join("machine"));
-    fs::create_dir_all(&checkout).unwrap();
-    fs::write(checkout.join("notes.txt"), "notes\n").unwrap();
-    let git = |args: &[&std::ffi::OsStr]| {
-        let output = std::process::Command::new("git")
-            .args(args)
-            .current_dir(&checkout)
-            .output()
-            .unwrap();
-        assert!(output.status.success(), "{output:?}");
-        String::from_utf8(output.stdout).unwrap().trim().to_owned()
-    };
-    // `git init --separate-git-dir`, with no `core.worktree` naming the checkout: the request names only `metadata`.
-    git(&["init".as_ref(), "-q".as_ref(), "--separate-git-dir".as_ref(), metadata.as_os_str()]);
-    git(&["add".as_ref(), "-A".as_ref()]);
-    let tree = git(&["write-tree".as_ref()]);
-    let request = json!({
-        "protocolVersion": 0,
-        "projection": {"id": "echo", "definition": {"id": "echo", "extractor": "echo"}},
-        "repository": {
-            "mode": "git-objects",
-            "git": {"directory": metadata, "tree": tree},
-            "revision": {"kind": "commit", "ref": "HEAD", "commit": tree, "dirty": false}
-        },
-        "capabilities": {"trusted": false, "network": false}
-    });
-    let cx = Context::new("echo", request).unwrap();
-    // Python and PHP in the checkout's `bin` (a virtual environment's, say), ahead of the machine's on PATH.
-    for interpreter in ["python3", "php"] {
-        for directory in [checkout.join("bin"), machine.clone()] {
-            fs::create_dir_all(&directory).unwrap();
-            let file = directory.join(format!("{interpreter}{}", std::env::consts::EXE_SUFFIX));
-            fs::write(&file, "").unwrap();
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
-            }
-        }
-    }
-    let path = std::env::join_paths([checkout.join("bin"), machine.clone()])
-        .unwrap()
-        .into_string()
-        .unwrap();
-    // From inside the checkout, as the runner starts an extractor, both are passed over for the machine's.
-    let inside = projections_extractor_sdk::programs::repository_directories_from(&cx, Some(&checkout));
-    for interpreter in ["python3", "php"] {
-        let found = resolve(interpreter, Some(&path), &inside).unwrap();
-        assert_eq!(found.parent(), Some(machine.as_path()), "{interpreter}");
-    }
-    // Run from elsewhere, nothing under the Git directory names the checkout, but its own `.git` leads to the
-    // repository's, so it's kept out from anywhere.
-    let elsewhere = projections_extractor_sdk::programs::repository_directories_from(&cx, Some(&machine));
-    let found = resolve("python3", Some(&path), &elsewhere).unwrap();
-    assert_eq!(found.parent(), Some(machine.as_path()));
 }

@@ -1,5 +1,7 @@
 //! The links into the repository `projections doctor` lists.
 
+#![allow(deprecated)]
+
 use super::links_into;
 use crate::programs::Held;
 use std::fs;

@@ -423,7 +423,7 @@ mod tests {
             git(&["commit", "-q", "-m", "Change"]);
         }
         write(uncommitted, commits.len());
-        let candidates = crate::explore::candidates(&crate::runtime::Runner::new(root.clone(), false), &root).unwrap();
+        let candidates = crate::explore::candidates(&crate::runtime::Runner::new(root.clone()), &root).unwrap();
         candidates
             .into_iter()
             .find(|candidate| candidate["extractor"] == EXTRACTOR)

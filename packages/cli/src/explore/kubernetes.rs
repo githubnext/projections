@@ -304,7 +304,8 @@ fn dependency_needs(project: &Path, directory: &str) -> Vec<Value> {
     use projections_extractor_catalog::candidacy::{chart_advice, chart_needs};
 
     let chart = if directory.is_empty() { "." } else { directory };
-    // Only a chart in the project, reached through no link: explore runs untrusted, and reads nothing elsewhere.
+    // Only a chart in the project, reached through no link: explore reads the repository's files as data, and
+    // nothing elsewhere.
     let Ok(path) = projections_extractor_sdk::path(project, chart, false, false) else {
         return vec![];
     };
@@ -383,7 +384,7 @@ mod tests {
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, text).unwrap();
         }
-        let candidates = crate::explore::candidates(&crate::runtime::Runner::new(root.clone(), false), &root).unwrap();
+        let candidates = crate::explore::candidates(&crate::runtime::Runner::new(root.clone()), &root).unwrap();
         candidates
             .into_iter()
             .filter(|candidate| candidate["extractor"] == super::EXTRACTOR)

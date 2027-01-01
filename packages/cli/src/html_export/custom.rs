@@ -78,7 +78,7 @@ pub(super) fn custom_renderer(request: &Request) -> Result<(Option<Custom>, Opti
             .clone()
             .or_else(|| definition_revision(&request.document, request.definition))
             .context("The document does not name the revision of its custom renderer")?;
-        let found = document_renderer::from_repository(&request.repo, request.trust, definition(&request.document), &revision)
+        let found = document_renderer::from_repository(&request.repo, definition(&request.document), &revision)
             .with_context(|| format!("Cannot export the custom renderer {bundle}"))?;
         if let Some(withheld) = found.withheld {
             return Ok((
@@ -86,7 +86,7 @@ pub(super) fn custom_renderer(request: &Request) -> Result<(Option<Custom>, Opti
                 Some(format!("{withheld}; the page uses the built-in renderer for its schema instead")),
             ));
         }
-        let runner = Runner::new(request.repo.clone(), request.trust);
+        let runner = Runner::new(request.repo.clone());
         let id = document_renderer::projection(&request.document);
         (
             runner.renderer_file(id, &found.revision, "index.html")?,
@@ -154,7 +154,6 @@ mod tests {
         let request = |document: &Value, withhold: Option<String>| Request {
             document: document.clone(),
             repo: bundle.path().to_path_buf(),
-            trust: false,
             definition: DefinitionSource::Base,
             definition_revision: None,
             renderer_bundle: Some(bundle.path().to_path_buf()),

@@ -42,10 +42,10 @@ impl Runner {
         ensure!(request["capabilities"]["network"] != true, "Container enforces network=none");
         let paths = paths(&run)?;
         let name = format!("projections-{}", uuid::Uuid::new_v4());
-        let acquisition = Runner::new(root.to_owned(), false);
+        let acquisition = Runner::new(root.to_owned());
         let host_environment = self.environment(&[])?;
         let path = super::process::path_of(&host_environment);
-        let engine = &engine_program(engine, path.as_deref(), &[&self.repo, root], cfg!(windows))?;
+        let engine = &engine_program(engine, path.as_deref(), cfg!(windows))?;
         // A bare `java` given the SDK keeps the class path the image sets, which a class path option would replace, and a
         // `swift run` the SDK the image names.
         let image_environment = if run.java.is_some() || run.swift.is_some() {
@@ -104,8 +104,7 @@ impl Runner {
             .as_object_mut()
             .expect("request repository")
             .remove("checkout");
-        // The engine is the runner's own program, found as without trust whatever the run's trust, so a repository
-        // can't put its own `docker` on PATH and run on the host instead of in the container.
+        // The engine is the runner's own program.
         let bounds = super::process::Bounds { own: true, ..run.bounds };
         self.run_bounded(
             &[
@@ -338,15 +337,15 @@ fn container_environment(environment: &BTreeMap<String, String>, selected: &[Str
 }
 
 /// The file `engine` runs as for every step of a container run (`create`, `image inspect`, `start`, `rm`): the runner's
-/// own program, found once on `path` as without trust whatever the run's trust, never in `excluded` (the checkout and
-/// the revision's workspace) or a relative directory, and on `windows` only as its `.exe`, by its absolute path.
-fn engine_program(engine: &str, path: Option<&std::ffi::OsStr>, excluded: &[&Path], windows: bool) -> Result<String> {
+/// own program, found once on `path`, never in a relative directory, and on `windows` only as its `.exe`, by its absolute
+/// path.
+fn engine_program(engine: &str, path: Option<&std::ffi::OsStr>, windows: bool) -> Result<String> {
     let name = if windows && super::is_bare(engine) {
         format!("{engine}.exe")
     } else {
         engine.to_owned()
     };
-    super::located(&name, path, super::Finding::Untrusted(excluded)).map_err(|error| {
+    super::located(&name, path).map_err(|error| {
         super::StartFailure {
             program: engine.to_owned(),
             error,

@@ -70,11 +70,11 @@ pub(super) fn definition(id: &str, inputs: Value, execution: Value) -> Value {
     json!({"id":"native-tool-test","extractor":id,"renderer":"graph","inputs":inputs,"execution":execution})
 }
 
-pub(super) fn collect(root: &Path, definition: &Value, trusted: bool) -> anyhow::Result<Value> {
+pub(super) fn collect(root: &Path, definition: &Value) -> anyhow::Result<Value> {
     captured(
         root,
         definition,
-        &crate::support::runner(root.to_owned(), trusted).with_executable(env!("CARGO_BIN_EXE_projections")),
+        &crate::support::runner(root.to_owned()).with_executable(env!("CARGO_BIN_EXE_projections")),
     )
 }
 

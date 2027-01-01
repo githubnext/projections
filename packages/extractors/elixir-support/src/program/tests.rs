@@ -134,10 +134,10 @@ end)
     // What would load code into the VM before the program isn't given to it.
     assert_eq!(extraction["metadata"]["erl_libs"], Value::Null);
     assert_eq!(extraction["metadata"]["erl_rootdir"], Value::Null);
-    // Its PATH holds only the directories of the programs Elixir runs by name, found outside the repository, after the
-    // ones of its own Erlang that `erl` puts first.
+    // Its PATH holds only the directories of the programs Elixir runs by name, after the ones of its own Erlang that
+    // `erl` puts first.
     let path = std::env::var("PATH").unwrap_or_default();
-    let searched = launcher::search_path(SEARCHED, Some(&path), &[installed.root()]).unwrap();
+    let searched = launcher::search_path(SEARCHED, Some(&path)).unwrap();
     let given = extraction["metadata"]["path"].as_str().unwrap();
     assert!(given.ends_with(&searched) && given != path, "{given}");
     assert!(extraction.get("warnings").is_none());
@@ -236,76 +236,6 @@ fn an_elixir_too_old_says_what_it_found() {
         let first = failed.first.unwrap().message;
         assert!(first.contains(found), "{first}");
     }
-}
-
-#[test]
-fn elixir_and_erl_in_a_checkout_the_request_doesnt_name_are_passed_over_from_inside_it() {
-    let scratch = tempfile::tempdir().unwrap();
-    // Without Windows' `\\?\` prefix, which Git refuses.
-    let base = projections_extractor_sdk::canonical(scratch.path()).unwrap();
-    let (checkout, metadata, machine) = (base.join("checkout"), base.join("metadata"), base.join("machine"));
-    fs::create_dir_all(&checkout).unwrap();
-    fs::write(checkout.join("notes.txt"), "notes\n").unwrap();
-    let git = |args: &[&std::ffi::OsStr]| {
-        let output = std::process::Command::new("git")
-            .args(args)
-            .current_dir(&checkout)
-            .output()
-            .unwrap();
-        assert!(output.status.success(), "{output:?}");
-        String::from_utf8(output.stdout).unwrap().trim().to_owned()
-    };
-    // `git init --separate-git-dir`, with no `core.worktree` naming the checkout: the request names only `metadata`.
-    git(&["init".as_ref(), "-q".as_ref(), "--separate-git-dir".as_ref(), metadata.as_os_str()]);
-    git(&["add".as_ref(), "-A".as_ref()]);
-    let tree = git(&["write-tree".as_ref()]);
-    let request = json!({
-        "protocolVersion": 0,
-        "projection": {"id": "echo", "definition": {"id": "echo", "extractor": "echo"}},
-        "repository": {
-            "mode": "git-objects",
-            "git": {"directory": metadata, "tree": tree},
-            "revision": {"kind": "commit", "ref": "HEAD", "commit": tree, "dirty": false}
-        },
-        "capabilities": {"trusted": false, "network": false}
-    });
-    let cx = Context::new("echo", request).unwrap();
-    // `elixir` and `erl` in the checkout's `bin`, ahead of the machine's on PATH.
-    for program in [ELIXIR, ERL] {
-        for directory in [checkout.join("bin"), machine.clone()] {
-            fs::create_dir_all(&directory).unwrap();
-            let file = directory.join(if cfg!(windows) && programs::is_bare(program) {
-                format!("{program}.bat")
-            } else {
-                program.to_owned()
-            });
-            fs::write(&file, "#!/bin/sh\n").unwrap();
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
-            }
-        }
-    }
-    let path = std::env::join_paths([checkout.join("bin"), machine.clone()])
-        .unwrap()
-        .into_string()
-        .unwrap();
-    // From inside the checkout, as the runner starts an extractor, both are passed over for the machine's.
-    let inside = projections_extractor_sdk::programs::repository_directories_from(&cx, Some(&checkout));
-    let elixir = launcher::resolve(ELIXIR, Some(&path), &inside).unwrap();
-    assert_eq!(elixir.parent(), Some(machine.as_path()));
-    let searched = launcher::search_path(&[ERL], Some(&path), &inside).unwrap();
-    assert_eq!(searched, machine.to_string_lossy());
-    // With only the checkout's, nothing is kept: a search path that searches nothing, never an empty one.
-    let only_checkout = checkout.join("bin").to_string_lossy().into_owned();
-    let searched = launcher::search_path(&["absent"], Some(&only_checkout), &inside).unwrap();
-    assert_eq!(searched, projections_extractor_sdk::programs::NO_SEARCH_PATH);
-    // Run from elsewhere, nothing under the Git directory names the checkout, but its own `.git` leads to the
-    // repository's, so it's kept out from anywhere.
-    let elsewhere = projections_extractor_sdk::programs::repository_directories_from(&cx, Some(&machine));
-    let elixir = launcher::resolve(ELIXIR, Some(&path), &elsewhere).unwrap();
-    assert_eq!(elixir.parent(), Some(machine.as_path()));
 }
 
 #[test]

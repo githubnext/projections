@@ -42,13 +42,12 @@ impl Runner {
     /// Whether this run holds the extractor fixed for `examined`, with `program`'s definition: a commit whose own Node
     /// packages the runner would otherwise install runs over the working tree's instead, so no extraction made with its
     /// own (the cache's, or CI's) stands for it. Not one that reads only files, nor one whose selected prepare steps a
-    /// trusted run runs, which supply its packages either way ([`super::node_dependencies`]).
+    /// run runs, which supply its packages either way ([`super::node_dependencies`]).
     pub(super) fn held_for(&self, examined: &Revision, program: &Revision, definition: &Value) -> Result<bool> {
         if !self.holds_extractor() || !examined.is_commit() || crate::environment::reads_files(definition) {
             return Ok(false);
         }
-        if self.trust
-            && let Some(environment) = self.environment_of(program)?
+        if let Some(environment) = self.environment_of(program)?
             && !crate::environment::selected(definition, &environment.prepare).is_empty()
         {
             return Ok(false);

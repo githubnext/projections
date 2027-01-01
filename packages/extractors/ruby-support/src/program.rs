@@ -2,8 +2,7 @@
 //! extractor, deleted when the Ruby extractors publish to RubyGems and move out of the CLI.
 //!
 //! A Ruby built-in is a program (`packages/extractors/sdk-ruby/cmd/<id>/main.rb`) composing its library's defaults, as a
-//! team's own extractor composes them. [`run`] runs it with the machine's Ruby ([`LAUNCHER`] on `PATH`, never one the
-//! examined repository holds), isolated, with the Ruby SDK (`packages/extractors/sdk-ruby/lib`) and the built-in's
+//! team's own extractor composes them. [`run`] runs it with the machine's Ruby ([`LAUNCHER`] on `PATH`), isolated, with the Ruby SDK (`packages/extractors/sdk-ruby/lib`) and the built-in's
 //! libraries first on its load path, and the request on stdin. Its extraction is read again here with `serde_json`,
 //! its exact numbers as the numbers they are (`numbers::read_written`), so its numbers are what a Rust built-in writes.
 
@@ -158,8 +157,7 @@ fn nesting(text: &str) -> usize {
 
 /// The environment the program and Ruby's version probe run with ([`environment`]), and the extractor's own `PATH`, which
 /// Ruby is found on in its order ([`machine_ruby`]). The SDK runs Git to read a commit from Git objects, and a version
-/// manager's `ruby` its own tools, by name: they search only `PATH`'s absolute directories outside the repository, Git's
-/// first, every other spelling of `PATH` removed, and the SDK starts Git by the path `PROJECTIONS_GIT` names
+/// manager's `ruby` its own tools, by name: they search only `PATH`'s absolute directories, Git's first, every other spelling of `PATH` removed, and the SDK starts Git by the path `PROJECTIONS_GIT` names
 /// ([`programs::confine`]). On Windows, `PATHEXT` names `.exe` alone.
 fn confined(cx: &Context) -> Result<(BTreeMap<String, String>, Option<String>)> {
     let mut environment = environment(cx)?;
@@ -184,19 +182,10 @@ fn environment(cx: &Context) -> Result<BTreeMap<String, String>> {
     Ok(environment)
 }
 
-/// The directories of `path` outside `repositories` (canonical) that a program run without trust may search: the
-/// absolute ones outside every one of them ([`programs::kept_directories`]).
-fn kept(path: Option<&str>, repositories: &[PathBuf]) -> Vec<PathBuf> {
-    let excluded: Vec<&Path> = repositories.iter().map(PathBuf::as_path).collect();
-    programs::kept_directories(std::ffi::OsStr::new(path.unwrap_or_default()), &excluded, cfg!(windows))
-}
-
-/// The `PATH` `projections doctor` asks the machine's Ruby its version with, from `path`, for a repository at
-/// `repositories` (canonical): only the directories [`kept`] keeps, as the bridge's probe searches
-/// ([`programs::confine`]), so a version manager's `ruby` (a script that runs `rbenv` or `asdf` by name) finds nothing
-/// the repository holds.
-pub fn probe_path(path: Option<&str>, repositories: &[PathBuf]) -> String {
-    let kept = std::env::join_paths(kept(path, repositories))
+/// The `PATH` `projections doctor` asks the machine's Ruby its version with, from `path`: its absolute directories
+/// ([`programs::absolute_directories`]), as the bridge's probe searches ([`programs::confine`]).
+pub fn probe_path(path: Option<&str>) -> String {
+    let kept = std::env::join_paths(programs::absolute_directories(std::ffi::OsStr::new(path.unwrap_or_default())))
         .ok()
         .and_then(|path| path.into_string().ok())
         .unwrap_or_default();
@@ -230,8 +219,8 @@ fn located(cx: &Context, program: &Program) -> Result<(PathBuf, Vec<PathBuf>)> {
     ))
 }
 
-/// The machine's Ruby, at least [`MINIMUM_RUBY`]: [`LAUNCHER`] on `path`, the extractor's own `PATH`, outside the
-/// examined repository ([`ready`]), asked its version with `environment`, the one the program runs with.
+/// The machine's Ruby, at least [`MINIMUM_RUBY`]: [`LAUNCHER`] on `path`, the extractor's own `PATH` ([`ready`]), asked
+/// its version with `environment`, the one the program runs with.
 fn machine_ruby(cx: &Context, id: &str, directory: &Path, path: Option<&str>, environment: &BTreeMap<String, String>) -> Result<PathBuf> {
     let (major, minimum) = MINIMUM_RUBY;
     let probe = |file: &Path| {
@@ -245,26 +234,22 @@ fn machine_ruby(cx: &Context, id: &str, directory: &Path, path: Option<&str>, en
             .ok()
             .map(|output| output.stdout)
     };
-    ready(path, &interpreter::repositories(cx), probe).map_err(|reason| {
+    ready(path, probe).map_err(|reason| {
         fail(
             format!("{id} needs Ruby {major}.{minimum} or newer on PATH, which runs its program: install Ruby"),
             Some(Diagnostic::new(format!(
-                "`{id}` runs its program with the machine's Ruby {major}.{minimum} or newer, but {reason}; install Ruby on PATH, outside the repository"
+                "`{id}` runs its program with the machine's Ruby {major}.{minimum} or newer, but {reason}; install Ruby on PATH"
             ))),
         )
     })
 }
 
-/// The Ruby a built-in's program runs with: [`LAUNCHER`], the first on `path` outside `repositories` (canonical
-/// directories), when it is at least [`MINIMUM_RUBY`]; else why not (`ruby is Ruby 3.2`). `probe` runs a Ruby with
+/// The Ruby a built-in's program runs with: [`LAUNCHER`], the first on `path`, when it is at least [`MINIMUM_RUBY`];
+/// else why not (`ruby is Ruby 3.2`). `probe` runs a Ruby with
 /// [`VERSION_PROBE`] and answers what it printed, `None` when it didn't run. The bridge runs its program with the Ruby
 /// this finds, and `projections doctor` and `explore` say what this does before an extraction would fail.
-pub fn ready(
-    path: Option<&str>,
-    repositories: &[PathBuf],
-    probe: impl FnOnce(&Path) -> Option<String>,
-) -> std::result::Result<PathBuf, String> {
-    let file = interpreter::resolve(LAUNCHER, path, repositories).map_err(|error| format!("{error:#}"))?;
+pub fn ready(path: Option<&str>, probe: impl FnOnce(&Path) -> Option<String>) -> std::result::Result<PathBuf, String> {
+    let file = interpreter::resolve(LAUNCHER, path).map_err(|error| format!("{error:#}"))?;
     match probe(&file).map(|output| version(&output)) {
         Some(Some(found)) if found >= MINIMUM_RUBY => Ok(file),
         Some(Some((major, minor))) => Err(format!("{LAUNCHER} is Ruby {major}.{minor}")),

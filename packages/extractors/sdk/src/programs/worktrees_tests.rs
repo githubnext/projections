@@ -1,5 +1,7 @@
 //! How a Git directory's checkouts are read.
 
+#![allow(deprecated)]
+
 use super::{checkouts, config_value, core_worktrees};
 use std::fs;
 

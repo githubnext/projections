@@ -253,13 +253,6 @@ test('a parameter inserted into an inherited constructor adds one dependency per
   )
 })
 
-test('loading the application requires trust', async t => {
-  const root = await revision(t)
-  const result = await runHelper('nestjs-di', request(root, {}, false), await checkout())
-  assert.equal(result.status, 1)
-  assert.match(result.stderr, /pass --trust/u)
-})
-
 test("the repository's own @nestjs/core is required, never a bundled one", async t => {
   const root = await revision(t)
   const bare = path.join(scratch, `.checkout-${randomUUID()}`)

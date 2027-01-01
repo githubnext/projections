@@ -23,7 +23,7 @@ impl Runner {
             "A parity check compares a commit with CI's artifact; name a commit, not the working tree"
         );
         let definition = self.definition(&revision, id)?;
-        self.require_trust(&definition, super::TrustRequired::One)?;
+        crate::network::declared::require_named(&definition)?;
         let digest = self.definition_digest(&definition, &revision)?;
         let commit = revision.repository["commit"].as_str().unwrap_or_default();
         let crate::ci_artifacts::Lookup::Found(ci, _) = self.artifacts.find(self, commit, id, &digest)? else {
@@ -132,9 +132,8 @@ impl Runner {
     }
 
     /// What a toolchain extraction of `examined` would use as dependencies, for
-    /// the cache key: the prepare steps' keys at a commit when they run
-    /// (trusted), the runner's own install of its Node packages when it runs
-    /// (trusted, and a lockfile governing the extraction, which concerns it, differs: as placement decides), else the
+    /// the cache key: the prepare steps' keys at a commit when they run, the runner's own install of its Node packages
+    /// when it runs (a lockfile governing the extraction, which concerns it, differs: as placement decides), else the
     /// working tree's lockfiles it borrows. The steps come from the environment
     /// file in `program` (the definition revision).
     pub(super) fn dependencies(&self, examined: &Revision, program: &Revision, definition: &Value, files_only: bool) -> Result<Value> {
@@ -148,7 +147,6 @@ impl Runner {
         if let Some(environment) = self.environment_of(program)?
             && let selected = crate::environment::selected(definition, &environment.prepare)
             && !selected.is_empty()
-            && self.trust
         {
             // In the order the steps run: a later step can overwrite what an earlier one wrote.
             let keys = self.prepare_keys(examined, &environment)?;
@@ -156,8 +154,7 @@ impl Runner {
             return Ok(json!({"prepared": prepared}));
         }
         // Held fixed, it borrows the working tree's packages rather than install its own.
-        if self.trust
-            && !self.holds_extractor()
+        if !self.holds_extractor()
             && let Some(install) = self.node_install(examined, definition, &self.borrowed_lockfiles_for(examined, definition)?)
         {
             let keys = self.prepare_keys(examined, &install.environment)?;
@@ -262,7 +259,7 @@ impl Runner {
         let Some(scope) = effective_scope(&definition) else {
             return Ok(None);
         };
-        self.require_trust(&definition, super::TrustRequired::One)?;
+        crate::network::declared::require_named(&definition)?;
         let runner = self.uncached();
         let full = runner.extract(&working, &definition, &working)?;
         // Only the scope, as the working tree holds it, materialized; the definition's program from the working tree.
@@ -308,7 +305,6 @@ impl Runner {
             files,
             install_failed: false,
             borrowed: None,
-            unprepared: None,
             _lent: vec![lent],
             _lease: None,
             _scratch: Vec::new(),

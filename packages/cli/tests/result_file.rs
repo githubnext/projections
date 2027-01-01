@@ -51,7 +51,7 @@ fn extract(script: &str, execution: serde_json::Value) -> Result<serde_json::Val
 /// What `probe` extracts with `script`, and the output its run recorded.
 fn extract_recorded(script: &str) -> (serde_json::Value, serde_json::Value) {
     let root = repository(script, json!({}));
-    let runner = support::runner(root.path().into(), true);
+    let runner = support::runner(root.path().into());
     let shown = runner.show("probe", "working-tree", None).unwrap();
     let recorded = runner.outputs.lock().unwrap().last().unwrap().clone();
     (shown, recorded)
@@ -59,12 +59,10 @@ fn extract_recorded(script: &str) -> (serde_json::Value, serde_json::Value) {
 
 /// The error, followed by the failure the extractor reported, if any, as the CLI names it.
 fn run(root: &Path) -> Result<serde_json::Value, String> {
-    support::runner(root.into(), true)
-        .show("probe", "working-tree", None)
-        .map_err(|error| {
-            let reported = projections_cli::runtime::reported_failure(&error).unwrap_or_default();
-            format!("{error:#}\nReported: {reported}")
-        })
+    support::runner(root.into()).show("probe", "working-tree", None).map_err(|error| {
+        let reported = projections_cli::runtime::reported_failure(&error).unwrap_or_default();
+        format!("{error:#}\nReported: {reported}")
+    })
 }
 
 /// Publishes [`EXTRACTION`] as an SDK does: written beside the file, then renamed to it.

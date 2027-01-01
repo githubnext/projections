@@ -133,19 +133,6 @@ fn stdout_is_never_bounded_above_the_definitions_limit() {
 }
 
 #[test]
-fn an_untrusted_tool_never_runs_unless_its_trust_check_is_skipped() {
-    let (cx, ran) = recording(false);
-    let refused = "t executes ecosystem tools or repository code; review it and pass --trust.";
-    let error = cx.tool("npm").run().unwrap_err();
-    assert_eq!(format!("{error:#}"), format!("Extractor tool npm failed: {refused}"));
-    let error = cx.tool("npm").run_reporting().unwrap_err();
-    assert_eq!(format!("{error:#}"), refused);
-    assert!(ran.lock().unwrap().is_empty());
-    cx.tool("npm").skip_trust_check().run().unwrap();
-    assert_eq!(ran.lock().unwrap().len(), 1);
-}
-
-#[test]
 fn a_json_tool_s_stdout_is_parsed() {
     let (cx, _) = recording(true);
     assert_eq!(cx.tool("npm").run_json().unwrap(), json!({"ok": true}));

@@ -13,11 +13,10 @@ pub(super) fn kill_forcefully(pid: u32) {
     kill(pid);
 }
 
-/// The program `name` names, found as the runner finds any program a trusted run starts (a build is repository code,
-/// which runs only under `--trust`; [`crate::runtime::Finding::Trusted`]): on Windows a bare `npm` or `pnpm`, a `.cmd`
-/// script, is found on `path` with its extension, never in a relative directory.
+/// The program `name` names, found as the runner finds any program it starts ([`crate::runtime::located`]): on Windows
+/// a bare `npm` or `pnpm`, a `.cmd` script, is found on `path` with its extension, never in a relative directory.
 pub(crate) fn program(name: &str, path: Option<&std::ffi::OsStr>) -> std::io::Result<String> {
-    crate::runtime::located(name, path, crate::runtime::Finding::Trusted)
+    crate::runtime::located(name, path)
 }
 
 pub(super) fn kill(pid: u32) {
@@ -48,7 +47,7 @@ mod tests {
         fs::create_dir_all(&machine).unwrap();
         fs::write(root.join("node_modules").join(".bin").join("npm.cmd"), "").unwrap();
         fs::write(machine.join("npm.cmd"), "").unwrap();
-        // A build is trusted: the repository's own `node_modules\.bin` on PATH is found first.
+        // The repository's own `node_modules\.bin` on PATH is found first.
         let both = std::env::join_paths([root.join("node_modules").join(".bin"), machine.clone()]).unwrap();
         let found = program("npm", Some(&both)).unwrap();
         assert_eq!(found, root.join("node_modules").join(".bin").join("npm.cmd").to_string_lossy());

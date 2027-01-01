@@ -57,7 +57,7 @@ pub(super) fn focused(browser: &mut Browser, session: &str, deadline: Instant) -
 
 /// What `request`'s document draws once its renderer has painted it, opened in a browser from `browsers` as
 /// [`super::render_with`] opens it, and `None` when its renderer doesn't say (it sends no `drawn`). `None` too when the
-/// document's custom renderer is withheld (untrusted, or not at the revision): the built-in renderer drawn in its place
+/// document's custom renderer is withheld (not at the revision): the built-in renderer drawn in its place
 /// says nothing about what the projection's own renderer draws, so it isn't drawn at all.
 pub async fn measure_with(request: Request, browsers: &browser::Pool) -> Result<Option<Drawn>> {
     let prepared = prepare(request).await?;

@@ -457,7 +457,7 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
         show.resolve(directory);
     }
     // Outside any repository, a viewer shows saved documents only: it is this directory's.
-    let repository = Runner::at_checkout(directory.to_path_buf(), false).repository_root();
+    let repository = Runner::at_checkout(directory.to_path_buf()).repository_root();
     let root = match &repository {
         Ok(root) => root.clone(),
         Err(_) => projections_extractor_sdk::canonical(directory).context("The viewer's directory is unavailable")?,
@@ -545,7 +545,7 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
             url: url.clone(),
             control: Some(viewer.control_key().to_owned()),
             pid: std::process::id(),
-            trust: crate::runtime::TRUSTED,
+            trust: true,
             hold_extractor: crate::runtime::hold::held(),
             offline: crate::network::offline(),
             theme_names: true,

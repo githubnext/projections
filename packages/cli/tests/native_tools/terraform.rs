@@ -33,9 +33,7 @@ fn native_terraform_plans_each_revision_into_an_infrastructure_graph() {
         succeed(tool_command(&terraform, root, &[]).args(arguments));
     }
     let definition = ecosystem("terraform-infrastructure", json!({"terraformPath":terraform}));
-    let error = collect(root, &definition, false).unwrap_err();
-    assert!(format!("{error:#}").contains("--trust"));
-    let before = collect(root, &definition, true).unwrap();
+    let before = collect(root, &definition).unwrap();
     assert!(
         items(&before, "entities")
             .iter()
@@ -43,7 +41,7 @@ fn native_terraform_plans_each_revision_into_an_infrastructure_graph() {
     );
     assert_eq!(count(&before, "entities", "module"), 1);
     fs::copy(configurations.join("after/main.tf"), root.join("main.tf")).unwrap();
-    let after = collect(root, &definition, true).unwrap();
+    let after = collect(root, &definition).unwrap();
     for state in [&before, &after] {
         assert!(!state.to_string().contains("native-secret-never-persist"));
     }
@@ -70,7 +68,6 @@ fn native_terraform_plans_each_revision_into_an_infrastructure_graph() {
             "terraform-infrastructure",
             json!({"terraformPath":terraform,"planPath":"saved.tfplan"}),
         ),
-        true,
     )
     .unwrap();
     assert_eq!(saved["entities"], after["entities"]);

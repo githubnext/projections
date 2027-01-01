@@ -70,7 +70,7 @@ mod tests {
         let path = root.join("packages/instance-ai/evaluations/scenarios.json");
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, EVALUATION).unwrap();
-        let candidates = crate::explore::candidates(&crate::runtime::Runner::new(root.clone(), false), &root).unwrap();
+        let candidates = crate::explore::candidates(&crate::runtime::Runner::new(root.clone()), &root).unwrap();
         assert!(
             candidates.iter().all(|candidate| candidate["extractor"] != EXTRACTOR),
             "{candidates:?}"

@@ -109,7 +109,7 @@ fn repository() -> tempfile::TempDir {
 #[test]
 fn the_process_runner_refuses_gh_and_git_fetch_without_a_permit() {
     let directory = repository();
-    let runner = Runner::new(directory.path().to_owned(), false);
+    let runner = Runner::new(directory.path().to_owned());
     let environment = runner.environment(&[]).unwrap();
     for gated in [argv(&["gh", "api", "user"]), argv(&["git", "fetch", "origin"])] {
         let error = runner.run_argv(&gated, directory.path(), None, 1_000, &environment).unwrap_err();
@@ -128,7 +128,7 @@ fn offline_the_pull_request_choice_and_ci_downloads_never_start() {
         remote: true,
         offline: true,
     };
-    let runner = Runner::new(directory.path().to_owned(), false).with_network(offline);
+    let runner = Runner::new(directory.path().to_owned()).with_network(offline);
     let listed = crate::history::pulls::pulls(&runner).unwrap();
     assert_eq!(listed["available"], false);
     assert!(listed["reason"].as_str().unwrap().contains("--offline"), "{listed}");
@@ -152,7 +152,7 @@ fn gh_is_the_one_the_environment_names() {
 #[test]
 fn the_current_branchs_pull_request_needs_remote_use() {
     let directory = repository();
-    let runner = Runner::new(directory.path().to_owned(), false);
+    let runner = Runner::new(directory.path().to_owned());
     let found = crate::history::pulls::branch(&runner).unwrap();
     assert_eq!(found["available"], false);
     assert!(found["reason"].as_str().unwrap().contains("--remote"), "{found}");
@@ -168,7 +168,7 @@ fn the_current_branchs_pull_request_needs_remote_use() {
 fn remote_use_is_chosen_or_follows_gh_for_a_host() {
     // gh isn't signed in to the origin's host (github.invalid), so auto is off.
     let directory = repository();
-    let runner = Runner::new(directory.path().to_owned(), false);
+    let runner = Runner::new(directory.path().to_owned());
     assert!(!gh_signed_in(&runner));
     assert!(!runner.configured_network(Remote::Auto, true).remote);
     assert!(runner.configured_network(Remote::On, false).remote);

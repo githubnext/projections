@@ -50,12 +50,12 @@ fn executable(file: &Path) {
 #[cfg(unix)]
 type Call = (Vec<String>, BTreeMap<String, String>, Option<Value>);
 
-/// The built-in is the Go SDK's program, run untrusted with the machine's Go in the module's directory, isolated from
+/// The built-in is the Go SDK's program, run with the machine's Go in the module's directory, isolated from
 /// the user's Go settings: it gets the extractor request on stdin, with the revision's files listed, as an extension
 /// would, and its extraction is the built-in's, unchanged.
 #[cfg(unix)]
 #[test]
-fn the_program_runs_untrusted_with_the_machines_go_and_its_extraction_is_the_built_ins() {
+fn the_program_runs_with_the_machines_go_and_its_extraction_is_the_built_ins() {
     let root = scratch(&[("main.go", "package main\n")]);
     let tools = machine_go();
     let extraction = json!({"protocolVersion": 0, "schema": "database/v0", "presence": "present",
@@ -64,11 +64,8 @@ fn the_program_runs_untrusted_with_the_machines_go_and_its_extraction_is_the_bui
     let returned = extraction.clone();
     let calls: Arc<Mutex<Vec<Call>>> = Arc::default();
     let recorded = calls.clone();
-    // The repository's own `git`, first on PATH, never runs: the program's PATH is the machine's `git`'s directory.
-    let repository_bin = root.join("bin");
-    fs::create_dir_all(&repository_bin).unwrap();
-    executable(&repository_bin.join("git"));
-    let path = std::env::join_paths([&repository_bin, &tools]).unwrap();
+    // The program's PATH is the machine's `git`'s directory.
+    let path = std::env::join_paths([&tools]).unwrap();
     let environment = BTreeMap::from([
         ("PATH".to_owned(), path.to_string_lossy().into_owned()),
         ("GOFLAGS".to_owned(), "-mod=vendor".to_owned()),
@@ -91,7 +88,6 @@ fn the_program_runs_untrusted_with_the_machines_go_and_its_extraction_is_the_bui
                 stderr: String::new(),
             })
         });
-    assert!(!cx.trusted());
     assert_eq!(collect(&cx).unwrap(), extraction);
     let calls = calls.lock().unwrap();
     let go = tools.join("go").to_string_lossy().into_owned();
@@ -121,18 +117,12 @@ fn the_program_runs_untrusted_with_the_machines_go_and_its_extraction_is_the_bui
     fs::remove_dir_all(&tools).unwrap();
 }
 
-/// Without Go on PATH outside the repository, it fails saying to install Go, and runs nothing the repository holds.
-#[cfg(unix)]
+/// Without Go on PATH, it fails saying to install Go.
 #[test]
-fn without_the_machines_go_it_fails_and_never_runs_the_repositorys() {
+fn without_go_on_path_it_fails_saying_to_install_go() {
     let root = scratch(&[("main.go", "package main\n")]);
     let bin = root.join("bin");
     fs::create_dir_all(&bin).unwrap();
-    fs::write(bin.join("go"), "#!/bin/sh\n").unwrap();
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(bin.join("go"), fs::Permissions::from_mode(0o755)).unwrap();
-    }
     let environment = BTreeMap::from([("PATH".to_owned(), bin.to_string_lossy().into_owned())]);
     let cx = context(&root, json!({}))
         .with_environment(environment)
@@ -142,58 +132,7 @@ fn without_the_machines_go_it_fails_and_never_runs_the_repositorys() {
         failed.summary,
         "go-orm-schema needs Go 1.24 or newer on PATH, which runs its program: install Go"
     );
-    assert!(failed.first.unwrap().message.contains("only inside the repository"));
-    fs::remove_dir_all(&root).unwrap();
-}
-
-/// A commit read from Git objects has no root or checkout on disk, but its repository's working tree is still the
-/// repository's: a `go` there, on PATH, never runs.
-#[cfg(unix)]
-#[test]
-fn from_git_objects_a_go_in_the_working_tree_never_runs() {
-    use std::process::Command;
-    let root = scratch(&[("main.go", "package main\n")]);
-    let git = |args: &[&str]| {
-        let output = Command::new("git")
-            .args([
-                "-c",
-                "user.name=t",
-                "-c",
-                "user.email=t@example.invalid",
-                "-c",
-                "commit.gpgsign=false",
-            ])
-            .args(args)
-            .current_dir(&root)
-            .env("GIT_CONFIG_GLOBAL", "/dev/null")
-            .env("GIT_CONFIG_NOSYSTEM", "1")
-            .output()
-            .unwrap();
-        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-        String::from_utf8(output.stdout).unwrap().trim().to_owned()
-    };
-    git(&["init", "--quiet", "--template="]);
-    git(&["add", "--all"]);
-    git(&["commit", "--quiet", "-m", "models"]);
-    let tree = git(&["rev-parse", "HEAD^{tree}"]);
-    let bin = root.join("bin");
-    fs::create_dir_all(&bin).unwrap();
-    fs::write(bin.join("go"), "#!/bin/sh\n").unwrap();
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(bin.join("go"), fs::Permissions::from_mode(0o755)).unwrap();
-    }
-    let request = json!({"protocolVersion": 0,
-        "projection": {"id": "schema", "definition": {"id": "schema", "extractor": ID, "inputs": {}}},
-        "repository": {"mode": "git-objects", "git": {"directory": root.join(".git"), "tree": tree},
-            "revision": {"kind": "commit", "ref": "HEAD", "commit": "0".repeat(40), "dirty": false}},
-        "capabilities": {"trusted": false, "network": false}});
-    let cx = Context::new(ID, request)
-        .unwrap()
-        .with_environment(BTreeMap::from([("PATH".to_owned(), bin.to_string_lossy().into_owned())]))
-        .with_tools(|_| unreachable!("no Go runs"));
-    let failed = projections_extractor_sdk::Failed::summarized(&collect(&cx).unwrap_err(), projections_extractor_sdk::Summaries::Sdk);
-    assert!(failed.first.unwrap().message.contains("only inside the repository"));
+    assert!(failed.first.unwrap().message.contains("go isn't on PATH"));
     fs::remove_dir_all(&root).unwrap();
 }
 

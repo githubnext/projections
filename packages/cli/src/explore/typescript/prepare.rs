@@ -26,7 +26,7 @@ pub(in crate::explore) fn steps(project: &Path) -> Vec<Step> {
         .iter()
         .map(|directory| format!("{directory}/{}", crate::environment::FILE))
         .find_map(|path| {
-            // Discovery runs untrusted: a link, a device or an oversized file is never read.
+            // Discovery reads files as data: a link, a device or an oversized file is never read.
             let text = crate::explore::files::whole(root, &path, crate::explore::constants::MAX_ENVIRONMENT_BYTES)?;
             crate::environment::parse(&path, &text).ok()
         })

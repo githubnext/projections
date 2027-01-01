@@ -21,8 +21,8 @@ fn native_scip_typescript_indexes_each_revision_into_file_references() {
         "{output}"
     ]);
     let definition = ecosystem("scip-file-references", json!({"indexer":indexer}));
-    assert!(collect(root, &definition, false).is_err());
-    let before = collect(root, &definition, true).unwrap();
+    assert!(collect(root, &definition).is_err());
+    let before = collect(root, &definition).unwrap();
     assert_eq!(items(&before, "relationships").len(), 2);
     assert_eq!(before["relationships"][0]["data"]["references"], 6);
     fs::write(
@@ -30,7 +30,7 @@ fn native_scip_typescript_indexes_each_revision_into_file_references() {
         "import {double} from './lib'\n\nexport const four = double(2)\n",
     )
     .unwrap();
-    let after = collect(root, &definition, true).unwrap();
+    let after = collect(root, &definition).unwrap();
     assert_eq!(after["relationships"][0]["data"]["references"], 3);
     assert_eq!(status_count(&compare(&before, &after), "modified"), 1);
     assert!(!after.to_string().contains(root.to_str().unwrap()));

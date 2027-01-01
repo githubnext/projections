@@ -32,10 +32,9 @@ pub(super) fn or_borrowed(placement: &Placement, error: &anyhow::Error) -> Optio
 }
 
 /// What a failed extraction's `error` means when it couldn't find a package's build output, in the revision `placement`
-/// put on disk: that it needs a build. `None` otherwise, or when prepare steps that would have run didn't
-/// ([`super::unprepared`] says so).
+/// put on disk: that it needs a build. `None` otherwise.
 fn note(placement: &Placement, error: &anyhow::Error) -> Option<String> {
-    let root = placement.root.as_deref().filter(|_| placement.unprepared.is_none())?;
+    let root = placement.root.as_deref()?;
     let said: Vec<String> = error
         .chain()
         .filter_map(|cause| cause.downcast_ref::<super::ProcessFailure>())

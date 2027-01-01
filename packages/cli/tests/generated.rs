@@ -93,7 +93,7 @@ impl Repository {
     }
 
     fn runner(&self) -> Runner {
-        crate::support::runner(self.path().into(), true)
+        crate::support::runner(self.path().into())
             .with_executable(env!("CARGO_BIN_EXE_projections"))
             .with_cache_base(self.cache.path())
     }

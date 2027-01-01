@@ -526,7 +526,7 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
 
     // A custom command is repository code, so it always needs trust; the built-in
     // runs with the same grant, so both receive the same request.
-    let runner = crate::support::runner(root.clone(), true).with_executable(EXECUTABLE);
+    let runner = crate::support::runner(root.clone()).with_executable(EXECUTABLE);
     let batch = runner.show_all("HEAD", &[]).unwrap();
     let extracted = |id: &str| {
         let result = batch["results"]

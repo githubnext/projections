@@ -5,34 +5,6 @@ use serde_json::{Value, json};
 use super::Runner;
 use super::extract::MAX_TIMEOUT_MS;
 
-/// Running an extractor that executes repository code requires explicit trust,
-/// on the revisions the command extracts.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TrustRequired {
-    /// One revision, as `show` extracts.
-    One,
-    /// Before and after, as `compare` extracts.
-    Both,
-    /// Each of the revisions a command reads with one definition, as a sweep does.
-    Each,
-}
-
-impl std::fmt::Display for TrustRequired {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let revisions = match self {
-            Self::One => "the selected revision",
-            Self::Both => "both selected revisions",
-            Self::Each => "each revision it reads",
-        };
-        write!(
-            formatter,
-            "Explicit --trust is required to run this projection's extractor on {revisions}"
-        )
-    }
-}
-
-impl std::error::Error for TrustRequired {}
-
 /// The working tree changed while it was being captured: something else wrote
 /// to it, so what was read may be neither version. Running again reads it whole.
 #[derive(Debug)]
@@ -68,9 +40,7 @@ impl std::error::Error for StartFailure {
 
 /// The machine-readable code for a runner failure.
 pub fn diagnostic_code(error: &anyhow::Error) -> &'static str {
-    if error.chain().any(|cause| cause.is::<TrustRequired>()) {
-        "TRUST_REQUIRED"
-    } else if error.chain().any(|cause| cause.is::<super::InvalidDefinition>()) {
+    if error.chain().any(|cause| cause.is::<super::InvalidDefinition>()) {
         "INVALID_DEFINITION"
     } else if error
         .chain()
@@ -283,7 +253,7 @@ mod tests {
                 printed: Vec::new(),
             })
         };
-        let authored = Runner::new(root.path().into(), false);
+        let authored = Runner::new(root.path().into());
         let message = format!("{:#}", authored.timeout_advice(&definition, timed_out()));
         assert!(
             message.ends_with(
@@ -295,9 +265,7 @@ mod tests {
         longer["execution"] = json!({"timeoutMs": 900_000});
         let message = format!("{:#}", authored.timeout_advice(&longer, timed_out()));
         assert!(message.contains("execution.timeoutMs (now 900000, at most 3600000)"), "{message}");
-        let trying = Runner::new(root.path().into(), false)
-            .with_trials(vec![definition.clone()])
-            .unwrap();
+        let trying = Runner::new(root.path().into()).with_trials(vec![definition.clone()]).unwrap();
         let message = format!("{:#}", trying.timeout_advice(&definition, timed_out()));
         assert!(
             message.contains("typescript-public-api-sdk is a proposed definition: adopt it (projections adopt typescript-public-api-sdk), then give it longer"),
@@ -308,7 +276,7 @@ mod tests {
     #[test]
     fn a_git_timeout_names_the_command_and_says_when_the_clone_is_partial() {
         let root = tempfile::tempdir().unwrap();
-        let runner = Runner::new(root.path().into(), false);
+        let runner = Runner::new(root.path().into());
         runner.git(root.path(), &["init", "--quiet", "--template="], None, 1024).unwrap();
         let message = runner.git_timeout(&["cat-file", "--batch"], 30_000);
         assert_eq!(message, "`git cat-file --batch` timed out after 30000 ms");
@@ -321,7 +289,7 @@ mod tests {
             )
             .unwrap();
         // The clone's shape is found once per run, so a new run finds it partial.
-        let runner = Runner::new(root.path().into(), false);
+        let runner = Runner::new(root.path().into());
         let message = runner.git_timeout(&["cat-file", "--batch"], 30_000);
         assert!(
             message.starts_with(
@@ -420,8 +388,7 @@ mod tests {
         let extractor = root.path().join("git");
         std::fs::write(&extractor, "#!/bin/sh\necho 'token: pj-canary-named-git' >&2\nexit 1\n").unwrap();
         std::fs::set_permissions(&extractor, std::fs::Permissions::from_mode(0o755)).unwrap();
-        // A custom extractor runs only under --trust, which starts it from the repository.
-        let runner = Runner::new(root.path().into(), true);
+        let runner = Runner::new(root.path().into());
         for program in ["./git".to_owned(), extractor.to_string_lossy().into_owned()] {
             let error = runner
                 .run_argv(std::slice::from_ref(&program), root.path(), None, 30_000, &Default::default())
@@ -465,7 +432,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         std::fs::write(root.path().join("stderr"), line).unwrap();
         let argv = ["/bin/sh", "-c", "/bin/cat stderr >&2; exit 1"].map(str::to_owned);
-        let runner = Runner::new(root.path().into(), false);
+        let runner = Runner::new(root.path().into());
         let error = runner.run_argv(&argv, root.path(), None, 30_000, &Default::default()).unwrap_err();
         for said in [super::detail(&error), super::logged(&error)] {
             assert!(!said.contains("pj-canary") && !said.contains("0123456789"), "{said}");

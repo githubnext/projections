@@ -269,9 +269,5 @@ fn build_line(build: &BuildState, bundled: bool) -> String {
             build.error.as_deref().unwrap_or("see its output").trim_end_matches('.'),
             page_says(build, bundled)
         ),
-        Phase::Untrusted => format!(
-            "Renderer build: saving its sources would rebuild it ({how}), which runs repository code: the viewer runs without --trust. {}",
-            page::RESTART_WITH_TRUST
-        ),
     }
 }

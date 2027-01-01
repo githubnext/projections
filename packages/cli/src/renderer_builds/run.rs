@@ -91,18 +91,6 @@ impl RendererBuilds {
             located: false,
             started: false,
         };
-        if !self.trust {
-            self.set(
-                projection,
-                BuildState {
-                    phase: Phase::Untrusted,
-                    script: Some(script.to_owned()),
-                    package: Some(package.to_owned()),
-                    ..BuildState::default()
-                },
-            );
-            return;
-        }
         let mut command = if let Some(argv) = &plan.command {
             // The team's own toolchain, run as a custom extractor is: from its argv, never through a shell. Whatever
             // it needs installed, it says it's missing in its own words.
@@ -118,7 +106,7 @@ impl RendererBuilds {
                     return;
                 }
             };
-            let batch = crate::runtime::batch_environment(&found, &environment, &[]);
+            let batch = crate::runtime::batch_environment(&found, &environment);
             let mut command = Command::new(&found);
             command.args(&argv[1..]).env_clear().envs(environment).envs(batch);
             command
@@ -148,7 +136,7 @@ impl RendererBuilds {
                 .args(["run", script])
                 .env("FORCE_COLOR", "0")
                 .env("NO_COLOR", "1")
-                .envs(crate::runtime::batch_environment(&npm, &inherited, &[]));
+                .envs(crate::runtime::batch_environment(&npm, &inherited));
             command
         };
         // Offline, the build's tools download nothing where they can help it, whichever way it runs.

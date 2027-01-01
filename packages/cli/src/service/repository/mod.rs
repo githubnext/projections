@@ -104,6 +104,7 @@ pub(super) async fn definitions(state: &Arc<ServiceState>, query: Option<&str>) 
         .map(|id| projection_parameter(Some(&format!("projection={id}"))))
         .transpose()?;
     let session = state.explore.is_some();
+    let trusted = state.trust;
     let (definitions, policies, rules, invalid, commit) = if state.document.is_some() {
         (Vec::new(), Vec::new(), Vec::new(), Vec::new(), None)
     } else {
@@ -128,12 +129,11 @@ pub(super) async fn definitions(state: &Arc<ServiceState>, query: Option<&str>) 
                     let mut policy = Runner::policy(definition);
                     policy["id"] = definition["id"].clone();
                     // The working tree's custom renderer, from its development
-                    // server when one runs. Like the bundle, what it serves is
-                    // repository code, so it is offered only to a runner that runs projections' code.
+                    // server when one runs, to a service that runs repository code.
                     let package = (reference == "working-tree")
                         .then(|| crate::dev_server::package(&runner.repo, definition))
                         .flatten();
-                    if let Some((url, _)) = package.as_deref().filter(|_| runner.trust).and_then(crate::dev_server::find) {
+                    if let Some((url, _)) = package.as_deref().filter(|_| trusted).and_then(crate::dev_server::find) {
                         policy["rendererDevServer"] = json!(url);
                     }
                     // Another revision's renderer that its package builds isn't built here: the built-in one draws.

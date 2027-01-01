@@ -27,7 +27,7 @@ _GIT_VARIABLE = "PROJECTIONS_GIT"
 # Its value when the bridge found no Git there: nothing that needs Git runs one by name instead.
 _NO_GIT = "-"
 # What a step that needs Git fails with when the bridge found none.
-_GIT_NEEDED = "git is needed on PATH, outside the repository: install Git"
+_GIT_NEEDED = "git is needed on PATH: install Git"
 _WINDOWS_RESERVED = ("CON", "PRN", "AUX", "NUL")
 _WINDOWS_NUMBERED = ("COM", "LPT")
 _WINDOWS_PORTS = ("1", "2", "3", "4", "5", "6", "7", "8", "9", "\u00b9", "\u00b2", "\u00b3")

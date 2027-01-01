@@ -23,7 +23,7 @@ pub struct Migrate {
 }
 
 pub fn migrate(directory: &Path, args: Migrate) -> Result<()> {
-    let runner = Runner::at_checkout(directory.to_path_buf(), false);
+    let runner = Runner::at_checkout(directory.to_path_buf());
     // Outside a Git repository, files are renamed rather than moved with git mv.
     let (root, git) = match runner.repository_root() {
         Ok(root) => (root, Some(&runner)),

@@ -69,7 +69,6 @@ export const nestRuns: readonly NestRun[] = [
   {name: 'nestjs-dual-role', overlays: ['dual-role'], inputs: {}, trusted: true},
   // The controller's token provided as another class too, each injecting a `store` property of a different token.
   {name: 'nestjs-dual-role-alternate', overlays: ['dual-role-alternate'], inputs: {}, trusted: true},
-  {name: 'nestjs-untrusted', overlays: [], inputs: {}, trusted: false},
   {name: 'nestjs-invalid-include', overlays: [], inputs: {include: 'some'}, trusted: true},
   {name: 'nestjs-invalid-module', overlays: [], inputs: {module: 'src/app.module.ts'}, trusted: true},
 ]

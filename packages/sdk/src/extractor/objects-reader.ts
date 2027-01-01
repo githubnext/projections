@@ -13,7 +13,7 @@ export const GIT_VARIABLE = 'PROJECTIONS_GIT'
 export const NO_GIT = '-'
 
 /** What a step that needs Git fails with when the bridge found none. */
-export const GIT_NEEDED = 'git is needed on PATH, outside the repository: install Git'
+export const GIT_NEEDED = 'git is needed on PATH: install Git'
 
 /**
  * The Git to start: the one `PROJECTIONS_GIT` names when it is set, as the runner sets it for a built-in, so no lookup by

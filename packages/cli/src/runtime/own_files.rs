@@ -34,7 +34,7 @@ impl Runner {
         {
             return Ok(None);
         }
-        self.require_trust(&definition, super::TrustRequired::One)?;
+        crate::network::declared::require_named(&definition)?;
         let paths = program_paths(&definition);
         let own = self.materialize_paths("working-tree", Some(&paths))?;
         let lent = super::lending::lend(&self.repository_root()?, own.root(), &own.files, None)?;
@@ -76,7 +76,6 @@ impl Runner {
             files: Some(super::listing::files_list(&own_working)?),
             install_failed: false,
             borrowed: None,
-            unprepared: None,
             _lent: vec![lent],
             _lease: None,
             _scratch: Vec::new(),

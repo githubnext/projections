@@ -795,7 +795,7 @@ fn a_saved_document_renders_without_running_extractors_and_failures_are_reported
     };
     let (repo, _, head) = repository();
     let output = tempfile::tempdir().unwrap();
-    let document = crate::support::runner(repo.path().to_owned(), false)
+    let document = crate::support::runner(repo.path().to_owned())
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .show("files", &head, None)
         .unwrap();
@@ -2633,12 +2633,11 @@ async fn the_port_and_pipe_transports_render_the_same_image() {
         return;
     };
     let (repo, base, head) = repository();
-    let runner = crate::support::runner(repo.path().to_owned(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(repo.path().to_owned()).with_executable(env!("CARGO_BIN_EXE_projections"));
     let document = runner.compare_with("files", &base, &head, DefinitionSource::Base).unwrap().document;
     let request = |transport| snapshot::Request {
         document: document.clone(),
         repo: repo.path().to_owned(),
-        trust: false,
         definition: DefinitionSource::Base,
         definition_revision: None,
         renderer_bundle: None,
@@ -2677,12 +2676,11 @@ async fn renders_sharing_a_browser_match_a_fresh_one() {
         return;
     };
     let (repo, base, head) = repository();
-    let runner = crate::support::runner(repo.path().to_owned(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(repo.path().to_owned()).with_executable(env!("CARGO_BIN_EXE_projections"));
     let document = runner.compare_with("files", &base, &head, DefinitionSource::Base).unwrap().document;
     let request = |color_mode| snapshot::Request {
         document: document.clone(),
         repo: repo.path().to_owned(),
-        trust: false,
         definition: DefinitionSource::Base,
         definition_revision: None,
         renderer_bundle: None,
@@ -2981,19 +2979,13 @@ fn a_dependency_graph_is_judged_by_the_changes_it_draws() {
     };
     let (repo, base, head) = dependency_repository();
     // Its extractor is a command, which runs repository code.
-    let comparison = crate::support::runner(repo.path().to_owned(), true)
+    let comparison = crate::support::runner(repo.path().to_owned())
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .compare("deps", &base, &head)
         .unwrap();
     let changed = comparison["comparison"]["changes"].as_array().unwrap().len() as u64;
     assert!(changed > legibility::MAX_READABLE_CHANGES, "the fixture changes {changed} items");
-    let drawing = Drawing::with(
-        repo.path(),
-        false,
-        assets(),
-        browser::Pool::single_use(),
-        Arc::new(AtomicBool::new(false)),
-    );
+    let drawing = Drawing::with(repo.path(), assets(), browser::Pool::single_use(), Arc::new(AtomicBool::new(false)));
     let measure = drawing.measure("deps", &comparison);
     let legibility::Measure::Drawn(drawn) = measure else {
         panic!("the dependency graph says what it draws: {measure:?}, {:?}", drawing.notes());
@@ -3312,7 +3304,6 @@ async fn an_unfitted_bare_frame_is_the_stage_at_its_size() {
     let request = |fitted, frame| snapshot::Request {
         document: document.clone(),
         repo: repo.path().to_owned(),
-        trust: false,
         definition: DefinitionSource::Base,
         definition_revision: None,
         renderer_bundle: None,

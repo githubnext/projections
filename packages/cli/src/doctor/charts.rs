@@ -21,8 +21,8 @@ pub(super) fn missing(project: &Path, definition: &Value) -> Option<String> {
         return None;
     }
     let chart = definition["inputs"]["helm"]["chart"].as_str()?;
-    // Only a chart in the project, reached through no link, as rendering checks it: doctor runs untrusted, and reads
-    // nothing elsewhere.
+    // Only a chart in the project, reached through no link, as rendering checks it: doctor reads the repository's
+    // files as data, and nothing elsewhere.
     let directory = projections_extractor_sdk::path(project, chart, false, false).ok()?;
     if !directory.is_dir() {
         return None;

@@ -93,8 +93,8 @@ impl Repository {
         self.root.path()
     }
 
-    fn runner(&self, trust: bool) -> Runner {
-        crate::support::runner(self.path().into(), trust)
+    fn runner(&self) -> Runner {
+        crate::support::runner(self.path().into())
             .with_executable(env!("CARGO_BIN_EXE_projections"))
             .with_cache_base(self.cache.path())
             .with_variables(BTreeMap::from([(
@@ -120,10 +120,7 @@ fn runs(directory: &Path) -> usize {
 fn prepare_runs_in_the_working_tree_on_demand_only_when_its_key_changes() {
     let repository = Repository::new(INSTALL, true);
     let options = environment::Options::default();
-    // Untrusted: refused, naming the environment.
-    let error = repository.runner(false).prepare_environment(None, &options).unwrap_err();
-    assert!(format!("{error:#}").contains("--trust"), "{error:#}");
-    let runner = repository.runner(true);
+    let runner = repository.runner();
     let report = runner.prepare_environment(None, &options).unwrap();
     assert_eq!(report["target"], "working-tree");
     assert_eq!(report["steps"][0]["status"], "succeeded");
@@ -166,7 +163,7 @@ fn prepare_runs_in_the_working_tree_on_demand_only_when_its_key_changes() {
 }
 
 #[test]
-fn without_trust_a_workspace_extracts_without_its_prepare_steps_and_says_so() {
+fn a_workspace_runs_its_prepare_steps_before_extracting() {
     // The extractor reads a file only the prepare step writes: Git ignores it, so no revision has it.
     let root = tempfile::tempdir().unwrap();
     let cache = tempfile::tempdir().unwrap();
@@ -194,14 +191,6 @@ fn without_trust_a_workspace_extracts_without_its_prepare_steps_and_says_so() {
         .unwrap(),
     )
     .unwrap();
-    // The same, declaring the file as a build output.
-    crate::support::write(
-        path.join(".projections/built/projection.json"),
-        serde_json::to_vec(&json!({"id":"built","renderer":"dependencies","extractor":"cargo-dependencies",
-            "inputs":{"metadataPath":"cargo-metadata.json"},"execution":{"buildOutputs":["cargo-metadata.json"]}}))
-        .unwrap(),
-    )
-    .unwrap();
     fs::write(
         path.join(".projections/environment.json"),
         serde_json::to_vec(&json!({"format":"projections.environment","version":0,"prepare":[
@@ -216,48 +205,24 @@ fn without_trust_a_workspace_extracts_without_its_prepare_steps_and_says_so() {
     let placeholder = commit(path);
     fs::write(path.join("README.md"), "later").unwrap();
     commit(path);
-    let runner = |trust: bool| {
-        crate::support::runner(path.into(), trust)
+    let runner = || {
+        crate::support::runner(path.into())
             .with_executable(env!("CARGO_BIN_EXE_projections"))
             .with_cache_base(cache.path())
             .with_workspace(Some(Strategy::Worktree))
     };
-    let skipped = "the prepare step metadata in .projections/environment.json didn't run";
-    // Untrusted, the step doesn't run: an extraction is approximate, saying so, and a failure says so before the
-    // extractor's own words.
-    let document = runner(false).show("cargo", &absent, None).unwrap();
-    let execution = &document["provenance"]["execution"];
-    assert_eq!(execution["fidelity"], "approximate");
-    let limitations = document["provenance"]["limitations"].as_array().unwrap();
-    assert!(
-        limitations.iter().any(|limitation| limitation.as_str().unwrap().contains(skipped)),
-        "{limitations:?}"
-    );
-    let error = format!("{:#}", runner(false).show("cargo", &placeholder, None).unwrap_err());
-    assert!(error.contains(skipped) && error.contains("Rerun with --trust"), "{error}");
-    // One that runs none skips none: its result is exact, saying nothing of them.
-    let document = runner(false).show("none", &absent, None).unwrap();
+    // The step runs and the extraction is exact.
+    let document = runner().show("cargo", &placeholder, None).unwrap();
+    assert_eq!(document["provenance"]["execution"]["fidelity"], "exact");
+    assert_eq!(document["provenance"]["execution"]["prepared"][0]["id"], "metadata");
+    assert_eq!(document["extraction"]["entities"].as_array().unwrap().len(), 2);
+    // One that runs none says nothing of them.
+    let document = runner().show("none", &absent, None).unwrap();
     assert_eq!(document["provenance"]["execution"]["fidelity"], "exact");
     assert!(
         !document["provenance"]["limitations"].to_string().contains("prepare step"),
         "{document}"
     );
-    let error = format!("{:#}", runner(false).show("built", &absent, None).unwrap_err());
-    assert!(error.contains(skipped) && error.contains("Build outputs unavailable"), "{error}");
-    // Trusted, it runs and the extraction is exact.
-    let document = runner(true).show("cargo", &placeholder, None).unwrap();
-    assert_eq!(document["provenance"]["execution"]["fidelity"], "exact");
-    assert_eq!(document["provenance"]["execution"]["prepared"][0]["id"], "metadata");
-    assert_eq!(document["extraction"]["entities"].as_array().unwrap().len(), 2);
-    // A result cached before the step was declared (here, by the working tree's definitions, which don't declare it
-    // yet) isn't reused once it is: this run skips the step.
-    let environment = fs::read(path.join(".projections/environment.json")).unwrap();
-    fs::remove_file(path.join(".projections/environment.json")).unwrap();
-    let document = runner(false).show("cargo", &absent, Some("working-tree")).unwrap();
-    assert_eq!(document["provenance"]["execution"]["fidelity"], "exact");
-    fs::write(path.join(".projections/environment.json"), environment).unwrap();
-    let document = runner(false).show("cargo", &absent, Some("working-tree")).unwrap();
-    assert_eq!(document["provenance"]["execution"]["fidelity"], "approximate");
 }
 
 /// A repository whose first two commits predate its environment, as a repository adopting Projections has: its third
@@ -304,8 +269,8 @@ fn cargo_proposal() -> Value {
 
 /// Sweeps `projections` over the last commits of the repository at `root` (its two changes), with the cargo proposal
 /// as a trial, in worktree workspaces cached in `cache`: the rows and the cells.
-fn sweep_proposal(root: &Path, cache: &Path, trust: bool, projections: &[&str]) -> (Vec<Value>, Vec<Value>) {
-    let runner = crate::support::runner(root.into(), trust)
+fn sweep_proposal(root: &Path, cache: &Path, projections: &[&str]) -> (Vec<Value>, Vec<Value>) {
+    let runner = crate::support::runner(root.into())
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_cache_base(cache)
         .with_workspace(Some(Strategy::Worktree))
@@ -334,30 +299,14 @@ fn sweep_proposal(root: &Path, cache: &Path, trust: bool, projections: &[&str]) 
 }
 
 #[test]
-fn an_untrusted_sweep_runs_no_repository_code_and_skips_what_needs_it() {
+fn a_sweep_runs_the_prepare_steps_and_extractor_commands() {
     let root = tempfile::tempdir().unwrap();
     let cache = tempfile::tempdir().unwrap();
     let records = tempfile::tempdir().unwrap();
     let (ran, probed) = (records.path().join("ran"), records.path().join("probed"));
     let [first, second, _] = proposal_repository(root.path(), &ran, &probed);
-    let sweep = |trust: bool| sweep_proposal(root.path(), cache.path(), trust, &["cargo", "probe"]);
-    // Untrusted, neither a prepare step nor an extractor command runs: the proposal whose prepare steps run
-    // repository code is skipped, as the projection whose extractor runs it is, each saying to pass --trust.
-    let (rows, cells) = sweep(false);
-    assert!(!ran.exists() && !probed.exists(), "repository code ran without --trust");
-    assert!(cells.is_empty(), "{cells:?}");
-    let row = |id: &str| rows.iter().find(|row| row["projection"] == id).cloned().unwrap();
-    let cargo = row("cargo");
-    assert_eq!(
-        (&cargo["status"], &cargo["prepares"]),
-        (&json!("trust"), &json!(["metadata"])),
-        "{cargo}"
-    );
-    let error = cargo["error"].as_str().unwrap();
-    assert!(error.contains("prepare steps (metadata)") && error.contains("--trust"), "{error}");
-    assert_eq!(row("probe")["status"], "trust");
-    // Trusted, both run, the proposal with the working tree's prepare steps on commits that predate them.
-    let (rows, cells) = sweep(true);
+    // Both run, the proposal with the working tree's prepare steps on commits that predate them.
+    let (rows, cells) = sweep_proposal(root.path(), cache.path(), &["cargo", "probe"]);
     assert!(rows.iter().all(|row| row["status"] == "ready"), "{rows:?}");
     let predating = cells
         .iter()
@@ -368,7 +317,7 @@ fn an_untrusted_sweep_runs_no_repository_code_and_skips_what_needs_it() {
 }
 
 #[test]
-fn a_trusted_sweep_prepares_the_clean_head_for_a_proposal_as_for_every_other_commit() {
+fn a_sweep_prepares_the_clean_head_for_a_proposal_as_for_every_other_commit() {
     let root = tempfile::tempdir().unwrap();
     let cache = tempfile::tempdir().unwrap();
     let records = tempfile::tempdir().unwrap();
@@ -376,7 +325,7 @@ fn a_trusted_sweep_prepares_the_clean_head_for_a_proposal_as_for_every_other_com
     let [_, second, third] = proposal_repository(root.path(), &ran, &records.path().join("probed"));
     // The checkout is clean at its HEAD, and nobody prepared it: its cargo metadata is still the committed placeholder.
     assert_eq!(git(root.path(), &["status", "--porcelain"]), "");
-    let (rows, cells) = sweep_proposal(root.path(), cache.path(), true, &["cargo"]);
+    let (rows, cells) = sweep_proposal(root.path(), cache.path(), &["cargo"]);
     assert!(rows.iter().all(|row| row["status"] == "ready"), "{rows:?}");
     // HEAD isn't read in place from the unprepared checkout, which would fail: its workspace is prepared, as every
     // other commit's is.
@@ -411,7 +360,7 @@ fn a_clean_head_whose_working_tree_is_prepared_is_read_in_place() {
     probe["execution"]["prepare"] = json!(["install"]);
     crate::support::write(path.join(".projections/probe/projection.json"), serde_json::to_vec(&probe).unwrap()).unwrap();
     commit(path);
-    let runner = repository.runner(true);
+    let runner = repository.runner();
     let install = environment::Options {
         force: false,
         steps: vec!["install".into()],
@@ -427,7 +376,7 @@ fn a_clean_head_whose_working_tree_is_prepared_is_read_in_place() {
         path,
         &["worktree", "add", "--quiet", "--detach", &worktree.to_string_lossy(), "HEAD"],
     );
-    let document = crate::support::runner(worktree.clone(), true)
+    let document = crate::support::runner(worktree.clone())
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_cache_base(repository.cache.path())
         .with_workspace(Some(Strategy::Worktree))
@@ -463,7 +412,7 @@ fn a_symbolic_link_keys_a_step_alike_in_the_checkout_and_its_commit() {
     )
     .unwrap();
     commit(path);
-    let runner = repository.runner(true);
+    let runner = repository.runner();
     runner.prepare_environment(None, &environment::Options::default()).unwrap();
     // Prepared in the working tree with the commit's keys, its clean HEAD is read in place.
     let document = runner.show("probe", "HEAD", None).unwrap();
@@ -477,7 +426,7 @@ fn a_proposal_runs_the_working_trees_prepare_steps_on_commits_that_predate_them(
     let records = tempfile::tempdir().unwrap();
     let ran = records.path().join("ran");
     let [first, second, _] = proposal_repository(root.path(), &ran, &records.path().join("probed"));
-    let runner = crate::support::runner(root.path().into(), true)
+    let runner = crate::support::runner(root.path().into())
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_cache_base(cache.path())
         .with_workspace(Some(Strategy::Worktree))
@@ -527,7 +476,7 @@ fn a_step_after_one_that_runs_runs_again_whatever_its_own_key() {
     };
     // Each revision in the same reused workspace: the second's lockfile reruns `install`, which undoes `amend`, so
     // `amend` runs again too.
-    let runner = repository.runner(true).with_workspace(Some(Strategy::Worktree));
+    let runner = repository.runner().with_workspace(Some(Strategy::Worktree));
     let options = environment::Options::default();
     let report = runner.prepare_environment(Some(&first), &options).unwrap();
     let root = PathBuf::from(report["root"].as_str().unwrap());
@@ -539,7 +488,7 @@ fn a_step_after_one_that_runs_runs_again_whatever_its_own_key() {
     let report = runner.prepare_environment(Some(&second), &options).unwrap();
     assert_eq!(statuses(&report), ["current", "current"]);
     // The working tree, and the doctor's view of it: a step after one that is due is due too, saying why.
-    let runner = repository.runner(true);
+    let runner = repository.runner();
     runner.prepare_environment(None, &options).unwrap();
     fs::write(repository.path().join("deps.lock"), "three").unwrap();
     let doctor = runner.environment_report().unwrap();
@@ -586,15 +535,15 @@ fn a_definition_runs_only_the_prepare_steps_it_needs() {
     let first = commit(path);
     fs::write(path.join("src.txt"), "second").unwrap();
     commit(path);
-    let runner = |trust: bool| repository.runner(trust).with_workspace(Some(Strategy::Worktree));
-    let show = |trust: bool| runner(trust).show("probe", &first, Some("working-tree"));
+    let runner = || repository.runner().with_workspace(Some(Strategy::Worktree));
+    let show = || runner().show("probe", &first, Some("working-tree"));
     // Every step, by default: the broken one fails the extraction.
-    let error = format!("{:#}", show(true).unwrap_err());
+    let error = format!("{:#}", show().unwrap_err());
     assert!(error.contains("Prepare step broken"), "{error}");
     // Only those execution.prepare names, in the environment's order.
     probe["execution"]["prepare"] = json!(["install"]);
     define(&probe);
-    let document = show(true).unwrap();
+    let document = show().unwrap();
     let execution = &document["provenance"]["execution"];
     assert_eq!(
         execution["prepared"],
@@ -604,13 +553,13 @@ fn a_definition_runs_only_the_prepare_steps_it_needs() {
     // None: nothing runs.
     probe["execution"]["prepare"] = json!([]);
     define(&probe);
-    let document = show(true).unwrap();
+    let document = show().unwrap();
     assert_eq!(document["provenance"]["execution"]["prepared"], Value::Null);
     // An extractor that only reads files runs in a copy of the commit, with nothing prepared, whatever the environment.
     probe["execution"] = json!({"environment": ["PROBE"]});
     probe["extractor"]["access"] = json!("files");
     define(&probe);
-    let document = show(true).unwrap();
+    let document = show().unwrap();
     let execution = &document["provenance"]["execution"];
     assert_eq!(execution["source"], "local-materialized", "{execution}");
     assert_eq!(execution["prepared"], Value::Null);
@@ -629,7 +578,7 @@ fn a_definition_runs_only_the_prepare_steps_it_needs() {
 #[test]
 fn a_failing_step_is_named_with_its_log_and_timeouts_and_cancellation_stop_it() {
     let repository = Repository::new("echo installing; echo broken >&2; exit 3", true);
-    let runner = repository.runner(true);
+    let runner = repository.runner();
     let error = format!(
         "{:#}",
         runner.prepare_environment(None, &environment::Options::default()).unwrap_err()
@@ -642,7 +591,7 @@ fn a_failing_step_is_named_with_its_log_and_timeouts_and_cancellation_stop_it() 
 
     // Cancellation stops the step's whole process tree.
     let slow = Repository::new("sleep 30", true);
-    let runner = slow.runner(true);
+    let runner = slow.runner();
     let cancel = runner.cancel.clone();
     let started = Instant::now();
     let canceller = std::thread::spawn(move || {
@@ -661,7 +610,7 @@ fn a_failing_step_is_named_with_its_log_and_timeouts_and_cancellation_stop_it() 
     declared["prepare"][0]["timeoutMs"] = json!(300);
     fs::write(&environment_file, serde_json::to_vec(&declared).unwrap()).unwrap();
     let error = timed
-        .runner(true)
+        .runner()
         .prepare_environment(None, &environment::Options::default())
         .unwrap_err();
     assert!(format!("{error:#}").contains("Timed out"), "{error:#}");
@@ -695,7 +644,7 @@ fn a_helper_a_workspace_holds_outside_the_tree_is_never_served_from_the_cache() 
     // Workspaces and extractions under the same cache base.
     let runner = || {
         repository
-            .runner(true)
+            .runner()
             .with_workspace(Some(Strategy::Worktree))
             .with_cache_in(repository.cache.path())
             .unwrap()
@@ -743,7 +692,7 @@ fn a_toolchain_on_another_commit_runs_in_a_prepared_reused_worktree() {
     let second = commit(repository.path());
     fs::write(repository.path().join("src.txt"), "third").unwrap();
     commit(repository.path());
-    let runner = repository.runner(true).with_workspace(Some(Strategy::Worktree));
+    let runner = repository.runner().with_workspace(Some(Strategy::Worktree));
     let document = runner.show("probe", &first, None).unwrap();
     let execution = &document["provenance"]["execution"];
     assert_eq!(execution["source"], "local-workspace");
@@ -787,7 +736,7 @@ fn stopping_git_in_a_workspace_clears_the_lock_it_held() {
     let second = commit(repository.path());
     fs::write(repository.path().join("src.txt"), "third").unwrap();
     commit(repository.path());
-    let runner = repository.runner(true).with_workspace(Some(Strategy::Worktree));
+    let runner = repository.runner().with_workspace(Some(Strategy::Worktree));
     runner.show("probe", &first, None).unwrap();
     let root = PathBuf::from(repository.request()["repository"]["root"].as_str().unwrap());
     let smudge = format!("touch '{}'; sleep 60; cat", started.display());
@@ -820,7 +769,7 @@ fn a_git_lock_an_interrupted_run_left_in_a_workspace_is_cleared() {
     let second = commit(repository.path());
     fs::write(repository.path().join("src.txt"), "third").unwrap();
     commit(repository.path());
-    let runner = repository.runner(true).with_workspace(Some(Strategy::Worktree));
+    let runner = repository.runner().with_workspace(Some(Strategy::Worktree));
     runner.show("probe", &first, None).unwrap();
     let root = PathBuf::from(repository.request()["repository"]["root"].as_str().unwrap());
     // What a `git checkout` killed at its timeout leaves: the worktree's index locked.
@@ -851,7 +800,7 @@ fn a_past_commit_uses_the_environment_of_the_revision_its_definition_comes_from(
         .unwrap(),
     )
     .unwrap();
-    let runner = repository.runner(true);
+    let runner = repository.runner();
     let document = runner.show("probe", &first, Some("working-tree")).unwrap();
     let execution = &document["provenance"]["execution"];
     assert_eq!(execution["strategy"], "worktree", "{execution}");
@@ -886,7 +835,7 @@ fn the_order_of_prepare_steps_is_part_of_an_extractions_cache_key() {
     let first = commit(repository.path());
     fs::write(repository.path().join("src.txt"), "second").unwrap();
     commit(repository.path());
-    let cached = || repository.runner(true).with_cache_in(repository.cache.path()).unwrap();
+    let cached = || repository.runner().with_cache_in(repository.cache.path()).unwrap();
     let text = |document: Value| serde_json::to_string(&document["extraction"]).unwrap();
     assert!(text(cached().show("generated", &first, Some("working-tree")).unwrap()).contains("last-step"));
     // The same steps the other way round, not yet committed: the last one wins, so it's another extraction.
@@ -899,7 +848,7 @@ fn the_order_of_prepare_steps_is_part_of_an_extractions_cache_key() {
 fn concurrent_runs_never_share_a_workspace() {
     let repository = Repository::new(INSTALL, true);
     let head = git(repository.path(), &["rev-parse", "HEAD"]);
-    let runner = repository.runner(true);
+    let runner = repository.runner();
     let first = projections_cli::workspaces::lease(&runner, &head, Strategy::Worktree, None).unwrap();
     let second = projections_cli::workspaces::lease(&runner, &head, Strategy::Worktree, None).unwrap();
     assert_ne!(first.root, second.root);
@@ -920,7 +869,7 @@ fn clean_keeps_a_workspace_whose_recorded_extractor_it_cant_confirm_and_says_why
     use std::os::unix::{fs::PermissionsExt, process::CommandExt};
     let repository = Repository::new(INSTALL, true);
     let head = git(repository.path(), &["rev-parse", "HEAD"]);
-    let runner = repository.runner(true);
+    let runner = repository.runner();
     let lease = projections_cli::workspaces::lease(&runner, &head, Strategy::Worktree, None).unwrap();
     let running = lease.running.clone();
     drop(lease);
@@ -1015,7 +964,7 @@ fn without_an_environment_borrowed_dependencies_are_labelled_approximate() {
     let first = git(repository.path(), &["rev-parse", "HEAD"]);
     fs::write(repository.path().join("src.txt"), "second").unwrap();
     commit(repository.path());
-    let runner = repository.runner(true);
+    let runner = repository.runner();
     // Same lockfiles: exact, with dependencies borrowed from the checkout.
     let document = runner.show("probe", &first, None).unwrap();
     assert_eq!(document["provenance"]["execution"]["fidelity"], "exact");
@@ -1042,7 +991,7 @@ fn without_an_environment_borrowed_dependencies_are_labelled_approximate() {
     fs::write(declared.path().join("src.txt"), "second").unwrap();
     commit(declared.path());
     fs::write(declared.path().join("package-lock.json"), r#"{"v":2}"#).unwrap();
-    let document = declared.runner(true).show("probe", &old, None).unwrap();
+    let document = declared.runner().show("probe", &old, None).unwrap();
     assert_eq!(document["provenance"]["execution"]["fidelity"], "exact");
     assert_eq!(document["provenance"]["execution"]["prepared"][0]["id"], "install");
 }
@@ -1057,7 +1006,7 @@ fn a_borrowed_lockfile_reached_through_a_link_keys_the_extraction_by_what_it_hol
     let first = commit(path);
     fs::write(path.join("src.txt"), "second").unwrap();
     commit(path);
-    let runner = repository.runner(true).with_cache_in(repository.cache.path()).unwrap();
+    let runner = repository.runner().with_cache_in(repository.cache.path()).unwrap();
     let request = repository.requests.path().join("request.json");
     let ran = |runner: &Runner| {
         let _ = fs::remove_file(&request);
@@ -1098,7 +1047,7 @@ fn a_lockfile_that_cant_pin_what_an_extractor_reads_is_never_its_failures_reason
     commit(path);
     fs::create_dir_all(path.join(".projections/surface/renderer")).unwrap();
     fs::write(path.join(".projections/surface/renderer/package-lock.json"), "{}").unwrap();
-    let runner = repository.runner(true).with_workspace(Some(Strategy::Worktree));
+    let runner = repository.runner().with_workspace(Some(Strategy::Worktree));
     let error = format!("{:#}", runner.show("failing", &first, None).unwrap_err());
     assert!(!error.contains("lockfiles differ"), "{error}");
     // Nor is the extraction of that commit approximate for it.
@@ -1141,7 +1090,7 @@ fn a_failure_for_a_packages_missing_build_output_says_it_needs_a_build_not_an_in
     fs::write(path.join("src.txt"), "second").unwrap();
     commit(path);
     fs::write(path.join("package-lock.json"), r#"{"v":2}"#).unwrap();
-    let runner = repository.runner(true).with_workspace(Some(Strategy::Worktree));
+    let runner = repository.runner().with_workspace(Some(Strategy::Worktree));
     let error = format!("{:#}", runner.show("unbuilt", &first, None).unwrap_err());
     assert!(
         error.contains(
@@ -1188,7 +1137,7 @@ fn a_run_borrowing_a_renderers_packages_is_keyed_by_the_working_trees_lockfiles(
     commit(path);
     fs::write(path.join(".projections/surface/renderer/package-lock.json"), r#"{"v":2}"#).unwrap();
     let runner = repository
-        .runner(true)
+        .runner()
         .with_workspace(Some(Strategy::Worktree))
         .with_cache_in(repository.cache.path())
         .unwrap();
@@ -1209,7 +1158,7 @@ fn the_strategies_fall_back_and_explain_themselves() {
     fs::write(repository.path().join("src.txt"), "second").unwrap();
     commit(repository.path());
     // A tiny repository chooses fresh copies automatically.
-    let runner = repository.runner(true);
+    let runner = repository.runner();
     let choice = projections_cli::workspaces::choose(&runner, None, None).unwrap();
     assert_eq!(choice.strategy, Strategy::Fresh);
     assert_eq!(choice.source, "automatic");
@@ -1223,7 +1172,7 @@ fn the_strategies_fall_back_and_explain_themselves() {
     assert_eq!((choice.strategy, choice.source), (Strategy::Worktree, "flag"));
     // none: an actionable failure.
     let error = repository
-        .runner(true)
+        .runner()
         .with_workspace(Some(Strategy::None))
         .show("probe", &first, None)
         .unwrap_err();
@@ -1231,7 +1180,7 @@ fn the_strategies_fall_back_and_explain_themselves() {
     assert!(error.contains("--remote") && error.contains("--workspace"), "{error}");
     // sparse without a scope: a full worktree, saying so.
     let document = repository
-        .runner(true)
+        .runner()
         .with_workspace(Some(Strategy::Sparse))
         .show("probe", &first, None)
         .unwrap();
@@ -1248,7 +1197,7 @@ fn the_strategies_fall_back_and_explain_themselves() {
     fs::create_dir_all(repository.path().join("deps")).unwrap();
     fs::write(repository.path().join("deps/installed"), "from the checkout").unwrap();
     let document = repository
-        .runner(true)
+        .runner()
         .with_workspace(Some(Strategy::Clone))
         .show("probe", &first, None)
         .unwrap();
@@ -1281,7 +1230,7 @@ fn a_sparse_workspace_holds_only_the_scope() {
     fs::write(repository.path().join("api/schema.txt"), "v2").unwrap();
     commit(repository.path());
     let document = repository
-        .runner(true)
+        .runner()
         .with_workspace(Some(Strategy::Sparse))
         .show("probe", &first, None)
         .unwrap();
@@ -1331,7 +1280,7 @@ fn files_are_the_revisions_own_in_every_workspace_mode_with_or_without_prepare()
         "src.txt"
     ]);
     // The clean HEAD, read in place as it is (--in-place): nothing is prepared.
-    repository.runner(true).with_in_place(true).show("probe", "HEAD", None).unwrap();
+    repository.runner().with_in_place(true).show("probe", "HEAD", None).unwrap();
     let probe = repository.request();
     assert_eq!((&probe["mode"], &probe["listed"]), (&json!("in-place"), &json!(true)), "{probe}");
     assert_eq!(probe["files"], own);
@@ -1340,7 +1289,7 @@ fn files_are_the_revisions_own_in_every_workspace_mode_with_or_without_prepare()
     // the prepared files are on disk to read by path, but files() is the same.
     for (strategy, mode) in [(Strategy::Fresh, "materialized"), (Strategy::Worktree, "workspace")] {
         let document = repository
-            .runner(true)
+            .runner()
             .with_workspace(Some(strategy))
             .show("probe", &first, None)
             .unwrap();
@@ -1377,7 +1326,7 @@ fn an_untracked_file_is_listed_in_place_in_the_working_tree_with_or_without_prep
         "package-lock.json",
         "src.txt"
     ]);
-    let runner = repository.runner(true);
+    let runner = repository.runner();
     runner.show("probe", "working-tree", None).unwrap();
     let probe = repository.request();
     assert_eq!(
@@ -1412,7 +1361,7 @@ fn a_sparse_working_trees_absent_files_are_not_listed() {
     // Left out of the checkout as sparse checkout leaves files: Git doesn't report it deleted.
     git(repository.path(), &["update-index", "--skip-worktree", "src.txt"]);
     fs::remove_file(repository.path().join("src.txt")).unwrap();
-    repository.runner(true).show("probe", "working-tree", None).unwrap();
+    repository.runner().show("probe", "working-tree", None).unwrap();
     let probe = repository.request();
     assert_eq!(probe["mode"], "in-place", "{probe}");
     assert!(!probe["files"].as_array().unwrap().contains(&json!("src.txt")), "{probe}");
@@ -1469,7 +1418,7 @@ fn node_project(repository: &Repository, version: &str, broken: bool) {
 /// need.
 fn node_runner(repository: &Repository, home: &Path) -> Runner {
     repository
-        .runner(true)
+        .runner()
         .with_network(Policy {
             remote: true,
             offline: false,
@@ -1544,7 +1493,7 @@ fn an_extractor_is_told_whether_it_may_use_the_network_and_offline_its_tools_run
         .unwrap();
     };
     let environment = || fs::read_to_string(repository.requests.path().join("request.json.env")).unwrap();
-    let offline = |offline: bool| repository.runner(true).with_network(Policy { remote: false, offline });
+    let offline = |offline: bool| repository.runner().with_network(Policy { remote: false, offline });
 
     // Undeclared: no network, and offline its tools get the ecosystems' offline variables.
     definition(None);

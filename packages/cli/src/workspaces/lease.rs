@@ -446,7 +446,7 @@ mod tests {
         let repository = tempfile::tempdir().unwrap();
         let cache = tempfile::tempdir().unwrap();
         let root = repository.path();
-        let runner = Runner::new(root.into(), false).with_cache_base(cache.path());
+        let runner = Runner::new(root.into()).with_cache_base(cache.path());
         runner.git_text(root, &["init", "--quiet", "--template="]).unwrap();
         // A live run's slot, its extractor's group recorded as a run records it.
         let base = slots(&runner).unwrap();
@@ -477,7 +477,7 @@ mod tests {
         let repository = tempfile::tempdir().unwrap();
         let cache = tempfile::tempdir().unwrap();
         let root = repository.path();
-        let runner = Runner::new(root.into(), false).with_cache_base(cache.path());
+        let runner = Runner::new(root.into()).with_cache_base(cache.path());
         let git = |args: &[&str]| runner.git_text(root, args).unwrap();
         git(&["init", "--quiet", "--template="]);
         fs::write(root.join("src.txt"), "first").unwrap();

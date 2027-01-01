@@ -56,7 +56,7 @@ impl Draft<'_> {
             }
             Extractor::Command(command) => {
                 let own = self.declared(&self.component);
-                let git = crate::runtime::Runner::new(self.root.to_path_buf(), false);
+                let git = crate::runtime::Runner::new(self.root.to_path_buf());
                 // One of the revision's files or folders: what Git lists there, tracked or untracked and not ignored.
                 let listed = |path: &str| {
                     git.git_text(

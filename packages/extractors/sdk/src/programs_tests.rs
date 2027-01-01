@@ -1,4 +1,6 @@
-//! How a program is found without trust, and where a checkout begins.
+//! How a program is found on a search path, and where a checkout begins.
+
+#![allow(deprecated)]
 
 use super::{enclosing_checkout, search, within};
 use std::fs;

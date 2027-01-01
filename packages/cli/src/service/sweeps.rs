@@ -326,12 +326,11 @@ pub(super) async fn sweep_thumbnail(state: &Arc<ServiceState>, query: Option<&st
     let failed = |error: anyhow::Error| HttpError::new(StatusCode::BAD_REQUEST, format!("{error:#}"));
     let browser = crate::browser::find(None).map_err(failed)?;
     let assets = state.assets.clone();
-    let (repo, trust, cancel) = (state.repo.clone(), state.trust, state.rendering_cancel.clone());
+    let (repo, cancel) = (state.repo.clone(), state.rendering_cancel.clone());
     let stopped = cancel.clone();
     let request = move |mode| crate::snapshot::Request {
         document: comparison.as_ref().clone(),
         repo: repo.clone(),
-        trust,
         definition: DefinitionSource::Base,
         definition_revision: Some(WORKING_TREE.to_owned()),
         renderer_bundle: None,

@@ -30,7 +30,7 @@ fn native_spring_boot_context_through_gradle_and_maven() {
             inputs,
             json!({"timeoutMs":300000,"network":true,"environment":["JAVA_HOME","GRADLE_USER_HOME"]}),
         );
-        let extraction = collect(root, &d, true)?;
+        let extraction = collect(root, &d)?;
         engine("normalize", json!({"extraction":extraction}))
     };
     let entity = |state: &Value, id: &str| -> Value {
@@ -288,18 +288,12 @@ fn native_spring_boot_context_through_gradle_and_maven() {
         assert!(!written.contains(quieted), "{written}");
     }
 
-    // Explicit failures: trust, an unknown main class and a missing build.
-    let d = definition("spring-di", json!({}), json!({}));
-    assert!(format!("{:#}", collect_untrusted(&before, &d)).contains("--trust"));
+    // Explicit failures: an unknown main class and a missing build.
     let error = collect(&before, json!({"mainClass":"com.example.Missing"})).unwrap_err();
     assert!(
         format!("{error:#}").contains("com.example.Missing is not on the application's runtime classpath"),
         "{error:#}"
     );
-}
-
-fn collect_untrusted(root: &Path, d: &Value) -> anyhow::Error {
-    collect(root, d, false).unwrap_err()
 }
 
 /// The reader of `spring-routes`, which no built-in runs yet: its own checks start applications on several Spring Boot

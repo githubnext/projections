@@ -4,7 +4,7 @@ use super::*;
 use crate::network::Policy;
 
 fn runner(offline: bool) -> Runner {
-    Runner::new(std::env::temp_dir(), true).with_network(Policy { remote: false, offline })
+    Runner::new(std::env::temp_dir()).with_network(Policy { remote: false, offline })
 }
 
 #[test]
@@ -127,7 +127,7 @@ fn the_summary_says_what_offline_does() {
 #[test]
 fn a_need_met_only_with_remote_use_is_allowed_only_with_remote_or_the_definition_saying_so() {
     let chart = json!({"id": "stack", "extractor": "kubernetes-resources", "inputs": {"helm": {"chart": "charts/stack"}}});
-    let with = |remote: bool, offline: bool| Runner::new(std::env::temp_dir(), true).with_network(Policy { remote, offline });
+    let with = |remote: bool, offline: bool| Runner::new(std::env::temp_dir()).with_network(Policy { remote, offline });
     assert!(!allowed(&with(false, false), &chart, false), "the default fetches nothing");
     assert!(allowed(&with(true, false), &chart, false));
     assert!(!allowed(&with(true, true), &chart, false), "offline wins");

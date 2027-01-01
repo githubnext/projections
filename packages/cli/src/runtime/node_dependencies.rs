@@ -58,7 +58,7 @@ impl Runner {
         // Why it couldn't install without the network the run doesn't allow, which fails the side.
         let mut blocked = None;
         let mut offline = false;
-        if let Some(install) = install.as_mut().filter(|_| self.trust && !held) {
+        if let Some(install) = install.as_mut().filter(|_| !held) {
             let path = super::process::path_of(&self.environment(&[])?);
             let keys = self.prepare_keys(examined, &install.environment)?;
             let due = install.due(&keys, records);
@@ -150,7 +150,6 @@ impl Runner {
                 _ if held && install.is_some() => NotInstalled::Held,
                 (Some(reason), _) => NotInstalled::Failed(reason.as_str()),
                 (None, Some(refusal)) => NotInstalled::Refused(refusal),
-                (None, None) if install.is_some() && !self.trust => NotInstalled::Untrusted,
                 (None, None) => NotInstalled::Undeclared,
             };
             out.borrowed = borrowed_note(&differing, &why);

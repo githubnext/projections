@@ -8,8 +8,7 @@ use super::{Bounds, ProcessOutput, Runner};
 
 impl Runner {
     /// [`Runner::run_argv`] for a command that reaches the network, which the gate allowed ([`crate::network`]). Its
-    /// program (the GitHub CLI, Git's fetch) is the runner's own: found as without trust whatever the run's trust, and on
-    /// Windows only as its `.exe` ([`Bounds::own`]).
+    /// program (the GitHub CLI, Git's fetch) is the runner's own: on Windows found only as its `.exe` ([`Bounds::own`]).
     pub(crate) fn run_permitted(
         &self,
         _permit: &crate::network::Permit,
@@ -40,6 +39,6 @@ impl Runner {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, windows))]
 #[path = "permitted_tests.rs"]
 mod tests;

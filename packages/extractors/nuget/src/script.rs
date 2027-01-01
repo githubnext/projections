@@ -59,8 +59,6 @@ const RULES: GraphRules = GraphRules {
 /// The extraction `script` composes at the revision `cx` examines: as [`extract`] gives it, with the pipeline the
 /// script's `pipeline(options, inputs)` returns, and the warnings its stages reported.
 pub fn collect_script(cx: &Context, script: &Script) -> Result<Json> {
-    // A script is repository code: however the extractor is invoked, it runs only when the run is trusted.
-    cx.require_trust()?;
     let definition = cx.definition();
     let options = options(definition)?;
     let inputs = crate::options::script_inputs(definition);

@@ -33,8 +33,6 @@ use crate::{
 pub(super) struct FixturesState {
     pub(super) sources: Vec<PathBuf>,
     pub(super) renderers: Vec<PathBuf>,
-    /// Whether bundles the scenarios name besides `renderers` are served.
-    pub(super) trust: bool,
     /// URL prefix of fixture renderer bundles.
     pub(super) base: String,
     /// The check probe script injected into renderer documents.
@@ -102,7 +100,7 @@ pub(super) struct ServiceState {
 
 impl ServiceState {
     pub(super) fn runner(&self) -> Runner {
-        let mut runner = Runner::new(self.repo.clone(), self.trust).with_policy(&self.execution);
+        let mut runner = Runner::new(self.repo.clone()).with_policy(&self.execution);
         let candidates = self.explore.as_ref().unwrap_or(&self.candidates);
         if !candidates.is_empty() {
             // Validated when the session started.
@@ -183,7 +181,6 @@ pub(super) async fn shutdown(state: Arc<ServiceState>) {
 pub(super) async fn build(options: InspectorOptions) -> Result<(Router, Arc<ServiceState>)> {
     let fixtures_mode = options.fixtures.is_some();
     let (assets, probe) = tokio::task::spawn_blocking(move || validate_assets(&options.assets, fixtures_mode)).await??;
-    let fixtures_trust = options.fixtures.as_ref().is_some_and(|fixtures| fixtures.trust);
     let fixture_paths = match options.fixtures {
         Some(fixtures) => Some(tokio::task::spawn_blocking(move || fixtures::resolve(&fixtures.sources, &fixtures.renderers)).await??),
         None => None,
@@ -208,7 +205,7 @@ pub(super) async fn build(options: InspectorOptions) -> Result<(Router, Arc<Serv
             let (loaded, watched) = {
                 let (sources, renderers, base) = (sources.clone(), renderers.clone(), base.clone());
                 tokio::task::spawn_blocking(move || {
-                    let loaded = fixtures::load(&sources, &renderers, &base, false, fixtures_trust);
+                    let loaded = fixtures::load(&sources, &renderers, &base, false);
                     let watched = fixtures::fingerprint(&loaded.watched);
                     (loaded, watched)
                 })
@@ -218,7 +215,6 @@ pub(super) async fn build(options: InspectorOptions) -> Result<(Router, Arc<Serv
             Some(FixturesState {
                 sources,
                 renderers,
-                trust: fixtures_trust,
                 base,
                 probe: probe.context("Inspector check probe is unavailable")?,
                 current: watch::Sender::new(Arc::new(Snapshot {
@@ -235,8 +231,7 @@ pub(super) async fn build(options: InspectorOptions) -> Result<(Router, Arc<Serv
         // Shared with the watcher, which reads the default branch again only once the refs change.
         let default_branch = Arc::new(crate::workspace::DefaultBranch::default());
         let shared = default_branch.clone();
-        let initial =
-            tokio::task::spawn_blocking(move || crate::workspace::state(&Runner::new(root.clone(), false), &root, &shared)).await?;
+        let initial = tokio::task::spawn_blocking(move || crate::workspace::state(&Runner::new(root.clone()), &root, &shared)).await?;
         (
             Some(watch::Sender::new(WorkspaceChanges {
                 generation: 1,
@@ -251,7 +246,7 @@ pub(super) async fn build(options: InspectorOptions) -> Result<(Router, Arc<Serv
     // Repository mode builds custom renderers as views show them.
     let renderer_builds = workspace
         .is_some()
-        .then(|| crate::renderer_builds::RendererBuilds::new(repo.clone(), options.trust));
+        .then(|| crate::renderer_builds::RendererBuilds::new(repo.clone()));
     let renderer_bundle = options.document.as_ref().and(options.renderer_bundle);
     let state = Arc::new(ServiceState {
         repo,

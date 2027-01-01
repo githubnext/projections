@@ -17,7 +17,7 @@ fn enabled() -> bool {
 /// What the built-in gives for `root` and `inputs`, untrusted, with the machine's Go.
 fn extract(root: &Path, inputs: Value) -> anyhow::Result<Value> {
     let execution = json!({"timeoutMs": 300000, "network": false});
-    collect(root, &definition("go-orm-schema", inputs, execution), false)
+    collect(root, &definition("go-orm-schema", inputs, execution))
 }
 
 /// The pinned extraction `name`.
@@ -110,7 +110,7 @@ fn native_go_orm_schema_reads_a_commit_from_git_objects() {
     }
     copy(&fixtures("go-orm-schema").join("forge/v2"), &scratch.0, &[]);
     commit(&scratch.0);
-    let runner = crate::support::runner(scratch.0.clone(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(scratch.0.clone()).with_executable(env!("CARGO_BIN_EXE_projections"));
     let document = runner.show("schema", &first, None).unwrap();
     assert_eq!(document["provenance"]["execution"]["source"], "local-git-objects");
     let (read, pinned) = (canonical(&document["extraction"]), canonical(&golden("forge-v1")));

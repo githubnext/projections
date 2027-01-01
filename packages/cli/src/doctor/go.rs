@@ -81,7 +81,7 @@ pub(crate) fn need(root: &Path, project: &Path, definition: &Value) -> Option<St
         super::toolchains::granted(definition, variable),
         offline,
         &caches,
-        |go: &Path| version(go, root),
+        version,
     )
 }
 
@@ -113,7 +113,7 @@ fn unmet(
         .unwrap_or(&requirement.file)
         .to_string_lossy()
         .replace('\\', "/");
-    let go = executable(root, inputs)?;
+    let go = executable(inputs)?;
     let installed = || go_toolchain::running(&version(&go)?);
     let starts = match &policy.named {
         Some(named) => named.clone(),
@@ -156,26 +156,24 @@ fn unmet(
 }
 
 /// The `go` that `inputs.goPath` names (default `go`), as the extractor resolves it; `None` when it isn't there, which
-/// the missing-program check reports, or is the checkout's own, however it is reached (a relative path, an absolute one,
-/// a `PATH` entry or a link into the checkout): doctor and explore run no repository code.
-fn executable(root: &Path, inputs: &Value) -> Option<PathBuf> {
+/// the missing-program check reports, or is named by a relative path, which doctor doesn't look for.
+fn executable(inputs: &Value) -> Option<PathBuf> {
     let configured = inputs["goPath"].as_str().unwrap_or("go");
     let found = if configured.contains(['/', '\\']) {
         let path = Path::new(configured);
         path.is_absolute().then(|| path.to_owned())?
     } else {
-        // Found as the extractor starts it: on Windows, as an `.exe`, and never in the checkout or a relative directory.
-        super::lookup::built_in_program(configured, &std::env::var_os("PATH")?, root)?
+        // Found as the extractor starts it: on Windows, as an `.exe`, and never in a relative directory.
+        super::lookup::built_in_program(configured, &std::env::var_os("PATH")?)?
     };
-    // Named or found, only the file that starts as it is, outside the checkout ([`crate::runtime::admissible`]): on
-    // Windows, a path Rust would start `<path>.exe` for instead isn't probed.
-    crate::runtime::admissible(&found, &[root]).then_some(found)
+    // Named or found, only a file this process may start is asked.
+    super::lookup::executable(&found).then_some(found)
 }
 
 /// What `go env GOVERSION` reports for `go` (`go1.27.4`), asked away from any checkout with `GOTOOLCHAIN=local`, so it
 /// never switches to (and downloads) another; `None` when it fails or runs past a few seconds, or is a batch file, which
 /// doctor never runs ([`super::lookup::asked`]). Remembered for the life of the process.
-fn version(go: &Path, root: &Path) -> Option<String> {
+fn version(go: &Path) -> Option<String> {
     type Reported = Mutex<HashMap<PathBuf, Option<String>>>;
     static REPORTED: OnceLock<Reported> = OnceLock::new();
     if let Some(reported) = REPORTED.get_or_init(Reported::default).lock().expect("Go version lock").get(go) {
@@ -185,17 +183,14 @@ fn version(go: &Path, root: &Path) -> Option<String> {
         .chain(ASKED_WITH)
         .filter_map(|name| Some((name.to_owned(), std::env::var(name).ok()?)))
         .collect();
-    // Away from the checkout, in a fresh directory outside it, or not at all.
-    let away = crate::runtime::probe_directory(&[root])?;
-    // What it runs by a bare name is never found in the checkout, a relative directory or where it runs.
-    let searched = crate::runtime::probe_path(&environment, &[root, away.path()]);
+    // Away from the checkout, in a fresh directory of its own.
+    let away = tempfile::Builder::new().prefix(super::lookup::PROBE_PREFIX).tempdir().ok()?;
     let reported = super::lookup::asked(
         Command::new(go)
             .args(["env", "GOVERSION"])
             .current_dir(away.path())
             .env_clear()
             .envs(environment)
-            .envs(searched)
             .env(go_toolchain::VARIABLE, go_toolchain::LOCAL)
             .env(WORKSPACE_VARIABLE, "off"),
     );
@@ -253,7 +248,7 @@ mod tests {
         let tools = tempfile::tempdir().unwrap();
         let go = tools.path().join("go");
         std::fs::write(&go, "").unwrap();
-        // Doctor asks only a `go` that would start ([`crate::runtime::admissible`]).
+        // Doctor asks only a `go` that would start.
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -352,7 +347,7 @@ mod tests {
     }
 
     #[test]
-    fn nothing_is_asked_of_a_go_in_the_checkout_or_a_prebuilt_helper() {
+    fn nothing_is_asked_of_a_go_that_cant_start_or_a_prebuilt_helper() {
         let (root, _tools, go) = checkout("module m\n\ngo 1.27.5\n");
         let asked = std::cell::Cell::new(false);
         let version = |_: &Path| {
@@ -378,33 +373,29 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn a_named_go_is_asked_only_when_it_would_start_as_named_outside_the_checkout() {
+    fn a_named_go_is_asked_only_when_it_may_start() {
         use std::os::unix::fs::PermissionsExt;
-        let (checkout, machine) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let machine = tempfile::tempdir().unwrap();
         let named = |go: &Path| json!({"goPath": go.display().to_string()});
-        let inside = checkout.path().join("go");
-        let outside = machine.path().join("go");
-        for go in [&inside, &outside] {
-            std::fs::write(go, "").unwrap();
-            std::fs::set_permissions(go, std::fs::Permissions::from_mode(0o755)).unwrap();
-        }
-        assert_eq!(super::executable(checkout.path(), &named(&outside)), Some(outside.clone()));
-        assert_eq!(super::executable(checkout.path(), &named(&inside)), None);
+        let go = machine.path().join("go");
+        std::fs::write(&go, "").unwrap();
+        std::fs::set_permissions(&go, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(super::executable(&named(&go)), Some(go.clone()));
         // One that wouldn't start isn't asked.
-        std::fs::set_permissions(&outside, std::fs::Permissions::from_mode(0o644)).unwrap();
-        assert_eq!(super::executable(checkout.path(), &named(&outside)), None);
+        std::fs::set_permissions(&go, std::fs::Permissions::from_mode(0o644)).unwrap();
+        assert_eq!(super::executable(&named(&go)), None);
     }
 
     #[cfg(unix)]
     #[test]
     fn doctor_asks_go_from_a_fresh_directory_of_its_own() {
         use std::os::unix::fs::PermissionsExt;
-        let (checkout, machine) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let machine = tempfile::tempdir().unwrap();
         // It answers only from a probe's own fresh, empty directory, never the shared temporary directory.
         let script = "#!/bin/sh\ncase \"$(basename \"$PWD\")\" in projections-probe-*) [ -z \"$(ls -A)\" ] && echo go1.27.4;; esac\n";
         let go = machine.path().join("go");
         std::fs::write(&go, script).unwrap();
         std::fs::set_permissions(&go, std::fs::Permissions::from_mode(0o755)).unwrap();
-        assert_eq!(super::version(&go, checkout.path()).as_deref().map(str::trim), Some("go1.27.4"));
+        assert_eq!(super::version(&go).as_deref().map(str::trim), Some("go1.27.4"));
     }
 }

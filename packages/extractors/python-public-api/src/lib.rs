@@ -14,7 +14,7 @@ use anyhow::Result;
 use projections_extractor_python_support::{DEFAULT_LAUNCHERS, Program};
 use projections_extractor_sdk::{Context, Descriptor, Diagnostic, Trust, extraction, fail, programs, repository_path, text};
 use serde_json::{Value, json};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 pub const ID: &str = "python-public-api";
 
@@ -27,9 +27,8 @@ const ECOSYSTEM: &str = "python";
 /// The project's manifest, the subject: a revision without it has no API.
 const PYPROJECT: &str = "pyproject.toml";
 
-/// Why the interpreter `inputs.python` names doesn't run, as the program says it: it isn't one that can run, or the
-/// repository holds it.
-const UNRUNNABLE: &str = "The Python inputs.python names can't run here: name one on PATH or by its absolute path, outside the repository";
+/// Why the interpreter `inputs.python` names doesn't run, as the program says it: it isn't one that can run.
+const UNRUNNABLE: &str = "The Python inputs.python names can't run here: name one on PATH or by its absolute path";
 
 /// The interpreter `projections doctor` and `explore` look for when `inputs.python` names none.
 const DEFAULT_PYTHON: &str = "python3";
@@ -66,8 +65,7 @@ pub fn descriptor() -> Descriptor {
     }
 }
 
-/// Parsing runs only the interpreter's standard library, never the repository's code, so it needs no trust: an
-/// interpreter inside the repository, which the repository controls, is refused.
+/// Parsing runs only the interpreter's standard library, never the repository's code, so it needs no trust.
 pub fn requires_trust(_inputs: &Value) -> bool {
     false
 }
@@ -99,7 +97,7 @@ pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
     };
     let machine = Program::fixed(
         DEFAULT_PYTHON,
-        "install Python 3.9 or newer (https://www.python.org/downloads/) on PATH, outside the repository, which runs the built-in's program",
+        "install Python 3.9 or newer (https://www.python.org/downloads/) on PATH, which runs the built-in's program",
     )
     .or(&alternatives);
     if parser.program == machine.program {
@@ -118,12 +116,8 @@ pub fn collect(cx: &Context) -> Result<Value> {
     projections_extractor_python_support::run(cx, &PROGRAM)
 }
 
-/// What an absolute `inputs.python` must be before the program runs it, as the runner finds a program it starts
-/// without trust ([`programs::admissible`]): a file that may run, outside every directory of the examined repository
-/// ([`programs::repository_directories`]: its root and checkout, the checkout this runs in, its Git directory and every
-/// checkout of it, the other worktrees too), as named and with its links resolved, so a case the file system ignores
-/// names nothing of the repository's either. A name the program finds on the `PATH` it runs with, which holds only
-/// directories outside the repository, needs nothing more.
+/// What an absolute `inputs.python` must be before the program runs it: a file that may run, as [`programs::search`]
+/// finds one in its directory. A name the program finds on the `PATH` it runs with needs nothing more.
 fn approve_interpreter(cx: &Context) -> Result<()> {
     let Some(named) = cx.definition()["inputs"].get("python").and_then(Value::as_str) else {
         return Ok(());
@@ -132,17 +126,13 @@ fn approve_interpreter(cx: &Context) -> Result<()> {
     if !file.is_absolute() {
         return Ok(());
     }
-    let repository = programs::repository_directories(cx);
-    let excluded: Vec<&Path> = repository.iter().map(PathBuf::as_path).collect();
-    if programs::admissible(file, &excluded) {
+    let runs = file.parent().zip(file.file_name()).is_some_and(|(directory, name)| {
+        programs::search(&name.to_string_lossy(), directory.as_os_str(), cfg!(windows), Some(&[])).as_deref() == Some(file)
+    });
+    if runs {
         return Ok(());
     }
-    // Admissible with nothing excluded, it fails only for being in the repository; otherwise it can't run at all.
-    let why = if programs::admissible(file, &[]) {
-        format!("{named} is inside the repository, which controls what it runs; name an interpreter outside it in inputs.python")
-    } else {
-        format!("{named} isn't a program that can run here; name an interpreter on PATH or by its absolute path")
-    };
+    let why = format!("{named} isn't a program that can run here; name an interpreter on PATH or by its absolute path");
     Err(fail(UNRUNNABLE, Some(Diagnostic::new(why))))
 }
 

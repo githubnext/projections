@@ -7,7 +7,7 @@ use crate::runtime::{ProcessFailure, Runner};
 
 /// Runs Git in `directory`, as the runner does.
 fn git(directory: &Path, args: &[&str]) -> String {
-    let runner = Runner::new(directory.into(), false);
+    let runner = Runner::new(directory.into());
     String::from_utf8(runner.git(directory, args, None, 16 * 1024 * 1024).unwrap())
         .unwrap()
         .trim()
@@ -89,9 +89,9 @@ fn missing(root: &Path, tree: &str) -> Vec<String> {
 #[test]
 fn a_clone_is_found_complete_partial_or_shallow() {
     let origin = origin();
-    assert_eq!(Runner::new(origin.path().into(), false).clone_shape(), CloneShape::default());
+    assert_eq!(Runner::new(origin.path().into()).clone_shape(), CloneShape::default());
     let (_parent, partial) = clone(origin.path(), &["--filter=blob:none"]);
-    let shape = Runner::new(partial.clone(), false).clone_shape();
+    let shape = Runner::new(partial.clone()).clone_shape();
     assert_eq!(
         shape,
         CloneShape {
@@ -107,7 +107,7 @@ fn a_clone_is_found_complete_partial_or_shallow() {
     assert!(findings[0].starts_with("This is a partial clone (remote.origin.partialclonefilter=blob:none)"));
     assert!(findings[0].contains("`git backfill` (Git 2.49 or later)"), "{}", findings[0]);
     let (_parent, shallow) = clone(origin.path(), &["--depth=1"]);
-    let shape = Runner::new(shallow, false).clone_shape();
+    let shape = Runner::new(shallow).clone_shape();
     assert_eq!(
         shape,
         CloneShape {
@@ -117,7 +117,7 @@ fn a_clone_is_found_complete_partial_or_shallow() {
     );
     assert!(shape.findings()[0].contains("`git fetch --unshallow`"), "{:?}", shape.findings());
     // Found once per run, and shared by the runners cloned from it: what the configuration says later is the next run's.
-    let runner = Runner::new(partial.clone(), false);
+    let runner = Runner::new(partial.clone());
     assert!(runner.clone_shape().partial.is_some());
     git(&partial, &["config", "--unset", "remote.origin.partialclonefilter"]);
     git(&partial, &["config", "--unset", "remote.origin.promisor"]);
@@ -148,7 +148,7 @@ fn a_partial_clone_names_its_filter_and_fetches_from_the_remote_its_extension_na
 fn a_partial_clone_fetches_the_blobs_a_revision_is_read_for_in_one_batch() {
     let origin = origin();
     let (_parent, root) = clone(origin.path(), &["--filter=blob:none"]);
-    let runner = Runner::new(root.clone(), false);
+    let runner = Runner::new(root.clone());
     let tree = git(&root, &["rev-parse", "HEAD~1^{tree}"]);
     let schema = git(&root, &["rev-parse", "HEAD~1:db/schema.rb"]);
     let workflow = git(&root, &["rev-parse", "HEAD~1:workflows/ci.yml"]);
@@ -161,7 +161,7 @@ fn a_partial_clone_fetches_the_blobs_a_revision_is_read_for_in_one_batch() {
     runner.prefetch(&tree, &BTreeSet::from([schema.as_str()]));
     assert_eq!(missing(&root, &tree), vec![workflow.clone()]);
     // A complete clone has nothing to fetch, and nowhere to fetch it from.
-    let complete = Runner::new(origin.path().into(), false);
+    let complete = Runner::new(origin.path().into());
     complete.prefetch(&tree, &BTreeSet::from([workflow.as_str()]));
     assert_eq!(missing(&root, &tree), vec![workflow]);
 }
@@ -188,7 +188,7 @@ fn a_commit_copied_out_of_a_partial_clone_is_fetched_in_one_request() {
     let commit = git(&root, &["rev-parse", "HEAD~1"]);
     let tree = git(&root, &["rev-parse", "HEAD~1^{tree}"]);
     assert_eq!(missing(&root, &tree).len(), 16);
-    let copy = Runner::new(root.clone(), false).materialize_paths(&commit, None).unwrap();
+    let copy = Runner::new(root.clone()).materialize_paths(&commit, None).unwrap();
     assert_eq!(std::fs::read_to_string(copy.root().join("db/schema.rb")).unwrap(), "# users\n");
     assert_eq!(std::fs::read_to_string(&requests).unwrap().lines().count(), 1);
     assert!(missing(&root, &tree).is_empty());
@@ -211,7 +211,7 @@ fn an_extractor_that_times_out_in_a_partial_clone_is_told_to_fetch_first() {
             printed: Vec::new(),
         })
     };
-    let message = format!("{:#}", Runner::new(root.clone(), false).timeout_advice(&definition, timed_out()));
+    let message = format!("{:#}", Runner::new(root.clone()).timeout_advice(&definition, timed_out()));
     assert!(
         message.starts_with(
             "projections timed out after 30000 ms. This is a partial clone (remote.origin.partialclonefilter=blob:none), so each file the extractor read that the clone doesn't have was fetched from the remote"
@@ -224,7 +224,7 @@ fn an_extractor_that_times_out_in_a_partial_clone_is_told_to_fetch_first() {
         ),
         "{message}"
     );
-    let trying = Runner::new(root, false).with_trials(vec![definition.clone()]).unwrap();
+    let trying = Runner::new(root).with_trials(vec![definition.clone()]).unwrap();
     let message = format!("{:#}", trying.timeout_advice(&definition, timed_out()));
     assert!(
         message.contains(
@@ -240,7 +240,7 @@ fn an_extractor_whose_fetch_failed_in_a_partial_clone_is_told_why() {
     let (_parent, root) = clone(origin.path(), &["--filter=blob:none"]);
     let failed = |stderr: &str| anyhow::Error::from(ProcessFailure::exited("projections exited with exit status: 1", stderr, false));
     let fetch = "fatal: could not fetch 0123456789abcdef0123456789abcdef01234567 from promisor remote";
-    let runner = Runner::new(root, false);
+    let runner = Runner::new(root);
     let advice = runner.lazy_fetch_failure(&failed(fetch)).unwrap();
     assert!(
         advice.starts_with("This is a partial clone (remote.origin.partialclonefilter=blob:none)"),
@@ -248,14 +248,14 @@ fn an_extractor_whose_fetch_failed_in_a_partial_clone_is_told_why() {
     );
     assert_eq!(runner.lazy_fetch_failure(&failed("error: something else")), None);
     // A complete clone's failure is never put down to fetching.
-    assert_eq!(Runner::new(origin.path().into(), false).lazy_fetch_failure(&failed(fetch)), None);
+    assert_eq!(Runner::new(origin.path().into()).lazy_fetch_failure(&failed(fetch)), None);
 }
 
 #[test]
 fn offline_a_partial_clone_fetches_nothing_and_says_why_a_file_is_missing() {
     let origin = origin();
     let (_parent, root) = clone(origin.path(), &["--filter=blob:none"]);
-    let offline = Runner::new(root.clone(), false).with_network(crate::network::Policy {
+    let offline = Runner::new(root.clone()).with_network(crate::network::Policy {
         remote: false,
         offline: true,
     });
@@ -274,13 +274,13 @@ fn offline_a_partial_clone_fetches_nothing_and_says_why_a_file_is_missing() {
 fn explore_and_doctor_say_a_clone_is_partial() {
     let origin = origin();
     let (_parent, root) = clone(origin.path(), &["--filter=blob:none"]);
-    let runner = Runner::new(root, false);
+    let runner = Runner::new(root);
     let note = crate::sweep::partial_note(&runner).unwrap();
     assert!(
         note.starts_with("This is a partial clone (remote.origin.partialclonefilter=blob:none): the files the swept commits need"),
         "{note}"
     );
-    assert_eq!(crate::sweep::partial_note(&Runner::new(origin.path().into(), false)), None);
+    assert_eq!(crate::sweep::partial_note(&Runner::new(origin.path().into())), None);
     let report = crate::doctor::doctor(&runner, &[]);
     let clone = report["items"]
         .as_array()

@@ -157,7 +157,7 @@ async fn a_scenario_whose_page_crashes_runs_again_in_fresh_pages() {
     ]});
     std::fs::write(&file, scenarios.to_string()).unwrap();
     let sources = vec![file];
-    let loaded = crate::fixtures::load(&sources, &[], "", true, false);
+    let loaded = crate::fixtures::load(&sources, &[], "", true);
     let keys: Vec<String> = loaded.value["scenarios"]
         .as_array()
         .into_iter()
@@ -171,7 +171,6 @@ async fn a_scenario_whose_page_crashes_runs_again_in_fresh_pages() {
         Scenarios {
             sources: &sources,
             bundle: None,
-            trust: false,
             keys: &keys,
             checks: &checks,
         },

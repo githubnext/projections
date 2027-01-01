@@ -94,7 +94,7 @@ fn only_definitions_that_run_dotnet_need_an_sdk() {
         r#"{"sdk": {"version": "1.0.100", "rollForward": "disable"}}"#,
     )
     .unwrap();
-    let need = |definition: serde_json::Value| super::need(checkout, checkout, &[], &definition);
+    let need = |definition: serde_json::Value| super::need(checkout, &[], &definition);
     assert_eq!(
         need(json!({"extractor": "efcore-schema", "inputs": {"snapshot": "schema.json"}})),
         None
@@ -102,7 +102,7 @@ fn only_definitions_that_run_dotnet_need_an_sdk() {
     assert_eq!(need(json!({"extractor": "rails-schema"})), None);
     // A command's dotnet may run an application on the runtime alone; doctor checks its program elsewhere.
     assert_eq!(need(json!({"extractor": {"command": ["dotnet", "extractor.dll"]}})), None);
-    // The checkout's own dotnet isn't run to ask, however it is named.
+    // A dotnet named by a relative path, or one that can't start, isn't asked.
     std::fs::create_dir_all(checkout.join(".dotnet")).unwrap();
     std::fs::write(checkout.join(".dotnet/dotnet"), "").unwrap();
     for dotnet in ["./.dotnet/dotnet".to_owned(), checkout.join(".dotnet/dotnet").display().to_string()] {
@@ -131,7 +131,7 @@ fn the_pins_the_sdk_commands_resolve_are_checked() {
     let need = |inputs: serde_json::Value| {
         let mut inputs = inputs;
         inputs["dotnet"] = json!(dotnet.display().to_string());
-        super::need(checkout, checkout, &[], &json!({"extractor": "efcore-schema", "inputs": inputs}))
+        super::need(checkout, &[], &json!({"extractor": "efcore-schema", "inputs": inputs}))
     };
     // The build runs from the checkout, so its pin counts though the project's own is met.
     let missing = need(json!({"project": "src/App/App.csproj"})).unwrap();
@@ -145,7 +145,7 @@ fn the_pins_the_sdk_commands_resolve_are_checked() {
     std::fs::write(checkout.join("src/App/App.csproj"), "<Project />").unwrap();
     let restore =
         json!({"extractor": "nuget-dependencies", "inputs": {"projects": ["src/App/App.csproj"], "dotnet": dotnet.display().to_string()}});
-    let missing = super::need(checkout, checkout, &[], &restore).unwrap();
+    let missing = super::need(checkout, &[], &restore).unwrap();
     assert!(missing.starts_with("src/App/global.json pins .NET SDK 9.0.100"), "{missing}");
 }
 
@@ -168,12 +168,7 @@ fn a_nuget_restore_s_pins_are_those_of_the_projects_it_restores() {
     let restore = |inputs: serde_json::Value, files: &[String]| {
         let mut inputs = inputs;
         inputs["dotnet"] = json!(dotnet.display().to_string());
-        super::need(
-            checkout,
-            &project,
-            files,
-            &json!({"extractor": "nuget-dependencies", "inputs": inputs}),
-        )
+        super::need(&project, files, &json!({"extractor": "nuget-dependencies", "inputs": inputs}))
     };
     // `../Shared/Shared.csproj` restores from its own directory, under the met root pin, never the projection's; a named
     // project the checkout lacks isn't restored, so the pin beside where it would be doesn't apply.
@@ -193,60 +188,41 @@ fn a_nuget_restore_s_pins_are_those_of_the_projects_it_restores() {
     let scoped =
         json!({"extractor": "nuget-dependencies", "inputs": {"dotnet": dotnet.display().to_string()}, "execution": {"scope": ["Other"]}});
     let files = ["Lib/Lib.csproj".to_owned(), "Other/Other.csproj".to_owned()];
-    assert_eq!(super::need(checkout, &project, &files, &scoped), None);
+    assert_eq!(super::need(&project, &files, &scoped), None);
     // A scope that looks like a glob but names a directory the files hold is that directory, as extraction reads it:
     // `[L]ib` matches `Lib` as a glob, but names only itself.
     let literal =
         json!({"extractor": "nuget-dependencies", "inputs": {"dotnet": dotnet.display().to_string()}, "execution": {"scope": ["[L]ib"]}});
     let files = ["Lib/Lib.csproj".to_owned(), "[L]ib/Other.csproj".to_owned()];
-    assert_eq!(super::need(checkout, &project, &files, &literal), None);
+    assert_eq!(super::need(&project, &files, &literal), None);
 }
 
 #[cfg(unix)]
 #[test]
-fn a_named_dotnet_is_asked_only_when_it_would_start_as_named_outside_the_checkout() {
+fn a_named_dotnet_is_asked_only_when_it_may_start() {
     use std::os::unix::fs::PermissionsExt;
-    let (checkout, machine) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let machine = tempfile::tempdir().unwrap();
     let named = |dotnet: &std::path::Path| json!({"dotnet": dotnet.display().to_string()});
     let dotnet = machine.path().join("dotnet");
     std::fs::write(&dotnet, "").unwrap();
     std::fs::set_permissions(&dotnet, std::fs::Permissions::from_mode(0o755)).unwrap();
-    assert_eq!(super::executable(checkout.path(), &named(&dotnet)), Some(Ok(dotnet.clone())));
+    assert_eq!(super::executable(&named(&dotnet)), Some(Ok(dotnet.clone())));
     std::fs::set_permissions(&dotnet, std::fs::Permissions::from_mode(0o644)).unwrap();
-    assert_eq!(super::executable(checkout.path(), &named(&dotnet)), None);
-}
-
-#[cfg(unix)]
-#[test]
-fn doctor_never_asks_a_dotnet_in_the_checkout_whoever_found_it() {
-    use std::os::unix::fs::PermissionsExt;
-    let (checkout, machine) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-    let ran = machine.path().join("ran.txt");
-    let script = format!("#!/bin/sh\necho ran >> '{}'\necho '10.0.100 [/opt/dotnet/sdk]'\n", ran.display());
-    let planted = checkout.path().join("dotnet");
-    let installed = machine.path().join("dotnet");
-    for dotnet in [&planted, &installed] {
-        std::fs::write(dotnet, &script).unwrap();
-        std::fs::set_permissions(dotnet, std::fs::Permissions::from_mode(0o755)).unwrap();
-    }
-    // As aspire-app-model's runtime check hands it a `dotnet` its own resolver found.
-    assert_eq!(super::run_host(&planted, "--list-sdks", checkout.path()), None);
-    assert!(!ran.exists(), "the checkout's dotnet ran");
-    assert!(super::run_host(&installed, "--list-sdks", checkout.path()).is_some());
+    assert_eq!(super::executable(&named(&dotnet)), None);
 }
 
 #[cfg(unix)]
 #[test]
 fn doctor_asks_dotnet_from_a_fresh_directory_of_its_own() {
     use std::os::unix::fs::PermissionsExt;
-    let (checkout, machine) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let machine = tempfile::tempdir().unwrap();
     // It answers only from a probe's own fresh, empty directory, never the shared temporary directory.
     let script = "#!/bin/sh\ncase \"$(basename \"$PWD\")\" in projections-probe-*) [ -z \"$(ls -A)\" ] && echo '10.0.100 [/opt/dotnet/sdk]';; esac\n";
     let dotnet = machine.path().join("dotnet");
     std::fs::write(&dotnet, script).unwrap();
     std::fs::set_permissions(&dotnet, std::fs::Permissions::from_mode(0o755)).unwrap();
     assert_eq!(
-        super::run_host(&dotnet, "--list-sdks", checkout.path()).as_deref().map(str::trim),
+        super::run_host(&dotnet, "--list-sdks").as_deref().map(str::trim),
         Some("10.0.100 [/opt/dotnet/sdk]")
     );
 }

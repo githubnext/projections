@@ -1,10 +1,12 @@
-//! What a program found without trust is kept out of: the directories excluded, every place their repositories hold code
-//! in as Git records it, and any checkout whose own `.git` leads into one of those repositories.
+//! What a program found with directories excluded ([`super::search`]) is kept out of: the directories excluded, every
+//! place their repositories hold code in as Git records it, and any checkout whose own `.git` leads into one of those
+//! repositories.
 
+#[allow(deprecated)]
 use super::{checkouts, common_directory, git_directory_of, gitfile_target, within};
 use std::path::{Path, PathBuf};
 
-/// What a program found without trust is kept out of ([`roots`]).
+/// What a program found with directories excluded is kept out of ([`roots`]).
 pub(super) struct Roots {
     /// Each excluded directory and its repository's other places, as named and with their links resolved.
     places: Vec<PathBuf>,
@@ -14,6 +16,9 @@ pub(super) struct Roots {
 }
 
 /// Why a path is the repository's, as [`super::links_into`] reports it.
+#[deprecated(
+    note = "Every run is trusted, so nothing keeps programs out of the repository any more (deprecations: rust-sdk-program-exclusions)"
+)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Held {
     /// It is in the repository, or a checkout of it: one excluded, one its Git directory records, or one whose `.git`
@@ -24,9 +29,10 @@ pub enum Held {
     Unplaced,
 }
 
+#[allow(deprecated)]
 impl Roots {
     /// Whether `path` is in one of the places, or in a checkout of an excluded one's repository, or can't be shown not to
-    /// be ([`Roots::held`]), on `windows` without regard to case: what a program found without trust is kept out of.
+    /// be ([`Roots::held`]), on `windows` without regard to case.
     pub(super) fn hold(&self, path: &Path, windows: bool) -> bool {
         self.held(path, windows).is_some()
     }
@@ -173,6 +179,7 @@ pub(super) fn roots(excluded: &[&Path]) -> Option<Roots> {
 /// records them: that directory and every checkout of it ([`checkouts`]: the main one, each linked worktree, a
 /// submodule's own, and those `git`'s own configs name, though `git` isn't one its common directory's `worktrees`
 /// records), so a sibling worktree is the repository's as much as the excluded one is.
+#[allow(deprecated)]
 fn repository_places(git: &Path, common: PathBuf) -> Vec<PathBuf> {
     // As named and resolved both: a `.git` that links to metadata elsewhere names the checkout it is in, and the one
     // its metadata is in is the repository's too.

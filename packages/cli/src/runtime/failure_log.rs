@@ -356,7 +356,7 @@ mod tests {
         let failed = || anyhow::Error::from(super::super::ProcessFailure::exited("projections exited with 1", "boom\n", false));
         let definition = json!({"id": "api"});
         // A runner without a cache of its own uses the user's, which gets no log.
-        if let Ok(user) = super::super::Runner::new(std::env::temp_dir(), false).cache_base()
+        if let Ok(user) = super::super::Runner::new(std::env::temp_dir()).cache_base()
             && !super::temporary(&user)
         {
             let error = super::recorded(Some(user), &definition, &[], failed());

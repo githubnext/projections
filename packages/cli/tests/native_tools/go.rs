@@ -357,17 +357,12 @@ fn native_go_public_api_reads_a_module_below_the_root() {
     let execution = json!({"timeoutMs":300000,"environment":["HOME","GOCACHE","GOMODCACHE"],"network":false});
     let at_root = scratch.0.join("root");
     copy(&fixture, &at_root, &[]);
-    let expected = collect(
-        &at_root,
-        &definition("go-public-api", json!({"goPath": go}), execution.clone()),
-        true,
-    )
-    .unwrap();
+    let expected = collect(&at_root, &definition("go-public-api", json!({"goPath": go}), execution.clone())).unwrap();
     let nested = scratch.0.join("nested");
     copy(&fixture, &nested.join("samples/ledger"), &[]);
     fs::write(nested.join("README.md"), "A polyglot repository\n").unwrap();
     let module = definition("go-public-api", json!({"goPath": go, "module": "samples/ledger"}), execution);
-    let extraction = collect(&nested, &module, true).unwrap();
+    let extraction = collect(&nested, &module).unwrap();
     let entities = items(&extraction, "entities");
     assert!(entities.iter().any(|entity| entity["id"] == "go:example.com/ledger.Ledger"));
     let sources: Vec<&str> = entities
@@ -400,7 +395,7 @@ fn native_go_public_api_reads_a_module_below_the_root() {
         json!({"goPath": go}),
         json!({"timeoutMs":300000,"environment":["HOME"],"network":false}),
     );
-    let absent = collect(&nested, &root, true).unwrap();
+    let absent = collect(&nested, &root).unwrap();
     assert_eq!(absent["presence"], "absent");
     assert!(items(&absent, "entities").is_empty());
     assert!(absent["missingInputs"].as_array().unwrap().contains(&json!("go.mod")), "{absent}");
@@ -417,7 +412,7 @@ fn native_go_public_api_reads_a_module_below_the_root() {
         json!({"goPath": go, "module": "services/api"}),
         json!({"timeoutMs":300000,"environment":["HOME","GOCACHE","GOMODCACHE"],"network":false}),
     );
-    let extraction = collect(&nested, &service, true).unwrap();
+    let extraction = collect(&nested, &service).unwrap();
     assert_eq!(extraction["entities"], json!([]));
     assert_eq!(extraction["relationships"], json!([]));
 }
@@ -438,7 +433,7 @@ fn native_go_public_api_skips_test_only_directories() {
         json!({"goPath": tool("PROJECTIONS_GO", "go")}),
         json!({"timeoutMs":300000,"environment":["HOME","GOCACHE","GOMODCACHE"],"network":false}),
     );
-    let extraction = collect(root, &d, true).unwrap();
+    let extraction = collect(root, &d).unwrap();
     let mut ids: Vec<&str> = items(&extraction, "entities")
         .iter()
         .map(|entity| entity["id"].as_str().unwrap())
@@ -476,7 +471,7 @@ fn native_go_public_api_compares_any_and_interface_as_one_type() {
             json!({"goPath": go}),
             json!({"timeoutMs":300000,"environment":["HOME","GOCACHE","GOMODCACHE"],"network":false}),
         );
-        let extraction = collect(root, &d, true).unwrap();
+        let extraction = collect(root, &d).unwrap();
         engine("normalize", json!({"extraction":extraction})).unwrap()
     };
     let before = collect_side("before");
@@ -533,7 +528,7 @@ fn native_go_public_api_classifies_apidiff_changes() {
             json!({"goPath": go}),
             json!({"timeoutMs":300000,"environment":["HOME","GOCACHE","GOMODCACHE"],"network":false}),
         );
-        let extraction = collect(root, &d, true).unwrap();
+        let extraction = collect(root, &d).unwrap();
         engine("normalize", json!({"extraction":extraction})).unwrap()
     };
     let before = collect_side("before");

@@ -12,8 +12,7 @@ const ECHO: Program = Program {
 };
 
 /// A fresh directory in the system's temporary directory, canonical, without Windows' `\\?\` verbatim prefix, which Git
-/// can't take as a `--git-dir`, as the runner never gives one. Never in this checkout, which the bridge keeps programs
-/// out of as the one the process runs in ([`programs::repository_directories`]).
+/// can't take as a `--git-dir`, as the runner never gives one.
 pub(crate) fn scratch(name: &str) -> PathBuf {
     let root = std::env::temp_dir()
         .join("projections-ruby-support-tests")
@@ -119,7 +118,7 @@ fn ruby_here() -> bool {
 }
 
 #[test]
-fn a_ruby_is_ready_when_it_is_outside_the_repository_and_new_enough() {
+fn a_ruby_is_ready_when_it_is_on_path_and_new_enough() {
     let root = scratch("ready");
     let bin = root.join("bin");
     fs::create_dir_all(&bin).unwrap();
@@ -131,16 +130,14 @@ fn a_ruby_is_ready_when_it_is_outside_the_repository_and_new_enough() {
         fs::set_permissions(&ruby, fs::Permissions::from_mode(0o755)).unwrap();
     }
     let path = bin.to_string_lossy().into_owned();
-    let said = |printed: Option<&str>| ready(Some(&path), &[], |_| printed.map(str::to_owned));
+    let said = |printed: Option<&str>| ready(Some(&path), |_| printed.map(str::to_owned));
     assert_eq!(said(Some("3.3")).unwrap(), ruby);
     assert_eq!(said(Some("3.4\n")).unwrap(), ruby);
     assert_eq!(said(Some("3.2")).unwrap_err(), "ruby is Ruby 3.2");
     assert_eq!(said(Some("")).unwrap_err(), "ruby didn't say its version");
     assert_eq!(said(None).unwrap_err(), "ruby didn't run");
-    // One only inside the repository never runs, nor one off PATH.
-    let inside = ready(Some(&path), std::slice::from_ref(&root), |_| Some("3.3".to_owned())).unwrap_err();
-    assert!(inside.contains("only inside the repository"), "{inside}");
-    assert_eq!(ready(None, &[], |_| Some("3.3".to_owned())).unwrap_err(), "ruby isn't on PATH");
+    // One off PATH never runs.
+    assert_eq!(ready(None, |_| Some("3.3".to_owned())).unwrap_err(), "ruby isn't on PATH");
 }
 
 #[test]
@@ -269,7 +266,7 @@ end
 }
 
 #[test]
-fn a_commits_git_objects_are_read_with_a_git_outside_the_repository_never_one_it_holds() {
+fn a_commits_git_objects_are_never_read_with_a_git_a_relative_entry_finds() {
     if !ruby_here() {
         return;
     }
@@ -289,7 +286,8 @@ end
     git(&repository, &["add", "-A"]);
     git(&repository, &["commit", "-qm", "one"]);
     let tree = git(&repository, &["rev-parse", "HEAD^{tree}"]);
-    // A `git` the checkout holds, which says so if it ever runs: on Windows as a batch file too, which isn't `git.exe`.
+    // A `git` the checkout holds, which says so if it ever runs: on Windows as a batch file too, which isn't `git.exe`;
+    // on PATH only through a relative entry.
     let marker = installed.root.join("planted-git-ran");
     let bin = repository.join("bin");
     fs::create_dir_all(&bin).unwrap();
@@ -309,10 +307,9 @@ end
         "git": {"directory": repository.join(".git"), "tree": tree},
         "revision": {"kind": "commit", "ref": "0".repeat(40), "commit": "0".repeat(40), "dirty": false}
     });
-    // The checkout's `bin` first on PATH, absolute and then relative (from this test's directory, the crate's), before
-    // the machine's own.
+    // The checkout's `bin` first on PATH, relative (from this test's directory, the crate's), before the machine's own.
     let relative = from_here(&bin);
-    let mut entries = vec![bin.clone(), relative];
+    let mut entries = vec![relative];
     entries.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
     let path = std::env::join_paths(entries).unwrap().into_string().unwrap();
     let mut environment: BTreeMap<String, String> = ["SystemRoot", "windir", "ComSpec", "PATHEXT"]
@@ -326,14 +323,14 @@ end
         .with_environment(environment)
         .with_helpers(move || Ok(Some(helpers.clone())));
     let extraction = run(&cx, &ECHO).unwrap();
-    // The machine's Git read the commit, and the checkout's never ran.
+    // The machine's Git read the commit, and the relative entry's never ran.
     assert_eq!(extraction["entities"][0]["id"], "file:notes.txt");
     assert_eq!(extraction["entities"][0]["label"], "notes\n");
     assert!(!marker.exists(), "the checkout's git ran");
 }
 
 #[test]
-fn a_commits_git_objects_need_a_git_outside_the_repository() {
+fn a_commits_git_objects_need_a_git_on_path() {
     if !ruby_here() {
         return;
     }
@@ -350,11 +347,8 @@ fn a_commits_git_objects_need_a_git_outside_the_repository() {
         "revision": {"kind": "commit", "ref": "0".repeat(40), "commit": "0".repeat(40), "dirty": false}
     });
     let ruby = found_ruby(&installed.context(vec![], echo(), &[]), &installed.root).unwrap();
-    // Only Ruby's directory is on PATH, and a `git` the checkout holds.
-    let bin = repository.join("bin");
-    fs::create_dir_all(&bin).unwrap();
-    fs::write(bin.join(format!("git{}", std::env::consts::EXE_SUFFIX)), "").unwrap();
-    let path = std::env::join_paths([bin, ruby.parent().unwrap().to_path_buf()])
+    // Only Ruby's directory is on PATH.
+    let path = std::env::join_paths([ruby.parent().unwrap().to_path_buf()])
         .unwrap()
         .into_string()
         .unwrap();
@@ -362,11 +356,11 @@ fn a_commits_git_objects_need_a_git_outside_the_repository() {
         .unwrap()
         .with_environment(BTreeMap::from([("PATH".to_owned(), path)]));
     if ruby.with_file_name(format!("git{}", std::env::consts::EXE_SUFFIX)).exists() {
-        // Ruby's directory holds a Git of its own (Homebrew's `bin`, say), which is outside the repository.
+        // Ruby's directory holds a Git of its own (Homebrew's `bin`, say).
         return;
     }
     let error = format!("{:#}", confined(&cx).unwrap_err());
-    assert!(error.contains("no git on PATH outside the repository"), "{error}");
+    assert!(error.contains("there is no git on PATH"), "{error}");
 }
 
 /// Writes an executable shell script, `body`, to `file`.
@@ -378,46 +372,10 @@ fn script(file: &Path, body: &str) {
     fs::set_permissions(file, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
-// A version manager's `ruby` is a script that runs its own tool by name (`rbenv`, `asdf`): asked its version and run,
-// it finds that tool outside the repository, never one the checkout holds earlier on PATH.
+// A relative directory on PATH is never searched, though it holds a `git`: the absolute directory it names is.
 #[cfg(unix)]
 #[test]
-fn a_version_managers_ruby_finds_its_tools_outside_the_repository_never_ones_it_holds() {
-    if !ruby_here() {
-        return;
-    }
-    let installed = Installed::new(
-        "shim",
-        r#"require "githubnext/projections"
-
-GitHubNext::Projections.run { |request| {"entities" => [], "relationships" => []} }
-"#,
-    );
-    let real = found_ruby(&installed.context(vec![], echo(), &[]), &installed.root).unwrap();
-    let marker = installed.root.join("planted-tool-ran");
-    let planted = installed.root.join("repository/bin");
-    script(
-        &planted.join("rubyshim-tool"),
-        &format!("echo ran > '{}'\nexit 1", marker.display()),
-    );
-    let (shims, tools) = (installed.root.join("shims"), installed.root.join("tools"));
-    script(&shims.join("ruby"), "exec rubyshim-tool \"$@\"");
-    script(&tools.join("rubyshim-tool"), &format!("exec '{}' \"$@\"", real.display()));
-    let path = std::env::join_paths([&planted, &shims, &tools]).unwrap().into_string().unwrap();
-    let cx = installed.context(vec!["notes.txt".to_owned()], echo(), &[("PATH", &path)]);
-    // Asked in a directory of its own, as the bridge asks it, which holds none of the programs it runs.
-    let away = installed.root.join("away");
-    fs::create_dir_all(&away).unwrap();
-    assert_eq!(found_ruby(&cx, &away).unwrap(), shims.join("ruby"));
-    run(&cx, &ECHO).unwrap();
-    assert!(!marker.exists(), "the checkout's tool ran");
-}
-
-// A relative directory on PATH is never searched, though it holds a `git` outside the repository: the absolute
-// directory it names is.
-#[cfg(unix)]
-#[test]
-fn a_relative_directory_on_path_is_never_searched_even_outside_the_repository() {
+fn a_relative_directory_on_path_is_never_searched() {
     let name = "relative-git";
     let installed = Installed::new(name, "");
     let tools = installed.root.join("tools");
@@ -426,24 +384,21 @@ fn a_relative_directory_on_path_is_never_searched_even_outside_the_repository() 
     let relative = from_here(&tools);
     assert_eq!(fs::canonicalize(&relative).unwrap(), fs::canonicalize(&tools).unwrap());
     let relative = relative.to_string_lossy().into_owned();
-    let cx = installed.context(vec![], echo(), &[]);
-    let repositories = interpreter::repositories(&cx);
-    let excluded: Vec<&Path> = repositories.iter().map(PathBuf::as_path).collect();
     let git_on = |path: &str| {
         let environment = BTreeMap::from([("PATH".to_owned(), path.to_owned())]);
-        let child = programs::child_path(&environment, &[programs::GIT], &excluded, false).unwrap();
+        let child = programs::child_path(&environment, &[programs::GIT], &[], false).unwrap();
         child.found(programs::GIT).map(Path::to_path_buf)
     };
     assert_eq!(git_on(&relative), None);
-    assert_eq!(probe_path(Some(&relative), &repositories), programs::NO_SEARCH_PATH);
+    assert_eq!(probe_path(Some(&relative)), programs::NO_SEARCH_PATH);
     let absolute = tools.to_string_lossy().into_owned();
     assert_eq!(git_on(&absolute), Some(tools.join(programs::GIT)));
-    assert_eq!(probe_path(Some(&absolute), &repositories), absolute);
+    assert_eq!(probe_path(Some(&absolute)), absolute);
 }
 
-// Windows spells it `Path`: given both spellings, the program gets one `PATH`, filtered, and no other spelling beside it.
+// Windows spells it `Path`: given both spellings, the program gets one `PATH`, and no other spelling beside it.
 #[test]
-fn every_spelling_of_path_gives_way_to_one_filtered_path() {
+fn every_spelling_of_path_gives_way_to_one_path() {
     let installed = Installed::new("spellings", "");
     let outside = installed.root.join("tools");
     let inside = installed.root.join("repository/bin");
@@ -459,100 +414,6 @@ fn every_spelling_of_path_gives_way_to_one_filtered_path() {
     if !cfg!(windows) {
         assert!(kept.contains(&outside), "{kept:?}");
     }
-    assert!(!kept.contains(&inside), "{kept:?}");
-}
-
-// A checkout made with `git init --separate-git-dir`, whose Git-objects request names only its Git directory: run from
-// inside it, as the runner starts an extractor, a `ruby` and a `git` in its `bin`, ahead of the machine's on PATH, are
-// both passed over for the machine's.
-#[test]
-fn a_ruby_and_git_in_a_checkout_the_request_doesnt_name_are_passed_over_from_inside_it() {
-    let base = scratch("separate");
-    let (checkout, metadata, machine) = (base.join("checkout"), base.join("metadata"), base.join("machine"));
-    fs::create_dir_all(&checkout).unwrap();
-    fs::write(checkout.join("notes.txt"), "notes\n").unwrap();
-    git(&checkout, &["init", "-q", "--separate-git-dir", &metadata.to_string_lossy()]);
-    git(&checkout, &["add", "-A"]);
-    let tree = git(&checkout, &["write-tree"]);
-    let request = json!({
-        "protocolVersion": 0,
-        "projection": {"id": "echo", "definition": echo()},
-        "repository": {
-            "mode": "git-objects",
-            "git": {"directory": metadata, "tree": tree},
-            "revision": {"kind": "commit", "ref": "HEAD", "commit": tree, "dirty": false}
-        },
-        "capabilities": {"trusted": false, "network": false}
-    });
-    let cx = Context::new("echo", request).unwrap();
-    for program in [LAUNCHER, programs::GIT] {
-        for directory in [checkout.join("bin"), machine.clone()] {
-            fs::create_dir_all(&directory).unwrap();
-            let file = directory.join(format!("{program}{}", std::env::consts::EXE_SUFFIX));
-            fs::write(&file, "").unwrap();
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
-            }
-        }
-    }
-    let path = std::env::join_paths([checkout.join("bin"), machine.clone()])
-        .unwrap()
-        .into_string()
-        .unwrap();
-    let environment = BTreeMap::from([("PATH".to_owned(), path.clone())]);
-    let inside = programs::repository_directories_from(&cx, Some(&checkout));
-    let excluded: Vec<&Path> = inside.iter().map(PathBuf::as_path).collect();
-    let ruby = interpreter::resolve(LAUNCHER, Some(&path), &inside).unwrap();
-    assert_eq!(ruby.parent(), Some(machine.as_path()));
-    let child = programs::child_path(&environment, &[programs::GIT], &excluded, cfg!(windows)).unwrap();
-    assert_eq!(child.found(programs::GIT).and_then(Path::parent), Some(machine.as_path()));
-    assert_eq!(
-        std::env::split_paths(&child.value).collect::<Vec<_>>(),
-        std::slice::from_ref(&machine)
-    );
-    // Run from elsewhere, nothing under the Git directory names the checkout, but its own `.git` leads to the
-    // repository's, so it's kept out from anywhere.
-    let elsewhere = programs::repository_directories_from(&cx, Some(&machine));
-    let ruby = interpreter::resolve(LAUNCHER, Some(&path), &elsewhere).unwrap();
-    assert_eq!(ruby.parent(), Some(machine.as_path()));
-}
-
-// The runner starts an extractor in the examined repository's checkout, which a request read from Git objects may not
-// name. This test runs in this repository's checkout, the crate's directory, examining another: a `ruby` and a `git`
-// planted in this checkout, first on PATH, are passed over because the process runs inside it, as the bridge's
-// `repository_directories` adds the checkout of the working directory.
-#[cfg(unix)]
-#[test]
-fn a_ruby_and_git_in_the_checkout_the_process_runs_in_are_passed_over() {
-    if !ruby_here() {
-        return;
-    }
-    let planted = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../target/ruby-support-working-directory")
-        .join(std::process::id().to_string())
-        .join("bin");
-    let _ = fs::remove_dir_all(&planted);
-    fs::create_dir_all(&planted).unwrap();
-    let planted = fs::canonicalize(&planted).unwrap();
-    let marker = planted.join("ran");
-    script(&planted.join(LAUNCHER), &format!("echo ran > '{}'\nexit 1", marker.display()));
-    script(&planted.join(programs::GIT), &format!("echo ran > '{}'\nexit 1", marker.display()));
-    let mut entries = vec![planted.clone()];
-    entries.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
-    let path = std::env::join_paths(entries).unwrap().into_string().unwrap();
-    // A repository elsewhere: nothing in the request names this checkout.
-    let installed = Installed::new("working-directory", "");
-    let cx = installed.context(vec![], echo(), &[("PATH", &path)]);
-    let (environment, _) = confined(&cx).unwrap();
-    let searched: Vec<PathBuf> = std::env::split_paths(&environment["PATH"]).collect();
-    assert!(!searched.contains(&planted), "{searched:?}");
-    assert!(environment[programs::GIT_VARIABLE] != planted.join(programs::GIT).to_string_lossy());
-    let ruby = found_ruby(&cx, &installed.root).unwrap();
-    assert_ne!(ruby.parent(), Some(planted.as_path()));
-    assert!(!marker.exists(), "a planted program ran");
-    let _ = fs::remove_dir_all(planted.parent().unwrap());
 }
 
 #[test]

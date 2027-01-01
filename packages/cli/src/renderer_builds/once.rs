@@ -122,7 +122,7 @@ fn run(root: &Path, definition: &Value, plan: &Plan) -> Result<(), String> {
         .find(|(name, _)| name.eq_ignore_ascii_case("PATH"))
         .map(|(_, path)| std::ffi::OsString::from(path));
     let found = program(&argv[0], path.as_deref()).map_err(|error| format!("`{shown}` didn't start: {error}"))?;
-    let batch = crate::runtime::batch_environment(&found, &environment, &[]);
+    let batch = crate::runtime::batch_environment(&found, &environment);
     let mut command = Command::new(&found);
     command
         .args(&argv[1..])

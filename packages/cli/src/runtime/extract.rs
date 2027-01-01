@@ -14,7 +14,7 @@ impl Runner {
     pub fn prepare(&self, id: &str, program_reference: &str) -> Result<Prepared> {
         let program = self.capture(program_reference)?;
         let definition = self.definition(&program, id)?;
-        self.require_trust(&definition, super::TrustRequired::Each)?;
+        crate::network::declared::require_named(&definition)?;
         let digest = self.definition_digest(&definition, &program)?;
         let rules = self.comparator_bytes(&definition, &program)?;
         Ok(Prepared {
@@ -23,13 +23,6 @@ impl Runner {
             digest,
             rules,
         })
-    }
-
-    /// The prepare steps `prepared` needs that this run skips, since they run repository code and it isn't trusted:
-    /// a sweep skips such a projection, as it does one whose extractor runs repository code, rather than extract every
-    /// revision without what they prepare.
-    pub fn skipped_preparation(&self, prepared: &Prepared) -> Result<Vec<String>> {
-        self.skipped_steps(&prepared.program, &prepared.definition, self.files_only(&prepared.definition))
     }
 
     /// Whether `definition`'s built-in extractor only reads the revision's files, served from Git objects, with no
@@ -65,7 +58,7 @@ impl Runner {
     /// programs come from the definition's revision while
     /// `request.repository.root` names the examined revision's directory.
     pub(super) fn extract(&self, examined: &Revision, definition: &Value, program: &Revision) -> Result<Value> {
-        self.require_trust(definition, super::TrustRequired::One)?;
+        crate::network::declared::require_named(definition)?;
         // A proposal `program` doesn't define itself is the working tree's: its environment, and so its prepare steps,
         // and everything it builds on (CI's extraction it may reuse) come from there.
         let working = self.proposal_program(program, definition)?;
@@ -80,12 +73,10 @@ impl Runner {
         let observed = determinism(definition) == projections_extractor_sdk::Determinism::Observed;
         // Nor is one reading files the examined tree doesn't hold: build outputs, or a program run from a relative path.
         let outside = super::executables::reads_outside_the_tree(definition, |path| examined.is_regular(path));
-        // Nor is a run that skips its prepare steps, for want of --trust.
-        let skips = self.skips_preparation(program, definition, files_only)?;
         // Nor one lent the working tree's installed packages, whatever its determinism: what it loads from them is
         // nothing the key holds. One that holds the extractor fixed runs over them ([`Runner::may_lend`]).
         let reads_only_files = self.reads_only_files(definition);
-        let cacheable = self.cache.is_some() && !observed && !outside && !skips && (reads_only_files || examined.is_commit());
+        let cacheable = self.cache.is_some() && !observed && !outside && (reads_only_files || examined.is_commit());
         let key = (cacheable && !self.may_lend(examined, program, definition)?)
             .then(|| self.cache_key(examined, program, definition, &definition_digest, reads_only_files))
             .transpose()?;
@@ -154,9 +145,7 @@ impl Runner {
             return Ok(document);
         }
         let mut placement = self.place(examined, program, definition, files_only)?;
-        placement.build_outputs = self
-            .build_outputs(examined, definition, &mut placement)
-            .map_err(|error| super::unprepared::explain(placement.unprepared.as_deref(), error))?;
+        placement.build_outputs = self.build_outputs(examined, definition, &mut placement)?;
         let argv = self.extractor_argv(definition, program, &placement)?;
         let store = self.generation_store(definition);
         // The snapshot file lives until the extractor has finished.
@@ -170,8 +159,7 @@ impl Runner {
         }
         let (extraction, warnings) = self
             .run_request_warned(definition, &argv, request, &placement)
-            .map_err(|error| super::reasons::with_circumstance(self.circumstance(&placement, &error).as_deref(), error))
-            .map_err(|error| super::unprepared::explain(placement.unprepared.as_deref(), error))?;
+            .map_err(|error| super::reasons::with_circumstance(self.circumstance(&placement, &error).as_deref(), error))?;
         // What the extractor warned about without failing, among the extraction's limitations.
         placement.limitations.extend(warnings.iter().map(super::limits::warned));
         drop(snapshot);
@@ -349,10 +337,7 @@ impl Runner {
             memory: memory.as_ref().map(|(ceiling, source)| (*ceiling, source.as_str())),
             running,
             result: result.as_ref(),
-            workspace: Some(root),
             own: false,
-            // A built-in's argv is this executable's own ([`crate::extractors::command`]).
-            builtin,
         };
         let output = if let Some((engine, image)) = &self.isolation {
             self.run_container(

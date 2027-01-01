@@ -261,7 +261,7 @@ mod tests {
             every: &files,
         };
         let root = tempfile::tempdir().unwrap();
-        let runner = crate::runtime::Runner::new(root.path().to_path_buf(), false);
+        let runner = crate::runtime::Runner::new(root.path().to_path_buf());
         assert_eq!(needs(&json!({}), None, &listing, &runner, root.path()).len(), 1);
         let adopted = json!({"extractor": EXTRACTOR, "inputs": {"schema": "db/schema.sql"}});
         assert!(needs(&json!({}), Some(&adopted), &listing, &runner, root.path()).is_empty());

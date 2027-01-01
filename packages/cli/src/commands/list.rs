@@ -56,7 +56,7 @@ fn built_ins(runner: &Runner, revision: &str, listed: &[&Value]) -> Option<Vec<V
 }
 
 pub fn list(directory: &Path, args: List) -> Result<()> {
-    let runner = Runner::at_checkout(directory.to_path_buf(), false);
+    let runner = Runner::at_checkout(directory.to_path_buf());
     install_cancellation(&runner)?;
     let mut value = runner.list(&args.revision)?;
     let defaults = args.revision == "working-tree" && !workspace::authored(&runner.repository_root()?);

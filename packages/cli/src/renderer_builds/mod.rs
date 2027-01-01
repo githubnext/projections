@@ -5,8 +5,7 @@
 //! build's state (building, built or failed, with the error), and keeps the
 //! output for the surfaces that show it: VS Code's task terminal and Problems
 //! (`rendererBuilds` notifications over stdio), the viewer's status line and
-//! the agent (`GET /api/renderer-builds`). A build is repository code: nothing
-//! runs without trust (`--trust`). A view says when it shows a projection
+//! the agent (`GET /api/renderer-builds`). A view says when it shows a projection
 //! (`opened`), when its renderer's sources were saved (`saved`) or may have
 //! changed (`changed`), and when it no longer shows it (`closed`), which stops
 //! a watcher. The model follows `packages/integrations/vscode/src/renderer-build-model.ts`.
@@ -48,10 +47,9 @@ use sources::plan_sources;
 use sources::{Coverage, Difference, Scan, bundle_scan, scan};
 pub use sources::{build_script, renderer_package, renderer_plan, renderer_sources};
 
-/// A build's state: `untrusted` (nothing runs), then building, built or failed.
+/// A build's state: building, built or failed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Phase {
-    Untrusted,
     #[default]
     Building,
     Built,
@@ -61,7 +59,6 @@ pub enum Phase {
 impl Phase {
     pub fn name(self) -> &'static str {
         match self {
-            Phase::Untrusted => "untrusted",
             Phase::Building => "building",
             Phase::Built => "built",
             Phase::Failed => "failed",
@@ -155,7 +152,6 @@ impl Build {
 /// The renderer builds of one repository's service.
 pub struct RendererBuilds {
     root: PathBuf,
-    trust: bool,
     /// Where each renderer's last successful build's inputs are saved (`record.rs`), if there's a per-user cache.
     records: Option<PathBuf>,
     /// The most entries a scan of a renderer's sources visits.
@@ -170,16 +166,15 @@ pub struct RendererBuilds {
 }
 
 impl RendererBuilds {
-    pub fn new(root: PathBuf, trust: bool) -> Arc<Self> {
+    pub fn new(root: PathBuf) -> Arc<Self> {
         let records = crate::cache::base().ok().map(|base| base.join(RECORDS_DIRECTORY));
-        Self::with_records(root, trust, records, MAX_SCANNED_ENTRIES)
+        Self::with_records(root, records, MAX_SCANNED_ENTRIES)
     }
 
     /// Renderer builds that save their records in `records`, scanning at most `scan_limit` entries.
-    pub(crate) fn with_records(root: PathBuf, trust: bool, records: Option<PathBuf>, scan_limit: usize) -> Arc<Self> {
+    pub(crate) fn with_records(root: PathBuf, records: Option<PathBuf>, scan_limit: usize) -> Arc<Self> {
         Arc::new(Self {
             root,
-            trust,
             records,
             scan_limit,
             builds: Mutex::new(HashMap::new()),
@@ -540,7 +535,6 @@ impl RendererBuilds {
                 "The renderer didn't build (`{command}`): {}",
                 build.state.error.as_deref().unwrap_or("it failed")
             )),
-            (_, Phase::Untrusted) => Some(format!("The renderer builds with `{command}`, which runs only with trust")),
             (_, Phase::Built) => None,
         }
     }

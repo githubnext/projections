@@ -22,9 +22,9 @@ fn golden(path: &Path, actual: &str) {
     );
 }
 
-/// The output of collecting `root` with `inputs`, trusted or not, and its file's extension: the extraction (`json`), or
+/// The output of collecting `root` with `inputs`, and its file's extension: the extraction (`json`), or
 /// the failure's message with the scratch directory written `<scratch>` (`txt`).
-fn output(scratch: &Path, root: &Path, inputs: Value, trusted: bool) -> (&'static str, String) {
+fn output(scratch: &Path, root: &Path, inputs: Value) -> (&'static str, String) {
     let mut inputs = inputs;
     inputs["goPath"] = json!(tool("PROJECTIONS_GO", "go"));
     let d = definition(
@@ -32,7 +32,7 @@ fn output(scratch: &Path, root: &Path, inputs: Value, trusted: bool) -> (&'stati
         inputs,
         json!({"timeoutMs":300000,"environment":["HOME","GOCACHE","GOMODCACHE"],"network":false}),
     );
-    match collect(root, &d, trusted) {
+    match collect(root, &d) {
         Ok(extraction) => ("json", format!("{}\n", serde_json::to_string_pretty(&extraction).unwrap())),
         Err(error) => (
             "txt",
@@ -50,8 +50,8 @@ fn native_go_public_api_output_is_pinned() {
     fs::create_dir_all(&goldens).unwrap();
     let fixtures = fixtures("go-public-api");
     let scratch = Scratch::new();
-    let check = |name: &str, root: &Path, inputs: Value, trusted: bool| {
-        let (extension, text) = output(&scratch.0, root, inputs, trusted);
+    let check = |name: &str, root: &Path, inputs: Value| {
+        let (extension, text) = output(&scratch.0, root, inputs);
         golden(&goldens.join(format!("{name}.{extension}")), &text);
     };
 
@@ -65,46 +65,42 @@ fn native_go_public_api_output_is_pinned() {
     ] {
         let root = scratch.0.join(name);
         copy(&fixtures.join(fixture), &root, &[]);
-        check(name, &root, json!({}), true);
+        check(name, &root, json!({}));
     }
     let root = scratch.0.join("compatibility-before");
     // Narrower patterns: a package, an internal one only, an import path beside a directory the module lacks.
-    check("pattern-package", &root, json!({"patterns": ["."]}), true);
-    check("pattern-internal", &root, json!({"patterns": ["./internal/..."]}), true);
+    check("pattern-package", &root, json!({"patterns": ["."]}));
+    check("pattern-internal", &root, json!({"patterns": ["./internal/..."]}));
     check(
         "pattern-import-path",
         &root,
         json!({"patterns": ["example.com/ledger", "./missing"]}),
-        true,
     );
-    check("pattern-absent", &root, json!({"patterns": ["./missing/..."]}), true);
-    check("untrusted", &root, json!({}), false);
+    check("pattern-absent", &root, json!({"patterns": ["./missing/..."]}));
 
     // A module below the root, and the root without one.
     let nested = scratch.0.join("nested");
     copy(&fixtures.join("compatibility/after"), &nested.join("samples/ledger"), &[]);
-    check("module", &nested, json!({"module": "samples/ledger"}), true);
+    check("module", &nested, json!({"module": "samples/ledger"}));
     check(
         "module-patterns",
         &nested,
         json!({"module": "samples/ledger", "patterns": ["./internal/...", "."]}),
-        true,
     );
     check(
         "module-pattern-absent",
         &nested,
         json!({"module": "samples/ledger", "patterns": ["./api/..."]}),
-        true,
     );
-    check("module-missing", &nested, json!({"module": "services/ledger"}), true);
-    check("root-missing", &nested, json!({}), true);
-    check("module-outside", &nested, json!({"module": "../other"}), true);
+    check("module-missing", &nested, json!({"module": "services/ledger"}));
+    check("root-missing", &nested, json!({}));
+    check("module-outside", &nested, json!({"module": "../other"}));
 
     // A workspace's go.work at the root, and a module of only `package main`.
     let workspace = scratch.0.join("workspace");
     copy(&fixtures.join("compatibility/before"), &workspace.join("ledger"), &[]);
     fs::write(workspace.join("go.work"), "go 1.24\n\nuse ./ledger\n").unwrap();
-    check("workspace", &workspace, json!({"patterns": ["example.com/ledger/..."]}), true);
+    check("workspace", &workspace, json!({"patterns": ["example.com/ledger/..."]}));
     let service = scratch.0.join("service");
     fs::create_dir_all(&service).unwrap();
     fs::write(service.join("go.mod"), "module example.com/service\n\ngo 1.24\n").unwrap();
@@ -113,13 +109,13 @@ fn native_go_public_api_output_is_pinned() {
         "package main\n\nfunc Serve() {}\n\nfunc main() { Serve() }\n",
     )
     .unwrap();
-    check("main-only", &service, json!({}), true);
+    check("main-only", &service, json!({}));
 
     // A package that doesn't type-check fails the extraction.
     let broken = scratch.0.join("broken");
     fs::create_dir_all(&broken).unwrap();
     fs::write(broken.join("go.mod"), "module example.com/broken\n\ngo 1.24\n").unwrap();
     fs::write(broken.join("broken.go"), "package broken\n\nvar Count int = \"many\"\n").unwrap();
-    check("type-error", &broken, json!({}), true);
-    check("invalid-patterns", &broken, json!({"patterns": ["-mod=vendor"]}), true);
+    check("type-error", &broken, json!({}));
+    check("invalid-patterns", &broken, json!({"patterns": ["-mod=vendor"]}));
 }

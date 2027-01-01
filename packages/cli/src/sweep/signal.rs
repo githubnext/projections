@@ -363,7 +363,7 @@ pub fn tally<'a>(projection: &str, cells: impl IntoIterator<Item = &'a Value>, t
 }
 
 /// A sweep row's signal: its tally's when it ran, `failed` when it failed before any change was swept (its definition
-/// is invalid, say), and none when it was skipped (it needs --trust) or timed out.
+/// is invalid, say), and none when it timed out.
 pub fn of_row(row: &Value, tally: Option<&Tally>) -> Option<Signal> {
     match tally {
         Some(tally) => Some(tally.signal),

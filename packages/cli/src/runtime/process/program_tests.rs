@@ -1,8 +1,8 @@
-//! How the runner finds a program: on Windows, a bare name on PATH with its extension, never in the examined repository,
-//! the directory the process runs in or a relative directory, and never by the system's own lookup; a batch file's
-//! arguments escaped by Rust for `cmd.exe`, and its own bare commands never found in the directory it runs in.
+//! How the runner finds a program: on `PATH` as the user's shell finds it, on Windows a bare name with its extension,
+//! never in a relative directory, and never by the system's own lookup; a batch file's arguments escaped by Rust for
+//! `cmd.exe`, and its own bare commands never found in the directory it runs in.
 
-use super::{Finding, batch_environment_on, is_bare, located_on, own_program, resolve_bare, search};
+use super::{batch_environment_on, is_bare, located_on, own_program, resolve_bare, search};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -30,7 +30,7 @@ fn the_runners_own_program_is_only_ever_its_exe_on_windows() {
     let own = own_program(&argv, true, true);
     assert_eq!(*own, ["git.exe".to_owned(), "status".to_owned()]);
     let environment = BTreeMap::from([("PATH".to_owned(), path(&[&first, &second]).to_string_lossy().into_owned())]);
-    let found = resolve_bare(&own, &environment, Finding::Untrusted(&[]), None, true).unwrap();
+    let found = resolve_bare(&own, &environment, true).unwrap();
     assert_eq!(*found, [installed.to_string_lossy().into_owned(), "status".to_owned()]);
     // Elsewhere, and for a path, it is as given.
     assert_eq!(*own_program(&argv, true, false), *argv);
@@ -80,16 +80,6 @@ fn a_file_with_a_directory_or_a_dangling_link_of_its_name_plus_exe_beside_it_is_
 }
 
 #[test]
-fn an_excluded_directory_that_cant_be_resolved_finds_nothing() {
-    let scratch = tempfile::tempdir().unwrap();
-    let machine = scratch.path().join("machine");
-    file(&machine, "tool.cmd");
-    let missing = scratch.path().join("missing");
-    let excluded: [&Path; 1] = [&missing];
-    assert_eq!(search("tool", &path(&[&machine]), true, Some(&excluded)), None);
-}
-
-#[test]
 fn on_windows_a_bare_name_is_found_with_its_extensions_in_the_pinned_order() {
     let scratch = tempfile::tempdir().unwrap();
     let (first, second) = (scratch.path().join("first"), scratch.path().join("second"));
@@ -118,99 +108,50 @@ fn the_inherited_pathext_never_changes_which_file_a_bare_name_finds() {
     ]);
     let argv = vec!["tool".to_owned()];
     assert_eq!(
-        *resolve_bare(&argv, &environment, Finding::Untrusted(&[]), None, true).unwrap(),
+        *resolve_bare(&argv, &environment, true).unwrap(),
         [exe.to_string_lossy().into_owned()]
     );
 }
 
 #[test]
-fn a_program_in_the_repository_or_the_working_directory_is_never_found_and_never_falls_back() {
+fn a_bare_name_is_found_on_path_in_its_order_and_never_in_a_relative_directory() {
     let scratch = tempfile::tempdir().unwrap();
     let repository = scratch.path().join("repository");
-    let working = scratch.path().join("working");
     let machine = scratch.path().join("machine");
-    // The repository and the directory the process runs in each plant a `tool.cmd` and a `tool.exe`, on PATH before
-    // the machine's.
-    for directory in [repository.join("bin"), working.clone()] {
-        file(&directory, "tool.cmd");
-        file(&directory, "tool.exe");
-    }
-    let installed = file(&machine, "tool.cmd");
-    let excluded: [&Path; 2] = [&repository, &working];
-    let search_path = path(&[&repository.join("bin"), &working, &machine]);
-    assert_eq!(search("tool", &search_path, true, Some(&excluded)), Some(installed.clone()));
-    // A relative directory on PATH is one the process would find from wherever it runs: passed over.
-    assert_eq!(search("tool", &path(&[Path::new("bin")]), true, Some(&excluded)), None);
-
+    let in_repository = file(&repository.join("bin"), "tool.exe");
+    file(&repository.join("bin"), "tool.cmd");
+    file(&machine, "tool.cmd");
+    // The first directory on PATH holding one wins, the repository's own too, by its absolute path.
+    let search_path = path(&[&repository.join("bin"), &machine]);
     let argv = vec!["tool".to_owned(), "x".to_owned()];
     let environment = |path: &std::ffi::OsString| BTreeMap::from([("Path".to_owned(), path.to_string_lossy().into_owned())]);
-    let found = resolve_bare(&argv, &environment(&search_path), Finding::Untrusted(&excluded), None, true).unwrap();
-    assert_eq!(*found, [installed.to_string_lossy().into_owned(), "x".to_owned()]);
-    // With only the planted ones, it fails, saying why, rather than leave the name to the system's own lookup.
-    let planted_only = path(&[&repository.join("bin"), &working]);
-    let error = resolve_bare(&argv, &environment(&planted_only), Finding::Untrusted(&excluded), None, true).unwrap_err();
+    assert_eq!(
+        *resolve_bare(&argv, &environment(&search_path), true).unwrap(),
+        [in_repository.to_string_lossy().into_owned(), "x".to_owned()]
+    );
+    // A name with an extension is found as it is.
+    assert_eq!(
+        located_on("tool.cmd", Some(&search_path), true).unwrap(),
+        repository.join("bin").join("tool.cmd").to_string_lossy()
+    );
+    // With none at all, it fails, saying so, rather than leave the name to the system's own lookup.
+    let error = located_on("absent", Some(&search_path), true).unwrap_err();
     assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
-    assert!(error.to_string().contains("only inside the examined repository"), "{error}");
-    // With none at all, it says that.
-    let error = located_on("absent", Some(&search_path), Finding::Untrusted(&excluded), None, true).unwrap_err();
     assert!(error.to_string().contains("absent isn't on PATH"), "{error}");
-    // Without --trust, a name with an extension is found outside them too.
-    assert_eq!(
-        located_on("tool.cmd", Some(&search_path), Finding::Untrusted(&excluded), None, true).unwrap(),
-        installed.to_string_lossy()
-    );
-    // Under --trust, where the repository already runs its own code, the repository's own is found, a name with an
-    // extension too, by its absolute path.
-    let in_repository = |name: &str| repository.join("bin").join(name).to_string_lossy().into_owned();
-    assert_eq!(
-        *resolve_bare(&argv, &environment(&search_path), Finding::Trusted, None, true).unwrap(),
-        [in_repository("tool.exe"), "x".to_owned()]
-    );
-    assert_eq!(
-        located_on("tool.cmd", Some(&search_path), Finding::Trusted, None, true).unwrap(),
-        in_repository("tool.cmd")
-    );
     // A path is as given.
-    assert_eq!(
-        located_on("bin/tool", Some(&search_path), Finding::Trusted, None, false).unwrap(),
-        "bin/tool"
-    );
-    // Never in a relative directory, even then; and the failure says it was skipped, whatever the CLI's own directory
-    // holds, since a relative directory is read from where the command runs.
-    for finding in [Finding::Trusted, Finding::Untrusted(&[])] {
-        let error = located_on("tool", Some(&path(&[Path::new("bin")])), finding, None, true).unwrap_err();
-        assert!(error.to_string().contains("outside its relative directories"), "{error}");
-    }
-}
-
-#[cfg(unix)]
-#[test]
-fn a_link_outside_the_repository_into_it_is_never_found() {
-    let scratch = tempfile::tempdir().unwrap();
-    let repository = scratch.path().join("repository");
-    let (file_link, directory_link) = (scratch.path().join("file-link"), scratch.path().join("directory-link"));
-    let planted = file(&repository.join("bin"), "tool.cmd");
-    fs::create_dir_all(&file_link).unwrap();
-    std::os::unix::fs::symlink(&planted, file_link.join("tool.cmd")).unwrap();
-    std::os::unix::fs::symlink(repository.join("bin"), &directory_link).unwrap();
-    let excluded: [&Path; 1] = [&repository];
-    assert_eq!(search("tool", &path(&[&file_link]), true, Some(&excluded)), None);
-    assert_eq!(search("tool", &path(&[&directory_link]), true, Some(&excluded)), None);
-    // A directory that resolves into the repository is refused even when its file links outside it.
-    let outside = file(&scratch.path().join("outside"), "real.cmd");
-    std::os::unix::fs::symlink(&outside, repository.join("bin").join("other.cmd")).unwrap();
-    assert_eq!(search("other", &path(&[&directory_link]), true, Some(&excluded)), None);
+    assert_eq!(located_on("bin/tool", Some(&search_path), false).unwrap(), "bin/tool");
+    // Never in a relative directory; and the failure says it was skipped, whatever the CLI's own directory holds,
+    // since a relative directory is read from where the command runs.
+    let error = located_on("tool", Some(&path(&[Path::new("bin")])), true).unwrap_err();
+    assert!(error.to_string().contains("outside its relative directories"), "{error}");
 }
 
 #[test]
-fn a_batch_file_runs_without_the_working_directory_or_the_repository_in_its_own_search() {
+fn a_batch_file_runs_without_the_working_directory_or_a_relative_directory_in_its_own_search() {
     let scratch = tempfile::tempdir().unwrap();
-    let repository = scratch.path().join("repository");
     let machine = scratch.path().join("machine");
-    fs::create_dir_all(repository.join("bin")).unwrap();
     fs::create_dir_all(&machine).unwrap();
-    let excluded: [&Path; 1] = [&repository];
-    let search_path = path(&[&repository.join("bin"), &machine, Path::new("relative")]);
+    let search_path = path(&[&machine, Path::new("relative")]);
     let environment = BTreeMap::from([("Path".to_owned(), search_path.to_string_lossy().into_owned())]);
     let expected = vec![
         ("NoDefaultCurrentDirectoryInExePath".to_owned(), "1".to_owned()),
@@ -219,12 +160,12 @@ fn a_batch_file_runs_without_the_working_directory_or_the_repository_in_its_own_
     // Windows drops trailing dots and spaces from a file name, so `tool.cmd.` is a batch file too; and Rust reads the
     // name's suffix, so a file named only `.cmd` is one, though it has no extension.
     for program in ["npm.cmd", "elixir.BAT", "tool.cmd.", "tool.bat. ", r"C:\bin\.cmd", ".Bat"] {
-        assert_eq!(batch_environment_on(program, &environment, &excluded, true), expected, "{program}");
+        assert_eq!(batch_environment_on(program, &environment, true), expected, "{program}");
     }
     for program in ["node.exe", "cmd", "tool.cmdx", "tool_cmd"] {
-        assert!(batch_environment_on(program, &environment, &excluded, true).is_empty(), "{program}");
+        assert!(batch_environment_on(program, &environment, true).is_empty(), "{program}");
     }
-    assert!(batch_environment_on("npm.cmd", &environment, &excluded, false).is_empty());
+    assert!(batch_environment_on("npm.cmd", &environment, false).is_empty());
 }
 
 /// The environment a test's batch file runs with: `path`, and what `cmd.exe` needs to start.
@@ -247,7 +188,7 @@ fn batch(directory: &Path, name: &str, said: &str) {
 /// Runs `argv` in `repository` (the examined repository, and the directory it runs in) with `environment`.
 #[cfg(windows)]
 fn run(repository: &Path, argv: &[&str], environment: &BTreeMap<String, String>) -> anyhow::Result<String> {
-    let runner = crate::runtime::Runner::new(repository.to_path_buf(), false);
+    let runner = crate::runtime::Runner::new(repository.to_path_buf());
     let argv: Vec<String> = argv.iter().map(|part| (*part).to_owned()).collect();
     Ok(runner.run_argv(&argv, repository, None, 30_000, environment)?.stdout)
 }
@@ -258,48 +199,6 @@ fn executable(directory: &Path, name: &str) {
     let system = std::env::var("SystemRoot").unwrap();
     fs::create_dir_all(directory).unwrap();
     fs::copy(Path::new(&system).join("System32").join("where.exe"), directory.join(name)).unwrap();
-}
-
-#[cfg(windows)]
-#[test]
-fn a_bare_name_runs_the_program_on_path_never_one_the_repository_plants() {
-    let scratch = tempfile::tempdir().unwrap();
-    let repository = scratch.path().join("repository");
-    let machine = scratch.path().join("machine");
-    batch(&repository, "tool.cmd", "PLANTED-IN-WORKING-DIRECTORY");
-    executable(&repository, "tool.exe");
-    batch(&repository.join("bin"), "tool.cmd", "PLANTED-ON-PATH");
-    executable(&repository.join("bin"), "tool.exe");
-    batch(&machine, "tool.cmd", "MACHINE");
-    let both = path(&[&repository.join("bin"), &machine]);
-    assert_eq!(run(&repository, &["tool"], &batch_environment(&both)).unwrap().trim(), "MACHINE");
-    // With only the repository's on PATH, the bare name doesn't start at all: not its `.cmd`, not its `.exe`.
-    let planted = path(&[&repository.join("bin")]);
-    let error = run(&repository, &["tool"], &batch_environment(&planted)).unwrap_err();
-    assert!(error.chain().any(|cause| cause.is::<crate::runtime::StartFailure>()), "{error:#}");
-}
-
-#[cfg(windows)]
-#[test]
-fn a_junction_or_a_case_folded_alias_into_the_repository_is_never_found() {
-    let scratch = tempfile::tempdir().unwrap();
-    let repository = scratch.path().join("repository");
-    batch(&repository.join("bin"), "tool.cmd", "PLANTED");
-    // A junction outside the repository to its `bin`, which needs no privilege to make.
-    let junction = scratch.path().join("junction");
-    let made = std::process::Command::new("cmd")
-        .args(["/c", "mklink", "/J"])
-        .arg(&junction)
-        .arg(repository.join("bin"))
-        .output()
-        .unwrap();
-    assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
-    let excluded: [&Path; 1] = [&repository];
-    assert_eq!(search("tool", &path(&[&junction]), true, Some(&excluded)), None);
-    // The repository's `bin` named in other letters, which Windows' file system treats as the same.
-    let folded = PathBuf::from(repository.join("bin").to_string_lossy().to_uppercase());
-    assert_eq!(search("tool", &path(&[&folded]), true, Some(&excluded)), None);
-    assert!(run(&repository, &["tool"], &batch_environment(&path(&[&junction, &folded]))).is_err());
 }
 
 #[cfg(windows)]
@@ -403,24 +302,6 @@ fn a_line_break_in_a_batch_files_argument_is_refused() {
 
 #[cfg(windows)]
 #[test]
-fn a_batch_files_own_bare_commands_never_run_from_the_repository_on_path() {
-    let scratch = tempfile::tempdir().unwrap();
-    let repository = scratch.path().join("repository");
-    let machine = scratch.path().join("machine");
-    // `outer.cmd` runs the bare `helper`; the repository plants one in a directory on PATH, before the machine's.
-    fs::create_dir_all(&machine).unwrap();
-    fs::write(machine.join("outer.cmd"), "@echo off\r\nhelper\r\n").unwrap();
-    batch(&machine, "helper.cmd", "MACHINE");
-    batch(&repository.join("bin"), "helper.cmd", "PLANTED");
-    let search_path = path(&[&repository.join("bin"), &machine]);
-    assert_eq!(
-        run(&repository, &["outer"], &batch_environment(&search_path)).unwrap().trim(),
-        "MACHINE"
-    );
-}
-
-#[cfg(windows)]
-#[test]
 fn the_runners_git_is_never_one_a_relative_path_entry_finds_in_its_own_directory() {
     // A relative directory on PATH, as the CLI's own directory (where this test runs) finds it, holding a `git.exe`.
     let planted = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
@@ -433,42 +314,9 @@ fn the_runners_git_is_never_one_a_relative_path_entry_finds_in_its_own_directory
     assert!(error.chain().any(|cause| cause.is::<crate::runtime::StartFailure>()), "{error:#}");
 }
 
-#[cfg(windows)]
-#[test]
-fn a_bare_name_is_never_found_in_the_workspace_of_the_revision_it_runs_on() {
-    let scratch = tempfile::tempdir().unwrap();
-    let (repository, workspace, machine) = (
-        scratch.path().join("repository"),
-        scratch.path().join("workspace"),
-        scratch.path().join("machine"),
-    );
-    fs::create_dir_all(&repository).unwrap();
-    fs::create_dir_all(workspace.join("app")).unwrap();
-    // The revision's workspace, not the checkout, plants `tool` in a directory on PATH, before the machine's.
-    batch(&workspace.join("bin"), "tool.cmd", "PLANTED");
-    batch(&machine, "tool.cmd", "MACHINE");
-    let environment = batch_environment(&path(&[&workspace.join("bin"), &machine]));
-    let runner = crate::runtime::Runner::new(repository, false);
-    let log = scratch.path().join("log.txt");
-    let argv = vec!["tool".to_owned()];
-    let status = runner
-        .run_logged(
-            &argv,
-            &workspace.join("app"),
-            &workspace,
-            &environment,
-            std::time::Duration::from_secs(30),
-            &log,
-            1024 * 1024,
-        )
-        .unwrap();
-    assert!(status.success());
-    assert_eq!(fs::read_to_string(&log).unwrap().trim(), "MACHINE");
-}
-
 #[cfg(unix)]
 #[test]
-fn a_trusted_launch_never_runs_a_program_an_empty_path_entry_finds_where_it_runs() {
+fn a_launch_never_runs_a_program_an_empty_path_entry_finds_where_it_runs() {
     use std::os::unix::fs::PermissionsExt;
     let scratch = tempfile::tempdir().unwrap();
     let (repository, machine) = (scratch.path().join("repository"), scratch.path().join("machine"));
@@ -484,9 +332,9 @@ fn a_trusted_launch_never_runs_a_program_an_empty_path_entry_finds_where_it_runs
         fs::set_permissions(&tool, fs::Permissions::from_mode(0o755)).unwrap();
     }
     // A leading, doubled and trailing `:` each name the directory the process runs in, the repository, which holds a
-    // `tool`; under --trust it is still never found there.
+    // `tool`; it is never found there.
     let path = format!(":{}::", machine.display());
-    let runner = crate::runtime::Runner::new(repository.clone(), true);
+    let runner = crate::runtime::Runner::new(repository.clone());
     let environment = BTreeMap::from([("PATH".to_owned(), path.clone())]);
     let output = runner
         .run_argv(&["tool".to_owned()], &repository, None, 30_000, &environment)
@@ -527,26 +375,8 @@ fn a_bare_name_is_as_rusts_own_lookup_reads_it_so_any_dot_gives_it_an_extension(
     let scratch = tempfile::tempdir().unwrap();
     let exe = scratch.path().join("exe");
     file(&exe, "python3.12.exe");
-    assert!(located_on("python3.12", Some(&path(&[&exe])), Finding::Untrusted(&[]), None, true).is_err());
+    assert!(located_on("python3.12", Some(&path(&[&exe])), true).is_err());
     let named = file(&scratch.path().join("named"), "python3.12");
-    let found = located_on(
-        "python3.12",
-        Some(&path(&[&scratch.path().join("named")])),
-        Finding::Untrusted(&[]),
-        None,
-        true,
-    );
+    let found = located_on("python3.12", Some(&path(&[&scratch.path().join("named")])), true);
     assert_eq!(found.unwrap(), named.to_string_lossy());
-}
-
-#[test]
-fn a_program_only_in_the_repository_with_relative_directories_skipped_says_both() {
-    let scratch = tempfile::tempdir().unwrap();
-    let repository = fs::canonicalize(scratch.path()).unwrap().join("repository");
-    file(&repository.join("bin"), "tool.exe");
-    let searched = path(&[&repository.join("bin"), Path::new("relative")]);
-    let error = located_on("tool", Some(&searched), Finding::Untrusted(&[&repository]), None, true).unwrap_err();
-    let said = error.to_string();
-    assert!(said.contains("only inside the examined repository"), "{said}");
-    assert!(said.contains("relative directories were skipped"), "{said}");
 }

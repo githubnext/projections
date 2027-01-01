@@ -222,7 +222,7 @@ impl Runner {
         let definition = self
             .definition(program, id)
             .with_context(|| format!("Projection {id} is not defined at {definition_reference}"))?;
-        self.require_trust(&definition, super::TrustRequired::Both)?;
+        crate::network::declared::require_named(&definition)?;
         let rules = self.comparator_bytes(&definition, program)?;
         let mut notices = vec![reason.unwrap_or_else(|| {
             format!(
@@ -271,7 +271,7 @@ impl Runner {
             let missing = error.is::<super::fallback::Undefined>();
             error.context(self.undefined_advice(id, other, sides, missing))
         })?;
-        self.require_trust(&definition, super::TrustRequired::Both)?;
+        crate::network::declared::require_named(&definition)?;
         let digest = self.definition_digest(&definition, program)?;
         let mut notices: Vec<String> = self.definition_notice(id, &definition, &digest, other, sides).into_iter().collect();
         notices.extend(skipped_notice([before, after], &definition));

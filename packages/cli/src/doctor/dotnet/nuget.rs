@@ -42,7 +42,7 @@ const PROBE_POLL: Duration = Duration::from_millis(10);
 
 /// Doctor's status and message for NuGet in the environment the .NET built-in `definition` runs `dotnet` with: a
 /// failure saying why it fails, or a warning when `dotnet` didn't answer either time doctor asked. `None` when it
-/// works, when the extractor restores nothing, or when doctor doesn't ask (it would run the checkout's own `dotnet`).
+/// works, or when the extractor restores nothing.
 pub(crate) fn need(root: &Path, definition: &Value) -> Option<(&'static str, String)> {
     let id = crate::extractors::builtin(definition)?;
     if !BUILTINS.contains(&id) || !crate::extractors::builtin_requires_trust(definition) {
@@ -51,7 +51,7 @@ pub(crate) fn need(root: &Path, definition: &Value) -> Option<(&'static str, Str
     // Whatever it builds or restores, even none named: `nuget-dependencies` without `inputs.projects` restores every
     // project it finds. A composition read from `inputs.assembly` runs only the prebuilt helper, and no NuGet.
     built(id, &definition["inputs"], &[])?;
-    let dotnet = executable(root, &definition["inputs"])?.ok()?;
+    let dotnet = executable(&definition["inputs"])?.ok()?;
     // Doctor never runs a batch file ([`crate::runtime::runs_as_batch`]), so it can't check one.
     if crate::runtime::runs_as_batch(&dotnet.to_string_lossy()) {
         return None;
@@ -60,19 +60,10 @@ pub(crate) fn need(root: &Path, definition: &Value) -> Option<(&'static str, Str
         .as_array()
         .map(|names| names.iter().filter_map(Value::as_str).map(str::to_owned).collect())
         .unwrap_or_default();
-    let granted = locating(granted);
     let said = remembered(&dotnet, granted, |granted| {
         let scratch = tempfile::tempdir().ok()?;
-        // A temporary directory inside the checkout would put its global.json, which can select an SDK the checkout
-        // provides, over the probe: doctor runs no repository code, so it doesn't ask.
-        if outside(scratch.path(), root) != Some(true) {
-            return None;
-        }
-        let base = crate::runtime::Runner::new(root.to_owned(), false).environment(granted).ok()?;
-        let mut environment = extraction_environment(base, scratch.path(), cfg!(windows));
-        // What it runs by a bare name is never found in the checkout or a relative directory.
-        let searched = crate::runtime::probe_path(&environment, &[root]);
-        environment.extend(searched);
+        let base = crate::runtime::Runner::new(root.to_owned()).environment(granted).ok()?;
+        let environment = extraction_environment(base, scratch.path(), cfg!(windows));
         answered(&dotnet, scratch.path(), &environment, PROBE_TIMEOUT)
     })?;
     let said = match said {
@@ -101,38 +92,6 @@ pub(crate) fn need(root: &Path, definition: &Value) -> Option<(&'static str, Str
             dotnet.display()
         ),
     ))
-}
-
-/// The granted variables that say where .NET and NuGet keep their files, which the probe passes on, in any case as
-/// Windows reads names. Doctor runs without trust, and a grant is not an execution grant: a granted variable that makes
-/// `dotnet` load code, such as `DOTNET_STARTUP_HOOKS`, could run the checkout's, so no other grant reaches the probe.
-/// A Python launcher's version probe has an allowlist of its own (`PROBE_ALLOWED` in `python/probe.rs`).
-const LOCATING: [&str; 12] = [
-    "DOTNET_ROOT",
-    "DOTNET_CLI_HOME",
-    "HOME",
-    "USERPROFILE",
-    "APPDATA",
-    "LOCALAPPDATA",
-    "XDG_DATA_HOME",
-    "NUGET_PACKAGES",
-    "NUGET_SCRATCH",
-    "NUGET_HTTP_CACHE_PATH",
-    "NUGET_PLUGINS_CACHE_PATH",
-    "NUGET_COMMON_APPLICATION_DATA",
-];
-
-/// Those of `granted` in [`LOCATING`].
-fn locating(granted: Vec<String>) -> Vec<String> {
-    granted
-        .into_iter()
-        .filter(|name| LOCATING.iter().any(|locating| locating.eq_ignore_ascii_case(name)))
-        .collect()
-}
-
-/// Whether `directory` is outside `checkout`, both as the file system resolves them; `None` when either can't be.
-fn outside(directory: &Path, checkout: &Path) -> Option<bool> {
-    Some(!directory.canonicalize().ok()?.starts_with(checkout.canonicalize().ok()?))
 }
 
 /// What `run` found for `dotnet` with the variables in `granted`, remembered for the life of the process: doctor asks
@@ -259,7 +218,7 @@ mod tests {
             "inputs": {"assetsPaths": ["obj/project.assets.json"]},
         });
         assert_eq!(need(scratch.path(), &import), None);
-        assert_eq!(super::super::need(scratch.path(), scratch.path(), &[], &import), None);
+        assert_eq!(super::super::need(scratch.path(), &[], &import), None);
     }
 
     #[test]
@@ -274,15 +233,6 @@ mod tests {
         for (name, value) in FIRST_RUN {
             assert_eq!(environment[name], value, "{name}");
         }
-        // Only grants that locate .NET's and NuGet's files reach the probe, never one that loads code.
-        let granted = ["DOTNET_STARTUP_HOOKS", "NuGet_Packages", "DOTNET_ROOT", "DOTNET_ADDITIONAL_DEPS"].map(String::from);
-        assert_eq!(locating(granted.to_vec()), ["NuGet_Packages", "DOTNET_ROOT"]);
-        // A scratch directory inside the checkout is no place to probe from.
-        let checkout = tempfile::tempdir().unwrap();
-        let inside = checkout.path().join(".tmp");
-        std::fs::create_dir(&inside).unwrap();
-        assert_eq!(outside(&inside, checkout.path()), Some(false));
-        assert_eq!(outside(scratch.path(), checkout.path()), Some(true));
         // A granted spelling of a first-run switch in another case is turned off too.
         let cased = BTreeMap::from([("dotnet_add_global_tools_to_path".to_owned(), "true".to_owned())]);
         let cased = extraction_environment(cased, scratch.path(), false);
@@ -302,9 +252,7 @@ mod tests {
     fn nuget_works_in_the_extraction_environment() {
         let Some(dotnet) = crate::runtime::which("dotnet") else { return };
         let scratch = tempfile::tempdir().unwrap();
-        let base = crate::runtime::Runner::new(scratch.path().to_owned(), false)
-            .environment(&[])
-            .unwrap();
+        let base = crate::runtime::Runner::new(scratch.path().to_owned()).environment(&[]).unwrap();
         let environment = extraction_environment(base, scratch.path(), cfg!(windows));
         assert_eq!(answered(&dotnet, scratch.path(), &environment, PROBE_TIMEOUT), Some(Probed::Works));
     }

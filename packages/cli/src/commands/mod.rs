@@ -187,7 +187,7 @@ impl Sources {
 
 impl Execution {
     fn runner(&self, directory: &Path) -> Result<Runner> {
-        let mut runner = Runner::at_checkout(directory.to_path_buf(), crate::runtime::TRUSTED).with_policy(&self.sources.policy());
+        let mut runner = Runner::at_checkout(directory.to_path_buf()).with_policy(&self.sources.policy());
         if let Some(image) = &self.container_image {
             runner.set_container(
                 match self.container_engine.unwrap_or(ContainerEngine::Docker) {

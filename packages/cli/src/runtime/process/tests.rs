@@ -31,7 +31,7 @@ fn allocates() {
 /// Runs [`allocates`] as a child under a memory ceiling of `ceiling` bytes, with `environment`.
 fn run(ceiling: u64, environment: &[(&str, &str)]) -> anyhow::Result<()> {
     let directory = tempfile::tempdir().unwrap();
-    let runner = Runner::new(directory.path().into(), false);
+    let runner = Runner::new(directory.path().into());
     let program = std::env::current_exe().unwrap().to_string_lossy().into_owned();
     let argv: Vec<String> = [
         program.as_str(),
@@ -53,10 +53,7 @@ fn run(ceiling: u64, environment: &[(&str, &str)]) -> anyhow::Result<()> {
         memory: Some((ceiling, "as the test sets")),
         running: None,
         result: None,
-        workspace: None,
         own: false,
-        // This executable, as the runner launches a built-in: the only process it holds to a memory ceiling.
-        builtin: true,
     };
     runner
         .run_within(&argv, directory.path(), None, 120_000, &environment, &bounds)
@@ -92,7 +89,7 @@ fn a_step_s_relative_program_is_found_from_its_directory() {
     if std::fs::hard_link(&own, directory.path().join(&name)).is_err() {
         std::fs::copy(&own, directory.path().join(&name)).unwrap();
     }
-    let runner = Runner::new(directory.path().into(), true);
+    let runner = Runner::new(directory.path().into());
     let argv: Vec<String> = [name.as_str(), "runtime::process::tests::allocates", "--exact", "--ignored"]
         .map(str::to_owned)
         .to_vec();
@@ -102,15 +99,7 @@ fn a_step_s_relative_program_is_found_from_its_directory() {
         .collect();
     let log = directory.path().join("log");
     let status = runner
-        .run_logged(
-            &argv,
-            directory.path(),
-            directory.path(),
-            &environment,
-            Duration::from_secs(120),
-            &log,
-            MIB,
-        )
+        .run_logged(&argv, directory.path(), &environment, Duration::from_secs(120), &log, MIB)
         .unwrap();
     assert!(status.success(), "{}", std::fs::read_to_string(&log).unwrap());
 }
@@ -145,7 +134,7 @@ fn a_failure_names_a_bare_program_as_written_not_as_the_file_found_for_it() {
     if let Ok(root) = std::env::var("SystemRoot") {
         environment.insert("SystemRoot".to_owned(), root);
     }
-    let runner = Runner::new(repository.path().to_path_buf(), false);
+    let runner = Runner::new(repository.path().to_path_buf());
     let error = runner
         .run_argv(&["tool".to_owned()], repository.path(), None, 30_000, &environment)
         .unwrap_err();

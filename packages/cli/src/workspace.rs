@@ -459,7 +459,7 @@ mod tests {
         git(&["add", "."]);
         git(&["commit", "--quiet", "-m", "Start"]);
         git(&["checkout", "--quiet", "-b", "feature"]);
-        let runner = Runner::new(root.to_path_buf(), false);
+        let runner = Runner::new(root.to_path_buf());
         let default_branch = DefaultBranch::default();
         // Refs modified just now, or dated after now, may still change unseen, so they aren't cached.
         stamp(&root.join(".git/refs"), SystemTime::now() + Duration::from_secs(3600));

@@ -16,7 +16,7 @@ fn native_django_registry_includes_implicit_objects_stable_moves_and_meaningful_
     let root = &scratch.0;
     copy(&fixtures("django-schema").join("django"), root, &["__pycache__"]);
     let input = json!({"settings":"settings","python":python});
-    let collect = |inputs: &Value| collect(root, &definition("django-schema", inputs.clone(), json!({})), true);
+    let collect = |inputs: &Value| collect(root, &definition("django-schema", inputs.clone(), json!({})));
     let models = root.join("schemaapp/models.py");
     let declared = fs::read_to_string(&models).unwrap();
     fs::write(
@@ -103,8 +103,8 @@ fn extract_with(model: &str) -> Option<Value> {
     )
     .unwrap();
     let definition = definition("django-schema", json!({"settings":"settings","python":python}), json!({}));
-    let state = collect(root, &definition, true).unwrap();
-    let again = collect(root, &definition, true).unwrap();
+    let state = collect(root, &definition).unwrap();
+    let again = collect(root, &definition).unwrap();
     assert_eq!(canonical(&state), canonical(&again));
     assert_eq!(state["metadata"]["limitations"], again["metadata"]["limitations"]);
     Some(state)
@@ -256,7 +256,7 @@ fn native_django_imports_a_project_in_a_subdirectory_and_keeps_the_apps_named() 
     )
     .unwrap();
     let inputs = |apps: Value| json!({"settings": "settings", "root": "site", "apps": apps, "python": python});
-    let state = collect(root, &definition("django-schema", inputs(json!(["extras"])), json!({})), true).unwrap();
+    let state = collect(root, &definition("django-schema", inputs(json!(["extras"])), json!({}))).unwrap();
     let tables: Vec<&str> = items(&state, "entities")
         .iter()
         .filter(|n| n["kind"] == "table")
@@ -277,7 +277,7 @@ fn native_django_imports_a_project_in_a_subdirectory_and_keeps_the_apps_named() 
             .iter()
             .any(|l| l.as_str().unwrap().starts_with("Only the apps inputs.apps names (extras)"))
     );
-    let error = collect(root, &definition("django-schema", inputs(json!(["shop"])), json!({})), true).unwrap_err();
+    let error = collect(root, &definition("django-schema", inputs(json!(["shop"])), json!({}))).unwrap_err();
     assert!(
         format!("{error:#}").contains("inputs.apps names shop, which no installed app is labeled"),
         "{error:#}"

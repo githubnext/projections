@@ -516,22 +516,6 @@ def add(context):
 }
 
 #[test]
-fn a_script_runs_only_when_the_run_is_trusted() {
-    let directory = tempfile::tempdir().unwrap();
-    std::fs::write(directory.path().join("openapi.json"), extend_document().to_string()).unwrap();
-    let definition = json!({"id": "api", "extractor": "openapi-spec", "inputs": {"document": "openapi.json"}});
-    let context = Process::new(directory.path())
-        .context(directory.path(), definition)
-        .with_files(vec!["openapi.json".to_owned()]);
-    let script = Script {
-        path: "extract.star".to_owned(),
-        source: "fail('never runs')\n".to_owned(),
-    };
-    let error = collect_script(&context, &script).unwrap_err();
-    assert!(format!("{error:#}").contains("--trust"), "{error:#}");
-}
-
-#[test]
 fn what_isnt_json_data_fails_at_its_line_rather_than_being_written_differently() {
     let script = |data: &str| {
         format!(

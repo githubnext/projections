@@ -7,7 +7,7 @@ use crate::runtime::Runner;
 
 /// Runs Git in `directory`, as the runner does.
 fn git(directory: &Path, args: &[&str]) -> String {
-    let runner = Runner::new(directory.into(), false);
+    let runner = Runner::new(directory.into());
     String::from_utf8(runner.git(directory, args, None, 16 * 1024 * 1024).unwrap())
         .unwrap()
         .trim()
@@ -48,7 +48,7 @@ fn write(directory: &Path, path: &str, text: &str) {
 }
 
 fn described(directory: &Path, request: &Request) -> Value {
-    describe(&Runner::new(directory.into(), false), request).unwrap()
+    describe(&Runner::new(directory.into()), request).unwrap()
 }
 
 #[test]
@@ -200,7 +200,7 @@ fn release_choices_prefer_bare_tags_and_fall_back_to_module_tags() {
                 }
             }
         }
-        let runner = Runner::new(root.into(), false);
+        let runner = Runner::new(root.into());
         let pairs = crate::history::pairs(&runner, None).unwrap();
         let suggestion = pairs["suggestions"]
             .as_array()
@@ -475,7 +475,7 @@ fn the_default_branch_prefers_the_local_branch_origin_head_names() {
     let start = git(root, &["rev-parse", "HEAD"]);
     git(root, &["branch", "-m", "trunk"]);
     git(root, &["update-ref", "refs/remotes/origin/trunk", &start]);
-    let runner = Runner::new(root.into(), false);
+    let runner = Runner::new(root.into());
     // No origin/HEAD, no main or master: nothing to compare with.
     assert_eq!(crate::history::default_branch(&runner, root), None);
     git(root, &["update-ref", "refs/remotes/origin/main", &start]);
@@ -548,7 +548,7 @@ fn a_pairs_direction_comes_from_history_even_when_commit_dates_are_out_of_order(
     let dated = |message: &str, date: &str| {
         write(root, "file.txt", message);
         git(root, &["add", "--all"]);
-        let runner = Runner::new(root.into(), false);
+        let runner = Runner::new(root.into());
         runner
             .git_with(
                 root,
@@ -574,7 +574,7 @@ fn a_pairs_direction_comes_from_history_even_when_commit_dates_are_out_of_order(
     // The later commit is dated before the earlier one, as a rebase or an imported history can leave them.
     let first = dated("First", "2026-11-05T12:00:00Z");
     let second = dated("Second", "2026-11-01T12:00:00Z");
-    let runner = Runner::new(root.into(), false);
+    let runner = Runner::new(root.into());
     let backwards = |before: &str, after: &str| crate::history::direction(&runner, root, before, after);
     assert!(!backwards(&first, &second), "history says forward, though the dates say otherwise");
     assert!(backwards(&second, &first));

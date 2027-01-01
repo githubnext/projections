@@ -105,7 +105,7 @@ pub fn programs(_inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
     vec![
         projections_extractor_sdk::Program::fixed(
             DEFAULT_PYTHON,
-            "install Python 3.9 or newer (https://www.python.org/downloads/) on PATH, outside the repository, which runs the built-in's program",
+            "install Python 3.9 or newer (https://www.python.org/downloads/) on PATH, which runs the built-in's program",
         )
         .or(&alternatives),
     ]

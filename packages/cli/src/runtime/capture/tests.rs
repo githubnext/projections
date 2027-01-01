@@ -23,7 +23,7 @@ fn long_paths() -> Vec<String> {
 fn a_scope_of_more_paths_than_a_command_line_holds_is_listed_and_copied() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().canonicalize().unwrap();
-    let runner = crate::runtime::Runner::new(root.clone(), false);
+    let runner = crate::runtime::Runner::new(root.clone());
     let git = |args: &[&str]| runner.git(&root, args, None, 1024 * 1024).unwrap();
     git(&["init", "--quiet", "--template="]);
     std::fs::create_dir_all(root.join("data")).unwrap();
@@ -62,7 +62,7 @@ fn a_scope_of_more_paths_than_a_command_line_holds_is_listed_and_copied() {
 fn a_same_size_edit_in_the_second_the_index_was_written_changes_the_working_tree() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().canonicalize().unwrap();
-    let runner = crate::runtime::Runner::new(root.clone(), false);
+    let runner = crate::runtime::Runner::new(root.clone());
     let git = |args: &[&str]| runner.git(&root, args, None, 1024 * 1024).unwrap();
     // One time for the file, the index and the edit, as when they share a second; it's past, so the copy is made later.
     let second = std::time::SystemTime::now() - std::time::Duration::from_secs(60);

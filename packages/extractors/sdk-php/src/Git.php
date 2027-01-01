@@ -19,7 +19,7 @@ final class Git
     public const NONE = '-';
 
     /** What a step that needs Git fails with when the bridge found none. */
-    public const NEEDED = 'git is needed on PATH, outside the repository: install Git';
+    public const NEEDED = 'git is needed on PATH: install Git';
 
     private function __construct() {}
 

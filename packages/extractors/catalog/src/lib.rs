@@ -410,10 +410,9 @@ pub trait RevisionFiles {
 
 /// Whether the built-in extractor `id`, with `inputs`, reads the project's installed Node packages, so a revision whose
 /// JavaScript lockfile differs needs its own install: the built-ins whose Node helper loads the checkout's installed
-/// packages (`LOADS_INSTALLED_PACKAGES`), which it refuses without `--trust`, and `prisma-schema`, which reads a Prisma
-/// 5–7 schema with the schema engine of the project's installed `prisma`. `prisma-schema` isn't among the former: it
-/// loads only that engine, WebAssembly in V8's sandbox with no imports beyond building errors, never the repository's
-/// JavaScript, so it needs no `--trust`. It reads a snapshot in Rust, and Prisma 8 schemas from their committed
+/// packages (`LOADS_INSTALLED_PACKAGES`), and `prisma-schema`, which reads a Prisma 5–7 schema with the schema engine of
+/// the project's installed `prisma`. `prisma-schema` isn't among the former: it loads only that engine, WebAssembly in
+/// V8's sandbox with no imports beyond building errors, never the repository's JavaScript. It reads a snapshot in Rust, and Prisma 8 schemas from their committed
 /// contract, with no packages; `revision` says which schemas it reads, and without it any may need them.
 pub fn reads_node_packages(id: &str, inputs: &Value, revision: Option<&dyn RevisionFiles>) -> bool {
     projections_extractor_typescript_support::LOADS_INSTALLED_PACKAGES.contains(&id)

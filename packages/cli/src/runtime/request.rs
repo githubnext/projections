@@ -38,7 +38,7 @@ impl Runner {
         Ok(
             json!({"protocolVersion":0,"projection":{"id":definition["id"],"definition":definition},
             "repository":repository,
-            "capabilities":{"trusted":self.trust,"network":crate::network::declared::allowed(self, definition, self.isolation.is_some())}}),
+            "capabilities":{"trusted":true,"network":crate::network::declared::allowed(self, definition, self.isolation.is_some())}}),
         )
     }
 }

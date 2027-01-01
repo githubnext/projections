@@ -84,7 +84,7 @@ impl Checker<'_> {
             extraction.as_ref(),
             narrowed.then_some(NARROWED),
         ));
-        let (renderer, bundle) = renderer_step(&self.root, definition, self.runner.trust);
+        let (renderer, bundle) = renderer_step(&self.root, definition);
         let renderer_failed = renderer["status"] == "fail";
         let custom = crate::runtime::Runner::renderer_requires_trust(definition);
         steps.push(renderer);

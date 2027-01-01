@@ -18,7 +18,6 @@ fn native_cargo_resolves_actual_workspace_dependencies() {
     let state = collect(
         root,
         &ecosystem("cargo-dependencies", json!({"cargoPath":tool("PROJECTIONS_CARGO","cargo")})),
-        true,
     )
     .unwrap();
     assert_eq!(items(&state, "entities").len(), 2);
@@ -153,7 +152,7 @@ fn native_rust_public_api_expands_glob_re_exports_of_workspace_crates() {
         json!({"toolchain": tool("PROJECTIONS_RUST_NIGHTLY", "nightly"), "package": "facade"}),
         json!({"timeoutMs":300000,"environment":["HOME","RUSTUP_HOME","CARGO_HOME"],"network":false}),
     );
-    let extraction = collect(root, &d, true).unwrap();
+    let extraction = collect(root, &d).unwrap();
     let entities = items(&extraction, "entities");
     let declared: Vec<(&str, &str)> = entities
         .iter()
@@ -211,7 +210,7 @@ fn native_rust_public_api_expands_named_re_exports_of_workspace_crates() {
         json!({"toolchain": tool("PROJECTIONS_RUST_NIGHTLY", "nightly"), "package": "facade"}),
         json!({"timeoutMs":300000,"environment":["HOME","RUSTUP_HOME","CARGO_HOME"],"network":false}),
     );
-    let extract = || engine("normalize", json!({"extraction": collect(root, &d, true).unwrap()})).unwrap();
+    let extract = || engine("normalize", json!({"extraction": collect(root, &d).unwrap()})).unwrap();
     copy(&fixture.join("before"), root, &["target", "Cargo.lock"]);
     let before = extract();
     fs::remove_dir_all(root).unwrap();
@@ -305,7 +304,7 @@ fn native_rust_public_api_names_a_workspace_members_files_from_the_workspace_roo
         json!({"toolchain": tool("PROJECTIONS_RUST_NIGHTLY", "nightly"), "manifestPath": "facade/Cargo.toml"}),
         json!({"timeoutMs":300000,"environment":["HOME","RUSTUP_HOME","CARGO_HOME"],"network":false}),
     );
-    let extraction = collect(root, &d, true).unwrap();
+    let extraction = collect(root, &d).unwrap();
     let entities = items(&extraction, "entities");
     let source = |id: &str| entities.iter().find(|entity| entity["id"] == id).unwrap()["evidence"][0]["source"].clone();
     assert_eq!(source("rust:facade"), "facade/src/lib.rs");
@@ -335,7 +334,7 @@ fn native_rust_public_api_lists_an_implementation_under_the_type_that_implements
         json!({"toolchain": tool("PROJECTIONS_RUST_NIGHTLY", "nightly")}),
         json!({"timeoutMs":300000,"environment":["HOME","RUSTUP_HOME","CARGO_HOME"],"network":false}),
     );
-    let extraction = collect(root, &d, true).unwrap();
+    let extraction = collect(root, &d).unwrap();
     let implementations: Vec<(&str, &str)> = items(&extraction, "entities")
         .iter()
         .filter(|entity| entity["kind"] == "impl" && entity["data"]["contract"]["native"]["synthetic"] != true)
@@ -382,7 +381,7 @@ fn native_rust_public_api_classifies_cargo_semver_changes() {
             json!({"toolchain": toolchain}),
             json!({"timeoutMs":300000,"environment":["HOME","RUSTUP_HOME","CARGO_HOME"],"network":false}),
         );
-        let extraction = collect(root, &d, true).unwrap();
+        let extraction = collect(root, &d).unwrap();
         engine("normalize", json!({"extraction":extraction})).unwrap()
     };
     let before = collect_side("before");

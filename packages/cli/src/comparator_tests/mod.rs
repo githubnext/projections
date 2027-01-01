@@ -38,8 +38,7 @@ pub struct Context<'a> {
     /// options are the default options, and its working-tree definition
     /// extracts `revision` sources. Without one, revision cases are skipped.
     pub projection: Option<&'a Value>,
-    /// Extracts revisions for the projection; its trust decides whether a
-    /// repository extractor may run.
+    /// Extracts revisions for the projection.
     pub runner: Option<&'a Runner>,
     /// Write every case's snapshot (never its expectations).
     pub update: bool,

@@ -44,13 +44,12 @@ impl Runner {
         if crate::environment::reads_files(definition) {
             return Ok(true);
         }
-        if self.trust
-            && let Some(environment) = self.environment_of(program)?
+        if let Some(environment) = self.environment_of(program)?
             && !crate::environment::selected(definition, &environment.prepare).is_empty()
         {
             return Ok(false);
         }
         let differing = self.borrowed_lockfiles_for(examined, definition)?;
-        Ok(!(self.trust && !self.holds_extractor() && self.node_install(examined, definition, &differing).is_some()))
+        Ok(!(!self.holds_extractor() && self.node_install(examined, definition, &differing).is_some()))
     }
 }

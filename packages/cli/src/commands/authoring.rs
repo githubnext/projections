@@ -176,7 +176,7 @@ pub struct Validate {
 }
 
 pub fn init(directory: &Path, args: Init) -> Result<()> {
-    let root = Runner::at_checkout(directory.to_path_buf(), false).repository_root()?;
+    let root = Runner::at_checkout(directory.to_path_buf()).repository_root()?;
     let extractor = match (args.extractor, args.command, args.language) {
         (Some(id), _, _) if args.inputs.is_empty() => Some(scaffold::Extractor::Builtin(id)),
         (Some(id), _, _) => Some(scaffold::Extractor::BuiltinWith(id, inputs(&args.inputs)?)),

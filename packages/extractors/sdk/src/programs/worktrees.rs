@@ -1,5 +1,5 @@
-//! The checkouts of a Git directory, as Git records them: the repository's code is in every one of them, so a program
-//! found without trust is never one in any ([`super::search`] keeps out each checkout of an excluded one's repository).
+//! The checkouts of a Git directory, as Git records them: the repository's code is in every one of them, so
+//! [`super::search`] keeps out each checkout of an excluded one's repository.
 
 use std::path::{Path, PathBuf};
 
@@ -11,6 +11,9 @@ use std::path::{Path, PathBuf};
 /// `.git` file at the top of one, and its own `config.worktree` may name another). When `git`'s common directory is
 /// elsewhere, `git`'s own configs and `worktrees` are read too. The files a config includes aren't read: a checkout
 /// only they name is found from its own `.git`, if it has one ([`super::kept_directories`]).
+#[deprecated(
+    note = "Every run is trusted, so nothing keeps programs out of the repository any more (deprecations: rust-sdk-program-exclusions)"
+)]
 pub fn checkouts(git: &Path) -> Vec<PathBuf> {
     let common = super::common_directory(git);
     let mut found: Vec<PathBuf> = holding(git).into_iter().collect();

@@ -1,6 +1,16 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {carrySquare, followEndpoints, morphRoute, pathSpline, routesMorph, smoothRoute, splinePath, squareRoute} from '../dist/index.js'
+import {
+  carrySquare,
+  followEndpoints,
+  morphRoute,
+  pathSpline,
+  roundedSpline,
+  routesMorph,
+  smoothRoute,
+  splinePath,
+  squareRoute,
+} from '../dist/index.js'
 
 const {cornerMorphs} = await import('../dist/graph-transition/corner-morph.js')
 
@@ -122,6 +132,28 @@ test('a square route leaves and lands as it rests: the frames beside either end 
   // Carried a hair with its cards (a card scaling as it fades in, say), it keeps its shape too.
   const carried = carrySquare(squareRoute(before), {x: 0.01, y: 0}, {x: 0.01, y: 0})
   assert.ok(apart(carried, before) < 0.5, `carried, it is ${apart(carried, before).toFixed(2)} apart from the route at rest`)
+})
+
+test('control: a move between a wave and a jog drawn in quarter turns keeps standard frames, so it leaves the wave a little off', () => {
+  // The exception to leaving and landing as a route rests: one end draws its narrow jog as a wave (`smoothRoute`), the
+  // other draws a narrow jog with quarter turns (`roundedSpline`), so every frame is drawn the standard way. Measured
+  // at 2.47 units off the wave in the first frame, where two waves leave it by 0.01. If a change closes this gap, narrow
+  // the scope switches guide and the changelog back to "every frame", and tighten this control.
+  const wave = course([0, 0], [0, 150], [12, 150], [12, 300])
+  const quarters = roundedSpline([
+    {x: 0, y: 0},
+    {x: 0, y: 170},
+    {x: 24, y: 170},
+    {x: 24, y: 300},
+  ])
+  const waves = course([0, 0], [0, 170], [24, 170], [24, 300])
+  assert.ok(routesMorph(wave, quarters) && routesMorph(wave, waves))
+  const mixed = apart(morphRoute(wave, quarters, 0.001), wave)
+  assert.ok(mixed > 1 && mixed < 3, `the mixed move's first frame is ${mixed.toFixed(2)} off the wave at rest`)
+  assert.ok(squareRoute(morphRoute(wave, quarters, 0.001)), 'its frames are square')
+  assert.ok(apart(morphRoute(wave, quarters, 0.999), quarters) < 0.5, 'it lands on the quarter turns at rest')
+  const same = apart(morphRoute(wave, waves, 0.001), wave)
+  assert.ok(same < 0.5, `a move between two waves leaves the wave ${same.toFixed(2)} off`)
 })
 
 test('a moving frame copied (as a view change shifts the drawing) reads back with its lead-in, and draws as it did', () => {

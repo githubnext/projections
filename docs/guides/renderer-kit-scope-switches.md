@@ -73,10 +73,12 @@ kit, never by blending their points:
 
 - `morphRoute(from, to, mix)` moves a square route corner by corner, a jog only
   one route has widening out of its run, and draws each frame with standard
-  quarter turns. A narrow jog that the route draws at rest as one gentle wave
-  (`smoothRoute`) is drawn as that wave in every frame too, so the move leaves
-  and lands on the route at rest: no link changes shape as the move starts or
-  stops.
+  quarter turns. A narrow jog that both ends of the move draw at rest as one
+  gentle wave (`smoothRoute`) is drawn as that wave in every frame too, so the
+  move leaves and lands on the route at rest: the link doesn't change shape as
+  the move starts or stops. A move between a wave and a narrow jog drawn in
+  quarter turns (`roundedSpline`) draws every frame the standard way, so it
+  leaves or lands up to about 2.5 units off the wave.
 - `followEndpoints(route, source, target)` carries a route with its cards, run
   by run, so it stays square and attached to both.
 - Where `routesMorph(from, to)` is false (say, one route leaves its card

@@ -34,7 +34,8 @@ pub enum Entry {
     /// never matched as a glob, whether or not the revision holds it.
     Path(String),
     /// A path `execution.scope` declares: a glob when it reads as one ([`is_glob`]), else the file or directory it
-    /// names.
+    /// names. As a glob, it holds what it matches, and a path of its very text too, where the revision holds one; a
+    /// class names a glob character itself, so `notes/[[]ab].md` holds only the file `notes/[ab].md`.
     Declared(String),
 }
 
@@ -99,7 +100,8 @@ pub fn matcher(glob: &str) -> Option<GlobMatcher> {
 }
 
 /// Whether `path` is within `scope` (repository-relative, as `effective_scope` gives it): it is, or is inside, one of
-/// its files or directories, or it or a directory holding it matches one of its globs.
+/// its files or directories, or it or a directory holding it matches one of its globs. A glob holds the path of its
+/// very text too, as [`expand`] does and as the SDKs check anchors.
 pub fn within(scope: &[Entry], path: &str) -> bool {
     scope.iter().any(|entry| within_entry(entry, path))
 }
@@ -167,10 +169,13 @@ pub fn expand(scope: &[Entry], files: &[String]) -> Vec<String> {
     let mut paths: Vec<String> = Vec::new();
     for entry in scope {
         let path = entry.as_str();
-        // A declared path that looks like a glob but names what the revision holds is that path.
-        if !entry.is_glob() || files.iter().any(|file| inside(path, file)) {
+        if !entry.is_glob() {
             paths.push(path.to_owned());
             continue;
+        }
+        // A glob holds a path of its very text the revision holds, besides what it matches.
+        if files.iter().any(|file| inside(path, file)) {
+            paths.push(path.to_owned());
         }
         let Some(matcher) = entry.matcher() else { continue };
         for file in files {
@@ -271,12 +276,12 @@ mod tests {
             expand(&scope_of(&["src/*/page.tsx"]), &routes),
             strings(&["src/[id]/page.tsx", "src/i/page.tsx"])
         );
-        // A declared path the revision holds is that path, though it reads as a glob.
+        // A declared path names one with glob characters by putting each in a class.
         assert_eq!(
-            expand(&scope_of(&["db/[tenant]/schema.prisma"]), &routes),
+            expand(&scope_of(&["db/[[]tenant]/schema.prisma"]), &routes),
             strings(&["db/[tenant]/schema.prisma"])
         );
-        assert!(within(&scope_of(&["db/[tenant]/schema.prisma"]), "db/[tenant]/schema.prisma"));
+        assert!(within(&scope_of(&["db/[[]tenant]/schema.prisma"]), "db/[tenant]/schema.prisma"));
         // Matching nothing names a path the revision doesn't hold.
         let held = strings(&[NOTHING]);
         assert_eq!(expand(&scope_of(&["**/*.kt"]), &held), [format!("{NOTHING}-")]);
@@ -301,6 +306,20 @@ mod tests {
             expand(&scope_of(&["obj/[old]/project.assets.json"]), &files),
             strings(&["obj/o/project.assets.json"])
         );
+    }
+
+    #[test]
+    fn a_declared_glob_matches_though_the_revision_holds_a_path_of_its_text() {
+        let files = strings(&["notes/[ab].md", "notes/a.md", "notes/b.md"]);
+        // It holds what it matches, and the path of its text too.
+        let glob = scope_of(&["notes/[ab].md"]);
+        assert_eq!(expand(&glob, &files), strings(&["notes/[ab].md", "notes/a.md", "notes/b.md"]));
+        assert!(within(&glob, "notes/a.md") && within(&glob, "notes/[ab].md"));
+        // Its classes name the file of that text.
+        let escaped = scope_of(&["notes/[[]ab].md"]);
+        assert!(valid("notes/[[]ab].md"));
+        assert_eq!(expand(&escaped, &files), strings(&["notes/[ab].md"]));
+        assert!(within(&escaped, "notes/[ab].md") && !within(&escaped, "notes/a.md"));
     }
 
     #[test]

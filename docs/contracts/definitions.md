@@ -88,7 +88,10 @@ Execution settings control caching and what files an extractor depends on:
 - `execution.scope` optionally narrows what the extractor depends on to specific
   files, directories and globs (`adapters/*/package.json`,
   `**/build.gradle.kts`; `.` means the project itself), or widens a nested
-  project's scope beyond its directory using `../` paths. See the
+  project's scope beyond its directory using `../` paths. A glob holds what it
+  matches and, where the revision holds one, the path of its exact text; to name
+  only a file with `[`, `{`, `*` or `?` in its name, put each in a class
+  (`notes/[[]ab].md` is the file `notes/[ab].md`). See the
   [runner](../runner/execution.md#scopes) docs for details.
 - `execution.buildOutputs` names files an earlier build step produces rather
   than files the repository tracks, as globs relative to the project, such as

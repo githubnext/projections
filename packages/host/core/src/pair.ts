@@ -14,13 +14,23 @@ import {
 import {withCatalogFailure} from './catalog.js'
 import type {ViewSubject} from './model.js'
 import type {PresentationDefaults} from './projection.js'
+import type {RevisionFacts} from './revision-label.js'
+import {refreshesHeld} from './pair-sides.js'
 
 /** One extraction the user can choose, for example a revision or a push. */
 export interface ExtractionChoice {
   /** Stable key, for example a commit SHA or `working-tree`. */
   key: string
-  /** Label shown in the pair picker, for example `main · "Add auth" · 2 days ago` (`formatRevisionLabel`); pickers and pane chips read its parts back (`parseRevisionLabel`). */
+  /**
+   * Label shown in the pair picker, for example `main · "Add auth" · 2 days ago` (`revisionLabelText`): what the views
+   * say of the revision wherever they name it (accessible names, tooltips).
+   */
   label: string
+  /**
+   * The revision's parts as data (`RevisionFacts`), when the host knows them: the pair picker and pane chips draw its
+   * name and subject from them rather than reading `label` back (`parseRevisionLabel`, for a choice without them).
+   */
+  revision?: RevisionFacts | undefined
   document: ExtractionDocument
 }
 
@@ -102,6 +112,11 @@ export interface ComparisonPair {
   subject: ViewSubject | undefined
   /** Labels of the extractions `subject` presents. */
   subjectLabels: {before?: string; after?: string}
+  /**
+   * The revisions' facts of the extractions `subject` presents, for those whose choices have them
+   * (`ExtractionChoice.revision`); `useComparisonPair` always gives it, and a pair a host makes itself may leave it out.
+   */
+  subjectRevisions?: {before?: RevisionFacts; after?: RevisionFacts}
   /** The extraction document whose projection and definition apply. */
   document: ExtractionDocument | undefined
   /** The comparator that produced the comparison. */
@@ -245,26 +260,43 @@ export function useComparisonPair(options: ComparisonPairOptions): ComparisonPai
   const settled = useMemo<ViewSubject | undefined>(() => settledSubject(outcome), [outcome])
   const catalogs = document?.provenance.definitionCatalogs
   const [shown, setShown] = useState<{
+    labels: ComparisonPair['subjectLabels']
+    revisions: NonNullable<ComparisonPair['subjectRevisions']>
     outcome: PairOutcome
+    said: string
     subject: ViewSubject | undefined
-    labels: {before?: string; after?: string}
     catalogs: ComparisonPair['definitionCatalogs']
   }>()
-  if (shown?.outcome !== outcome && outcome.status !== 'computing') {
-    setShown({
-      outcome,
-      subject: settled,
-      labels: {...(before && outcome.status === 'compared' ? {before: before.label} : {}), ...(after ? {after: after.label} : {})},
-      catalogs,
-    })
+  // The sides as the chosen extractions name them now.
+  const sides: {labels: ComparisonPair['subjectLabels']; revisions: NonNullable<ComparisonPair['subjectRevisions']>} = {
+    labels: {...(before && outcome.status === 'compared' ? {before: before.label} : {}), ...(after ? {after: after.label} : {})},
+    revisions: {
+      ...(before?.revision && outcome.status === 'compared' ? {before: before.revision} : {}),
+      ...(after?.revision ? {after: after.revision} : {}),
+    },
   }
-  const subject = outcome.status === 'computing' ? shown?.subject : settled
+  const computingNow = outcome.status === 'computing'
+  // Its labels and facts as one value, so a host that words them anew while the outcome stays refreshes what's held.
+  const said = [
+    sides.labels.before,
+    sides.labels.after,
+    ...[sides.revisions.before, sides.revisions.after].flatMap(facts => [
+      facts?.kind,
+      facts?.name,
+      facts?.commit,
+      facts?.subject,
+      facts?.date,
+      facts?.uncommitted,
+    ]),
+  ].join('\u0000')
+  if (refreshesHeld(shown, outcome, computingNow, said)) {
+    setShown({outcome, said, ...sides, subject: settled, catalogs})
+  }
+  const subject = computingNow ? shown?.subject : settled
   // The words of the subject shown: while a new pair computes, the one still shown keeps its own catalogs.
-  const shownCatalogs = outcome.status === 'computing' && shown ? shown.catalogs : catalogs
-  const subjectLabels = (outcome.status === 'computing' ? shown?.labels : undefined) ?? {
-    ...(before && outcome.status === 'compared' ? {before: before.label} : {}),
-    ...(after ? {after: after.label} : {}),
-  }
+  const shownCatalogs = computingNow && shown ? shown.catalogs : catalogs
+  const subjectLabels = computingNow && shown ? shown.labels : sides.labels
+  const subjectRevisions = computingNow && shown ? shown.revisions : sides.revisions
   return {
     extractions,
     before,
@@ -273,6 +305,7 @@ export function useComparisonPair(options: ComparisonPairOptions): ComparisonPai
     outcome,
     subject,
     subjectLabels,
+    subjectRevisions,
     document,
     comparator: outcome.status === 'compared' ? outcome.result.comparator : undefined,
     resolution,

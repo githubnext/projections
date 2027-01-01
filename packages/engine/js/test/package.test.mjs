@@ -28,6 +28,10 @@ test('packed protocol+engine install and execute without workspace links or Rust
     assert.match(notices, /serde_jcs 0\.2\.0/u)
     assert.match(notices, /ryu-js 0\.2\.2/u)
     assert.match(notices, /LICENSE-APACHE/u)
+    // A page that runs the Wasm Engine lists only what it compiles in, not the native CLI's crates.
+    const wasm = await readFile(join(installed, 'artifacts/THIRD_PARTY_NOTICES.wasm.txt'), 'utf8')
+    assert.match(wasm, /===== serde_jcs 0\.2\.0 /u)
+    assert.doesNotMatch(wasm, /===== (?:tokio|clap|axum) /u)
     await writeFile(
       join(directory, 'verify.mjs'),
       `

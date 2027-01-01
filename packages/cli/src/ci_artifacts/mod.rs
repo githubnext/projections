@@ -43,6 +43,12 @@ use std::{
     sync::{Arc, Mutex, MutexGuard},
 };
 
+/// The largest page GitHub takes as a pull request artifact (an `embedded_html` artifact's body), in bytes, as the
+/// artifact contract the Action also reads states it.
+pub fn max_pr_artifact_bytes() -> usize {
+    CONTRACT.pull_request_artifact.max_bytes
+}
+
 /// The resolved repository path and original file bytes for the Action's batch.
 pub(crate) fn batch_comparator(path: &str, bytes: &[u8]) -> Result<Value> {
     ensure!(

@@ -185,7 +185,7 @@ export function comparisonComment(
       // A compared projection's notices qualify every change it shows, such as a changed extractor configuration: they
       // lead, under its result and before its images, each as the CLI's text says it (`Note: …`).
       ...quoted(projection.notices, noticeQuoting(say)),
-      ...picture(projection, published ? images : undefined),
+      ...picture(projection, published ? images : undefined, say),
       ...(prArtifacts && Object.hasOwn(prArtifacts, projection.id)
         ? ['', say('action.open-artifacts-tab', {url: prArtifacts[projection.id]})]
         : []),

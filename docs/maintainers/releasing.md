@@ -227,7 +227,9 @@ A release tagged with notes that are too long still publishes. Once it's
 approved, `release-approval.yml` drafts the release with notes it reads from
 `dist-manifest.json` (never through an environment variable or argument, which
 Linux limits to 128 KiB each), replacing the Fixes section with a link to the
-tag's `CHANGELOG.md`, or all the notes if that isn't enough. dist's announce job
+tag's `CHANGELOG.md`, or all the notes if that isn't enough. A job with only
+read access writes those notes, and the job that drafts the release (with
+`contents: write`) checks out nothing and runs only `gh`. dist's announce job
 then uploads the assets to that draft and publishes it (`create-release = false`
 in `dist-workspace.toml`).
 
@@ -452,6 +454,19 @@ squash-merges ([merging](merging.md)).
    once it's configured ([the Swift mirror](swift-mirror.md)), and — for stable
    releases — advance the major-version tag (`v0`) that
    `uses: githubnext/projections@v0` tracks.
+
+   Before each workflow that acts on the tag does so, a `provenance` job
+   (`.github/actions/release-provenance`,
+   `tools/scripts/release-provenance.mjs`) checks that the tag's commit is on
+   the default branch or a `release/*` branch, and that the `release`
+   environment has a successful deployment of that tag at that commit: **Release
+   approval / Approve and attest** approved it. Otherwise that workflow's job
+   fails and it publishes nothing. Schemas on GitHub Pages (`schemas-pages.yml`)
+   has no such job: it builds on the default branch from the published releases,
+   not from the tag. The check catches mistakes, such as a publish started by
+   hand for the wrong tag. It isn't a security boundary: it runs from the
+   workflow files at the tag's own commit, so the environments' protection rules
+   are what guard a publish.
 
    Go versions a module in a subdirectory by tags prefixed with its directory,
    so `tag-go-module.yml` creates `packages/extractors/sdk-go/v0.2.0` at the

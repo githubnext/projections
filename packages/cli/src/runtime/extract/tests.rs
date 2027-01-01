@@ -29,7 +29,7 @@ fn a_scripted_built_in_reads_what_the_built_in_reads_unless_its_definition_decla
     let named = json!({"id": "jobs", "extractor": "github-actions-jobs", "inputs": inputs});
     assert_eq!(
         effective_scope(&named),
-        Some(vec![Entry::Path(".github/workflows/ci.yml".to_owned())])
+        Some(vec![Entry::File(".github/workflows/ci.yml".to_owned())])
     );
     // A script that changes nothing reads what the built-in does, so it can't rename what it draws.
     let mut scripted = json!({"id": "jobs", "extractor": {"builtin": "github-actions-jobs", "script": "jobs.star"}, "inputs": inputs});
@@ -48,7 +48,7 @@ fn a_built_in_input_path_it_cant_be_scoped_to_fails_rather_than_widening_its_sco
     // A declared path's `..` is resolved by its text.
     assert_eq!(
         effective_scope(&scoped(json!({"document": "api/../openapi.yaml"}))),
-        Some(vec![Entry::Path("openapi.yaml".to_owned())])
+        Some(vec![Entry::File("openapi.yaml".to_owned())])
     );
     let backslash = "inputs.document: Use / to separate the folders of a declared path, not \\: api\\openapi.yaml";
     for (definition, pointer, message) in [
@@ -97,7 +97,7 @@ fn a_path_a_built_ins_input_names_is_never_matched_as_a_glob() {
     let named = |paths: Value| json!({"id": "deps", "extractor": "nuget-dependencies", "inputs": {"assetsPaths": paths}});
     // A path that reads as a glob, missing here, holds only itself: none of the revision's files.
     let scope = effective_scope(&named(json!(["obj/[old]/project.assets.json"]))).expect("a scope");
-    assert_eq!(scope, [Entry::Path("obj/[old]/project.assets.json".to_owned())]);
+    assert_eq!(scope, [Entry::File("obj/[old]/project.assets.json".to_owned())]);
     let held = super::super::scope::expand(&scope, &files);
     assert_eq!(held, ["obj/[old]/project.assets.json"]);
     assert!(files.iter().all(|file| !super::super::scope::holds(&held, file)), "{held:?}");
@@ -108,4 +108,49 @@ fn a_path_a_built_ins_input_names_is_never_matched_as_a_glob() {
     let scope = effective_scope(&declared).expect("a scope");
     assert_eq!(super::super::scope::expand(&scope, &files), ["obj/o/project.assets.json"]);
     assert!(super::super::scope::within(&scope, "obj/o/project.assets.json"));
+}
+
+#[test]
+fn a_file_a_built_ins_input_names_grants_nothing_under_a_directory_of_its_name() {
+    let named = json!({"id": "deps", "extractor": "nuget-dependencies", "inputs": {"assetsPaths": ["obj/project.assets.json"]}});
+    let scope = effective_scope(&named).expect("a scope");
+    assert_eq!(scope, [Entry::File("obj/project.assets.json".to_owned())]);
+    let files = vec!["obj/project.assets.json/data.json".to_owned()];
+    let held = super::super::scope::expand(&scope, &files);
+    assert!(files.iter().all(|file| !super::super::scope::holds(&held, file)), "{held:?}");
+    // Nor is a build output under it in the scope.
+    assert!(!super::super::scope::within(&scope, "obj/project.assets.json/data.json"));
+    // A folder input holds what is in it.
+    let out = json!({"id": "db", "extractor": "drizzle-schema", "inputs": {"out": "drizzle"}});
+    let scope = effective_scope(&out).expect("a scope");
+    assert_eq!(scope, [Entry::Path("drizzle".to_owned())]);
+    assert!(super::super::scope::within(&scope, "drizzle/0001_init.sql"));
+}
+
+#[test]
+fn a_file_input_that_names_the_repositorys_root_reads_nothing() {
+    let files = vec!["openapi.yaml".to_owned(), "src/a.ts".to_owned()];
+    for definition in [
+        json!({"id": "api", "extractor": "openapi-spec", "inputs": {"document": "."}}),
+        json!({"id": "api", "extractor": "openapi-spec", "inputs": {"document": "./"}}),
+        json!({"id": "api", "extractor": "openapi-spec", "inputs": {"document": "././"}}),
+        json!({"id": "deps", "extractor": "nuget-dependencies", "inputs": {"assetsPaths": ["./", "obj/project.assets.json"]}}),
+    ] {
+        let scope = effective_scope(&definition).expect("a scope");
+        // It adds nothing to the scope, whose provenance names only nonempty paths.
+        assert!(scope.iter().all(|entry| !entry.as_str().is_empty()), "{definition}: {scope:?}");
+        let held = super::super::scope::expand(&scope, &files);
+        assert!(
+            files.iter().all(|file| !super::super::scope::holds(&held, file)),
+            "{definition}: {held:?}"
+        );
+        assert!(files.iter().all(|file| !super::super::scope::within(&scope, file)), "{definition}");
+    }
+    let document = json!({"id": "api", "extractor": "openapi-spec", "inputs": {"document": "./"}});
+    assert_eq!(effective_scope(&document), Some(Vec::new()));
+    // A folder input that names it is the whole revision, as before.
+    assert_eq!(
+        effective_scope(&json!({"id": "db", "extractor": "drizzle-schema", "inputs": {"out": "./"}})),
+        None
+    );
 }

@@ -58,6 +58,39 @@ The [`repository-layout` README](../repository-layout/README.md) describes the
 options and line counter, the stages and the complete example its extension
 conformance test runs.
 
+**Without Rust (experimental):** a convention can be a
+[Starlark script](../../../docs/guides/starlark-modules.md#repository-map) the
+CLI runs itself, with no toolchain or build. Its stage goes after the tree stage
+and gets the shared graph context: it reads the directories and files, sets
+values of its own, removes a file or a directory with everything in it, and
+reports warnings. What the revision's files say (a file's path, size and lines)
+stays as they say it, and only the tree stage draws what contains what. The
+definition names the built-in and the script, and runs with `--trust`:
+
+```python
+load("@projections/repository-layout", "layout")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return layout.defaults(options).after(layout.TREE, stage("acme/owners", owners))
+
+def owners(context):
+    for file in context.entities(kind = "file"):
+        if file["data"]["path"].startswith("web/"):
+            context.value(file["id"], "owner", "storefront")
+```
+
+```json
+{
+  "id": "repository-map",
+  "extractor": { "builtin": "repository-map", "script": ".github/projections/repository-map/extract.star" },
+  "renderer": "file-packing"
+}
+```
+
+[`tests/script.rs`](tests/script.rs) checks that a script's convention gives
+exactly the extraction the same stage in Rust does.
+
 ## Tests
 
 `tests/output.rs` pins the extraction (or failure) in `tests/fixtures/goldens`,

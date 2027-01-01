@@ -124,8 +124,24 @@ jobs:
           set -euo pipefail
           gh workflow run publish-rubygems.yml --repo "$REPOSITORY" --ref "$TAG" -f tag="$TAG"
           echo "::notice title=RubyGems publish started::Publish RubyGems is publishing $TAG in its own run."
-  publish:
+  # The tag's commit is on the default branch or a release/* branch, and the release environment approved it
+  # (.github/actions/release-provenance): a guard against release mistakes, such as a publish started by hand for the
+  # wrong tag. It isn't a security boundary: it runs from the workflow files at the tag's own commit, so the
+  # rubygems environment's protection rules are what guard the publish.
+  provenance:
     needs: configured
+    if: needs.configured.outputs.ready == 'true' && inputs.tag != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      deployments: read
+    steps:
+      - uses: $/.github/actions/release-provenance
+        with:
+          tag: ${{ inputs.tag }}
+  publish:
+    needs: [configured, provenance]
     if: needs.configured.outputs.ready == 'true' && inputs.tag != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 20

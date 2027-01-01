@@ -23,11 +23,8 @@ jobs:
       - uses: actions/checkout@v6.1.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6.5.0
-        with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: package-lock.json
+      # Node.js, and npm's cache, which a pull request restores and doesn't save (see the node action).
+      - uses: $/.github/actions/node
       # The .NET helper the dotnet extractors embed, and the .NET built-ins' programs, on the SDK sdk-dotnet pins.
       - uses: actions/setup-dotnet@v6.1.0
         with:

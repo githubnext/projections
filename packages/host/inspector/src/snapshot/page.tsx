@@ -80,6 +80,10 @@ export function SnapshotPage({
   useEffect(() => {
     if (themeTokens) applyAppTheme(document, {colorMode, tokens: themeTokens})
   }, [themeTokens, colorMode])
+  // The page's language is the one it is drawn in (`--locale`).
+  useEffect(() => {
+    if (settings.locale) document.documentElement.lang = settings.locale
+  }, [settings.locale])
   const comparing = snapshot.format === 'projections.comparison'
   const shown = comparing ? snapshot.after : snapshot
   const requested = shown.projection.renderer
@@ -133,6 +137,7 @@ export function SnapshotPage({
     ...(settings.focus ? {focus: settings.focus} : {}),
     // A snapshot is a static image or recording (`RendererEnvironment.medium`).
     medium: 'static',
+    ...(settings.locale ? {locale: settings.locale} : {}),
     ...scope,
     colorMode: settings.colorMode,
     ...(themeTokens ? {themeTokens} : {}),

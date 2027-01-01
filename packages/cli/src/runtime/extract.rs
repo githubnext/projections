@@ -567,21 +567,17 @@ pub fn effective_scope(definition: &Value) -> Option<Vec<Entry>> {
                 return None;
             }
             // Else the nested project itself, or at the repository's root the whole revision.
-            implied => implied.map(|implied| {
-                implied
-                    .unwrap_or_else(|| vec![crate::project::prefix().to_owned()])
-                    .into_iter()
-                    .map(Entry::Path)
-                    .collect()
-            }),
+            implied => implied.map(|implied| implied.unwrap_or_else(|| vec![Entry::Path(crate::project::prefix().to_owned())])),
         },
     };
     let Ok(mut resolved) = resolved else {
         return Some(Vec::new());
     };
-    if resolved.iter().any(|entry| entry.as_str().is_empty()) {
+    if resolved.iter().any(Entry::is_root) {
         return None;
     }
+    // A file input that names the project's root names no file: it adds nothing, so a scope of only those reads nothing.
+    resolved.retain(|entry| !entry.names_nothing());
     resolved.sort_by(|left, right| left.as_str().cmp(right.as_str()));
     resolved.dedup();
     Some(resolved)

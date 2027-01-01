@@ -37,7 +37,7 @@ pub use claims::claimed;
 pub use constants::{DERIVED, EVIDENCE_KIND, MAX_CALL_DEPTH, MAX_TICKS, SDK_MODULE};
 pub use convert::{fields_to_starlark, item_to_starlark, literal_to_starlark, parsed, to_data, to_json, to_starlark};
 pub use failure::{Code, failure, located};
-pub use graph::{DrawnValues, GraphContext, GraphHost, GraphRules};
+pub use graph::{DrawnValues, GraphContext, GraphHost, GraphRules, Lookup};
 pub use ids::{DIRECTORY_ADDRESSES, UNNAMESPACED};
 pub use script::{Binding, Composed, Runtime, Script, compose};
 pub use tools::runs_as_defined;

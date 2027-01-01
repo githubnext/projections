@@ -245,6 +245,20 @@ test('a renderer fact is a figure of its own: its count as sent, its icon and to
   assert.match(html, /data-summary-key="fact:note"[\s\S]*?<span[^>]*data-summary-total="3"[^>]*><span class="ph-cap">3 notes<\/span>/u)
 })
 
+test("the bar says its figures in the view's locale: totals, changes and the sentence", () => {
+  const figures = summaryFigures(subject, [
+    {type: 'fact', id: 'tables', count: 1234, noun: {singular: 'table', plural: 'tables'}, added: 1500},
+  ])
+  const bar = locale => renderToStaticMarkup(createElement(SummaryBar, {projection: {...probe({}), summary: figures, locale}}))
+  const german = bar('de-DE')
+  assert.match(german, />1\.234 tables</u)
+  assert.match(german, /1\.500<\/span>/u)
+  assert.match(german, /aria-label="1\.234 tables \+1\.500"/u)
+  // A host message is formatted in the locale its words are in: English words say English numbers.
+  assert.match(german, /pj:sr-only">1,500 added</u)
+  assert.match(bar('en-US'), />1,234 tables</u)
+})
+
 test('a fact carries its changes and a description: the bar draws the changes as a count does, without filters', () => {
   const figures = summaryFigures(subject, [
     {type: 'fact', id: 'rules', count: 1, noun: {singular: 'enforcing rule', plural: 'enforcing rules'}, added: 1},

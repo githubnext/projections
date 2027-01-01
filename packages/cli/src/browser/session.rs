@@ -49,6 +49,7 @@ pub(super) struct Launched {
     height: u32,
     scale: f64,
     sandbox: Sandbox,
+    locale: Option<String>,
 }
 
 impl Launched {
@@ -60,6 +61,7 @@ impl Launched {
             height: options.height,
             scale: options.scale,
             sandbox: options.sandbox,
+            locale: options.locale.map(str::to_owned),
         }
     }
 }
@@ -130,6 +132,7 @@ impl Browser {
                 options.height,
                 options.scale,
                 options.sandbox,
+                options.locale,
             ))
             .env("TZ", "UTC")
             .env("LANG", "en_US.UTF-8")

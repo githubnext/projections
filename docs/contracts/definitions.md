@@ -480,3 +480,9 @@ the after extraction's, as they take its `presentation`. Like `presentation`,
 catalogs are outside the definition digest: words never keep two extractions
 from being compared, and a reused extraction records the current definition's
 catalogs.
+
+A view words the projection in its viewer's language, the browser's. An image is
+worded in the language `--locale` names, English without it. An `--html` or
+`--pr-artifact` page written with `--locale` keeps that language for every
+reader and carries only the catalogs it reads; one written without it follows
+its reader's browser.

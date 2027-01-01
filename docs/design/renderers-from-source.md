@@ -614,12 +614,14 @@ the renderer:
   renderer out wouldn't get it published. The banner names the renderer and
   gives its size against the limit, and says what to do, for example: "The
   custom renderer Service map (0.9 MiB) would make this page 1.3 MiB, over
-  GitHub's 1 MiB limit for an artifact. To view it with the renderer, run
-  projections compare b2c19f8..HEAD -p service-map --trust --html
-  service-map.html in a checkout of the pull request, then open the page it
-  writes. Showing the built-in Graph renderer instead." The comment's images say
-  the same in one line. Nothing else about the renderer goes in the banner: a
-  page drawn with the custom renderer as expected shows only its usual label.
+  GitHub's 1 MiB limit for an artifact. To view it with the renderer, download
+  comparisons/service-map.json from the workflow run's artifact and run
+  projections show --from service-map.json --trust --html service-map.html in a
+  clone of the repository, then open the page it writes. It draws with the base
+  branch's renderer and runs none of the pull request's code. Showing the
+  built-in Graph renderer instead." The comment's images say the same in one
+  line. Nothing else about the renderer goes in the banner: a page drawn with
+  the custom renderer as expected shows only its usual label.
 - **Embedded as `srcdoc`.** The `--html` page loads a custom renderer from a
   `blob:` URL (`mountExport`, `packages/host/inspector/src/export/page.ts`),
   which GitHub's preview blocks, so on a `--pr-artifact` page the custom

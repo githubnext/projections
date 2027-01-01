@@ -45,18 +45,21 @@ fn short_commit(side: &Value) -> Option<&str> {
         .map(|commit| &commit[..SHORT_COMMIT])
 }
 
-/// The command that writes `document`'s page with its custom renderer, run in a checkout of the pull request: compare
-/// from the base commit to `HEAD`, or show the extraction's commit, with `--trust` and `--html`.
+/// How a reader draws `document`'s page with its custom renderer: replay the document the workflow saved with
+/// `show --from`, which extracts nothing. A comparison then draws with its base's renderer, running none of the pull
+/// request's code.
 fn with_renderer(document: &Value) -> String {
     let id = Some(document_renderer::projection(document))
         .filter(|id| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte)))
         .unwrap_or("<id>");
-    let command = if document["format"] == "projections.comparison" {
-        format!("compare {}..HEAD", short_commit(&document["before"]).unwrap_or("<base>"))
+    let replay = format!("projections show --from {id}.json --trust --html {id}.html");
+    if document["format"] == "projections.comparison" {
+        format!(
+            "download comparisons/{id}.json from the workflow run's artifact and run {replay} in a clone of the repository, then open the page it writes. It draws with the base branch's renderer and runs none of the pull request's code"
+        )
     } else {
-        format!("show {}", short_commit(document).unwrap_or("HEAD"))
-    };
-    format!("projections {command} -p {id} --trust --html {id}.html")
+        format!("run {replay} on the saved extraction in a clone of the repository, then open the page it writes")
+    }
 }
 
 /// The built-in renderers `manifest` (a bundle's `renderer.json`) declares it nests; none when it has no manifest.
@@ -138,7 +141,7 @@ pub fn oversize_notice(request: &Request, page: usize) -> Result<String> {
         return Ok(String::new());
     };
     Ok(format!(
-        "The custom renderer {} ({}) would make this page {}, over GitHub's {} limit for an artifact. To view it with the renderer, run {} in a checkout of the pull request, then open the page it writes.",
+        "The custom renderer {} ({}) would make this page {}, over GitHub's {} limit for an artifact. To view it with the renderer, {}.",
         custom.title,
         mebibytes(custom.html.len()),
         mebibytes(page),
@@ -185,16 +188,14 @@ mod tests {
         );
         assert_eq!(
             oversize_notice(&request(&document, None), 3_300_000).unwrap(),
-            "The custom renderer Service map (3.0 MiB) would make this page 3.1 MiB, over GitHub's 1 MiB limit for an artifact. To view it with the renderer, run projections show HEAD -p map --trust --html map.html in a checkout of the pull request, then open the page it writes."
+            "The custom renderer Service map (3.0 MiB) would make this page 3.1 MiB, over GitHub's 1 MiB limit for an artifact. To view it with the renderer, run projections show --from map.json --trust --html map.html on the saved extraction in a clone of the repository, then open the page it writes."
         );
-        // A comparison's command compares from its base commit to the checkout.
-        let definition = &document["provenance"]["definition"];
-        let revision = |commit: &str| json!({"provenance": {"definition": definition, "revision": {"commit": commit}}});
-        let comparison = json!({"format": "projections.comparison",
-            "before": revision("b2c19f831ce26ce1e2cc3d22ec120a8485efd56f"), "after": revision("0123456789abcdef0123456789abcdef01234567")});
+        // A comparison is replayed from the workflow's artifact, with the base's renderer, never rerun.
+        let side = json!({"provenance": {"definition": document["provenance"]["definition"]}});
+        let comparison = json!({"format": "projections.comparison", "before": side, "after": side});
         assert_eq!(
             with_renderer(&comparison),
-            "projections compare b2c19f8..HEAD -p map --trust --html map.html"
+            "download comparisons/map.json from the workflow run's artifact and run projections show --from map.json --trust --html map.html in a clone of the repository, then open the page it writes. It draws with the base branch's renderer and runs none of the pull request's code"
         );
     }
 

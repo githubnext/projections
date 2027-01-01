@@ -61,6 +61,38 @@ test('a test-only field or variant ends the item there, and the code after its s
   assert.equal(rustWithoutTests(text).split('\n')[4], '}')
 })
 
+test("a test-only item's generics, where clause, closure types and nested modules stay inside it", () => {
+  const text = [
+    '#[cfg(test)]',
+    'fn fixture<T, U: Into<Vec<u8>>>(program: T) -> Result<Vec<U>, ()> where T: AsRef<str>, U: Default {',
+    '    Command::new(program.as_ref());',
+    '    if 1 < 2 && 3 > 2 { let _ = |x: u8| -> u8 { x }; }',
+    '    Ok(vec![])',
+    '}',
+    'fn generic() { Command::new("a"); }',
+    'struct Hooks {',
+    '    #[cfg(test)]',
+    '    hook: Option<Box<dyn Fn(&str) -> Vec<u8> + Send>>,',
+    '    real: u8,',
+    '}',
+    'fn field() { Command::new("b"); }',
+    '#[cfg(test)]',
+    '#[expect(',
+    '    clippy::disallowed_methods,',
+    '    reason = "fixtures"',
+    ')]',
+    'mod outer {',
+    '    mod inner { fn c() { Command::new("c"); } }',
+    '    const LIMIT: usize = 1 << 3;',
+    '}',
+    'fn nested() { Command::new("d"); }',
+    '#[cfg(test)]',
+    'static HELD: Mutex<Vec<u8>> = Mutex::new(Vec::new());',
+    'fn held() { Command::new("e"); }',
+  ].join('\n')
+  assert.deepEqual(findings(text, rust), [7, 13, 23, 26])
+})
+
 test('test files, the chokepoint and code outside the CLI are not read', () => {
   assert.equal(rust.read('packages/cli/src/doctor/go.rs'), true)
   assert.equal(rust.read('packages/cli/src/runtime/process.rs'), true)

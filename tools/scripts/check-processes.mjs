@@ -38,25 +38,62 @@ function testOnly(line) {
   return /^#\[cfg\((?:test|all\(\s*test\b.*\))\)\]$/u.test(line.trim())
 }
 
+/** The brackets an item nests in, by their opening character: `<` is one only where [`angled`] says so. */
+const CLOSING = {'(': ')', '[': ']', '{': '}'}
+
 /**
- * The line an item starting on line `start` of `code` (code alone, one string a line) ends on: its first `;` or `,`
- * outside brackets (`mod tests;`, a field or a variant), or the brace that closes its first; the last line when none
+ * Whether a `<` or `>` in `scan`'s item is a generic's bracket: in its signature, fields and types, but not in a body or
+ * past the `=` of a `const`, `static` or `type`, where it is an operator.
+ */
+function angled(scan) {
+  return !scan.expression && !scan.open.includes('{')
+}
+
+/** Reads a closing bracket in `scan`'s item: `outside` for one of the scope the item is in, `end` for its body's. */
+function close(scan, character) {
+  while (scan.open.at(-1) === '<') scan.open.pop()
+  if (scan.open.length === 0) return 'outside'
+  scan.open.pop()
+  return character === '}' && scan.open.length === 0 ? 'end' : undefined
+}
+
+/** Reads `text[at]`, code alone, in the item `scan` reads: `end` when the item ends there, `outside` past it. */
+function step(scan, text, at) {
+  const character = text[at]
+  const before = text[at - 1] ?? ' '
+  if (character in CLOSING || (character === '<' && angled(scan))) {
+    scan.open.push(character)
+  } else if (character === '>' && angled(scan) && before !== '-' && before !== '=' && scan.open.at(-1) === '<') {
+    scan.open.pop()
+  } else if (')]}'.includes(character)) {
+    return close(scan, character)
+  } else if (scan.open.length > 0) {
+    return undefined
+  } else if (character === ';' || (character === ',' && !scan.where)) {
+    return 'end'
+  } else if (character === '=' && !'=<>!'.includes(before) && !'=>'.includes(text[at + 1] ?? ' ')) {
+    scan.expression = true
+  } else if (!/\w/u.test(before) && /^where\b/u.test(text.slice(at))) {
+    scan.where = true
+  }
+  return undefined
+}
+
+/**
+ * The line an item starting on line `start` of `code` (code alone, one string a line) ends on, its attributes and
+ * brackets (`()`, `[]`, `{}` and a signature's `<>`) nested: the `}` that closes its body, or its first `;` or `,` outside
+ * them (`mod tests;`, a `use` or `const`, a field or a variant), a `where` clause's commas aside; the last line when none
  * comes. It never reaches past the scope it is in: a closing bracket of that scope ends it before that bracket's line,
- * or on it when the item starts there.
+ * or on it when the item has code there.
  */
 function itemEnd(code, start) {
-  let depth = 0
-  let opened = false
+  const scan = {open: [], expression: false, where: false}
   for (let line = start; line < code.length; line++) {
-    for (const character of code[line]) {
-      if ('{(['.includes(character)) {
-        depth++
-        if (character === '{') opened = true
-      } else if ('})]'.includes(character)) {
-        if (depth === 0) return Math.max(start, line - 1)
-        depth--
-        if (character === '}' && opened && depth === 0) return line
-      } else if ((character === ';' || character === ',') && depth === 0) return line
+    const text = code[line]
+    for (let at = 0; at < text.length; at++) {
+      const read = step(scan, text, at)
+      if (read === 'end') return line
+      if (read === 'outside') return text.slice(0, at).trim() ? line : Math.max(start, line - 1)
     }
   }
   return code.length - 1
@@ -71,9 +108,7 @@ export function rustWithoutTests(text) {
   const code = codeOnly(text).split('\n')
   for (let index = 0; index < lines.length; index++) {
     if (!testOnly(code[index])) continue
-    let start = index + 1
-    while (start < lines.length && code[start].trim().startsWith('#[')) start++
-    const end = itemEnd(code, start)
+    const end = itemEnd(code, index + 1)
     for (let blank = index; blank <= Math.min(end, lines.length - 1); blank++) lines[blank] = ''
     index = end
   }

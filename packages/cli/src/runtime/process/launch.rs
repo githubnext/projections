@@ -64,6 +64,45 @@ pub(crate) fn launch(program: impl AsRef<OsStr>, purpose: impl Into<String>) -> 
     }
 }
 
+/// How a process waited for within a limit went ([`wait_within`]).
+#[derive(Debug)]
+pub(crate) enum Waited {
+    /// It ended by itself.
+    Ended(ExitStatus),
+    /// It ran past the limit, and was stopped for it.
+    TimedOut,
+    /// Whether it ended couldn't be read; it was stopped.
+    Failed,
+}
+
+/// Waits for `child`, started as `recorded`, for at most `limit`, looking every `poll`: past it, it is stopped, and its
+/// record says it timed out and was stopped. Every probe that stops a program for a deadline waits through here.
+pub(crate) fn wait_within(child: &mut Child, recorded: &Start, limit: std::time::Duration, poll: std::time::Duration) -> Waited {
+    let start = std::time::Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                recorded.ended(status);
+                return Waited::Ended(status);
+            }
+            Ok(None) if start.elapsed() < limit => std::thread::sleep(poll),
+            Ok(None) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                recorded.timed_out();
+                return Waited::TimedOut;
+            }
+            Err(_) => {
+                let _ = child.kill();
+                if let Ok(status) = child.wait() {
+                    recorded.ended(status);
+                }
+                return Waited::Failed;
+            }
+        }
+    }
+}
+
 /// The absolute file the bare `name` is on the search path `path`, as `windows` would find it, looking only in its
 /// absolute directories: the chokepoint starts exactly the absolute program it found and recorded. Why not, when it
 /// isn't there.

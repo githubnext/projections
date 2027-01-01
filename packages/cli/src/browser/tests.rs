@@ -171,6 +171,12 @@ fn a_browser_that_never_answers_fails_after_the_callers_startup_budget_with_its_
     .expect("a silent browser fails");
     let message = format!("{error:#}");
     assert!(message.contains("within 1 s") && message.contains("still starting"), "{message}");
+    // Stopped for its startup budget, which its record says rather than the signal that stopped it.
+    let recorded = crate::runtime::process::started::listed()
+        .into_iter()
+        .find(|line| line.contains(&format!(": {} (browser)", silent.display())))
+        .expect("the browser's start is recorded");
+    assert!(recorded.ends_with(": timed out and was stopped"), "{recorded}");
 }
 
 #[cfg(unix)]

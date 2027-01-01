@@ -203,23 +203,12 @@ fn probe(dotnet: &Path, directory: &Path, environment: &BTreeMap<String, String>
     // Read while it runs: a full pipe would stop it before it exits.
     let stderr = drain(child.stderr.take()?);
     let stdout = drain(child.stdout.take()?);
-    let start = Instant::now();
-    let deadline = start + timeout;
-    let status = loop {
-        let waited = child.try_wait();
-        if let Ok(Some(status)) = waited {
-            break status;
-        }
-        if waited.is_ok() && start.elapsed() < timeout {
-            std::thread::sleep(PROBE_POLL);
-            continue;
-        }
-        let _ = child.kill();
-        let _ = child.wait();
-        recorded.timed_out();
-        return waited.is_ok().then_some(Probed::Unanswered);
+    let deadline = Instant::now() + timeout;
+    let status = match crate::runtime::wait_within(&mut child, &recorded, timeout, PROBE_POLL) {
+        crate::runtime::Waited::Ended(status) => status,
+        crate::runtime::Waited::TimedOut => return Some(Probed::Unanswered),
+        crate::runtime::Waited::Failed => return None,
     };
-    recorded.ended(status);
     // Within the same deadline: a process `dotnet` started may still hold its output open after it exits, which is as
     // unanswered as a `dotnet` that hasn't exited.
     let mut said = String::new();

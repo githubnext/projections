@@ -93,7 +93,7 @@ pub(super) fn build_once_in(records: Option<&Path>, root: &Path, definition: &Va
         })
         .transpose()
         .map_err(|error| format!("Couldn't record that the renderer is building: {error}"))?;
-    run(root, definition, &plan)?;
+    run(root, definition, &plan, COMMAND_TIMEOUT)?;
     if modified(&root.join(&plan.output)).is_none() {
         return Err(format!(
             "`{}` succeeded but wrote no {}/index.html: build.output names the directory it writes",
@@ -112,7 +112,8 @@ pub(super) fn build_once_in(records: Option<&Path>, root: &Path, definition: &Va
     Ok(())
 }
 
-fn run(root: &Path, definition: &Value, plan: &Plan) -> Result<(), String> {
+/// Runs `plan`'s `build.command`, stopping it once it has run for `timeout`.
+fn run(root: &Path, definition: &Value, plan: &Plan, timeout: std::time::Duration) -> Result<(), String> {
     let argv = plan.command.as_deref().unwrap_or_default();
     let shown = plan.display("build");
     let directory = root.join(&plan.package);
@@ -158,7 +159,7 @@ fn run(root: &Path, definition: &Value, plan: &Plan) -> Result<(), String> {
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break Ok(Some(status)),
-            Ok(None) if start.elapsed() > COMMAND_TIMEOUT => break Ok(None),
+            Ok(None) if start.elapsed() > timeout => break Ok(None),
             Ok(None) => std::thread::sleep(std::time::Duration::from_millis(50)),
             Err(error) => break Err(format!("`{shown}` failed: {error}")),
         }
@@ -189,7 +190,7 @@ fn run(root: &Path, definition: &Value, plan: &Plan) -> Result<(), String> {
         )),
         None => Err(format!(
             "`{shown}` was stopped after {} seconds{}",
-            COMMAND_TIMEOUT.as_secs(),
+            timeout.as_secs(),
             excerpt(&output)
         )),
     }
@@ -227,5 +228,32 @@ fn excerpt(output: &str) -> String {
         String::new()
     } else {
         format!(":\n{}", lines.join("\n"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    // A one-shot build stopped for running past its time is recorded as stopped for it.
+    #[cfg(unix)]
+    #[test]
+    fn a_one_shot_build_stopped_for_its_time_is_recorded_as_timed_out() {
+        let root = tempfile::tempdir().unwrap();
+        let package = root.path().join("r");
+        std::fs::create_dir_all(&package).unwrap();
+        std::fs::write(package.join("build.js"), "setTimeout(() => {}, 60000)").unwrap();
+        let plan = super::Plan {
+            package: "r".into(),
+            output: "r/out".into(),
+            command: Some(vec!["node".into(), "build.js".into()]),
+        };
+        let definition = serde_json::json!({"renderer": {"source": "r"}});
+        let error = super::run(root.path(), &definition, &plan, std::time::Duration::from_millis(200)).unwrap_err();
+        assert!(error.contains("was stopped after"), "{error}");
+        let directory = package.display().to_string();
+        let recorded = crate::runtime::process::started::listed()
+            .into_iter()
+            .find(|line| line.contains("(renderer build)") && line.contains(&format!(" in {directory}: ")))
+            .expect("the build's start is recorded");
+        assert!(recorded.ends_with(": timed out and was stopped"), "{recorded}");
     }
 }

@@ -82,6 +82,8 @@ pub struct Browser {
     child: Child,
     /// Its start in the run's record, which says how it ended once it is stopped.
     recorded: crate::runtime::Start,
+    /// Whether it ran past its startup budget without answering, so stopping it is stopping it for that deadline.
+    timed_out: bool,
     group: Group,
     writer: Arc<Mutex<Option<Writer>>>,
     messages: mpsc::Receiver<Result<Value, String>>,
@@ -165,6 +167,7 @@ impl Browser {
         let browser = Browser {
             child,
             recorded,
+            timed_out: false,
             group,
             writer: Arc::default(),
             messages,
@@ -180,7 +183,22 @@ impl Browser {
     }
 
     /// Connects to the started browser and waits, at most `startup`, until it answers.
+    /// [`Browser::connect_within`], marking the browser as stopped for its startup budget when it is still running,
+    /// uncanceled, once that budget has passed without an answer.
     fn connect(&mut self, pending: Pending, transport: Transport, startup: Duration) -> Result<()> {
+        let began = Instant::now();
+        let connected = self.connect_within(pending, transport, startup);
+        if connected.is_err()
+            && began.elapsed() >= startup
+            && !self.cancel.load(Ordering::SeqCst)
+            && matches!(self.child.try_wait(), Ok(None))
+        {
+            self.timed_out = true;
+        }
+        connected
+    }
+
+    fn connect_within(&mut self, pending: Pending, transport: Transport, startup: Duration) -> Result<()> {
         let deadline = Instant::now() + startup;
         let Pending { pipes, sender } = pending;
         #[cfg(not(unix))]
@@ -413,7 +431,7 @@ impl Browser {
         let stopped = self.group.stop(&mut self.child);
         let _ = self.child.kill();
         if let Ok(status) = self.child.wait() {
-            self.recorded.ended(status);
+            self.recorded.settled(status, self.timed_out);
         }
         stopped.and(self.group.drain())
     }

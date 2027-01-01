@@ -27,7 +27,7 @@ mod pipes;
 pub(crate) mod started;
 pub use failure::ProcessFailure;
 pub(super) use failure::SHOWN_BYTES;
-pub(crate) use launch::{Launch, launch};
+pub(crate) use launch::{Launch, Waited, launch, wait_within};
 pub(super) use program::has_directory;
 pub(crate) use program::{
     Finding, admissible, batch_environment, is_bare, located, path_of, probe_directory, probe_path, runs_as_batch, spawned, trusted,

@@ -77,11 +77,14 @@ export function comparedLine(index, {server, runUrl}, say) {
   return say('action.compared', {
     base: commit(index.base.revision),
     baseRun: run(index.base.run),
-    stackedBy: stacked ? say('action.stacked-by', {number: String(index.base.stacked)}) : '',
+    // One sentence in each variant: whether it was a stack and names the CLI select it, not clauses pieced together.
+    inStack: stacked ? 'yes' : 'no',
+    stacked: stacked ? String(index.base.stacked) : '',
     head: commit(index.head.revision),
     headRun: run(index.head.run),
     headCommit: shortCommit(index.head.head),
-    using: index.cli ? say('action.using-cli', {version}) : '',
+    withCli: index.cli ? 'yes' : 'no',
+    version,
     comparisonRun: runUrl ? say('action.comparison-run', {url: runUrl}) : '',
   })
 }

@@ -1,7 +1,7 @@
 {
   "action.affects": ".input {$count :integer useGrouping=never}\n.match $count\none {{This pull request affects {$count} projection: {$ids}.}}\n* {{This pull request affects {$count} projections: {$ids}.}}",
   "action.changes": "Changes",
-  "action.compared": "Compared {$base}{$baseRun}, the base branch commit{$stackedBy}, with {$head}{$headRun}, the merge commit of head {$headCommit}{$using}.{$comparisonRun}",
+  "action.compared": ".input {$inStack :string}\n.input {$withCli :string}\n.match $inStack $withCli\nyes yes {{Compared {$base}{$baseRun}, the base branch commit (projected by pull request #{$stacked}'s run, whose merge commit has its files), with {$head}{$headRun}, the merge commit of head {$headCommit}, using Projections {$version}.{$comparisonRun}}}\nyes * {{Compared {$base}{$baseRun}, the base branch commit (projected by pull request #{$stacked}'s run, whose merge commit has its files), with {$head}{$headRun}, the merge commit of head {$headCommit}.{$comparisonRun}}}\n* yes {{Compared {$base}{$baseRun}, the base branch commit, with {$head}{$headRun}, the merge commit of head {$headCommit}, using Projections {$version}.{$comparisonRun}}}\n* * {{Compared {$base}{$baseRun}, the base branch commit, with {$head}{$headRun}, the merge commit of head {$headCommit}.{$comparisonRun}}}",
   "action.comparison-run": "{{ [Comparison run]({$url}).}}",
   "action.images-in-artifact": "The images are in the [comparison artifact]({$url}).",
   "action.none-comparable-changed": "This pull request changes none of the projections it could be compared in.",
@@ -22,7 +22,6 @@
   "action.run-link": "{{ ([run]({$url}))}}",
   "action.see-workflow-run": "see the workflow run",
   "action.some-incomplete": "Some projections could not be compared. See their results below.",
-  "action.stacked-by": "{{ (projected by pull request #{$number}'s run, whose merge commit has its files)}}",
   "action.table-absent": "not produced at the base or the head",
   "action.table-added": "new",
   "action.table-changed": "changed",
@@ -37,6 +36,5 @@
   "action.table-unavailable": "not extracted at the base",
   "action.table-unchanged": "unchanged",
   "action.table-withheld": "not compared: the base came from the pull request below",
-  "action.unpublished": ".input {$run :string}\n.match $run\nlinked {{This run couldn't publish it to the Artifacts tab: {$reason}. See the warning in the [comparison run]({$url}).}}\n* {{This run couldn't publish it to the Artifacts tab: {$reason}.}}",
-  "action.using-cli": "{{, using Projections {$version}}}"
+  "action.unpublished": ".input {$run :string}\n.match $run\nlinked {{This run couldn't publish it to the Artifacts tab: {$reason}. See the warning in the [comparison run]({$url}).}}\n* {{This run couldn't publish it to the Artifacts tab: {$reason}.}}"
 }

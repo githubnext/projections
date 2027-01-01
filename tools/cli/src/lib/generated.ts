@@ -158,10 +158,9 @@ export const generators: Generator[] = [
       'packages/renderers/sdk/src/presentation/messages/**',
       'packages/renderers/sdk/src/constants.ts',
       'packages/renderers/sdk/package.json',
-      // What the bundle takes from the schemas: their constants and `codeSpan`.
-      'packages/schemas/src/index.ts',
-      'packages/schemas/src/constants.ts',
-      'packages/schemas/src/database-rules.ts',
+      // What the bundle takes from the schemas: their constants (which read the API contract and the domains) and
+      // `codeSpan`. Any of their sources may reach it, so each is an input.
+      'packages/schemas/src/*.ts',
       'packages/integrations/github-action/scripts/words-module.mjs',
     ],
     generate: [

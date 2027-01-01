@@ -39,21 +39,24 @@ function testOnly(line) {
 }
 
 /**
- * The line an item starting on line `start` of `code` (code alone, one string a line) ends on: its first `;` outside
- * braces (`mod tests;`), or the brace that closes its first; the last line when neither comes.
+ * The line an item starting on line `start` of `code` (code alone, one string a line) ends on: its first `;` or `,`
+ * outside brackets (`mod tests;`, a field or a variant), or the brace that closes its first; the last line when none
+ * comes. It never reaches past the scope it is in: a closing bracket of that scope ends it before that bracket's line,
+ * or on it when the item starts there.
  */
 function itemEnd(code, start) {
   let depth = 0
   let opened = false
   for (let line = start; line < code.length; line++) {
     for (const character of code[line]) {
-      if (character === '{') {
+      if ('{(['.includes(character)) {
         depth++
-        opened = true
-      } else if (character === '}') {
+        if (character === '{') opened = true
+      } else if ('})]'.includes(character)) {
+        if (depth === 0) return Math.max(start, line - 1)
         depth--
-        if (opened && depth === 0) return line
-      } else if (character === ';' && depth === 0) return line
+        if (character === '}' && opened && depth === 0) return line
+      } else if ((character === ';' || character === ',') && depth === 0) return line
     }
   }
   return code.length - 1

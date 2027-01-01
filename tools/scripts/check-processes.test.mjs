@@ -34,6 +34,33 @@ test('an item compiled only for tests is left out, and the lines after it keep t
   assert.deepEqual(findings('#[cfg(test)]\nmod tests;\nfn e() { Command::new("git"); }', rust), [3])
 })
 
+test('a test-only field or variant ends the item there, and the code after its scope is still read', () => {
+  const text = [
+    'pub struct Recording {',
+    '    pub frames: Vec<u8>,',
+    '    #[cfg(test)]',
+    '    navigations: usize,',
+    '}',
+    '',
+    'fn record(program: &str) {',
+    '    Command::new(program).spawn();',
+    '}',
+    'enum Kind {',
+    '    #[cfg(test)]',
+    '    Fake(Vec<(u8, u8)>),',
+    '    Real',
+    '}',
+    'fn again() { Command::new("git"); }',
+    'struct Last {',
+    '    #[cfg(test)]',
+    '    only: u8',
+    '}',
+    'fn last() { Command::new("cp"); }',
+  ].join('\n')
+  assert.deepEqual(findings(text, rust), [8, 15, 20])
+  assert.equal(rustWithoutTests(text).split('\n')[4], '}')
+})
+
 test('test files, the chokepoint and code outside the CLI are not read', () => {
   assert.equal(rust.read('packages/cli/src/doctor/go.rs'), true)
   assert.equal(rust.read('packages/cli/src/runtime/process.rs'), true)

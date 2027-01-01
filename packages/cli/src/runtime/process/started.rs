@@ -348,6 +348,9 @@ mod tests {
             .into_iter()
             .find(|line| line.contains("(test a missing program)"))
             .expect("the failed start is recorded");
-        assert!(line.contains("didn't start: projections-no-such-program isn't on PATH"), "{line}");
+        assert!(
+            line.contains("didn't start: projections-no-such-program isn't in an absolute directory on PATH"),
+            "{line}"
+        );
     }
 }

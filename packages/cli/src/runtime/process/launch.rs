@@ -43,14 +43,14 @@ const INHERITED: Defaults = [Stdio::inherit, Stdio::inherit, Stdio::inherit];
 const COLLECTED: Defaults = [Stdio::null, Stdio::piped, Stdio::piped];
 
 /// `program`, to start for `purpose` (a few words: `Git`, `ask Go its version`). A bare name (`open`, `cp`) is found
-/// on this process's `PATH` as [`super::which`] finds it, never in the directory the CLI runs in; a path starts as it
-/// is, as the runner's programs do, which it has found already.
+/// on this process's `PATH` ([`found_on`]), and the absolute file found is what starts and what is recorded; a path
+/// starts as it is, as the runner's programs do, which it has found already.
 pub(crate) fn launch(program: impl AsRef<OsStr>, purpose: impl Into<String>) -> Launch {
     let program = program.as_ref();
     let (found, missing) = match program.to_str().filter(|name| super::is_bare(name)) {
-        Some(name) => match super::which(name) {
-            Some(found) => (found.into_os_string(), None),
-            None => (program.to_owned(), Some(format!("{name} isn't on PATH"))),
+        Some(name) => match found_on(name, std::env::var_os("PATH").as_deref(), cfg!(windows)) {
+            Ok(found) => (found.into_os_string(), None),
+            Err(missing) => (program.to_owned(), Some(missing)),
         },
         None => (program.to_owned(), None),
     };
@@ -62,6 +62,15 @@ pub(crate) fn launch(program: impl AsRef<OsStr>, purpose: impl Into<String>) -> 
         missing,
         streams: Streams::default(),
     }
+}
+
+/// The absolute file the bare `name` is on the search path `path`, as `windows` would find it, looking only in its
+/// absolute directories: the chokepoint starts exactly the absolute program it found and recorded. Why not, when it
+/// isn't there.
+fn found_on(name: &str, path: Option<&OsStr>, windows: bool) -> Result<std::path::PathBuf, String> {
+    path.and_then(|path| super::program::search(name, path, windows, Some(&[])))
+        .filter(|found| found.is_absolute())
+        .ok_or_else(|| format!("{name} isn't in an absolute directory on PATH"))
 }
 
 impl Launch {
@@ -184,5 +193,46 @@ impl Launch {
             None => std::env::current_dir().ok(),
         };
         started::record(self.command.get_program(), &self.purpose, directory, outcome)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::found_on;
+
+    /// A search path of `directories`.
+    fn path(directories: &[std::path::PathBuf]) -> std::ffi::OsString {
+        std::env::join_paths(directories).unwrap()
+    }
+
+    // Only a file in an absolute directory of PATH is found, and it is found by its absolute path; an empty or relative
+    // entry is never searched.
+    #[cfg(unix)]
+    #[test]
+    fn a_bare_name_is_found_only_in_an_absolute_directory_of_path() {
+        use std::os::unix::fs::PermissionsExt;
+        let directory = tempfile::tempdir().unwrap();
+        let tool = directory.path().join("projections-launch-tool");
+        std::fs::write(&tool, "#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(0o755)).unwrap();
+        // The same directory named relative to where the test runs.
+        let current = std::env::current_dir().unwrap();
+        let relative = current
+            .components()
+            .skip(1)
+            .map(|_| std::path::PathBuf::from(".."))
+            .chain([directory.path().strip_prefix("/").unwrap().to_path_buf()])
+            .collect::<std::path::PathBuf>();
+        assert!(relative.is_relative() && relative.join("projections-launch-tool").is_file());
+        let name = "projections-launch-tool";
+        for skipped in [path(std::slice::from_ref(&relative)), path(&[std::path::PathBuf::new(), relative])] {
+            assert_eq!(
+                found_on(name, Some(&skipped), false),
+                Err(format!("{name} isn't in an absolute directory on PATH")),
+                "{skipped:?}"
+            );
+        }
+        assert_eq!(found_on(name, Some(&path(&[directory.path().to_path_buf()])), false), Ok(tool));
+        assert!(found_on(name, None, false).is_err());
     }
 }

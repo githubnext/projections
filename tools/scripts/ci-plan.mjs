@@ -99,6 +99,7 @@ const files = plan.full.length
 const modes = {
   draft: `A draft pull request: its cheap jobs alone (${list(rules.draft.jobs)}). Marking it ready for review runs its plan.`,
   smoke: `The smoke set: ${rules.smoke.description}.`,
+  release: `The release set, since the cut this version commit bumps passed a full run: ${rules.release.description}.`,
   change: plan.full.length ? `Everything runs: ${plan.full.join('; ')}.` : `${plan.files.length} changed files, by .github/ci-rules.json.`,
 }
 const platforms = plan.platforms.length

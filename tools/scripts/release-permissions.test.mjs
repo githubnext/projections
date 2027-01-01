@@ -72,3 +72,30 @@ test('inline and flow-style permissions are read', () => {
   assert.deepEqual(jobs.host, {})
   assert.throws(() => read('jobs:\n  plan:\n    permissions: read\n'), /unrecognized permissions/u)
 })
+
+test('quoted permissions keys are read', () => {
+  const found = problems(release.replace(/^ {2}host:\n/mu, '  host:\n    "permissions": write-all\n'))
+  assert.ok(found.includes('host: packages: write (from its own block) is wider than none'), found.join('\n'))
+  assert.ok(
+    found.every(problem => problem.startsWith('host: ')),
+    found.join('\n'),
+  )
+  assert.deepEqual(read('"permissions":\n  "contents": "read"\njobs:\n  \'plan\':\n    \'permissions\': {}\n'), {
+    top: {contents: 'read'},
+    jobs: {plan: {}},
+  })
+})
+
+test('a job header with a comment starts a new job', () => {
+  const helper = withBuildPermissions('').replace(
+    /^ {2}build-global-artifacts:$/mu,
+    '  helper: # comment\n    permissions:\n      "contents": "read"\n  build-global-artifacts:',
+  )
+  assert.match(problems(helper).join('\n'), /^build-local-artifacts: no permissions block/mu)
+})
+
+test('a job header or job line it cannot read fails rather than being skipped', () => {
+  assert.throws(() => read('jobs:\n  plan: {}\n'), /unrecognized job line/u)
+  assert.throws(() => read('jobs:\n   plan:\n'), /unrecognized job line/u)
+  assert.throws(() => read('jobs:\n  plan:\n    - permissions\n'), /unrecognized job line/u)
+})

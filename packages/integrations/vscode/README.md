@@ -61,9 +61,8 @@ for why and how.
   projection it shows, whatever tab is active (like the Markdown preview's
   lock); **Follow the Active Projection** undoes it.
 - **Projections: Compare All Projections**: Compares the choice's revisions for
-  every projection that can run here (built-in extractors, and repository code
-  in a trusted workspace), one job at a time, so every row's badge and the
-  view's badge say how much changed.
+  every projection, one job at a time, so every row's badge and the view's badge
+  say how much changed.
 - **Projections: Refresh Projection**: A projection row's inline action (or the
   tab in front's): extracts its open tabs again (or shows the revisions their
   choice moved to), or counts its changes again when none is open. Nothing else
@@ -73,9 +72,9 @@ for why and how.
   (`.github/projections/environment.json`, such as `npm ci`) in the working tree
   or the workspace Projections keeps for a commit, as `projections prepare`
   does, with progress, cancellation and the **Projections: Prepare** output
-  channel. In a trusted workspace only: the steps are repository code. The
-  `projections.workspace` setting chooses the workspace strategy (passed as
-  `--workspace`).
+  channel. In a trusted workspace only, as every backend is (see
+  [Restricted Mode](#restricted-mode)). The `projections.workspace` setting
+  chooses the workspace strategy (passed as `--workspace`).
 - **Projections: Refresh**: Reads the definitions, candidates and revisions
   again (they also refresh on every working-tree change).
 - **Projections: New Projection…**: The Projections view's title button
@@ -116,17 +115,16 @@ for why and how.
   diff before writing it), copies the prompt, or opens the guide. In the
   Projections view's `…` menu, the Explore view, and Suggested's welcome after
   the first adoption.
-- **Projections: Open Artifact…**: A saved extraction, comparison or pull
-  request review (`projections show --output`, `projections pr --output`), as it
-  was saved, running nothing (`serve --stdio --document`); also in the
-  Explorer's context menu on `.json` files.
+- **Projections: Open Artifact…**: A saved extraction or comparison
+  (`projections show --output`, `projections compare --output`, or an artifact
+  CI published), as it was saved, running nothing (`serve --stdio --document`),
+  so it opens in Restricted Mode too; also in the Explorer's context menu on
+  `.json` files.
 - **Projections: Open Renderer Scenarios…**: The renderer and comparator
   workbench on a directory's `scenarios.json` (a renderer package, with its
-  built bundle when it has one and the workspace is trusted; in Restricted Mode
-  neither it nor any bundle the scenarios name runs, since they are repository
-  code, and the scenarios use the built-in renderer for their schema; trusting
-  the workspace restarts the panel's backend with them): every scenario through
-  the real host view, its comparator (rules included) and the renderer checks
+  built bundle when it has one; the bundles are repository code, so the panel's
+  backend starts once the workspace is trusted): every scenario through the real
+  host view, its comparator (rules included) and the renderer checks
   (`serve --stdio --fixtures`); also in the Explorer's context menu on folders,
   and the Definition view's Renderer → Scenarios. The bundle reloads when it is
   rebuilt (by the extension while a tab of its projection is open, see
@@ -136,11 +134,11 @@ for why and how.
   `npm run workbench` in a scaffolded renderer: `projections-renderer-workbench`
   from `@githubnext/projections-sdk`).
 
-A panel starts `projections serve --stdio` for its workspace folder, with
-`--trust` in a trusted workspace; Adopt… uses the folder's running backend (the
-side bar's, a panel's or the Testing view's), or starts one for the command. It
-takes `{projections?, write?: false}` when another extension or a test runs it:
-the candidates without asking, and a preview only.
+A panel starts `projections serve --stdio` for its workspace folder; Adopt… uses
+the folder's running backend (the side bar's, a panel's or the Testing view's),
+or starts one for the command. It takes `{projections?, write?: false}` when
+another extension or a test runs it: the candidates without asking, and a
+preview only.
 
 Evidence locations and the definition file path open in the editor at their
 line, **Reveal Before/After in source control** in the Inspector's command
@@ -230,14 +228,13 @@ folder's backend without opening a panel.
   created, changed or deleted, or the projections change.
 - **Running** (**Run**, the default profile) checks each projection once and
   runs `POST /api/comparator-tests/run` per file (for the projection the case is
-  under): everything, a projection, a check, a file, or chosen cases. It needs
-  no trust, since comparators run in the sandboxed interpreter (checks run what
-  the workspace's trust allows). A failed case gets one message per failure, at
-  the failure's location, with the expected and actual values as a diff when the
-  failure has them (a snapshot's own diff follows its message). Skipped cases
-  (revision cases whose extractor is repository code, in an untrusted workspace)
-  say why in the run's output. A file's own problems mark it errored. Cancelling
-  a run cancels its requests (`$/cancelRequest`). There is no debug profile.
+  under): everything, a projection, a check, a file, or chosen cases.
+  Comparators run in the sandboxed interpreter. A failed case gets one message
+  per failure, at the failure's location, with the expected and actual values as
+  a diff when the failure has them (a snapshot's own diff follows its message).
+  Skipped cases say why in the run's output. A file's own problems mark it
+  errored. Cancelling a run cancels its requests (`$/cancelRequest`). There is
+  no debug profile.
 - **Rule tests** are one item per case of a projection's `rules.test.yaml` (or
   `X.rules.test.yaml`), at its line, so the gutter runs a case, and one more,
   **Every rule fires and has a conforming witness**, which fails with each rule
@@ -247,14 +244,12 @@ folder's backend without opening a panel.
   [Structural rules](../../../docs/runner/structural-rules.md)). A failed case
   gets one message per rule it expects something of, at that expectation, with
   what it expected and what the rule found as a diff. Rule tests run in the
-  sandboxed interpreter, so they need no trust, and a rules or tests file that
-  doesn't load marks its cases errored, with where. Their step (Rule tests) is
-  left to the cases, as the comparator tests' is.
+  sandboxed interpreter, and a rules or tests file that doesn't load marks its
+  cases errored, with where. Their step (Rule tests) is left to the cases, as
+  the comparator tests' is.
 - **Update snapshots**, a second run profile, sends `update: true` for the
   comparator tests (rule tests have no snapshots, so it skips them), which
-  writes snapshot files, so it exists only in a trusted workspace (the backend's
-  `--trust`; it answers 403 without it). Snapshots written are listed in the
-  run's output.
+  writes snapshot files. Snapshots written are listed in the run's output.
 
 Results are in the Testing view and Test Results; definition problems stay in
 Problems.
@@ -264,9 +259,24 @@ Problems.
 ![A comparator test file with a run button in the gutter at each case, Dark Modern](../../../docs/design/images/desktop-surfaces/comparator-test-gutter-dark.png)
 
 The panels, the Testing view and the Adopt command share one backend per folder:
-whichever needs it first starts it, it restarts with `--trust` when the
-workspace is trusted (the view lists again and an open panel reloads), and it
-stops when nothing holds it.
+whichever needs it first starts it, it starts when the workspace is trusted
+after Restricted Mode refused it (the view lists again and an open panel
+reloads), and it stops when nothing holds it.
+
+## Restricted Mode
+
+Projections runs your projections' code as a test runner runs tests: their
+extractors, renderers and the programs they start. Whether to run them is the
+workspace's trust, so in
+[Restricted Mode](https://code.visualstudio.com/docs/editing/workspaces/workspace-trust)
+the extension starts no backend for the workspace's repository or for renderer
+scenarios (whose bundles are repository code). The Projections view says
+"Projections runs your projections' code as a test runner runs tests. Trust this
+workspace to run them." with **Manage Workspace Trust**, and a panel that opens
+meanwhile says the same. Open Artifact… still opens saved extractions and
+comparisons, which run nothing. Once the workspace is trusted, the refused
+backends start, the views read them and open panels reload. The extension passes
+no `--trust` to the CLI, whose flag is deprecated and ignored.
 
 ## Structural rules
 
@@ -362,10 +372,9 @@ tools run without asking. The writes (`adopt`, `set_part`, `update_snapshots`)
 preview first: the confirmation shows the files they would write or the
 definition's diff, and only once the person approves do they write exactly that
 (if the files changed meanwhile, nothing is written and the agent gets the new
-preview). Trust is the workspace's: in Restricted Mode, a projection whose
-extractor is repository code doesn't run and the writes aren't offered (except
-adopting while the repository defines no projections yet), as with the commands.
-`package.json`'s `languageModelTools` are generated from the CLI's catalog:
+preview). Trust is the workspace's: in Restricted Mode no backend runs, so the
+tools run nothing (see [Restricted Mode](#restricted-mode)). `package.json`'s
+`languageModelTools` are generated from the CLI's catalog:
 `node scripts/tools.mjs` after changing a tool (`test/tools.test.mjs` fails
 until they match).
 

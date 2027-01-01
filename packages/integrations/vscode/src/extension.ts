@@ -258,10 +258,10 @@ export function activate(context: vscode.ExtensionContext) {
         selection: new vscode.Range(line, column, line, column),
       })
     }),
-    // The repository's own code runs once the workspace is trusted: its backends, and renderer scenarios' (whose
-    // bundles are repository code), restart with --trust.
+    // Projections runs the repository's projections once the workspace is trusted: the backends Restricted Mode refused
+    // (its folders' and renderer scenarios') start, and what holds them reads them.
     vscode.workspace.onDidGrantWorkspaceTrust(
-      () => void backends.restart(source => source.kind === 'repository' || source.kind === 'fixtures', 'The workspace is now trusted'),
+      () => void backends.resume(source => source.kind !== 'document', 'The workspace is now trusted'),
     ),
     // The network settings are the backend's arguments, so a change restarts each folder's backend they change.
     vscode.workspace.onDidChangeConfiguration(event => {

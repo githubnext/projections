@@ -54,5 +54,4 @@ test("the Renderer row's words", () => {
   assert.equal(failed.description, 'build failed')
   assert.match(failed.detail, /npm run watch.*cards/u)
   assert.match(failed.detail, /Expected ";"/u)
-  assert.match(buildRow({phase: 'untrusted', script: 'watch'}).detail, /trust the workspace/u)
 })

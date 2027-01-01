@@ -27,6 +27,7 @@ import {PairSummaries} from './updates.js'
 import type {ChangeRecord, Staleness, WorkingIdentity} from './staleness.js'
 import type {TabSummary} from './projections/rows.js'
 import {noop} from './noop.ts'
+import {isRestrictedMode} from './sources.ts'
 import {folderRefreshMs, keptRecords, statusOk} from './constants.ts'
 
 /** One workspace folder's projections, read from its shared backend and refreshed on its `changes` notifications. */
@@ -110,7 +111,8 @@ export class FolderModel implements vscode.Disposable {
         this.schedule()
       })
     }
-    // A replaced backend (trust granted, or it exited) is subscribed to and read again; its generations start over.
+    // A replaced backend (one started once the workspace is trusted, or after it exited) is subscribed to and read again;
+    // its generations start over.
     this.stopListening = lease.onDidChange(runner => {
       this.records = []
       this.generation = 0
@@ -159,8 +161,12 @@ export class FolderModel implements vscode.Disposable {
       this.resolve('refs')
       this.error = undefined
     } catch (error) {
-      this.error = error instanceof Error ? error.message : String(error)
-      this.output.warn(`Projections in ${this.folder.name}: ${this.error}`)
+      // Restricted Mode is no error: the view's welcome says why nothing is read, and trusting the workspace reads it.
+      if (isRestrictedMode(error)) this.error = undefined
+      else {
+        this.error = error instanceof Error ? error.message : String(error)
+        this.output.warn(`Projections in ${this.folder.name}: ${this.error}`)
+      }
     }
     this.changed.fire()
   }

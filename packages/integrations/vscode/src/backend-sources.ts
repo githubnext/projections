@@ -3,7 +3,7 @@ import type {BackendPool} from './backends.js'
 import {networkArguments, workspaceArguments} from './environment-model.js'
 import {startRunner, type Runner} from './runner.js'
 import {ensureExecutable, incompatibility, resolveCli} from './runner/cli.js'
-import {scenarioRenderer, sourceArguments} from './sources.js'
+import {rendererPackage, restrictedRefusal, sourceArguments} from './sources.js'
 
 /**
  * What a panel presents: a repository folder (the Inspector and Explore), a saved extraction, comparison or pull
@@ -35,10 +35,14 @@ export function sourceRoot(source: PanelSource): vscode.Uri {
 }
 
 /**
- * Starts `projections serve --stdio` for a source: the configured CLI, else the bundled one (see `resolveCli`), with
- * `--trust` for a repository or renderer scenarios in a trusted workspace. A CLI this extension can't use is refused with why.
+ * Starts `projections serve --stdio` for a source: the configured CLI, else the bundled one (see `resolveCli`). A
+ * repository's or scenarios directory's backend runs repository code, so in Restricted Mode it isn't started
+ * (`restrictedRefusal`): this rejects with a `RestrictedModeError`, and trusting the workspace starts it
+ * (`BackendPool.resume`). A saved document's starts either way. A CLI this extension can't use is refused with why.
  */
 export async function launch(context: vscode.ExtensionContext, output: vscode.LogOutputChannel, source: PanelSource): Promise<Runner> {
+  const refused = restrictedRefusal(source.kind, vscode.workspace.isTrusted)
+  if (refused) throw refused
   const cli = resolveCli({
     setting: vscode.workspace.getConfiguration('projections').get<string>('cliPath'),
     extensionPath: context.extensionPath,
@@ -47,19 +51,13 @@ export async function launch(context: vscode.ExtensionContext, output: vscode.Lo
   const {version: declared} = context.extension.packageJSON as {version?: unknown}
   const version = typeof declared === 'string' ? declared : '0.0.0'
   const path = sourceTarget(source)?.fsPath
-  const scenarios = source.kind === 'fixtures' && path ? scenarioRenderer(path, vscode.workspace.isTrusted) : undefined
-  if (scenarios?.withheld) {
-    void vscode.window.showWarningMessage(
-      "This renderer package's own renderer is repository code, which runs only in a trusted workspace: its scenarios use the built-in renderer for their schema.",
-    )
-  }
+  // A renderer package's scenarios are drawn by its own renderer.
+  const renderer = source.kind === 'fixtures' && path ? rendererPackage(path) : false
   return startRunner({
     executable: cli.path,
     repository: sourceRoot(source).fsPath,
-    // A scenarios backend's --trust serves only the renderer bundles its scenarios name.
-    trust: (source.kind === 'repository' || source.kind === 'fixtures') && vscode.workspace.isTrusted,
     args: [
-      ...sourceArguments({kind: source.kind, ...(path ? {path} : {}), renderer: scenarios?.renderer ?? false}),
+      ...sourceArguments({kind: source.kind, ...(path ? {path} : {}), renderer}),
       // The folder's own settings, which a multi-root workspace may set apart.
       ...(source.kind === 'repository' ? repositoryArguments(vscode.workspace.getConfiguration('projections', source.folder.uri)) : []),
     ],

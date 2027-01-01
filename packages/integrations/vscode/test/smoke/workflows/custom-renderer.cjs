@@ -77,42 +77,36 @@ module.exports = async function customRenderer({folder, tests, api}) {
   const cardsBuild = () => api.rendererBuilds().find(item => item.projection === 'cards')
   const rendererRow = async () => (await api.definition()).rows.find(row => row.kind === 'renderer')
   await saveSource('export const cards = 2\n')
-  if (vscode.workspace.isTrusted) {
-    await until('the renderer built by its watch task', async () => {
-      const build = cardsBuild()
-      return build?.running && build.state.phase === 'built' ? build : undefined
-    })
-    assert.ok(vscode.tasks.taskExecutions.some(execution => execution.task.definition.type === 'projections-renderer'))
-    await vscode.commands.executeCommand('projections.openProjection', folder, 'cards', {preview: false})
-    await until('the Renderer row says built', async () => /· built$/u.test((await rendererRow())?.description ?? '') || undefined)
-    // A failed build: the Renderer row says so with its error, and Problems has it.
-    await saveSource('FAIL\n')
-    // Vite prints a header ("Transform failed with 1 error:") before the located error, and a pipe may deliver
-    // them apart: the build has failed at the header, and has its error once the located line is read.
-    await until('the build failed with its located error', async () => {
-      const {state} = cardsBuild() ?? {}
-      return state?.phase === 'failed' && state.located ? true : undefined
-    })
-    assert.equal(cardsBuild().state.error, 'main.tsx:1:1: The source says FAIL')
-    await vscode.commands.executeCommand('projections.openProjection', folder, 'cards', {preview: false})
-    const failedRow = await until('the Renderer row says it failed', async () => {
-      const row = await rendererRow()
-      return /build failed$/u.test(row?.description ?? '') ? row : undefined
-    })
-    assert.match(failedRow.tooltip, /main\.tsx:1:1: The source says FAIL/u)
-    // On the file the build names (its real path: macOS's temporary directory is under /private).
-    const problem = await until('the error in Problems', async () =>
-      vscode.languages.getDiagnostics().find(([, items]) => items.some(item => /The source says FAIL/u.test(item.message))),
-    )
-    // The URI's path, '/'-separated on every platform.
-    assert.match(problem[0].path, /cards\/src\/main\.tsx$/u)
-    await saveSource('export const cards = 3\n')
-    await until('built again', async () => (cardsBuild()?.state.phase === 'built' ? true : undefined))
-  } else {
-    // Nothing runs in an untrusted workspace: the row says it needs trust.
-    await until('the build waiting for trust', async () => (cardsBuild()?.state.phase === 'untrusted' ? true : undefined))
-    assert.equal(cardsBuild().running, false)
-  }
+  await until('the renderer built by its watch task', async () => {
+    const build = cardsBuild()
+    return build?.running && build.state.phase === 'built' ? build : undefined
+  })
+  assert.ok(vscode.tasks.taskExecutions.some(execution => execution.task.definition.type === 'projections-renderer'))
+  await vscode.commands.executeCommand('projections.openProjection', folder, 'cards', {preview: false})
+  await until('the Renderer row says built', async () => /· built$/u.test((await rendererRow())?.description ?? '') || undefined)
+  // A failed build: the Renderer row says so with its error, and Problems has it.
+  await saveSource('FAIL\n')
+  // Vite prints a header ("Transform failed with 1 error:") before the located error, and a pipe may deliver
+  // them apart: the build has failed at the header, and has its error once the located line is read.
+  await until('the build failed with its located error', async () => {
+    const {state} = cardsBuild() ?? {}
+    return state?.phase === 'failed' && state.located ? true : undefined
+  })
+  assert.equal(cardsBuild().state.error, 'main.tsx:1:1: The source says FAIL')
+  await vscode.commands.executeCommand('projections.openProjection', folder, 'cards', {preview: false})
+  const failedRow = await until('the Renderer row says it failed', async () => {
+    const row = await rendererRow()
+    return /build failed$/u.test(row?.description ?? '') ? row : undefined
+  })
+  assert.match(failedRow.tooltip, /main\.tsx:1:1: The source says FAIL/u)
+  // On the file the build names (its real path: macOS's temporary directory is under /private).
+  const problem = await until('the error in Problems', async () =>
+    vscode.languages.getDiagnostics().find(([, items]) => items.some(item => /The source says FAIL/u.test(item.message))),
+  )
+  // The URI's path, '/'-separated on every platform.
+  assert.match(problem[0].path, /cards\/src\/main\.tsx$/u)
+  await saveSource('export const cards = 3\n')
+  await until('built again', async () => (cardsBuild()?.state.phase === 'built' ? true : undefined))
   // Once no tab of the projection is open, its watcher stops.
   await vscode.commands.executeCommand('workbench.action.closeAllEditors')
   await until('the watcher stopped', async () => (cardsBuild() ? undefined : true))

@@ -1,7 +1,6 @@
 // Runs inside VS Code's extension host, in order with the other workflows (see ../suite.cjs).
 /* eslint-disable @typescript-eslint/no-require-imports -- VS Code loads extension tests with require() */
 const assert = require('node:assert/strict')
-const vscode = require('vscode')
 const {until} = require('../helpers.cjs')
 
 module.exports = async function testing({tests}) {
@@ -28,7 +27,7 @@ module.exports = async function testing({tests}) {
     ['Definition valid', 'Extraction', 'Determinism', 'Scope', 'Renderer checks'],
   )
   assert.equal(testFile.error, undefined)
-  assert.equal(tests.profiles().includes('Update snapshots'), vscode.workspace.isTrusted)
+  assert.ok(tests.profiles().includes('Update snapshots'))
   const results = await tests.run()
   assert.equal(results['tools/first.comparator.test.yaml#core leads']?.state, 'passed', JSON.stringify(results))
   const failed = results['tools/first.comparator.test.yaml#billing leads']

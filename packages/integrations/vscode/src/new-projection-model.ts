@@ -307,6 +307,6 @@ export function agentPrompt(output: string, description: string, id: string): st
   const what = description.trim().replace(/[.\s]+$/u, '')
   const prompt =
     (printed ?? '') ||
-    `Build the "${id}" projection in this repository so it shows <what this projection should show>. Follow the projections skill, and verify it with \`projections check -p ${id} --trust\` before you finish.`
+    `Build the "${id}" projection in this repository so it shows <what this projection should show>. Follow the projections skill, and verify it with \`projections check -p ${id}\` before you finish.`
   return prompt.replace(/<what this projection should show>/u, what)
 }

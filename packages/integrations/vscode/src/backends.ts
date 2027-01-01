@@ -23,8 +23,9 @@ interface Entry<S> {
 /**
  * One `projections serve --stdio` backend per source (a workspace folder, a saved document, a scenarios directory),
  * shared by everything that uses it: the Inspector panel, the comparator test view and one-off commands. A backend
- * starts on first use, is replaced on `restart` (workspace trust granted) or after it exits, and stops when its last
- * holder releases it.
+ * starts on first use, is replaced on `restart` (its settings changed) or after it exits, and stops when its last
+ * holder releases it. One that couldn't start (a repository's, in Restricted Mode) starts on `resume` (the workspace is
+ * trusted), and its holders hear about it as about a replacement.
  */
 export class BackendPool<S> {
   private readonly entries = new Map<string, Entry<S>>()
@@ -95,7 +96,7 @@ export class BackendPool<S> {
     return starting
   }
 
-  /** Replaces the running backends of the sources `which` selects, for example with `--trust` once the workspace is trusted. */
+  /** Replaces the running backends of the sources `which` selects, for example with a setting's new arguments. */
   async restart(which: (source: S) => boolean, reason: string): Promise<void> {
     await Promise.all(
       [...this.entries.values()]
@@ -105,6 +106,21 @@ export class BackendPool<S> {
           const previous = entry.runner
           entry.runner = undefined
           void previous?.then(runner => runner.stop(), noop)
+          await this.current(entry).catch(noop)
+        }),
+    )
+  }
+
+  /**
+   * Starts the held backends of the sources `which` selects that were asked for and aren't running (refused in
+   * Restricted Mode, say), so their holders, told through `onDidChange`, read them now rather than on next use.
+   */
+  async resume(which: (source: S) => boolean, reason: string): Promise<void> {
+    await Promise.all(
+      [...this.entries.values()]
+        .filter(entry => entry.started && !entry.runner && which(entry.source))
+        .map(async entry => {
+          this.log(`${reason}; starting the Projections backend`)
           await this.current(entry).catch(noop)
         }),
     )

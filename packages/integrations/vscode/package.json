@@ -54,7 +54,7 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "In a Restricted Mode workspace the Inspector runs only built-in extractors and renderers; the repository's own extractor and renderer code runs once the workspace is trusted (projections serve --stdio --trust)."
+      "description": "Projections runs your projections' code as a test runner runs tests, so in Restricted Mode it runs nothing for the workspace's repository: no backend starts until you trust the workspace. Saved artifacts (Open Artifact…) still open, as they run nothing, and renderer scenarios use the built-in renderer for their schema."
     },
     "virtualWorkspaces": false
   },
@@ -440,13 +440,18 @@
       },
       {
         "view": "projections.projections",
+        "contents": "Projections runs your projections' code as a test runner runs tests. Trust this workspace to run them.\n[Manage Workspace Trust](command:workbench.trust.manage)",
+        "when": "workspaceFolderCount > 0 && !isWorkspaceTrusted"
+      },
+      {
+        "view": "projections.projections",
         "contents": "This repository defines no projections yet. Find the ones that apply here and try them on recent changes, or start one of your own.\n[Explore this repository](command:projections.exploreRepository)\n[New projection…](command:projections.newProjection)\nSee what each built-in reads and shows in the [built-ins' documentation](command:projections.openDocumentation?%5B%22index.md%22%5D).",
-        "when": "workspaceFolderCount > 0 && projections.loaded && !projections.hasDefinitions"
+        "when": "workspaceFolderCount > 0 && isWorkspaceTrusted && projections.loaded && !projections.hasDefinitions"
       },
       {
         "view": "projections.projections",
         "contents": "Reading this repository's projections…",
-        "when": "workspaceFolderCount > 0 && !projections.loaded"
+        "when": "workspaceFolderCount > 0 && isWorkspaceTrusted && !projections.loaded"
       }
     ],
     "customEditors": [

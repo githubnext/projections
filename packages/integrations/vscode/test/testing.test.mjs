@@ -13,6 +13,7 @@ import {diagnosticsText, failureMessages, outcomes, runBodies} from '../src/comp
 import {listPath, repositoryPath, runPath} from '../src/comparator-tests/wire.ts'
 import {parseListing, parseResults, parseRulesFiles, refusalMessage} from '../src/comparator-tests/parse.ts'
 import {startRunner} from '../src/runner.ts'
+import {isRestrictedMode, restrictedRefusal} from '../src/sources.ts'
 
 const noop = () => undefined
 
@@ -361,6 +362,47 @@ test('a backend that fails to start is tried again on next use', async () => {
   lease.dispose()
 })
 
+test('a backend Restricted Mode refused starts once the workspace is trusted, and its holders are told', async () => {
+  let trusted = false
+  const started = []
+  const pool = new BackendPool(
+    async source => {
+      const refused = restrictedRefusal(source.kind, trusted)
+      if (refused) throw refused
+      const runner = fakeRunner(`${source.name}#${started.length}`)
+      started.push(runner)
+      return runner
+    },
+    source => source.name,
+  )
+  const folder = pool.lease({kind: 'repository', name: 'repo'})
+  const document = pool.lease({kind: 'document', name: 'saved.json'})
+  // Held but never asked for: nothing to start on trust, as its holder asks when it needs it.
+  const idle = pool.lease({kind: 'fixtures', name: 'scenarios'})
+  const told = []
+  folder.onDidChange(runner => told.push(runner.name))
+  idle.onDidChange(runner => told.push(runner.name))
+  // A saved document runs nothing, so it starts in Restricted Mode; a folder's backend doesn't.
+  assert.equal((await document.current()).name, 'saved.json#0')
+  const refusal = await folder.current().catch(error => error)
+  assert.ok(isRestrictedMode(refusal))
+  assert.equal(started.length, 1)
+  // Resuming while still restricted starts nothing.
+  await pool.resume(source => source.kind !== 'document', 'Trusted')
+  assert.equal(started.length, 1)
+  assert.deepEqual(told, [])
+
+  trusted = true
+  await pool.resume(source => source.kind !== 'document', 'Trusted')
+  assert.deepEqual(told, ['repo#1'])
+  assert.equal(await folder.current(), started[1])
+  // A running backend isn't started again, and the document's is left alone.
+  await pool.resume(() => true, 'Trusted')
+  assert.equal(started.length, 2)
+  assert.equal(started[0].stopped, 0)
+  for (const lease of [folder, document, idle]) lease.dispose()
+})
+
 test('the real backend lists comparator tests and runs them: a pass, and a failure at its line', {skip: !existsSync(cli)}, async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'projections-vscode-tests-'))
   try {
@@ -392,7 +434,7 @@ test('the real backend lists comparator tests and runs them: a pass, and a failu
       ].join('\n'),
     )
     execFileSync('git', ['init', '--quiet'], {cwd: root})
-    const runner = await startRunner({executable: cli, repository: root, trust: false, log: noop})
+    const runner = await startRunner({executable: cli, repository: root, log: noop})
     try {
       const listed = parseListing((await runner.request({method: 'GET', path: listPath})).body)
       assert.deepEqual(
@@ -415,10 +457,9 @@ test('the real backend lists comparator tests and runs them: a pass, and a failu
       assert.equal(failed.messages[0].location.line, 15)
       assert.match(failed.messages[0].message, /package:@acme\/billing/u)
       assert.ok(failed.messages[0].expected.includes('package:@acme/billing'))
-      // Writing snapshots needs --trust.
+      // A repository's backend writes snapshots without --trust, which the extension no longer passes.
       const update = await runner.request({method: 'POST', path: runPath, body: runBodies('all', true)[0]})
-      assert.equal(update.status, 403)
-      assert.match(refusalMessage(update.status, update.body), /--trust/u)
+      assert.equal(update.status, 200, refusalMessage(update.status, update.body))
     } finally {
       runner.stop()
       await runner.exited

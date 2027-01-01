@@ -146,6 +146,9 @@ fn entity(target: &Target, project: &str, imports: Option<BTreeSet<String>>) -> 
     if let Some(imports) = imports {
         data["imports"] = json!(imports);
     }
+    // The projects are read as literal text: what they say is drawn as they say it, never as a number. A stage's own
+    // `data` is already in the form the writer reads, so it's merged after.
+    let mut data = projections_extractor_sdk::numbers::parse(&data.to_string()).unwrap_or(data);
     for (field, value) in &target.data {
         data[field] = value.clone();
     }

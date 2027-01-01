@@ -177,7 +177,7 @@ public sealed partial class Request
         var limit = capped ? command.MaxStdout!.Value : extraction;
         int? extractionLimit = capped ? extraction : null;
         var directory = command.WorkingDirectory ?? System.IO.Path.Join(RevisionRoot(), ProjectOfRevision());
-        return command.Purposed(() => ToolRunner.Run(command.Tool, command.Arguments, directory, command.Input(), environment, limit, extractionLimit));
+        return command.Purposed(() => ToolRunner.Run(command.Tool, command.Arguments, directory, command.Input(), environment, limit, command.Purpose, extractionLimit));
     }
 
     /// <summary>Runs <paramref name="tool" /> with <paramref name="arguments" /> as <see cref="Run(ToolCommand, bool)" /> does, after checking trust.</summary>

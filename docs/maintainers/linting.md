@@ -303,7 +303,18 @@ Left out:
   included, as ESLint's `no-restricted-imports` does for imports; and
   `subprocess`, `os.system`, `os.exec*`, `os.spawn*`, `os.popen` and `pty.spawn`
   in the Python SDK's and libraries' sources outside `_launch.py`. Each language
-  is one entry in the script's `languages`.
+  is one entry in the script's `languages`. The Go, Java and .NET SDKs start
+  programs through one recorded place each too, so a run lists what that code
+  started: `extractor.NewLaunch`
+  (`packages/extractors/sdk-go/extractor/launch.go`), `Launch.start`
+  (`Launch.java` in the Java SDK's extractor module) and `Launch.Start`
+  (`sdk-dotnet/GitHubNext.Projections.Extractor/Processes/Launch.cs`). The
+  script flags `exec.Command`, `os.StartProcess` and `syscall.Exec` and their
+  kind in the Go SDK module's sources, `Runtime.exec` and a `ProcessBuilder`'s
+  `start()` in the Java SDK's, and `Process.Start` and a `new Process` in the
+  .NET SDK's, each outside its `Launch` and the tests and conformance drivers. A
+  `ProcessBuilder` or `ProcessStartInfo` only configures a program, which
+  `Launch` starts.
 - `no-restricted-properties` forbids Playwright's `waitForTimeout`: a fixed
   sleep is too long on a fast machine and too short on a slow one. Wait for what
   the test needs instead: a web-first assertion, `expect.poll` or

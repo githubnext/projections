@@ -44,7 +44,7 @@ internal static class ToolRunner
     /// <paramref name="limit" /> bytes (at most <see cref="Contract.MaxStdout" />): a tool that writes more fails, saying
     /// how much it wrote, counted up to <see cref="Contract.MaxStdout" />, and that its command's own limit was
     /// <paramref name="limit" /> when <paramref name="extractionLimit" /> is set. Only the last <see cref="Contract.MaxStderr" />
-    /// bytes of stderr are kept.
+    /// bytes of stderr are kept. It starts through <see cref="Launch" />, recorded for <paramref name="purpose" />.
     /// </summary>
     internal static ToolOutput Run(
         string tool,
@@ -53,6 +53,7 @@ internal static class ToolRunner
         ReadOnlyMemory<byte> stdin,
         IReadOnlyDictionary<string, string> environment,
         int limit,
+        string? purpose,
         int? extractionLimit = null)
     {
         limit = Math.Clamp(limit, 0, Contract.MaxStdout);
@@ -62,7 +63,12 @@ internal static class ToolRunner
         }
 
         // A name without a path is the tool's own PATH's to find, as every SDK finds it, never this process's.
-        var program = ToolPath.Resolved(tool, environment) ?? throw new ToolNotStartedException($"Could not start {tool}", tool, null);
+        if (ToolPath.Resolved(tool, environment) is not { } program)
+        {
+            Launch.NotStarted(tool, purpose, workingDirectory, $"{tool} is in none of the directories on its PATH");
+            throw new ToolNotStartedException($"Could not start {tool}", tool, null);
+        }
+
         if (OperatingSystem.IsWindows())
         {
             CheckBatchArguments(program, arguments);
@@ -87,7 +93,7 @@ internal static class ToolRunner
             start.Environment[name] = value;
         }
 
-        using var process = Started(start, tool);
+        using var process = Started(start, tool, purpose, out var started);
         var writer = Task.Run(() => Write(process.StandardInput.BaseStream, stdin));
         var stdout = Task.Run(() => Bounded(process.StandardOutput.BaseStream, limit));
         var stderr = Task.Run(() => Tail(process.StandardError.BaseStream, Contract.MaxStderr));
@@ -100,6 +106,15 @@ internal static class ToolRunner
 
         var diagnostic = stderr.GetAwaiter().GetResult();
         process.WaitForExit();
+        if (written > Contract.MaxStdout)
+        {
+            started.Stopped();
+        }
+        else
+        {
+            started.Ended(process.ExitCode);
+        }
+
         writer.GetAwaiter().GetResult();
         if (written > limit)
         {
@@ -197,11 +212,11 @@ internal static class ToolRunner
 
     private static bool IsContinuation(byte value) => (value & 0b1100_0000) == 0b1000_0000;
 
-    private static Process Started(ProcessStartInfo start, string tool)
+    private static Process Started(ProcessStartInfo start, string tool, string? purpose, out ProgramStart started)
     {
         try
         {
-            return Process.Start(start) ?? throw new ToolNotStartedException($"Could not start {tool}", tool, null);
+            return Launch.Start(start, purpose, out started);
         }
         catch (Exception error) when (error is Win32Exception or IOException or InvalidOperationException)
         {

@@ -10,6 +10,6 @@ driver:
   build: {argv: [java, packages/extractors/sdk-java/Build.java, compile, --out, '{out}']}
   # Each case starts the JVM afresh: the C1 compiler alone starts it fastest.
   run: {argv: [java, -XX:TieredStopAtLevel=1, -cp, '{out}/classes', com.githubnext.projections.extractor.conformance.Driver]}
-tiers: [core, paths-and-processes, generated-values, tokens, pipeline, extension-harness]
+tiers: [core, paths-and-processes, generated-values, tokens, pipeline, extension-harness, process-starts]
 # The built-ins check reads a library, an entry and a conformance test in this language with this.
 gate: tools/scripts/check-built-ins/languages/java.mjs

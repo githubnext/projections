@@ -41,29 +41,36 @@ public final class Driver {
     /** How many characters of what a failed tool wrote a failures case's {@code quote} keeps. */
     private static final int QUOTED_CHARS = 60;
 
-    private static final Map<String, Function<JsonObject, JsonValue>> FAMILIES = Map.of(
-            "protocol", Driver::protocol,
-            "scope-globs", Driver::protocol,
-            "round-trip", Driver::roundTrip,
-            "contract", Driver::contract,
-            "failures", Driver::failures,
-            "result", ResultFamily::answer,
-            "composition", PipelineFamilies::composition,
-            "preservation", PipelineFamilies::preservation,
-            "well-formed", PipelineFamilies::wellFormed,
-            "tokens", TokensFamily::answer);
+    private static final Map<String, Function<JsonObject, JsonValue>> FAMILIES = Map.ofEntries(
+            Map.entry("protocol", Driver::protocol),
+            Map.entry("scope-globs", Driver::protocol),
+            Map.entry("round-trip", Driver::roundTrip),
+            Map.entry("contract", Driver::contract),
+            Map.entry("failures", Driver::failures),
+            Map.entry("result", ResultFamily::answer),
+            Map.entry("started", StartedFamily::answer),
+            Map.entry("composition", PipelineFamilies::composition),
+            Map.entry("preservation", PipelineFamilies::preservation),
+            Map.entry("well-formed", PipelineFamilies::wellFormed),
+            Map.entry("tokens", TokensFamily::answer));
+
+    /** The extractors this driver runs as, for a family that runs one as a process of its own, by their argument. */
+    private static final Map<String, Runnable> EXTRACTORS =
+            Map.of(ResultFamily.ARGUMENT, ResultFamily::publishing, StartedFamily.ARGUMENT, StartedFamily::starting);
 
     private Driver() {}
 
     /**
      * Answers the case on stdin.
      *
-     * @param args none, or {@code --result} to run as a result case's extractor
+     * @param args none, {@code --result} to run as a result case's extractor, or {@code --started} to run as a started
+     *     case's
      * @throws IOException stdin can't be read
      */
     public static void main(String[] args) throws IOException {
-        if (args.length == 1 && ResultFamily.ARGUMENT.equals(args[0])) {
-            ResultFamily.publishing();
+        Runnable extractor = args.length == 1 ? EXTRACTORS.get(args[0]) : null;
+        if (extractor != null) {
+            extractor.run();
             return;
         }
         JsonObject given = (JsonObject) Json.parse(System.in.readAllBytes());

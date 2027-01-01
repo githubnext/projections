@@ -6,13 +6,17 @@
 // (`disallowed-methods` in packages/cli/clippy.toml and packages/extractors/clippy.toml); this fails before a build
 // does. The TypeScript and Python SDKs (and the Node and Python helpers) start programs through one recorded place each
 // too, and have an entry each; the TypeScript sources are also checked by ESLint (`no-restricted-imports`).
+// The Go, Java and .NET SDKs start programs through one recorded place each too (their `Launch`), and have an entry
+// each.
 import {execFileSync} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {codeOnly} from './check-network.mjs'
+import {blanked, cFamilyLanguages} from './check-processes/c-family.mjs'
 
 export const rule = 'processes/chokepoint'
+export {csharpTestFile, goTestFile, javaTestFile} from './check-processes/c-family.mjs'
 
 /** Whether `path` (relative to the root, '/'-separated) is a Rust file of tests alone, by its name or its directory. */
 export function rustTestFile(path) {
@@ -53,11 +57,6 @@ function pythonSource(path) {
     path.endsWith('.py') &&
     !path.includes('/_vendor/')
   )
-}
-
-/** `text` blanked from `from` to `to`, line breaks kept, so findings keep their line numbers. */
-function blanked(characters, from, to) {
-  for (let index = from; index < to; index++) if (characters[index] !== '\n') characters[index] = ' '
 }
 
 /** The characters after which a `/` in JavaScript starts a regular expression rather than dividing. */
@@ -181,6 +180,7 @@ export const languages = [
     advice:
       "Start a process with request.run in an extractor; the SDK itself starts one through projections/_launch.py (_launch or _run), which records it for --verbose and the run's log",
   },
+  ...cFamilyLanguages,
 ]
 
 /** Whether `line`, code alone, is an attribute that compiles what follows only for tests: `#[cfg(test)]` or `#[cfg(all(test, …))]`. */

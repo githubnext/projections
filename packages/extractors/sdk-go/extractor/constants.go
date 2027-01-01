@@ -22,6 +22,17 @@ const commandStopped = "A command was stopped by "
 // commandFailed is the summary of an error holding a program that never started.
 const commandFailed = "A command failed"
 
+// gitPurpose is why the SDK starts Git, as the record of the programs it started says it ([NewLaunch]).
+const gitPurpose = "Reading the revision with Git"
+
+// MaxStarted is the most programs one extraction reports it started ([StartedPrograms]): the latest, as a run's log
+// keeps the latest.
+const MaxStarted = 100
+
+// maxStartedFieldChars is the most characters of a start's program, purpose, directory or reason reported, so a report
+// stays small.
+const maxStartedFieldChars = 512
+
 // maxFailureCauses is how many errors deep a failure's summary follows an error's Unwrap() error for its type.
 const maxFailureCauses = 16
 

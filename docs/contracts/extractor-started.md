@@ -29,5 +29,9 @@ use, and the Python SDK through its `_launch` module, which `request.run` and
 its own Git use. A helper a built-in runs and reads the output of itself (the
 Node and Python programs the Rust built-ins run) reports its starts beside its
 own output, and the built-in adds them to its record (`launch::adopt_reported`).
-The failure report they travel beside is in
+The Go SDK starts them through `extractor.NewLaunch`, the Java SDK through
+`Launch.start` and the .NET SDK through `Launch.Start`, each of which its tool
+runner (`request.Run`), its own Git and the built-ins' programs use; the Go,
+Java and C# programs the Rust built-ins run report theirs the same way. The
+failure report they travel beside is in
 [failures and warnings](extractors.md#failures-and-warnings).

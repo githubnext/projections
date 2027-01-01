@@ -3,7 +3,6 @@ package goprogram
 import (
 	"bytes"
 	"fmt"
-	"os/exec"
 	"strings"
 
 	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
@@ -11,7 +10,7 @@ import (
 
 // goCommand runs go with args in dir: what it writes to stdout, or a toolError with what it wrote to stderr.
 func goCommand(dir string, args ...string) ([]byte, error) {
-	command := exec.Command("go", args...)
+	command := extractor.NewLaunch("Loading the Go packages", "go", args...)
 	command.Dir = dir
 	var stderr bytes.Buffer
 	command.Stderr = &stderr

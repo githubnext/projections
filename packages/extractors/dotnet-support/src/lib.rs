@@ -20,7 +20,7 @@
 use anyhow::{Context as _, Result, anyhow};
 use failure::{failing, invalid_input};
 use projections_extractor_sdk::{
-    Context, Diagnostic, Failure, Scratch, exported, extraction, fail, input, numbers, parse_json, path, read_json, relative_path,
+    Context, Diagnostic, Failure, Scratch, exported, extraction, fail, input, launch, numbers, parse_json, path, read_json, relative_path,
     take_warnings,
 };
 use serde_json::Value;
@@ -218,6 +218,7 @@ fn run_program(cx: &Context, contract: &Contract, assembly: &str) -> Result<Valu
         for warning in take_warnings(object) {
             cx.warn(warning);
         }
+        launch::adopt_reported(object);
     }
     checked(contract, value)
 }
@@ -266,6 +267,10 @@ pub fn reading_program(cx: &Context, contract: &Contract, assembly: &str) -> Res
     environment.extend(FIRST_RUN.map(|(name, value)| (name.to_owned(), value.to_owned())));
     // What `dotnet` runs by a bare name is never found in the repository or a relative directory: the one `PATH` it gets.
     projections_extractor_python_support::with_machine_path(cx, &mut environment)?;
+    // The program reports what it started beside its extraction or failure report when this extractor does.
+    if launch::reporting() {
+        environment.insert(launch::REPORT_STARTED.to_owned(), "1".to_owned());
+    }
     let output = cx
         .tool(&executable)
         .args(["exec", "--roll-forward", PROGRAM_ROLL_FORWARD])
@@ -282,6 +287,7 @@ pub fn reading_program(cx: &Context, contract: &Contract, assembly: &str) -> Res
         for warning in take_warnings(object) {
             cx.warn(warning);
         }
+        launch::adopt_reported(object);
     }
     checked(contract, value)
 }
@@ -325,6 +331,11 @@ fn run_assembly(cx: &Context, id: &str, executable: &str, helper: &Path, assembl
     if Path::new(executable).is_absolute() {
         let root = Path::new(executable).parent().unwrap_or(Path::new(""));
         environment.insert("DOTNET_ROOT".into(), root.to_string_lossy().into_owned());
+    }
+    // The program reports what it started (its build and the helper) beside its extraction or failure report when this
+    // extractor does.
+    if launch::reporting() {
+        environment.insert(launch::REPORT_STARTED.to_owned(), "1".to_owned());
     }
     // The program writes its extraction to stdout, which this reads: the request's result file is this process's own.
     let mut request = cx.request().clone();

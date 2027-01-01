@@ -103,6 +103,16 @@ fails, the summary says which tool and how, led by your `Purpose`
 purpose is shared too: you are responsible for it holding no program output and
 no secret.
 
+The Go SDK starts programs through one recorded place, so a run lists what that
+code started: `extractor.NewLaunch`, which `request.Run`, the SDK's own Git and
+the Go built-ins' `go` start through. Use it directly only for what
+`request.Run` can't run. Each start is recorded (program, purpose, directory,
+how it ended), and the extractor reports them as `started` beside its extraction
+or failure report when the runner asks
+([the programs an extractor started](../../../docs/contracts/extractor-started.md)).
+The list is an audit trail of that code, not a guarantee: what those programs
+start, and what third-party libraries start internally, is invisible to it.
+
 On Windows, a tool resolved to a `.cmd` or `.bat` file (including a bare name
 found through `PATHEXT`) refuses arguments containing `" % & | < > ^ !` or a
 line break. The error identifies the argument's position, not its contents:

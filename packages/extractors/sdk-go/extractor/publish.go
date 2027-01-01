@@ -68,16 +68,17 @@ func Result(e Extraction) (Extraction, error) {
 	if resultWritten {
 		return e, errors.New(say(messageResultWrittenTwice, "function", "Result"))
 	}
-	var document bytes.Buffer
-	normalized, err := Write(&document, e)
+	var written bytes.Buffer
+	normalized, err := Write(&written, e)
 	if err != nil {
 		return normalized, err
 	}
-	if resultTarget != nil && document.Len() > resultTarget.MaxBytes {
-		return normalized, Fail(say(messageResultTooLarge, "bytes", strconv.Itoa(document.Len()),
+	document := withStarted(written.Bytes())
+	if resultTarget != nil && len(document) > resultTarget.MaxBytes {
+		return normalized, Fail(say(messageResultTooLarge, "bytes", strconv.Itoa(len(document)),
 			"maxBytes", strconv.Itoa(resultTarget.MaxBytes)), nil)
 	}
-	if err := publish(os.Stdout, document.Bytes()); err != nil {
+	if err := publish(os.Stdout, document); err != nil {
 		return normalized, fmt.Errorf("The extraction could not be written: %w", err)
 	}
 	resultWritten = true

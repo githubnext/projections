@@ -224,13 +224,14 @@ func runTool(command ToolCommand, environment map[string]string, limit, extracti
 	failed := &ToolError{Tool: command.Tool, Purpose: oneLine(command.Purpose), Limit: min(max(limit, 0), MaxStdout), ExtractionLimit: extraction}
 	program, err := resolved(command.Tool, environment)
 	if err != nil {
+		notStarted(command.Tool, command.Purpose, command.Dir, err)
 		failed.Failure, failed.Err = ToolNotStarted, err
 		return ToolOutput{}, failed
 	}
 	if err := checkWindowsBatchArguments(program, command.Args); err != nil {
 		return ToolOutput{}, err
 	}
-	process := exec.Command(program, command.Args...)
+	process := NewLaunch(command.Purpose, program, command.Args...)
 	// The program as it was named, as a shell would give it.
 	process.Args[0] = command.Tool
 	process.Dir = command.Dir
@@ -255,7 +256,7 @@ func runTool(command ToolCommand, environment map[string]string, limit, extracti
 
 // finished waits for process, which runTool started, reading its stdout and stderr: what it wrote, or failed saying how
 // it failed.
-func finished(process *exec.Cmd, stdout, stderr io.Reader, failed *ToolError) (ToolOutput, error) {
+func finished(process *Launch, stdout, stderr io.Reader, failed *ToolError) (ToolOutput, error) {
 	kept := make(chan []byte, 1)
 	go func() { kept <- readEnd(stderr) }()
 	output, written := readBounded(stdout, failed.Limit)
@@ -266,6 +267,9 @@ func finished(process *exec.Cmd, stdout, stderr io.Reader, failed *ToolError) (T
 	}
 	failed.Stderr = tail(<-kept, MaxStderr)
 	err := process.Wait()
+	if written > MaxStdout {
+		process.Stopped()
+	}
 	if written > failed.Limit {
 		failed.Failure, failed.Written = ToolOutputTooLarge, written
 		if written > MaxStdout {

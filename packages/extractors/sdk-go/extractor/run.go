@@ -30,8 +30,8 @@ func RunWith(summaries Summaries, extract func(*Request) (Extraction, error)) {
 }
 
 // reportFailure publishes err's failure report, its summary as summaries says, to the request's result file or else
-// stdout, unless the extractor already published its one document: an extraction [Result] wrote, after which a failure
-// is the log's alone.
+// stdout, with the programs started ([withStarted]), unless the extractor already published its one document: an
+// extraction [Result] wrote, after which a failure is the log's alone.
 func reportFailure(stdout io.Writer, err error, request *Request, summaries Summaries) {
 	resultOnce.Lock()
 	defer resultOnce.Unlock()
@@ -39,7 +39,7 @@ func reportFailure(stdout io.Writer, err error, request *Request, summaries Summ
 		return
 	}
 	failed, words := summarized(err, summaries)
-	_ = publish(stdout, failureReport(failed, words, request))
+	_ = publish(stdout, withStarted(failureReport(failed, words, request)))
 	resultWritten = true
 }
 

@@ -99,6 +99,15 @@ const MaxRequestBytes = 268435456
 
 MaxRequestBytes is the largest request an extractor reads. Most are a few kibibytes, but a scope whose globs match many files lists every one of them in `repository.scope`.
 
+### `MaxStarted`
+
+```go
+const MaxStarted = 100
+```
+
+MaxStarted is the most programs one extraction reports it started (`StartedPrograms`): the latest, as a run's log
+keeps the latest.
+
 ### `MaxStderr`
 
 ```go
@@ -138,6 +147,15 @@ const ProtocolVersion = 0
 ```
 
 ProtocolVersion is the extractor protocol's version, of requests and extractions.
+
+### `ReportStarted`
+
+```go
+const ReportStarted = "PROJECTIONS_REPORT_STARTED"
+```
+
+ReportStarted is the variable the runner sets, to `1`, when it reads `started` beside the extraction or failure
+report: without it, an extractor reports nothing, as a runner that doesn't read the name would reject it.
 
 ### `SummariesMessages`
 
@@ -301,6 +319,15 @@ else as its canonical JSON), except the parts kept verbatim (by default model). 
 the prompt (with its examples and parameters) and, when a model change should count, the pinned model ID; never
 seeds, timestamps or credentials.
 
+### `NewLaunch`
+
+```go
+func NewLaunch(purpose string, name string, args ...string) *Launch
+```
+
+NewLaunch is name with args, to start for purpose (said in the record of the programs started; empty for none),
+configured as [exec.Command] configures it.
+
 ### `Normalize`
 
 ```go
@@ -373,6 +400,15 @@ func SHA256(text []byte) string
 ```
 
 SHA256 is "sha256:" and the lowercase hex SHA-256 of text.
+
+### `StartedPrograms`
+
+```go
+func StartedPrograms() []Started
+```
+
+StartedPrograms is the programs this process started, oldest first, as `started` carries them: at most
+`MaxStarted`, the latest.
 
 ### `TokenEstimators`
 
@@ -644,6 +680,44 @@ LabelPart is one run of a label, in one format.
 | `Format` | `Format LabelFormat` | Format is what the run is. |
 | `Text` | `Text string` | Text is the run's text; never empty. |
 
+### `Launch`
+
+```go
+type Launch struct
+```
+
+Launch is a program about to start for a purpose: an [exec.Cmd] to configure, started only by its own Start, Run or
+Output, which record it, and which its Wait says the end of. Make one with `NewLaunch`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Args` | `Args []string` |  |
+| `Cancel` | `Cancel func() error` |  |
+| `Cmd` | `*exec.Cmd` |  |
+| `CombinedOutput` | `func (*Launch) CombinedOutput() ([]byte, error)` | CombinedOutput runs the program and is what it wrote to stdout and stderr, as [exec.Cmd.CombinedOutput] does, recorded. |
+| `Dir` | `Dir string` |  |
+| `Env` | `Env []string` |  |
+| `Environ` | `func (Launch) Environ() []string` |  |
+| `Err` | `Err error` |  |
+| `ExtraFiles` | `ExtraFiles []*os.File` |  |
+| `Output` | `func (*Launch) Output() ([]byte, error)` | Output runs the program and is what it wrote to stdout, as [exec.Cmd.Output] does, recorded. |
+| `Path` | `Path string` |  |
+| `Process` | `Process *os.Process` |  |
+| `ProcessState` | `ProcessState *os.ProcessState` |  |
+| `Run` | `func (*Launch) Run() error` | Run starts the program and waits for it to end, as [exec.Cmd.Run] does, recorded. |
+| `Start` | `func (*Launch) Start() error` | Start starts the program, recorded as started, or as not started, with why, when it can't start. |
+| `Stderr` | `Stderr io.Writer` |  |
+| `StderrPipe` | `func (Launch) StderrPipe() (io.ReadCloser, error)` |  |
+| `Stdin` | `Stdin io.Reader` |  |
+| `StdinPipe` | `func (Launch) StdinPipe() (io.WriteCloser, error)` |  |
+| `Stdout` | `Stdout io.Writer` |  |
+| `StdoutPipe` | `func (Launch) StdoutPipe() (io.ReadCloser, error)` |  |
+| `Stopped` | `func (*Launch) Stopped()` | Stopped says the code that started the program stopped it (it wrote too much, or wasn't needed any more). |
+| `String` | `func (Launch) String() string` |  |
+| `SysProcAttr` | `SysProcAttr *syscall.SysProcAttr` |  |
+| `Wait` | `func (*Launch) Wait() error` | Wait waits for the program to end, which the record says. |
+| `WaitDelay` | `WaitDelay time.Duration` |  |
+
 ### `LinkFreeCopy`
 
 ```go
@@ -825,6 +899,26 @@ Revision is the examined revision: a commit, or the working tree.
 | `Dirty` | `Dirty bool` | Dirty is whether the working tree differs from `commit`. |
 | `Kind` | `Kind string` | Kind is a commit, or the working tree. |
 | `Ref` | `Ref string` | Ref is the revision as it was named, such as `HEAD` or a branch. |
+
+### `Started`
+
+```go
+type Started struct
+```
+
+Started is a program the SDK started, as `started` carries it: the program as started, the purpose its code gave
+(empty when it gave none), the directory it ran in and its outcome, `running` (not seen to end), `exited` with its
+ExitCode, `ended` without one (a signal) or `not-started`, each with a Reason, or `stopped` by the code that started
+it.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Directory` | `Directory string` | Directory is the absolute directory it ran in. |
+| `ExitCode` | `ExitCode *int` | ExitCode is its exit code, when it exited. |
+| `Outcome` | `Outcome string` | Outcome is how it ended: running, exited, ended, not-started or stopped. |
+| `Program` | `Program string` | Program is the program as started: as resolved, when it was. |
+| `Purpose` | `Purpose string` | Purpose is why its code started it; empty when it gave no reason. |
+| `Reason` | `Reason string` | Reason is why it ended without an exit code, or didn't start. |
 
 ### `Summaries`
 

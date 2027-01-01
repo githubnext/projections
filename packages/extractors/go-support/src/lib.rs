@@ -18,7 +18,7 @@
 
 use anyhow::{Context as _, Result, ensure};
 use projections_extractor_sdk::{
-    Context, Diagnostic, Failed, Scratch, ToolCommand, fail, input, parse_json, path, repository_path, strings, tool_failure,
+    Context, Diagnostic, Failed, Scratch, ToolCommand, fail, input, launch, parse_json, path, repository_path, strings, tool_failure,
 };
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -157,7 +157,9 @@ pub fn run_program(cx: &Context, package: &str, args: Vec<String>, stdin: Option
                 &modules::sums(root, &directory),
             );
         }
-        return reading(cx.tool(executable).args(args).dir(root), stdin).run_json();
+        return reading(reporting(cx.tool(executable)).args(args).dir(root), stdin)
+            .run_json()
+            .map(adopted);
     }
     let helper = cx.helper(HELPER_ASSET, Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("sdk-go"))?;
     if !helper.join("go.mod").is_file() || !helper.join(package).is_dir() {
@@ -224,6 +226,25 @@ pub fn run_program(cx: &Context, package: &str, args: Vec<String>, stdin: Option
     run_go(cx, reading(command, stdin), &executable, env)
 }
 
+/// `command`, a Go program the SDK wrote, asked to report what it started (its `go` and Git) beside its extraction or
+/// failure report when this extractor reports its own ([`launch::reporting`]).
+fn reporting(command: ToolCommand<'_>) -> ToolCommand<'_> {
+    if launch::reporting() {
+        command.env(launch::REPORT_STARTED, "1")
+    } else {
+        command
+    }
+}
+
+/// `value`, a Go program's output, with the programs it reported it started taken off and added to this extractor's
+/// record ([`launch::adopt_reported`]).
+pub(crate) fn adopted(mut value: Value) -> Value {
+    if let Some(object) = value.as_object_mut() {
+        launch::adopt_reported(object);
+    }
+    value
+}
+
 /// The failure's summary when no Go new enough to build the Go SDK module runs.
 fn no_go() -> String {
     format!(
@@ -281,9 +302,7 @@ const USER_CONFIGURATION: &[&str] = GO_CONFIGURATION.split_at(8).0;
 /// Runs `command`, the helper run by `executable`, in exactly [`build_environment`] of `env`.
 fn run_go(cx: &Context, command: ToolCommand<'_>, executable: &str, env: BTreeMap<String, String>) -> Result<Value> {
     let environment = build_environment(cx, env)?;
-    let output = command
-        .env_clear()
-        .envs(environment)
+    let output = reporting(command.env_clear().envs(environment))
         .skip_trust_check()
         .run_reporting()
         .map_err(|error| match toolchain_advice(&format!("{error:#}")) {
@@ -295,7 +314,9 @@ fn run_go(cx: &Context, command: ToolCommand<'_>, executable: &str, env: BTreeMa
             }),
             None => tool_failure(executable, error),
         })?;
-    parse_json(&output.stdout).context("Extractor tool did not produce valid JSON")
+    parse_json(&output.stdout)
+        .context("Extractor tool did not produce valid JSON")
+        .map(adopted)
 }
 
 /// The base environment, `env` and the definition's grants except those that

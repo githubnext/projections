@@ -10,6 +10,8 @@ use std::path::PathBuf;
 use anyhow::{Result, bail};
 use serde_json::{Value, json};
 
+use crate::limitation::Limitation;
+
 /// What an extractor may write to stdout unless its definition says otherwise.
 pub const DEFAULT_OUTPUT_BYTES: u64 = 64 * 1024 * 1024;
 /// The most `execution.maxOutputBytes` may allow: the Engine's ceiling.
@@ -150,15 +152,20 @@ pub(super) fn output_advice(definition: &Value, error: anyhow::Error) -> anyhow:
     }
 }
 
-/// A warning an extractor reported, as a limitation of its extraction.
-pub(super) fn warned(warning: &projections_extractor_sdk::Diagnostic) -> String {
-    format!("The extractor warned: {warning}")
+/// A warning an extractor reported, as a limitation of its extraction: its words are the argument of the CLI's.
+pub(super) fn warned(warning: &projections_extractor_sdk::Diagnostic) -> Limitation {
+    crate::limitation::extractor_warned(warning.to_string())
 }
 
-/// `warnings` among an extraction document's limitations.
+/// `warnings` among an extraction document's limitations, as its English and its entries.
 pub(super) fn record_warnings(document: &mut Value, warnings: &[projections_extractor_sdk::Diagnostic]) {
-    if let Some(limitations) = document["provenance"]["limitations"].as_array_mut() {
-        limitations.extend(warnings.iter().map(|warning| json!(warned(warning))));
+    let warned: Vec<Limitation> = warnings.iter().map(warned).collect();
+    let provenance = &mut document["provenance"];
+    if let Some(limitations) = provenance["limitations"].as_array_mut() {
+        limitations.extend(warned.iter().map(|limitation| json!(limitation.english())));
+    }
+    if let Some(entries) = provenance["limitationEntries"].as_array_mut() {
+        entries.extend(warned.iter().map(Limitation::entry));
     }
 }
 

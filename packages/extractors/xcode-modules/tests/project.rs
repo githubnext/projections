@@ -191,6 +191,19 @@ fn edited(edit: impl Fn(String) -> String) -> Value {
 
 /// The extraction, or failure, of the fixture with its project file edited by `edit`.
 fn collect_edited(edit: impl Fn(String) -> String) -> anyhow::Result<Value> {
+    run_edited(edit, collect)
+}
+
+/// [`collect_edited`]'s extraction as the extractor writes it, through `Context::finish`.
+fn written_edited(edit: impl Fn(String) -> String) -> Value {
+    run_edited(edit, |cx| testing::extract(cx, collect)).unwrap()
+}
+
+/// What `run` makes of the fixture with its project file edited by `edit`.
+fn run_edited(
+    edit: impl Fn(String) -> String,
+    run: impl FnOnce(&projections_extractor_sdk::Context) -> anyhow::Result<Value>,
+) -> anyhow::Result<Value> {
     // One directory per call: tests run in parallel.
     static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let call = CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -203,7 +216,7 @@ fn collect_edited(edit: impl Fn(String) -> String) -> anyhow::Result<Value> {
     std::fs::write(&project, edit(std::fs::read_to_string(&project).unwrap())).unwrap();
     let files = repository_files(&root).unwrap();
     let definition = json!({"id": "xcode", "extractor": "xcode-modules", "inputs": {}});
-    let extraction = collect(&testing::context(&root, definition).with_files(files));
+    let extraction = run(&testing::context(&root, definition).with_files(files));
     std::fs::remove_dir_all(&root).unwrap();
     extraction
 }
@@ -267,6 +280,36 @@ fn a_product_without_its_package_is_the_local_package_that_declares_it_or_unreso
             .iter()
             .any(|e| e["id"] == "swiftpm:package:unknown")
     );
+}
+
+#[test]
+fn an_unresolved_product_that_starts_with_the_integer_mark_is_reported_as_the_project_names_it() {
+    let extraction = written_edited(|text| {
+        text.replace(
+            "\t\t\tpackage = 25614AEF581B3B88D6796DC1 /* XCLocalSwiftPackageReference \"Packages/Telemetry\" */;\n",
+            "",
+        )
+        .replace("productName = Telemetry;", "productName = \"\u{E000}1\";")
+    });
+    assert_eq!(
+        extraction["metadata"]["unresolved"],
+        json!([[APP, "\u{E000}1"]]),
+        "{}",
+        extraction["metadata"]
+    );
+}
+
+#[test]
+fn a_target_named_with_the_integer_mark_is_labelled_as_the_project_names_it() {
+    let extraction = written_edited(|text| text.replace("name = \"Harbor Widgets\";", "name = \"\u{E000}1\";"));
+    let labels: Vec<&Value> = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entity| entity["kind"] == "target")
+        .map(|entity| &entity["label"])
+        .collect();
+    assert!(labels.contains(&&json!("\u{E000}1")), "{labels:?}");
 }
 
 #[test]

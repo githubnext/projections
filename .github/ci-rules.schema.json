@@ -6,6 +6,7 @@
     "description",
     "full",
     "smoke",
+    "release",
     "platforms",
     "draft",
     "files",
@@ -132,6 +133,44 @@
       },
       "additionalProperties": false,
       "description": "The smoke set: for its events, these jobs and suites run whatever their `when` says, on Linux, and nothing else does; a change of documentation alone runs what a pull request's would"
+    },
+    "release": {
+      "type": "object",
+      "required": [
+        "description",
+        "jobs"
+      ],
+      "properties": {
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the rule does and why. The run summary prints it as the reason a job runs."
+        },
+        "jobs": {
+          "type": "object",
+          "patternProperties": {
+            "^[a-z][a-z0-9-]*$": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": true
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "minItems": 1
+                }
+              ]
+            }
+          },
+          "description": "Jobs by ID: `true` for a job, or the names of a matrix job's entries"
+        }
+      },
+      "additionalProperties": false,
+      "description": "A release's version commit: a push to a release branch whose change from its parent is the version bump alone (`tools version`) runs these jobs, on Linux, and nothing else; any other change there runs everything"
     },
     "platforms": {
       "type": "object",

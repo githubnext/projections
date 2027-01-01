@@ -132,6 +132,7 @@ run on Linux and macOS.
 | Release executable without Node (`test:binary`)                | release proof                          | release proof              | release proof                                       |
 | Portability, boundaries, casing, links and READMEs             | `public-product`                       | `public-product`           | `windows-node`                                      |
 | Format, lint, types, file standards, TSDoc and notices         | `public-product`                       | `public-product`           | —                                                   |
+| Clippy (`cargo clippy --all-targets`)                          | `public-product`                       | `public-product`           | `windows`: the extractor SDK crates                 |
 | Generated reference documentation                              | `public-product`                       | —                          | —                                                   |
 | .NET extractor SDK (build, `dotnet format`, tests)             | `dotnet (ubuntu-24.04)`                | —                          | `dotnet (windows-2025)`                             |
 | Native tool suites (.NET, Django, Spring, SCIP) and Docker     | `public-product`                       | —                          | —                                                   |
@@ -151,7 +152,8 @@ Rust, native tool and Docker suites); on macOS, `macos-latest, Rust 1/2` and
 `macos-latest, checks` (static checks, types and lint, the SDKs' checks among
 them) and `macos-latest, Node` (the Node suites, the SDKs' tests, installed
 proofs and the Action end to end). `windows` runs the Rust suites in two nextest
-slices too. `windows-integration` runs as two parallel jobs too: `browser` (the
+slices too, and Clippy on the extractor SDK crates with the second, for Windows'
+own `cfg`. `windows-integration` runs as two parallel jobs too: `browser` (the
 browser suites and the Action) and `VS Code`. This table describes what the
 nightly run and every full run cover; pull requests run only the jobs their
 changes reach, on Linux and in Chromium unless the change is platform-dependent

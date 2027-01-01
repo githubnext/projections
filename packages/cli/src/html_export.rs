@@ -8,7 +8,8 @@
 //! started from `data:` URLs and renderer frames made from Blob documents, which run sandboxed under the renderer
 //! policy; nothing may connect anywhere. Building the file runs no browser.
 
-use std::path::{Path, PathBuf};
+use std::collections::HashMap;
+use std::path::PathBuf;
 
 use std::io::Write;
 
@@ -19,22 +20,23 @@ use sha2::{Digest, Sha256};
 
 mod custom;
 mod fonts;
+mod limit;
 mod pr_artifact;
 mod saved;
 
 use custom::custom_renderer;
 #[cfg(test)]
 use custom::declared_nests;
-pub use custom::{carries_custom, oversize_notice};
+pub use custom::oversize_notice;
+use limit::mebibytes;
+pub use limit::{fits_pr_artifact, pr_artifact_limit, pr_artifact_page, pr_artifact_warning};
 pub use pr_artifact::PrArtifact;
 
 use crate::{artifact, assets, document_renderer, runtime::DefinitionSource};
 
 /// Larger than this, `--html` still writes the file, with a warning: a browser opens it slowly.
 pub const LARGE_BYTES: usize = 32 * 1024 * 1024;
-/// The largest page GitHub takes as a pull request artifact (an `embedded_html` artifact's body): 16 MiB. A page that
-/// would be larger with its custom renderer is written without it, saying so.
-pub const MAX_PR_ARTIFACT_BYTES: usize = 16 * 1024 * 1024;
+
 /// What to export.
 pub struct Request {
     /// A `projections.extraction` or `projections.comparison` document.
@@ -74,6 +76,15 @@ pub struct Exported {
     pub html: Vec<u8>,
     /// For example that a custom renderer was withheld.
     pub notices: Vec<String>,
+    /// The custom renderer the page carries, if it carries one.
+    pub custom: Option<Carried>,
+}
+
+/// What a page records of the custom renderer it carries: its title and its document's size, for what the page says
+/// when it is too large with it.
+pub struct Carried {
+    pub title: String,
+    pub bytes: usize,
 }
 
 /// The page's policy. Renderer frames are Blob documents, which inherit it as well as their own renderer policy, so
@@ -138,8 +149,8 @@ fn license_comment() -> String {
 }
 
 /// The built-in renderers the page offers: the Inspector build's catalog, narrowed to the renderers that can draw the
-/// document (see [`needed`]), and each one's document by name.
-fn builtin_renderers(document: &Value, nested: &Nested) -> Result<(Value, serde_json::Map<String, Value>)> {
+/// document (see [`needed`]), and each one's document by name, sharing the page script's `fonts`.
+fn builtin_renderers(document: &Value, nested: &Nested, fonts: &HashMap<usize, String>) -> Result<(Value, serde_json::Map<String, Value>)> {
     let mut catalog: Value =
         serde_json::from_slice(&asset("renderers/index.json")?).context("The Inspector's renderers/index.json is invalid")?;
     ensure!(
@@ -148,7 +159,6 @@ fn builtin_renderers(document: &Value, nested: &Nested) -> Result<(Value, serde_
     );
     let manifests = catalog["renderers"].as_array().cloned().unwrap_or_default();
     let names = needed(&manifests, document, nested);
-    let fonts = fonts::of_script(&text_asset("export/page.js")?);
     let kept: Vec<Value> = manifests
         .into_iter()
         .filter(|manifest| manifest["name"].as_str().is_some_and(|name| names.contains(name)))
@@ -160,7 +170,7 @@ fn builtin_renderers(document: &Value, nested: &Nested) -> Result<(Value, serde_
             .filter(|name| crate::headless::asset_path(name) && !name.contains('/'))
             .context("The Inspector's renderers/index.json names an invalid renderer")?;
         let html = text_asset(&format!("renderers/{name}/index.html"))?;
-        documents.insert(name.to_owned(), json!(packed(fonts::shared(&html, &fonts).as_bytes())?));
+        documents.insert(name.to_owned(), json!(packed(fonts::shared(&html, fonts).as_bytes())?));
     }
     catalog["renderers"] = Value::Array(kept);
     Ok((catalog, documents))
@@ -331,7 +341,9 @@ pub fn export(request: &Request) -> Result<Exported> {
         (Some(custom), Some(_)) => Nested::Declared(custom.nests.clone()),
         (Some(_), None) => Nested::All,
     };
-    let (catalog, documents) = builtin_renderers(&request.document, &nested)?;
+    // Every renderer document the page holds, the custom renderer's too, shares the page script's fonts.
+    let fonts = fonts::of_script(&text_asset("export/page.js")?);
+    let (catalog, documents) = builtin_renderers(&request.document, &nested, &fonts)?;
     let notices = packed(notices(custom.as_ref().and_then(|custom| custom.notices.as_deref()), artifact.is_some())?.as_bytes())?;
     let (document, engine) = match artifact {
         // No Engine: the page presents the document as the CLI's Engine loads it, with its answers about it, and names
@@ -356,12 +368,18 @@ pub fn export(request: &Request) -> Result<Exported> {
         "engine": engine,
         "renderers": {"catalog": catalog, "documents": documents},
     });
+    let carried = custom.as_ref().map(custom::Custom::carried);
     if let Some(custom) = custom {
         // A pull request artifact's supplied bundle is the base branch's renderer, which the page's About says.
         if artifact.is_some() && request.renderer_bundle.is_some() {
             data["origin"] = json!(custom.merged_origin(&request.document));
         }
-        data["custom"] = json!(packed(custom.html.as_bytes())?);
+        if let Some(html) = fonts::shared_custom(&custom.html, &fonts) {
+            data["custom"] = json!(packed(html.as_bytes())?);
+            data["customFontsShared"] = json!(true);
+        } else {
+            data["custom"] = json!(packed(custom.html.as_bytes())?);
+        }
     } else if let Some(reason) = &withheld
         && document_renderer::bundle(&request.document).is_some()
     {
@@ -397,6 +415,7 @@ pub fn export(request: &Request) -> Result<Exported> {
     Ok(Exported {
         html: html.into_bytes(),
         notices,
+        custom: carried,
     })
 }
 
@@ -444,13 +463,6 @@ pub fn size(bytes: usize) -> String {
         1_000..1_000_000 => format!("{} KB", bytes / 1_000),
         _ => format!("{:.1} MB", bytes as f64 / 1_000_000.0),
     }
-}
-
-/// Writes the page for `request` to the new file `path`; returns its notices and size.
-pub fn write(path: &Path, request: &Request) -> Result<(Vec<String>, usize)> {
-    let exported = export(request)?;
-    crate::create_file(path, &exported.html)?;
-    Ok((exported.notices, exported.html.len()))
 }
 
 #[cfg(test)]

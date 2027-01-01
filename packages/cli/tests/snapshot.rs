@@ -2477,6 +2477,21 @@ fn html_pages_hold_custom_renderers_under_the_trust_rule() {
     let ((custom, _), notes) = export("merged-trusted.html", &["show", &merged, "-p", "files", "--trust"]);
     assert!(!notes.contains("note:"), "{notes}");
     assert!(marked(&custom, "merged"));
+    // The custom renderer, built with the same fonts as the page script, names them rather than holding a second copy.
+    let custom = custom.unwrap();
+    assert!(
+        custom.contains("projections-font:"),
+        "the custom renderer names the page script's fonts"
+    );
+    assert!(
+        !custom.contains("data:font/woff2"),
+        "the custom renderer holds no second copy of the page script's fonts"
+    );
+    assert_eq!(
+        export_data(&output.path().join("merged-trusted.html"))["customFontsShared"],
+        true,
+        "the page puts the fonts back in it"
+    );
     let ((custom, builtins), notes) = export("withheld.html", &["show", &changed, "-p", "files"]);
     assert!(notes.contains("needs --trust"), "{notes}");
     assert!(custom.is_none(), "a changed renderer is left out without --trust");
@@ -2495,7 +2510,8 @@ fn html_pages_hold_custom_renderers_under_the_trust_rule() {
 
 /// `--pr-artifact` writes a page that draws in the reader's browser and holds no picture of its own: it opens on its
 /// loading indicator, for a projection with a custom renderer too, with --trust or without, and it runs no browser to
-/// make it.
+/// make it. A page over GitHub's limit even without its custom renderer, as the viewer and Engine make every page
+/// today, keeps it, and the only warning is that GitHub won't take the page.
 #[test]
 fn a_pr_artifact_of_a_custom_renderer_opens_on_its_loading_indicator_without_a_browser() {
     if prerequisites("pull request artifact of a custom renderer").is_none() {
@@ -2532,8 +2548,18 @@ fn a_pr_artifact_of_a_custom_renderer_opens_on_its_loading_indicator_without_a_b
         );
         succeeded(&result);
         let stderr = String::from_utf8_lossy(&result.stderr);
-        assert!(!stderr.contains("warning"), "{stderr}");
         let html = fs::read_to_string(&page).unwrap();
+        let oversize = "over GitHub's 1 MiB limit for a pull request artifact";
+        for warning in stderr.lines().filter(|line| line.contains("warning")) {
+            assert!(warning.contains(oversize), "{stderr}");
+        }
+        assert_eq!(stderr.contains(oversize), html.len() > 1_048_576, "{stderr}");
+        let (custom, _) = exported(&page);
+        assert_eq!(
+            custom.is_some(),
+            !trust.is_empty(),
+            "{name} holds its custom renderer only with --trust"
+        );
         assert_eq!(html.matches("data:image/png;base64,").count(), 0, "{name} holds no still");
         assert!(html.contains("Loading projection…"), "{name} opens on its loading indicator");
     }
@@ -3116,6 +3142,113 @@ fn adopt_judges_a_schema_change_by_what_its_picture_draws() {
 fn definition_file(path: std::path::PathBuf) -> std::path::PathBuf {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     path
+}
+
+/// The most bytes the `--pr-artifact` page of an empty comparison drawn with the built-in graph renderer may hold: what
+/// every such page carries before its document (the graph renderer's document, the page script, the notices and the
+/// stylesheet), with about 1% to spare. GitHub takes at most 1 MiB per pull request artifact. Lower it whenever a change
+/// shrinks the page; raising it needs the owner's agreement.
+const EMPTY_PR_ARTIFACT_BUDGET: u64 = 1_740_000;
+
+/// Each part of a pull request artifact page, by the bytes it takes in the file, largest first.
+fn pr_artifact_parts(page: &Path) -> Vec<(String, usize)> {
+    let html = fs::read_to_string(page).unwrap();
+    let element = |id: &str| {
+        html.split(&format!(r#"id="{id}">"#))
+            .nth(1)
+            .and_then(|rest| rest.split("</script>").next())
+            .map_or(0, str::len)
+    };
+    let data = export_data(page);
+    let length = |value: &serde_json::Value| value.as_str().map_or(0, str::len);
+    let mut parts: Vec<(String, usize)> = ["projections-notices", "projections-style", "projections-page"]
+        .into_iter()
+        .map(|id| (format!("#{id}"), element(id)))
+        .collect();
+    for (name, document) in data["renderers"]["documents"].as_object().into_iter().flatten() {
+        parts.push((format!("renderer {name}"), length(document)));
+    }
+    parts.push(("document".into(), length(&data["document"])));
+    parts.push(("custom renderer".into(), length(&data["custom"])));
+    let canonical = data["engine"]["saved"]["canonical"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(length)
+        .sum();
+    parts.push(("canonical text".into(), canonical));
+    let counted: usize = parts.iter().map(|(_, bytes)| bytes).sum();
+    parts.push(("the rest (shell, boot, catalog)".into(), html.len() - counted));
+    parts.sort_by_key(|(_, bytes)| std::cmp::Reverse(*bytes));
+    parts
+}
+
+/// The `--pr-artifact` page of an empty graph comparison stays within [`EMPTY_PR_ARTIFACT_BUDGET`], so what every page
+/// carries can only shrink. In CI it never skips: without the Inspector client it fails.
+#[test]
+fn an_empty_comparisons_pr_artifact_page_stays_within_its_budget() {
+    if !assets().join("renderers/index.json").is_file() {
+        assert!(
+            std::env::var_os("CI").is_none(),
+            "The pull request artifact page budget can't be checked without the Inspector client; build it first (npm run build). In CI this check never skips."
+        );
+        eprintln!(
+            "skipping the pull request artifact page budget: the Inspector client is not built (npm run build -w @githubnext/projections-inspector)"
+        );
+        return;
+    }
+    let repo = tempfile::tempdir().unwrap();
+    let path = repo.path();
+    git(path, &["init", "--quiet", "--template="]);
+    fs::write(
+        definition_file(path.join(".projections/deps/projection.json")),
+        serde_json::to_vec(&json!({"id": "deps", "title": "Dependencies", "extractor": "repository-map", "renderer": "graph"})).unwrap(),
+    )
+    .unwrap();
+    git(path, &["add", "--all"]);
+    git(path, &["commit", "--quiet", "-m", "graph"]);
+    let output = tempfile::tempdir().unwrap();
+    let empty = output.path().join("empty.json");
+    fs::write(
+        &empty,
+        serde_json::to_vec(&json!({"protocolVersion": 0, "schema": "graph/v0", "entities": [], "relationships": []})).unwrap(),
+    )
+    .unwrap();
+    let empty = empty.to_string_lossy().into_owned();
+    let page = output.path().join("page.html");
+    let result = cli(
+        path,
+        Path::new("no-browser"),
+        &[
+            "compare",
+            "--before-extraction",
+            &empty,
+            "--after-extraction",
+            &empty,
+            "-p",
+            "deps",
+            "--pr-artifact",
+            &page.to_string_lossy(),
+        ],
+    );
+    succeeded(&result);
+    let size = fs::metadata(&page).unwrap().len();
+    let parts: Vec<String> = pr_artifact_parts(&page)
+        .into_iter()
+        .filter(|(_, bytes)| *bytes > 0)
+        .map(|(name, bytes)| format!("  {name}: {bytes} bytes"))
+        .collect();
+    assert!(
+        size <= EMPTY_PR_ARTIFACT_BUDGET,
+        "An empty graph comparison's --pr-artifact page is {size} bytes, over EMPTY_PR_ARTIFACT_BUDGET ({EMPTY_PR_ARTIFACT_BUDGET} bytes, \
+         packages/cli/tests/snapshot.rs). Make the page smaller: raising the budget needs the owner's agreement. (When a \
+         change shrinks the page, lower the budget to match.) Its parts:\n{}",
+        parts.join("\n")
+    );
+    eprintln!(
+        "An empty graph comparison's --pr-artifact page is {size} bytes, within EMPTY_PR_ARTIFACT_BUDGET ({EMPTY_PR_ARTIFACT_BUDGET}). \
+         When a change shrinks the page, lower the budget to match."
+    );
 }
 
 /// `--pr-artifact` is refused before anything is extracted or written: beside `--all`, which writes no page, and at a

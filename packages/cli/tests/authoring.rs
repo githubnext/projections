@@ -1087,6 +1087,13 @@ fn raw_extractor_output_is_shown_and_checked_without_running_the_extractor() {
     assert_eq!(document["extraction"]["entities"][0]["id"], "service:a");
     assert_eq!(document["digest"].as_str().unwrap().len(), 64);
     assert_eq!(document["provenance"]["reproducibility"], "unknown");
+    // Its limitation is the CLI's words, naming the file, beside the English older readers read.
+    let supplied = "Supplied as extractor output in hand-made.json; no extractor ran, so the revision names only the definition's.";
+    assert_eq!(document["provenance"]["limitations"], json!([supplied]));
+    assert_eq!(
+        document["provenance"]["limitationEntries"],
+        json!([{"message": supplied, "words": [{"id": "cli.supplied-output", "args": {"file": "hand-made.json"}}]}])
+    );
     let saved = root.join("saved.json");
     fs::write(&saved, serde_json::to_vec(&document).unwrap()).unwrap();
     succeed(cli(root, &["validate", saved.to_str().unwrap(), "--quiet"]));

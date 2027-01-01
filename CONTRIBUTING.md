@@ -190,10 +190,11 @@ restore dependency build outputs from a cache populated on pushes to `main`.
   [runner coverage](docs/maintainers/runner-coverage.md).
 - **Windows** splits work across three jobs: `windows` runs the Rust suites
   natively in two nextest slices (including Job Object supervision of extractor
-  process trees), `windows-node` runs every Node suite, the installed-package
-  proof, and file-system checks, and `windows-integration` runs the CLI browser
-  suite, a renderer smoke test and the GitHub Action end to end in one job and
-  the VS Code extension in VS Code in another.
+  process trees) and Clippy on the extractor SDK crates, `windows-node` runs
+  every Node suite, the installed-package proof, and file-system checks, and
+  `windows-integration` runs the CLI browser suite, a renderer smoke test and
+  the GitHub Action end to end in one job and the VS Code extension in VS Code
+  in another.
 - **macOS** runs the Rust suites in two nextest slices, the checks and the Node
   suites in a job each, and also runs the renderers in WebKit.
 
@@ -224,7 +225,7 @@ What runs where:
 | …with platform-dependent code or `ci:platforms`                        | Those jobs on macOS and Windows too, and the browser suites in WebKit too                                                                                                                                                                         |
 | …with `ci:full`, or changing CI itself, a toolchain or a root manifest | Everything, on every platform                                                                                                                                                                                                                     |
 | Push to `main`                                                         | The smoke set, on Linux: `public-product`'s Linux jobs, `actions-lock`, and the CLI's and minimal example's browser suites in Chromium; documentation alone runs `docs`                                                                           |
-| Push that changes the root `Cargo.toml` (a release's version bump)     | Everything, on every platform: the release commit's own full run                                                                                                                                                                                  |
+| Push that changes the root `Cargo.toml`, or to a `release/*` branch    | Everything, on every platform; a release's version commit, the bump alone, runs the release set (`release` in the rules) on Linux                                                                                                                 |
 | Nightly and manual runs                                                | Everything, on every platform                                                                                                                                                                                                                     |
 
 A break that shows only on macOS, Windows or WebKit is caught by the nightly

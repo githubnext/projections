@@ -235,6 +235,17 @@ export const CiRules = Type.Object(
           "The smoke set: for its events, these jobs and suites run whatever their `when` says, on Linux, and nothing else does; a change of documentation alone runs what a pull request's would",
       },
     ),
+    release: Type.Object(
+      {
+        description: Description,
+        jobs: Selection,
+      },
+      {
+        ...Strict,
+        description:
+          "A release's version commit: a push to a release branch whose change from its parent is the version bump alone (`tools version`) runs these jobs, on Linux, and nothing else; any other change there runs everything",
+      },
+    ),
     platforms: Type.Object(
       {
         description: Description,

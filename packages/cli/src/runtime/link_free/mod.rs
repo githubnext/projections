@@ -18,12 +18,14 @@ use projections_extractor_sdk::open_beneath;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
+use crate::limitation::Limitation;
+
 use super::{
     MAX_FILES,
     capture::{copy_limit, copy_limit_text},
     constants::NOTED_PATHS,
     placement::Placement,
-    scope::within,
+    scope::holds,
 };
 
 /// Whether `definition` declares a link-free copy for this operating system: a command extractor in its
@@ -63,23 +65,11 @@ impl LinkFree {
 
     /// What the extraction's limitations say about the copy: the links and special files it left out, which the
     /// extractor couldn't read. Nothing when it left none out, since it then holds every file the extractor may read.
-    pub(super) fn limitation(&self) -> Option<String> {
+    pub(super) fn limitation(&self) -> Option<Limitation> {
         if self.omitted.is_empty() {
             return None;
         }
-        Some(format!(
-            "The extractor read the revision's files from a copy with no links in it, which left out these links or special files: {}.",
-            named(&self.omitted)
-        ))
-    }
-}
-
-/// The first [`NOTED_PATHS`] of `paths`, then how many more.
-fn named(paths: &[String]) -> String {
-    let named = paths.iter().take(NOTED_PATHS).map(String::as_str).collect::<Vec<_>>().join(", ");
-    match paths.len().saturating_sub(NOTED_PATHS) {
-        0 => named,
-        more => format!("{named} and {more} more"),
+        Some(crate::limitation::link_free_omitted(&self.omitted, NOTED_PATHS))
     }
 }
 
@@ -95,7 +85,7 @@ impl Placement {
         }
         let listed: Vec<String> = serde_json::from_slice(&fs::read(files.path())?).context("The revision's file list")?;
         let mut paths: Vec<String> = match &self.scope {
-            Some(scope) => listed.into_iter().filter(|path| within(scope, path)).collect(),
+            Some(scope) => listed.into_iter().filter(|path| holds(scope, path)).collect(),
             None => listed,
         };
         paths.extend(

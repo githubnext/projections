@@ -20,6 +20,7 @@ function stage({before, after}, viewer, subject = {mode: 'comparison', before: b
     outcome: {status: 'computing'},
     resolution: {renderer: undefined, notice: undefined},
     subjectLabels: {before: '2749e6e7', after: 'd0c4770e'},
+    subjectRevisions: {},
   }
   return renderToStaticMarkup(
     createElement(InspectorBody, {

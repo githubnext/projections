@@ -243,10 +243,12 @@ test("only a stable release that is its major version's newest moves the major v
   assert.equal(decision.run.includes('${{'), false, 'Expressions must enter through environment, not shell text')
   assert.match(decision.run, /node tools\/scripts\/major-tag\.mjs "\$TAG"/u)
   // The tag's target is read before the release list, so a move in between fails the lease.
-  assert.ok(
-    decision.run.indexOf('git/ref/tags/$expected') < decision.run.indexOf('gh release list'),
-    'the target is read before the release list',
-  )
+  const targetRead = decision.run.indexOf('git/ref/tags/$expected')
+  assert.ok(targetRead >= 0 && targetRead < decision.run.indexOf('gh release list'), 'the target is read before the release list')
+  // Deciding and moving run one release at a time, so no two decisions share a target.
+  const moveTag = await workflow('move-major-tag.yml')
+  assert.deepEqual(moveTag.concurrency, {group: 'move-major-tag', 'cancel-in-progress': false})
+  assert.equal(job.concurrency, undefined, 'a job in the same group as its workflow would wait on itself')
   // The tag ruleset's only bypass is a deploy key, whose private half is a secret of the major-tag environment. The job
   // that holds it checks out nothing and runs no Node.
   assert.deepEqual(job.permissions, {contents: 'read'})

@@ -21,6 +21,12 @@ on:
         required: true
         type: string
 permissions: {}
+# One run at a time, deciding and moving together: two runs that both decided before either moved would read the same
+# target, and the older release's move would then fail the newer one's lease. With this group, a run waits for the one
+# before it and decides on the release list that run left.
+concurrency:
+  group: move-major-tag
+  cancel-in-progress: false
 jobs:
   # Which major version tag the release moves, if any, decided without the deploy key: tools/scripts/major-tag.mjs runs
   # here, so no code from the repository runs in the job that holds the key.
@@ -98,9 +104,6 @@ jobs:
     if: needs.decide.outputs.major != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    concurrency:
-      group: move-major-tag
-      cancel-in-progress: false
     # No reviewers: the release was approved in the release environment. Only v*.*.* tags may deploy here.
     environment: major-tag
     permissions:

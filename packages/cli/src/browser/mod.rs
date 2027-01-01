@@ -58,6 +58,9 @@ pub fn as_root() -> bool {
 /// The environment variable that turns the browser's sandbox off when set to `1` (or `true`).
 pub const NO_SANDBOX_VARIABLE: &str = "PROJECTIONS_BROWSER_NO_SANDBOX";
 
+/// The locale the browser draws in unless asked for another (`LaunchOptions::locale`).
+pub const ENGLISH: &str = "en-US";
+
 /// Printed once, on standard error, when a browser is started without its sandbox.
 pub const NO_SANDBOX_WARNING: &str = "projections: warning: the browser's sandbox is off (--browser-no-sandbox or PROJECTIONS_BROWSER_NO_SANDBOX): custom renderers from the repository run without the browser's process isolation";
 

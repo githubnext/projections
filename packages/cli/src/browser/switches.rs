@@ -4,8 +4,7 @@ use std::path::Path;
 
 use super::{Sandbox, Transport};
 
-/// The locale the browser draws in unless asked for another.
-const ENGLISH: &str = "en-US";
+use super::ENGLISH;
 
 /// Chrome switches for a quiet, deterministic, offline headless browser, with its sandbox unless `sandbox` is off, in
 /// `locale` (English, [`ENGLISH`], when none).

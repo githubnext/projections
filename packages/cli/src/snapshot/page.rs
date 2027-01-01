@@ -273,3 +273,10 @@ mod tests {
         );
     }
 }
+
+impl Capture {
+    /// The locale the page formats in, `Intl`'s default (`Emulation.setLocaleOverride`): the one asked for, else English.
+    pub(super) fn language(&self) -> &str {
+        self.locale.as_deref().unwrap_or(crate::browser::ENGLISH)
+    }
+}

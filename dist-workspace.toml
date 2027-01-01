@@ -30,7 +30,7 @@ install-updater = false
 # default (build-local-artifacts), for the token: it's what makes dist give build-local-artifacts its own
 # `contents: read` block. Without it the build jobs inherit release.yml's `contents: write` while they run cargo, build
 # scripts and npm builds with GH_TOKEN set, and dist ignores [dist.github-custom-job-permissions] for its own jobs.
-# tools/scripts/release-permissions.mjs, which dist.mjs runs, fails if the block goes.
+# packages/cli/test/release.test.mjs fails if the block goes.
 github-attestations = true
 # The release is created only after every native proof passes (see release-proof.yml).
 github-release = "announce"

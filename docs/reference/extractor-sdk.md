@@ -837,6 +837,10 @@ pub fn glob(pattern: &str) -> Result<Regex>
 pub fn globs(value: Option<&Value>, label: &str) -> Result<Vec<Regex>>
 ```
 
+The globs `value`, a list of strings the definition declares as its input `label` (paths to read or leave out),
+each compiled by `glob`; none when it is absent. One that holds a `\` is an error saying to use `/`, as it is
+for every declared path (`declared`).
+
 ### `input`
 
 ```rust

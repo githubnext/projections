@@ -76,6 +76,11 @@ pub fn declared(declared: &str) -> Result<()> {
     Ok(())
 }
 
+/// Whether `pattern` has a `.` or `..` step, which [`glob`] and a glob anchor resolve by its text ([`lexical`]).
+pub(crate) fn has_dot_steps(pattern: &str) -> bool {
+    pattern.split('/').any(|step| step == "." || step == "..")
+}
+
 /// `pattern`, a path or glob in the project, with its `.` steps dropped and each `..` resolved against the step before
 /// it, by their text alone; the `..` steps that climb out of the project stay at its start.
 pub(crate) fn lexical(pattern: &str) -> String {
@@ -271,7 +276,7 @@ pub fn without_bom(text: &str) -> &str {
 // These globs intentionally match the original extractor grammar, not shell braces/classes.
 pub fn glob(pattern: &str) -> Result<Regex> {
     // Its `.` and `..` steps are resolved by their text, as a declared path's are, so it matches what it names.
-    let resolved = if pattern.split('/').any(|step| step == "." || step == "..") {
+    let resolved = if has_dot_steps(pattern) {
         lexical(pattern)
     } else {
         pattern.to_owned()
@@ -298,10 +303,19 @@ pub fn glob(pattern: &str) -> Result<Regex> {
     Ok(Regex::new(&source)?)
 }
 
+/// The globs `value`, a list of strings the definition declares as its input `label` (paths to read or leave out),
+/// each compiled by [`glob`]; none when it is absent. One that holds a `\` is an error saying to use `/`, as it is
+/// for every declared path ([`declared`]).
 pub fn globs(value: Option<&Value>, label: &str) -> Result<Vec<Regex>> {
     match value {
         None => Ok(vec![]),
-        Some(v) => strings(v, label)?.iter().map(|s| glob(s)).collect(),
+        Some(v) => strings(v, label)?
+            .iter()
+            .map(|s| {
+                declared(s).map_err(|error| anyhow::anyhow!("{label}: {error}"))?;
+                glob(s)
+            })
+            .collect(),
     }
 }
 
@@ -411,6 +425,19 @@ mod canonical_tests {
 #[cfg(test)]
 mod separator_tests {
     use super::*;
+
+    #[test]
+    fn declared_globs_refuse_a_backslash() {
+        let error = globs(
+            Some(&serde_json::json!(["schema/*.graphql", "schema\\*.graphql"])),
+            "inputs.exclude",
+        )
+        .unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "inputs.exclude: Use / to separate the folders of a declared path, not \\: schema\\*.graphql"
+        );
+    }
 
     #[test]
     fn a_glob_matches_what_its_dot_steps_name() {

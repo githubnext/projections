@@ -112,15 +112,16 @@ impl Context {
     }
 
     /// The glob anchor `pattern` as the extraction names it ([`anchor_name`]),
-    /// with its `.` and `..` steps resolved by their text: an error when it
-    /// climbs above the repository, or resolves to nothing.
+    /// with its `.` and `..` steps resolved by their text as [`crate::glob`]
+    /// resolves them, so it names what a built-in selects with that glob: an
+    /// error when it climbs above the repository, or resolves to nothing.
     fn glob_anchor(&self, pattern: &str) -> Result<String> {
         let name = anchor_name(pattern, true)?;
-        if !name.split('/').any(|step| step == "." || step == "..") {
+        if !crate::paths::has_dot_steps(pattern) {
             return Ok(name);
         }
-        self.anchor_path(pattern, &name)?;
-        let resolved = crate::paths::lexical(&name);
+        let resolved = crate::paths::lexical(pattern);
+        self.anchor_path(pattern, &resolved)?;
         ensure!(
             !resolved.is_empty(),
             say(messages::ANCHOR_INVALID, &[("anchor", &quoted(&Value::from(pattern)))])

@@ -352,6 +352,14 @@ fn alternative_discovery_globs_anchor_those_the_revision_uses_or_every_one_when_
     let absent = cx.finish(empty()).unwrap();
     assert_eq!(absent["presence"], "absent");
     assert_eq!(absent["missingInputs"], json!(["**/*.prisma", "**/*.yaml"]));
+    // A glob anchor resolves its steps as the glob a built-in selects with does.
+    let cx = checkout(root.path());
+    assert!(cx.subject_matches(".//src/*.json", &files).unwrap());
+    assert!(
+        projections_extractor_sdk::glob(".//src/*.json")
+            .unwrap()
+            .is_match(&files.iter().find(|file| file.ends_with(".json")).unwrap())
+    );
     // An alternative's `..` steps are resolved by their text, as the anchor it records is.
     let cx = checkout(root.path());
     assert!(cx.subject_matches_any(&["deploy/../src/*.json", "**/*.prisma"], &files).unwrap());

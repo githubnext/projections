@@ -43,8 +43,9 @@ export function mergedSideOutOfReach(root: string): boolean {
  * fragments the release side's version commit folded: what it deleted from changelog.d/. The version commit is the
  * oldest commit on that side's first-parent chain, since the sides met, that changes the release version. Read from
  * that commit itself, so a later merge of main into the release branch that brings a folded fragment back doesn't
- * hide it. Empty when neither side folded anything; undefined for a commit with one parent, or when Git can't tell,
- * so the gate stays strict.
+ * hide it. Empty when the version commit folded nothing (a release with no fragments still merges back); undefined
+ * for a commit with one parent, when neither side has a version commit, or when Git can't tell, so the gate stays
+ * strict.
  */
 export function foldedOnMergedSide(root: string): Set<string> | undefined {
   if (git(root, ['rev-parse', '--verify', '--quiet', 'HEAD^2']) === undefined) return undefined
@@ -52,14 +53,14 @@ export function foldedOnMergedSide(root: string): Set<string> | undefined {
   // release branch to resolve a conflict has it on its first. The side whose own commits change the version is it.
   const sides = [foldedOnSide(root, 'HEAD^2', 'HEAD^1'), foldedOnSide(root, 'HEAD^1', 'HEAD^2')]
   if (sides.includes(undefined)) return undefined
-  return sides.find(folded => folded !== undefined && folded.size > 0) ?? new Set()
+  return sides.find(folded => folded && folded.size > 0) ?? sides.find(folded => folded !== null) ?? undefined
 }
 
 /**
  * The fragments the version commit on `side`'s first-parent chain, since it met `other`, folded: the oldest commit
- * there that changes the release version. Empty when that chain changes no version; undefined when Git can't tell.
+ * there that changes the release version. Null when that chain changes no version; undefined when Git can't tell.
  */
-function foldedOnSide(root: string, side: string, other: string): Set<string> | undefined {
+function foldedOnSide(root: string, side: string, other: string): Set<string> | null | undefined {
   const chain = git(root, ['rev-list', '--first-parent', side, `^${other}`])
   if (chain === undefined) return undefined
   const version = chain
@@ -70,7 +71,7 @@ function foldedOnSide(root: string, side: string, other: string): Set<string> | 
       const now = versionAt(root, commit)
       return now !== undefined && now !== versionAt(root, `${commit}^1`)
     })
-  if (version === undefined) return new Set()
+  if (version === undefined) return null
   const deleted = git(root, [
     'diff',
     '--name-only',

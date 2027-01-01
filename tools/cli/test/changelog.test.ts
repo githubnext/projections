@@ -715,6 +715,22 @@ test('a release branch merged back keeps fragments merged after its cut, but not
   )
 })
 
+test('a release branch that folded no fragments merged back keeps every fragment merged after its cut', async t => {
+  const {root, git} = releaseRepository('0.3.1', {})
+  t.after(() => rmSync(root, {recursive: true, force: true}))
+  const main = git('branch', '--show-current')
+  git('switch', '--quiet', '--create', 'release/0.3.2')
+  setVersion(root, '0.3.2')
+  git('commit', '--quiet', '-am', 'Release 0.3.2')
+  git('switch', '--quiet', main)
+  mkdirSync(join(root, 'changelog.d'), {recursive: true})
+  writeFileSync(join(root, 'changelog.d/8.md'), fragment('fixes', '- **After the cut** (#8).'))
+  git('add', '-A')
+  git('commit', '--quiet', '-m', 'Merged after the cut')
+  git('merge', '--quiet', '--no-ff', '--no-edit', 'release/0.3.2')
+  assert.equal((await releaseGate(root, git('rev-parse', 'HEAD^1')))?.status, 'pass')
+})
+
 test('main merged into a release branch keeps the fragments merged after the cut, checked from the release side', async t => {
   const {root, git} = releaseRepository('0.3.1', {'7.md': fragment('fixes', '- **Fix** (#7).')})
   t.after(() => rmSync(root, {recursive: true, force: true}))

@@ -14,11 +14,28 @@ runs:
     - uses: $/.github/actions/node
       with:
         workspace: ${{ inputs.workspace }}
+    # NuGet's packages, which a pull request restores from main and doesn't save, as the node action does npm's: its own
+    # would serve only its runs and push out main's within the repository's cache limit.
     - uses: actions/setup-dotnet@v6.1.0
       with:
         global-json-file: ${{ inputs.workspace }}/packages/extractors/sdk-dotnet/global.json
-        cache: true
+        cache: ${{ github.event_name != 'pull_request' }}
         cache-dependency-path: ${{ inputs.workspace }}/packages/extractors/sdk-dotnet/**/packages.lock.json
+    # setup-dotnet's key and path, so a pull request finds main's entry: dotnet-cache-<runner OS>-<the lock files' hash>,
+    # holding NuGet's global packages folder.
+    - id: nuget-cache
+      if: github.event_name == 'pull_request'
+      shell: bash
+      run: |
+        folder=$(dotnet nuget locals global-packages --list --force-english-output)
+        echo "directory=${folder#global-packages: }" >> "$GITHUB_OUTPUT"
+    - if: github.event_name == 'pull_request'
+      uses: actions/cache/restore@v6.1.0
+      with:
+        path: ${{ steps.nuget-cache.outputs.directory }}
+        key: dotnet-cache-${{ runner.os }}-${{ hashFiles(format('{0}/packages/extractors/sdk-dotnet/**/packages.lock.json', inputs.workspace)) }}
+        # A pull request that changes a lock file still starts from main's latest packages.
+        restore-keys: dotnet-cache-${{ runner.os }}-
     # The tools CLI plans the checks and tests; it needs the workspace's npm dependencies, not a build.
     - shell: bash
       working-directory: ${{ inputs.workspace }}

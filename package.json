@@ -78,7 +78,7 @@
     "check:social-preview": "node tools/scripts/social-preview.mjs --check",
     "check:considered": "node --test tools/scripts/considered-variances.test.mjs && node tools/scripts/considered.mjs check",
     "check:machines": "node --test tools/scripts/check-machines.test.mjs && node tools/scripts/check-machines.mjs",
-    "check:workflow-triggers": "node --test tools/scripts/check-workflow-triggers.test.mjs && node tools/scripts/check-workflow-triggers.mjs",
+    "check:workflow-triggers": "node --test tools/scripts/check-workflow-triggers.test.mjs tools/scripts/cache-families.test.mjs && node tools/scripts/check-workflow-triggers.mjs",
     "check:built-ins": "node --test tools/scripts/check-built-ins*.test.mjs && node tools/scripts/check-built-ins.mjs",
     "check:removed-in-v1": "node --test tools/scripts/check-removed-in-v1.test.mjs && node tools/scripts/check-removed-in-v1.mjs",
     "check:deprecations": "node tools/cli/src/bin.ts check --only deprecations",

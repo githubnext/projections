@@ -154,7 +154,7 @@ export const gates: Gate[] = [
     name: 'workflow-triggers',
     fast: true,
     description:
-      'No workflow runs on pull_request_target or workflow_run unless .github/privileged-triggers.yaml lists it with its reason (npm run check:workflow-triggers)',
+      "No workflow runs on pull_request_target or workflow_run unless .github/privileged-triggers.yaml lists it with its reason, and the cache families pull-request-caches.yml keeps the newest of group main's caches as their tests say (npm run check:workflow-triggers)",
     plan: () => ({commands: [npm('run', '--silent', 'check:workflow-triggers')]}),
   },
   {

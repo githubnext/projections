@@ -70,7 +70,8 @@ workflows:
         - 'actions/setup-node@v6.5.0'
         - 'actions/upload-artifact@v7.0.2'
         - 'azure/login@v3.1.1'
-    '.github/workflows/pull-request-caches.yml': []
+    '.github/workflows/pull-request-caches.yml':
+        - 'actions/checkout@v6.1.0'
     '.github/workflows/pull-request-images.yml':
         - 'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333'
     '.github/workflows/pull-request-run.yml':

@@ -12,6 +12,7 @@ import com.githubnext.projections.extractors.spring.LaunchHelper;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -26,12 +27,14 @@ final class Helper {
     private Helper() {}
 
     /**
-     * The routes that the helper wrote, each with the one of {@code files} that declares its handler.
+     * The routes that the helper wrote, each with the one of {@code files} that declares its handler. A class that the
+     * application's project compiled is looked for only among those {@code inProject}: another project of the
+     * repository may have one of the same name.
      *
      * @throws IllegalStateException when {@code written} isn't JSON
      * @throws IllegalArgumentException when it isn't what the helper writes, saying which part
      */
-    static List<Route> read(String written, List<String> files) {
+    static List<Route> read(String written, List<String> files, Predicate<String> inProject) {
         JsonValue parsed;
         try {
             parsed = Json.parse(written);
@@ -54,18 +57,20 @@ final class Helper {
                     continue;
                 }
             }
-            routes.add(route(route, named));
+            routes.add(route(route, named, inProject));
         }
         return routes;
     }
 
-    private static Route route(JsonObject route, Map<String, List<String>> files) {
+    private static Route route(JsonObject route, Map<String, List<String>> files, Predicate<String> inProject) {
         String handlerClass = text(route, "handlerClass");
         String declaringClass = text(route, "declaringClass");
         String source = textOrNull(route, "sourceFile");
-        boolean application = application(route);
+        boolean application = flag(route, "application");
+        Predicate<String> candidate = flag(route, "inProject") ? inProject : file -> true;
         String file = source == null ? null : file(directory(declaringClass) + source,
-                application ? directory(handlerClass) : "", files.getOrDefault(source, List.of()));
+                application ? directory(handlerClass) : "",
+                files.getOrDefault(source, List.of()).stream().filter(candidate).toList());
         return new Route(text(route, "method"), text(route, "path"), texts(route, "consumes"), texts(route, "produces"),
                 texts(route, "params"), texts(route, "headers"), textOrNull(route, "version"),
                 textOrNull(route, "customCondition"), handlerClass, text(route, "handlerMethod"),
@@ -81,23 +86,20 @@ final class Helper {
      * The one of {@code files} at {@code path}, which is a class's file in the directory of its package; null when none
      * is, or several are.
      *
-     * <p>A Kotlin source root may leave out the directories that all its packages start with. So when no file is at
-     * {@code path}, a Kotlin one is looked for without the first directory, the first two, and so on, as long as
-     * {@code controller}, the directory of the application's controller, starts with them too. The start of a library's
-     * packages isn't left out there.
+     * <p>A Kotlin source root may leave out the directories that all its packages start with. So a Kotlin file may also
+     * be at {@code path} without the first directory, the first two, and so on, as long as {@code controller}, the
+     * directory of the application's controller, starts with them too. The start of a library's packages isn't left out
+     * there.
      */
     private static String file(String path, String controller, List<String> files) {
-        List<String> found = endingWith(List.of("/" + path), files);
-        if (found.isEmpty() && path.endsWith(".kt")) {
-            found = endingWith(IntStream.range(0, path.length())
+        List<String> endings = new ArrayList<>(List.of("/" + path));
+        if (path.endsWith(".kt")) {
+            IntStream.range(0, path.length())
                     .filter(at -> path.charAt(at) == '/' && controller.startsWith(path.substring(0, at + 1)))
-                    .mapToObj(at -> "/kotlin" + path.substring(at)).toList(), files);
+                    .forEach(at -> endings.add("/kotlin" + path.substring(at)));
         }
+        List<String> found = files.stream().filter(file -> endings.stream().anyMatch(("/" + file)::endsWith)).toList();
         return found.size() == 1 ? found.get(0) : null;
-    }
-
-    private static List<String> endingWith(List<String> endings, List<String> files) {
-        return files.stream().filter(file -> endings.stream().anyMatch(("/" + file)::endsWith)).toList();
     }
 
     private static String text(JsonObject route, String name) {
@@ -128,11 +130,11 @@ final class Helper {
         throw mismatch("line", "a whole number or null");
     }
 
-    private static boolean application(JsonObject route) {
-        if (route.get("application") instanceof JsonBoolean application) {
-            return application.value();
+    private static boolean flag(JsonObject route, String name) {
+        if (route.get(name) instanceof JsonBoolean flag) {
+            return flag.value();
         }
-        throw mismatch("application", "a boolean");
+        throw mismatch(name, "a boolean");
     }
 
     private static IllegalArgumentException mismatch(String name, String expected) {

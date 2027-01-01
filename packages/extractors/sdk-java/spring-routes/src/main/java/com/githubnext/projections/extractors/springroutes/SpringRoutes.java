@@ -11,9 +11,11 @@ import com.githubnext.projections.extractor.json.JsonObject;
 import com.githubnext.projections.extractor.json.JsonString;
 import com.githubnext.projections.extractor.schema.Extraction;
 import com.githubnext.projections.extractors.spring.Application;
+import com.githubnext.projections.extractors.spring.BuildTool;
 import com.githubnext.projections.extractors.spring.Include;
 import com.githubnext.projections.extractors.spring.SpringLaunch;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
@@ -136,7 +138,18 @@ public final class SpringRoutes {
     public static List<Route> analyze(Request request, Application application) throws IOException {
         // Listed before the build, whose output would be among the files of a revision that is a copy.
         List<String> files = request.files();
-        return Helper.read(SpringLaunch.run(request, application, Helper.SPRING_ROUTES), files);
+        Path root = Path.of(request.root()).toAbsolutePath().normalize();
+        return Helper.read(SpringLaunch.run(request, application, Helper.SPRING_ROUTES), files,
+                file -> isOf(application.project(), root.resolve(file)));
+    }
+
+    /** Whether {@code file} is in the directory of {@code project}, and not in that of another project below it. */
+    private static boolean isOf(Path project, Path file) {
+        Path directory = file.getParent();
+        while (directory.startsWith(project) && !directory.equals(project) && BuildTool.detect(directory) == null) {
+            directory = directory.getParent();
+        }
+        return directory.equals(project);
     }
 
     /**

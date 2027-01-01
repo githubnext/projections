@@ -257,9 +257,13 @@ public final class Check {
         expect("an application that never closes", located("mains.Mains$Endless: " + PAGE),
                 probe("web", "mains", "com.example.mains.Mains$Endless").mains());
 
-        expect("the helper writes the routes", true, java("web", 0,
-                "projections.spring.routes.Extractor", "--main-class", "com.example.mains.Mains$Bootstrapped")
-                .output.toString().contains("\"path\":\"/page\""));
+        String written = java("web", 0, "projections.spring.routes.Extractor", "--main-class",
+                "com.example.mains.Mains$Bootstrapped", "--classes", module(work, "web", version).resolve("classes")
+                        .toString()).output.toString();
+        expect("the helper writes the application's route, whose class its project compiled", true,
+                written.matches(".*\"path\":\"/page\"[^{}]*\"inProject\":true.*"));
+        expect("the helper writes Spring Boot's route, whose class it didn't", true,
+                written.matches(".*\"path\":\"/error\"[^{}]*\"inProject\":false.*"));
         expect("an application that needs a service: what to set", true, java("web", 1,
                 "projections.spring.routes.Extractor", "--main-class", "com.example.mains.Mains$Offline")
                 .log.contains("spring-routes starts the application without its services"));

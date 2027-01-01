@@ -29,6 +29,7 @@ final class Json {
                 member("declaringClass", text(route.declaringClass())),
                 member("sourceFile", text(route.sourceFile())),
                 member("line", String.valueOf(route.line())),
+                member("inProject", String.valueOf(route.inProject())),
                 member("application", String.valueOf(route.application())))
                 .collect(Collectors.joining(",", "{", "}"));
     }

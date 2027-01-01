@@ -52,7 +52,7 @@ public final class StartedApplication {
      * @throws Launch.Failure when the application doesn't start, or {@link RouteReader#read} can't read it
      */
     public static List<Route> routes(Launch.Options options) throws Launch.Failure {
-        return Launch.run(options, START, launched -> RouteReader.read(launched.context()));
+        return Launch.run(options, START, launched -> RouteReader.read(launched.context(), options.classes()));
     }
 
     /** Keeps Tomcat from opening a port when it is asked which one it has. */

@@ -82,9 +82,13 @@ run to run, as a set's may. The route then shows as changed.
 
 The evidence is the source file and the first line of the handler that has code,
 as the class file gives them. A file is named only when exactly one of the
-revision's can be the one that declares the class. Only the files of the
-definition's own project are looked at, so an `inputs.project` outside it, such
-as `../app`, gives routes without a place.
+revision's can be the one that declares the class, by its name and its package's
+directories. Below a `kotlin` directory, the first of those may be missing. A
+class that `inputs.project` itself compiles is looked for in that project alone,
+because another project, beside it or below it, may have a class of the same
+name. One that it compiles from a directory outside its own has no place. Only
+the files of the definition's own project are looked at, so an `inputs.project`
+outside it, such as `../app`, gives its own controllers none either.
 
 `metadata.limitations` says what isn't read: what no controller's method handles
 (functional routes, view controllers, static resources and other servlets),

@@ -66,7 +66,7 @@ public final class HelperTest {
                                 "com.example.Home", null, null, false),
                         new Route("ANY", "\"\\\n\t\u007f \u00e9 \u8a02\u55ae \ud83d\ude00 \ud83d", none, none, none, none,
                                 null, null, "com.example.Home", "home", none, "com.example.Home", null, null, false)),
-                Helper.read(written(), List.of("src/main/java/com/example/Orders.java")));
+                Helper.read(written(), List.of("src/main/java/com/example/Orders.java"), file -> true));
     }
 
     /** A route as the helper writes it. */
@@ -75,11 +75,11 @@ public final class HelperTest {
                 {"method":"GET","path":"/orders","consumes":[],"produces":[],"params":[],"headers":[],"version":null,
                 "customCondition":null,"handlerClass":"com.example.shop.Orders","handlerMethod":"list",
                 "parameterTypes":[],"declaringClass":"com.example.shop.Orders","sourceFile":"Orders.java","line":7,
-                "application":true}""");
+                "inProject":false,"application":true}""");
     }
 
     private static List<Route> read(JsonValue... routes) {
-        return Helper.read(Json.write(new JsonArray(List.of(routes))), List.of());
+        return Helper.read(Json.write(new JsonArray(List.of(routes))), List.of(), file -> true);
     }
 
     @Test
@@ -91,7 +91,7 @@ public final class HelperTest {
                 case "consumes", "produces", "params", "headers", "parameterTypes" -> List.of(texts);
                 case "version", "customCondition", "sourceFile" -> List.of(text, JsonNull.NULL);
                 case "line" -> List.of(JsonNull.NULL);
-                case "application" -> List.of();
+                case "inProject", "application" -> List.of();
                 default -> List.of(text);
             };
             JsonObject without = route();
@@ -107,14 +107,14 @@ public final class HelperTest {
             }
         }
         assertThrows(IllegalArgumentException.class, () -> read(JsonNull.NULL));
-        assertThrows(IllegalArgumentException.class, () -> Helper.read("{}", List.of()));
+        assertThrows(IllegalArgumentException.class, () -> Helper.read("{}", List.of(), file -> true));
     }
 
     /** Something else can write to the helper's standard output, past {@code System.out}: a logger, or the JVM. */
     @Test
     void whatIsNotJsonIsSaidToBeTheHelpersOutput() {
         assertEqual("The spring-routes helper did not write valid JSON", assertThrows(IllegalStateException.class,
-                () -> Helper.read("Started App in 1.2 seconds\n[]", List.of())).getMessage());
+                () -> Helper.read("Started App in 1.2 seconds\n[]", List.of(), file -> true)).getMessage());
     }
 
     private static void refused(String name, JsonObject route) {
@@ -133,8 +133,10 @@ public final class HelperTest {
                         route().with("path", "/")).stream().map(route -> route.path() + " " + route.handlerMethod()).toList());
     }
 
+    /** The file found for {@code route}'s handler in an application whose project is the directory {@code a}. */
     private static String file(JsonObject route, String... files) {
-        return Helper.read(Json.write(new JsonArray(List.of(route))), List.of(files)).get(0).file();
+        return Helper.read(Json.write(new JsonArray(List.of(route))), List.of(files), file -> file.startsWith("a/"))
+                .get(0).file();
     }
 
     /** The file found for a handler of {@link #route}'s controller that {@code type} declares, compiled from {@code source}. */
@@ -166,14 +168,27 @@ public final class HelperTest {
             assertEqual(root + directory + "Orders.kt", file(type, "Orders.kt", root + directory + "Orders.kt", root + "billing/Orders.kt"));
             assertEqual(null, file(type, "Orders.java", root + (directory.startsWith("com") ? "org/" : directory) + "Orders.java"));
         }
-        assertEqual(root + "com/example/shop/Orders.kt", file(type, "Orders.kt", root + "com/example/shop/Orders.kt", root + "shop/Orders.kt"));
-        // Two may be it, however much each leaves out.
+        // Two may be it, however much each leaves out, if anything.
+        assertEqual(null, file(type, "Orders.kt", "a/" + root + "shop/Orders.kt", "b/" + root + "com/example/shop/Orders.kt"));
         assertEqual(null, file(type, "Orders.kt", "a/" + root + "shop/Orders.kt", "b/" + root + "shop/Orders.kt"));
         assertEqual(null, file(type, "Orders.kt", "a/" + root + "shop/Orders.kt", "b/" + root + "Orders.kt"));
         // What is left out is a part of the application's packages, so the file isn't that of a library's class.
         assertEqual(root + "base/Crud.kt", file("com.example.base.Crud", "Crud.kt", root + "base/Crud.kt"));
         assertEqual(null, file("org.library.base.Crud", "Crud.kt", root + "base/Crud.kt"));
         assertEqual(null, file(route().with("sourceFile", "Orders.kt").with("application", JsonBoolean.FALSE), root + "shop/Orders.kt"));
+    }
+
+    /** Another project may have a class of the same name, and the application's own file may not be in the revision. */
+    @Test
+    void aClassThatTheApplicationsProjectCompilesIsInThatProject() {
+        JsonObject compiled = route().with("sourceFile", "Orders.kt").with("inProject", JsonBoolean.TRUE);
+        String own = "a/src/main/kotlin/shop/Orders.kt";
+        String another = "b/src/main/kotlin/com/example/shop/Orders.kt";
+        assertEqual(own, file(compiled, own, another));
+        assertEqual(null, file(compiled, another));
+        assertEqual(null, file(compiled, own, "a/src/main/kotlin/com/example/shop/Orders.kt"));
+        // One that it doesn't compile may be in any project, such as another module of the same build.
+        assertEqual(another, file(compiled.with("inProject", JsonBoolean.FALSE), another));
     }
 
     /** What the helper's Json writes, in ASCII, whatever encoding stdout has. */

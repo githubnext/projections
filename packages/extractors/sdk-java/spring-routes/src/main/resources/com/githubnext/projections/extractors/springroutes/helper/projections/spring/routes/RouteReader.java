@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -68,9 +70,10 @@ public final class RouteReader {
      * Two are equal when they differ only in conditions of the application's own whose text is the same.
      *
      * @param context the application's context, started
+     * @param classes the directories that the application's own project was compiled into
      * @throws Launch.Failure when the context has no handler mapping of Spring MVC's
      */
-    public static List<Route> read(ConfigurableApplicationContext context) throws Launch.Failure {
+    public static List<Route> read(ConfigurableApplicationContext context, List<Path> classes) throws Launch.Failure {
         List<?> mappings = controllerMappings(context);
         if (mappings.isEmpty()) {
             throw new Launch.Failure("The application has no Spring MVC handler mapping: it is reactive, it isn't a web"
@@ -85,7 +88,8 @@ public final class RouteReader {
             ((Map<?, ?>) properties(mapping).getPropertyValue("handlerMethods")).forEach((info, handler) -> {
                 Method method = (Method) properties(handler).getPropertyValue("method");
                 Class<?> type = handlerClass(beans, properties(handler).getPropertyValue("bean"), method);
-                addRoutes(mapped, properties(info), type, AopUtils.getMostSpecificMethod(method, type),
+                Source source = new Source(AopUtils.getMostSpecificMethod(method, type), classes);
+                addRoutes(mapped, properties(info), type, source,
                         packages.stream().anyMatch(name -> (type.getPackageName() + ".").startsWith(name + ".")));
             });
             mapped.removeAll(routes); // Two mappings may have the same route.
@@ -127,18 +131,19 @@ public final class RouteReader {
         return Proxy.isProxyClass(type) ? method.getDeclaringClass() : ClassUtils.getUserClass(type);
     }
 
-    private static void addRoutes(List<Route> routes, BeanWrapper info, Class<?> type, Method method,
+    private static void addRoutes(List<Route> routes, BeanWrapper info, Class<?> type, Source source,
             boolean application) {
         List<String> verbs = texts(info, "methodsCondition.methods");
         String custom = custom(info.getPropertyValue("customCondition"));
-        Source source = new Source(method);
+        Method method = source.method;
         for (String path : texts(info, "patternValues")) {
             for (String verb : verbs.isEmpty() ? List.of("ANY") : verbs) {
                 routes.add(new Route(verb, path, texts(info, "consumesCondition.expressions"),
                         texts(info, "producesCondition.expressions"), texts(info, "paramsCondition.expressions"),
                         texts(info, "headersCondition.expressions"), version(info), type.getName(), method.getName(),
                         Stream.of(method.getParameterTypes()).map(Class::getTypeName).toList(),
-                        method.getDeclaringClass().getName(), source.file, source.line, application, custom));
+                        method.getDeclaringClass().getName(), source.file, source.line, source.inProject, application,
+                        custom));
             }
         }
     }
@@ -189,16 +194,22 @@ public final class RouteReader {
         return PropertyAccessorFactory.forBeanPropertyAccess(object);
     }
 
-    /** Where a method's code is, as its class file says: the source file, and the smallest line in the line table. */
+    /**
+     * Where a method's code is, as its class file says: the source file, and the smallest line in the line table. Also
+     * whether that class file is one of the application's own project.
+     */
     private static final class Source extends ClassVisitor {
         private final Method method;
+        private final boolean inProject;
         private String file;
         private Integer line;
 
-        Source(Method method) {
+        Source(Method method, List<Path> classes) {
             super(SpringAsmInfo.ASM_VERSION);
             this.method = method;
             Class<?> type = method.getDeclaringClass();
+            String path = ClassUtils.convertClassNameToResourcePath(type.getName()) + ClassUtils.CLASS_FILE_SUFFIX;
+            inProject = classes.stream().anyMatch(directory -> Files.exists(directory.resolve(path)));
             try (InputStream bytes = type.getResourceAsStream(ClassUtils.getClassFileName(type))) {
                 new ClassReader(bytes).accept(this, ClassReader.SKIP_FRAMES);
             } catch (IOException | RuntimeException unreadable) {

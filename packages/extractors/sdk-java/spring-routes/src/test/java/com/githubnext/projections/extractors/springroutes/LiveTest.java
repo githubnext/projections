@@ -40,12 +40,15 @@ public final class LiveTest {
         String route = "{\"method\":\"GET\",\"path\":\"/orders\",\"consumes\":[],\"produces\":[],\"params\":[],"
                 + "\"headers\":[],\"version\":null,\"customCondition\":null,\"handlerClass\":\"com.example.Orders\","
                 + "\"handlerMethod\":\"list\",\"parameterTypes\":[],\"declaringClass\":\"com.example.Orders\","
-                + "\"sourceFile\":\"Orders.java\",\"line\":7,\"application\":true}";
+                + "\"sourceFile\":\"Orders.java\",\"line\":7,\"inProject\":true,\"application\":true}";
         Path root = LiveRuns.directory("spring-routes-live");
         LiveRuns.write(new JsonObject()
-                .with("pom.xml", file("<project/>"))
-                .with("src/main/java/com/example/Orders.java", file("package com.example;"))
-                .with("target/com/example/README", file(""))
+                .with("shop/pom.xml", file("<project/>"))
+                .with("shop/src/main/java/com/example/Orders.java", file("package com.example;"))
+                .with("shop/target/com/example/README", file(""))
+                .with("billing/src/main/java/com/example/Orders.java", file("package com.example;"))
+                .with("shop/old/pom.xml", file("<project/>"))
+                .with("shop/old/src/main/java/com/example/Orders.java", file("package com.example;"))
                 // The build copies the source, as one that generates or filters sources does.
                 .with("mvnw", script("""
                         for argument in "$@"; do
@@ -53,7 +56,7 @@ public final class LiveTest {
                             -Dmdep.outputFile=*) printf /deps/spring-webmvc.jar > "${argument#-Dmdep.outputFile=}" ;;
                           esac
                         done
-                        printf 'package com.example;' > "${0%/*}/target/com/example/Orders.java"
+                        printf 'package com.example;' > "${0%/*}/shop/target/com/example/Orders.java"
                         """))
                 .with("bin/javac", script("exit 0"))
                 // Its arguments are in a file.
@@ -64,12 +67,12 @@ public final class LiveTest {
                         done < "${1#@}"
                         """)), root);
         JsonObject written = (JsonObject) Json.parse(
-                LiveRuns.run(Program.class, new JsonObject(), root, root.resolve("bin"), null));
+                LiveRuns.run(Program.class, new JsonObject().with("project", "shop"), root, root.resolve("bin"), null));
         assertEqual("present", written.string("presence"));
         assertEqual(1, written.array("entities").size());
         JsonObject drawn = (JsonObject) written.array("entities").get(0);
         assertEqual("route:/orders GET", drawn.string("id"));
-        assertEqual(Json.parse("[{\"kind\":\"spring-routes\",\"source\":\"src/main/java/com/example/Orders.java\","
+        assertEqual(Json.parse("[{\"kind\":\"spring-routes\",\"source\":\"shop/src/main/java/com/example/Orders.java\","
                 + "\"location\":{\"line\":7}}]"), drawn.get("evidence"));
         LiveRuns.remove(root);
     }

@@ -28,6 +28,8 @@ import java.util.List;
  *     class file doesn't say or can't be read
  * @param line the first line of the method's body that has code, which is usually below its annotations and signature,
  *     or null when the class file doesn't say or can't be read, or the method has no body
+ * @param inProject whether the application's own project compiled {@code declaringClass}, rather than another module of
+ *     its build or a library
  * @param application whether the controller's class is in or below a package that Spring Boot auto-configures the
  *     application from, or that a component scan found a class in. Spring doesn't say whose a controller is, so its
  *     package does. It is false for Spring Boot's {@code /error}, Actuator's endpoints and a library's controllers, and
@@ -39,4 +41,5 @@ import java.util.List;
  */
 public record Route(String method, String path, List<String> consumes, List<String> produces, List<String> params,
         List<String> headers, String version, String handlerClass, String handlerMethod, List<String> parameterTypes,
-        String declaringClass, String sourceFile, Integer line, boolean application, String customCondition) {}
+        String declaringClass, String sourceFile, Integer line, boolean inProject, boolean application,
+        String customCondition) {}

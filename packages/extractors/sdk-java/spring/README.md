@@ -170,7 +170,7 @@ public static void main(String[] args) throws IOException {
     Launch.main(args, options -> Launch.run(
             options,
             Start.defaults().keepingWebType().holding().lifecycleProcessor(context -> new NothingStarts()),
-            launched -> Json.write(RouteReader.read(launched.context()))));
+            launched -> Json.write(RouteReader.read(launched.context(), options.classes()))));
 }
 ```
 

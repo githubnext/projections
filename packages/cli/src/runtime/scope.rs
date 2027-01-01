@@ -58,6 +58,11 @@ impl Entry {
         !matches!(self, Self::File(_)) && self.as_str().is_empty()
     }
 
+    /// Whether it names nothing: a file that resolves to the repository's root.
+    pub fn names_nothing(&self) -> bool {
+        matches!(self, Self::File(path) if path.is_empty())
+    }
+
     /// Whether it is a glob: a declared path that reads as one.
     pub fn is_glob(&self) -> bool {
         matches!(self, Self::Declared(path) if is_glob(path))

@@ -574,6 +574,8 @@ pub fn effective_scope(definition: &Value) -> Option<Vec<Entry>> {
     if resolved.iter().any(Entry::is_root) {
         return None;
     }
+    // A file input that names the project's root names no file: it adds nothing, so a scope of only those reads nothing.
+    resolved.retain(|entry| !entry.names_nothing());
     resolved.sort_by(|left, right| left.as_str().cmp(right.as_str()));
     resolved.dedup();
     Some(resolved)

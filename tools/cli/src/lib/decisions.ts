@@ -1,8 +1,10 @@
-// Choosing the decision records relevant to a topic or a change, and checking them for `tools check`.
+// Choosing the decision records relevant to a topic or a change, and checking them and their citations for
+// `tools check`.
+import {resolve} from 'node:path'
 import type {Decision, DecisionSource} from './decision-format.ts'
 import {loadDecisions} from './decision-records.ts'
 import type {Problem} from './problems.ts'
-import {matches} from './repo.ts'
+import {git, matches} from './repo.ts'
 import {decisionBodyScore, decisionKeywordScore, decisionPhraseScore, decisionPrefixLength, decisionTitleScore} from '../constants.ts'
 
 export interface Reason {
@@ -90,8 +92,46 @@ export function visible(decision: Decision, includeSuperseded: boolean): boolean
   return includeSuperseded || decision.status !== 'superseded'
 }
 
-/** Every problem with the records. For `tools check`. */
+/**
+ * Files that write a record's ID without citing one of this repository's records: the decisions projection's and the
+ * tools tests' synthetic records, and a snapshot corpus whose bytes its goldens fix.
+ */
+export const citationExempt = [
+  '.github/projections/decisions/**',
+  'tools/cli/test/**',
+  'packages/extractors/php-public-api/tests/fixtures/corpus/**',
+]
+
+/**
+ * How a file cites a record: its path, `decision 0201` (or `decisions`, `decision record`; not a date such as
+ * `decision 2026-12-08`), or a `decision:` field.
+ */
+const citation = /\.decisions\/(\d{4})|\b[Dd]ecisions? (?:record )?(\d{4})(?![\d-])|\bdecision: '?(\d{4})\b/gu
+
+/** Each citation in the repository's tracked files of a record `ids` doesn't hold, such as one retired before 0200. */
+export function citationProblems(root: string, ids: ReadonlySet<string>): Problem[] {
+  const pattern = String.raw`\.decisions/[0-9]{4}|[Dd]ecisions? (record )?[0-9]{4}|decision: '?[0-9]{4}`
+  const exempt = citationExempt.map(glob => `:(exclude,glob)${glob}`)
+  const found = git(root, ['grep', '-nIE', '-e', pattern, '--', '.', ...exempt]) ?? ''
+  return found
+    .split('\n')
+    .filter(Boolean)
+    .flatMap(line => {
+      const [, file = '', number = '', text = ''] = /^(.*?):(\d+):(.*)$/su.exec(line) ?? []
+      return [...text.matchAll(citation)]
+        .map(match => match[1] ?? match[2] ?? match[3] ?? '')
+        .filter(id => !ids.has(id))
+        .map(id => ({
+          file,
+          line: Number(number),
+          message: `cites decision ${id}, which no record in .decisions/ holds: cite the record that holds it now (the records before 0200 were retired; see .decisions/README.md)`,
+        }))
+    })
+}
+
+/** Every problem with the records, then every citation of a record that doesn't exist. For `tools check`. */
 export function decisionProblems(root: string, env: NodeJS.ProcessEnv = process.env): {problems: Problem[]; warnings: Problem[]} {
   const loaded = loadDecisions(root, {env})
-  return {problems: loaded.problems, warnings: loaded.warnings}
+  const own = new Set(loaded.decisions.filter(decision => decision.source.root === resolve(root)).map(decision => decision.id))
+  return {problems: [...loaded.problems, ...(loaded.problems.length ? [] : citationProblems(root, own))], warnings: loaded.warnings}
 }

@@ -87,9 +87,11 @@ wording is fine. When only the mechanics change, change the docs.
 `npm run tools -- check --only decisions` (part of `check --fast`) checks the
 front matter, that IDs are unique, that supersession is named on both sides
 without cycles, that `links` to repository files exist, that each rejected
-alternative gives its reason, and each record's length: a Decision of at most
-two sentences and 60 words, and about 200 words in all.
-`npm run check:boundaries` checks the records like any other public file.
+alternative gives its reason, each record's length (a Decision of at most two
+sentences and 60 words, and about 200 words in all), and that every citation of
+a record in the repository (`.decisions/NNNN…`, `decision NNNN`, a `decision:`
+field) names one that exists. `npm run check:boundaries` checks the records like
+any other public file.
 
 The `decisions` projection
 ([`.github/projections/decisions/`](../.github/projections/decisions/rules.yaml))

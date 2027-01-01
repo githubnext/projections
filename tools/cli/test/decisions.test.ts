@@ -269,3 +269,21 @@ test('a Decision of more than two sentences or 60 words, or a record of more tha
     },
   )
 })
+
+test('a citation of a record that does not exist is a problem; a date and the exempt synthetic records are not', () => {
+  withRecords({'0201-a.md': valid('0201')}, root => {
+    mkdirSync(join(root, 'src'))
+    mkdirSync(join(root, 'tools/cli/test'), {recursive: true})
+    writeFileSync(
+      join(root, 'src/a.ts'),
+      "// decision 0201 holds.\n// See .decisions/0100-gone.md (decision 0100).\n// A deck decision 2026-12-08-legibility.\nconst x = {decision: '0099'}\n",
+    )
+    writeFileSync(join(root, 'tools/cli/test/b.ts'), '// .decisions/0001-synthetic.md\n')
+    execFileSync('git', ['init', '-q'], {cwd: root})
+    execFileSync('git', ['add', '.'], {cwd: root})
+    assert.deepEqual(
+      decisionProblems(root, {}).problems.map(problem => `${problem.file}:${problem.line}: ${problem.message.slice(0, 20)}`),
+      ['src/a.ts:2: cites decision 0100,', 'src/a.ts:2: cites decision 0100,', 'src/a.ts:4: cites decision 0099,'],
+    )
+  })
+})

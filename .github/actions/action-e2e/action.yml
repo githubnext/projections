@@ -15,7 +15,7 @@ runs:
     - id: action
       # The checkout's action, from the workspace that npm run build built, not `$/`, a fresh copy at the commit. Its
       # actions are locked for the workflow by .github/actions/action-dependencies.
-      uses: ./
+      uses: ./ # zizmor: ignore[self-repository]
       env:
         # In place of this workflow's own event: the fixture's pull request.
         PROJECTIONS_TEST_EVENT_PATH: ${{ steps.fixture.outputs.event }}
@@ -63,7 +63,7 @@ runs:
         echo "url=$(cat "$directory/url")" >> "$GITHUB_OUTPUT"
         echo "state=$directory/state.json" >> "$GITHUB_OUTPUT"
     - id: publish
-      uses: ./publish
+      uses: ./publish # zizmor: ignore[self-repository]
       env:
         PROJECTIONS_TEST_EVENT_PATH: ${{ steps.fixture.outputs.event }}
         PROJECTIONS_TEST_EVENT_NAME: pull_request
@@ -116,7 +116,7 @@ runs:
         if [ "$RUNNER_OS" = Windows ]; then cli="$cli.exe"; fi
         echo "cli=$cli" >> "$GITHUB_OUTPUT"
     - id: compare
-      uses: ./compare
+      uses: ./compare # zizmor: ignore[self-repository]
       env:
         PROJECTIONS_TEST_API_URL: ${{ steps.pull-request-api.outputs.url }}
         # The CLI the Action built from source, in place of installing a release.
@@ -126,7 +126,7 @@ runs:
         artifact-name: projections-e2e-${{ runner.os }}
         comparison-artifact-name: projections-e2e-comparison-${{ runner.os }}
         retention-days: '1'
-    - uses: ./comment
+    - uses: ./comment # zizmor: ignore[self-repository]
       env:
         PROJECTIONS_TEST_API_URL: ${{ steps.pull-request-api.outputs.url }}
       with:

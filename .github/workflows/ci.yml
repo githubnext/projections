@@ -60,6 +60,7 @@ jobs:
       renderer-coverage: ${{ steps.plan.outputs.renderer-coverage }}
       mutants-diff: ${{ steps.plan.outputs.mutants-diff }}
       actions-lock: ${{ steps.plan.outputs.actions-lock }}
+      workflow-lint: ${{ steps.plan.outputs.workflow-lint }}
       browser: ${{ steps.plan.outputs.browser }}
       browser-macos: ${{ steps.plan.outputs.browser-macos }}
     steps:
@@ -267,6 +268,19 @@ jobs:
         run: |
           gh extension install github/gh-actions-lock --pin v0.4.1
           gh actions-lock --verify --ignore-local-actions
+  # zizmor audits the workflows, the actions and Dependabot's configuration (docs/maintainers/linting.md#workflows),
+  # when any of them or its configuration changes, and in full runs.
+  workflow-lint:
+    needs: changes
+    if: needs.changes.outputs.workflow-lint == 'true'
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with: {persist-credentials: false}
+      - uses: $/.github/actions/workflow-lint
   # Verus proves the Engine's verified crate and the mutation check plants one bug per specification clause
   # (packages/engine/VERIFICATION.md), when a change reaches the Engine's crates. It needs no npm install or build, so it
   # runs alongside the other jobs.
@@ -635,6 +649,7 @@ jobs:
       - dollarlint
       - dependency-review
       - actions-lock
+      - workflow-lint
       - verus
       - dotnet
       - browser

@@ -100,6 +100,11 @@ const SCRIPTED: &[Scripted] = &[
         module: projections_extractor_azure_what_if::SCRIPT_MODULE,
         collect: projections_extractor_azure_what_if::collect_script,
     },
+    Scripted {
+        id: projections_extractor_tetragon_policies::ID,
+        module: projections_extractor_tetragon_policies::SCRIPT_MODULE,
+        collect: projections_extractor_tetragon_policies::collect_script,
+    },
 ];
 
 /// The IDs of the built-in extractors that offer scripts.

@@ -112,8 +112,11 @@ export interface ComparisonPair {
   subject: ViewSubject | undefined
   /** Labels of the extractions `subject` presents. */
   subjectLabels: {before?: string; after?: string}
-  /** The revisions' facts of the extractions `subject` presents, for those whose choices have them (`ExtractionChoice.revision`). */
-  subjectRevisions: {before?: RevisionFacts; after?: RevisionFacts}
+  /**
+   * The revisions' facts of the extractions `subject` presents, for those whose choices have them
+   * (`ExtractionChoice.revision`); `useComparisonPair` always gives it, and a pair a host makes itself may leave it out.
+   */
+  subjectRevisions?: {before?: RevisionFacts; after?: RevisionFacts}
   /** The extraction document whose projection and definition apply. */
   document: ExtractionDocument | undefined
   /** The comparator that produced the comparison. */
@@ -258,14 +261,14 @@ export function useComparisonPair(options: ComparisonPairOptions): ComparisonPai
   const catalogs = document?.provenance.definitionCatalogs
   const [shown, setShown] = useState<{
     labels: ComparisonPair['subjectLabels']
-    revisions: ComparisonPair['subjectRevisions']
+    revisions: NonNullable<ComparisonPair['subjectRevisions']>
     outcome: PairOutcome
     said: string
     subject: ViewSubject | undefined
     catalogs: ComparisonPair['definitionCatalogs']
   }>()
   // The sides as the chosen extractions name them now.
-  const sides: {labels: ComparisonPair['subjectLabels']; revisions: ComparisonPair['subjectRevisions']} = {
+  const sides: {labels: ComparisonPair['subjectLabels']; revisions: NonNullable<ComparisonPair['subjectRevisions']>} = {
     labels: {...(before && outcome.status === 'compared' ? {before: before.label} : {}), ...(after ? {after: after.label} : {})},
     revisions: {
       ...(before?.revision && outcome.status === 'compared' ? {before: before.revision} : {}),

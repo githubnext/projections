@@ -94,3 +94,11 @@ test("a pair holds its sides' newest facts, so a pair that computes after they c
   // While a new pair computes, what's held stays as it was last said.
   assert.equal(refreshesHeld({outcome: compared, said: 'gałąź main'}, {status: 'computing'}, true, 'next'), false)
 })
+
+test("a side's label is the host's own, else its revision's, so a chip drawing a revision is named by it too", async () => {
+  const {sideLabel} = await import('../dist/revision-label.js')
+  const facts = {kind: 'branch', name: 'main', commit: `57b6e797${'0'.repeat(32)}`, subject: 'Add auth'}
+  assert.equal(sideLabel('v1 · base', facts, 'Before'), 'v1 · base')
+  assert.equal(sideLabel(undefined, facts, 'Before'), 'main · "Add auth"')
+  assert.equal(sideLabel(undefined, undefined, 'After'), 'After')
+})

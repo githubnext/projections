@@ -106,6 +106,22 @@ export function revisionAge(date: string | undefined, now = Date.now(), messages
   return messages['revision.just-now']
 }
 
+/**
+ * A side's label, as views say it in accessible names and tooltips: the host's own (`label`), else its revision's
+ * (`revisionLabelText`, in `messages`), so a side whose chip draws its revision is named by it too, else `side`, the
+ * side in words (`Before`).
+ */
+export function sideLabel<Label>(
+  label: Label | undefined,
+  revision: RevisionFacts | undefined,
+  side: string,
+  messages: HostMessages = hostMessages,
+): Label | string {
+  if (label !== undefined) return label
+  else if (revision) return revisionLabelText(revision, messages)
+  else return side
+}
+
 /** A revision's name in `messages`: the working tree's (`revision.working-tree`), else its name as written. */
 export function revisionName(facts: RevisionFacts, messages: HostMessages = hostMessages): string {
   if (facts.kind === 'working-tree') return messages['revision.working-tree']

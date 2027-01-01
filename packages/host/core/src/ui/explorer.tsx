@@ -169,8 +169,8 @@ export function ComparisonExplorer(props: ComparisonExplorerProps) {
             ? {
                 beforeLabel: pair.subjectLabels.before ?? 'Before',
                 afterLabel: pair.subjectLabels.after ?? 'After',
-                beforeRevision: pair.subjectRevisions.before,
-                afterRevision: pair.subjectRevisions.after,
+                beforeRevision: pair.subjectRevisions?.before,
+                afterRevision: pair.subjectRevisions?.after,
               }
             : {})}
           colorMode={colorMode}

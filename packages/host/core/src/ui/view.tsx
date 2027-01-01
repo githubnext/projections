@@ -22,6 +22,7 @@ import type {ProjectionViewProps} from './view/props.js'
 import {ViewToolbar} from './view/toolbar.js'
 import {NoticeBands, NoticesMoved, noticeBand, useViewNoticeBands} from './view/notice-bands.js'
 import {useHostMessages} from './messages.js'
+import {sideLabel} from '../revision-label.js'
 
 /**
  * The host's banner (`banner`), under the toolbar. Host chrome never shows without content: a banner that renders
@@ -51,8 +52,8 @@ function DefaultView({projection: p, props}: {projection: ProjectionController; 
   const features = props.features
   const on = (name: Exclude<keyof ProjectionFeatures, 'modes'>) => featureOn(features, name)
   const marks = useMemo(() => new Map(p.annotationMarks.map(mark => [mark.id, mark])), [p.annotationMarks])
-  const beforeLabel = props.beforeLabel ?? 'Before'
-  const afterLabel = props.afterLabel ?? 'After'
+  const beforeLabel = sideLabel(props.beforeLabel, props.beforeRevision, 'Before', words)
+  const afterLabel = sideLabel(props.afterLabel, props.afterRevision, 'After', words)
   const fill = props.fill !== false
   const root = useRef<HTMLDivElement>(null)
   const {views, view, setView} = useViewChoice(p, features, props.initialView)

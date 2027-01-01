@@ -122,7 +122,7 @@ export type {
   ViewKind,
 } from './view-model.js'
 export {useViewChoice} from './view-choice.js'
-export {formatRevisionLabel, revisionAge, revisionLabelText, revisionName} from './revision-label.js'
+export {formatRevisionLabel, revisionAge, revisionLabelText, sideLabel, revisionName} from './revision-label.js'
 // eslint-disable-next-line @typescript-eslint/no-deprecated -- stays exported for hosts that send only a label's text.
 export {parseRevisionLabel, revisionLabelName} from './revision-label.js'
 export {networkSource, networkSources} from './network-source.js'

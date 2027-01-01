@@ -4,7 +4,8 @@ import {StageBody} from './stage/body.js'
 import type {Side} from './modes.js'
 import type {PaneState} from './pane.js'
 import type {PaneEdge, PaneLabels} from './stage/layout.js'
-import type {RevisionFacts} from './revision-label.js'
+import {sideLabel, type RevisionFacts} from './revision-label.js'
+import {useHostMessages} from './ui/messages.js'
 import {ProjectionLegend} from './stage/legend.js'
 import {Medium} from '@githubnext/projections-renderer-sdk/react'
 
@@ -123,6 +124,7 @@ function StageContent({
   className,
   style,
 }: ProjectionStageProps) {
+  const messages = useHostMessages()
   if (!projection.renderer) return null
   return (
     <div
@@ -139,8 +141,8 @@ function StageContent({
     >
       <StageBody
         projection={projection}
-        beforeLabel={labels?.before ?? 'Before'}
-        afterLabel={labels?.after ?? 'After'}
+        beforeLabel={sideLabel(labels?.before, revisions?.before, 'Before', messages)}
+        afterLabel={sideLabel(labels?.after, revisions?.after, 'After', messages)}
         revisions={revisions ?? {}}
         stackBelow={stackBelow}
         renderStatus={renderStatus}

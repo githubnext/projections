@@ -296,8 +296,8 @@ export function PresentedView({
           ? {
               beforeLabel: pair.subjectLabels.before ?? 'A',
               afterLabel: pair.subjectLabels.after ?? 'B',
-              ...(pair.subjectRevisions.before ? {beforeRevision: pair.subjectRevisions.before} : {}),
-              ...(pair.subjectRevisions.after ? {afterRevision: pair.subjectRevisions.after} : {}),
+              ...(pair.subjectRevisions?.before ? {beforeRevision: pair.subjectRevisions.before} : {}),
+              ...(pair.subjectRevisions?.after ? {afterRevision: pair.subjectRevisions.after} : {}),
             }
           : {})}
         colorMode={colorMode}

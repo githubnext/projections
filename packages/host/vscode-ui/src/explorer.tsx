@@ -139,8 +139,8 @@ export function VscodeComparisonExplorer(props: VscodeComparisonExplorerProps) {
             ? {
                 beforeLabel: pair.subjectLabels.before ?? 'Before',
                 afterLabel: pair.subjectLabels.after ?? 'After',
-                beforeRevision: pair.subjectRevisions.before,
-                afterRevision: pair.subjectRevisions.after,
+                beforeRevision: pair.subjectRevisions?.before,
+                afterRevision: pair.subjectRevisions?.after,
               }
             : {})}
           {...(props.colorMode ? {colorMode: props.colorMode} : {})}

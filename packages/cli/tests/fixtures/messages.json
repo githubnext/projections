@@ -1,0 +1,765 @@
+{
+  "description": "Sample arguments for each message of the CLI's catalog (messages/en.json), with the English the CLI writes for them: each the English it wrote before its limitations were messages, byte for byte. The CLI's unit tests format each case with the Engine's formatter, and the renderer SDK's tests with `messageformat`, so the two can't drift.",
+  "cases": [
+    {
+      "id": "cli.isolation",
+      "args": {
+        "isolation": "container"
+      },
+      "english": "Explicit immutable container isolation: read-only revision/root, no network, dropped capabilities and bounded resources. The container engine remains a trusted host dependency."
+    },
+    {
+      "id": "cli.isolation",
+      "args": {
+        "isolation": "none"
+      },
+      "english": "Local execution is not a sandbox; network and reproducibility declarations are descriptive, not enforcement."
+    },
+    {
+      "id": "cli.toolchains-not-pinned",
+      "args": {},
+      "english": "External toolchains are not installed or pinned automatically."
+    },
+    {
+      "id": "cli.supplied-output",
+      "args": {
+        "file": "raw.json"
+      },
+      "english": "Supplied as extractor output in raw.json; no extractor ran, so the revision names only the definition's."
+    },
+    {
+      "id": "cli.materialized",
+      "args": {
+        "revision": "commit"
+      },
+      "english": "Historical input is materialized from immutable raw Git blobs without checkout filters."
+    },
+    {
+      "id": "cli.materialized",
+      "args": {
+        "revision": "working-tree"
+      },
+      "english": "Working-tree capture excludes ignored/generated inputs and is not an atomic filesystem transaction."
+    },
+    {
+      "id": "cli.skipped-entries",
+      "args": {
+        "count": 1,
+        "entries": [
+          "vendor/lib"
+        ],
+        "more": 0
+      },
+      "english": "1 submodule or special entry was not materialized, as git archive omits them, so extractors did not see it: vendor/lib."
+    },
+    {
+      "id": "cli.skipped-entries",
+      "args": {
+        "count": 2,
+        "entries": [
+          "a",
+          "b"
+        ],
+        "more": 0
+      },
+      "english": "2 submodule or special entries were not materialized, as git archive omits them, so extractors did not see them: a, b."
+    },
+    {
+      "id": "cli.skipped-entries",
+      "args": {
+        "count": 1234,
+        "entries": [
+          "m0",
+          "m1",
+          "m2",
+          "m3",
+          "m4",
+          "m5",
+          "m6",
+          "m7",
+          "m8",
+          "m9"
+        ],
+        "more": 1224
+      },
+      "english": "1234 submodule or special entries were not materialized, as git archive omits them, so extractors did not see them: m0, m1, m2, m3, m4, m5, m6, m7, m8, m9 and 1224 more."
+    },
+    {
+      "id": "cli.unwritable-paths",
+      "args": {
+        "count": 1,
+        "paths": [
+          "CON (a reserved name on Windows)"
+        ],
+        "more": 0
+      },
+      "english": "1 path's name can't be written on this platform, so it was skipped and extractors did not see it: CON (a reserved name on Windows)."
+    },
+    {
+      "id": "cli.unwritable-paths",
+      "args": {
+        "count": 2,
+        "paths": [
+          "a: (a colon)",
+          "b? (a question mark)"
+        ],
+        "more": 0
+      },
+      "english": "2 paths' names can't be written on this platform, so they were skipped and extractors did not see them: a: (a colon), b? (a question mark)."
+    },
+    {
+      "id": "cli.unwritable-paths",
+      "args": {
+        "count": 12,
+        "paths": [
+          "p0 (why)",
+          "p1 (why)",
+          "p2 (why)",
+          "p3 (why)",
+          "p4 (why)",
+          "p5 (why)",
+          "p6 (why)",
+          "p7 (why)",
+          "p8 (why)",
+          "p9 (why)"
+        ],
+        "more": 2
+      },
+      "english": "12 paths' names can't be written on this platform, so they were skipped and extractors did not see them: p0 (why), p1 (why), p2 (why), p3 (why), p4 (why), p5 (why), p6 (why), p7 (why), p8 (why), p9 (why) and 2 more."
+    },
+    {
+      "id": "cli.files-access",
+      "args": {},
+      "english": "Its extractor only reads the revision's files (access: files), so no prepare step ran and no dependencies were installed."
+    },
+    {
+      "id": "cli.changed-while-running",
+      "args": {
+        "changed": "working-tree"
+      },
+      "english": "The working tree changed while the extractor ran, so this extraction may describe neither version; extract again."
+    },
+    {
+      "id": "cli.changed-while-running",
+      "args": {
+        "changed": "build-outputs"
+      },
+      "english": "Build outputs changed while the extractor ran, so this extraction may describe neither version; extract again."
+    },
+    {
+      "id": "cli.unprepared",
+      "args": {
+        "count": 1,
+        "steps": [
+          "build"
+        ],
+        "environment": ".github/projections/environment.json"
+      },
+      "english": "Approximate: the prepare step build in .github/projections/environment.json didn't run, since prepare steps run repository code, which needs --trust; what they prepare is missing here. Rerun with --trust to run them."
+    },
+    {
+      "id": "cli.unprepared",
+      "args": {
+        "count": 2,
+        "steps": [
+          "install",
+          "build"
+        ],
+        "environment": ".github/projections/environment.json"
+      },
+      "english": "Approximate: the prepare steps install, build in .github/projections/environment.json didn't run, since prepare steps run repository code, which needs --trust; what they prepare is missing here. Rerun with --trust to run them."
+    },
+    {
+      "id": "cli.link-free-omitted",
+      "args": {
+        "paths": [
+          "link"
+        ],
+        "more": 0
+      },
+      "english": "The extractor read the revision's files from a copy with no links in it, which left out these links or special files: link."
+    },
+    {
+      "id": "cli.link-free-omitted",
+      "args": {
+        "paths": [
+          "l0",
+          "l1",
+          "l2",
+          "l3",
+          "l4",
+          "l5",
+          "l6",
+          "l7",
+          "l8",
+          "l9",
+          "l10",
+          "l11",
+          "l12",
+          "l13",
+          "l14",
+          "l15",
+          "l16",
+          "l17",
+          "l18",
+          "l19"
+        ],
+        "more": 2
+      },
+      "english": "The extractor read the revision's files from a copy with no links in it, which left out these links or special files: l0, l1, l2, l3, l4, l5, l6, l7, l8, l9, l10, l11, l12, l13, l14, l15, l16, l17, l18, l19 and 2 more."
+    },
+    {
+      "id": "cli.lent-not-cached",
+      "args": {},
+      "english": "Not cached: it borrowed the working tree's installed packages, which its cache key doesn't hold."
+    },
+    {
+      "id": "cli.lent-beside",
+      "args": {
+        "directories": [
+          "node_modules"
+        ],
+        "count": 0,
+        "entries": [],
+        "more": 0
+      },
+      "english": "This commit tracks files in node_modules, so the working tree's installed packages were lent beside them."
+    },
+    {
+      "id": "cli.lent-beside",
+      "args": {
+        "directories": [
+          "node_modules",
+          "web/node_modules"
+        ],
+        "count": 1,
+        "entries": [
+          "node_modules/x.js"
+        ],
+        "more": 0
+      },
+      "english": "This commit tracks files in node_modules, web/node_modules, so the working tree's installed packages were lent beside them. Where it tracks an entry the working tree also installs (node_modules/x.js), the commit's own is used."
+    },
+    {
+      "id": "cli.lent-beside",
+      "args": {
+        "directories": [
+          "node_modules"
+        ],
+        "count": 5,
+        "entries": [
+          "a",
+          "b",
+          "c"
+        ],
+        "more": 2
+      },
+      "english": "This commit tracks files in node_modules, so the working tree's installed packages were lent beside them. Where it tracks an entry the working tree also installs (a, b, c and 2 more), the commit's own is used."
+    },
+    {
+      "id": "cli.lent-links-failed",
+      "args": {
+        "links": [
+          "node_modules (denied)"
+        ],
+        "more": 0
+      },
+      "english": "The working tree's installed packages couldn't all be linked into the copy (node_modules (denied)), so a Node extractor's imports of those don't resolve. On Windows, turn on Developer Mode or grant the privilege to create symbolic links."
+    },
+    {
+      "id": "cli.lent-links-failed",
+      "args": {
+        "links": [
+          "a (x)",
+          "b (x)",
+          "c (x)"
+        ],
+        "more": 1
+      },
+      "english": "The working tree's installed packages couldn't all be linked into the copy (a (x), b (x), c (x) and 1 more), so a Node extractor's imports of those don't resolve. On Windows, turn on Developer Mode or grant the privilege to create symbolic links."
+    },
+    {
+      "id": "cli.lent-transitive",
+      "args": {
+        "packages": [
+          "@repo/model",
+          "other"
+        ]
+      },
+      "english": "Installed packages that import the repository's own workspace packages (@repo/model, other) resolve them from the working tree, where they are installed, so those imports may load the working tree's source rather than this revision's."
+    },
+    {
+      "id": "cli.lent-unheld",
+      "args": {
+        "packages": [
+          "@repo/model → packages/model",
+          "root → ."
+        ]
+      },
+      "english": "Installed packages that are the repository's own source the copy doesn't hold load the working tree's: @repo/model → packages/model, root → .."
+    },
+    {
+      "id": "cli.lent-executables",
+      "args": {
+        "packages": [
+          "@repo/cli"
+        ]
+      },
+      "english": "Executables run through node_modules/.bin are the working tree's, so one a workspace package provides (@repo/cli) runs the working tree's source."
+    },
+    {
+      "id": "cli.retained-cleared",
+      "args": {
+        "directories": [
+          "vendor/node_modules",
+          "web/node_modules"
+        ]
+      },
+      "english": "This commit tracks files in vendor/node_modules, web/node_modules: packages an earlier run left there were removed."
+    },
+    {
+      "id": "cli.retained-kept",
+      "args": {
+        "installs": [
+          "apps/web/node_modules (apps/web/yarn.lock)"
+        ]
+      },
+      "english": "Node packages in apps/web/node_modules (apps/web/yarn.lock) are this workspace's own, installed by an earlier run with scripts disabled from a lockfile identical to this commit's and the working tree's; elsewhere they were borrowed from the working tree."
+    },
+    {
+      "id": "cli.git-objects",
+      "args": {},
+      "english": "Read from immutable Git objects without checkout filters; nothing was materialized."
+    },
+    {
+      "id": "cli.in-place",
+      "args": {
+        "checkout": "working-tree"
+      },
+      "english": "Extracted in place in the working tree: its files are what Git lists (tracked, and untracked files it doesn't ignore), and tools may also read ignored files such as installed dependencies. The working tree's identity was checked before and after."
+    },
+    {
+      "id": "cli.in-place",
+      "args": {
+        "checkout": "clean"
+      },
+      "english": "Extracted in place in a clean checkout of this commit; tools may also read ignored files such as installed dependencies."
+    },
+    {
+      "id": "cli.in-place",
+      "args": {
+        "checkout": "unmodified"
+      },
+      "english": "Extracted in place (--in-place) in a checkout of this commit whose tracked files are unmodified; untracked and ignored files, such as build output, were present."
+    },
+    {
+      "id": "cli.workspace",
+      "args": {
+        "strategy": "sparse"
+      },
+      "english": "Extracted in a sparse workspace Projections owns, checked out at this commit; ignored files from earlier uses (prepared dependencies, build caches) remain."
+    },
+    {
+      "id": "cli.build-outputs-read",
+      "args": {
+        "count": 1,
+        "globs": [
+          "index.scip"
+        ]
+      },
+      "english": "Read 1 file matching execution.buildOutputs (index.scip) from disk: build output the examined tree doesn't hold, recorded with its digests."
+    },
+    {
+      "id": "cli.build-outputs-read",
+      "args": {
+        "count": 3,
+        "globs": [
+          "target/**/*.csv",
+          "out/*.json"
+        ]
+      },
+      "english": "Read 3 files matching execution.buildOutputs (target/**/*.csv, out/*.json) from disk: build output the examined tree doesn't hold, recorded with its digests."
+    },
+    {
+      "id": "cli.build-outputs-read",
+      "args": {
+        "count": 1234,
+        "globs": [
+          "dist/**"
+        ]
+      },
+      "english": "Read 1234 files matching execution.buildOutputs (dist/**) from disk: build output the examined tree doesn't hold, recorded with its digests."
+    },
+    {
+      "id": "cli.scope-alone",
+      "args": {},
+      "english": "Extracted from the scope alone, to verify it."
+    },
+    {
+      "id": "cli.own-files",
+      "args": {},
+      "english": "Run from a copy of the definition's own files, to verify that it reads the revision through repository.root."
+    },
+    {
+      "id": "cli.extractor-warned",
+      "args": {
+        "warning": "a.sql:3: skipped a view"
+      },
+      "english": "The extractor warned: a.sql:3: skipped a view"
+    },
+    {
+      "id": "cli.installed-own",
+      "args": {
+        "commands": [
+          "npm ci --ignore-scripts (package-lock.json)",
+          "npm ci --ignore-scripts (web/package-lock.json)"
+        ],
+        "lockfiles": [
+          "package-lock.json",
+          "web/package-lock.json"
+        ],
+        "more": 0
+      },
+      "english": "The workspace installed this commit's own Node packages with scripts disabled (npm ci --ignore-scripts (package-lock.json); npm ci --ignore-scripts (web/package-lock.json)), because its lockfiles differ from the working tree's (package-lock.json, web/package-lock.json)."
+    },
+    {
+      "id": "cli.installed-own",
+      "args": {
+        "commands": [
+          "npm ci --ignore-scripts (package-lock.json)",
+          "npm ci --ignore-scripts (web/package-lock.json)"
+        ],
+        "lockfiles": [
+          "l0/package-lock.json",
+          "l1/package-lock.json",
+          "l2/package-lock.json",
+          "l3/package-lock.json",
+          "l4/package-lock.json",
+          "l5/package-lock.json",
+          "l6/package-lock.json",
+          "l7/package-lock.json",
+          "l8/package-lock.json",
+          "l9/package-lock.json"
+        ],
+        "more": 1
+      },
+      "english": "The workspace installed this commit's own Node packages with scripts disabled (npm ci --ignore-scripts (package-lock.json); npm ci --ignore-scripts (web/package-lock.json)), because its lockfiles differ from the working tree's (l0/package-lock.json, l1/package-lock.json, l2/package-lock.json, l3/package-lock.json, l4/package-lock.json, l5/package-lock.json, l6/package-lock.json, l7/package-lock.json, l8/package-lock.json, l9/package-lock.json and 1 more)."
+    },
+    {
+      "id": "cli.install-failed",
+      "args": {
+        "lockfiles": [
+          "package-lock.json",
+          "web/package-lock.json"
+        ],
+        "more": 0,
+        "reason": "Prepare step install (npm ci) failed: exited with exit code 1: npm ERR! 404. Its log is /tmp/log.txt"
+      },
+      "english": "Approximate: this commit's lockfiles differ from the working tree's (package-lock.json, web/package-lock.json), and installing its own Node packages failed: Prepare step install (npm ci) failed: exited with exit code 1: npm ERR! 404. Its log is /tmp/log.txt. Dependencies were borrowed from the working tree instead."
+    },
+    {
+      "id": "cli.install-failed",
+      "args": {
+        "lockfiles": [
+          "l0/package-lock.json",
+          "l1/package-lock.json",
+          "l2/package-lock.json",
+          "l3/package-lock.json",
+          "l4/package-lock.json",
+          "l5/package-lock.json",
+          "l6/package-lock.json",
+          "l7/package-lock.json",
+          "l8/package-lock.json",
+          "l9/package-lock.json"
+        ],
+        "more": 1,
+        "reason": "Prepare step install (npm ci) failed: exited with exit code 1: npm ERR! 404. Its log is /tmp/log.txt"
+      },
+      "english": "Approximate: this commit's lockfiles differ from the working tree's (l0/package-lock.json, l1/package-lock.json, l2/package-lock.json, l3/package-lock.json, l4/package-lock.json, l5/package-lock.json, l6/package-lock.json, l7/package-lock.json, l8/package-lock.json, l9/package-lock.json and 1 more), and installing its own Node packages failed: Prepare step install (npm ci) failed: exited with exit code 1: npm ERR! 404. Its log is /tmp/log.txt. Dependencies were borrowed from the working tree instead."
+    },
+    {
+      "id": "cli.extractor-held",
+      "args": {
+        "lockfiles": [
+          "package-lock.json",
+          "web/package-lock.json"
+        ],
+        "more": 0
+      },
+      "english": "Approximate: the extractor was held fixed (--hold-extractor), so the working tree's installed packages, and the extractor they hold, ran over this commit's files, whose lockfiles differ from them (package-lock.json, web/package-lock.json)."
+    },
+    {
+      "id": "cli.extractor-held",
+      "args": {
+        "lockfiles": [
+          "l0/package-lock.json",
+          "l1/package-lock.json",
+          "l2/package-lock.json",
+          "l3/package-lock.json",
+          "l4/package-lock.json",
+          "l5/package-lock.json",
+          "l6/package-lock.json",
+          "l7/package-lock.json",
+          "l8/package-lock.json",
+          "l9/package-lock.json"
+        ],
+        "more": 1
+      },
+      "english": "Approximate: the extractor was held fixed (--hold-extractor), so the working tree's installed packages, and the extractor they hold, ran over this commit's files, whose lockfiles differ from them (l0/package-lock.json, l1/package-lock.json, l2/package-lock.json, l3/package-lock.json, l4/package-lock.json, l5/package-lock.json, l6/package-lock.json, l7/package-lock.json, l8/package-lock.json, l9/package-lock.json and 1 more)."
+    },
+    {
+      "id": "cli.dependencies-borrowed",
+      "args": {
+        "lockfiles": [
+          "package-lock.json",
+          "web/package-lock.json"
+        ],
+        "more": 0,
+        "remedy": "offline"
+      },
+      "english": "Approximate: dependencies were borrowed from the working tree, whose lockfiles differ from this commit's (package-lock.json, web/package-lock.json). Installing this commit's own Node packages needs the network, which --offline turns off. Run without it, with --remote, or declare prepare steps in .github/projections/environment.json so a workspace installs this commit's own."
+    },
+    {
+      "id": "cli.dependencies-borrowed",
+      "args": {
+        "lockfiles": [
+          "l0/package-lock.json",
+          "l1/package-lock.json",
+          "l2/package-lock.json",
+          "l3/package-lock.json",
+          "l4/package-lock.json",
+          "l5/package-lock.json",
+          "l6/package-lock.json",
+          "l7/package-lock.json",
+          "l8/package-lock.json",
+          "l9/package-lock.json"
+        ],
+        "more": 1,
+        "remedy": "offline"
+      },
+      "english": "Approximate: dependencies were borrowed from the working tree, whose lockfiles differ from this commit's (l0/package-lock.json, l1/package-lock.json, l2/package-lock.json, l3/package-lock.json, l4/package-lock.json, l5/package-lock.json, l6/package-lock.json, l7/package-lock.json, l8/package-lock.json, l9/package-lock.json and 1 more). Installing this commit's own Node packages needs the network, which --offline turns off. Run without it, with --remote, or declare prepare steps in .github/projections/environment.json so a workspace installs this commit's own."
+    },
+    {
+      "id": "cli.dependencies-borrowed",
+      "args": {
+        "lockfiles": [
+          "package-lock.json",
+          "web/package-lock.json"
+        ],
+        "more": 0,
+        "remedy": "not-remote"
+      },
+      "english": "Approximate: dependencies were borrowed from the working tree, whose lockfiles differ from this commit's (package-lock.json, web/package-lock.json). Pass --remote to install this commit's own Node packages with scripts disabled (they may download from your registry), or declare prepare steps in .github/projections/environment.json so a workspace installs this commit's own."
+    },
+    {
+      "id": "cli.dependencies-borrowed",
+      "args": {
+        "lockfiles": [
+          "package-lock.json",
+          "web/package-lock.json"
+        ],
+        "more": 0,
+        "remedy": "untrusted"
+      },
+      "english": "Approximate: dependencies were borrowed from the working tree, whose lockfiles differ from this commit's (package-lock.json, web/package-lock.json). Pass --trust and --remote to install this commit's own Node packages with scripts disabled, or declare prepare steps in .github/projections/environment.json so a workspace installs this commit's own."
+    },
+    {
+      "id": "cli.dependencies-borrowed",
+      "args": {
+        "lockfiles": [
+          "package-lock.json",
+          "web/package-lock.json"
+        ],
+        "more": 0,
+        "remedy": "held"
+      },
+      "english": "Approximate: dependencies were borrowed from the working tree, whose lockfiles differ from this commit's (package-lock.json, web/package-lock.json). Run without --hold-extractor, with --trust and --remote, to install this commit's own, or declare prepare steps in .github/projections/environment.json so a workspace installs this commit's own."
+    },
+    {
+      "id": "cli.dependencies-borrowed",
+      "args": {
+        "lockfiles": [
+          "package-lock.json",
+          "web/package-lock.json"
+        ],
+        "more": 0,
+        "remedy": "declare"
+      },
+      "english": "Approximate: dependencies were borrowed from the working tree, whose lockfiles differ from this commit's (package-lock.json, web/package-lock.json). Declare prepare steps in .github/projections/environment.json so a workspace installs this commit's own."
+    },
+    {
+      "id": "cli.dependencies-borrowed",
+      "args": {
+        "lockfiles": [
+          "l0/package-lock.json",
+          "l1/package-lock.json",
+          "l2/package-lock.json",
+          "l3/package-lock.json",
+          "l4/package-lock.json",
+          "l5/package-lock.json",
+          "l6/package-lock.json",
+          "l7/package-lock.json",
+          "l8/package-lock.json",
+          "l9/package-lock.json"
+        ],
+        "more": 1,
+        "remedy": "declare"
+      },
+      "english": "Approximate: dependencies were borrowed from the working tree, whose lockfiles differ from this commit's (l0/package-lock.json, l1/package-lock.json, l2/package-lock.json, l3/package-lock.json, l4/package-lock.json, l5/package-lock.json, l6/package-lock.json, l7/package-lock.json, l8/package-lock.json, l9/package-lock.json and 1 more). Declare prepare steps in .github/projections/environment.json so a workspace installs this commit's own."
+    },
+    {
+      "id": "cli.lockfiles-match",
+      "args": {},
+      "english": "Dependencies were borrowed from the working tree, whose lockfiles match this commit's."
+    },
+    {
+      "id": "cli.sparse-without-scope",
+      "args": {},
+      "english": "The sparse workspace strategy needs a declared scope; this projection has none, so a full worktree was used."
+    },
+    {
+      "id": "cli.stale-index-lock",
+      "args": {},
+      "english": "Removed a stale Git index.lock left in this workspace by an interrupted run."
+    },
+    {
+      "id": "cli.clone-fallback",
+      "args": {
+        "error": "cp: clonefile failed: Operation not supported"
+      },
+      "english": "The checkout couldn't be cloned copy-on-write (cp: clonefile failed: Operation not supported), so a plain worktree was used."
+    },
+    {
+      "id": "cli.too-large-to-copy",
+      "args": {
+        "over": "files",
+        "files": 50000,
+        "paths": [
+          "src",
+          "projection.json"
+        ],
+        "more": 0
+      },
+      "english": "The revision is too large to copy whole (50000 files), so only the projection's scope and its own files were copied: src, projection.json."
+    },
+    {
+      "id": "cli.too-large-to-copy",
+      "args": {
+        "over": "files",
+        "files": 50000,
+        "paths": [
+          "f0",
+          "f1",
+          "f2",
+          "f3",
+          "f4",
+          "f5",
+          "f6",
+          "f7",
+          "f8",
+          "f9",
+          "f10",
+          "f11",
+          "f12",
+          "f13",
+          "f14",
+          "f15",
+          "f16",
+          "f17",
+          "f18",
+          "f19"
+        ],
+        "more": 5
+      },
+      "english": "The revision is too large to copy whole (50000 files), so only the projection's scope and its own files were copied: f0, f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15, f16, f17, f18, f19 and 5 more."
+    },
+    {
+      "id": "cli.too-large-to-copy",
+      "args": {
+        "over": "mebibytes",
+        "mebibytes": 256,
+        "paths": [
+          "src",
+          "projection.json"
+        ],
+        "more": 0
+      },
+      "english": "The revision is too large to copy whole (256 MiB), so only the projection's scope and its own files were copied: src, projection.json."
+    },
+    {
+      "id": "cli.too-large-to-copy",
+      "args": {
+        "over": "mebibytes",
+        "mebibytes": 10240,
+        "paths": [
+          "f0",
+          "f1",
+          "f2",
+          "f3",
+          "f4",
+          "f5",
+          "f6",
+          "f7",
+          "f8",
+          "f9",
+          "f10",
+          "f11",
+          "f12",
+          "f13",
+          "f14",
+          "f15",
+          "f16",
+          "f17",
+          "f18",
+          "f19"
+        ],
+        "more": 5
+      },
+      "english": "The revision is too large to copy whole (10240 MiB), so only the projection's scope and its own files were copied: f0, f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15, f16, f17, f18, f19 and 5 more."
+    },
+    {
+      "id": "cli.too-large-to-copy",
+      "args": {
+        "over": "bytes",
+        "bytes": 1500000,
+        "paths": [
+          "src",
+          "projection.json"
+        ],
+        "more": 0
+      },
+      "english": "The revision is too large to copy whole (1500000 bytes), so only the projection's scope and its own files were copied: src, projection.json."
+    },
+    {
+      "id": "cli.too-large-to-copy",
+      "args": {
+        "over": "bytes",
+        "bytes": 1500000,
+        "paths": [
+          "f0",
+          "f1",
+          "f2",
+          "f3",
+          "f4",
+          "f5",
+          "f6",
+          "f7",
+          "f8",
+          "f9",
+          "f10",
+          "f11",
+          "f12",
+          "f13",
+          "f14",
+          "f15",
+          "f16",
+          "f17",
+          "f18",
+          "f19"
+        ],
+        "more": 5
+      },
+      "english": "The revision is too large to copy whole (1500000 bytes), so only the projection's scope and its own files were copied: f0, f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15, f16, f17, f18, f19 and 5 more."
+    }
+  ]
+}

@@ -46,6 +46,7 @@ exclude:
     # many variants its `.match` has.
     - 'packages/comparators/*/messages/*.json'
     - 'packages/extractors/sdk/messages/*.json'
+    - 'packages/cli/messages/*.json'
     # The token estimator's fitted weight tables, written by tools/scripts/tokens/calibrate.py, which is measured, and
     # their copies in the SDKs, and the SDK contract's constants and messages, written by tools/sdkgen, which is measured.
     - 'packages/tokens/weights/**'

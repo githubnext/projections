@@ -10,6 +10,7 @@ mod definition;
 mod execution;
 mod extraction;
 mod io;
+mod limitation_entries;
 mod locale;
 mod missing;
 mod prepare_fields;

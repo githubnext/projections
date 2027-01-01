@@ -298,10 +298,7 @@ impl Runner {
             strategy: Some("sparse"),
             fidelity: "exact",
             tree: None,
-            limitations: ["Extracted from the scope alone, to verify it.".to_owned()]
-                .into_iter()
-                .chain(lent.limitations())
-                .collect(),
+            limitations: [crate::limitation::scope_alone()].into_iter().chain(lent.limitations()).collect(),
             check: None,
             prepared: Vec::new(),
             build_outputs,

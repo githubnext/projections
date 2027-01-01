@@ -9,8 +9,8 @@ This file guides you, a coding agent, to build a Projections projection for this
 1. Check the CLI before you run `projections` yourself (a command, the viewer or an MCP server; the VS Code extension's tools use the CLI it bundles): `projections --version`, and use that installed `projections`; never build Projections from source to set up or view projections (only when you're working on Projections itself does its `AGENTS.md` say when a source build is needed). If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.15.0/docs/agents/install.md.
 2. Scaffold: `projections init <id>`, with a short ID for what the person wants to see (for example `service-map`). It writes the definition, a starter extractor in this project’s toolchain and the projections skill, which holds the guide below, in the skills directory the repository already uses (else `.agents/skills/`), and prints where. Tell the person where it went; if the repository keeps its skills somewhere else, pass `--skills-dir DIR`, and if they don’t want the skill, `--no-skill`. If you are Claude Code, or the person uses it, add `--claude` so Claude Code finds the skill too. Then run the repository’s own formatter and linter on the files it wrote, and install the renderer through the package registry the repository configures (“Make the files the repository’s own” below).
 3. Build the extractor and its renderer using the guide below, aiming for a picture a long-time maintainer recognizes as their codebase (see “Aim for recognition”). For a system characteristic of this codebase, write a custom renderer on the renderer kit (`projections init <id> --renderer custom`); built-ins suit standard systems such as Actions workflows, database schemas or package dependencies. Keep in `data` only facts about each item itself: a count or list of things elsewhere (“files importing this module”) or a line number makes an item modified on changes that didn’t touch it.
-4. Verify: `projections check -p <id> --trust` (or the `check` tool) passes. Fix everything it reports; don’t weaken the projection to make it pass.
-5. Look at it before the person does: draw a real change (`projections compare <before>..<after> -p <id> --trust --definition-revision working-tree --png FILE`); for a custom renderer, check it against the “Visual craft” list below. Fix what fails, redraw and check again.
+4. Verify: `projections check -p <id>` (or the `check` tool) passes. Fix everything it reports; don’t weaken the projection to make it pass.
+5. Look at it before the person does: draw a real change (`projections compare <before>..<after> -p <id> --definition-revision working-tree --png FILE`); for a custom renderer, check it against the “Visual craft” list below. Fix what fails, redraw and check again.
 6. Show it to the person yourself, then discuss it: open it in the Projections viewer on a change where it says something (`projections view show -p <id> --before <before> --after <after>`, or the `open_projection` tool), in your own browser if you have one or the system browser (`--open`) otherwise, as “Show the person” below says. Tell them what it shows and ask whether it looks like their codebase. If their reaction is lukewarm, treat it as a miss and rework it. Commit only if they ask.
 
 ## Building a custom projection
@@ -77,6 +77,13 @@ projections: a source build takes many minutes where the installed CLI takes
 seconds. Only when you're working on Projections itself, in its own repository,
 does its `AGENTS.md` say when a source build is needed.
 
+**Projections runs a repository's projections as a test runner runs its
+tests.** Extractors, custom renderers' builds and prepare steps are the
+repository's code, and every command, the viewer and the tools run them
+without asking, as `npm test` runs the tests: work with Projections in a
+repository whose tests you'd run. Don't pass `--trust`: it is deprecated and
+ignored (the CLI says so when it's given).
+
 **Use the Projections tools when you have them; otherwise the CLI.** In VS
 Code's agent the Projections extension offers them (`#projections_compare`
 and the others), and any MCP client (GitHub Copilot CLI, Claude Code, Codex)
@@ -121,9 +128,8 @@ separate inspector to start.
 - **Show** a projection on a pair or a choice (`branch`, `uncommitted`,
   `last-commit`, `now`, `release`, `bookmark:<id>`), in a mode, with an
   entity selected: `open_projection`, or without the tools `projections view
-  show -p <id> --choice branch` (`--before`, `--after`, `--mode`, `--entity`;
-  `--trust` when its extractor or custom renderer is repository code). Either starts the viewer
-  when none runs and gives its URL.
+  show -p <id> --choice branch` (`--before`, `--after`, `--mode`, `--entity`).
+  Either starts the viewer when none runs and gives its URL.
 - **Show a saved document** instead of repository revisions: pass `document`
   (the path to a comparison or extraction from `projections compare` or `show`
   with `--json`) to `open_projection` without a projection or revisions, or run
@@ -180,12 +186,9 @@ separate inspector to start.
   and the pane shows nothing. Keep `runtimeExecutable` the installed
   `projections` itself, not a shell (`bash -c`), a version manager or a
   source-built binary; if the app can't find `projections` on its `PATH`, use
-  the absolute path `command -v projections` prints. A projection that runs
-  repository code needs `"--trust"` in `runtimeArgs`, which lets every later
-  launch of this entry run the repository's code as it is then: add it only
-  once the person has agreed, after you've said what it runs. When you're
-  done, stop the viewer (`projections view stop`), since the running one stays
-  trusted, and take the flag out unless they want it kept. Each project has one
+  the absolute path `command -v projections` prints. Don't add `"--trust"` to
+  `runtimeArgs` (it is deprecated and ignored), and take it out of an entry
+  that has it. Each project has one
   viewer, so if one already runs (from `projections view show` or the MCP
   server), stop it with `projections view stop` first. In a nested project
   (its `.github/projections` below the repository's root), put
@@ -270,8 +273,7 @@ adopt.
    `after`); `cell` is one projection on one change (`status` `changed`,
    `unchanged` or `failed`, with `changes`, `steps` and `counts` by kind; a
    failed cell marked `skipped` was never extracted); `projection` is a
-   candidate once it has finished (`status` `ready`; `trust` when it runs
-   repository code and needs `--trust`: ask before passing it; or `timedOut`
+   candidate once it has finished (`status` `ready`, or `timedOut`
    when its extraction timed out on 3 consecutive revisions, so the sweep
    skipped the rest and says how many in `skipped`; one that failed the same
    way on 3 consecutive revisions, or whose comparisons did on 3 consecutive
@@ -346,7 +348,7 @@ adopt.
    `projections compare <before>..<after> -p <id>`. For characteristic systems
    the built-ins miss, build projections ([Scaffold](#scaffold)) with custom
    extractors and usually custom renderers, then sweep them too
-   (`projections explore --sweep -p <id> --trust`). Show them the result.
+   (`projections explore --sweep -p <id>`). Show them the result.
 8. **Add to CI** when they are happy, and only once they agree: where the
    Projections step goes depends on their CI, so no command writes it.
    `projections help agents ci` prints the guide. Read the workflows in
@@ -358,9 +360,11 @@ adopt.
    checked out (a pull request's merge commit) and uploads its extractions;
    it never compares. Reviewers compare saved extractions with
    `projections compare --remote <before>..<after>` or a viewer.
-   Adapt triggers, branch, runner, matrix and permissions to theirs, explain
-   `trust: true` for projections that run repository code, show the diff and
-   why it goes there, and write it only when they agree.
+   Adapt triggers, branch, runner, matrix and permissions to theirs (never
+   the deprecated `trust` input: on pull requests the step runs their code as
+   the job runs its tests, so keep it on `pull_request` with read-only
+   permissions), show the diff and why it goes there, and write it only when
+   they agree.
 
 ### Scaffold
 
@@ -436,24 +440,23 @@ compared and what you couldn't verify.
 2. **Write the extractor** and run it through Projections:
 
    ```sh
-   projections show -p <id> --trust          # extracts the working tree, validates, prints a text view
-   projections show -p <id> --trust --json   # the saved extraction, to check exact output
+   projections show -p <id>          # extracts the working tree, validates, prints a text view
+   projections show -p <id> --json   # the saved extraction, to check exact output
    ```
 
-   `--trust` is needed because the extractor is repository code. Errors name
+   Errors name
    what failed: extractor exit status and stderr, invalid JSON, or schema
    problems with the path of the offending item; with `--json`, a failure
    is a `projections.error` document (`code`, `message`, `hint`,
    `diagnostics` with JSON paths, `stderr`). Fix and rerun.
-3. **Look at it** with its renderer: `projections show -p <id> --trust --png
+3. **Look at it** with its renderer: `projections show -p <id> --png
    /tmp/<id>.png` draws it with its real renderer to an image you can open
    (any path outside the repository works; images never overwrite a file, so
    use a new name each time). Check a custom renderer's image against
    [Visual craft](#visual-craft). To see data the repository doesn't produce yet,
    write the extraction by hand and draw or check it without the extractor:
    `projections show --from made.json -p <id> --png /tmp/made.png`,
-   `projections check -p <id> --from made.json` (add `--trust` for a custom
-   renderer: it is repository code too).
+   `projections check -p <id> --from made.json`.
    Show the person what you see once it draws: the viewer extracts the working
    tree with your uncommitted projection code and replays on a save
    (`refresh` when it says it is out of date). In VS
@@ -468,8 +471,8 @@ compared and what you couldn't verify.
 
    ```sh
    git log --oneline -- <the paths the extractor reads>   # find revisions where it changed
-   projections compare v1..v2 -p <id> --trust --definition-revision working-tree
-   projections compare main...feature -p <id> --trust --definition-revision working-tree --png /tmp/change.png
+   projections compare v1..v2 -p <id> --definition-revision working-tree
+   projections compare main...feature -p <id> --definition-revision working-tree --png /tmp/change.png
    ```
 
    `--definition-revision working-tree` extracts both revisions with your
@@ -478,7 +481,7 @@ compared and what you couldn't verify.
    that each change appears as the right kind (added, removed, modified,
    renamed) in a sensible order, and that a pair that only made the edits
    that must not count shows no changes. Then sweep it across recent changes
-   (`projections explore --sweep -p <id> --trust`): a projection that changes
+   (`projections explore --sweep -p <id>`): a projection that changes
    on nearly every one (`noisy`) holds data that changes for unrelated
    reasons. Save useful pairs in `.projections-bookmarks.json`
    (`{"format": "projections.bookmarks",
@@ -495,13 +498,13 @@ compared and what you couldn't verify.
 5. **Check it end to end** before you say it works (the `check` tool runs
    the same checks, and `render: true` adds the renderer checks). While editing
    the definition, extractor, or comparator, use
-   `projections check -p <id> --trust --no-render`. For renderer changes, use
-   `projections check -p <id> --trust --scenario working-tree` to check one
+   `projections check -p <id> --no-render`. For renderer changes, use
+   `projections check -p <id> --scenario working-tree` to check one
    scenario. Run the full check before committing:
 
    ```sh
-   projections check -p <id> --trust                       # every check, pass/fail/warn/skip
-   projections check -p <id> --trust --png /tmp/<id>.png   # and look at the image
+   projections check -p <id>                       # every check, pass/fail/warn/skip
+   projections check -p <id> --png /tmp/<id>.png   # and look at the image
    ```
 
    `check` validates the definition, extracts the working tree, compares it
@@ -515,8 +518,8 @@ compared and what you couldn't verify.
    unbuilt bundle) without running anything.
 6. **Commit** the definition and every part's sources, a custom renderer's
    `renderer.json` included, but never its built `dist/`: the scaffold's
-   `.gitignore` leaves it out, and with `--trust` the CLI runs
-   `renderer.json`'s `build` command when the sources change.
+   `.gitignore` leaves it out, and the CLI runs `renderer.json`'s `build`
+   command when the sources change.
 
 ### Extractor
 
@@ -600,14 +603,14 @@ installs that commit's own, as CI would:
 Without it, other commits borrow the working tree's dependencies and are
 labeled approximate when the lockfiles differ, except that an extractor Node or
 Bun runs (`node extract.mjs`), like the TypeScript built-ins, gets a commit's
-own packages when its JavaScript lockfile differs: with `--trust` and
-`--remote` (the install may download from the registry), the runner installs
+own packages when its JavaScript lockfile differs: with `--remote` (the
+install may download from the registry), the runner installs
 them with scripts disabled (`npm ci --ignore-scripts` or the package manager's
 equivalent), and a failed or refused install is a limitation that borrows the
 working tree's instead. Declare prepare steps when the install needs its
 scripts or a build. When the environment declares steps other projections
 need, name the ones this one does in `execution.prepare` (`["install"]`), and
-only those run before it. `projections prepare --trust` runs the steps in the
+only those run before it. `projections prepare` runs the steps in the
 working tree; `projections doctor` shows what is prepared and which steps each
 projection runs.
 
@@ -758,7 +761,7 @@ missing path in `missingInputs` when the subject doesn't exist.
   `basis()` and `generations()` from `@githubnext/projections-sdk/extractor` hash
   the basis and reuse the generation store's text for an equal one, so reruns
   are identical. Such an extractor needs `execution.network`, its credential
-  variables in `execution.environment`, `--trust`, and `environmental`
+  variables in `execution.environment` and `environmental`
   determinism. When you describe a comparison, say a generated value is
   generated, not an extracted fact.
 - Fail loudly (nonzero exit, a message on stderr). Never print an empty
@@ -877,7 +880,7 @@ and the kit declares the ones it implements.
 ```sh
 cd .github/projections/<id>/renderer
 npm install
-npm run build        # writes dist/ (never committed); --trust runs it for you
+npm run build        # writes dist/ (never committed); the CLI runs it for you
 npx playwright install chromium   # once
 npm test             # builds, then runs the renderer checks on every scenario; keep them passing
 npm run workbench    # for the person: the scenarios and checks in a browser
@@ -891,8 +894,7 @@ set `PROJECTIONS_CLI` to its path; otherwise both fail with
 `scenarios.json` is renderer-only data: extractions (or before/after pairs)
 for developing and checking the renderer, including cases the repository's
 history doesn't have yet (an empty extraction, a very large one, every kind of
-change). Start them from real output (`projections show v1 -p <id> --trust
---json`), and test the projection itself against real history pairs, not
+change). Start them from real output (`projections show v1 -p <id> --json`), and test the projection itself against real history pairs, not
 scenarios. `npm test` and `projections check` run the checks the host holds
 every renderer to. Show the person the renderer in the viewer, on real
 extractions or on a scenario (`open_projection` with `scenario`, or
@@ -1035,7 +1037,7 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
   Fade one present in only one of the two stages by `mix`. The starter's
   `src/view.tsx` does exactly this for each card's outgoing relationships.
 - Look at the animation frame by frame, not at its endpoints: draw frames
-  across each step's window (`projections compare v1..v2 -p <id> --trust
+  across each step's window (`projections compare v1..v2 -p <id>
   --definition-revision working-tree --progress 0.42 --png /tmp/f42.png`,
   0.02 apart, finer around a bad frame), forward and backward. Nothing
   collides, flies in from an unrelated place or changes size or framing
@@ -1189,7 +1191,7 @@ tokens, but they can't tell whether it reads well:
   `runtime-policy` (titled bands, tables, muted detail lines).
 
 **Look at it before the person does.** Draw a real change in diff mode
-(`projections compare <before>..<after> -p <id> --trust --definition-revision
+(`projections compare <before>..<after> -p <id> --definition-revision
 working-tree --png /tmp/<id>-diff.png`), view it in the workbench at phone
 width and in dark mode, and check:
 
@@ -1383,12 +1385,11 @@ definition directory is the environment file, never a definition.
 
 ### When something fails
 
-- `requires --trust`: the projection runs repository code; add `--trust`.
 - Extractor errors include its exit status and stderr; run it directly as
   above.
 - `Renderer bundle ... must contain index.html`, or the renderer `didn't
   build`: build it (`npm run build` in its package) and fix what it reports;
-  with `--trust` the CLI runs `renderer.json`'s `build` itself.
+  the CLI runs `renderer.json`'s `build` itself.
 - A definition naming `{"bundle": "<dir>/dist"}`: `projections migrate` names
   the package instead and writes its `renderer.json`.
 - `projections validate FILE` checks a saved extraction or comparison.

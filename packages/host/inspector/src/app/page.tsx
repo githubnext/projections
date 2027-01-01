@@ -1,5 +1,5 @@
 import type {ComponentProps, ComponentType, ReactNode} from 'react'
-import {customRendererPath, type Definition, type ExtractionDocument, type Verification} from '@githubnext/projections-schemas'
+import {customRendererPath, type ExtractionDocument, type Verification} from '@githubnext/projections-schemas'
 import {
   ComparisonError,
   type ComparisonMade,
@@ -15,10 +15,7 @@ import type {InspectorApi} from '../client/api.js'
 import type {ControllerStore} from '../details.js'
 import type {InspectorRunning} from '../control.js'
 import {iconButton, shortcutLabel} from '../shell/controls.js'
-import type {InspectorPolicy} from '../types.js'
 import type {Artifact} from './artifacts.js'
-import {TrustPrompt} from './cards.js'
-import {partPath} from './definitions.js'
 import {refName} from './revisions.js'
 import {noticeMemoryOf} from '../notices.js'
 import {useEmbedderAnnotations} from './use-embedder-annotations.js'
@@ -320,8 +317,8 @@ export function PresentedView({
 }
 
 /**
- * The main view with nothing to present: an extraction running, trust needed, a bare view (an editor tab) loading or
- * waiting for a fix, or how to begin.
+ * The main view with nothing to present: an extraction running, a bare view (an editor tab) loading or waiting for a
+ * fix, or how to begin.
  */
 export function EmptyState({
   Loading,
@@ -333,13 +330,6 @@ export function EmptyState({
   busy,
   active,
   cancel,
-  showing,
-  needsTrust,
-  authorized,
-  runCommand,
-  usesOwnRenderer,
-  rendererPolicy,
-  ownDefinition,
   failedSides,
 }: {
   Loading: ComponentType<LoadingStatusProps>
@@ -353,13 +343,6 @@ export function EmptyState({
   busy: boolean
   active: {projection: string; ref: string; id?: string} | undefined
   cancel: () => Promise<void>
-  showing: 'live' | 'artifact'
-  needsTrust: boolean
-  authorized: boolean
-  runCommand: string | undefined
-  usesOwnRenderer: boolean
-  rendererPolicy: InspectorPolicy
-  ownDefinition: Definition | undefined
   failedSides: readonly {side: string; ref: string}[]
 }) {
   if (busy) {
@@ -379,20 +362,6 @@ export function EmptyState({
             </span>
           )
         }
-      />
-    )
-  }
-  const untrusted = api !== undefined && projection !== '' && needsTrust && !authorized && showing === 'live'
-  if (untrusted && viewer) {
-    return (
-      <PlainMessage text="This projection runs code from the repository, so the viewer needs trust to show it. Ask the agent to review the projection's code and restart the viewer with trust; this page reconnects on its own." />
-    )
-  }
-  if (untrusted) {
-    return (
-      <TrustPrompt
-        command={runCommand}
-        renderer={usesOwnRenderer && rendererPolicy.rendererRequiresTrust ? partPath(ownDefinition, 'renderer') : undefined}
       />
     )
   }

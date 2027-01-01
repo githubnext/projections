@@ -32,8 +32,6 @@ export function inspectorActivity({
   projection,
   sides,
   failedSides,
-  runnable,
-  needsTrust,
   paired,
   marked,
   live,
@@ -56,8 +54,6 @@ export function inspectorActivity({
   /** The shown pair's sides, and those that failed. */
   sides: readonly {side: string; ref: string}[]
   failedSides: readonly {side: string; ref: string}[]
-  runnable: boolean
-  needsTrust: boolean
   paired: boolean
   marked: Marks
   live: boolean
@@ -102,10 +98,6 @@ export function inspectorActivity({
     const names = failedSides.map(item => `${item.side} (${refName(item.ref)})`).join(' and ')
     const text = `${names} failed to extract · see Diagnostics`
     return {kind: 'failed', message: text, plain: text}
-  }
-  if (projection && !runnable && needsTrust) {
-    const text = "Execution off · trust the workspace (the runner's --trust) to run this projection"
-    return {kind: 'blocked', message: text, plain: text}
   }
   if (!paired || !marked.b) return {kind: 'reading', message: 'Choosing revisions…', plain: 'Choosing revisions…'}
   const message = marked.a ? (

@@ -38,15 +38,15 @@ can't safely outlive its viewer. A page that is reloaded, restored after its tab
 was discarded, or opened from a bookmark or history sends the token in its very
 first request, before any of the viewer's script can check who answers, so
 another user on the machine who bound the freed port would catch it. The one
-exception is a viewer started with `--trust` that replaces a running one in
-place: at that viewer's port, while it still holds the port, it keeps the
-running viewer's token, so the pages open on it carry on. Passing `--port N` to
-`projections view` or `projections view show` pins that port: it either binds
-there or fails loudly if the port is occupied, never silently picking another.
-If a viewer is already running, requesting a different `--port` is refused until
-you stop it, because each project has one viewer and one URL its open pages
-expect. Running `projections view stop --rotate` (or deleting the file) also
-discards the saved port.
+exception is a viewer that replaces a running one in place: at that viewer's
+port, while it still holds the port, it keeps the running viewer's token, so the
+pages open on it carry on. Passing `--port N` to `projections view` or
+`projections view show` pins that port: it either binds there or fails loudly if
+the port is occupied, never silently picking another. If a viewer is already
+running, requesting a different `--port` is refused until you stop it, because
+each project has one viewer and one URL its open pages expect. Running
+`projections view stop --rotate` (or deleting the file) also discards the saved
+port.
 
 A page's own requests, and the CLI's, still check the server first: before
 sending the token, they ask for a proof (`GET /proof?challenge=C`, the one
@@ -124,22 +124,23 @@ the person's clicks.
 
 A per-repository **state file** in the per-user cache
 (`views/<digest of the repository root>.json`, mode `0600`, never in the repo)
-tracks the active server's URL, token, control key, PID, and whether `--trust`
-is enabled (and is read only if it is a regular file owned by the current user
-and unreadable by others, like the address file) so subcommands and
-`projections mcp` can find it. Because a stale record can survive a crash or
-reboot, we only trust it if the PID is alive as the current user (a process of
-another user's isn't ours) and `control/state` at that URL names that same PID
-(a server that names none isn't the viewer); otherwise it is cleaned up and
-replaced.
+tracks the active server's URL, token, control key, PID, and whether it runs
+projections' code (a viewer an earlier version started may not), so subcommands
+and `projections mcp` can find it. It is read only if it is a regular file owned
+by the current user and unreadable by others, like the address file. Because a
+stale record can survive a crash or reboot, we only trust it if the PID is alive
+as the current user (a process of another user's isn't ours) and `control/state`
+at that URL names that same PID (a server that names none isn't the viewer);
+otherwise it is cleaned up and replaced.
 
 `projections view stop` shuts down the running viewer via `control/stop`, giving
 in-flight requests two seconds before closing them so open long-polls never hang
-shutdown. Running `projections view --trust` (or
-`projections view show --trust`) replaces an untrusted viewer in place at the
-same port and token, so open pages — including the Copilot canvas — reconnect
-seamlessly. Before the new viewer starts anything else (so no process it starts
-can inherit the socket), the running one hands it its listening socket
+shutdown. A `projections view` (or `projections view show`) that the running
+viewer can't serve (one an earlier version started, or one whose
+`--hold-extractor` or `--offline` differs) replaces it in place at the same port
+and token, so open pages — including the Copilot canvas — reconnect seamlessly.
+Before the new viewer starts anything else (so no process it starts can inherit
+the socket), the running one hands it its listening socket
 (`TOKEN/control/handover`: over a Unix socket in an owner-only directory on
 macOS and Linux, duplicated for the new process on Windows) and keeps serving on
 it. Once the new viewer is ready, it stops the old one and serves on the socket,
@@ -201,8 +202,7 @@ only mirrors pages sharing that name. Agents target one with `viewer` on view
 tools and `screenshot`, or `--viewer NAME` on `projections view` subcommands,
 and `current_view` lists all other active viewers. Non-view tools (`compare`,
 `check`, `set_part`) still default to the default viewer. Keeping everything in
-one server means one token, one trust decision, one state record, and one shared
-extraction cache — and `projections view --trust` upgrades every viewer at once.
+one server means one token, one state record, and one shared extraction cache.
 
 **Letting the person switch projections.** The header's title doubles as a
 projection switcher (decision 3). Picking another projection posts
@@ -211,8 +211,7 @@ projection switcher (decision 3). Picking another projection posts
 mode and selection, updates that viewer's state for all mirrored pages, and sets
 `chosenBy` to `person` (vs. `agent`) so `current_view` tells the agent who
 picked it. Nothing else from the page can change what's displayed; the server
-only serves projections defined in the working tree and enforces the same trust
-rules for renderer builds.
+only serves projections defined in the working tree.
 
 **Live updates.** By default the viewer uses the working-tree definition, so
 editing a definition, extractor input, or renderer automatically re-extracts and
@@ -278,11 +277,8 @@ There is no sidebar, no Definition or file rows, no **+ New**, no editing, and
 no raw file paths. Errors appear in plain language ("The extractor didn't run.
 The agent has the details."), while full diagnostics and paths go to the agent
 via `current_view` (notices mentioning paths stay off the page for the same
-reason). The page never prints CLI commands. If a projection needs trust the
-viewer doesn't have, the page tells the user to ask the agent to review the
-projection's code and restart the viewer with trust, while `current_view` tells
-the agent to run `projections view --trust` so the page reconnects. The agent
-decides; the page grants nothing.
+reason). The page never prints CLI commands. The agent decides; the page grants
+nothing.
 
 The user can switch modes, play and scrub, zoom, adjust settings, select items,
 and switch projections from the title. Selections and projection switches are
@@ -416,8 +412,7 @@ a projection closes (`closed`, stopping the watcher). VS Code consumes the same
 service via `rendererBuilds` notifications, streaming output to a background
 task terminal so Problems and the Renderer row behave identically. In the
 viewer, the status line shows **Building renderer…** and `current_view` reports
-build status and errors. Trust rules stay the same: repository `watch` scripts
-only run under `--trust`.
+build status and errors.
 
 ### 6. The Copilot app canvas is a thin adapter
 
@@ -483,13 +478,11 @@ to its header color so the app's header blends seamlessly into the top edge.
 background, with toolbar and summary bar taking `--background-color-default`
 when mirrored.
 
-**Trust after a restart.** When no viewer is running (say, after a reboot), the
-canvas starts one without trust, so projections that run repository code show a
-trust prompt. The canvas deliberately never remembers or auto-restores trust:
-trust is granted for the code as reviewed in one viewer, and a later checkout or
-pull could introduce unreviewed code. After reviewing the projections, the agent
-restarts the viewer with `projections view --trust`, and the canvas reconnects
-at the same URL.
+**Running code.** The viewer runs the repository's projections as a test runner
+runs tests, and whether to run them is the Copilot app's choice: the app runs
+the canvas extension only in sessions whose repository it lets run code, so the
+canvas asks for nothing more. When no viewer is running (say, after a reboot),
+the canvas starts one.
 
 **Connection budget.** Browsers cap connections per host at around six. Each
 page uses only two long polls (view state — which includes the active
@@ -547,9 +540,8 @@ the canvas.
 - **Same sandbox.** A document is data, but a renderer bundle is code. The
   viewer serves only the bundle's two files, only for that document's
   projection, with `RENDERER_CSP` in the same sandboxed frame any other renderer
-  uses. Showing a document does not widen the frame policy and does not require
-  `--trust`, which governs running repository code (extractors and build
-  scripts) on the machine. Passing the folder, or keeping it beside the
+  uses. Showing a document does not widen the frame policy and runs no extractor
+  or build script on the machine. Passing the folder, or keeping it beside the
   documents, is how the user chooses which renderer to use.
 - **Tools.** `current_view` reports the document's path and where its renderer
   came from. `refresh` reloads the file under a new key, and `screenshot`
@@ -563,9 +555,8 @@ recorded commit. A replay repository lacks that commit, and a trial's history
 never had `.github/projections`, so the renderer frame hit a 404 and timed out
 after 10 seconds. The CLI now resolves the bundle before drawing: it checks the
 recorded commit first, then the working tree, then `--projections DIR` or the
-folder beside `documents/`. Without `--trust`, it falls back to the built-in
-renderer and explains why; with `--trust`, it fails immediately with that
-reason.
+folder beside `documents/`. When none of them has it, it falls back to the
+built-in renderer and explains why.
 
 ## Not VS Code's
 
@@ -590,8 +581,8 @@ window would just duplicate it with fewer capabilities.
 - Loopback-only binding, constant-time token checks on every path, and strict
   `Host` validation. The port is kept per project with owner-only permissions;
   every viewer that starts has a new token, so a link ends with its viewer (a
-  `--trust` viewer replacing a running one in place keeps its token: the running
-  one hands over its listening socket, so the port is never free), and
+  viewer replacing a running one in place keeps its token: the running one hands
+  over its listening socket, so the port is never free), and
   `projections view stop --rotate` also forgets the port. The bare port explains
   how to obtain the link and never leaks or redirects to it.
 - Driving the viewer (`TOKEN/control/…`) also takes its control key, a per-run
@@ -602,10 +593,9 @@ window would just duplicate it with fewer capabilities.
   UI. The only state change a page can request beyond interaction reports is
   switching to another working-tree projection (`view/choose`), which grants
   nothing `open_projection` doesn't already allow.
-- Repository code only runs with `--trust`, matching the rest of the CLI. A
-  viewer launched via `open_projection` in `projections mcp` inherits the MCP
-  server's trust; `projections view show` enables trust only when passed
-  `--trust`.
+- The viewer runs the repository's projections as a test runner runs tests, like
+  the rest of the CLI; whether to run them is the host's choice (the person or
+  agent that starts it, or the Copilot app for the canvas).
 - Renderers stay inside the Inspector's sandboxed frames under `RENDERER_CSP`,
   just like VS Code, including custom renderers for saved documents (decision
   8). When a browser blocks direct frame loads, the page loads them via Blob

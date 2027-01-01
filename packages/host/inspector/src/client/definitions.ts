@@ -25,8 +25,8 @@ export function assertDefinitionList(value: unknown): asserts value is Inspector
           policy =>
             !record(policy) ||
             typeof policy.id !== 'string' ||
-            typeof policy.requiresTrust !== 'boolean' ||
-            typeof policy.rendererRequiresTrust !== 'boolean' ||
+            (policy.requiresTrust !== undefined && typeof policy.requiresTrust !== 'boolean') ||
+            (policy.rendererRequiresTrust !== undefined && typeof policy.rendererRequiresTrust !== 'boolean') ||
             (policy.rendererDevServer !== undefined && !isDevServerUrl(policy.rendererDevServer)) ||
             (policy.scenarios !== undefined && typeof policy.scenarios !== 'string') ||
             (policy.rendererUnavailable !== undefined && typeof policy.rendererUnavailable !== 'string'),

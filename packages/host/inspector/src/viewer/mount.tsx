@@ -161,8 +161,8 @@ export function mountViewer(element: HTMLElement, options: MountViewerOptions = 
         store.set({stopped: false, status: statusText(next, viewer.handle?.summary(), buildPhase(), buildBundled())})
         disable()
       },
-      // Another server answers at this URL (one started with --trust replaced the last): what the page learned from the
-      // last one (its trust, its renderers) no longer holds, so it loads afresh.
+      // Another server answers at this URL (`projections view` restarted it, or a newer version replaced it): what the
+      // page learned from the last one (its renderers) no longer holds, so it loads afresh.
       reload: () => (options.onReplaced ? options.onReplaced() : location.reload()),
     },
     activities: {

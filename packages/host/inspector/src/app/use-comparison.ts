@@ -40,8 +40,6 @@ export function useComparison({
   definitionRevision,
   overrides,
   lists,
-  authorized,
-  trusted,
   choices,
   before,
   after,
@@ -61,8 +59,6 @@ export function useComparison({
   definitionRevision: string
   overrides: Record<string, PartOverrides>
   lists: Record<string, InspectorDefinitionList>
-  authorized: boolean
-  trusted: boolean
   choices: ExtractionChoice[]
   /**
    * The saved artifact, whose comparison is presented as saved for exactly its own pair (see `artifactChoices`), and
@@ -126,13 +122,6 @@ export function useComparison({
       const ref = definitionOf(document)
       const chosen = overrides[document.projection.id]?.renderer
       const source = chosen?.startsWith('custom:') ? chosen.slice('custom:'.length) : document.projection.id
-      if (definitionPolicy(lists[ref], source).rendererRequiresTrust && !(authorized && trusted)) {
-        return {
-          withheld: `The custom renderer ${customRendererPath(document.projection.renderer)} is repository code, so it runs only with trust, like an extractor that runs repository code. ${
-            authorized ? '' : "Trust the workspace (the runner's --trust) to run it."
-          }`,
-        }
-      }
       // Another revision's renderer that its package builds isn't built here: the built-in one draws, saying why.
       const unavailable = definitionPolicy(lists[ref], source).rendererUnavailable
       if (unavailable) return {withheld: `${unavailable}.`}
@@ -158,17 +147,7 @@ export function useComparison({
         customRendererOrigin,
       )
     },
-    [
-      customRendererBase,
-      customRendererWithheld,
-      customRendererOrigin,
-      definitionOf,
-      lists,
-      authorized,
-      trusted,
-      rendererVersions,
-      overrides,
-    ],
+    [customRendererBase, customRendererWithheld, customRendererOrigin, definitionOf, lists, rendererVersions, overrides],
   )
   const builtins = useMemo(() => renderers ?? [], [renderers])
   const onComparison = useCallback((result: InspectorComparison | undefined) => setComputed(result), [])

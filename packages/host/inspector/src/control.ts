@@ -1,7 +1,8 @@
 /**
  * Programmatic control of a mounted Inspector, for hosts that drive it on someone's behalf (an editor command, an
  * agent's canvas action). It does only what the person could do in the page: choose a projection, a Before → After
- * pair and a selection. It grants no trust; extraction still needs the runner's `--trust` for repository code.
+ * pair and a selection. It starts nothing the page couldn't: whether the repository's projections run at all is the
+ * choice of the host that started the runner.
  */
 
 import type {ContextItems, ProjectionController, ProjectionTarget} from '@githubnext/projections-host'
@@ -28,11 +29,14 @@ export interface InspectorSummary {
   projection?: {id: string; title: string}
   projections: {id: string; title: string}[]
   pair: {before?: string; after?: string}
-  /** The pair's extraction state; `ok` once a saved artifact is presented. `trust` means the projection's extractor needs the runner's `--trust`. */
-  status: 'idle' | 'extracting' | 'failed' | 'ok' | 'trust'
+  /** The pair's extraction state; `ok` once a saved artifact is presented. */
+  status: 'idle' | 'extracting' | 'failed' | 'ok'
   /** What the shown pair's job is doing now: extracting a side, or comparing the two in the page. */
   running?: InspectorRunning
-  /** Whether repository code may run (the runner's `--trust`). */
+  /**
+   * Whether the runner extracts: true for a repository-backed runner, false for one that presents a saved document or
+   * renderer scenarios.
+   */
   executionAuthorized: boolean
   /** The comparison of the shown pair, by change status, once it is compared. */
   comparison?: {compared: boolean; rows: number; changes: Record<string, number>}

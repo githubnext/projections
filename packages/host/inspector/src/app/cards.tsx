@@ -1,7 +1,7 @@
 import {useState, type ReactNode} from 'react'
 import type {Diagnostic} from '@githubnext/projections-schemas'
 import {Alert, AlertDescription, AlertTitle, Button, cn} from '@githubnext/projections-host/ui/components'
-import {CircleAlert, Copy, Lightbulb, RefreshCw, ShieldAlert, Sparkles, X} from 'lucide-react'
+import {CircleAlert, Copy, Lightbulb, RefreshCw, Sparkles, X} from 'lucide-react'
 import {copyText, useInspectorHost} from '../host.js'
 import {iconButton} from '../shell/controls.js'
 import type {InspectorInvalidDefinition, InspectorJob} from '../types.js'
@@ -74,40 +74,6 @@ function CopyButton({text, label}: {text: string; label: string}) {
       <Copy />
       {copied ? 'Copied' : 'Copy'}
     </Button>
-  )
-}
-
-/**
- * The main view's empty state when trust is the one thing needed: what would run (the extractor's command, and a
- * custom renderer), and how to allow it. The runner's `--trust` is the grant, so
- * the page can only say how to get it; saved artifacts and built-in extractors work without it.
- */
-export function TrustPrompt({command, renderer}: {command: string | undefined; renderer: string | undefined}) {
-  return (
-    <section
-      aria-label="Trust"
-      data-trust="unauthorized"
-      className="pi-empty pi-trust pj:m-auto pj:flex pj:max-w-lg pj:flex-col pj:items-center pj:gap-2.5 pj:p-6 pj:text-center pj:text-xs"
-    >
-      <ShieldAlert aria-hidden="true" className="pj:h-6 pj:w-6 pj:text-modified" />
-      <h2 className="pj:text-sm pj:font-semibold">This projection runs repository code</h2>
-      {command && (
-        <p className="pj:text-muted-foreground">
-          Its extractor runs <code className="pj:rounded-sm pj:bg-surface-inset pj:px-1 pj:font-mono pj:text-foreground">{command}</code> in
-          each revision it extracts.
-        </p>
-      )}
-      {renderer && (
-        <p className="pj:text-muted-foreground">
-          Its custom renderer <code className="pj:font-mono">{renderer}</code> is repository code.
-        </p>
-      )}
-      <p className="pj:text-muted-foreground">
-        Execution is not authorized. Review the repository&apos;s projection code, then trust it: in VS Code, trust the workspace, which
-        restarts the runner with <code className="pj:font-mono">--trust</code>.
-      </p>
-      <p className="pj:text-muted-foreground">Saved artifacts and built-in extractors work without it.</p>
-    </section>
   )
 }
 

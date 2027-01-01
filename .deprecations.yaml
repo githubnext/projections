@@ -181,6 +181,7 @@ deprecations:
       - {path: packages/cli/src/sweep/run.rs, contains: 'deprecations: list-requires-trust'}
       - {path: packages/cli/src/sweep/stops.rs, contains: 'deprecations: list-requires-trust'}
       - {path: packages/schemas/src/runner/api.ts, contains: 'deprecations: list-requires-trust'}
+      - {path: packages/host/inspector/src/types.ts, contains: 'deprecations: list-requires-trust'}
 
   - id: cli-pr-command
     kind: flag

@@ -60,18 +60,15 @@ test('definitions keep the valid ones beside the invalid ones, with where each i
   })
 })
 
-test("a row's status: failed, needs trust, its tab's change count, or not compared yet", () => {
-  const policy = {id: 'x', requiresTrust: true, rendererRequiresTrust: false}
-  assert.equal(statusText({invalid: true, executionAuthorized: true}), 'failed')
-  assert.equal(statusText({policy, executionAuthorized: false}), 'needs trust')
-  assert.equal(statusText({policy, executionAuthorized: true}), 'not compared')
+test("a row's status: failed, its tab's change count, or not compared yet", () => {
+  assert.equal(statusText({invalid: true}), 'failed')
+  assert.equal(statusText({}), 'not compared')
   const compared = changes => ({status: 'ok', comparison: {compared: true, rows: 9, changes}})
-  assert.equal(statusText({executionAuthorized: false, summary: compared({added: 2, removed: 1, unchanged: 6})}), '3 changes')
-  assert.equal(statusText({executionAuthorized: false, summary: compared({modified: 1})}), '1 change')
-  assert.equal(statusText({executionAuthorized: false, summary: compared({unchanged: 9})}), 'no change')
-  assert.equal(statusText({executionAuthorized: false, summary: {status: 'extracting'}}), 'comparing…')
-  assert.equal(statusText({executionAuthorized: false, summary: {status: 'failed', error: 'boom'}}), 'failed')
-  assert.equal(statusText({executionAuthorized: false, summary: {status: 'trust'}}), 'needs trust')
+  assert.equal(statusText({summary: compared({added: 2, removed: 1, unchanged: 6})}), '3 changes')
+  assert.equal(statusText({summary: compared({modified: 1})}), '1 change')
+  assert.equal(statusText({summary: compared({unchanged: 9})}), 'no change')
+  assert.equal(statusText({summary: {status: 'extracting'}}), 'comparing…')
+  assert.equal(statusText({summary: {status: 'failed', error: 'boom'}}), 'failed')
   assert.equal(changeCount({comparison: {compared: false, rows: 0, changes: {}}}), undefined)
 })
 

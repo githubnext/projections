@@ -38,7 +38,7 @@ export function parseFixtureCatalog(value: unknown, origin: string): FixtureCata
     ) {
       throw invalid('renderer')
     }
-    // Withheld for trust: never served, so it has no URL to present.
+    // Withheld: never served, so it has no URL to present.
     if (renderer.withheld !== undefined && renderer.url !== undefined) throw invalid('renderer')
     if (renderer.url !== undefined && renderer.development === true) {
       // A package's development server, on loopback.

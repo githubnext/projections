@@ -86,7 +86,7 @@ export interface HarnessOptions {
   node?: boolean
 }
 
-/** Starts a backend (`serve --stdio` with `args`, for example `['-C', repo, '--trust']`) and routes a page origin to it. */
+/** Starts a backend (`serve --stdio` with `args`, for example `['-C', repo]`) and routes a page origin to it. */
 export async function startHarness(context: BrowserContext, args: string[], options: HarnessOptions = {}): Promise<Harness> {
   if (!existsSync(join(client, 'mount.js'))) {
     throw new Error('Build the Inspector first: npm run build -w @githubnext/projections-inspector')

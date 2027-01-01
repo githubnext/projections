@@ -25,17 +25,16 @@ export type {
   WorkspaceChanges as InspectorWorkspaceChanges,
 } from '@githubnext/projections-schemas/runner'
 
-/** Transport API for the local-only Inspector; browser requests can never grant execution trust. */
 /**
- * What using a definition requires, as `projections list` reports it:
- * `requiresTrust` when its extractor runs repository code, and
- * `rendererRequiresTrust` when it has a custom renderer, which is repository
- * code on every revision.
+ * What the runner reports of a definition, as `projections list` reports it: its custom renderer's development server
+ * or why it is unavailable, and its scenarios.
  */
 export interface InspectorPolicy {
   id: string
-  requiresTrust: boolean
-  rendererRequiresTrust: boolean
+  /** @deprecated Always false: whether projections run is the host's choice (deprecations: list-requires-trust). */
+  requiresTrust?: boolean
+  /** @deprecated Always false: whether projections run is the host's choice (deprecations: list-requires-trust). */
+  rendererRequiresTrust?: boolean
   /**
    * For the working tree, the loopback URL of the custom renderer's
    * development server (`npm run dev` in its package), which replaces the
@@ -71,12 +70,13 @@ export interface InspectorScenarioList {
   scenarios: InspectorScenario[]
 }
 /**
- * The projection definitions at a revision (`InspectorApi.definitions`), with each one's trust policy and whether the
- * runner was started trusted to run repository code (`executionAuthorized`, its `--trust`).
+ * The projection definitions at a revision (`InspectorApi.definitions`), with each one's policy and whether the runner
+ * extracts (`executionAuthorized`): true for a repository-backed runner, false for one that presents a saved document or
+ * renderer scenarios.
  */
 export interface InspectorDefinitionList {
   definitions: Definition[]
-  /** One per definition. Runners that don't report policies are treated as requiring trust for everything. */
+  /** One per definition. */
   policies?: InspectorPolicy[]
   ref: string
   /**
@@ -202,7 +202,7 @@ export interface FixtureRenderer {
   url?: string
   development?: boolean
   error?: string
-  /** Why the bundle isn't served: a bundle the scenarios name is repository code, served only when named or trusted. */
+  /** Why the bundle isn't served, when the runner withholds it: the built-in renderer for its schema draws instead. */
   withheld?: string
 }
 /** The comparator a fixture scenario compares with: the default one with its options, or a custom comparator file. */

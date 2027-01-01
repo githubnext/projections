@@ -121,7 +121,6 @@ function candidateItem(node: Of<'candidate'>): vscode.TreeItem {
       '',
       `${candidateReason(candidate)}, for example:`,
       ...candidate.basis.examples.map(example => `- \`${example}\``),
-      ...(candidate.requiresTrust ? ['', 'Runs repository code: needs a trusted workspace.'] : []),
       '',
       'Adopt writes its definition; click to try it on recent changes first.',
     ].join('\n'),

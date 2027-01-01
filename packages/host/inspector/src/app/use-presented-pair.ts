@@ -80,7 +80,7 @@ export function usePresentedPair({
   const has = (key: string | undefined) => Boolean(key && choices.some(choice => choice.key === key))
   // A side of the chosen pair still to extract (or extracting again), as opposed to extracted, failed or cancelled.
   const pending = (ref: string | undefined) => {
-    // Nothing extracts while the projection can't run (it needs trust): the chosen pair shows what it has.
+    // Nothing extracts while the projection can't run (no runner, or no definitions yet): the chosen pair shows what it has.
     if (!ref || !runnable) return false
     const row = projectionRows[ref]
     return !row || row.status === 'queued' || row.status === 'running' || (row.status === 'done' && row.definition !== definitionRevision)

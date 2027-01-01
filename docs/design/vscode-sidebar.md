@@ -182,7 +182,7 @@ projections) holds:
 | Section | Contents | When |
 | --- | --- | --- |
 | **Compare** | The current pair with Swap and Change… (quick pick of suggested pairs, branches and recent commits) | Definitions exist |
-| **Projections** | One row per projection, like files: the icon, the title, a description ("3 changes", "no change", "needs trust", "failed"), a tooltip with the extractor and renderer; children are its parts (since: flat leaves, with the parts in Configuration) | Definitions exist |
+| **Projections** | One row per projection, like files: the icon, the title, a description ("3 changes", "no change", "failed"), a tooltip with the extractor and renderer; children are its parts (since: flat leaves, with the parts in Configuration) | Definitions exist |
 | **Pairs & bookmarks** | Suggested pairs, `.projections-bookmarks.json`, recent pairs | Definitions exist |
 | **Set up** | Candidates from `explore` with their detection reason; Sweep, Adopt and Add to CI actions | Always; expanded while there are no definitions |
 | **Scenarios** | A renderer package's scenarios | A renderer package is open |
@@ -553,7 +553,7 @@ change counts as 1–2 character badges (`9+`) via a `FileDecorationProvider` on
 `projections-row:/<folder>/<id>` (`TreeItem.resourceUri` alongside `iconPath`)
 tinted with `gitDecoration.modifiedResourceForeground`; uncompared rows have no
 badge and use `disabledForeground`, and descriptions surface only unusual states
-(Out of date, needs trust, failed, edited).
+(Out of date, failed, edited).
 
 ![The four sections at a 300 px side bar beside a projection tab, Dark Modern: Viewing with Recent changes open, the Packages row's badge, Definition and Suggested](images/desktop-surfaces/sidebar-four-sections-dark.png)
 

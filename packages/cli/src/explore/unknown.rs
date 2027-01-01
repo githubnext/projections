@@ -13,8 +13,7 @@ const MAX_SUGGESTED: usize = 3;
 
 /// Fails naming each of the `-p` IDs `ids` that is none of `known`'s (the definitions a sweep can try: those the
 /// working tree defines, validly or not, explore's candidates and the built-in defaults), each with what it most
-/// likely meant. Without it, a sweep of only unknown IDs extracted nothing, so it exited 0 as one whose every
-/// projection needs `--trust` does.
+/// likely meant. Without it, a sweep of only unknown IDs extracted nothing, so it exited 0.
 pub fn require_known(ids: &[String], known: &[&Value]) -> Result<()> {
     let unknown: Vec<String> = ids
         .iter()

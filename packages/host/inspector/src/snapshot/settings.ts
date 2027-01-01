@@ -23,7 +23,10 @@ export interface SnapshotSettings extends SnapshotFrameSettings, SnapshotPlaybac
   progress?: number
   /** The revision (a commit or `working-tree`) whose custom renderer bundle the server supplies. */
   definition?: string
-  /** The custom renderer needs trust that wasn't granted. */
+  /**
+   * The document's custom renderer isn't drawn (`withheld`): the artifact leaves it out, or it isn't at the revision or
+   * didn't build. The built-in renderer for the extraction's schema draws instead.
+   */
   withheld: boolean
   /** Where the renderers open their view (`--focus`, `--entity`, `--fit`); omitted, their own choice. */
   focus?: RendererFocus

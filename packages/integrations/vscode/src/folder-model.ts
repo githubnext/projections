@@ -372,15 +372,13 @@ export class FolderModel implements vscode.Disposable {
 
   /**
    * What a row says for the folder's choice's pair: "Out of date" when its tab's result (or its count) is, else a tab's
-   * report or Compare All's count on that pair, else its policy.
+   * report or Compare All's count on that pair, else not compared yet.
    */
   status(id: string): string {
     return rowStatus({
       pair: this.pair,
       summary: this.summaries.get(id, this.pair),
       counted: this.counted.get(id),
-      policy: this.definitions?.policies.find(item => item.id === id),
-      executionAuthorized: this.definitions?.executionAuthorized ?? false,
       invalid: Boolean(this.invalidFor(id)),
       stale: this.stale.has(id),
     })
@@ -445,7 +443,7 @@ export class FolderModel implements vscode.Disposable {
     await countAll({
       runner: await this.lease.current(),
       pair,
-      projections: runnable(this.definitions, this.projections, only),
+      projections: runnable(this.projections, only),
       signal: counting.signal,
       progress,
       at: () => ({generation: this.generation, head: this.head}),

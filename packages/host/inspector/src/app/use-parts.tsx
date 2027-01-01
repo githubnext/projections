@@ -69,7 +69,7 @@ export function useParts({
     if (overrides[projection]?.extractor) setRows(current => ({...current, [projection]: {}}))
     setOverrides(current => ({...current, [projection]: {}}))
   }, [overrides, projection, setOverrides, setRows])
-  // Save to definition writes the working tree's definition file through the runner, with the runner's own --trust.
+  // Save to definition writes the working tree's definition file through a repository-backed runner.
   const writer = useMemo<DefinitionWriter | undefined>(() => {
     if (!api || !projection || definitionRevision !== workingTree) return undefined
     return {
@@ -79,7 +79,7 @@ export function useParts({
       },
       disabled: authorized
         ? undefined
-        : "Saving writes repository files, so it needs the runner's --trust (in VS Code, a trusted workspace).",
+        : 'Saving needs an Inspector started on the repository, not on a saved document or renderer scenarios.',
       onSaved: () => {
         resetParts()
         void refreshDefinitions(workingTree, true)

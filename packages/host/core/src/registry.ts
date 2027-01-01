@@ -169,7 +169,7 @@ export interface RendererResolution {
   notice?: string
 }
 
-/** Why an embedding application withholds a custom renderer, for example because it needs trust that wasn't granted. */
+/** Why an embedding application withholds a custom renderer, for example because it isn't at the revision or didn't build. */
 export interface WithheldRenderer {
   withheld: string
 }

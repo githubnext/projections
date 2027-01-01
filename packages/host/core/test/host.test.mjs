@@ -107,12 +107,12 @@ test('renderer resolution prefers an exact bundle name, then handles, and explai
   const fallback = resolveRenderer({bundle: 'r/dist'}, catalog, undefined, 'dag/v0')
   assert.equal(fallback.renderer?.name, 'dag')
   assert.match(fallback.notice, /custom renderer r\/dist is not available here\. Showing the built-in DAG renderer instead\./u)
-  const withheld = resolveRenderer({bundle: 'r/dist'}, catalog, {withheld: 'It needs trust.'}, 'graph/v0')
+  const withheld = resolveRenderer({bundle: 'r/dist'}, catalog, {withheld: 'It failed to build.'}, 'graph/v0')
   assert.equal(withheld.renderer?.name, 'graph')
-  assert.equal(withheld.notice, 'It needs trust. Showing the built-in Graph renderer instead.')
+  assert.equal(withheld.notice, 'It failed to build. Showing the built-in Graph renderer instead.')
   assert.equal(
-    resolveRenderer({bundle: 'r/dist'}, catalog, {withheld: 'It needs trust.'}, 'api/v0').notice,
-    'It needs trust. Showing the built-in table view.',
+    resolveRenderer({bundle: 'r/dist'}, catalog, {withheld: 'It failed to build.'}, 'api/v0').notice,
+    'It failed to build. Showing the built-in table view.',
   )
   const custom = {name: 'custom', title: 'Custom', handles: [], url: 'https://h/custom/index.html', source: 'custom'}
   assert.equal(resolveRenderer({bundle: 'r/dist'}, catalog, custom, 'graph/v0').renderer, custom)

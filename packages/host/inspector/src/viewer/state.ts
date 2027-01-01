@@ -52,8 +52,8 @@ export interface MountViewerOptions {
   /** The Inspector's assets, for a host whose document can't load them beside it (see `InspectorAssets`). */
   assets?: InspectorAssets
   /**
-   * Another viewer answers at the same place (one started with --trust replaced the last): what the page learned from
-   * the last one no longer holds. By default the page reloads.
+   * Another viewer answers at the same place (`projections view` restarted it, or a newer version replaced it): what
+   * the page learned from the last one no longer holds. By default the page reloads.
    */
   onReplaced?: () => void
   /** A host's own control at the header's end. */
@@ -77,7 +77,7 @@ export interface MountedViewer {
 
 /**
  * The status line: what the page is doing, in a few words; empty when there is nothing to say. `build` is the shown
- * projection's custom renderer build (`building`, `built`, `failed` or `untrusted`), when it has one; `bundled`, whether
+ * projection's custom renderer build (`building`, `built` or `failed`), when it has one; `bundled`, whether
  * its renderer has a bundle to show all the same.
  */
 export function statusText(state: ViewerState | undefined, summary: InspectorSummary | undefined, build?: string, bundled = false): string {
@@ -93,8 +93,6 @@ export function statusText(state: ViewerState | undefined, summary: InspectorSum
   // An extraction says so in the stage: its loading state, or "Updating…" over the last drawing (`UpdatingChip`).
   if (summary.status === 'extracting') return ''
   if (summary.status === 'failed') return "The extractor didn't run. The agent has the details."
-  if (summary.status === 'trust') return 'Needs trust'
   if (summary.error) return 'Something went wrong. The agent has the details.'
-  if (build === 'untrusted') return "The renderer can't rebuild without trust. Ask the agent to restart the viewer with trust."
   return ''
 }

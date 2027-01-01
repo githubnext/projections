@@ -101,7 +101,7 @@ export function SnapshotPage({
     if (typeof requested === 'string') return undefined
     if (settings.withheld) {
       return {
-        withheld: `The custom renderer ${customRendererPath(requested)} is repository code, so it needs --trust.`,
+        withheld: `The custom renderer ${customRendererPath(requested)} isn't available here.`,
       }
     }
     if (!customRendererBase || !settings.definition) return undefined

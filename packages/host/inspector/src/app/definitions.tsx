@@ -5,11 +5,11 @@ import type {InspectorDefinitionList, InspectorPolicy} from '../types.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 
 /**
- * What using a projection defined at a revision requires. A runner that
- * doesn't report policies is treated as requiring trust to extract.
+ * What the runner reports of a projection defined at a revision: its scenarios and its custom renderer's dev server or
+ * why it is unavailable. A runner that reports no policy for it reports none of these.
  */
 export function definitionPolicy(list: Pick<InspectorDefinitionList, 'policies'> | undefined, id: string): InspectorPolicy {
-  return list?.policies?.find(policy => policy.id === id) ?? {id, requiresTrust: true, rendererRequiresTrust: false}
+  return list?.policies?.find(policy => policy.id === id) ?? {id}
 }
 
 /** The repository file a definition's part comes from, when it names one: the extractor's script, the renderer bundle, the comparator file. */
@@ -83,29 +83,17 @@ export function repositoryKey(list: Pick<InspectorDefinitionList, 'definitions'>
 }
 
 /**
- * What running and presenting a projection needs, with the session's part overrides: whose extractor runs and whose
- * custom renderer is shown, their policies, whether that needs trust and whether it is granted, and the command.
+ * Whose parts a projection uses with the session's part overrides: whose extractor runs and whether its own custom
+ * renderer is shown, with their policies, and whether the runner extracts at all (`executionAuthorized`: false for a
+ * saved document or renderer scenarios).
  */
-export function projectionTrust(definitions: InspectorDefinitionList | undefined, projection: string, override: PartOverrides | undefined) {
+export function projectionParts(definitions: InspectorDefinitionList | undefined, projection: string, override: PartOverrides | undefined) {
   const policy = definitionPolicy(definitions, projection)
   // The projection whose extractor runs, and whose custom renderer is shown: the definition's own, or an override's.
   const extractorFrom = override?.extractor?.startsWith('projection:') ? override.extractor.slice('projection:'.length) : projection
   const rendererFrom = override?.renderer?.startsWith('custom:') ? override.renderer.slice('custom:'.length) : projection
-  const runPolicy = definitionPolicy(definitions, extractorFrom)
   const rendererPolicy = definitionPolicy(definitions, rendererFrom)
   const usesOwnRenderer = !override?.renderer || override.renderer.startsWith('custom:')
-  // The server's --trust (reported as `executionAuthorized`) is the trust grant: the person who started the
-  // Inspector chose to run this repository's code, so the page asks nothing more. Browser payloads can't grant it.
   const authorized = Boolean(definitions?.executionAuthorized)
-  const trusted = authorized
-  // Trust applies to the repository code the session runs, including an override's.
-  const needsTrust = runPolicy.requiresTrust || (usesOwnRenderer && rendererPolicy.rendererRequiresTrust)
-  const runDefinition = definitions?.definitions.find(item => item.id === extractorFrom)
-  // What runs to extract a revision, as a person would type it.
-  const runExtractor = runDefinition?.extractor
-  const runCommand =
-    typeof runExtractor === 'object' && 'command' in runExtractor
-      ? runExtractor.command.map(arg => (/\s/u.test(arg) ? JSON.stringify(arg) : arg)).join(' ')
-      : undefined
-  return {policy, extractorFrom, runPolicy, rendererPolicy, usesOwnRenderer, authorized, trusted, needsTrust, runCommand}
+  return {policy, extractorFrom, rendererPolicy, usesOwnRenderer, authorized}
 }

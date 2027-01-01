@@ -1199,7 +1199,7 @@
   },
   "packages/host/inspector/src/app/projection-status.tsx": {
     "ternaries/no-returned-after-if": {
-      "count": 5
+      "count": 3
     }
   },
   "packages/host/inspector/src/app/revision-item.tsx": {

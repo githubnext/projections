@@ -84,7 +84,7 @@ export interface DefinitionWriter {
   preview: (parts: Record<string, unknown>) => Promise<{path: string; before: string; after: string; digest: string}>
   /** Writes exactly the preview with this digest; rejects when the file changed since. */
   save: (parts: Record<string, unknown>, digest: string) => Promise<void>
-  /** Why saving isn't possible here (the Inspector wasn't started with --trust), if it isn't. */
+  /** Why saving isn't possible here (the Inspector presents a saved document or renderer scenarios), if it isn't. */
   disabled?: string | undefined
   /** After a save: the overrides are now the definition. */
   onSaved: () => void

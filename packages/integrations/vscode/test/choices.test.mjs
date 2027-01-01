@@ -162,13 +162,10 @@ test('a pair identity splits at its last `..` that leaves an after', () => {
 })
 
 test('a row on Now says whether it was extracted, not how much changed', () => {
-  assert.equal(statusText({executionAuthorized: true, single: true}), 'not extracted')
-  assert.equal(statusText({executionAuthorized: true, single: true, summary: {status: 'extracting'}}), 'extracting…')
-  assert.equal(statusText({executionAuthorized: true, single: true, summary: {status: 'ok'}}), 'extracted')
-  assert.equal(
-    statusText({executionAuthorized: true, summary: {status: 'ok', comparison: {compared: true, rows: 3, changes: {added: 7}}}}),
-    '7 changes',
-  )
+  assert.equal(statusText({single: true}), 'not extracted')
+  assert.equal(statusText({single: true, summary: {status: 'extracting'}}), 'extracting…')
+  assert.equal(statusText({single: true, summary: {status: 'ok'}}), 'extracted')
+  assert.equal(statusText({summary: {status: 'ok', comparison: {compared: true, rows: 3, changes: {added: 7}}}}), '7 changes')
 })
 
 test('the Viewing quick pick lists equivalent choices once, the selected one always', () => {

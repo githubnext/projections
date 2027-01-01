@@ -180,9 +180,9 @@ test('renderer development servers are loopback http origins only', () => {
     /renderer URL/u,
     'only development entries leave the Inspector origin',
   )
-  // A bundle withheld for trust has no manifest or URL; one with a URL isn't withheld.
-  const withheld = {key: 'k', path: '/p', withheld: 'Needs --trust.'}
-  assert.equal(parseFixtureCatalog(catalog(withheld), 'http://127.0.0.1:1234').renderers[0].withheld, 'Needs --trust.')
+  // A withheld bundle has no manifest or URL; one with a URL isn't withheld.
+  const withheld = {key: 'k', path: '/p', withheld: "It isn't served here."}
+  assert.equal(parseFixtureCatalog(catalog(withheld), 'http://127.0.0.1:1234').renderers[0].withheld, "It isn't served here.")
   assert.throws(
     () => parseFixtureCatalog(catalog({...withheld, manifest, url: '/custom-renderers/c/fixtures/k/index.html'}), 'http://127.0.0.1:1234'),
     /renderer/u,
@@ -295,7 +295,7 @@ test('sweep columns summarize how often a projection changed and order by signal
   assert.equal(statsText(columnStats('schema', cells)).hint, 'Rarely changes; shows up for structural work')
   const rows = ['files', 'quiet', 'deps', 'schema', 'skipped'].map(projection => ({
     projection,
-    status: projection === 'skipped' ? 'trust' : 'ready',
+    status: projection === 'skipped' ? 'blocked' : 'ready',
   }))
   assert.deepEqual(
     bySignal(rows, cells).map(row => row.projection),

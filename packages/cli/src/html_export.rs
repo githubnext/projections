@@ -8,7 +8,7 @@
 //! started from `data:` URLs and renderer frames made from Blob documents, which run sandboxed under the renderer
 //! policy; nothing may connect anywhere. Building the file runs no browser.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use std::io::Write;
 
@@ -19,22 +19,23 @@ use sha2::{Digest, Sha256};
 
 mod custom;
 mod fonts;
+mod limit;
 mod pr_artifact;
 mod saved;
 
 use custom::custom_renderer;
 #[cfg(test)]
 use custom::declared_nests;
-pub use custom::{carries_custom, oversize_notice};
+pub use custom::oversize_notice;
+use limit::mebibytes;
+pub use limit::{fits_pr_artifact, pr_artifact_limit, pr_artifact_page, pr_artifact_warning};
 pub use pr_artifact::PrArtifact;
 
 use crate::{artifact, assets, document_renderer, runtime::DefinitionSource};
 
 /// Larger than this, `--html` still writes the file, with a warning: a browser opens it slowly.
 pub const LARGE_BYTES: usize = 32 * 1024 * 1024;
-/// The largest page GitHub takes as a pull request artifact (an `embedded_html` artifact's body): 16 MiB. A page that
-/// would be larger with its custom renderer is written without it, saying so.
-pub const MAX_PR_ARTIFACT_BYTES: usize = 16 * 1024 * 1024;
+
 /// What to export.
 pub struct Request {
     /// A `projections.extraction` or `projections.comparison` document.
@@ -74,6 +75,15 @@ pub struct Exported {
     pub html: Vec<u8>,
     /// For example that a custom renderer was withheld.
     pub notices: Vec<String>,
+    /// The custom renderer the page carries, if it carries one.
+    pub custom: Option<Carried>,
+}
+
+/// What a page records of the custom renderer it carries: its title and its document's size, for what the page says
+/// when it is too large with it.
+pub struct Carried {
+    pub title: String,
+    pub bytes: usize,
 }
 
 /// The page's policy. Renderer frames are Blob documents, which inherit it as well as their own renderer policy, so
@@ -356,6 +366,7 @@ pub fn export(request: &Request) -> Result<Exported> {
         "engine": engine,
         "renderers": {"catalog": catalog, "documents": documents},
     });
+    let carried = custom.as_ref().map(custom::Custom::carried);
     if let Some(custom) = custom {
         // A pull request artifact's supplied bundle is the base branch's renderer, which the page's About says.
         if artifact.is_some() && request.renderer_bundle.is_some() {
@@ -397,6 +408,7 @@ pub fn export(request: &Request) -> Result<Exported> {
     Ok(Exported {
         html: html.into_bytes(),
         notices,
+        custom: carried,
     })
 }
 
@@ -444,13 +456,6 @@ pub fn size(bytes: usize) -> String {
         1_000..1_000_000 => format!("{} KB", bytes / 1_000),
         _ => format!("{:.1} MB", bytes as f64 / 1_000_000.0),
     }
-}
-
-/// Writes the page for `request` to the new file `path`; returns its notices and size.
-pub fn write(path: &Path, request: &Request) -> Result<(Vec<String>, usize)> {
-    let exported = export(request)?;
-    crate::create_file(path, &exported.html)?;
-    Ok((exported.notices, exported.html.len()))
 }
 
 #[cfg(test)]

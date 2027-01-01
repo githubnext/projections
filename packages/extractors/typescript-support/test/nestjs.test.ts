@@ -306,13 +306,19 @@ export class StandaloneModule {}
   assert.equal(entity(state, 'service:StandaloneModule:class:Metrics:registration').data?.origin, 'application')
   // The global module's METRICS alias now satisfies the optional dependency. Since Nest 11.2.10, Nest's graph records
   // a dependency on an alias (`useExisting`) as one on the provider the alias stands for, so the edge goes to Metrics
-  // and keeps the declared token.
+  // and keeps its ID and declared token.
   const metrics = edges(state, 'dependsOn', 'implementation:OrdersModule:class:OrdersService').find(
     edge => edge.data?.parameter === 'metrics',
   )
   assert.deepEqual(
-    [metrics?.to, metrics?.data?.token, metrics?.data?.optional, metrics?.data?.position],
-    ['service:StandaloneModule:class:Metrics', 'string:METRICS', true, undefined],
+    [metrics?.id, metrics?.to, metrics?.data?.token, metrics?.data?.optional, metrics?.data?.position],
+    [
+      'implementation:OrdersModule:class:OrdersService:dependsOn:constructor:string:METRICS',
+      'service:StandaloneModule:class:Metrics',
+      'string:METRICS',
+      true,
+      undefined,
+    ],
   )
   const error = await runHelper('nestjs-di', request(root, {module: 'src/standalone.module.ts'}), await checkout())
   assert.match(error.stderr, /inputs\.module must be "<file>#<exported module class>"/u)

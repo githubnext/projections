@@ -221,6 +221,9 @@ impl<'c> Xcode<'c> {
             })
             .collect();
         let mut metadata = std::mem::take(&mut self.metadata);
+        // What the projects name (paths, modules, products, sources) is literal text, marked as the writer reads it; an
+        // extension's metadata is its own stage's, in that form already.
+        let literal = |value: Value| projections_extractor_sdk::numbers::parse(&value.to_string()).unwrap_or(value);
         for (field, value) in [
             ("projects", json!(described)),
             ("unresolvedModules", json!(unnamed)),
@@ -228,10 +231,10 @@ impl<'c> Xcode<'c> {
             ("unreadSources", json!(unread)),
             ("missingSources", json!(self.missing_sources())),
         ] {
-            metadata.insert(field.into(), value);
+            metadata.insert(field.into(), literal(value));
         }
         if !self.limitations.is_empty() {
-            metadata.insert("limitations".into(), json!(self.limitations));
+            metadata.insert("limitations".into(), literal(json!(self.limitations)));
         }
         extraction(
             "graph/v0",

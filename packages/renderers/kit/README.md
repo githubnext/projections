@@ -75,12 +75,13 @@ half a CSS pixel) and `suite.ts` (`scrubSuite`: 1% steps there and back plus
 `scopeSwitchSuite`, which `scrubSuite` runs too: each switch between Changes and
 All at either end of the animation and in the diff, frame by frame;
 `selectionSuite`). `stackingFailures` takes one or more moves' frames and which
-are at rest, and holds decision 0114: no two cards overlap at rest, and in a
-move a card is drawn over another only while it moves, in an order fixed for the
-move. Any renderer with its own frames can call it. The harness's
-`arrowheads.spec.ts` checks contact for every graph, DI and database scenario,
-animated and in diff mode, at device pixel ratios 1 and 2. Each renderer's
-`browser/*.spec.ts` uses them.
+are at rest, and holds the rule that a moving card passes over the others on top
+([scope switches](../../../docs/guides/renderer-kit-scope-switches.md#a-moving-card-passes-over-the-others-on-top)):
+no two cards overlap at rest, and in a move a card is drawn over another only
+while it moves, in an order fixed for the move. Any renderer with its own frames
+can call it. The harness's `arrowheads.spec.ts` checks contact for every graph,
+DI and database scenario, animated and in diff mode, at device pixel ratios 1
+and 2. Each renderer's `browser/*.spec.ts` uses them.
 
 The kit's own `browser/badges.spec.ts`, which the harness runs, measures every
 badge icon (`badgeIconNames`) in pixels as `Icon` (a CSS mask) and `SvgIcon` (an

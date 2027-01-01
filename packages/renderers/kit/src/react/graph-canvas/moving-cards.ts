@@ -1,9 +1,9 @@
-// Which cards a view change carries elsewhere, drawn over the rest (decision 0114), and which travel with a fold.
+// Which cards a view change carries elsewhere, drawn over the rest, and which travel with a fold.
 import type {GraphFrame} from '../../graph-transition.js'
 import {movingCards} from '../../graph-canvas/view-change.js'
 
 /**
- * The cards a move from `from` to `to` draws over the rest, bottom first (decision 0114): those it carries elsewhere
+ * The cards a move from `from` to `to` draws over the rest, bottom first: those it carries elsewhere
  * (`movingCards`), in the order `from` draws them, under those a move it replaces drew on top (`under`) and `from` still
  * draws, which stay on top in their order, a card the new view leaves out among them until it has faded. So a move
  * laid out again partway never changes which card is drawn over which.
@@ -44,8 +44,8 @@ export type StackedLayer<N, L> =
   | {kind: 'ends'; key: string; headed: readonly L[]; started: readonly L[]}
 
 /**
- * The paint order of a graph's lines, cards and line ends while a view change carries `moving` cards elsewhere
- * (decision 0114). First what stays: the lines between cards that stay, the marks over them, those cards and their
+ * The paint order of a graph's lines, cards and line ends while a view change carries `moving` cards elsewhere.
+ * First what stays: the lines between cards that stay, the marks over them, those cards and their
  * lines' ends. Then each moving card in `cards` order (the order fixed for the move, see `morphFrames`), each with the
  * lines it is the topmost moving end of, then itself, then the heads and origins on it. So a moving card and its lines
  * pass over every card that stays and every moving card under it, and nothing on a card it covers is drawn over it.

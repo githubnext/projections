@@ -1,4 +1,5 @@
-// Decision 0114: cards keep apart at rest, and a moving card passes over others only drawn on top.
+// Cards keep apart at rest, and a moving card passes over others only drawn on top
+// (docs/guides/renderer-kit-scope-switches.md#a-moving-card-passes-over-the-others-on-top).
 
 /** Pixels two boxes must overlap by on both axes to overlap: less is a shared edge, or rounding. */
 const overlapSlack = 1
@@ -17,7 +18,7 @@ export interface StackedCard {
   order: number
   /**
    * Whether a view change carries it out of a fold's card or into one (`data-fold-travel`). Such a card is present at
-   * one end only yet travels, which 0114 doesn't settle, so it is exempt from stacking until it is
+   * one end only yet travels, which the rule doesn't settle, so it is exempt from stacking until it is
    * (https://github.com/githubnext/projections/issues/1992).
    */
   foldTravel?: boolean
@@ -62,7 +63,7 @@ const awayFrom = (box: Box, rest: Box | undefined) =>
   Math.max(carried([rest.left, rest.right], [box.left, box.right]), carried([rest.top, rest.bottom], [box.top, box.bottom])) > movingSlack
 
 /**
- * Decision 0114: a moving card may pass over other cards only drawn on top. `frames` are one or more moves' frames in
+ * A moving card may pass over other cards only drawn on top. `frames` are one or more moves' frames in
  * the order they play (a comparison's by progress, a scope switch's step by step), with their visible cards; `rest`
  * says which are at rest (either end of a comparison, a held step, a scope's settled layout), and the frames between
  * two at rest are one move.

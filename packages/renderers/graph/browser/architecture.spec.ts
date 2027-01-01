@@ -53,7 +53,8 @@ scrubSuite([
   {name: 'aspire branches', renderer: 'architecture', before: fixture('aspire-branches-before'), after: fixture('aspire-branches-after')},
 ])
 // The architecture example: storage leaves the application module for one of its own, and switching scope slid the
-// application's cards under the new module's (decision 0114).
+// application's cards under the new module's. A moving card passes over the others on top
+// (docs/guides/renderer-kit-scope-switches.md).
 scopeSwitchSuite([{name: 'storage module split', scenario: 'storage-module', renderer: 'architecture', ...scenario('storage-module')}])
 selectionSuite(architectureModules(), 'worker')
 statusSuite(architectureModules())

@@ -1,4 +1,4 @@
-// The graph's lines, cards and line ends in paint order, with what a view change carries elsewhere on top (decision 0114).
+// The graph's lines, cards and line ends in paint order, with what a view change carries elsewhere on top.
 import type {ReactNode} from 'react'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Point} from '../../edge-arrows.js'

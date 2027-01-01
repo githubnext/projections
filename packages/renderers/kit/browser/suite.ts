@@ -46,8 +46,7 @@ export const scenarioOf = (pair: FixturePair) =>
  * for a pair that draws no scenario of its package's, a relationship drawn in
  * full at both ends is drawn in full throughout, but for its known fades
  * (`known-fades.json`). Cards keep apart at rest (either end and every held
- * step) and pass over each other only while moving, drawn on top (decision
- * 0114), across the comparison and across scope switches (`scopeSwitchSuite`).
+ * step) and pass over each other only while moving, drawn on top, across the comparison and across scope switches (`scopeSwitchSuite`).
  */
 export function scrubSuite(pairs: readonly FixturePair[]) {
   for (const pair of pairs) {
@@ -73,7 +72,7 @@ export function scrubSuite(pairs: readonly FixturePair[]) {
       const fine = Array.from({length: 41}, (_, index) => Math.round((Math.max(0, first - 0.2) + index * 0.005) * 1e6) / 1e6).filter(
         value => value <= 1,
       )
-      // Where a host may hold, as well as dense samples: cards rest there, apart (decision 0114).
+      // Where a host may hold, as well as dense samples: cards rest there, apart.
       const held = state.steps.filter(step => step > 0 && step < 1)
       await renderer.scrub([...fine, ...held, ...fine.toReversed()], async () => {
         const frame = await root.evaluate(measureFrame)
@@ -151,7 +150,7 @@ const comparisonModes = ['animated', 'diff'] as const
 /**
  * Switching scope, Changes to All and back, at either end of the animated comparison and in the diff: every frame of the view change, stepped
  * by hand from the frame at rest before it to the one at rest after, keeps cards apart at rest and passes a card over
- * another only while it moves, drawn on top, in an order fixed for the move (decision 0114). Run on Chromium: the
+ * another only while it moves, drawn on top, in an order fixed for the move. Run on Chromium: the
  * frames are stepped one at a time.
  */
 export function scopeSwitchSuite(pairs: readonly FixturePair[]) {

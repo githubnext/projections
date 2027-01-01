@@ -253,8 +253,7 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
                 <BlockTray key={block.key} block={block} nodes={drawnById} drawing={draw} />
               ))}
               {/* One keyed list, so a card or line keeps its element as a move starts or ends: what stays, then each card a
-                  view change carries elsewhere with its lines and their ends, over it (decision 0114, see
-                  `stackedLayers`). */}
+                  view change carries elsewhere with its lines and their ends, over it (see `stackedLayers`). */}
               <StackedDrawing
                 cards={cards}
                 links={links}

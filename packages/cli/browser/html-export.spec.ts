@@ -668,6 +668,101 @@ test("a pull request artifact's renderer shares the page script's fonts, and its
     .toBe(true)
 })
 
+test.describe("a page's custom renderer shares the page script's fonts", () => {
+  /** Marks the custom renderer's document, so its frame is told apart from a built-in one's. */
+  const marker = '<meta name="test-renderer" content="custom">'
+  let customArtifact: string
+  let customPage: string
+
+  test.beforeAll(() => {
+    // The built-in graph renderer, built with the page script's fonts, as the repository's own renderer bundle.
+    const repository = join(root, 'custom-renderer')
+    const built = resolve(import.meta.dirname, '../../host/inspector/dist/client/renderers/graph')
+    mkdirSync(join(repository, '.github/projections/deps'), {recursive: true})
+    mkdirSync(join(repository, 'ui'), {recursive: true})
+    writeFileSync(join(repository, 'ui/index.html'), readFileSync(join(built, 'index.html'), 'utf8').replace('</head>', `${marker}</head>`))
+    writeFileSync(join(repository, 'ui/renderer.json'), readFileSync(join(built, 'renderer.json')))
+    writeFileSync(
+      join(repository, '.github/projections/deps/projection.json'),
+      JSON.stringify({id: 'deps', title: 'Dependencies', extractor: {command: ['node', 'extract.mjs']}, renderer: {bundle: 'ui'}}),
+    )
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-c', 'user.name=Export', '-c', 'user.email=export@example.invalid', '-c', 'commit.gpgsign=false', ...args], {
+        cwd: repository,
+        stdio: 'pipe',
+      })
+    git('init', '-q', '--initial-branch=main')
+    git('add', '--all')
+    git('commit', '-q', '-m', 'Start')
+    customArtifact = join(root, 'custom-renderer.artifact.html')
+    customPage = join(root, 'custom-renderer.html')
+    const compared = spawnSync(
+      cli,
+      [
+        'compare',
+        '--before-extraction',
+        join(fixtures, 'npm-workspace-v1.json'),
+        '--after-extraction',
+        join(fixtures, 'npm-workspace-v2.json'),
+        '-p',
+        'deps',
+        '--trust',
+        '--html',
+        customPage,
+        '--pr-artifact',
+        customArtifact,
+      ],
+      {cwd: repository, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024},
+    )
+    if (compared.status !== 0) throw new Error(`projections compare with a custom renderer failed: ${compared.stderr}`)
+  })
+
+  /** The custom renderer's document as the page holds it. */
+  const customDocument = (html: string) => {
+    const data = object(/<script type="application\/json" id="projections-export">([^<]+)<\/script>/u.exec(html)?.[1] ?? '{}')
+    return gunzipSync(Buffer.from(String(data.custom), 'base64')).toString('utf8')
+  }
+
+  /** The frame's renderer draws, holding the bundled fonts, asked in its own context (a sandboxed frame keeps its document to itself). */
+  const holdsBundledFonts = async (tab: Page) => {
+    const frame = tab.locator('iframe.ph-frame').first()
+    await expect(frame.contentFrame().locator('[data-entity-id^="package:"]').first()).toBeVisible({timeout: 30_000})
+    const drawing = await (await frame.elementHandle()).contentFrame()
+    if (!drawing) throw new Error('no renderer frame')
+    const html = await drawing.evaluate(() => document.documentElement.outerHTML)
+    expect(html).toContain('test-renderer')
+    expect(html).toContain('data:font/woff2')
+    expect(html).not.toContain('projections-font:')
+    // Each bundled face loads from the font put back: a placeholder left in its place would fail to load.
+    const faces = await drawing.evaluate(() =>
+      Promise.all(['Projector Sans', 'Projector Mono'].map(family => document.fonts.load(`12px "${family}"`))).then(loaded =>
+        loaded.map(found => found.length > 0 && found.every(face => face.status === 'loaded')),
+      ),
+    )
+    expect(faces).toEqual([true, true])
+  }
+
+  test('a pull request artifact names them, and its srcdoc frame has them back as GitHub previews it', async ({page: tab}) => {
+    const html = readFileSync(customArtifact, 'utf8')
+    const document = customDocument(html)
+    expect(document).toContain('test-renderer')
+    expect(document).toContain('projections-font:')
+    expect(document).not.toContain('data:font/woff2')
+    await openInPreview(tab, html)
+    await expect(tab.locator('iframe.ph-frame').first()).toHaveAttribute('srcdoc', /test-renderer/u, {timeout: 30_000})
+    await holdsBundledFonts(tab)
+  })
+
+  test('an --html page names them, and its Blob frame has them back', async ({page: tab}) => {
+    const document = customDocument(readFileSync(customPage, 'utf8'))
+    expect(document).toContain('projections-font:')
+    expect(document).not.toContain('data:font/woff2')
+    await tab.goto(pathToFileURL(customPage).href)
+    await expect(tab.locator('iframe.ph-frame').first()).toHaveAttribute('src', /^blob:/u, {timeout: 30_000})
+    await holdsBundledFonts(tab)
+  })
+})
+
 test.describe('an --html page with a theme', () => {
   /** A seed in both color modes, each told apart by its surface and text, with a family every browser has. */
   const seed = {

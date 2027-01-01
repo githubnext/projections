@@ -92,12 +92,18 @@ tar -xOf githubnext_projections-VERSION.tar contents.tar.gz | tar -xz -C deps-lo
   which writes diagnostics to stderr), and `normalize/1`, which reads an
   extraction as the runner does.
 - `Projections.Request`: the request, its accessors (`root/1`, `files/1`,
-  `inputs/1`, `trusted?/1` …), the subject's anchors (`subject_exists?/2`,
+  `inputs/1` …), the subject's anchors (`subject_exists?/2`,
   `subject_matches?/2`), warnings (`warn/2`), the revision's files read safely
   (`read_file/3`, `read_text!/3`, `resolve_path/3`), tools run with bounded
   output (`run/4`), token estimates (`estimate_tokens/3`), and the finished
   extraction (`finish/2`, `write/3`). A request keeps what the extractor reports
-  to it, so any process may read it and warn through it.
+  to it, so any process may read it and warn through it. `Request.trusted?/1`,
+  `Request.require_trust!/1`, `run/4`'s `require_trust:` option and
+  `Projections.TrustRequiredError` are deprecated and go in 0.19.0: Projections
+  runs a repository's projections as a test runner runs its tests, and whether
+  to run them is the host's choice, so every run is trusted. `trusted?/1` is
+  always true, `require_trust!/1` does nothing, `require_trust:` is ignored and
+  `TrustRequiredError` is never raised.
 - `Projections.Diagnostic`: a located message, for a warning or the first error
   of a failure.
 - `Projections.Pipeline`, `Projections.Stage`, `Projections.Graph` and
@@ -204,9 +210,9 @@ Elixir's idioms:
   `Projections.Extractors.<Name>` in a package of its own,
   `githubnext_projections_<ecosystem>`.
 - Functions in snake_case taking the request first (`Request.root(request)`), a
-  predicate ending with `?` (`Request.trusted?/1`, `Request.subject_exists?/2`)
-  and a function that raises where another returns an error with `!`
-  (`Request.read!/2` beside `Request.read/2`); options as a keyword list
+  predicate ending with `?` (`Request.subject_exists?/2`) and a function that
+  raises where another returns an error with `!` (`Request.read!/2` beside
+  `Request.read/2`); options as a keyword list
   (`Extractor.run(extract, summaries: :messages)`); exceptions named `…Error`;
   constants as `Projections.Contract`'s functions (`Contract.max_warnings()`).
 - `Pipeline.insert_before/3` and `insert_after/3` for the contract's `before`

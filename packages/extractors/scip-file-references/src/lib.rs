@@ -8,12 +8,14 @@
 
 use anyhow::Result;
 use projections_extractor_scip::{OUTPUT, defaults, extract};
-use projections_extractor_sdk::{Context, Descriptor, Trust};
+use projections_extractor_sdk::{Context, Descriptor};
 use serde_json::{Value, json};
 
 pub use projections_extractor_scip::document_root;
 
 pub const ID: &str = "scip-file-references";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = true;
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -22,7 +24,6 @@ pub fn descriptor() -> Descriptor {
         description: "Cross-file definition references from a SCIP index produced by the project's own indexer",
         schema: "graph/v0",
         renderer: "graph",
-        trust: Trust::WhenExecutingTools,
         access: projections_extractor_sdk::Access::Checkout,
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({
@@ -33,11 +34,12 @@ pub fn descriptor() -> Descriptor {
         template_inputs: Some(json!({"indexer":["scip-typescript","index","--output",OUTPUT]})),
         template_execution: None,
         detects: &["*.scip", "**/*.scip"],
+        ..Descriptor::default()
     }
 }
 
 /// Running an indexer executes the project's tooling; reading an index does not.
-pub fn requires_trust(inputs: &Value) -> bool {
+pub fn runs_tools(inputs: &Value) -> bool {
     inputs.get("index").is_none_or(Value::is_null)
 }
 
@@ -53,7 +55,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
 
 /// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
 pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
-    if !requires_trust(inputs) {
+    if !runs_tools(inputs) {
         return Vec::new();
     }
     inputs["indexer"]

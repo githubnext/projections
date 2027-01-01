@@ -1,8 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- The aspire-app-model built-in's program: AspireAppModel.Defaults as an extractor process. It ships prebuilt and
        framework-dependent with the CLI, and the aspire-app-model crate runs it with the dotnet on PATH, outside the
-       repository: it only reads the AppHost's files, so it needs no trust (packages/extractors/dotnet-support/scripts/publish.mjs
-       publishes it). -->
+       repository: it only reads the AppHost's files (packages/extractors/dotnet-support/scripts/publish.mjs publishes it). -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>

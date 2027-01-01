@@ -2,7 +2,7 @@
 //! went wrong and what to do, shared where others read it, and the error itself as the first error's message, which
 //! stays in the run's log (.decisions/0034-failure-summaries-are-the-sdks-words.md).
 
-use projections_extractor_sdk::{Context, Diagnostic, Failed, fail};
+use projections_extractor_sdk::{Diagnostic, Failed, fail};
 
 /// `error` reported as failing for `summary`, its own text the first error's message. An error that already reports a
 /// failure is kept, so the more precise summary wins.
@@ -31,17 +31,6 @@ pub(crate) enum Tool {
 }
 
 impl Tool {
-    /// Fails unless the invocation `cx` trusts the repository, as rendering with the user's tool needs.
-    pub(crate) fn trusted(self, cx: &Context) -> anyhow::Result<()> {
-        cx.require_trust().map_err(|error| {
-            let summary = match self {
-                Tool::Helm => "Rendering the chart needs trust: review the projection, then pass --trust",
-                Tool::Kustomize => "Rendering the kustomization needs trust: review the projection, then pass --trust",
-            };
-            failing(summary, error)
-        })
-    }
-
     /// The failure of the tool's run, for `error`: it couldn't start, or it couldn't render.
     pub(crate) fn failed(self, error: anyhow::Error) -> anyhow::Error {
         let summary = match (self, not_started(&error)) {

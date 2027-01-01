@@ -47,7 +47,7 @@ const MAX_STDERR = 65536
 const messages$1 = {
   /** Said when stdin is a terminal, so no runner sent a request. */
   noRequest:
-    'No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id> --trust); to run it by hand, pipe a request in',
+    'No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id>); to run it by hand, pipe a request in',
   /** Said when the request is not JSON. */
   requestNotJson: 'The extractor request on stdin is not JSON: {error}',
   /** Said when the request is JSON but not an object. */
@@ -4538,16 +4538,22 @@ var Request = class {
   get inputs() {
     return this.definition.inputs ?? {}
   }
-  /** Whether the run is trusted (`--trust`). */
+  /**
+   * Whether the run is trusted: always `true`, whatever the request's `capabilities.trusted` says.
+   *
+   * @deprecated Always true: Projections runs a repository's projections as a test runner runs its tests, so every run
+   * is trusted; removed in 0.19.0 (deprecations: typescript-sdk-trust)
+   */
   get trusted() {
-    const capabilities = this.toJSON().capabilities
-    return typeof capabilities === 'object' && capabilities !== null && 'trusted' in capabilities && capabilities.trusted === true
+    return true
   }
-  /** Fails unless the run is trusted (`--trust`): call it immediately before running ecosystem tools or repository code. */
-  requireTrust() {
-    if (!this.trusted)
-      throw new Error(`${this.definition.id || 'Extractor'} executes ecosystem tools or repository code; review it and pass --trust.`)
-  }
+  /**
+   * Does nothing.
+   *
+   * @deprecated Does nothing: every run is trusted, as Projections runs a repository's projections as a test runner
+   * runs its tests; removed in 0.19.0 (deprecations: typescript-sdk-trust)
+   */
+  requireTrust() {}
   /**
    * The most a tool may write to stdout: what the extractor itself may write, the definition's `execution.maxOutputBytes`
    * (`DEFAULT_STDOUT` unless it says otherwise, never more than `MAX_STDOUT`).
@@ -4569,14 +4575,13 @@ var Request = class {
   }
   /**
    * Runs `tool` (a path, or a name found on `PATH`) with `args`, each passed as it is, never through a shell, and waits
-   * for it: after checking trust (unless `requireTrust` is `false`), in the project's directory unless `cwd` names
-   * another, with {@link Request.toolEnvironment} of the definition's grants and `environment` over them, and stdout
-   * bounded by {@link Request.maxToolOutput}. When it fails it throws a `ToolError` (`ToolNotStartedError`,
-   * `ToolFailedError`, `ToolOutputTooLargeError`), which a failure's summary says only in the SDK's words, led by your
-   * `purpose`: `request.run('npm', ['ls', '--json'], {purpose: 'Reading the packages'})`.
+   * for it: in the project's directory unless `cwd` names another, with {@link Request.toolEnvironment} of the
+   * definition's grants and `environment` over them, and stdout bounded by {@link Request.maxToolOutput}. When it fails
+   * it throws a `ToolError` (`ToolNotStartedError`, `ToolFailedError`, `ToolOutputTooLargeError`), which a failure's
+   * summary says only in the SDK's words, led by your `purpose`: `request.run('npm', ['ls', '--json'], {purpose:
+   * 'Reading the packages'})`.
    */
   run(tool, args = [], options = {}) {
-    if (options.requireTrust ?? true) this.requireTrust()
     const extraction = this.maxToolOutput
     const capped = options.maxStdout !== void 0 && options.maxStdout < extraction
     const limit = capped ? options.maxStdout : extraction

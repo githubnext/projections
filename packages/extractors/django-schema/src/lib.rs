@@ -10,10 +10,12 @@
 
 use anyhow::Result;
 use projections_extractor_python_support::Program;
-use projections_extractor_sdk::{Context, Descriptor, Diagnostic, Failed, Trust, database_extraction, fail, input, pre_exported_snapshot};
+use projections_extractor_sdk::{Context, Descriptor, Diagnostic, Failed, database_extraction, fail, input, pre_exported_snapshot};
 use serde_json::{Value, json};
 
 pub const ID: &str = "django-schema";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = true;
 
 /// The built-in's program, which composes `projections_django.schema`'s `defaults`. Interim, as the bridge that runs it
 /// is (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
@@ -31,7 +33,6 @@ pub fn descriptor() -> Descriptor {
         description: "Initialized Django application model registry",
         schema: "database/v0",
         renderer: "database",
-        trust: Trust::WhenExecutingTools,
         access: projections_extractor_sdk::Access::Checkout,
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({
@@ -45,10 +46,11 @@ pub fn descriptor() -> Descriptor {
         template_inputs: Some(json!({"settings":"app.settings"})),
         template_execution: None,
         detects: &["**/models.py", "**/models/__init__.py"],
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(inputs: &Value) -> bool {
+pub fn runs_tools(inputs: &Value) -> bool {
     inputs.get("snapshot").is_none()
 }
 

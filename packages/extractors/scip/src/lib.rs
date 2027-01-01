@@ -134,13 +134,6 @@ pub fn run_indexer(root: &Path, files: &[String], prefix: &str, argv: &[String],
         }
         (argv, output)
     };
-    cx.require_trust().map_err(|error| {
-        failure::failing(
-            "Running the project's SCIP indexer needs trust: review the projection, then pass --trust",
-            None,
-            error,
-        )
-    })?;
     let links = Links::new(root, &cx.checkout()?, files)?;
     let (indexer, args) = argv.split_first().context("inputs.indexer must be a nonempty argv")?;
     let ran = cx

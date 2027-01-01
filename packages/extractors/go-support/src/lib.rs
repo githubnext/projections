@@ -129,7 +129,6 @@ pub fn run_helper(cx: &Context, mode: &str, patterns: Vec<String>) -> Result<Val
 /// the runner's module cache, a granted `GOMODCACHE` or else the user's own is
 /// used as it is.
 pub fn run_program(cx: &Context, package: &str, args: Vec<String>, stdin: Option<&str>) -> Result<Value> {
-    cx.require_trust()?;
     let (root, d) = (cx.root(), cx.definition());
     let extractor = cx.extractor();
     let requirement = requirement(extractor);
@@ -284,7 +283,6 @@ fn run_go(cx: &Context, command: ToolCommand<'_>, executable: &str, env: BTreeMa
     let output = command
         .env_clear()
         .envs(environment)
-        .skip_trust_check()
         .run_reporting()
         .map_err(|error| match toolchain_advice(&format!("{error:#}")) {
             // Its own words win over what the helper reported (`go list failed`), which names only Go's error.
@@ -342,14 +340,12 @@ pub(crate) fn user_setting(
             query.remove(variable);
         }
     }
-    cx.require_trust()?;
     let output = cx
         .tool(executable)
         .args(["env", name])
         .dir(helper)
         .env_clear()
         .envs(query)
-        .skip_trust_check()
         .purpose("Locating the user's Go caches")
         .run_reporting()
         .map_err(|error| tool_failure(executable, error))?;

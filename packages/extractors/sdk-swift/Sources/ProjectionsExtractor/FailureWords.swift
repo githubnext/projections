@@ -25,7 +25,7 @@ enum FailureWords {
     static let extractorFailed = "sdk.extractor-failed"
     /// ``extractorFailed``, with the error's type (`type`).
     static let extractorFailedWithType = "sdk.extractor-failed-with-type"
-    /// What the extractor was doing when a tool ``Request/run(_:requireTrust:)`` ran failed, in its author's words
+    /// What the extractor was doing when a tool ``Request/run(_:)`` ran failed, in its author's words
     /// (`purpose`).
     static let purposeFailed = "sdk.purpose-failed"
     /// A stage of a ``Pipeline`` that failed (`stage`, its name quoted as the summary quotes it).

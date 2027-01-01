@@ -148,8 +148,11 @@ line.
   - `CacheDirectory()`: the extractor's own cache directory for its projection,
     kept across runs and revisions for what it builds and downloads, never its
     extractions;
-  - `Trusted()`: whether the run is trusted (`--trust`); check it before running
-    repository code or ecosystem tools.
+  - `Trusted()` and `RequireTrust()` are deprecated and go in 0.19.0, as does
+    `ToolCommand`'s `SkipTrustCheck`: Projections runs a repository's
+    projections as a test runner runs its tests, and whether to run them is the
+    host's choice, so every run is trusted. `Trusted()` is always true,
+    `RequireTrust()` does nothing, and `Run` ignores `SkipTrustCheck`.
 - `Extraction`, `Entity`, `Relationship`, `Evidence` and the rest are the
   protocol's types. An `Extraction`'s JSON always carries the protocol's version
   and its schema (`graph/v0` unless `Schema` names another), so an extractor

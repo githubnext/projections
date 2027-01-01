@@ -10,11 +10,13 @@
 //! `--trust`; dumping them builds the package, which does.
 
 use anyhow::Result;
-use projections_extractor_sdk::{Context, Descriptor, Trust, extraction, repository_path, text};
+use projections_extractor_sdk::{Context, Descriptor, extraction, repository_path, text};
 use projections_extractor_swift_runtime::{Program, SWIFT};
 use serde_json::{Value, json};
 
 pub const ID: &str = "swift-public-api";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = true;
 
 /// The extraction schema.
 const SCHEMA: &str = "api/v0";
@@ -40,7 +42,6 @@ pub fn descriptor() -> Descriptor {
         description: "Swift compiler symbol graph public declarations",
         schema: SCHEMA,
         renderer: "api",
-        trust: Trust::WhenExecutingTools,
         access: projections_extractor_sdk::Access::Checkout,
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({
@@ -53,10 +54,11 @@ pub fn descriptor() -> Descriptor {
         template_inputs: None,
         template_execution: None,
         detects: &["Package.swift"],
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(inputs: &Value) -> bool {
+pub fn runs_tools(inputs: &Value) -> bool {
     inputs.get("symbolGraphPath").is_none()
 }
 

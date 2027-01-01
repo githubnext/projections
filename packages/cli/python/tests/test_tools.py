@@ -6,6 +6,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+import warnings
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -281,11 +282,19 @@ class ToolTest(unittest.TestCase):
         listed = str.upper if os.name == "nt" else str
         self.assertEqual({name: environment.get(listed(name)) for name in offline}, offline)
 
-    def test_a_tool_runs_only_in_a_trusted_run_unless_it_runs_no_repository_code(self):
+    def test_every_run_is_trusted_and_the_deprecated_trust_apis_do_nothing_but_warn(self):
         untrusted = request_for(self.root, trusted=False)
-        with self.assertRaisesRegex(PermissionError, "review it and pass --trust"):
-            untrusted.run(*python(""))
-        self.assertEqual(untrusted.run(*python("print('ok', end='')"), require_trust=False).stdout, "ok")
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            self.assertEqual(untrusted.run(*python("print('ok', end='')")).stdout, "ok")
+        with self.assertWarnsRegex(DeprecationWarning, "deprecations: python-sdk-trust"):
+            self.assertIs(untrusted.trusted, True)
+        with self.assertWarnsRegex(DeprecationWarning, "deprecations: python-sdk-trust"):
+            self.assertIsNone(untrusted.require_trust())
+        for require_trust in (True, False):
+            with self.assertWarnsRegex(DeprecationWarning, "deprecations: python-sdk-trust"):
+                said = untrusted.run(*python("print('ok', end='')"), require_trust=require_trust).stdout
+            self.assertEqual(said, "ok")
 
     def test_a_message_that_ends_with_its_causes_whole_message_says_only_its_own_words(self):
         script = "import sys; sys.stderr.write('token=s3cr3t\\n'); sys.exit(3)"

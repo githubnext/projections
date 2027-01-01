@@ -90,6 +90,6 @@ pub(super) fn code_note(candidate: &Value) -> Option<String> {
             "runs the environment's prepare steps ({}), which run repository code",
             steps.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", ")
         )),
-        None => crate::extractors::requires_trust(&candidate["definition"]).then(|| "runs repository code".to_owned()),
+        None => crate::extractors::runs_tools(&candidate["definition"]).then(|| "runs repository code".to_owned()),
     }
 }

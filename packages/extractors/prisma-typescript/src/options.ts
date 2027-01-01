@@ -9,8 +9,8 @@ export const CONTRACT_OPTIONS = Type.Object(
   {
     /** The committed contract to read; otherwise the revision's one `contract.json` that Prisma emitted. */
     contract: Type.Optional(Type.String({minLength: 1, description: 'The committed contract.json to read'})),
-    /** Emit the contract with the project's Prisma 8 instead of reading a committed one. Needs `--trust`. */
-    emit: Type.Optional(Type.Boolean({description: "Emit the contract with the project's own Prisma 8; needs --trust"})),
+    /** Emit the contract with the project's Prisma 8 instead of reading a committed one. */
+    emit: Type.Optional(Type.Boolean({description: "Emit the contract with the project's own Prisma 8"})),
     /** The Prisma config to emit with; otherwise Prisma's own default, `prisma.config.ts`. */
     config: Type.Optional(Type.String({minLength: 1, description: 'With emit, the Prisma config to emit with'})),
     /** `all`: name the default database schema in IDs too (`table:public/User`); otherwise it's left out. */

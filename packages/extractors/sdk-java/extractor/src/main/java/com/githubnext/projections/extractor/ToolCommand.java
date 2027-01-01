@@ -10,8 +10,8 @@ import java.util.Objects;
 
 /**
  * A tool to run, without a shell: the program and its arguments, where it runs, what it reads on stdin, its environment
- * and how much it may write to stdout. Run it through the request ({@link Request#run(ToolCommand)}), which checks trust
- * and gives it the base environment and the variables the definition grants, or on its own with {@link #run()}.
+ * and how much it may write to stdout. Run it through the request ({@link Request#run(ToolCommand)}), which gives it the
+ * base environment and the variables the definition grants, or on its own with {@link #run()}.
  *
  * <pre>{@code
  * ToolOutput output = request.run(new ToolCommand("mvn", "-q", "dependency:list").purpose("Listing the dependencies"));

@@ -9,10 +9,12 @@
 
 use anyhow::Result;
 use projections_extractor_ruby_support::program::{LAUNCHER, Program};
-use projections_extractor_sdk::{Context, Descriptor, Diagnostic, Failed, Trust, database_extraction, fail, pre_exported_schema, text};
+use projections_extractor_sdk::{Context, Descriptor, Diagnostic, Failed, database_extraction, fail, pre_exported_schema, text};
 use serde_json::{Value, json};
 
 pub const ID: &str = "rails-schema";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = false;
 
 /// The built-in's program, which composes `GitHubNext::Projections::Rails::Schema`'s `defaults`. Interim, as the bridge
 /// that runs it is (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
@@ -30,7 +32,6 @@ pub fn descriptor() -> Descriptor {
         description: "Rails db/schema.rb or db/structure.sql: tables, columns, keys, indexes, foreign keys and enums",
         schema: "database/v0",
         renderer: "database",
-        trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({
@@ -51,10 +52,11 @@ pub fn descriptor() -> Descriptor {
             "db/*_structure.sql",
             "**/db/*_structure.sql",
         ],
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     false
 }
 

@@ -116,6 +116,9 @@ impl<'cx> ToolCommand<'cx> {
     }
 
     /// It, unchanged. Does nothing: every run is trusted.
+    #[deprecated(
+        note = "Does nothing: every run is trusted, as Projections runs a repository's projections as a test runner runs its tests; removed in 0.19.0 (deprecations: rust-sdk-trust)"
+    )]
     pub fn skip_trust_check(self) -> Self {
         self
     }

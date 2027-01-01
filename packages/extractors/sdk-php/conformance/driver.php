@@ -50,7 +50,6 @@ function protocol(stdClass $case): mixed
                 'id' => $request->id(),
                 'definition' => $request->definition(),
                 'inputs' => $request->inputs(),
-                'trusted' => $request->trusted(),
             };
         }
 

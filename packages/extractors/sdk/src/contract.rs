@@ -26,7 +26,7 @@ pub const MAX_ERROR_BYTES: usize = 16 * 1024;
 /// The shared protocol messages, each with `{placeholder}`s the SDK fills.
 pub mod messages {
     /// Said when stdin is a terminal, so no runner sent a request.
-    pub const NO_REQUEST: &str = "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id> --trust); to run it by hand, pipe a request in";
+    pub const NO_REQUEST: &str = "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id>); to run it by hand, pipe a request in";
     /// Said when the request is not JSON.
     pub const REQUEST_NOT_JSON: &str = "The extractor request on stdin is not JSON: {error}";
     /// Said when the request is JSON but not an object.

@@ -9,10 +9,12 @@
 
 use anyhow::{Result, ensure};
 use projections_extractor_dotnet_support::Contract;
-use projections_extractor_sdk::{Context, Descriptor, Trust, array};
+use projections_extractor_sdk::{Context, Descriptor, array};
 use serde_json::{Value, json};
 
 pub const ID: &str = "dotnet-public-api";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = true;
 
 const CONTRACT: Contract = Contract {
     id: ID,
@@ -28,24 +30,24 @@ pub fn descriptor() -> Descriptor {
         description: "Roslyn/.NET effective public API",
         schema: "api/v0",
         renderer: "api",
-        trust: Trust::WhenExecutingTools,
         access: projections_extractor_sdk::Access::Checkout,
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({"project":"Project path to compile","dotnet":"The dotnet executable path, not a shell command; default dotnet on PATH","snapshot":"Pre-exported graph-backed API state","framework":"Target framework","configuration":"Build configuration; default Release"}),
         template_inputs: Some(json!({"project":"src/App/App.csproj"})),
         template_execution: Some(json!({"environment": ["HOME", "USERPROFILE", "DOTNET_ROOT", "NUGET_PACKAGES"]})),
         detects: &["**/*.csproj"],
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(inputs: &Value) -> bool {
-    projections_extractor_dotnet_support::requires_trust(inputs)
+pub fn runs_tools(inputs: &Value) -> bool {
+    projections_extractor_dotnet_support::runs_tools(inputs)
 }
 
 /// What its tools reach over the network with `inputs`: NuGet feeds, which `dotnet build` (and the helper's own
 /// build) restores from, unless it reads a snapshot.
 pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
-    requires_trust(inputs).then_some(
+    runs_tools(inputs).then_some(
         projections_extractor_sdk::Network::registry("NuGet feeds (dotnet build)")
             .without_offline_mode(Some(projections_extractor_sdk::OFFLINE_FROM_SNAPSHOT)),
     )

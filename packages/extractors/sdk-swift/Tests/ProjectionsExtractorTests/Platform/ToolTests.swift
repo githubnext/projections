@@ -120,11 +120,17 @@
             #expect(text == Limits.omitted + "third")
         }
 
-        @Test func refusesAnUntrustedRun() throws {
-            var json = try JSONValue.parse(ProjectionsExtractorTests.request()).objectValue ?? [:]
-            json["capabilities"] = ["trusted": false, "network": false]
-            let untrusted = try Request(json: JSONValue.object(json).json)
-            #expect(throws: ProtocolError.self) { try untrusted.run("true") }
+        // Deprecated itself, so it calls the deprecated trust APIs without a warning.
+        @available(*, deprecated, message: "Checks the deprecated trust APIs (deprecations: swift-sdk-trust)")
+        @Test func trustsEveryRun() throws {
+            let untrusted = try Request(
+                data: ProjectionsExtractorTests.request(
+                    root: FileManager.default.temporaryDirectory.path,
+                    extra: ["capabilities": ["trusted": false, "network": false]]))
+            #expect(untrusted.trusted)
+            try untrusted.requireTrust()
+            let output = try untrusted.run(ToolCommand("sh", ["-c", "printf ran"]), requireTrust: true)
+            #expect(output.standardOutput == "ran")
         }
     }
 #endif

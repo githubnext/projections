@@ -4,8 +4,8 @@
 enum Messages {
     /// Said when stdin is a terminal, so no runner sent a request.
     static let noRequest = """
-        No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id> \
-        --trust); to run it by hand, pipe a request in
+        No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id>); \
+        to run it by hand, pipe a request in
         """
 
     /// Said when the request is not JSON.

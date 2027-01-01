@@ -310,7 +310,7 @@ Said when entities or relationships are neither a list nor a map keyed by ID.
 ### `contract::messages::NO_REQUEST`
 
 ```rust
-pub const NO_REQUEST: &str = "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id> --trust); to run it by hand, pipe a request in"
+pub const NO_REQUEST: &str = "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id>); to run it by hand, pipe a request in"
 ```
 
 Said when stdin is a terminal, so no runner sent a request.
@@ -1993,7 +1993,7 @@ The shared protocol messages, each with `{placeholder}`s the SDK fills.
 | `ITEM_NO_ID` | `pub const ITEM_NO_ID: &str = "{field}[{index}] has no id"` | Said when an item in a list has no ID. |
 | `ITEM_NOT_OBJECT` | `pub const ITEM_NOT_OBJECT: &str = "{field}[{key}] is {kind}, not an object"` | Said when an item is not an object. |
 | `ITEMS_NOT_COLLECTION` | `pub const ITEMS_NOT_COLLECTION: &str = "{field} must be an array of objects, or an object of them keyed by ID, not {kind}"` | Said when entities or relationships are neither a list nor a map keyed by ID. |
-| `NO_REQUEST` | `pub const NO_REQUEST: &str = "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id> --trust); to run it by hand, pipe a request in"` | Said when stdin is a terminal, so no runner sent a request. |
+| `NO_REQUEST` | `pub const NO_REQUEST: &str = "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id>); to run it by hand, pipe a request in"` | Said when stdin is a terminal, so no runner sent a request. |
 | `NO_ROOT` | `pub const NO_ROOT: &str = "This request has no repository.root, so the extractor can't read the examined revision"` | Said when the request has no repository root to read files from. |
 | `NUMBER_NOT_FINITE` | `pub const NUMBER_NOT_FINITE: &str = "JSON numbers are finite, not {value}"` | Said when a value to write as JSON holds a number JSON cannot hold. |
 | `REQUEST_NO_PROTOCOL_VERSION` | `pub const REQUEST_NO_PROTOCOL_VERSION: &str = "The extractor request has no protocolVersion; this module speaks {protocolVersion}. Use the module of the Projections that runs the extractor"` | Said when the request has no protocol version. |
@@ -2621,7 +2621,7 @@ same whoever starts it.
 | `repository_path` | `pub fn repository_path(&self, relative: &str) -> Result<String>` | `relative`, a path in the project (`..` may leave it, but not the repository), as a repository-relative path. |
 | `repository_root` | `pub fn repository_root(&self) -> Option<&Path>` | The examined revision's root directory, or `None` when it is read from Git objects. |
 | `request` | `pub fn request(&self) -> &Value` | The request, with its repository root canonicalized. |
-| `require_trust` | `pub fn require_trust(&self) -> Result<()>` | Fails unless the invocation is trusted; call it immediately before running ecosystem tools or repository code. |
+| `require_trust` | `pub fn require_trust(&self) -> Result<()>` | Succeeds: every run is trusted. |
 | `root` | `pub fn root(&self) -> &Path` | The project's directory in the examined revision, canonicalized: in a temporary materialization, a workspace or the user's checkout read in place. It is the revision's root unless the definition belongs to a nested project (`repository.project`). |
 | `scope` | `pub fn scope(&self) -> Option<&[String]>` | The declared scope, when the runner enforces one: repository-relative files and directories. Files outside it aren't listed and can't be read. |
 | `subject_exists` | `pub fn subject_exists(&self, relative: &str) -> Result<bool>` | Whether `relative`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), exists at the examined revision. When every anchor checked is missing, `Context::finish` marks the extraction absent and records them as its missing inputs; when any exists, it marks the extraction present, and those checked beside it (a fallback location, say) aren't missing. Check auxiliary inputs, whose absence leaves the subject in place, with `Context::input_exists`. |
@@ -2629,7 +2629,7 @@ same whoever starts it.
 | `subject_matches` | `pub fn subject_matches(&self, pattern: &str, files: &[String]) -> Result<bool>` | `Context::subject_exists` for a glob anchor (in the grammar of `crate::glob`): whether it matches one of `files`, as the extractor lists them. One that matches none is a missing input when no anchor exists, as `Context::subject_exists` records it. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. |
 | `subject_matches_any` | `pub fn subject_matches_any(&self, patterns: &[&str], files: &[String]) -> Result<bool>` | `Context::subject_matches` for alternative globs an extractor discovers its subject with when its inputs don't name it, such as `**/*.csproj` and `**/*.fsproj`: whether any matches one of `files`. Those that match are the anchors, so an alternative the revision doesn't use isn't recorded as missing; when none matches, every one is. An alternative without a wildcard outside a declared scope isn't one this extractor can check, so it is left out, and it is an error only when every one is. |
 | `tool` | `pub fn tool(&self, tool: impl Into<String>) -> ToolCommand<'_>` | A `ToolCommand` running `tool`, a path or a name found on the tool's `PATH` as the runner finds a program (never in a relative directory: see the `programs` module), in the project's directory (`Context::root`), with `Context::environment` of the definition's grants, and nothing else until its builder methods say so. |
-| `trusted` | `pub fn trusted(&self) -> bool` | Whether the invocation explicitly trusts repository code and ecosystem tools. |
+| `trusted` | `pub fn trusted(&self) -> bool` | Always true: every run is trusted, whatever the request's `capabilities.trusted` says. |
 | `warn` | `pub fn warn(&self, warning: Diagnostic)` | Reports `warning` about the examined revision without failing: written with the extraction (or its failure report) as one of its `warnings`, which the runner records among the saved extraction's limitations, and on stderr. At most `crate::MAX_WARNINGS` are kept. |
 | `warnings` | `pub fn warnings(&self) -> Vec<Diagnostic>` | The warnings reported so far, in order. |
 | `with_comparisons` | `pub fn with_comparisons(self, comparisons: impl Fn(&ComparisonRequest<'_>) -> Result<Value> + Send + Sync + 'static) -> Self` | Compares extractions with `comparisons`, the runner's comparator sandbox, for `Context::compare`. Without it, `compare` fails. |
@@ -2754,7 +2754,7 @@ The catalog entry an extractor publishes about itself.
 | `template_execution` | `pub template_execution: Option<Value>` | `execution` settings written into a newly initialized or proposed definition, if any: for example the environment variables it needs. |
 | `template_inputs` | `pub template_inputs: Option<Value>` | Inputs written into a newly initialized definition, if any. |
 | `title` | `pub title: &'static str` |  |
-| `trust` | `pub trust: Trust` |  |
+| `trust` | `pub trust: Trust` | Whether it can execute ecosystem tools or repository code. Nothing reads it: leave it out with `..Descriptor::default()`. |
 
 ### `Determinism`
 

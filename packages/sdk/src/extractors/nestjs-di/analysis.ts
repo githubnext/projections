@@ -3,7 +3,6 @@ import {
   linksOf,
   moduleKeys,
   registrationsOf,
-  requireTrust,
   tokenIdentities,
   withContainer,
   withRegisteredClasses,
@@ -110,20 +109,28 @@ function analysisOf(container: Container, include: Include): Analysis {
 }
 
 /**
+ * Does nothing.
+ *
+ * @deprecated Does nothing: every run is trusted, as Projections runs a repository's projections as a test runner runs
+ * its tests; removed in 0.19.0 (deprecations: typescript-sdk-trust)
+ */
+export function requireTrust(_context: ExtractorContext): void {
+  // Every run is trusted, so there is nothing to check.
+}
+
+/**
  * Load the application the options name (by default, the definition's; options given are checked as their inputs are,
- * after the trust loading needs and before anything is read). Its code runs, so the run must be trusted. Compose its container in NestJS
- * preview mode with the repository's own `@nestjs/core`, read it, and give `use` the analysis while the application is
- * still loaded: its sources compile as Node loads them, the working directory is the project's and what it prints goes
- * to stderr, so stages `use` runs (`build(analysis, pipeline)`) may call the application's code, such as a `forwardRef()`
- * callback, as the built-in's do. Analyses take turns: don't start one from a stage.
+ * before anything is read). Compose its container in NestJS preview mode with the repository's own `@nestjs/core`, read
+ * it, and give `use` the analysis while the application is still loaded: its sources compile as Node loads them, the
+ * working directory is the project's and what it prints goes to stderr, so stages `use` runs (`build(analysis,
+ * pipeline)`) may call the application's code, such as a `forwardRef()` callback, as the built-in's do. Analyses take
+ * turns: don't start one from a stage.
  */
 export async function withAnalysis<T>(
   context: ExtractorContext,
   options: Options | undefined,
   use: (analysis: Analysis) => T | Promise<T>,
 ): Promise<T> {
-  // Loading runs the application's code, so an untrusted run stops before anything else, its inputs included.
-  requireTrust(context)
   const chosen = options === undefined ? optionsOf(context.input.projection.definition) : checkOptions(options)
   const include = chosen.include ?? 'application'
   return inTurn(() => withContainer(withOptions(context, chosen), container => use(analysisOf(container, include))))

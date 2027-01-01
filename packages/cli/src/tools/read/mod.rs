@@ -87,7 +87,7 @@ pub(super) async fn list_projections(service: &Service, input: &Value) -> Answer
         let _ = writeln!(
             out,
             "- {id}: {title}. Extractor {extractor}; renderer {renderer}; comparator {comparator}{}{}",
-            if crate::extractors::requires_trust(definition) {
+            if crate::extractors::runs_tools(definition) {
                 "; runs repository code"
             } else {
                 ""
@@ -126,7 +126,7 @@ pub(super) async fn list_projections(service: &Service, input: &Value) -> Answer
         );
     }
     let authorized = body["executionAuthorized"] == true;
-    if !authorized && definitions.iter().any(|definition| crate::extractors::requires_trust(definition)) {
+    if !authorized && definitions.iter().any(|definition| crate::extractors::runs_tools(definition)) {
         let _ = writeln!(out, "{UNTRUSTED}, so projections that run repository code can't extract here.");
     }
     Ok(Outcome::new(

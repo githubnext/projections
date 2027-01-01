@@ -357,7 +357,6 @@ fn native_efcore_schema_output_is_pinned() {
         json!({"project": "Fixture.csproj", "factoryType": "Fixture.Composition"}),
     );
     // Inputs it refuses, and a revision without what they name.
-    run.check_with("untrusted", &application, factory("Database", "baseline"), false, &BTreeMap::new());
     run.check("project-absent", &application, json!({"project": "Missing/Missing.csproj"}));
     run.check("assembly-absent", &application, json!({"assembly": "bin/Missing.dll"}));
     run.check(

@@ -98,7 +98,7 @@ test('the options given by hand are checked as their inputs are', async () => {
   }
 })
 
-test('withAnalysis rejects options its inputs would reject before it loads the application, after the trust it needs', async t => {
+test('withAnalysis rejects options its inputs would reject before it loads the application, in any run', async t => {
   // A checkout without `typescript` or NestJS: anything read past the check fails differently.
   const empty = await mkdtemp(path.join(tmpdir(), 'nestjs-di-'))
   t.after(() => rm(empty, {recursive: true, force: true}))
@@ -108,7 +108,7 @@ test('withAnalysis rejects options its inputs would reject before it loads the a
     assert.equal(await thrown(() => analyze(context({}, {at: empty}), given)), input, JSON.stringify(inputs))
   }
   const untrusted = await thrown(() => analyze(context({}, {trusted: false, at: empty}), loose({include: 'bogus'})))
-  assert.match(untrusted, /pass --trust/u)
+  assert.equal(untrusted, await thrown(() => options(definition({include: 'bogus'}))))
 })
 
 test("withOptions gives the request the options name, and the definition's own options give it as it is", () => {

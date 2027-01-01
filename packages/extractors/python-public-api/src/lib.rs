@@ -12,11 +12,13 @@
 
 use anyhow::Result;
 use projections_extractor_python_support::{DEFAULT_LAUNCHERS, Program};
-use projections_extractor_sdk::{Context, Descriptor, Diagnostic, Trust, extraction, fail, programs, repository_path, text};
+use projections_extractor_sdk::{Context, Descriptor, Diagnostic, extraction, fail, programs, repository_path, text};
 use serde_json::{Value, json};
 use std::path::Path;
 
 pub const ID: &str = "python-public-api";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = false;
 
 /// The extraction schema.
 const SCHEMA: &str = "api/v0";
@@ -49,7 +51,6 @@ pub fn descriptor() -> Descriptor {
         description: "A Python package's public modules, functions, classes and constants, parsed without importing it",
         schema: SCHEMA,
         renderer: "api",
-        trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         // A function of the files: `ast.unparse` writes the same text on every Python from 3.9, and a Python too old
         // for the source's syntax fails rather than reading it differently.
@@ -62,11 +63,12 @@ pub fn descriptor() -> Descriptor {
         template_inputs: None,
         template_execution: None,
         detects: &["pyproject.toml", "**/pyproject.toml"],
+        ..Descriptor::default()
     }
 }
 
 /// Parsing runs only the interpreter's standard library, never the repository's code, so it needs no trust.
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     false
 }
 

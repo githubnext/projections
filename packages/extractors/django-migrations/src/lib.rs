@@ -10,11 +10,13 @@
 
 use anyhow::Result;
 use projections_extractor_python_support::{DEFAULT_LAUNCHERS, Program};
-use projections_extractor_sdk::{Context, Descriptor, Trust, database_extraction, glob, text};
+use projections_extractor_sdk::{Context, Descriptor, database_extraction, glob, text};
 use regex::Regex;
 use serde_json::{Value, json};
 
 pub const ID: &str = "django-migrations";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = false;
 
 /// The extraction schema.
 const SCHEMA: &str = "database/v0";
@@ -64,7 +66,6 @@ pub fn descriptor() -> Descriptor {
         description: "The schema a Django project's or library's committed migrations build: tables, columns, keys, indexes and constraints",
         schema: SCHEMA,
         renderer: "database",
-        trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({
@@ -78,11 +79,12 @@ pub fn descriptor() -> Descriptor {
         template_inputs: None,
         template_execution: None,
         detects: &["**/migrations/0*.py"],
+        ..Descriptor::default()
     }
 }
 
 /// Reading migrations runs only the machine's Python and its standard library, never the repository's code.
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     false
 }
 

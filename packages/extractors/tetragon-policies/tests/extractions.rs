@@ -630,20 +630,13 @@ fn rendering(tool: &'static str, manifest: &'static str) -> (Process, std::sync:
 const RENDERED: &str = "# Source: chart/templates/policy.yaml\napiVersion: cilium.io/v1alpha1\nkind: TracingPolicy\nmetadata:\n  name: rendered\nspec:\n  kprobes:\n    - call: sys_ptrace\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: x\n";
 
 #[test]
-fn helm_and_kustomize_render_with_the_users_tools_only_with_trust() {
+fn helm_and_kustomize_render_with_the_users_tools() {
     let root = fixtures().join("credentials/after").canonicalize().unwrap();
     let files = repository_files(&root).unwrap();
     let helm = json!({"id":"p","extractor":"tetragon-policies","inputs":{
         "helm":{"chart":"deploy/tetragon","releaseName":"guard","namespace":"security","values":["deploy/tetragon/egress-audit.yaml"]}}});
-    let (host, calls) = rendering("helm", RENDERED);
-    let error = format!(
-        "{:#}",
-        collect(&host.context(&root, Value::clone(&helm)).with_files(files.to_vec())).unwrap_err()
-    );
-    assert!(error.contains("pass --trust"), "{error}");
-    assert!(calls.lock().unwrap().is_empty(), "nothing runs without trust");
-    assert!(projections_extractor_tetragon_policies::requires_trust(&helm["inputs"]));
-    assert!(!projections_extractor_tetragon_policies::requires_trust(&json!({"paths":["x"]})));
+    assert!(projections_extractor_tetragon_policies::runs_tools(&helm["inputs"]));
+    assert!(!projections_extractor_tetragon_policies::runs_tools(&json!({"paths":["x"]})));
 
     let (mut host, calls) = rendering("helm", RENDERED);
     host.trusted = true;

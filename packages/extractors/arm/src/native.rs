@@ -9,17 +9,10 @@ use serde_json::Value;
 use std::path::Path;
 
 /// Runs the user's Azure CLI for the template `native` names ([`Native`], checked as its inputs are before anything
-/// runs), with trust: what-if, and `bicep build` for a Bicep template's dependencies (an ARM template is read as it is).
+/// runs): what-if, and `bicep build` for a Bicep template's dependencies (an ARM template is read as it is).
 /// The what-if result and the compiled template; `None` when the revision lacks the template.
 pub fn native(root: &Path, native: &Native, cx: &Context) -> Result<Option<(Value, Option<Value>)>> {
     check_native(native)?;
-    cx.require_trust().map_err(|error| {
-        failing(
-            "Running the Azure CLI's what-if needs trust: review the projection, then pass --trust",
-            None,
-            error,
-        )
-    })?;
     let relative = native.template_file.as_deref().unwrap_or_default();
     if !cx.subject_exists(relative)? {
         return Ok(None);

@@ -101,7 +101,6 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
         .stdin(serde_json::to_string(&request)?)
         .env_clear()
         .envs(environment)
-        .skip_trust_check()
         .run_reporting()
         .map_err(|error| program_failure(program.id, error))?;
     let mut value = written(&output.stdout).with_context(|| format!("The {} program did not write an extraction", program.id))?;
@@ -229,7 +228,6 @@ fn machine_ruby(cx: &Context, id: &str, directory: &Path, path: Option<&str>, en
             .dir(directory)
             .env_clear()
             .envs(environment.clone())
-            .skip_trust_check()
             .run_reporting()
             .ok()
             .map(|output| output.stdout)

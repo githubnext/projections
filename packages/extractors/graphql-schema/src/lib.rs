@@ -8,12 +8,14 @@
 
 use anyhow::Result;
 use projections_extractor_graphql::{DEFAULT_PATHS, collect as compose, defaults};
-use projections_extractor_sdk::{Access, Context, Descriptor, Determinism, Trust};
+use projections_extractor_sdk::{Access, Context, Descriptor, Determinism};
 use serde_json::{Value, json};
 
 pub use projections_extractor_graphql::declares_schema;
 
 pub const ID: &str = "graphql-schema";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = false;
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -22,7 +24,6 @@ pub fn descriptor() -> Descriptor {
         description: "The types, fields, arguments, enum values and directives a GraphQL schema declares, read from its committed SDL files, extensions folded in",
         schema: "api/v0",
         renderer: "api",
-        trust: Trust::None,
         access: Access::Files,
         determinism: Determinism::Pure,
         inputs: json!({
@@ -33,10 +34,11 @@ pub fn descriptor() -> Descriptor {
         template_execution: None,
         // Explore keeps the files that define or extend part of a schema.
         detects: &DEFAULT_PATHS,
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     false
 }
 

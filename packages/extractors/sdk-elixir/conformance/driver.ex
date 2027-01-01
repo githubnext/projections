@@ -186,7 +186,6 @@ defmodule Projections.Conformance.Driver do
       "id" -> Request.id(request)
       "definition" -> Request.definition(request)
       "inputs" -> Request.inputs(request)
-      "trusted" -> Request.trusted?(request)
     end
   end
 

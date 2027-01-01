@@ -8,10 +8,12 @@
 
 use anyhow::Result;
 use projections_extractor_ruby_support::program::{LAUNCHER, Program};
-use projections_extractor_sdk::{Context, Descriptor, Trust};
+use projections_extractor_sdk::{Context, Descriptor};
 use serde_json::{Value, json};
 
 pub const ID: &str = "rails-routes";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = false;
 
 /// The built-in's program, which composes `GitHubNext::Projections::Rails::Routes`' `defaults`. Interim, as the bridge
 /// that runs it is (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
@@ -29,7 +31,6 @@ pub fn descriptor() -> Descriptor {
         description: "Rails config/routes.rb: each route's verb, path, controller action and name",
         schema: "api/v0",
         renderer: "api",
-        trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({
@@ -39,10 +40,11 @@ pub fn descriptor() -> Descriptor {
         template_inputs: None,
         template_execution: None,
         detects: &["config/routes.rb", "**/config/routes.rb"],
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     false
 }
 

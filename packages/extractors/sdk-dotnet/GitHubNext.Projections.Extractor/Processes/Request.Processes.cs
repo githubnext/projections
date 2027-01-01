@@ -101,18 +101,10 @@ public sealed partial class Request
         }
     }
 
-    /// <summary>
-    /// Fails unless the run is trusted (<c>--trust</c>): call it immediately before running ecosystem tools or
-    /// repository code. <see cref="Run(ToolCommand, bool)" /> calls it unless told the tool needs no trust.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">The run isn't trusted.</exception>
+    /// <summary>Does nothing.</summary>
+    [Obsolete("Does nothing: every run is trusted, as Projections runs a repository's projections as a test runner runs its tests; removed in 0.19.0 (deprecations: dotnet-sdk-trust)")]
     public void RequireTrust()
     {
-        if (!Capabilities.Trusted)
-        {
-            var id = Projection.Definition["id"] is JsonValue value && value.TryGetValue<string>(out var named) ? named : "Extractor";
-            throw new InvalidOperationException($"{id} executes ecosystem tools or repository code; review it and pass --trust.");
-        }
     }
 
     /// <summary>
@@ -143,28 +135,21 @@ public sealed partial class Request
     }
 
     /// <summary>
-    /// Runs <paramref name="command" /> in the runner's supervision, after checking trust (unless
-    /// <paramref name="requireTrust" /> is <see langword="false" />, for a tool that runs no repository code): in the
-    /// project's directory unless it names another, with <see cref="ToolEnvironment" /> of the
-    /// <see cref="GrantedVariables" /> and its own variables over them, and stdout bounded by
-    /// <see cref="MaxToolOutput" />.
+    /// Runs <paramref name="command" /> in the runner's supervision: in the project's directory unless it names
+    /// another, with <see cref="ToolEnvironment" /> of the <see cref="GrantedVariables" /> and its own variables over
+    /// them, and stdout bounded by <see cref="MaxToolOutput" />.
     /// </summary>
     /// <returns>Its stdout, and the end of its stderr.</returns>
     /// <exception cref="InvalidOperationException">
-    /// The run isn't trusted, the definition's grants are malformed, or the command sets both stdins.
+    /// The definition's grants are malformed, or the command sets both stdins.
     /// </exception>
     /// <exception cref="ToolNotStartedException">The tool didn't start.</exception>
     /// <exception cref="ToolFailedException">The tool exited with a status other than 0.</exception>
     /// <exception cref="ToolOutputTooLargeException">The tool wrote more to stdout than the extraction may read.</exception>
     /// <exception cref="ToolException">The tool's stdout isn't UTF-8.</exception>
-    public ToolOutput Run(ToolCommand command, bool requireTrust = true)
+    public ToolOutput Run(ToolCommand command)
     {
         ArgumentNullException.ThrowIfNull(command);
-        if (requireTrust)
-        {
-            RequireTrust();
-        }
-
         var environment = new Dictionary<string, string>(ToolEnvironment(GrantedVariables), OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         foreach (var (name, value) in command.Environment)
         {
@@ -180,7 +165,12 @@ public sealed partial class Request
         return command.Purposed(() => ToolRunner.Run(command.Tool, command.Arguments, directory, command.Input(), environment, limit, extractionLimit));
     }
 
-    /// <summary>Runs <paramref name="tool" /> with <paramref name="arguments" /> as <see cref="Run(ToolCommand, bool)" /> does, after checking trust.</summary>
+    /// <summary>Runs <paramref name="command" /> as <see cref="Run(ToolCommand)" /> does, ignoring <paramref name="requireTrust" />.</summary>
+    /// <returns>Its stdout, and the end of its stderr.</returns>
+    [Obsolete("Ignored: every run is trusted; call Run(command); removed in 0.19.0 (deprecations: dotnet-sdk-trust)")]
+    public ToolOutput Run(ToolCommand command, bool requireTrust) => Run(command);
+
+    /// <summary>Runs <paramref name="tool" /> with <paramref name="arguments" /> as <see cref="Run(ToolCommand)" /> does.</summary>
     /// <returns>Its stdout, and the end of its stderr.</returns>
     public ToolOutput Run(string tool, params IEnumerable<string> arguments) => Run(new ToolCommand(tool, arguments));
 

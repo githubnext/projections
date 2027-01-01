@@ -6,7 +6,7 @@ namespace GitHubNext.Projections.Extractor;
 internal static partial class Messages
 {
     /// <summary>Said when stdin is a terminal, so no runner sent a request.</summary>
-    internal const string NoRequest = "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id> --trust); to run it by hand, pipe a request in";
+    internal const string NoRequest = "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id>); to run it by hand, pipe a request in";
 
     /// <summary>Said when the request is not JSON.</summary>
     internal const string RequestNotJson = "The extractor request on stdin is not JSON: {error}";

@@ -153,7 +153,7 @@ Built ahead of extraction by a prepare step, the program runs as a custom
 extractor with the repository's .NET 10
 (`"command": ["dotnet", "tools/Fernhollow.Projections/bin/Release/net10.0/Fernhollow.Projections.dll"]`),
 with the `inputs` and `execution.environment` `dotnet-di` takes. It runs the
-application, so it requires `--trust`, as the built-in does.
+application, as the built-in does.
 
 The built-in's items stay as `Defaults` draw them, which
 `GitHubNext.Projections.Extractor.Testing`'s `Preservation.Compose` checks; the

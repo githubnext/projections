@@ -10,11 +10,10 @@ test('a fixture request reads a directory as the revision, with the inputs it is
   const root = mkdtempSync(join(tmpdir(), 'projections-fixture-'))
   mkdirSync(join(root, 'config'))
   writeFileSync(join(root, 'config', 'flags.json'), '{}')
-  const request = fixtureRequest(root, {inputs: {file: 'config/flags.json'}, trusted: true})
+  const request = fixtureRequest(root, {inputs: {file: 'config/flags.json'}})
   assert.equal(request.root, root)
   assert.deepEqual(request.files(), ['config/flags.json'])
   assert.deepEqual(request.inputs, {file: 'config/flags.json'})
-  assert.equal(request.trusted, true)
 })
 
 test('each isolated extraction records only its own subject', () => {

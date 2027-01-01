@@ -118,11 +118,10 @@ impl<'c> Results<'c> {
         Ok(())
     }
 
-    /// [`STAGE_LIST`]: fails unless the invocation is trusted, then starts the server, lists its surface ([`list`]) and
+    /// [`STAGE_LIST`]: starts the server, lists its surface ([`list`]) and
     /// stops it, whether or not listing succeeded. What it wrote to stderr is a diagnostic. A revision without the
     /// server ([`Results::launch`] is `None`) lists nothing.
     pub fn list(&mut self) -> Result<()> {
-        self.cx.require_trust()?;
         let Some(launch) = self.launch.as_ref() else {
             return Ok(());
         };

@@ -8,10 +8,12 @@
 
 use anyhow::Result;
 use projections_extractor_bundler::{defaults, extract};
-use projections_extractor_sdk::{Context, Descriptor, Trust};
+use projections_extractor_sdk::{Context, Descriptor};
 use serde_json::{Value, json};
 
 pub const ID: &str = "bundler-dependencies";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = false;
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -20,7 +22,6 @@ pub fn descriptor() -> Descriptor {
         description: "The gems a Gemfile.lock locks, what each depends on and which the Gemfile declares; for a gem that tracks no lockfile, what its gemspec declares",
         schema: "graph/v0",
         renderer: "dependencies",
-        trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({
@@ -37,10 +38,11 @@ pub fn descriptor() -> Descriptor {
             "*.gemspec",
             "**/*.gemspec",
         ],
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     false
 }
 

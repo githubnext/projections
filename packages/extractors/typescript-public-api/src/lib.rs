@@ -5,10 +5,12 @@
 //! `@githubnext/projections-sdk/extractors/typescript-public-api` (`src/typescript.ts`).
 
 use anyhow::Result;
-use projections_extractor_sdk::{Context, Descriptor, Trust};
+use projections_extractor_sdk::{Context, Descriptor};
 use serde_json::{Value, json};
 
 pub const ID: &str = "typescript-public-api";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = true;
 
 /// How this extractor reads a package's public API from its `package.json`, for proposing definitions without running
 /// it (`projections explore`, through the catalog's `candidacy`): the rules its Node helper applies, pinned to it by
@@ -22,7 +24,6 @@ pub fn descriptor() -> Descriptor {
         description: "TypeScript compiler public export model",
         schema: "api/v0",
         renderer: "api",
-        trust: Trust::WhenExecutingTools,
         access: projections_extractor_sdk::Access::Checkout,
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({"tsconfig":"tsconfig.json path","tsconfigs":"Several tsconfig.json paths, instead of tsconfig","entrypoints":"Source paths, an export subpath-to-source map (null excludes a subpath, as in exports), or several packages' maps in an array"}),
@@ -30,11 +31,12 @@ pub fn descriptor() -> Descriptor {
         // Checking a mid-size package with a cold cache outlasts the 30-second default; explore sizes each proposal's own.
         template_execution: None,
         detects: &["tsconfig*.json", "**/tsconfig*.json"],
+        ..Descriptor::default()
     }
 }
 
 /// Always: it loads the TypeScript compiler installed in the repository (`node_modules`), which is repository code.
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     true
 }
 

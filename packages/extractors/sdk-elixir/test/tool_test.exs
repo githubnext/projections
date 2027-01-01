@@ -83,7 +83,7 @@ defmodule Projections.ToolTest do
     assert Exception.message(error) =~ "set max_stdout to at least 3"
   end
 
-  test "a tool that isn't there didn't start, and an untrusted run starts none", %{root: root} do
+  test "a tool that isn't there didn't start", %{root: root} do
     assert_raise ToolNotStartedError, fn ->
       Request.run(request(root), "projections-no-such-tool")
     end
@@ -96,15 +96,21 @@ defmodule Projections.ToolTest do
         Request.run(request(root), "./not-executable")
       end
     end
+  end
 
+  @tag :unix
+  test "every run is trusted", %{root: root, write: write} do
     untrusted = %{
       request(root)
       | json: put_in(request(root).json, ["capabilities", "trusted"], false)
     }
 
-    assert_raise Projections.TrustRequiredError, fn ->
-      Request.run(untrusted, "projections-no-such-tool")
-    end
+    # `apply/3` calls the deprecated functions without the compiler's deprecation warning, which
+    # `--warnings-as-errors` would fail on.
+    assert apply(Request, :trusted?, [untrusted])
+    assert apply(Request, :require_trust!, [untrusted]) == :ok
+    tool = write.("ran", "printf ran\n")
+    assert Request.run(untrusted, tool, [], require_trust: true).stdout == "ran"
   end
 
   @tag :unix

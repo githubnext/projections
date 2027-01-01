@@ -75,7 +75,6 @@ pub fn program(cx: &Context, program: &Program) -> Result<Value> {
         .stdin(request)
         .env_clear()
         .envs(environment)
-        .skip_trust_check()
         .run_reporting()
         .map_err(|error| failure(program.id, &java, error))?;
     let mut value = parse_json(&output.stdout).with_context(|| format!("The {} program did not write an extraction", program.id))?;

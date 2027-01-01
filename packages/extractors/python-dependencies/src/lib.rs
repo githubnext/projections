@@ -10,10 +10,12 @@
 
 use anyhow::Result;
 use projections_extractor_python_packages::{defaults, extract};
-use projections_extractor_sdk::{Context, Descriptor, Trust};
+use projections_extractor_sdk::{Context, Descriptor};
 use serde_json::{Value, json};
 
 pub const ID: &str = "python-dependencies";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = false;
 
 /// Whether the setuptools files at the repository's root (`setup.py`, `setup.cfg`) list any dependency or extra, read
 /// statically or not: what `projections explore` proposes this extractor for, as their `detects` patterns match any
@@ -27,7 +29,6 @@ pub fn descriptor() -> Descriptor {
         description: "Python projects and the packages uv.lock, poetry.lock, pdm.lock or pinned requirements files resolve for them",
         schema: "graph/v0",
         renderer: "dependencies",
-        trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({
@@ -51,10 +52,11 @@ pub fn descriptor() -> Descriptor {
             "**/poetry.lock",
             "**/pdm.lock",
         ],
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     false
 }
 

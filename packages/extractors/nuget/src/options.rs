@@ -5,7 +5,7 @@
 use crate::failure::failing;
 use anyhow::{Result, anyhow};
 use projections_extractor_dotnet_support::invalid_dotnet;
-use projections_extractor_sdk::{Context, input, strings, text};
+use projections_extractor_sdk::{input, strings, text};
 use serde_json::{Value, json};
 
 /// The `dotnet` a definition without `inputs.dotnet` restores with.
@@ -47,17 +47,8 @@ impl Default for Options {
 
 /// Whether a definition with `inputs` requires `--trust`: importing assets reads files; restoring runs the
 /// repository's NuGet configuration and MSBuild.
-pub fn requires_trust(inputs: &Value) -> bool {
+pub fn runs_tools(inputs: &Value) -> bool {
     inputs.get("assetsPaths").is_none()
-}
-
-/// That the run `cx` examines is trusted when its definition restores: checked before the inputs are read, as the
-/// restore checks it before it reads them.
-pub(crate) fn require_trust(cx: &Context) -> Result<()> {
-    if requires_trust(&cx.definition()["inputs"]) {
-        cx.require_trust()?;
-    }
-    Ok(())
 }
 
 /// The built-in's inputs, read from the definition, failing as the built-in does on an invalid one: `inputs.assetsPaths`

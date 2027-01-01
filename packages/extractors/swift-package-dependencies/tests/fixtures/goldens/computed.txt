@@ -1,1 +1,1 @@
-A Package.swift can't be read without running it: set inputs.manifest to dump-package to have SwiftPM evaluate it (requires --trust), or import swift package dump-package output with inputs.manifestJsonPath. First: computed/Package.swift:9: code changes `targets`
+A Package.swift can't be read without running it: set inputs.manifest to dump-package to have SwiftPM evaluate it, or import swift package dump-package output with inputs.manifestJsonPath. First: computed/Package.swift:9: code changes `targets`

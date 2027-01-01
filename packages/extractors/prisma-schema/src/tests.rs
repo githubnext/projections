@@ -6,8 +6,8 @@ use std::path::Path;
 fn it_reads_the_project_with_the_machine_s_node_and_needs_no_trust() {
     let described = descriptor();
     assert!(matches!(described.access, projections_extractor_sdk::Access::Checkout));
-    assert!(matches!(described.trust, Trust::None));
-    assert!(!requires_trust(
+    const { assert!(!MAY_RUN_TOOLS) };
+    assert!(!runs_tools(
         &json!({"conventions": {"fields": {"pii": {"on": ["column"], "tag": "pii"}}}})
     ));
     assert_eq!(programs(&json!({}))[0].program, "node");

@@ -15,12 +15,14 @@ use projections_extractor_conventions::constants::{COLUMNS, NAMING, TABLES};
 use projections_extractor_conventions::naming::{self, Targets};
 use projections_extractor_conventions::{Problems, Unread, pointer, root};
 use projections_extractor_go_support::{GO, run_machine_program};
-use projections_extractor_sdk::{Context, Descriptor, Diagnostic, Trust, database_extraction, extraction, fail, strings, text};
+use projections_extractor_sdk::{Context, Descriptor, Diagnostic, database_extraction, extraction, fail, strings, text};
 use serde_json::{Value, json};
 
 pub use projections_extractor_go_support::registrations::registers_models;
 
 pub const ID: &str = "go-orm-schema";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = false;
 
 /// The failure of a path `inputs.paths` names that can't be checked, as the program reports it.
 const UNREADABLE_PATH: &str = "A path inputs.paths names can't be read: name a directory or file within the project";
@@ -32,7 +34,6 @@ pub fn descriptor() -> Descriptor {
         description: "Tables, columns, keys and indexes of the xorm and GORM models a Go application registers, read from their struct tags",
         schema: "database/v0",
         renderer: "database",
-        trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({
@@ -44,12 +45,13 @@ pub fn descriptor() -> Descriptor {
         template_inputs: None,
         template_execution: None,
         detects: &["**/*.go"],
+        ..Descriptor::default()
     }
 }
 
 /// Its program runs with the machine's Go and reads the Go source as text, never running the repository's code:
 /// conventions are data, which reads nothing but names. None needs trust.
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     false
 }
 

@@ -9,10 +9,12 @@
 
 use anyhow::Result;
 use projections_extractor_go_support::{invalid_module, module, patterns, run_program};
-use projections_extractor_sdk::{Context, Descriptor, Trust, exported, extraction, numbers, path};
+use projections_extractor_sdk::{Context, Descriptor, exported, extraction, numbers, path};
 use serde_json::{Value, json};
 
 pub const ID: &str = "go-public-api";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = true;
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -21,7 +23,6 @@ pub fn descriptor() -> Descriptor {
         description: "go/types exported declarations, method sets and fields",
         schema: "api/v0",
         renderer: "api",
-        trust: Trust::WhenExecutingTools,
         access: projections_extractor_sdk::Access::Checkout,
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({
@@ -37,10 +38,11 @@ pub fn descriptor() -> Descriptor {
             json!({"environment": ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "GOPATH", "GOCACHE", "GOMODCACHE"]}),
         ),
         detects: &["go.mod", "**/go.mod"],
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     true
 }
 

@@ -3,10 +3,12 @@
 
 use anyhow::Result;
 use projections_extractor_code_counts::{defaults, extract};
-use projections_extractor_sdk::{Context, Descriptor, Trust};
+use projections_extractor_sdk::{Context, Descriptor};
 use serde_json::{Value, json};
 
 pub const ID: &str = "code-statistics";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = false;
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -15,17 +17,17 @@ pub fn descriptor() -> Descriptor {
         description: "Counted files, code, comment and blank lines by language, split into test and other files",
         schema: "metrics/v0",
         renderer: "code-statistics",
-        trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({"include":"Array of globs to count; default every file","exclude":"Array of globs to skip in addition to the defaults","defaultExcludes":"Set false to count dependency, output and lockfile paths too","languages":"Map of file extension to a tokei language name","tests":"Array of globs classifying test files; default common test conventions; [] classifies none"}),
         template_inputs: None,
         template_execution: None,
         detects: &[],
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     false
 }
 

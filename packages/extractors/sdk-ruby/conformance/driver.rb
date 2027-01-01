@@ -36,7 +36,6 @@ module Conformance
     when "id" then request.id
     when "definition" then request.definition
     when "inputs" then request.inputs
-    when "trusted" then request.trusted?
     else raise "no accessor #{name}"
     end
   end

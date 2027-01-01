@@ -2,9 +2,8 @@ namespace GitHubNext.Projections.Extractor;
 
 /// <summary>
 /// A tool to run, without a shell: the program and its arguments, where it runs, what it reads on stdin, its
-/// environment and how much it may write to stdout. Run it through the request (<see cref="Request.Run(ToolCommand, bool)" />),
-/// which checks trust and gives it the base environment and the variables the definition grants, or on its own with
-/// <see cref="Run" />.
+/// environment and how much it may write to stdout. Run it through the request (<see cref="Request.Run(ToolCommand)" />),
+/// which gives it the base environment and the variables the definition grants, or on its own with <see cref="Run" />.
 /// </summary>
 /// <example>
 /// <code>

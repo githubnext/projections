@@ -195,26 +195,21 @@ defmodule Projections.Request do
   @spec inputs(t()) :: map()
   def inputs(request), do: object(definition(request)["inputs"])
 
-  @doc "Whether the run is trusted (`--trust`)."
-  @spec trusted?(t()) :: boolean()
-  def trusted?(%__MODULE__{json: json}), do: object(json["capabilities"])["trusted"] == true
+  @doc """
+  Always true, as every run is trusted. Deprecated, and removed in 0.19.0: Projections runs a
+  repository's projections as a test runner runs its tests, so every run is trusted.
+  """
+  @deprecated "Always true: Projections runs a repository's projections as a test runner runs its tests, so every run is trusted; removed in 0.19.0 (deprecations: elixir-sdk-trust)"
+  @spec trusted?(t()) :: true
+  def trusted?(%__MODULE__{}), do: true
 
   @doc """
-  Raises `Projections.TrustRequiredError` unless the run is trusted (`--trust`): call it
-  immediately before running ecosystem tools or repository code. `run/3` calls it unless told the
-  tool runs no repository code.
+  Does nothing, and returns `:ok`, as every run is trusted. Deprecated, and removed in 0.19.0:
+  Projections runs a repository's projections as a test runner runs its tests.
   """
+  @deprecated "Does nothing: every run is trusted, as Projections runs a repository's projections as a test runner runs its tests; removed in 0.19.0 (deprecations: elixir-sdk-trust)"
   @spec require_trust!(t()) :: :ok
-  def require_trust!(request) do
-    if trusted?(request) do
-      :ok
-    else
-      name = definition(request)["id"] || "Extractor"
-
-      raise Projections.TrustRequiredError,
-            "#{name} executes ecosystem tools or repository code; review it and pass --trust."
-    end
-  end
+  def require_trust!(%__MODULE__{}), do: :ok
 
   @doc """
   The most a tool may write to stdout: what the extractor itself may write, the definition's
@@ -242,20 +237,21 @@ defmodule Projections.Request do
   Runs `tool` (a path, or a name found on `PATH`) with `arguments`, each passed as it is, never
   through a shell, and waits for it; returns a `Projections.ToolOutput`.
 
-  It checks trust first (`require_trust!/1`, unless `require_trust: false`, for a tool that runs no
-  repository code), and runs in the project's directory unless `cwd:` names another, with
-  `tool_environment/2` and `env:` (a map of more variables) over it, its stdout bounded by
-  `max_tool_output/1` (and `max_stdout:`, never more), reading `stdin:` (a binary). When it fails it
+  It runs in the project's directory unless `cwd:` names another, with `tool_environment/2` and
+  `env:` (a map of more variables) over it, its stdout bounded by `max_tool_output/1` (and
+  `max_stdout:`, never more), reading `stdin:` (a binary). When it fails it
   raises `Projections.ToolNotStartedError`, `Projections.ToolFailedError`,
   `Projections.ToolOutputTooLargeError` or `Projections.ToolError`, which a failure's summary says
   only in the SDK's words, led by `purpose:`: what the extractor was doing, in your words
   (`purpose: "Building the application"` gives `Building the application failed: mix exited with
   exit code 1`), in either summaries mode. The summary is shared beyond the run's log: you are
   responsible for `purpose:` holding no tool output and no secret. A blank one is none.
+
+  The `require_trust:` option is deprecated: ignored, as every run is trusted; removed in 0.19.0
+  (deprecations: elixir-sdk-trust).
   """
   @spec run(t(), String.t(), [String.t()], keyword()) :: Projections.ToolOutput.t()
   def run(request, tool, arguments \\ [], options \\ []) do
-    if Keyword.get(options, :require_trust, true), do: require_trust!(request)
     extraction = max_tool_output(request)
     max_stdout = options[:max_stdout]
 

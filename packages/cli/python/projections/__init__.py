@@ -25,6 +25,7 @@ only.
 import json
 import os
 import sys
+import warnings
 
 from ._canonical import canonical_json
 from ._contract import DEFAULT_SCHEMA, MAX_BASIS_PART_BYTES, MAX_BASIS_PARTS, MAX_WARNINGS, PROTOCOL_VERSION
@@ -306,17 +307,29 @@ class Request(dict):
 
     @property
     def trusted(self):
-        """Whether the run is trusted (`--trust`)."""
-        return (self.get("capabilities") or {}).get("trusted") is True
+        """Whether the run is trusted: always `True`, whatever the request's `capabilities.trusted` says.
+
+        Deprecated: Always true: Projections runs a repository's projections as a test runner runs its tests, so every
+        run is trusted; removed in 0.19.0 (deprecations: python-sdk-trust)"""
+        warnings.warn(
+            "Request.trusted is always true: Projections runs a repository's projections as a test runner runs its "
+            "tests, so every run is trusted; removed in 0.19.0 (deprecations: python-sdk-trust)",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return True
 
     def require_trust(self):
-        """Fails unless the run is trusted (`--trust`): call it immediately before running ecosystem tools or repository
-        code. `run()` calls it unless told the tool runs no repository code."""
-        if not self.trusted:
-            raise PermissionError(
-                f"{self.definition.get('id') or 'Extractor'} executes ecosystem tools or repository code; review it "
-                "and pass --trust."
-            )
+        """Does nothing.
+
+        Deprecated: Does nothing: every run is trusted, as Projections runs a repository's projections as a test runner
+        runs its tests; removed in 0.19.0 (deprecations: python-sdk-trust)"""
+        warnings.warn(
+            "Request.require_trust() does nothing: every run is trusted, as Projections runs a repository's "
+            "projections as a test runner runs its tests; removed in 0.19.0 (deprecations: python-sdk-trust)",
+            DeprecationWarning,
+            stacklevel=2,
+        )
 
     @property
     def max_tool_output(self):
@@ -346,21 +359,28 @@ class Request(dict):
         stdin=None,
         environment=None,
         max_stdout=None,
-        require_trust=True,
+        require_trust=None,
     ):
         """Runs `tool` (a path, or a name found on `PATH`) with `arguments`, each passed as it is, never through a
         shell, and waits for it; returns a `ToolOutput`.
 
-        It checks trust first (unless `require_trust` is false, for a tool that runs no repository code), and runs in
-        the project's directory unless `cwd` names another, with `tool_environment()` and `environment` over it, its
-        stdout bounded by `max_tool_output` (and `max_stdout`, never more), reading `stdin` (a str as UTF-8, or bytes).
-        When it fails it raises a `ToolError` (`ToolNotStartedError`, `ToolFailedError`, `ToolOutputTooLargeError`),
-        which a failure's summary says only in the SDK's words, led by `purpose`: what the extractor was doing, in your
-        words (`purpose="Building the application"` gives `Building the application failed: npm exited with exit code
-        1`), in either summaries mode. The summary is shared beyond the run's log: you are responsible for `purpose`
-        holding no tool output and no secret. A blank one is none."""
-        if require_trust:
-            self.require_trust()
+        It runs in the project's directory unless `cwd` names another, with `tool_environment()` and `environment` over
+        it, its stdout bounded by `max_tool_output` (and `max_stdout`, never more), reading `stdin` (a str as UTF-8, or
+        bytes). When it fails it raises a `ToolError` (`ToolNotStartedError`, `ToolFailedError`,
+        `ToolOutputTooLargeError`), which a failure's summary says only in the SDK's words, led by `purpose`: what the
+        extractor was doing, in your words (`purpose="Building the application"` gives `Building the application failed:
+        npm exited with exit code 1`), in either summaries mode. The summary is shared beyond the run's log: you are
+        responsible for `purpose` holding no tool output and no secret. A blank one is none.
+
+        Deprecated: `require_trust` is ignored: every run is trusted; removed in 0.19.0
+        (deprecations: python-sdk-trust)"""
+        if require_trust is not None:
+            warnings.warn(
+                "Request.run()'s require_trust is ignored: every run is trusted; removed in 0.19.0 "
+                "(deprecations: python-sdk-trust)",
+                DeprecationWarning,
+                stacklevel=2,
+            )
         extraction = self.max_tool_output
         # The run's own cap, when it is lower than the extraction's and so the limit the tool is held to.
         capped = max_stdout is not None and max_stdout < extraction

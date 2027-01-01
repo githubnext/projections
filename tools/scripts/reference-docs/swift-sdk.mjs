@@ -12,12 +12,26 @@ const packagePath = 'packages/extractors/sdk-swift'
 const modules = {ProjectionsExtractor: 'Extractor'}
 
 /**
+ * The line an attribute ending on line index `at` starts on: that line for one on a line of its own, the `@name(` line for
+ * one whose arguments span lines up to a `)` alone on `at` (`@available(` … `)`), or -1 when `at` ends none.
+ */
+function attributeStart(lines, at) {
+  if (at < 0) return -1
+  if (/^\s*@\w/u.test(lines[at])) return at
+  if (!/^\s*\)\s*$/u.test(lines[at])) return -1
+  for (let start = at - 1; start >= 0 && !/^\s*(?:\/\/|$)/u.test(lines[start]); start--) {
+    if (/^\s*@\w+\($/u.test(lines[start])) return start
+  }
+  return -1
+}
+
+/**
  * A Swift documentation comment as Markdown: the `///` lines directly above a declaration (and its attributes), their
  * markers removed, and DocC's symbol links (``Name``, ``Type/member``) as code.
  */
 export function swiftDoc(lines, line) {
   let above = line - 2
-  while (above >= 0 && /^\s*@\w/u.test(lines[above])) above--
+  for (let start = attributeStart(lines, above); start >= 0; start = attributeStart(lines, above)) above = start - 1
   const comment = []
   for (; above >= 0 && /^\s*\/\/\//u.test(lines[above]); above--) comment.unshift(lines[above].replace(/^\s*\/\/\/ ?/u, ''))
   const text = comment

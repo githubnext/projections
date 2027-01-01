@@ -4,7 +4,7 @@
 //! but not its Service's selector, lets its Role read Secrets, releases a new image and adds a worker. Their
 //! extractions are goldens (`PROJECTIONS_UPDATE_GOLDEN=1` rewrites them).
 
-use projections_extractor_kubernetes_resources::{collect, programs, requires_trust};
+use projections_extractor_kubernetes_resources::{collect, programs, runs_tools};
 use projections_extractor_sdk::testing::{self, Process, golden};
 use projections_extractor_sdk::{Failed, Summaries};
 use serde_json::{Value, json};
@@ -218,16 +218,12 @@ metadata:
 ";
 
 #[test]
-fn a_chart_is_rendered_by_the_users_helm_only_with_trust() {
+fn a_chart_is_rendered_by_the_users_helm() {
     let (root, chart) = shop_chart();
     let inputs = json!({"helm": chart});
-    assert!(requires_trust(&inputs) && !requires_trust(&json!({"paths": ["*.yaml"]})) && !requires_trust(&json!({"helm": null})));
+    assert!(runs_tools(&inputs) && !runs_tools(&json!({"paths": ["*.yaml"]})) && !runs_tools(&json!({"helm": null})));
     assert_eq!(programs(&inputs).len(), 1);
     assert!(programs(&json!({})).is_empty());
-
-    let (refused, calls) = helm(root.path(), inputs.clone(), false, &[RENDERED]);
-    assert!(format!("{:#}", refused.unwrap_err()).contains("pass --trust"));
-    assert!(calls.is_empty(), "nothing runs without trust");
 
     let (extraction, calls) = helm(root.path(), inputs, true, &[RENDERED]);
     let extraction = extraction.unwrap();

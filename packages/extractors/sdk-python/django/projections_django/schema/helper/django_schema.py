@@ -24,8 +24,6 @@ class Failure(RuntimeError):
 def collect(request):
     if type(request.get("protocolVersion")) is not int or request["protocolVersion"] != 0:
         raise ValueError("ExtractorRequest protocolVersion must be 0")
-    if not request.get("capabilities", {}).get("trusted"):
-        raise PermissionError("Django model initialization executes repository code; pass --trust")
     inputs = request["projection"]["definition"].get("inputs", {})
     if "env" in inputs:
         raise ValueError("Use execution.environment with per-invocation values, not inputs.env")

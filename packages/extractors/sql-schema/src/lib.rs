@@ -2,7 +2,7 @@
 //! its own schema conventions on top of (see that library).
 
 use anyhow::Result;
-use projections_extractor_sdk::{Context, Descriptor, Trust};
+use projections_extractor_sdk::{Context, Descriptor};
 /// The one `schema.sql` it reads when the definition names no schema or migrations and it finds nothing else to read.
 pub use projections_extractor_sql_ddl::discovered_schema;
 /// The one sqlc configuration whose `engine` chooses the dialect when the definition sets none.
@@ -17,6 +17,8 @@ use projections_extractor_sql_ddl::{defaults, extract};
 use serde_json::{Value, json};
 
 pub const ID: &str = "sql-schema";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = false;
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -25,7 +27,6 @@ pub fn descriptor() -> Descriptor {
         description: "The tables a schema written in SQL declares, or its migrations build: columns, keys, indexes, checks, foreign keys, views and enums",
         schema: "database/v0",
         renderer: "database",
-        trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({
@@ -47,10 +48,11 @@ pub fn descriptor() -> Descriptor {
             "**/sqlc.json",
             "**/*.sqlproj",
         ],
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     false
 }
 

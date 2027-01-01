@@ -9,8 +9,8 @@ fn fixtures() -> std::path::PathBuf {
 fn it_reads_files_alone_with_the_machine_s_node() {
     let described = descriptor();
     assert!(matches!(described.access, projections_extractor_sdk::Access::Files));
-    assert!(matches!(described.trust, Trust::None));
-    assert!(!requires_trust(&json!({})));
+    const { assert!(!MAY_RUN_TOOLS) };
+    assert!(!runs_tools(&json!({})));
     assert_eq!(programs(&json!({}))[0].program, "node");
 }
 

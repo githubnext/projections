@@ -5,11 +5,13 @@
 //! which loads the application with the repository's own TypeScript compiler.
 
 use anyhow::Result;
-use projections_extractor_sdk::{Context, Descriptor, Diagnostic, Trust, exported, fail, input, read_json};
+use projections_extractor_sdk::{Context, Descriptor, Diagnostic, exported, fail, input, read_json};
 use projections_extractor_typescript_support::failure::failing;
 use serde_json::{Value, json};
 
 pub const ID: &str = "nestjs-di";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = true;
 
 const SCHEMA: &str = "architecture/v0";
 
@@ -20,17 +22,17 @@ pub fn descriptor() -> Descriptor {
         description: "NestJS modules, providers and the dependency graph the application's own container resolves",
         schema: SCHEMA,
         renderer: "dependency-injection",
-        trust: Trust::WhenExecutingTools,
         access: projections_extractor_sdk::Access::Checkout,
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({"entry":"Bootstrap file calling NestFactory; default src/main.ts or the one file that does","module":"Root module as <file>#<class>, instead of the bootstrap file's","tsconfig":"tsconfig.json path; default the nearest to the root module","include":"application (default: application modules and the framework providers they inject) or all","snapshot":"Pre-exported DI state"}),
         template_inputs: None,
         template_execution: None,
         detects: &["**/*.module.ts"],
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(inputs: &Value) -> bool {
+pub fn runs_tools(inputs: &Value) -> bool {
     inputs.get("snapshot").is_none()
 }
 
@@ -155,15 +157,6 @@ fn extract(cx: &Context) -> Result<Value> {
                 )
             });
     }
-    // Loading the root module runs the application's decorators, module factories
-    // and import-time code.
-    cx.require_trust().map_err(|error| {
-        failing(
-            "Reading the NestJS application runs its code: review it and pass --trust, or read a pre-exported inputs.snapshot",
-            None,
-            error,
-        )
-    })?;
     // A revision without the declared bootstrap file, root module or configuration
     // (before the application was added) has no services: it is absent, whichever
     // of them is missing.
@@ -225,17 +218,9 @@ mod tests {
     }
 
     #[test]
-    fn loading_the_application_requires_trust() {
+    fn loading_the_application_runs_tools() {
         let definition = json!({"id":"services","extractor":ID,"inputs":{}});
-        let error = collect(&testing::context(&fixtures(), definition.clone())).unwrap_err();
-        assert!(format!("{error:#}").contains("pass --trust"), "{error:#}");
-        // Its summary is the built-in's own words.
-        let failed = projections_extractor_sdk::Failed::summarized(&error, projections_extractor_sdk::Summaries::Sdk);
-        assert_eq!(
-            failed.summary,
-            "Reading the NestJS application runs its code: review it and pass --trust, or read a pre-exported inputs.snapshot"
-        );
-        assert!(requires_trust(&definition["inputs"]));
+        assert!(runs_tools(&definition["inputs"]));
     }
 
     #[test]
@@ -270,7 +255,7 @@ mod tests {
     #[test]
     fn a_pre_exported_snapshot_needs_no_trust_or_node() {
         let definition = json!({"id":"services","extractor":ID,"inputs":{"snapshot":"nestjs.json"}});
-        assert!(!requires_trust(&definition["inputs"]));
+        assert!(!runs_tools(&definition["inputs"]));
         let state = collect(&testing::context(&fixtures(), definition)).unwrap();
         assert!(
             state["entities"]

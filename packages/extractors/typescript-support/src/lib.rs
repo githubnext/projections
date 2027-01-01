@@ -162,7 +162,6 @@ fn run_node(cx: &Context, request: &Value, script: Vec<String>, requires: &str) 
         .stdin(request)
         .env_clear()
         .envs(environment)
-        .skip_trust_check()
         .run_reporting()
         .map_err(out_of_memory)
 }

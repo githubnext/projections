@@ -231,10 +231,9 @@ impl<'c> Results<'c> {
         Ok(())
     }
 
-    /// [`STAGE_RUN`]: fails unless the invocation is trusted, then runs each command in order ([`run`]); the first that
+    /// [`STAGE_RUN`]: runs each command in order ([`run`]); the first that
     /// fails, or prints what isn't text, is the error, and the rest don't run.
     pub fn run_commands(&mut self) -> Result<()> {
-        self.cx.require_trust()?;
         for command in &self.commands {
             let text = run_command(self.cx, command)?;
             self.captured.push(Captured {

@@ -3,10 +3,12 @@
 
 use anyhow::Result;
 use projections_extractor_github_actions::{defaults, extract};
-use projections_extractor_sdk::{Context, Descriptor, Trust};
+use projections_extractor_sdk::{Context, Descriptor};
 use serde_json::{Value, json};
 
 pub const ID: &str = "github-actions-jobs";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = false;
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -15,17 +17,17 @@ pub fn descriptor() -> Descriptor {
         description: "Triggers, jobs, needs and matrices declared by a GitHub Actions workflow",
         schema: "dag/v0",
         renderer: "github-actions",
-        trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({"workflowPath":"GitHub Actions workflow path"}),
         template_inputs: Some(json!({"workflowPath":".github/workflows/ci.yml"})),
         template_execution: None,
         detects: &[".github/workflows/*.yml", ".github/workflows/*.yaml"],
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     false
 }
 

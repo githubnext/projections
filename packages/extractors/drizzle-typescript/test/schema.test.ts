@@ -124,13 +124,13 @@ test('the RC reader rejects a casing override instead of silently ignoring it', 
   )
 })
 
-test('only an explicitly selected, trusted module in the revision can be imported', async t => {
+test('only an explicitly selected module in the revision can be imported', async t => {
   const root = await project(t)
   const missing = await schema(root)
   assert.equal(missing.presence, 'absent')
   assert.deepEqual(missing.missingInputs, ['schema.ts'])
   await writeFile(join(root, inputs.schema), 'throw new Error("broken module")')
-  await assert.rejects(extractSchema(fixtureRequest(root, {inputs})), /--trust/u)
+  await assert.rejects(extractSchema(fixtureRequest(root, {inputs})), /Cannot load PostgreSQL schema from schema.ts/u)
   await assert.rejects(extract(fixtureRequest(root, {trusted: true, inputs})), /inputs.schema/u)
   await assert.rejects(extractSchema(fixtureRequest(root, {trusted: true, inputs: {schema: '../schema.ts'}})), /outside/u)
   await assert.rejects(extractSchema(fixtureRequest(root, {trusted: true, inputs: {out: 'drizzle'}})), /inputs.out/u)

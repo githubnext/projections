@@ -143,21 +143,6 @@ export const sdkConcepts: readonly SdkConcept[] = [
     },
   },
   {
-    concept: 'Trust',
-    cells: {
-      typescript: ['Request.trusted'],
-      python: ['Request.trusted'],
-      rust: ['Context::trusted'],
-      go: ['Request.Trusted'],
-      dotnet: ['Request.Trusted'],
-      java: ['Request.trusted()'],
-      swift: ['Request.trusted'],
-      elixir: ['Request.trusted?()'],
-      php: ['Request::trusted()'],
-      ruby: ['Request#trusted?'],
-    },
-  },
-  {
     concept: 'Run a tool, with a purpose',
     cells: {
       typescript: ['Request.run()'],

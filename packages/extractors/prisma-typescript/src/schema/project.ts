@@ -13,8 +13,14 @@ import type {SchemaOptions} from './options.ts'
 import {absentSchema, buildSchema, schemaDefaults, withMissing} from './pipeline.ts'
 import {readFiles, readSchemaFiles, schemaFiles, type SchemaAnalysis, type SchemaRequest} from './read.ts'
 
-/** What reads a project: the revision, its inputs, where its packages are installed, and whether the run is trusted. */
+/** What reads a project: the revision, its inputs and where its packages are installed. */
 export interface ProjectRequest extends SchemaRequest {
+  /**
+   * Ignored: every run is trusted.
+   *
+   * @deprecated Ignored: every run is trusted, as Projections runs a repository's projections as a test runner runs its
+   * tests; removed in 0.19.0 (deprecations: prisma-library-trust)
+   */
   readonly trusted?: boolean
 }
 
@@ -46,7 +52,7 @@ export async function extractProject(
   const marked = prisma8Schemas(files)
   if (marked.length) {
     const contract = locateContract(request.files, marked, request.exists)
-    const built = await extractWith({...request, trusted: request.trusted ?? false}, {contract}, builds.contract ?? defaults)
+    const built = await extractWith(request, {contract}, builds.contract ?? defaults)
     return withMissing(built, options, selected.missing)
   }
   const analysis = readFiles(request, files, engine)

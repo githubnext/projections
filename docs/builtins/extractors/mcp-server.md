@@ -99,8 +99,8 @@ variables.
 <!-- prettier-ignore -->
 | Input | Meaning |
 |---|---|
-| `command` | Instead of a configuration, the server's argv, run without a shell (requires --trust). |
-| `configuration` | The stdio server an MCP client configuration in the project starts, as {file, server}: .vscode/mcp.json, .mcp.json or .cursor/mcp.json and the server's name there (requires --trust). |
+| `command` | Instead of a configuration, the server's argv, run without a shell. |
+| `configuration` | The stdio server an MCP client configuration in the project starts, as {file, server}: .vscode/mcp.json, .mcp.json or .cursor/mcp.json and the server's name there. |
 | `directory` | Where inputs.command runs, relative to the project; default the project's root. |
 
 <!-- end generated: inputs -->

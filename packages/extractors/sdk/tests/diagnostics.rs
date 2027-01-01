@@ -32,7 +32,6 @@ fn whole_diagnostics_are_kept_whole_ahead_of_the_latest_without_credentials() {
         .args(["-c".to_owned(), script])
         .dir(std::path::Path::new("/"))
         .env_clear()
-        .skip_trust_check()
         .run_reporting()
         .unwrap_err();
     assert_eq!(projections_extractor_sdk::Failed::of(&error).summary, "The helper failed");

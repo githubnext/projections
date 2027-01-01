@@ -208,7 +208,7 @@ fn files_only_extractors_leave_repository_urls_inert() {
         .iter()
         .filter(|extractor| {
             let descriptor = (extractor.descriptor)();
-            descriptor.access != Access::Files || descriptor.trust != Trust::None
+            descriptor.access != Access::Files || extractor.may_run_tools
         })
         .map(|extractor| extractor.id)
         .collect();
@@ -216,7 +216,7 @@ fn files_only_extractors_leave_repository_urls_inert() {
 
     for extractor in EXTRACTORS {
         let descriptor = (extractor.descriptor)();
-        if descriptor.access != Access::Files || descriptor.trust != Trust::None {
+        if descriptor.access != Access::Files || extractor.may_run_tools {
             continue;
         }
         // python-public-api reads every source through the Context, then parses them with the host's Python, a helper
@@ -361,7 +361,7 @@ fn files_only_canary_records_even_ignored_tool_errors() {
     let cx = canary_context(scratch.path(), definition, &attempts);
     // An extractor that ignores the error.
     assert!(cx.tool("curl").arg("https://example.invalid").run().is_err());
-    assert!(cx.tool("curl").arg("https://example.invalid").skip_trust_check().run().is_err());
+    assert!(cx.tool("curl").arg("https://example.invalid").run().is_err());
     assert_eq!(attempts.load(Ordering::SeqCst), 2);
 }
 
@@ -431,7 +431,7 @@ fn every_link_free_built_in_names_operating_systems_once() {
 #[test]
 fn every_built_in_that_runs_a_tool_says_what_it_reaches_over_the_network() {
     for (id, extractor) in IDS.iter().zip(EXTRACTORS) {
-        let runs_tools = (extractor.descriptor)().trust == projections_extractor_sdk::Trust::WhenExecutingTools;
+        let runs_tools = extractor.may_run_tools;
         assert!(
             !runs_tools || TOOLS.iter().any(|(listed, ..)| listed == id),
             "{id} is missing from TOOLS"
@@ -472,20 +472,20 @@ fn every_built_in_that_runs_a_tool_says_what_it_reaches_over_the_network() {
 }
 
 #[test]
-fn a_built_in_that_loads_the_repository_s_installed_packages_requires_trust() {
+fn a_built_in_that_loads_the_repository_s_installed_packages_runs_tools() {
     // Loading a package installed in the repository runs its code, whatever the built-in reads with it.
     let mut loading: Vec<_> = projections_extractor_typescript_support::LOADS_INSTALLED_PACKAGES.to_vec();
     loading.sort_unstable();
     assert_eq!(loading, ["effect-di", "nestjs-di", "typescript-public-api"]);
     for id in loading {
         assert!(reads_node_packages(id, &json!({}), None), "{id}");
-        assert!(requires_trust(&json!({"extractor": id, "inputs": {}})), "{id}");
-        assert_eq!((find(id).unwrap().descriptor)().trust, Trust::WhenExecutingTools, "{id}");
+        assert!(runs_tools(&json!({"extractor": id, "inputs": {}})), "{id}");
+        assert!(find(id).unwrap().may_run_tools, "{id}");
     }
     // prisma-schema reads the project's installed Prisma, but only its schema engine, WebAssembly in V8's sandbox, never
     // the repository's JavaScript: it reads installed packages without trust.
     assert!(reads_node_packages("prisma-schema", &json!({}), None));
-    assert!(!requires_trust(&json!({"extractor": "prisma-schema", "inputs": {}})));
+    assert!(!runs_tools(&json!({"extractor": "prisma-schema", "inputs": {}})));
 }
 
 #[test]
@@ -503,8 +503,8 @@ fn a_scripted_definition_is_looked_up_as_the_built_in_it_composes() {
     assert!(relevance(&scripted).is_empty());
     // A script is repository code, even over inputs the built-in reads without trust.
     let files = json!({"extractor": {"builtin": "kubernetes-resources", "script": "k8s.star"}, "inputs": {"paths": ["deploy/*.yaml"]}});
-    assert!(requires_trust(&files));
-    assert!(!requires_trust(
+    assert!(runs_tools(&files));
+    assert!(!runs_tools(
         &json!({"extractor": "kubernetes-resources", "inputs": {"paths": ["deploy/*.yaml"]}})
     ));
     // A script may read another workspace, so the doctor doesn't judge the lockfile the inputs name.
@@ -518,9 +518,9 @@ fn a_scripted_definition_is_looked_up_as_the_built_in_it_composes() {
     assert_eq!(unsupported_lockfile(&scripted, &read), None);
     // A scripted import runs no tool, though its script needs trust; a scripted restore runs dotnet.
     let nuget = |inputs: Value| json!({"extractor": {"builtin": "nuget-dependencies", "script": "deps.star"}, "inputs": inputs});
-    assert!(!builtin_requires_trust(&nuget(json!({"assetsPaths": ["obj/project.assets.json"]}))));
-    assert!(requires_trust(&nuget(json!({"assetsPaths": ["obj/project.assets.json"]}))));
-    assert!(builtin_requires_trust(&nuget(json!({}))));
+    assert!(!builtin_runs_tools(&nuget(json!({"assetsPaths": ["obj/project.assets.json"]}))));
+    assert!(runs_tools(&nuget(json!({"assetsPaths": ["obj/project.assets.json"]}))));
+    assert!(builtin_runs_tools(&nuget(json!({}))));
     // An import runs no tool, but reads the revision on disk, where Git-ignored files and build outputs are.
     let import = json!({"assetsPaths": ["obj/project.assets.json"]});
     assert!(runs_no_tool("nuget-dependencies", &import));
@@ -582,9 +582,9 @@ fn extractors_that_only_read_files_keep_the_static_timeout_and_toolchains_get_mi
         let descriptor = (extractor.descriptor)();
         let id = extractor.id;
         assert!(extractor.timeout_ms <= 3_600_000, "{id} exceeds the longest execution.timeoutMs");
-        if descriptor.access == projections_extractor_sdk::Access::Files && descriptor.trust == Trust::None {
+        if descriptor.access == projections_extractor_sdk::Access::Files && !extractor.may_run_tools {
             assert_eq!(extractor.timeout_ms, STATIC_TIMEOUT_MS, "{id}");
-        } else if descriptor.trust != Trust::None {
+        } else if extractor.may_run_tools {
             // Minutes: three to five, or what a cold run on a small machine was seen to need.
             assert!(
                 (180_000..=300_000).contains(&extractor.timeout_ms)

@@ -66,13 +66,16 @@ built-in ([`descriptor.rs`](../../packages/extractors/sdk/src/descriptor.rs)):
 |---|---|
 | `id` | A kebab-case name for what it reads: `<framework>-<thing>`, such as `prisma-schema` or `laravel-routes` |
 | `schema`, `renderer` | The domain schema the extraction follows, and the built-in renderer that displays that extraction (see [schema](contribute-a-built-in-extractor.md#schema-and-identity)) |
-| `trust` | `Trust::None` when it only reads files; `Trust::WhenExecutingTools` when it can run a tool or project code |
 | `access` | `Access::Files` when it reads files only through the SDK context (`files`, `entry`, `read_source`), so the runner can serve them from Git objects; `Access::Checkout` when a tool needs a directory |
 | `determinism` | `Pure` when the files alone decide the output; `Environmental` when the toolchain or installed packages matter; `Observed` when each run is a live observation |
 | `inputs` | Each input's name and a description that says its default |
 | `detects` | Globs whose files mean it may apply, so `projections explore` can propose it |
 
-Beside the descriptor, `requires_trust(inputs)` answers whether these inputs run
+End the descriptor with `..Descriptor::default()`, which leaves out the
+deprecated `trust`.
+
+Beside the descriptor, `MAY_RUN_TOOLS` says whether it can run a tool or project
+code with any inputs, `runs_tools(inputs)` answers whether these inputs run
 anything, `relevance(inputs)` names the files whose changes may change the
 output, and `programs(inputs)` names the tools it runs, so `projections doctor`
 and `explore` can say when one is missing.

@@ -338,20 +338,11 @@ fn every_invalid_input_writes_its_golden_failure() {
 }
 
 #[test]
-fn untrusted_writes_its_golden_failure() {
+fn an_invalid_command_writes_its_golden_failure() {
     let repo = tempfile::tempdir().unwrap();
     let root = repo.path();
-    // Without --trust nothing runs, once the commands are read.
     pin(
-        "untrusted",
-        root,
-        definition(json!({"commands": [sh("valid", "touch ran")]})),
-        false,
-    );
-    assert!(!root.join("ran").exists());
-    // An input that isn't valid is the error first.
-    pin(
-        "untrusted-invalid",
+        "invalid-command",
         root,
         definition(json!({"commands": [{"id": "a", "label": "L", "command": []}]})),
         false,

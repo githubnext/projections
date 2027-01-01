@@ -3,10 +3,12 @@
 
 use anyhow::Result;
 use projections_extractor_agentic_workflows::{SCHEMA, defaults, extract};
-use projections_extractor_sdk::{Access, Context, Descriptor, Determinism, Trust};
+use projections_extractor_sdk::{Access, Context, Descriptor, Determinism};
 use serde_json::{Value, json};
 
 pub const ID: &str = "github-agentic-workflows";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = false;
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -15,7 +17,6 @@ pub fn descriptor() -> Descriptor {
         description: "GitHub Agentic Workflows: what starts each one, its engine, tools and their scope, network, permissions, safe outputs, budgets and imports, and whether its lock file is current",
         schema: SCHEMA,
         renderer: "agentic-workflows",
-        trust: Trust::None,
         access: Access::Files,
         determinism: Determinism::Pure,
         inputs: json!({
@@ -27,10 +28,11 @@ pub fn descriptor() -> Descriptor {
         template_inputs: None,
         template_execution: None,
         detects: &[".github/workflows/*.md"],
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     false
 }
 

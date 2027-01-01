@@ -9,10 +9,12 @@
 //! `projections explore` reads too.
 
 use anyhow::Result;
-use projections_extractor_sdk::{Context, Descriptor, Diagnostic, Program, Trust, extraction, fail, strings, text};
+use projections_extractor_sdk::{Context, Descriptor, Diagnostic, Program, extraction, fail, strings, text};
 use serde_json::{Value, json};
 
 pub const ID: &str = "nestjs-routes";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = false;
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -21,7 +23,6 @@ pub fn descriptor() -> Descriptor {
         description: "A NestJS application's controllers: each route's method, path, controller handler, version and guards",
         schema: "api/v0",
         renderer: "api",
-        trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({
@@ -38,10 +39,11 @@ pub fn descriptor() -> Descriptor {
             "*.controller.cts",
             "**/*.controller.cts",
         ],
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     false
 }
 

@@ -257,13 +257,10 @@ fn failed_results_and_unknown_change_types_are_errors() {
 }
 
 #[test]
-fn the_azure_cli_is_not_run_without_trust() {
-    let root = fixtures();
+fn the_azure_cli_runs_only_for_a_template() {
     let definition = json!({"id":"azure","extractor":"azure-what-if","inputs":{"templateFile":"head/main.bicep","resourceGroup":"rg-shop-prod","azPath":"/bin/sh"}});
-    let error = collect(&Process::new(&root).context(&root, Value::clone(&definition)).with_files(vec![])).unwrap_err();
-    assert!(format!("{error:#}").contains("--trust"), "{error:#}");
-    assert!(projections_extractor_azure_what_if::requires_trust(&definition["inputs"]));
-    assert!(!projections_extractor_azure_what_if::requires_trust(
+    assert!(projections_extractor_azure_what_if::runs_tools(&definition["inputs"]));
+    assert!(!projections_extractor_azure_what_if::runs_tools(
         &json!({"whatIfJsonPath":"head/what-if.json"})
     ));
 }

@@ -109,10 +109,9 @@ test('the default composition names its stages, and extensions keep to their own
   assert.throws(() => withQueues({}).after(NESTJS_DI.DEPENDENCIES, queues), /the pipeline has two stages named/u)
 })
 
-test('loading the application needs a trusted run, checked before its inputs', async () => {
-  await assert.rejects(analyze(extractorContext(false)), /pass --trust/u)
-  await assert.rejects(analyze(extractorContext(false, {include: 'some'})), /pass --trust/u)
-  await assert.rejects(extract(extractorContext(false, {include: 'some'})), /pass --trust/u)
+test('every run is trusted: a request that says otherwise reads its inputs as any other', async () => {
+  await assert.rejects(analyze(extractorContext(false, {include: 'some'})), /inputs\.include must be "application" or "all"/u)
+  await assert.rejects(extract(extractorContext(false, {include: 'some'})), /inputs\.include must be "application" or "all"/u)
   await assert.rejects(extract(extractorContext(true, {include: 'some'})), /inputs\.include must be "application" or "all"/u)
 })
 

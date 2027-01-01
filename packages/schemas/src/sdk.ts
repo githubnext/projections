@@ -139,7 +139,7 @@ export const sdkMessages: readonly SdkMessage[] = [
     name: 'noRequest',
     when: 'stdin is a terminal, so no runner sent a request',
     template:
-      'No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id> --trust); to run it by hand, pipe a request in',
+      'No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id>); to run it by hand, pipe a request in',
     placeholders: {},
   },
   {

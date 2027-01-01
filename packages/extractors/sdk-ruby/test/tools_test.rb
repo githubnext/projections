@@ -114,10 +114,13 @@ class ToolsTest < Minitest::Test
     assert_equal "Could not start projections-no-such-tool", error.message
   end
 
-  def test_an_untrusted_run_runs_no_tool
-    program, arguments = Fixtures.ruby("exit 0")
+  def test_every_run_is_trusted
+    program, arguments = Fixtures.ruby('print "ran"')
+    request = Fixtures.request(@root, trusted: false)
 
-    assert_raises(Projections::TrustRequiredError) { Fixtures.request(@root, trusted: false).run(program, arguments) }
+    assert request.trusted?
+    assert_nil request.require_trust
+    assert_equal "ran", request.run(program, arguments, require_trust: true).stdout
   end
 
   def test_a_signal_is_said_by_its_name

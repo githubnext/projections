@@ -90,7 +90,6 @@ fn a_command_starts_the_same_server() {
 #[test]
 fn definitions_that_cannot_start_the_server_fail() {
     let root = fixture("after");
-    failure("untrusted", run(&root, configured(), false).unwrap_err());
     failure("no-server", run(&root, json!({}), true).unwrap_err());
     failure(
         "both",

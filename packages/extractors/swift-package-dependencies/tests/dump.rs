@@ -1,4 +1,4 @@
-//! `inputs.manifest: "dump-package"`: SwiftPM evaluates each package's manifest, with trust.
+//! `inputs.manifest: "dump-package"`: SwiftPM evaluates each package's manifest.
 
 use projections_extractor_sdk::{Output, testing};
 use projections_extractor_swift_package_dependencies::{ID, collect};
@@ -11,11 +11,9 @@ fn fixtures() -> std::path::PathBuf {
 }
 
 #[test]
-fn dump_package_runs_swiftpm_for_each_package_and_needs_trust() {
+fn dump_package_runs_swiftpm_for_each_package() {
     let root = fixtures();
     let definition = json!({"id": "swift", "extractor": ID, "inputs": {"root": "harbor", "manifest": "dump-package", "swiftPath": "/opt/swift/bin/swift"}});
-    let untrusted = format!("{:#}", collect(&testing::context(&root, definition.clone())).unwrap_err());
-    assert!(untrusted.contains("trust"), "{untrusted}");
     let runs: Arc<Mutex<Vec<Vec<String>>>> = Arc::default();
     let recorded = Arc::clone(&runs);
     let cx = testing::trusted(&root, definition).with_tools(move |call| {

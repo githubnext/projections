@@ -140,16 +140,6 @@ public record SpringDiOptions(String snapshot, Include include, LaunchOptions la
         return launch.effectiveProperties();
     }
 
-    /**
-     * That the run {@code request} examines is trusted when its definition runs the application (has no snapshot):
-     * checked before the inputs are read, as the application's run checks it before it reads them.
-     */
-    static void requireTrust(Request request) {
-        if (!request.inputs().containsKey("snapshot")) {
-            request.requireTrust();
-        }
-    }
-
     /** {@code text}, checked as {@code inputs.snapshot} is. */
     static String snapshotPath(String text) {
         return LaunchOptions.checked(SNAPSHOT, () -> InputValues.text(JsonString.of(text), "inputs.snapshot"));

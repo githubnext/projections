@@ -304,18 +304,20 @@ module GitHubNext
         object(definition["inputs"])
       end
 
-      # Whether the run is trusted (`--trust`).
+      # Always true, as every run is trusted. Deprecated, and removed in 0.19.0.
+      #
+      # @deprecated Always true: Projections runs a repository's projections as a test runner runs its tests, so every
+      #   run is trusted; removed in 0.19.0 (deprecations: ruby-sdk-trust)
       def trusted?
-        object(@json["capabilities"])["trusted"] == true
+        true
       end
 
-      # Fails with `TrustRequiredError` unless the run is trusted (`--trust`): call it immediately before running
-      # ecosystem tools or repository code. `run` calls it unless told the tool runs no repository code.
+      # Does nothing, as every run is trusted. Deprecated, and removed in 0.19.0.
+      #
+      # @deprecated Does nothing: every run is trusted, as Projections runs a repository's projections as a test runner
+      #   runs its tests; removed in 0.19.0 (deprecations: ruby-sdk-trust)
       def require_trust
-        return if trusted?
-
-        raise TrustRequiredError,
-              "#{definition['id'] || 'Extractor'} executes ecosystem tools or repository code; review it and pass --trust."
+        nil
       end
 
       # The most a tool may write to stdout: what the extractor itself may write, the definition's
@@ -338,18 +340,19 @@ module GitHubNext
       end
 
       # Runs `tool` (a path, or a name found on the tool environment's `PATH`) with `arguments`, each passed as it is,
-      # never through a shell, and waits for it; answers a `ToolOutput`. It checks trust first (unless `require_trust:`
-      # is false, for a tool that runs no repository code), and runs in the project's directory unless `chdir:` names
-      # another, with `tool_environment` and `environment:` over it, its stdout bounded by `max_tool_output` (and
-      # `max_stdout:`, never more), reading `stdin:` (a string). When it fails it raises a `ToolError`
-      # (`ToolNotStartedError`, `ToolFailedError`, `ToolOutputTooLargeError`), which a failure's summary says only in
-      # the SDK's words, led by `purpose:`: what the extractor was doing, in your words (`purpose: "Building the
-      # application"` gives `Building the application failed: bundle exited with exit code 1`), whatever the summaries.
-      # The summary is shared beyond the run's log: you are responsible for `purpose:` holding no tool output and no
-      # secret. A blank one is none.
+      # never through a shell, and waits for it; answers a `ToolOutput`. It runs in the project's directory unless
+      # `chdir:` names another, with `tool_environment` and `environment:` over it, its stdout bounded by
+      # `max_tool_output` (and `max_stdout:`, never more), reading `stdin:` (a string). When it fails it raises a
+      # `ToolError` (`ToolNotStartedError`, `ToolFailedError`, `ToolOutputTooLargeError`), which a failure's summary
+      # says only in the SDK's words, led by `purpose:`: what the extractor was doing, in your words (`purpose:
+      # "Building the application"` gives `Building the application failed: bundle exited with exit code 1`), whatever
+      # the summaries. The summary is shared beyond the run's log: you are responsible for `purpose:` holding no tool
+      # output and no secret. A blank one is none.
+      #
+      # @param require_trust [Boolean] Deprecated: ignored, as every run is trusted; removed in 0.19.0
+      #   (deprecations: ruby-sdk-trust)
       def run(tool, arguments = [], purpose: nil, chdir: nil, stdin: nil, environment: nil, max_stdout: nil,
-              require_trust: true)
-        self.require_trust if require_trust
+              require_trust: nil)
         extraction = max_tool_output
         # The run's own cap, when it is lower than the extraction's and so the limit the tool is held to.
         capped = !max_stdout.nil? && max_stdout < extraction

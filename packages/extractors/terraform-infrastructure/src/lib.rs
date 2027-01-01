@@ -6,13 +6,15 @@
 //! describes it.
 
 use anyhow::Result;
-use projections_extractor_sdk::{Context, Descriptor, Trust};
+use projections_extractor_sdk::{Context, Descriptor};
 use projections_extractor_terraform_plan::{defaults, extract};
 use serde_json::{Value, json};
 
 pub use projections_extractor_terraform_plan::VOCABULARY;
 
 pub const ID: &str = "terraform-infrastructure";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = true;
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -21,23 +23,23 @@ pub fn descriptor() -> Descriptor {
         description: "Terraform resources, modules and references, with each resource's planned action",
         schema: "architecture/v0",
         renderer: "infrastructure",
-        trust: Trust::WhenExecutingTools,
         access: projections_extractor_sdk::Access::Checkout,
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({
             "planJsonPath":"Pre-exported `terraform show -json` of a saved plan (or of the state); read without running Terraform",
-            "planPath":"Saved binary plan, read with `terraform show -json` (requires --trust)",
-            "directory":"Terraform working directory to plan when neither file is given, which asks the providers' cloud APIs and the state backend, a live service (requires --trust and execution.network: true; default: the repository root)",
+            "planPath":"Saved binary plan, read with `terraform show -json`",
+            "directory":"Terraform working directory to plan when neither file is given, which asks the providers' cloud APIs and the state backend, a live service (requires execution.network: true; default: the repository root)",
             "planArguments":"Extra `terraform plan` arguments, for example [\"-var-file=prod.tfvars\"]",
             "terraformPath":"Terraform (or OpenTofu) executable; default `terraform`"
         }),
         template_inputs: Some(json!({"planJsonPath":".projections/inputs/terraform.json"})),
         template_execution: None,
         detects: &["*.tf", "**/*.tf"],
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(inputs: &Value) -> bool {
+pub fn runs_tools(inputs: &Value) -> bool {
     inputs.get("planJsonPath").is_none()
 }
 

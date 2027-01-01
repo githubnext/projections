@@ -54,12 +54,12 @@ python3 -m pip install \
 ## The core
 
 The helper, `projections_django/schema/helper/django_schema.py`, runs with the
-interpreter `inputs.python` names, through the SDK's tool runner and only with
-`--trust`. It imports the settings module, blocks Django's database connections
-and cursors, calls `django.setup()` and reads `apps.get_models()`. Whatever your
-own code adds to the registry (a mixin's fields, a third-party app's models, an
-automatic many-to-many table) is already there, because it ran. It writes
-`Facts` (`django-models/v0`):
+interpreter `inputs.python` names, through the SDK's tool runner. It imports the
+settings module, blocks Django's database connections and cursors, calls
+`django.setup()` and reads `apps.get_models()`. Whatever your own code adds to
+the registry (a mixin's fields, a third-party app's models, an automatic
+many-to-many table) is already there, because it ran. It writes `Facts`
+(`django-models/v0`):
 
 - `Model`: each concrete model of the apps the inputs keep, in the registry's
   order. It holds its `label` (`shop.Order`), `app`, `name` and `table`, its

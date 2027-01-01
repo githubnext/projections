@@ -83,18 +83,16 @@ fn catalog_advertises_all_independent_contracts_and_default_selection() {
     let defaults = extractors::default_definitions();
     assert_eq!(defaults.len(), 1);
     assert_eq!(defaults[0]["extractor"], "workspace-dependencies");
-    assert!(extractors::requires_trust(&definition("cargo-dependencies", json!({}))));
-    assert!(!extractors::requires_trust(&definition(
+    assert!(extractors::runs_tools(&definition("cargo-dependencies", json!({}))));
+    assert!(!extractors::runs_tools(&definition(
         "cargo-dependencies",
         json!({"metadataPath":"metadata.json"})
     )));
-    assert!(!extractors::requires_trust(&definition(
+    assert!(!extractors::runs_tools(&definition(
         "django-schema",
         json!({"snapshot":"schema.json"})
     )));
-    assert!(extractors::requires_trust(
-        &json!({"extractor":{"command":["python3","custom.py"]}})
-    ));
+    assert!(extractors::runs_tools(&json!({"extractor":{"command":["python3","custom.py"]}})));
 }
 
 #[test]
@@ -266,7 +264,7 @@ fn github_actions_jobs_are_the_declared_needs_graph() {
     );
     assert_eq!(jobs["entities"][0]["evidence"][0]["source"], "workflow.yml");
     assert_eq!(jobs["entities"][0]["data"]["matrix"]["runs"].as_array().unwrap().len(), 2);
-    assert!(!extractors::requires_trust(&definition(
+    assert!(!extractors::runs_tools(&definition(
         "github-actions-jobs",
         json!({"workflowPath":"workflow.yml"})
     )));
@@ -426,7 +424,7 @@ fn scip_index_from_scip_typescript_becomes_file_references_without_trust() {
     // index.scip was written by `scip-typescript index` (0.6.1) for this fixture.
     let root = fixtures("scip-file-references").join("scip-typescript");
     let inputs = json!({"index":"index.scip"});
-    assert!(!extractors::requires_trust(&definition("scip-file-references", inputs.clone())));
+    assert!(!extractors::runs_tools(&definition("scip-file-references", inputs.clone())));
     let state = extractors::collect(
         &root,
         &definition("scip-file-references", inputs.clone()),
@@ -458,7 +456,7 @@ fn scip_index_from_scip_typescript_becomes_file_references_without_trust() {
         &crate::support::runner(fixture.0.clone()).with_executable(env!("CARGO_BIN_EXE_projections")),
     );
     assert!(stale.is_err());
-    assert!(extractors::requires_trust(&definition(
+    assert!(extractors::runs_tools(&definition(
         "scip-file-references",
         json!({"indexer":["scip-typescript","index"]})
     )));
@@ -836,7 +834,7 @@ fn renderer_scenarios_are_compared_in_the_comparator_sandbox_without_trust() {
              "comparator":{"file":"comparators/priority.comparator.yaml","options":{"priority":["fraud"]}}}
         ]}),
     );
-    assert!(!extractors::requires_trust(&definition("renderer-scenarios", json!({}))));
+    assert!(!extractors::runs_tools(&definition("renderer-scenarios", json!({}))));
     let extraction = fixture.collect("renderer-scenarios", json!({})).unwrap();
     let scenario = |id: &str| {
         extraction["entities"]

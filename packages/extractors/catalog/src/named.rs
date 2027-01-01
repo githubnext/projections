@@ -20,8 +20,8 @@ pub fn scripted_definition(definition: &Value) -> bool {
 /// `nuget-dependencies` and the other .NET built-ins, that it runs `dotnet` (a NuGet restore), which `projections doctor`
 /// checks the toolchain for. It isn't whether any built-in runs a tool: `jpa-schema` runs Java without trust. It is the
 /// built-in's own answer, leaving out the trust a script requires of its own.
-pub fn builtin_requires_trust(definition: &Value) -> bool {
+pub fn builtin_runs_tools(definition: &Value) -> bool {
     builtin(definition)
         .and_then(crate::find)
-        .is_some_and(|extractor| (extractor.requires_trust)(&definition["inputs"]))
+        .is_some_and(|extractor| (extractor.runs_tools)(&definition["inputs"]))
 }

@@ -137,8 +137,6 @@ func accessor(r *extractor.Request, name string) (any, error) {
 		return r.Definition(), nil
 	case "inputs":
 		return r.Inputs(), nil
-	case "trusted":
-		return r.Trusted(), nil
 	}
 	return nil, errors.New("no accessor " + name)
 }

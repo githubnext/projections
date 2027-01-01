@@ -52,14 +52,14 @@ function run(script: string, inputs: Record<string, unknown>, trusted = false): 
 test("the default extractor gives the default entry point's extraction", async () => {
   const {status, output} = run(defaultExtractor, {contract: 'prisma/contract.json'})
   assert.equal(status, 0)
-  const expected = await extract({root: shop, files, inputs: {contract: 'prisma/contract.json'}, trusted: false})
+  const expected = await extract({root: shop, files, inputs: {contract: 'prisma/contract.json'}})
   assert.deepEqual(itemsById(output), itemsById(expected))
 })
 
 test("a team's extractor keeps every item the package builds and adds its own", async () => {
   const {status, output} = run(teamExtractor, {contract: 'prisma/contract.json'})
   assert.equal(status, 0)
-  const built = itemsById(await extract({root: shop, files, inputs: {contract: 'prisma/contract.json'}, trusted: false}))
+  const built = itemsById(await extract({root: shop, files, inputs: {contract: 'prisma/contract.json'}}))
   const extended = itemsById(output)
   for (const [id, item] of built) assert.deepEqual(extended.get(id), item, id)
   assert.deepEqual(
@@ -71,6 +71,6 @@ test("a team's extractor keeps every item the package builds and adds its own", 
 test('a failure is a failure report naming what to do', () => {
   const {status, output, stderr} = run(defaultExtractor, {emit: true})
   assert.equal(status, 1)
-  assert.match(JSON.stringify(output), /run with --trust/u)
-  assert.match(stderr, /run with --trust/u)
+  assert.match(JSON.stringify(output), /Projections installs nothing/u)
+  assert.match(stderr, /Projections installs nothing/u)
 })

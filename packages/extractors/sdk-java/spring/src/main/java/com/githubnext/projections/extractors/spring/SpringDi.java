@@ -160,14 +160,13 @@ public final class SpringDi {
      * The bean model of {@code application} ({@link Application#read}): its Gradle or Maven build reports its runtime
      * classpath, and the helper, compiled against it with the repository's JDK ({@code JAVA_HOME}, else {@code javac}
      * and {@code java} on PATH), runs its main method without a web server and writes the beans its own bean factory
-     * composed. Running it is running repository code, so the run must be trusted; the application is checked
-     * ({@link Application#check}) before anything runs.
+     * composed. The application is checked ({@link Application#check}) before anything runs.
      *
      * @param request the request
      * @param application the application
      * @return the bean model
-     * @throws ExtractorFailedException the run isn't trusted, or the build, the helper's compilation or the application
-     *     failed, saying why in spring-di's words
+     * @throws ExtractorFailedException the build, the helper's compilation or the application failed, saying why in
+     *     spring-di's words
      * @throws IOException the scratch directory the build and the helper write can't be written
      */
     public static BeanModel analyze(Request request, Application application) throws IOException {
@@ -183,8 +182,7 @@ public final class SpringDi {
      * @param compose the composition for the options: {@code SpringDi::defaults}, or the defaults with stages of a
      *     team's own
      * @return the extraction, which the entry point finishes and writes
-     * @throws Exception the run isn't trusted, an input is invalid, the application couldn't be built or run, or a
-     *     stage failed
+     * @throws Exception an input is invalid, the application couldn't be built or run, or a stage failed
      */
     public static Extraction extract(Request request, Function<SpringDiOptions, Pipeline<Container>> compose)
             throws Exception {
@@ -204,23 +202,21 @@ public final class SpringDi {
 
     /**
      * The extraction {@code compose(options)} draws of the application the definition {@code request} runs selects,
-     * declaring {@link #VOCABULARY}: the run's trust checked first when the definition runs the application (it has no
-     * snapshot), then the inputs read into {@link SpringDiOptions}, then the bean model read with {@code source}. A
-     * pre-exported snapshot ({@link SpringDiOptions#snapshot}) is the extraction as it is, without the stages or the
-     * source; a revision without the declared snapshot, or without the project the source looks for, has no beans.
+     * declaring {@link #VOCABULARY}: the inputs read into {@link SpringDiOptions}, then the bean model read with
+     * {@code source}. A pre-exported snapshot ({@link SpringDiOptions#snapshot}) is the extraction as it is, without the
+     * stages or the source; a revision without the declared snapshot, or without the project the source looks for, has
+     * no beans.
      *
      * @param request the request
      * @param compose the composition for the options: {@code SpringDi::defaults}, or the defaults with stages of a
      *     team's own
      * @param source where the bean model comes from, when there is no snapshot
      * @return the extraction, which the entry point finishes and writes
-     * @throws Exception the run isn't trusted, an input is invalid, the model couldn't be read or a stage failed
+     * @throws Exception an input is invalid, the model couldn't be read or a stage failed
      */
     public static Extraction extract(
             Request request, Function<SpringDiOptions, Pipeline<Container>> compose, BeanModelSource source)
             throws Exception {
-        // The main method, the build and every bean's construction are repository code.
-        SpringDiOptions.requireTrust(request);
         SpringDiOptions options = SpringDiOptions.read(request);
         Pipeline<Container> pipeline = compose.apply(options);
         Extraction extraction = extraction(request, options, pipeline, source);

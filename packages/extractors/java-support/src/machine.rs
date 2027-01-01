@@ -49,7 +49,6 @@ pub fn run_machine_program(cx: &Context, program: &Program) -> Result<Value> {
         .stdin(serde_json::to_string(&request)?)
         .env_clear()
         .envs(environment)
-        .skip_trust_check()
         .run_reporting()
         .map_err(|error| program_failure(program.id, &java, error))?;
     let mut value = parse_json(&output.stdout).with_context(|| format!("The {} program did not write an extraction", program.id))?;

@@ -6,7 +6,7 @@
 
 mod common;
 
-use projections_extractor_laravel_routes::{collect, programs, relevance, requires_trust};
+use projections_extractor_laravel_routes::{collect, programs, relevance, runs_tools};
 use projections_extractor_sdk::normalize_extraction;
 use projections_extractor_sdk::testing::{self, golden};
 use serde_json::{Value, json};
@@ -408,7 +408,7 @@ fn a_route_whose_prefix_or_domain_is_computed_is_never_taken_for_another_at_its_
 fn it_runs_the_machines_php_and_needs_no_trust() {
     let named: Vec<String> = programs(&json!({})).into_iter().map(|program| program.program).collect();
     assert_eq!(named, ["php"]);
-    assert!(!requires_trust(&json!({"application": "apps/helpdesk"})));
+    assert!(!runs_tools(&json!({"application": "apps/helpdesk"})));
 }
 
 /// A revision with no route file or registration is absent without PHP, as the program says it is: its anchors, the

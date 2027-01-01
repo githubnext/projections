@@ -74,9 +74,9 @@ printed `text`, with no relationships.
 
 <!-- generated: inputs -->
 
-| Input      | Meaning                                                                                                                   |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `commands` | Array of {id, label, command} with stable ID and executable argv; each command runs in both revisions (requires --trust). |
+| Input      | Meaning                                                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------------ |
+| `commands` | Array of {id, label, command} with stable ID and executable argv; each command runs in both revisions. |
 
 <!-- end generated: inputs -->
 

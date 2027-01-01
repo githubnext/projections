@@ -814,7 +814,7 @@ reports in the extraction. Any process may read it and report to it.
 | `repository_path/2` | `@spec repository_path(t(), String.t()) :: String.t()` | `relative`, a path in the project, as a repository-relative `/`-separated path: `..` may leave the project, but never the repository, which raises `Projections.ExtractorInputError`. |
 | `repository_root/1` | `@spec repository_root(t()) :: String.t()` | The examined revision's root directory (`repository.root`); raises `Projections.RequestError` when the request has none, as when the runner gives the revision as Git objects. |
 | `repository/1` | `@spec repository(t()) :: map()` | `repository`: where the examined revision is and what it is, as JSON. |
-| `require_trust!/1` | `@spec require_trust!(t()) :: :ok` | Raises `Projections.TrustRequiredError` unless the run is trusted (`--trust`): call it immediately before running ecosystem tools or repository code. `run/3` calls it unless told the tool runs no repository code. |
+| `require_trust!/1` | `@spec require_trust!(t()) :: :ok` | Does nothing, and returns `:ok`, as every run is trusted. Deprecated, and removed in 0.19.0: Projections runs a repository's projections as a test runner runs its tests. |
 | `resolve_path/3` | `@spec resolve_path(t(), String.t(), keyword()) :: String.t()` | Where `relative`, a path in the project, is on disk: in the revision's directory, reached through directories alone, never a symlink, and existing unless `allow_missing: true`; else `Projections.ExtractorInputError` says why. Use it for a directory to run a tool in; read files with `read_file/3`. |
 | `root/1` | `@spec root(t()) :: String.t()` | The project's directory in the examined revision: read its files here, and give evidence relative to it. |
 | `run/4` | `@spec run(t(), String.t(), [String.t()], keyword()) :: Projections.ToolOutput.t()` | Runs `tool` (a path, or a name found on `PATH`) with `arguments`, each passed as it is, never through a shell, and waits for it; returns a `Projections.ToolOutput`. |
@@ -823,7 +823,7 @@ reports in the extraction. Any process may read it and report to it.
 | `subject_matches?/2` | `@spec subject_matches?(t(), String.t()) :: boolean()` | `subject_exists?/2` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one character) matches one of the project's `files/1`. One that matches none is a missing input when no anchor exists. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. |
 | `subject_matches?/3` | `@spec subject_matches?(t(), String.t(), [String.t()]) :: boolean()` | `subject_matches?/2` among `files`, those of the project's `files/1` that hold the subject, as the extractor finds it: whether `pattern` matches one of them. For a subject that only some files matching a pattern hold, such as Elixir sources that declare a schema among every `lib/**/*.ex`. |
 | `tool_environment/2` | `@spec tool_environment(t(), [String.t()] \| nil) :: %{required(String.t()) => String.t()}` | The environment a tool runs with: the base one (a UTF-8 locale, UTC, and `PATH`, `SystemRoot`, the temporary directory and toolchain caches the runner gives the extractor, and on Windows its machine locations and user folder stand-ins) plus each of `names` (by default the definition's grants) this process has, all with this process's values. |
-| `trusted?/1` | `@spec trusted?(t()) :: boolean()` | Whether the run is trusted (`--trust`). |
+| `trusted?/1` | `@spec trusted?(t()) :: true` | Always true, as every run is trusted. Deprecated, and removed in 0.19.0: Projections runs a repository's projections as a test runner runs its tests, so every run is trusted. |
 | `warn/2` | `@spec warn(t(), Projections.Diagnostic.t() \| String.t() \| map()) :: :ok` | Reports `warning` about the examined revision without failing: a message, or a `Projections.Diagnostic` (or a map of its fields) with a `message` and, where known, its `path` (relative to the project), `line`, `column` and `code`. The extraction is written with it among its `warnings`, which Projections records with the saved extraction's limitations; it also goes to stderr. At most `Projections.Contract.max_warnings/0` are kept. |
 | `warnings/1` | `@spec warnings(t()) :: [Projections.Diagnostic.t()]` | The warnings reported so far, in the order they were, at most `Projections.Contract.max_warnings/0`. |
 | `write/3` | `@spec write(t(), map(), IO.device()) :: :ok` | Writes the finished extraction (`finish/2`), with the warnings beside it, as the extractor's one document: to the file the request names in `result`, or else to stdout. Once: a second write raises, as does a document larger than the runner reads. Without a result file it is written to `device`, stdout unless it names another. `Projections.Extractor.run/2` writes the extraction its extractor returns this way. |
@@ -960,8 +960,7 @@ much it wrote, nil when that was more than `Projections.Contract.max_stdout/0`;
 defmodule Projections.TrustRequiredError
 ```
 
-The extractor was to run ecosystem tools or repository code in a run that isn't trusted:
-Projections runs it trusted only with `--trust`.
+Never raised, as every run is trusted. Deprecated, and removed in 0.19.0.
 
 
 ### `Projections.Written`

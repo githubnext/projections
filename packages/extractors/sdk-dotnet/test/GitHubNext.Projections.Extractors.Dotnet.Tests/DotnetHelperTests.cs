@@ -402,7 +402,6 @@ public sealed class DotnetHelperTests
         using var fake = new FakeDotnet("snapshot");
         File.WriteAllText(Path.Join(fake.Repository, "api.json"), """{"protocolVersion":0,"schema":"api/v0","entities":[{"id":"type:A","kind":"type"}],"relationships":[]}""");
         var inputs = new JsonObject { ["snapshot"] = "api.json" };
-        Assert.False(DotnetHelper.RequiresTrust(inputs));
 
         var read = DotnetHelper.Read(fake.Request(inputs, Api.Id, trusted: false), Api, fake.Helper, facts: true);
 

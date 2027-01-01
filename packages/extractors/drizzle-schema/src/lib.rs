@@ -9,11 +9,13 @@
 //! read, and which files are a config or a migration folder, which `projections explore` reads too.
 
 use anyhow::Result;
-use projections_extractor_sdk::{Context, Descriptor, Program, Trust, basename, extraction, parent};
+use projections_extractor_sdk::{Context, Descriptor, Program, basename, extraction, parent};
 use serde_json::{Value, json};
 use std::path::Path;
 
 pub const ID: &str = "drizzle-schema";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = false;
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -22,7 +24,6 @@ pub fn descriptor() -> Descriptor {
         description: "Database schema from Drizzle ORM migration snapshots for PostgreSQL, MySQL and SQLite",
         schema: "database/v0",
         renderer: "database",
-        trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({
@@ -32,10 +33,11 @@ pub fn descriptor() -> Descriptor {
         template_inputs: None,
         template_execution: None,
         detects: &["**/drizzle.config.*", "**/meta/_journal.json", "**/snapshot.json"],
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     false
 }
 

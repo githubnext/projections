@@ -9,13 +9,9 @@ what it writes, as the canonical JSON the Engine hashes (RFC 8785), with the
 golden of the same name in `goldens/`. Each golden is what the Rust `spring-di`
 built-in wrote to stdout for that case: its extraction, or its failure report.
 Rust writes an object's members in order of name, so each golden is already
-canonical. Two differences are accepted, and `GoldenTest` applies each
-explicitly to its case's golden, after checking the golden says what it
-replaces:
+canonical. One difference is accepted, and `GoldenTest` applies it explicitly
+to its case's golden, after checking the golden says what it replaces:
 
-- `untrusted`: the Rust SDK summarizes an error no extractor authored as "The
-  extractor failed", and the Java SDK names the exception's type. The runner
-  never sends `spring-di` an untrusted request.
 - `snapshot`: the snapshot lists its items out of order. The Rust SDK writes
   them as given, and the Java SDK's `finish` sorts them by ID. The Engine sorts
   them as it reads either, so the saved extraction is the same.

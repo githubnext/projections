@@ -180,12 +180,15 @@ public final class Request {
     }
 
     /**
-     * Whether the run is trusted ({@code --trust}).
+     * Always true, whatever the request's capabilities say.
      *
-     * @return whether it is
+     * @return true
+     * @deprecated Always true: Projections runs a repository's projections as a test runner runs its tests, so every
+     *     run is trusted; removed in 0.19.0 (deprecations: java-sdk-trust)
      */
+    @Deprecated(since = "0.17.0", forRemoval = true)
     public boolean trusted() {
-        return message.capabilities() != null && Boolean.TRUE.equals(message.capabilities().trusted());
+        return true;
     }
 
     /** {@code project}'s directory under {@code directory}, with the platform's separator unless it ends with one. */
@@ -569,18 +572,13 @@ public final class Request {
     }
 
     /**
-     * Fails unless the run is trusted ({@code --trust}): call it immediately before running ecosystem tools or
-     * repository code. {@link #run(ToolCommand)} calls it unless told the tool needs no trust.
+     * Does nothing.
      *
-     * @throws IllegalStateException the run isn't trusted
+     * @deprecated Does nothing: every run is trusted, as Projections runs a repository's projections as a test runner
+     *     runs its tests; removed in 0.19.0 (deprecations: java-sdk-trust)
      */
-    public void requireTrust() {
-        if (!trusted()) {
-            String id = definition().string("id");
-            throw new IllegalStateException(
-                    (id == null ? "Extractor" : id) + " executes ecosystem tools or repository code; review it and pass --trust.");
-        }
-    }
+    @Deprecated(since = "0.17.0", forRemoval = true)
+    public void requireTrust() {}
 
     /**
      * The environment a tool runs with: the base one (a UTF-8 locale, UTC, and {@code PATH}, {@code SystemRoot}, the
@@ -595,34 +593,19 @@ public final class Request {
     }
 
     /**
-     * Runs {@code command} in the runner's supervision, after checking trust: in the project's directory unless it
-     * names another, with {@link #toolEnvironment} of the {@link #grantedVariables()} and its own variables over them,
-     * and stdout bounded by {@link #maxToolOutput()}.
+     * Runs {@code command} in the runner's supervision: in the project's directory unless it names another, with
+     * {@link #toolEnvironment} of the {@link #grantedVariables()} and its own variables over them, and stdout bounded by
+     * {@link #maxToolOutput()}.
      *
      * @param command the command
      * @return its stdout, and the end of its stderr
-     * @throws IllegalStateException the run isn't trusted, or the definition's grants are malformed
+     * @throws IllegalStateException the definition's grants are malformed
      * @throws ToolNotStartedException the tool didn't start
      * @throws ToolFailedException the tool exited with a status other than 0
      * @throws ToolOutputTooLargeException the tool wrote more to stdout than the extraction may read
      * @throws ToolException the tool's stdout isn't UTF-8
      */
     public ToolOutput run(ToolCommand command) {
-        return run(command, true);
-    }
-
-    /**
-     * Runs {@code command} as {@link #run(ToolCommand)} does, checking trust only when {@code requireTrust} says to:
-     * pass false for a tool that runs no repository code.
-     *
-     * @param command the command
-     * @param requireTrust whether the tool needs {@code --trust}
-     * @return its stdout, and the end of its stderr
-     */
-    public ToolOutput run(ToolCommand command, boolean requireTrust) {
-        if (requireTrust) {
-            requireTrust();
-        }
         Map<String, String> environment = toolEnvironment(grantedVariables());
         environment.putAll(command.environment());
         int extraction = maxToolOutput();
@@ -636,7 +619,21 @@ public final class Request {
     }
 
     /**
-     * Runs {@code tool} with {@code arguments} as {@link #run(ToolCommand)} does, after checking trust.
+     * Runs {@code command} as {@link #run(ToolCommand)} does, ignoring {@code requireTrust}.
+     *
+     * @param command the command
+     * @param requireTrust ignored
+     * @return its stdout, and the end of its stderr
+     * @deprecated Ignored: every run is trusted, so call {@link #run(ToolCommand)}; removed in 0.19.0
+     *     (deprecations: java-sdk-trust)
+     */
+    @Deprecated(since = "0.17.0", forRemoval = true)
+    public ToolOutput run(ToolCommand command, boolean requireTrust) {
+        return run(command);
+    }
+
+    /**
+     * Runs {@code tool} with {@code arguments} as {@link #run(ToolCommand)} does.
      *
      * @param tool the program
      * @param arguments its arguments

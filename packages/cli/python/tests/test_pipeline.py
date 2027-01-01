@@ -129,7 +129,7 @@ class TestingTest(unittest.TestCase):
         with open(os.path.join(directory, "schema.prisma"), "w", encoding="utf-8") as file:
             file.write("model Order {}\n")
         request = fixture_request(directory, inputs={"schema": "schema.prisma"})
-        self.assertEqual((request.files(), request.inputs, request.trusted), (["schema.prisma"], {"schema": "schema.prisma"}, False))
+        self.assertEqual((request.files(), request.inputs, request["capabilities"]["trusted"]), (["schema.prisma"], {"schema": "schema.prisma"}, False))
         self.assertTrue(isolated(lambda: request.subject_exists("schema.prisma")))
         self.assertEqual(isolated(lambda: projections.extraction()), {"protocolVersion": 0, "schema": "graph/v0", "entities": [], "relationships": []})
 

@@ -143,9 +143,12 @@ func (r *Request) DecodeInputs(v any) error {
 	return nil
 }
 
-// Trusted is whether the run is trusted (--trust): call it before running repository code or ecosystem tools.
+// Trusted is deprecated: it is always true, whatever the request's capabilities say.
+//
+// Deprecated: Always true: Projections runs a repository's projections as a test runner runs its tests, so every run
+// is trusted; removed in 0.19.0 (deprecations: go-sdk-trust).
 func (r *Request) Trusted() bool {
-	return r.Capabilities.Trusted
+	return true
 }
 
 // within is the project's directory under directory, as Python's os.path.join makes it, so every helper agrees.

@@ -8,7 +8,7 @@ export type {Entity, Evidence, Extraction, Json, Relationship} from '../types.js
 export type {Container} from './application.js'
 export {classOrigins, withRegisteredClasses} from './classes.js'
 export type {ClassOrigins} from './classes.js'
-export {requireTrust, withContainer} from './container.js'
+export {withContainer} from './container.js'
 export {className, moduleName} from './generated.js'
 export {moduleKeys, tokenIdentities} from './identity.js'
 export type {TokenIdentities} from './identity.js'

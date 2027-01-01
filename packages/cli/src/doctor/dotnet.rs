@@ -272,7 +272,7 @@ fn unmet(pin: &Pin, shown: &str, dotnet: &str, host: impl Fn() -> Option<Vec<Str
 /// command that runs `dotnet` may need only its runtime, and doctor already looks for its program.
 pub(crate) fn need(project: &Path, files: &[String], definition: &Value) -> Option<String> {
     let id = crate::extractors::builtin(definition)?;
-    if !BUILTINS.contains(&id) || !crate::extractors::builtin_requires_trust(definition) {
+    if !BUILTINS.contains(&id) || !crate::extractors::builtin_runs_tools(definition) {
         return None;
     }
     let dotnet = match executable(&definition["inputs"])? {

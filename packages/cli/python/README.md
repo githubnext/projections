@@ -118,12 +118,19 @@ path is on disk, a directory to run a tool in, reached through directories
 alone, and `request.repository_path()` names it from the repository's root. A
 path may leave the project with `..`, but never the repository; a refused one
 raises `ExtractorInputError`, saying why. `request.run()` runs a tool with an
-argument list, never through a shell: trust checked first, the runner's
-environment, stdout bounded, and a failure the summary names in the SDK's words,
-led by the `purpose` you give it. A summary in the SDK's words is also in the
-failure report as `words`, messages of the SDKs' catalog
-(`packages/extractors/sdk/messages/en.json`), so a viewer can say it in their
-language; one from `fail()`, or with `set_summaries("messages")`, has none.
+argument list, never through a shell: the runner's environment, stdout bounded,
+and a failure the summary names in the SDK's words, led by the `purpose` you
+give it. A summary in the SDK's words is also in the failure report as `words`,
+messages of the SDKs' catalog (`packages/extractors/sdk/messages/en.json`), so a
+viewer can say it in their language; one from `fail()`, or with
+`set_summaries("messages")`, has none.
+
+`request.trusted`, `request.require_trust()` and `request.run()`'s
+`require_trust` are deprecated and go in 0.19.0: Projections runs a repository's
+projections as a test runner runs its tests, and whether to run them is the
+host's choice, so every run is trusted. `trusted` is always `True`,
+`require_trust()` does nothing and `run()` ignores `require_trust`; each warns
+with a `DeprecationWarning`.
 
 To list a checkout or read a commit from Git objects, the SDK runs Git: the one
 the `PROJECTIONS_GIT` variable names, by its absolute path, when it is set, else

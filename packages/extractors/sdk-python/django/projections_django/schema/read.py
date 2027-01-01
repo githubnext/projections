@@ -42,13 +42,6 @@ def read(request: Any, options: Options) -> Read:
             raise failing(
                 "The pre-exported schema inputs.snapshot names can't be read: export it again as database/v0", error
             ) from error
-    try:
-        request.require_trust()
-    except PermissionError as error:
-        raise Failure(
-            "Loading the Django models runs the project's code: review it and pass --trust, or set inputs.snapshot",
-            str(error),
-        ) from error
     names = _granted(request.definition)
     environment = request.tool_environment(names)
     environment["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -81,7 +74,6 @@ def read(request: Any, options: Options) -> Read:
             cwd=request.root,
             stdin=given,
             environment=environment,
-            require_trust=False,
         )
     except ToolFailedError as error:
         said = reported(error.stdout)
@@ -118,7 +110,7 @@ def _is_python3(request: Any, prefix: list[str], environment: dict) -> bool:
     that doesn't run, such as the Microsoft Store's `python3` alias with no Python installed, isn't."""
     program, *arguments = prefix
     try:
-        said = request.run(program, [*arguments, "--version"], environment=environment, require_trust=False)
+        said = request.run(program, [*arguments, "--version"], environment=environment)
     except ToolError:
         return False
     return said.stdout.startswith("Python 3.")

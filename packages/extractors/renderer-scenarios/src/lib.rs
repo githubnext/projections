@@ -5,10 +5,12 @@ use anyhow::Result;
 /// Whether a file's text is a document it reads, rather than leaves out: a `projections.scenarios` document.
 pub use projections_extractor_scenario_catalog::declares_document;
 use projections_extractor_scenario_catalog::{DEFAULT_INCLUDE, defaults, extract};
-use projections_extractor_sdk::{Context, Descriptor, Trust};
+use projections_extractor_sdk::{Context, Descriptor};
 use serde_json::{Value, json};
 
 pub const ID: &str = "renderer-scenarios";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = false;
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -17,7 +19,6 @@ pub fn descriptor() -> Descriptor {
         description: "Renderer fixture scenarios (projections.scenarios documents) with their synthetic extractions and comparisons",
         schema: "graph/v0",
         renderer: "gallery",
-        trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({
@@ -27,11 +28,12 @@ pub fn descriptor() -> Descriptor {
         template_inputs: None,
         template_execution: None,
         detects: &[DEFAULT_INCLUDE],
+        ..Descriptor::default()
     }
 }
 
 /// It reads files and compares them in the comparator sandbox: never trust.
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     false
 }
 

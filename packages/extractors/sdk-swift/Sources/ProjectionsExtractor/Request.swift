@@ -165,9 +165,14 @@ public final class Request: @unchecked Sendable {
         definition.object("inputs") ?? JSONObject()
     }
 
-    /// Whether the run is trusted (`--trust`).
+    /// Always true, as every run is trusted. Deprecated, and removed in 0.19.0.
+    @available(
+        *, deprecated,
+        message:
+            "Always true: Projections runs a repository's projections as a test runner runs its tests, so every run is trusted; removed in 0.19.0 (deprecations: swift-sdk-trust)"
+    )
     public var trusted: Bool {
-        json.object("capabilities")?["trusted"] == .bool(true)
+        true
     }
 
     /// `project`'s directory under `directory`, with the platform's separator unless it ends with one.

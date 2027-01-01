@@ -205,9 +205,6 @@ fn indexes_are_pinned() {
         &FILES,
         json!({"indexer": ["scip-typescript"], "root": "packages/web"}),
     );
-    let mut untrusted = indexer(&root, index(documents()));
-    untrusted.trusted = false;
-    pin("indexer-untrusted", &untrusted, &root, &FILES, output);
     pin("indexer-empty", &host, &root, &FILES, json!({"indexer": []}));
     pin("inputs-neither", &host, &root, &FILES, json!({}));
     pin(

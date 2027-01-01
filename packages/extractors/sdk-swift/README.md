@@ -133,13 +133,17 @@ path, whose package is `sdk-swift`.
   wrote, as a test does. `Extractor.fail` makes the `ExtractorFailure` to throw,
   and `Extractor.log` writes diagnostics to stderr, the run's log.
 - `Request`: the request's accessors (`root`, `project`, `definition`, `inputs`,
-  `checkout`, `cacheDirectory`, `trusted`; `message`, the request as the
-  protocol's types read it), the revision's files (`files()`), the subject's
-  anchors (`subjectExists`, `subjectMatches`), warnings (`warn`, `Diagnostic`),
-  the extraction finished and written (`finish`, `encode`), and tools run
-  without a shell with bounded output (`run`, `ToolCommand`, `ToolOutput`,
-  `ToolError`), after checking trust, with the definition's environment grants
-  (`grantedVariables`, `toolEnvironment`).
+  `checkout`, `cacheDirectory`; `message`, the request as the protocol's types
+  read it), the revision's files (`files()`), the subject's anchors
+  (`subjectExists`, `subjectMatches`), warnings (`warn`, `Diagnostic`), the
+  extraction finished and written (`finish`, `encode`), and tools run without a
+  shell with bounded output (`run`, `ToolCommand`, `ToolOutput`, `ToolError`),
+  with the definition's environment grants (`grantedVariables`,
+  `toolEnvironment`). `trusted`, `requireTrust()` and `run(_:requireTrust:)` are
+  deprecated and go in 0.19.0: Projections runs a repository's projections as a
+  test runner runs its tests, and whether to run them is the host's choice, so
+  every run is trusted. `trusted` is always true, `requireTrust()` does nothing
+  and `run(_:requireTrust:)` ignores `requireTrust`, as `run(_:)` runs.
 - Paths and reads: `repositoryPath`, `resolvePath`, `readBytes` and `readText`
   keep a path inside the repository and read only the revision's own files
   within the declared scope, never through a symlink: each directory is opened

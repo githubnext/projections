@@ -11,12 +11,14 @@
 
 use anyhow::Result;
 use projections_extractor_arm::{defaults, extract};
-use projections_extractor_sdk::{Context, Descriptor, Trust};
+use projections_extractor_sdk::{Context, Descriptor};
 use serde_json::{Value, json};
 
 pub use projections_extractor_arm::VOCABULARY;
 
 pub const ID: &str = "azure-what-if";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = true;
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -25,13 +27,12 @@ pub fn descriptor() -> Descriptor {
         description: "Azure resources, containment and references, with each resource's what-if change",
         schema: "architecture/v0",
         renderer: "infrastructure",
-        trust: Trust::WhenExecutingTools,
         access: projections_extractor_sdk::Access::Checkout,
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({
             "whatIfJsonPath":"Pre-exported `az deployment … what-if --no-pretty-print` result; read without running Azure CLI",
             "templateJsonPath":"Optional compiled ARM template (`bicep build` output) whose dependsOn adds dependencies",
-            "templateFile":"Bicep or ARM template to run what-if for, which asks Azure Resource Manager, a live service (requires --trust, execution.network: true and an Azure CLI login)",
+            "templateFile":"Bicep or ARM template to run what-if for, which asks Azure Resource Manager, a live service (requires execution.network: true and an Azure CLI login)",
             "scope":"Deployment scope for templateFile: group (default), sub, mg or tenant",
             "resourceGroup":"Resource group (scope group)",
             "subscription":"Subscription name or ID; default the CLI's current subscription",
@@ -44,10 +45,11 @@ pub fn descriptor() -> Descriptor {
         template_inputs: Some(json!({"whatIfJsonPath":".projections/inputs/what-if.json"})),
         template_execution: None,
         detects: &["*.bicep", "**/*.bicep"],
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(inputs: &Value) -> bool {
+pub fn runs_tools(inputs: &Value) -> bool {
     inputs.get("whatIfJsonPath").is_none()
 }
 

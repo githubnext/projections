@@ -5,10 +5,12 @@
 
 use anyhow::{Result, ensure};
 use projections_extractor_dotnet_support::Contract;
-use projections_extractor_sdk::{Context, Descriptor, Trust, array};
+use projections_extractor_sdk::{Context, Descriptor, array};
 use serde_json::{Value, json};
 
 pub const ID: &str = "efcore-schema";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = true;
 
 const CONTRACT: Contract = Contract {
     id: ID,
@@ -24,7 +26,6 @@ pub fn descriptor() -> Descriptor {
         description: "Effective EF Core model",
         schema: "database/v0",
         renderer: "database",
-        trust: Trust::WhenExecutingTools,
         access: projections_extractor_sdk::Access::Checkout,
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({
@@ -40,18 +41,19 @@ pub fn descriptor() -> Descriptor {
         template_inputs: Some(json!({"project":"src/App/App.csproj"})),
         template_execution: Some(json!({"environment": ["HOME", "USERPROFILE", "DOTNET_ROOT", "NUGET_PACKAGES"]})),
         detects: &["**/*.cs"],
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(inputs: &Value) -> bool {
-    projections_extractor_dotnet_support::requires_trust(inputs)
+pub fn runs_tools(inputs: &Value) -> bool {
+    projections_extractor_dotnet_support::runs_tools(inputs)
 }
 
 /// What its tools reach over the network with `inputs`: NuGet feeds, and whatever services creating the application's
 /// `DbContext` reaches; a snapshot reaches nothing.
 pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
     use projections_extractor_sdk::{Network, NetworkKind, Offline};
-    requires_trust(inputs).then_some(Network {
+    runs_tools(inputs).then_some(Network {
         reaches: "NuGet feeds, and the services the application's startup names (it creates the application's DbContext)",
         kind: NetworkKind::Application,
         offline: Offline::Unavailable(Some(projections_extractor_sdk::OFFLINE_FROM_SNAPSHOT)),

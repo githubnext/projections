@@ -79,36 +79,35 @@ it before the release attaches it
   `normalize`, which checks and orders an extraction as the runner reads it, and
   the contract's constants (`PROTOCOL_VERSION`, `MAX_WARNINGS`, …).
 - `Request`: the request (`Request.read`, `Request.parse`), its accessors
-  (`root`, `project`, `files`, `definition`, `inputs`, `trusted?`, …), the
-  subject's anchors (`subject_exists?`, `subject_matches?`), warnings (`warn`,
-  given a message, a hash or a `Diagnostic`), tools run from an argument list,
-  never through a shell, with the runner's environment, trust checked and stdout
-  bounded (`run`, raising a `ToolError`), files read inside the revision
-  (`read_text`, `read_bytes`, `resolve_path`, `repository_path`, raising
-  `ExtractorInputError` for a path it refuses), token estimates
-  (`estimate_tokens`), and the extraction it finishes and writes, once
-  (`finish`, `write`). A file is read only when it is one of the revision's own,
-  within the declared scope, and never through a symbolic link or junction, even
-  one swapped in after the path was checked: each directory is opened relative
-  to the one before it (`openat` on Linux and macOS, `NtCreateFile` on Windows),
-  through Fiddle, which Ruby ships, and the gem's one dependency. A commit the
-  runner gives as Git objects, with nothing on disk (`repository.mode`
-  `git-objects`), is listed from its tree and read with `git`, as the Rust SDK
-  reads it: a symbolic link is listed but never read, a submodule isn't a file,
-  and `root` and `resolve_path` say the request has no `repository.root`. The
-  `git` it runs is the one the `PROJECTIONS_GIT` variable names, by its absolute
-  path, when it is set, else `git` on `PATH`. The runner sets it, for a built-in
-  it runs without `--trust`, to the Git it found on `PATH` outside the examined
-  repository, or to `-` when it found none: then reading the revision fails
-  ("git is needed on PATH: install Git") and never runs one by name. You don't
-  set it. `exists?(path)` tells whether a path is a file of the revision or a
-  folder holding some, and `subject_found(anchor, exists)` records an anchor of
-  the subject the extractor checked itself, as the Rust SDK's `Context::exists`
-  and `Context::subject_found` do. `exists?` reads a path lexically: it may
-  leave the project (`../shared` from a nested project) but never the
-  repository, it follows no link (one at any component of the path raises
-  `ExtractorInputError`), a path under a file (where a later revision has a
-  folder) is absent, and a path outside the declared scope raises
+  (`root`, `project`, `files`, `definition`, `inputs`, …), the subject's anchors
+  (`subject_exists?`, `subject_matches?`), warnings (`warn`, given a message, a
+  hash or a `Diagnostic`), tools run from an argument list, never through a
+  shell, with the runner's environment and stdout bounded (`run`, raising a
+  `ToolError`), files read inside the revision (`read_text`, `read_bytes`,
+  `resolve_path`, `repository_path`, raising `ExtractorInputError` for a path it
+  refuses), token estimates (`estimate_tokens`), and the extraction it finishes
+  and writes, once (`finish`, `write`). A file is read only when it is one of
+  the revision's own, within the declared scope, and never through a symbolic
+  link or junction, even one swapped in after the path was checked: each
+  directory is opened relative to the one before it (`openat` on Linux and
+  macOS, `NtCreateFile` on Windows), through Fiddle, which Ruby ships, and the
+  gem's one dependency. A commit the runner gives as Git objects, with nothing
+  on disk (`repository.mode` `git-objects`), is listed from its tree and read
+  with `git`, as the Rust SDK reads it: a symbolic link is listed but never
+  read, a submodule isn't a file, and `root` and `resolve_path` say the request
+  has no `repository.root`. The `git` it runs is the one the `PROJECTIONS_GIT`
+  variable names, by its absolute path, when it is set, else `git` on `PATH`.
+  The runner sets it, for a built-in it runs, to the Git it found on `PATH`
+  outside the examined repository, or to `-` when it found none: then reading
+  the revision fails ("git is needed on PATH: install Git") and never runs one
+  by name. You don't set it. `exists?(path)` tells whether a path is a file of
+  the revision or a folder holding some, and `subject_found(anchor, exists)`
+  records an anchor of the subject the extractor checked itself, as the Rust
+  SDK's `Context::exists` and `Context::subject_found` do. `exists?` reads a
+  path lexically: it may leave the project (`../shared` from a nested project)
+  but never the repository, it follows no link (one at any component of the path
+  raises `ExtractorInputError`), a path under a file (where a later revision has
+  a folder) is absent, and a path outside the declared scope raises
   `ExtractorInputError` rather than being absent, unless a glob the definition
   declares holds it (`repository.declaredScope`, as the Rust SDK's
   `Context::subject_exists` reads it): it is then absent from a revision whose
@@ -139,6 +138,13 @@ it before the release attaches it
   `Written.text`, the text of the fragments within one structure.
 - `Json`: JSON as the protocol reads it, refusing an object with a member twice
   as the Engine does, and writes it.
+
+`Request#trusted?`, `Request#require_trust`, `run`'s `require_trust:` and
+`TrustRequiredError` are deprecated and go in 0.19.0: Projections runs a
+repository's projections as a test runner runs its tests, and whether to run
+them is the host's choice, so every run is trusted. `trusted?` is always true,
+`require_trust` does nothing, `require_trust:` is ignored and
+`TrustRequiredError` is never raised.
 
 The whole API is in the
 [Ruby extractor SDK reference](../../../docs/reference/ruby-extractor-sdk.md).
@@ -178,9 +184,9 @@ other SDKs':
   ([0075](../../../.decisions/0075-run-and-extract-entry-names.md));
   `Projections.fail` raises `ExtractorFailedError`, as `fail` raises in Ruby.
 - Members are the concept table's names in snake_case, a predicate ending in `?`
-  (`Request#trusted?`, `Request#subject_exists?`), keyword arguments for what is
-  optional (`request.run("bundle", ["exec", …], purpose:, chdir:)`), errors
-  named `…Error` under one `Error`, and constants in `SCREAMING_SNAKE_CASE`
+  (`Request#subject_exists?`), keyword arguments for what is optional
+  (`request.run("bundle", ["exec", …], purpose:, chdir:)`), errors named
+  `…Error` under one `Error`, and constants in `SCREAMING_SNAKE_CASE`
   (`Projections::PROTOCOL_VERSION`). The protocol's types are under
   `Projections::Schema` and each domain's under `Projections::Domains`
   (`Domains::Database.column(id, label, data)`).
@@ -250,8 +256,8 @@ other SDKs':
   enough on every supported Ruby.
 - RSpec, or Bundler for our build: gems from a registry our builds don't reach,
   for tests `minitest` handles.
-- Method names without `?` or with Java's case (`trusted`, `subjectExists`):
-  they aren't Ruby's.
+- Method names without `?` or with Java's case (`exists`, `subjectExists`): they
+  aren't Ruby's.
 
 ## Development
 

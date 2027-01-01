@@ -1,12 +1,16 @@
 use serde_json::Value;
 
 /// Whether an extractor can execute ecosystem tools or repository code.
+#[deprecated(
+    note = "Nothing reads it: every run is trusted, as Projections runs a repository's projections as a test runner runs its tests; removed in 0.19.0 (deprecations: rust-sdk-trust)"
+)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Trust {
     None,
     WhenExecutingTools,
 }
 
+#[expect(deprecated, reason = "The deprecated type's own methods")]
 impl Trust {
     pub fn as_str(self) -> &'static str {
         match self {
@@ -80,6 +84,12 @@ pub struct Descriptor {
     pub description: &'static str,
     pub schema: &'static str,
     pub renderer: &'static str,
+    /// Whether it can execute ecosystem tools or repository code. Nothing reads it: leave it out with
+    /// `..Descriptor::default()`.
+    #[deprecated(
+        note = "Nothing reads it: every run is trusted, as Projections runs a repository's projections as a test runner runs its tests; removed in 0.19.0 (deprecations: rust-sdk-trust)"
+    )]
+    #[expect(deprecated, reason = "The deprecated field's deprecated type")]
     pub trust: Trust,
     /// Whether it only reads files through the Context, or needs a checkout.
     pub access: Access,
@@ -96,6 +106,28 @@ pub struct Descriptor {
     /// any directories) whose matching files mean the extractor may apply,
     /// so `projections explore` can propose it. Empty: never proposed.
     pub detects: &'static [&'static str],
+}
+
+/// A descriptor with every field empty: `Access::Checkout` and `Determinism::Environmental`, as for a custom extractor.
+/// A built-in names every field but the deprecated `trust`, which this fills in.
+impl Default for Descriptor {
+    #[expect(deprecated, reason = "Fills in the deprecated `trust`, so a descriptor can leave it out")]
+    fn default() -> Self {
+        Self {
+            id: "",
+            title: "",
+            description: "",
+            schema: "",
+            renderer: "",
+            trust: Trust::None,
+            access: Access::Checkout,
+            determinism: Determinism::Environmental,
+            inputs: Value::Null,
+            template_inputs: None,
+            template_execution: None,
+            detects: &[],
+        }
+    }
 }
 
 /// A program a built-in extractor runs, which Projections never installs: `projections doctor` and

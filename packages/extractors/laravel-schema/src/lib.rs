@@ -10,10 +10,12 @@
 use anyhow::Result;
 use projections_extractor_php_runtime::{PHP, Program};
 use projections_extractor_php_support::laravel;
-use projections_extractor_sdk::{Context, Descriptor, Trust, database_extraction};
+use projections_extractor_sdk::{Context, Descriptor, database_extraction};
 use serde_json::{Value, json};
 
 pub const ID: &str = "laravel-schema";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = false;
 
 /// The extraction schema.
 const SCHEMA: &str = "database/v0";
@@ -57,7 +59,6 @@ pub fn descriptor() -> Descriptor {
         description: "The tables a Laravel application's migrations build: columns, keys, indexes and foreign keys",
         schema: SCHEMA,
         renderer: "database",
-        trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({
@@ -73,12 +74,13 @@ pub fn descriptor() -> Descriptor {
             "database/schema/*-schema.sql",
             "**/database/schema/*-schema.sql",
         ],
+        ..Descriptor::default()
     }
 }
 
 /// Reading migrations runs nothing of the repository's: PHP runs only the built-in's own program, which reads them as
 /// text.
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     false
 }
 

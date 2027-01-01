@@ -144,8 +144,8 @@ pub fn statically(cx: &Context, dir: &str) -> Result<Manifest> {
     statics::read(&source).map_err(|error| {
         let line = error.line.map(|line| line as u64);
         fail(
-            "A Package.swift can't be read without running it: set inputs.manifest to dump-package to have SwiftPM evaluate it \
-             (requires --trust), or import swift package dump-package output with inputs.manifestJsonPath",
+            "A Package.swift can't be read without running it: set inputs.manifest to dump-package to have SwiftPM evaluate it, \
+             or import swift package dump-package output with inputs.manifestJsonPath",
             Some(Diagnostic::new(error.message).at(file, line)),
         )
     })
@@ -154,13 +154,6 @@ pub fn statically(cx: &Context, dir: &str) -> Result<Manifest> {
 /// SwiftPM's own evaluation of the manifest in `dir`, which compiles and runs it. A relative `swift` (`./bin/swift`)
 /// is from the root package's directory `top`, wherever a local package's manifest is dumped.
 pub fn dumped(cx: &Context, top: &str, dir: &str, swift: &str) -> Result<Manifest> {
-    cx.require_trust().map_err(|error| {
-        failing(
-            "Evaluating the manifest with swift package dump-package runs the project's code, so it needs trust: review the projection, then pass --trust",
-            None,
-            error,
-        )
-    })?;
     let root = cx.root();
     let package = path(root, if dir.is_empty() { "." } else { dir }, false, false)?;
     let scratch = Scratch::temporary("swiftpm")?;

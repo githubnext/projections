@@ -7,7 +7,6 @@ package extractor
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"strings"
 )
@@ -49,7 +48,9 @@ type ToolCommand struct {
 	Env map[string]string
 	// MaxStdout is the most it may write to stdout, in bytes: [Request.MaxToolOutput] when 0, and never more.
 	MaxStdout int
-	// SkipTrustCheck runs it in an untrusted run too: only for a tool that runs no repository code.
+	// SkipTrustCheck is deprecated: [Request.Run] ignores it.
+	//
+	// Deprecated: Ignored: every run is trusted; removed in 0.19.0 (deprecations: go-sdk-trust).
 	SkipTrustCheck bool
 }
 
@@ -62,17 +63,12 @@ type ToolOutput struct {
 	Stderr string
 }
 
-// RequireTrust fails unless the run is trusted (--trust): call it immediately before running ecosystem tools or
-// repository code. [Request.Run] calls it unless told the tool runs no repository code.
+// RequireTrust is deprecated: it does nothing and returns nil.
+//
+// Deprecated: Does nothing: every run is trusted, as Projections runs a repository's projections as a test runner runs
+// its tests; removed in 0.19.0 (deprecations: go-sdk-trust).
 func (r *Request) RequireTrust() error {
-	if r.Trusted() {
-		return nil
-	}
-	id, _ := r.Definition()["id"].(string)
-	if id == "" {
-		id = "Extractor"
-	}
-	return fmt.Errorf("%s executes ecosystem tools or repository code; review it and pass --trust.", id)
+	return nil
 }
 
 // execution is the definition's execution settings, never nil.
@@ -130,16 +126,11 @@ func ToolEnvironment(names []string) map[string]string {
 	return environment
 }
 
-// Run runs command's tool with its arguments, each passed as it is, never through a shell, and waits for it: after
-// checking trust (unless SkipTrustCheck), in the project's directory unless Dir names another, with [ToolEnvironment]
-// of the definition's grants and its own Env over them, and stdout bounded by [Request.MaxToolOutput]. When it fails
-// the error is a [*ToolError], which a failure's summary says only in the SDK's words, led by its Purpose.
+// Run runs command's tool with its arguments, each passed as it is, never through a shell, and waits for it: in the
+// project's directory unless Dir names another, with [ToolEnvironment] of the definition's grants and its own Env over
+// them, and stdout bounded by [Request.MaxToolOutput]. When it fails the error is a [*ToolError], which a failure's
+// summary says only in the SDK's words, led by its Purpose.
 func (r *Request) Run(command ToolCommand) (ToolOutput, error) {
-	if !command.SkipTrustCheck {
-		if err := r.RequireTrust(); err != nil {
-			return ToolOutput{}, err
-		}
-	}
 	granted, err := r.GrantedVariables()
 	if err != nil {
 		return ToolOutput{}, err

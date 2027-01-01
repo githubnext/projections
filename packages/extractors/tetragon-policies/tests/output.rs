@@ -185,7 +185,6 @@ fn rendering_is_pinned() {
     }));
     let helm = json!({"helm": {"chart": "deploy/tetragon", "releaseName": "guard", "namespace": "security",
         "values": ["deploy/tetragon/egress-audit.yaml"]}});
-    pin("helm-untrusted", &host, &root, helm.clone());
     host.trusted = true;
     pin("helm", &host, &root, helm);
     pin(

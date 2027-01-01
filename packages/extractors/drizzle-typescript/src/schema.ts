@@ -56,14 +56,8 @@ async function load(root: string, path: string, options: SchemaOptions) {
   }
 }
 
-/** Requires `--trust`. A missing module returns undefined. An import failure throws. */
+/** A missing module returns undefined. An import failure throws. */
 export async function readSchema(request: Request, options: SchemaOptions) {
-  if (!request.trusted) {
-    throw new DrizzleError(
-      'Loading the schema runs project code. Review the module and its imports before running with --trust.',
-      'Loading a Drizzle schema module requires --trust',
-    )
-  }
   const path = await safePath(request.root, options.schema)
   if (!inputExists(request, path, 'schema module')) return undefined
   const {ddl, version} = await load(request.root, path, options)

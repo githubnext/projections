@@ -142,10 +142,10 @@ const exceptions = new Map([
 
 export function filesOnly(source) {
   const code = codeOnly(source)
-  const trust = [...code.matchAll(/^\s*trust:\s*(?:\w+::)*Trust::(None|WhenExecutingTools)\s*,/gmu)]
+  const tools = [...code.matchAll(/^\s*pub\s+const\s+MAY_RUN_TOOLS\s*:\s*bool\s*=\s*(true|false)\s*;/gmu)]
   const access = [...code.matchAll(/^\s*access:\s*(?:\w+::)*Access::(Files|Checkout)\s*,/gmu)]
-  if (trust.length !== 1 || access.length !== 1) throw new Error('Cannot determine extractor trust and access from its descriptor')
-  return trust[0][1] === 'None' && access[0][1] === 'Files'
+  if (tools.length !== 1 || access.length !== 1) throw new Error('Cannot determine whether the extractor may run tools and its access')
+  return tools[0][1] === 'false' && access[0][1] === 'Files'
 }
 
 export function forbiddenDependency(name, features) {

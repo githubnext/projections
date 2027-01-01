@@ -22,11 +22,10 @@ const fixtures = fileURLToPath(new URL('fixtures/', import.meta.url))
 // prisma-schema's golden extraction of the Prisma 7 schema the prisma7 fixture's contract was emitted from.
 const rustGolden = fileURLToPath(new URL('../../../extractors/prisma-schema/tests/fixtures/goldens/schema.json', import.meta.url))
 
-const request = (fixture: string, files: string[], inputs: Record<string, unknown> = {}, trusted = false): ContractRequest => ({
+const request = (fixture: string, files: string[], inputs: Record<string, unknown> = {}): ContractRequest => ({
   root: path.join(fixtures, fixture),
   files,
   inputs,
-  trusted,
 })
 
 /** The shop fixture as the runner would send it: every file of the revision. */
@@ -217,7 +216,7 @@ test('an index Prisma 8 named itself keeps its ID however its SQL and options ar
       path.join(root, 'prisma/contract.json'),
       JSON.stringify({...contract, storage: {...contract.storage, namespaces: {public: {...namespace, entries}}}}),
     )
-    const respelled = await extract({root, files: ['prisma/contract.json'], inputs: {}, trusted: false})
+    const respelled = await extract({root, files: ['prisma/contract.json'], inputs: {}})
     const original = await extract(request('qualified-indexes', ['prisma/contract.json']))
     assert.deepEqual(ids(respelled), ids(original))
     const article = (part: string) => entity(respelled, `constraint:table%3A%2Farticles/index/${percent(part)}`)
@@ -300,7 +299,7 @@ test('a list column is a list, and a default with a quoted comma stays one expre
     const changedContract = {...contract, storage: {...contract.storage, namespaces: {public: {...namespace, entries}}}}
     await mkdir(path.join(root, 'prisma'))
     await writeFile(path.join(root, 'prisma/contract.json'), JSON.stringify(changedContract))
-    const changed = await extract({root, files: ['prisma/contract.json'], inputs: {}, trusted: false})
+    const changed = await extract({root, files: ['prisma/contract.json'], inputs: {}})
     assert.equal(entity(extraction, 'column:table%3A%2Fusers/name')?.data?.list, false)
     assert.equal(entity(changed, 'column:table%3A%2Fusers/name')?.data?.list, true)
     assert.deepEqual(entity(changed, 'column:table%3A%2Fusers/email_address')?.data?.default, {
@@ -324,12 +323,9 @@ test('a revision without the named contract is absent, and one with two unnamed 
       await writeFile(path.join(root, file), text)
     }
     const files = ['a/contract.json', 'b/contract.json', 'migrations/snapshots/abc/contract.json']
-    await assert.rejects(
-      extract({root, files, inputs: {}, trusted: false}),
-      /2 Prisma contracts \(a\/contract\.json, b\/contract\.json\): name the one/u,
-    )
+    await assert.rejects(extract({root, files, inputs: {}}), /2 Prisma contracts \(a\/contract\.json, b\/contract\.json\): name the one/u)
     // Migration snapshots are Prisma's own copies, never the project's contract.
-    const one = await extract({root, files: files.slice(1), inputs: {}, trusted: false})
+    const one = await extract({root, files: files.slice(1), inputs: {}})
     assert.deepEqual(one.metadata?.sources, ['b/contract.json'])
   } finally {
     await rm(root, {recursive: true, force: true})
@@ -347,12 +343,11 @@ test('a contract format newer than the library reads, or none, is refused before
   )
 })
 
-test("emitting needs --trust and the project's own Prisma 8, which it never installs", async () => {
-  await assert.rejects(extract(request('shop', [], {emit: true})), /run with --trust/u)
+test("emitting needs the project's own Prisma 8, which it never installs", async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'prisma-contract-'))
   try {
     await assert.rejects(
-      extract({root, files: [], inputs: {emit: true}, trusted: true}),
+      extract({root, files: [], inputs: {emit: true}}),
       /@prisma\/orm-toolchain\), which isn't installed in .*Projections installs nothing/su,
     )
   } finally {
@@ -397,7 +392,7 @@ test("a late-bound namespace (unbound, or __unbound__ as earlier releases spell 
   const items = async (namespace: string, inputs: Record<string, unknown> = {}) => {
     await mkdir(path.join(root, 'prisma'), {recursive: true})
     await writeFile(path.join(root, 'prisma/contract.json'), contract.replaceAll('"public"', JSON.stringify(namespace)))
-    const extraction = await extract({root, files: ['prisma/contract.json'], inputs, trusted: false})
+    const extraction = await extract({root, files: ['prisma/contract.json'], inputs})
     return JSON.stringify([extraction.entities, extraction.relationships])
   }
   try {
@@ -417,7 +412,7 @@ test('inputs.snapshot reads a pre-exported schema in place of a contract', async
   try {
     const exported = await extract(shop())
     await writeFile(path.join(root, 'schema.json'), JSON.stringify(exported))
-    const snapshot = await extract({root, files: ['schema.json'], inputs: {snapshot: 'schema.json'}, trusted: false})
+    const snapshot = await extract({root, files: ['schema.json'], inputs: {snapshot: 'schema.json'}})
     assert.deepEqual(snapshot.entities, exported.entities)
     assert.deepEqual(snapshot.metadata, {...exported.metadata, authority: 'pre-exported database schema', snapshot: 'schema.json'})
   } finally {

@@ -8,12 +8,14 @@
 
 use anyhow::Result;
 use projections_extractor_nuget::{defaults, extract};
-use projections_extractor_sdk::{Context, Descriptor, Trust};
+use projections_extractor_sdk::{Context, Descriptor};
 use serde_json::{Value, json};
 
-pub use projections_extractor_nuget::{project_files, requires_trust};
+pub use projections_extractor_nuget::{project_files, runs_tools};
 
 pub const ID: &str = "nuget-dependencies";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = true;
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -22,7 +24,6 @@ pub fn descriptor() -> Descriptor {
         description: "Resolved NuGet project.assets.json graph",
         schema: "graph/v0",
         renderer: "dependencies",
-        trust: Trust::WhenExecutingTools,
         access: projections_extractor_sdk::Access::Checkout,
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({
@@ -33,6 +34,7 @@ pub fn descriptor() -> Descriptor {
         template_inputs: None,
         template_execution: Some(json!({"environment": ["HOME", "USERPROFILE", "DOTNET_ROOT", "NUGET_PACKAGES"]})),
         detects: &["**/*.csproj", "**/*.fsproj", "**/*.vbproj"],
+        ..Descriptor::default()
     }
 }
 
@@ -60,7 +62,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
 /// What its tools reach over the network with `inputs`: NuGet feeds, for `dotnet restore`, unless it reads restored
 /// assets.
 pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
-    requires_trust(inputs).then_some(
+    runs_tools(inputs).then_some(
         projections_extractor_sdk::Network::registry("NuGet feeds (dotnet restore)")
             .without_offline_mode(Some("read restored assets with assetsPaths")),
     )

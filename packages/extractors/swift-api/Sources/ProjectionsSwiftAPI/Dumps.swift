@@ -137,13 +137,6 @@ enum Dumps {
         requested: Set<Bytes>?
     ) throws -> ([JSONValue], Set<Bytes>) {
         let request = database.request
-        do {
-            try request.requireTrust()
-        } catch {
-            throw failing(
-                "Building the package's symbol graphs runs the project's code, so it needs trust: review the projection, then pass --trust",
-                path: nil, error)
-        }
         var temporary: String?
         defer {
             if let temporary {

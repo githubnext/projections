@@ -75,20 +75,18 @@ public final class SpringLaunch {
      * What {@code helper} writes of {@code application}: its Gradle or Maven build reports its runtime classpath, and
      * the helper, compiled against it with the repository's JDK ({@code JAVA_HOME}, else {@code javac} and {@code java}
      * on PATH), runs with the application's classes, its main class, every property it starts with and the helper's own
-     * arguments. Running it is running repository code, so the run must be trusted; the application is checked
-     * ({@link Application#check}) before anything runs. The build and the helper write only in a scratch directory in
-     * the system's temporary directory, which is removed after.
+     * arguments. The application is checked ({@link Application#check}) before anything runs. The build and the helper
+     * write only in a scratch directory in the system's temporary directory, which is removed after.
      *
      * @param request the request
      * @param application the application
      * @param helper the extractor's helper
      * @return what the helper wrote on stdout
-     * @throws ExtractorFailedException the run isn't trusted, or the build, the helper's compilation or the application
-     *     failed, saying why in the extractor's words, the helper's diagnosis of a failure its first error
+     * @throws ExtractorFailedException the build, the helper's compilation or the application failed, saying why in the
+     *     extractor's words, the helper's diagnosis of a failure its first error
      * @throws IOException the scratch directory the build and the helper write can't be written
      */
     public static String run(Request request, Application application, LaunchHelper helper) throws IOException {
-        request.requireTrust();
         application.check();
         Path root = repositoryRoot(request);
         Path project = application.project();

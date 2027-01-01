@@ -76,7 +76,6 @@ func accessor(_ request: Request, _ name: String) throws -> JSONValue {
     case "id": string(request.id.map(JSONValue.string))
     case "definition": .object(request.definition)
     case "inputs": .object(request.inputs)
-    case "trusted": .bool(request.trusted)
     default: throw DriverError("no accessor \(name)")
     }
 }

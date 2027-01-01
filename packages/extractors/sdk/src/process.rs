@@ -537,7 +537,6 @@ mod tests {
             .tool("/bin/sh")
             .args(["-c", "head -c 2000 /dev/zero"])
             .dir("/")
-            .skip_trust_check()
             .run()
             .unwrap_err();
         let shown = format!("{error:#}");
@@ -569,7 +568,6 @@ mod tests {
             ])
             .dir("/")
             .env_clear()
-            .skip_trust_check()
             .run_reporting()
             .unwrap();
         cx.diagnose("error: the last line");

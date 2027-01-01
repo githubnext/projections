@@ -9,9 +9,10 @@ end
 
 defmodule Projections.TrustRequiredError do
   @moduledoc """
-  The extractor was to run ecosystem tools or repository code in a run that isn't trusted:
-  Projections runs it trusted only with `--trust`.
+  Never raised, as every run is trusted. Deprecated, and removed in 0.19.0.
   """
+  @moduledoc deprecated:
+               "Never raised: every run is trusted, as Projections runs a repository's projections as a test runner runs its tests; removed in 0.19.0 (deprecations: elixir-sdk-trust)"
   defexception [:message]
 end
 

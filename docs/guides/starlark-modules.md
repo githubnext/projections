@@ -307,3 +307,33 @@ def owners(context):
         if target["data"]["type"] == "application":
             context.value(target["id"], "owner", "apps")
 ```
+
+## SCIP file references
+
+`scip-file-references` offers the same, as `@projections/scip`:
+`"extractor": {"builtin": "scip-file-references", "script": "<path>.star"}`. Its
+`options` are `root`, and `index` or `indexer`, as the built-in read them.
+
+- **`load("@projections/scip", "scip")`** gives `scip.defaults(options)`; the
+  stage names `scip.INDEX`, `scip.DOCUMENTS`, `scip.DEFINITIONS`,
+  `scip.REFERENCES` and `scip.GRAPH`; a factory for each
+  (`scip.index(index = None, indexer = None, root = None)`,
+  `scip.documents(root = None)`, `scip.definitions()`, `scip.references()`,
+  `scip.graph()`); and `scip.VERSION`. An index stage runs the indexer only as
+  the definition's `inputs.indexer` and `inputs.root` say.
+- **The context** is the graph context the lockfile readers share (above), over
+  the files and which refers to which, after `scip.GRAPH`. What the index says
+  of a reference (`references`, `symbolCount`, `symbols`) stays as it says it.
+
+```python
+load("@projections/scip", "scip")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return scip.defaults(options).after(scip.GRAPH, stage("acme/owners", owners))
+
+def owners(context):
+    for file in context.entities(kind = "file"):
+        if file["label"].startswith("src/"):
+            context.value(file["id"], "owner", "web")
+```

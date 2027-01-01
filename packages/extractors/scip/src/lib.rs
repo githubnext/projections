@@ -31,6 +31,8 @@ mod constants;
 mod failure;
 mod options;
 mod pipeline;
+#[cfg(feature = "scripts")]
+pub mod script;
 
 pub use constants::{DOCUMENT_SAMPLE, MAX_EVIDENCE, MAX_INDEX_BYTES, MAX_SYMBOLS};
 pub use options::{Options, Source, options};
@@ -497,6 +499,8 @@ impl<'c> Database<'c> {
                 "confidence":"derived","evidence":c.evidence,
             })
         }));
+        // The symbols are the index's text: drawn as it has them, never as a number.
+        projections_extractor_sdk::numbers::mark_data(&mut self.relationships);
         Ok(())
     }
 

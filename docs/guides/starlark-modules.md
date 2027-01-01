@@ -276,3 +276,65 @@ def owners(context):
         if artifact["id"].startswith("artifact:org.junit"):
             context.value(artifact["id"], "owner", "testing")
 ```
+
+## Xcode projects
+
+`xcode-modules` offers the same, as `@projections/xcode`:
+`"extractor": {"builtin": "xcode-modules", "script": "<path>.star"}`. Its
+`options` are `projects`, `configuration` and `imports`, as the built-in read
+them.
+
+- **`load("@projections/xcode", "xcode")`** gives `xcode.defaults(options)`; the
+  stage names `xcode.PROJECTS`, `xcode.TARGETS`, `xcode.PINS`, `xcode.GRAPH` and
+  `xcode.LIMITATIONS`; a factory for each (`xcode.projects(paths = None)`,
+  `xcode.targets(configuration = None, imports = None)`, `xcode.pins()`,
+  `xcode.graph(imports = None)`, `xcode.limitations(imports = None)`); and
+  `xcode.VERSION`.
+- **The context** is the graph context the lockfile readers share (above), over
+  the targets and packages, after `xcode.GRAPH`. What the projects and pins say
+  stays as they say it, a package's pin even where it has none, and a stage
+  after the graph is skipped on a revision without a project.
+
+```python
+load("@projections/xcode", "xcode")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return xcode.defaults(options).after(xcode.GRAPH, stage("acme/owners", owners))
+
+def owners(context):
+    for target in context.entities(kind = "target"):
+        if target["data"]["type"] == "application":
+            context.value(target["id"], "owner", "apps")
+```
+
+## SCIP file references
+
+`scip-file-references` offers the same, as `@projections/scip`:
+`"extractor": {"builtin": "scip-file-references", "script": "<path>.star"}`. Its
+`options` are `root`, and `index` or `indexer`, as the built-in read them.
+
+- **`load("@projections/scip", "scip")`** gives `scip.defaults(options)`; the
+  stage names `scip.INDEX`, `scip.DOCUMENTS`, `scip.DEFINITIONS`,
+  `scip.REFERENCES` and `scip.GRAPH`; a factory for each
+  (`scip.index(index = None, indexer = None, root = None)`,
+  `scip.documents(root = None)`, `scip.definitions()`, `scip.references()`,
+  `scip.graph()`); and `scip.VERSION`. An index stage runs the indexer only as
+  the definition's `inputs.indexer` and `inputs.root` say.
+- **The context** is the graph context the lockfile readers share (above), over
+  the files and which refers to which, after `scip.GRAPH`. What the index says
+  of a reference (`references`, `symbolCount`, `symbols`) stays as it says it,
+  and only the index draws a `references` relationship.
+
+```python
+load("@projections/scip", "scip")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return scip.defaults(options).after(scip.GRAPH, stage("acme/owners", owners))
+
+def owners(context):
+    for file in context.entities(kind = "file"):
+        if file["label"].startswith("src/"):
+            context.value(file["id"], "owner", "web")
+```

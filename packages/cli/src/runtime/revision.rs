@@ -11,12 +11,12 @@ use anyhow::{Context, Result, bail};
 use serde_json::Value;
 use tempfile::TempDir;
 
-use super::MAX_BYTES;
 pub use super::entries::read_regular;
 pub(super) use super::entries::{
     listed_entry, listed_path, mode, read_bounded, read_regular_beneath, safe_path, windows_symlink, working_entry, write_entry,
 };
 pub(super) use super::entries::{unsafe_reason, unwritable_reason};
+use super::{MAX_BYTES, scope::Entry};
 use crate::limitation::{self, Limitation};
 
 /// Where a revision's bytes are.
@@ -63,11 +63,11 @@ pub(super) fn named_paths(paths: &[String]) -> String {
 }
 
 /// Whether a projection reading `scope` (everything, when `None`) could read `skipped`.
-fn within(scope: Option<&[String]>, skipped: &str) -> bool {
+fn within(scope: Option<&[Entry]>, skipped: &str) -> bool {
     scope.is_none_or(|scope| {
         super::scope::within(scope, skipped)
             || scope.iter().any(|path| {
-                let path = path.trim_end_matches('/');
+                let path = path.as_str().trim_end_matches('/');
                 path.starts_with(&format!("{skipped}/"))
             })
     })
@@ -124,13 +124,13 @@ impl Revision {
 
     /// The skipped submodules and special entries a projection reading
     /// `scope` (everything, when `None`) could have read.
-    pub(super) fn skipped_within(&self, scope: Option<&[String]>) -> Vec<String> {
+    pub(super) fn skipped_within(&self, scope: Option<&[Entry]>) -> Vec<String> {
         self.skipped.iter().filter(|skipped| within(scope, skipped)).cloned().collect()
     }
 
     /// The paths this platform can't write that a projection reading `scope`
     /// (everything, when `None`) could have read, each with why.
-    pub(super) fn unwritable_within(&self, scope: Option<&[String]>) -> Vec<String> {
+    pub(super) fn unwritable_within(&self, scope: Option<&[Entry]>) -> Vec<String> {
         self.unwritable
             .iter()
             .filter(|(path, _)| within(scope, path))
@@ -139,7 +139,7 @@ impl Revision {
     }
 
     /// The limitations recorded when entries within `scope` were skipped.
-    pub(super) fn skipped_limitations(&self, scope: Option<&[String]>) -> Vec<Limitation> {
+    pub(super) fn skipped_limitations(&self, scope: Option<&[Entry]>) -> Vec<Limitation> {
         let skipped = self.skipped_within(scope);
         let unwritable = self.unwritable_within(scope);
         let mut limitations = Vec::new();

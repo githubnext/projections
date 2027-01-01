@@ -45,7 +45,9 @@ def relative_path(relative: str) -> str:
     """`relative`, a path that must stay within the repository, as a `/`-separated path without `.` segments (empty for
     the root itself); else `InputError`."""
     problem = InputError(f"Path must stay within the repository: {relative}")
-    drive = os.name == "nt" and relative[1:2] == ":"
+    # On Windows a `:` in any segment is a drive (`src/D:cache`), which a join would read on that drive, or an alternate
+    # data stream: the SDK refuses both.
+    drive = os.name == "nt" and ":" in relative
     if "\0" in relative or relative.startswith(_SEPARATORS) or drive:
         raise problem
     for separator in _SEPARATORS[1:]:

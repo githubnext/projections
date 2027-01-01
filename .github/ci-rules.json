@@ -19,6 +19,17 @@
     },
     "suites": ["packages/cli", "examples/renderers/minimal"]
   },
+  "release": {
+    "description": "A release's version commit, a push to a release branch that is the version bump alone (tools version: the manifests' and lockfiles' version lines, CHANGELOG.md and the folded fragments), runs the checks that could catch what the bump changes: tools check over every language's build with the new manifests, the lockfiles and notices (public-product's Linux checks and quick), the documentation (docs), the packages as published (package), and dist's plan and the notes (release-config). No code changed since the cut, whose own full run passed on its first attempt, and the release workflow builds and verifies every artifact before its approval",
+    "jobs": {
+      "quick": true,
+      "docs": true,
+      "public-product": ["ubuntu-latest, checks"],
+      "package": true,
+      "release-config": true,
+      "actions-lock": true
+    }
+  },
   "platforms": {
     "description": "macOS, Windows and WebKit run in full runs (nightly included), with the ci:platforms label, and for platform-dependent code; a break on them alone is caught nightly (decision 0226)",
     "labels": ["ci:platforms"],

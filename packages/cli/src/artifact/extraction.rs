@@ -116,7 +116,7 @@ pub fn validate_extraction(value: &Value) -> Result<Value> {
         normalized_provenance["configuration"] = validate_configuration(configuration)?;
     }
     if let Some(entries) = provenance.get("limitationEntries") {
-        let entries = super::limitation_entries::limitation_entries(entries)?;
+        let entries = super::entries::limitation_entries(entries)?;
         // Both forms say the same limitations, in the same order, so a reader of either reads the same ones.
         if let Some(limitations) = normalized_provenance.get("limitations") {
             let english: Vec<&Value> = entries.as_array().into_iter().flatten().map(|entry| &entry["message"]).collect();

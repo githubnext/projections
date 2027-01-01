@@ -54,11 +54,19 @@ function runs(plan) {
 const rows = cases.map(item => {
   const paths = item.each ? item.files.slice(0, 1) : item.files
   const event = item.events?.[0] ?? 'pull_request'
-  const plan = ciPlan(facts, rules, {paths, event, labels: item.labels ?? [], draft: item.draft ?? false, contents})
+  const plan = ciPlan(facts, rules, {
+    paths,
+    event,
+    labels: item.labels ?? [],
+    draft: item.draft ?? false,
+    release: item.release ?? false,
+    contents,
+  })
   const example = [
     paths.length ? paths.map(path => `\`${path}\``).join(', ') : 'no files',
     ...(item.events ? [`(${item.events[0]})`] : []),
     ...(item.draft ? ['(a draft)'] : []),
+    ...(item.release ? ["(a release branch's version commit)"] : []),
     ...(item.labels ? [`(labels ${item.labels.join(', ')})`] : []),
   ].join(' ')
   return `| ${item.name} | ${example}${item.each && item.files.length > 1 ? ', and each of the others' : ''} | ${runs(plan)} |`
@@ -70,7 +78,7 @@ const text = [
   '# What CI runs for what',
   '',
   "Each case of the CI planner's table (`tools/cli/test/ci-plan.cases.json`), with what a pull request of that change runs",
-  '(or the event or draft it names). A case of several files planned one at a time shows its first.',
+  '(or the event, draft or release branch it names). A case of several files planned one at a time shows its first.',
   '[How the CI planner decides](ci-rules.md) explains the rules, and `npm run tools -- ci explain <files>` explains',
   'any change. Every pull request also runs `changes`, `dollarlint`, `release-fragments`, `dependency-review` and `ci-ok`.',
   "Without macOS, Windows and WebKit (the rules' `platforms`), the browser suites run in Chromium alone.",

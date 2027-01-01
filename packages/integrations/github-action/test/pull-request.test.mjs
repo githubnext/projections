@@ -23,6 +23,7 @@ import {
   comparatorFile,
   comparatorPath,
   comparisonIndex,
+  comparisonNotices,
   manifestProblem,
   maxAnimationSeconds,
   maxBaseRuns,
@@ -2687,6 +2688,16 @@ test(
     rmSync(directory, {recursive: true, force: true})
   },
 )
+
+test("the comment reads a comparison's notices from its entries' English, else from an older CLI's notices", () => {
+  const entry = {
+    message: 'The head changes the comparator file for api.',
+    words: [{id: 'cli.comparator-file-changed', args: {projection: 'api'}}],
+  }
+  assert.deepEqual(comparisonNotices({noticeEntries: [entry], notices: ['Older.']}), [entry.message])
+  assert.deepEqual(comparisonNotices({notices: ['Older.']}), ['Older.'])
+  assert.equal(comparisonNotices({noticeEntries: []}), undefined)
+})
 
 test("the comment keeps as many notices, each as long, as the comparison document's schema allows", () => {
   const schema = JSON.parse(readFileSync(path.join(root, 'packages/schemas/schemas/comparison-document/v0.json'), 'utf8'))

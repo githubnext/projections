@@ -17,10 +17,12 @@
 //
 // In GitHub Actions it writes each job's decision (by job ID), each condition, the affected suites and the browser
 // matrices to the step's outputs, and the jobs with their reasons to its summary; elsewhere it prints the plan as JSON.
+import {spawnSync} from 'node:child_process'
 import {appendFileSync, writeFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {parseArgs} from 'node:util'
 import {changeBetween, changeSince, pushBase} from '../cli/src/lib/ci-change.ts'
+import {notVersionBump} from '../cli/src/lib/ci-release.ts'
 import {git} from '../cli/src/lib/repo.ts'
 import {repoFacts} from '../cli/src/lib/ci-facts.ts'
 import {ciPlan, executions, planOutputs} from '../cli/src/lib/ci-plan.ts'
@@ -35,25 +37,47 @@ const {values} = parseArgs({
     draft: {type: 'boolean', default: false},
     before: {type: 'string'},
     forced: {type: 'boolean', default: false},
+    ref: {type: 'string', default: ''},
     plan: {type: 'string'},
   },
 })
+/**
+ * Whether a release branch's commit's parent is on main, asked of GitHub, since CI's checkout holds two commits: main
+ * is identical to it or ahead of it. Outside CI, or when GitHub can't say, it isn't.
+ */
+function cutOnMain(parent) {
+  const repository = process.env.GITHUB_REPOSITORY
+  if (!parent || !repository) return false
+  const compared = spawnSync('gh', ['api', `repos/${repository}/compare/${parent}...main`, '--jq', '.status'], {encoding: 'utf8'})
+  return compared.status === 0 && ['ahead', 'identical'].includes(compared.stdout.trim())
+}
 // Committed, staged, unstaged and untracked changes since the merge base, as `tools affected` lists them; in CI, the
 // pull request's merge commit against its base. Lockfiles are compared with their versions at the merge base.
 // A push compares with the branch's commit before it (`--before`), however many commits it holds, not HEAD^1.
 const pushed =
   values.before === undefined
     ? undefined
-    : pushBase(values.before, values.forced, sha => git(root, ['cat-file', '-e', `${sha}^{commit}`]) !== undefined)
+    : pushBase(
+        values.before,
+        values.forced,
+        sha => git(root, ['cat-file', '-e', `${sha}^{commit}`]) !== undefined,
+        values.ref,
+        () => cutOnMain(git(root, ['rev-parse', 'HEAD^1'])),
+      )
 const reasons = pushed && 'full' in pushed ? [pushed.full] : []
+// A push to a release branch runs the release set when its commit is the version bump alone, else everything.
+const notBump = pushed && 'release' in pushed ? notVersionBump(root, pushed.release) : undefined
+if (notBump !== undefined) reasons.push(`a push to a release branch that isn't the version bump alone: ${notBump}`)
+const release = pushed !== undefined && 'release' in pushed && notBump === undefined
 let change
-if (pushed && 'since' in pushed) change = changeBetween(root, pushed.since)
+if (pushed && 'release' in pushed) change = changeBetween(root, pushed.release)
+else if (pushed && 'since' in pushed) change = changeBetween(root, pushed.since)
 else if (pushed) change = {commit: 'HEAD', paths: [], contents: undefined}
 else change = changeSince(root, values.base)
 const {commit, paths, contents} = change
 const labels = values.labels.split(',').filter(Boolean)
 const rules = loadCiRules(root)
-const plan = ciPlan(repoFacts(root), rules, {paths, event: values.event, labels, contents, draft: values.draft, reasons})
+const plan = ciPlan(repoFacts(root), rules, {paths, event: values.event, labels, contents, draft: values.draft, reasons, release})
 // The plan, with the checks it runs, for the workflow's artifact: what a run decided and why, after the fact.
 if (values.plan) {
   writeFileSync(
@@ -75,6 +99,7 @@ const files = plan.full.length
 const modes = {
   draft: `A draft pull request: its cheap jobs alone (${list(rules.draft.jobs)}). Marking it ready for review runs its plan.`,
   smoke: `The smoke set: ${rules.smoke.description}.`,
+  release: `The release set, since the cut this version commit bumps passed a full run: ${rules.release.description}.`,
   change: plan.full.length ? `Everything runs: ${plan.full.join('; ')}.` : `${plan.files.length} changed files, by .github/ci-rules.json.`,
 }
 const platforms = plan.platforms.length

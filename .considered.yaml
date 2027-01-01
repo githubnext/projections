@@ -1,5 +1,7 @@
 # File standards for hand-written code (docs/maintainers/file-standards.md). `considered variance add` rewrites
-# this file without its comments; add variances by hand, or restore the comments after.
+# this file without its comments; add variances by hand, or restore the comments after. The variances stay sorted by
+# path with a blank line before each, so changes to neighboring ones merge cleanly: `node tools/scripts/considered.mjs
+# format` lays them out, `lower` keeps them so, and the check fails when they aren't.
 kinds:
   - cohesion
   - declarative
@@ -138,220 +140,256 @@ variances:
     reason: "The Projections workflow's jobs: GitHub Actions resolves a job's `needs` only within its own workflow, so every job ci-ok aggregates, its plan output and its ci-ok and ci-miss entries live here. Each job's steps live in a composite action under .github/actions/, except windows-node's suites, each a line that adds its failure to the job's, and the toolchain they need that no composite action installs (Swift's)."
     metrics:
       scc.code_lines:
-        max: 526
+        max: 529
+
   docs/contracts/extractor-sdks.md:
     kind: declarative
     reason: "The extractor SDKs' page, with the SDK concept table tools/sdkgen writes from packages/schemas/src/sdk-concepts.ts: a row names a concept in every SDK, one column each, and a Markdown table row can't wrap."
     metrics:
       filesystem.longest_line:
         max: 467
-  packages/cli/src/tools/catalog.rs:
-    kind: declarative
-    reason: "Agent tool descriptions: each tool's description is one literal that MCP clients and the VS Code extension's language model tools receive verbatim (packages/integrations/vscode/package.json is generated from it). rustfmt can't wrap a literal."
-    metrics:
-      filesystem.longest_line:
-        max: 1077
-  packages/host/core/src/ui/components/badge.tsx:
-    kind: declarative
-    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
-    metrics:
-      filesystem.longest_line:
-        max: 579
-  packages/host/core/src/ui/components/button.tsx:
-    kind: declarative
-    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
-    metrics:
-      filesystem.longest_line:
-        max: 649
-  packages/host/core/src/ui/components/card.tsx:
-    kind: declarative
-    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
-    metrics:
-      filesystem.longest_line:
-        max: 410
-  packages/host/core/src/ui/components/checkbox.tsx:
-    kind: declarative
-    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
-    metrics:
-      filesystem.longest_line:
-        max: 984
-  packages/host/core/src/ui/components/dropdown-menu.tsx:
-    kind: declarative
-    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
-    metrics:
-      filesystem.longest_line:
-        max: 748
-  packages/host/core/src/ui/components/input.tsx:
-    kind: declarative
-    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
-    metrics:
-      filesystem.longest_line:
-        max: 739
-  packages/host/core/src/ui/components/native-select.tsx:
-    kind: declarative
-    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
-    metrics:
-      filesystem.longest_line:
-        max: 728
-  packages/host/core/src/ui/components/popover.tsx:
-    kind: declarative
-    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
-    metrics:
-      filesystem.longest_line:
-        max: 581
-  packages/host/core/src/ui/components/segmented-control.tsx:
-    kind: declarative
-    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
-    metrics:
-      filesystem.longest_line:
-        max: 463
-  packages/host/core/src/ui/components/select.tsx:
-    kind: declarative
-    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
-    metrics:
-      filesystem.longest_line:
-        max: 953
-  packages/host/core/src/ui/components/tabs.tsx:
-    kind: declarative
-    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
-    metrics:
-      filesystem.longest_line:
-        max: 918
-  packages/host/core/src/ui/components/toggle-group.tsx:
-    kind: declarative
-    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
-    metrics:
-      filesystem.longest_line:
-        max: 1031
-  packages/host/core/src/ui/components/toggle.tsx:
-    kind: declarative
-    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
-    metrics:
-      filesystem.longest_line:
-        max: 601
-  packages/host/core/src/ui/components/tooltip.tsx:
-    kind: declarative
-    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
-    metrics:
-      filesystem.longest_line:
-        max: 804
-  packages/host/core/src/ui/pickers.tsx:
-    kind: declarative
-    reason: "Tailwind class lists: each element's classes are one string, as in the shadcn components beside it (packages/host/core/src/ui/components). oxfmt can't wrap a string."
-    metrics:
-      filesystem.longest_line:
-        max: 455
-  packages/host/core/src/ui/view-controls.tsx:
-    kind: declarative
-    reason: "Tailwind class lists: each element's classes are one string, as in the shadcn components beside it (packages/host/core/src/ui/components). oxfmt can't wrap a string."
-    metrics:
-      filesystem.longest_line:
-        max: 530
-  packages/renderers/database/src/styles.css:
-    kind: cohesion
-    reason: "The database renderer's canvas, cards, rows and tags in one sheet, each part's rules beside the parts it sits in. Writing its two-value paddings and margins as their block and inline halves (CSS logical properties, docs/maintainers/linting.md) took it past 500 lines with nothing new in it."
-    metrics:
-      scc.code_lines:
-        max: 503
-  packages/renderers/kit/styles/layout.css:
-    kind: cohesion
-    reason: "The kit's layout components (groups, entity cards, their fields and relationships) in one sheet, each part's rules beside the parts it sits in. Writing its two-value paddings and margins as their block and inline halves (CSS logical properties, docs/maintainers/linting.md) took it past 500 lines with nothing new in it."
-    metrics:
-      scc.code_lines:
-        max: 507
-  packages/renderers/kit/styles/table.css:
-    kind: cohesion
-    reason: "The kit's data table: its rows, cells and the lines between them in one sheet, as the table guide describes them (docs/guides/renderer-kit-tables.md). Writing its two-value paddings and margins as their block and inline halves (CSS logical properties, docs/maintainers/linting.md) took it past 500 lines with nothing new in it."
-    metrics:
-      scc.code_lines:
-        max: 502
-  packages/renderers/sdk/icons.css:
-    kind: declarative
-    reason: "Each drawn icon's bare glyph default is one percent-encoded SVG data URL (the SDK's bareIconValues, which icons.test.mjs holds it equal to), each straight stroke in it carrying its own one-pixel, non-scaling width. CSS can't split a url() token, and oxfmt can't wrap one."
-    metrics:
-      filesystem.longest_line:
-        max: 599
-  packages/renderers/testing/src/checks/catalog.ts:
-    kind: declarative
-    reason: "The renderer check catalog: each check's explanation is one string, shown verbatim in check reports and the docs. A catalog reads best as one list; oxfmt can't wrap a string."
-    metrics:
-      filesystem.longest_line:
-        max: 735
-  packages/schemas/src/typebox/comparator-tests.ts:
-    kind: declarative
-    reason: "Schema descriptions: each `description` is one string, published verbatim in the JSON Schema and the generated schema reference. oxfmt can't wrap a string."
-    metrics:
-      filesystem.longest_line:
-        max: 485
-  packages/schemas/src/typebox/comparator.ts:
-    kind: declarative
-    reason: "Schema descriptions: each `description` is one string, published verbatim in the JSON Schema and the generated schema reference. oxfmt can't wrap a string."
-    metrics:
-      filesystem.longest_line:
-        max: 410
-  tools/scripts/reference-docs/agents.mjs:
-    kind: declarative
-    reason: "The agent prompt files' task steps: each step is one string, written verbatim as one list item of docs/agents/*.md. oxfmt can't wrap a string."
-    metrics:
-      filesystem.longest_line:
-        max: 487
+
   docs/setup/quick-start.md:
     kind: cohesion
     reason: "The setup prompt in its ```prompt block is pasted whole into a coding agent; it stays one line so pasting it doesn't break it apart or submit it early."
     metrics:
       filesystem.longest_line:
         max: 490
+
+  packages/cli/src/tools/catalog.rs:
+    kind: declarative
+    reason: "Agent tool descriptions: each tool's description is one literal that MCP clients and the VS Code extension's language model tools receive verbatim (packages/integrations/vscode/package.json is generated from it). rustfmt can't wrap a literal."
+    metrics:
+      filesystem.longest_line:
+        max: 1077
+
   packages/engine/verified/src/components.rs:
     kind: cohesion
     reason: &verus-proofs 'Verus proofs: scc counts every `&&`, `||`, `==>` and `if` in a `requires`, `ensures`, invariant or spec function as a branch, though these are logical formulas Verus checks and erases, not code that runs. A proof stays beside the function it proves, as Verus requires. packages/engine/VERIFICATION.md measures proof against code.'
     metrics:
       scc.complexity:
         max: 170
+
   packages/engine/verified/src/content.rs:
     kind: cohesion
     reason: *verus-proofs
     metrics:
       scc.complexity:
         max: 176
+
   packages/engine/verified/src/correspondence.rs:
     kind: cohesion
     reason: *verus-proofs
     metrics:
       scc.complexity:
         max: 87
+
   packages/engine/verified/src/generated.rs:
     kind: cohesion
     reason: *verus-proofs
     metrics:
       scc.complexity:
         max: 186
+
   packages/engine/verified/src/keys.rs:
     kind: cohesion
     reason: *verus-proofs
     metrics:
       scc.complexity:
         max: 125
+
   packages/engine/verified/src/sort.rs:
     kind: cohesion
     reason: *verus-proofs
     metrics:
       scc.complexity:
         max: 202
+
   packages/engine/verified/src/tolerance.rs:
     kind: cohesion
     reason: *verus-proofs
     metrics:
       scc.complexity:
         max: 88
+
   packages/engine/verified/src/waves.rs:
     kind: cohesion
     reason: *verus-proofs
     metrics:
       scc.complexity:
         max: 82
+
   packages/extractors/typescript-support/src/typescript/text.ts:
     kind: cohesion
     reason: "typeText is one closure: its renderers (type, body, reference, union, signature, member and the rest) recurse into one another and share its per-checker state (the unresolved types met, the declarations being rendered, the files named), so splitting it would thread that state through every call. It measured 60 only while a regular expression literal's quote made the line counter read the rest of the file as a string."
     metrics:
       scc.complexity:
         max: 96
+
+  packages/host/core/src/ui/components/badge.tsx:
+    kind: declarative
+    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
+    metrics:
+      filesystem.longest_line:
+        max: 579
+
+  packages/host/core/src/ui/components/button.tsx:
+    kind: declarative
+    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
+    metrics:
+      filesystem.longest_line:
+        max: 649
+
+  packages/host/core/src/ui/components/card.tsx:
+    kind: declarative
+    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
+    metrics:
+      filesystem.longest_line:
+        max: 410
+
+  packages/host/core/src/ui/components/checkbox.tsx:
+    kind: declarative
+    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
+    metrics:
+      filesystem.longest_line:
+        max: 984
+
+  packages/host/core/src/ui/components/dropdown-menu.tsx:
+    kind: declarative
+    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
+    metrics:
+      filesystem.longest_line:
+        max: 748
+
+  packages/host/core/src/ui/components/input.tsx:
+    kind: declarative
+    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
+    metrics:
+      filesystem.longest_line:
+        max: 739
+
+  packages/host/core/src/ui/components/native-select.tsx:
+    kind: declarative
+    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
+    metrics:
+      filesystem.longest_line:
+        max: 728
+
+  packages/host/core/src/ui/components/popover.tsx:
+    kind: declarative
+    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
+    metrics:
+      filesystem.longest_line:
+        max: 581
+
+  packages/host/core/src/ui/components/segmented-control.tsx:
+    kind: declarative
+    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
+    metrics:
+      filesystem.longest_line:
+        max: 463
+
+  packages/host/core/src/ui/components/select.tsx:
+    kind: declarative
+    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
+    metrics:
+      filesystem.longest_line:
+        max: 953
+
+  packages/host/core/src/ui/components/tabs.tsx:
+    kind: declarative
+    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
+    metrics:
+      filesystem.longest_line:
+        max: 918
+
+  packages/host/core/src/ui/components/toggle-group.tsx:
+    kind: declarative
+    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
+    metrics:
+      filesystem.longest_line:
+        max: 1031
+
+  packages/host/core/src/ui/components/toggle.tsx:
+    kind: declarative
+    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
+    metrics:
+      filesystem.longest_line:
+        max: 601
+
+  packages/host/core/src/ui/components/tooltip.tsx:
+    kind: declarative
+    reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
+    metrics:
+      filesystem.longest_line:
+        max: 804
+
+  packages/host/core/src/ui/pickers.tsx:
+    kind: declarative
+    reason: "Tailwind class lists: each element's classes are one string, as in the shadcn components beside it (packages/host/core/src/ui/components). oxfmt can't wrap a string."
+    metrics:
+      filesystem.longest_line:
+        max: 455
+
+  packages/host/core/src/ui/view-controls.tsx:
+    kind: declarative
+    reason: "Tailwind class lists: each element's classes are one string, as in the shadcn components beside it (packages/host/core/src/ui/components). oxfmt can't wrap a string."
+    metrics:
+      filesystem.longest_line:
+        max: 530
+
+  packages/renderers/database/src/styles.css:
+    kind: cohesion
+    reason: "The database renderer's canvas, cards, rows and tags in one sheet, each part's rules beside the parts it sits in. Writing its two-value paddings and margins as their block and inline halves (CSS logical properties, docs/maintainers/linting.md) took it past 500 lines with nothing new in it."
+    metrics:
+      scc.code_lines:
+        max: 503
+
+  packages/renderers/kit/styles/layout.css:
+    kind: cohesion
+    reason: "The kit's layout components (groups, entity cards, their fields and relationships) in one sheet, each part's rules beside the parts it sits in. Writing its two-value paddings and margins as their block and inline halves (CSS logical properties, docs/maintainers/linting.md) took it past 500 lines with nothing new in it."
+    metrics:
+      scc.code_lines:
+        max: 507
+
+  packages/renderers/kit/styles/table.css:
+    kind: cohesion
+    reason: "The kit's data table: its rows, cells and the lines between them in one sheet, as the table guide describes them (docs/guides/renderer-kit-tables.md). Writing its two-value paddings and margins as their block and inline halves (CSS logical properties, docs/maintainers/linting.md) took it past 500 lines with nothing new in it."
+    metrics:
+      scc.code_lines:
+        max: 502
+
+  packages/renderers/sdk/icons.css:
+    kind: declarative
+    reason: "Each drawn icon's bare glyph default is one percent-encoded SVG data URL (the SDK's bareIconValues, which icons.test.mjs holds it equal to), each straight stroke in it carrying its own one-pixel, non-scaling width. CSS can't split a url() token, and oxfmt can't wrap one."
+    metrics:
+      filesystem.longest_line:
+        max: 599
+
+  packages/renderers/testing/src/checks/catalog.ts:
+    kind: declarative
+    reason: "The renderer check catalog: each check's explanation is one string, shown verbatim in check reports and the docs. A catalog reads best as one list; oxfmt can't wrap a string."
+    metrics:
+      filesystem.longest_line:
+        max: 735
+
+  packages/schemas/src/typebox/comparator-tests.ts:
+    kind: declarative
+    reason: "Schema descriptions: each `description` is one string, published verbatim in the JSON Schema and the generated schema reference. oxfmt can't wrap a string."
+    metrics:
+      filesystem.longest_line:
+        max: 485
+
+  packages/schemas/src/typebox/comparator.ts:
+    kind: declarative
+    reason: "Schema descriptions: each `description` is one string, published verbatim in the JSON Schema and the generated schema reference. oxfmt can't wrap a string."
+    metrics:
+      filesystem.longest_line:
+        max: 410
+
+  tools/scripts/reference-docs/agents.mjs:
+    kind: declarative
+    reason: "The agent prompt files' task steps: each step is one string, written verbatim as one list item of docs/agents/*.md. oxfmt can't wrap a string."
+    metrics:
+      filesystem.longest_line:
+        max: 487

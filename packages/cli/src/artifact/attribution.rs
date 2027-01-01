@@ -14,6 +14,7 @@
 //! `--remote`), extracting it with the head's configuration as well would separate
 //! the configuration's changes from the code's rather than only naming them.
 
+use crate::notice::Notice;
 use anyhow::{Context, Result, ensure};
 use serde_json::Value;
 
@@ -137,13 +138,19 @@ pub fn document_attribution_notices(document: &Value) -> AttributionNotices {
 /// A comparison document's notices in the order it shows them: its
 /// attribution lead first, since it qualifies every change, then `notices`
 /// without its attribution notices, then its note. At most `limit`: past it,
-/// the others are cut from the end, never the lead or the note.
-pub fn ordered_notices(document: &Value, notices: &[String], limit: usize) -> Vec<String> {
+/// the others are cut from the end, never the lead or the note. The lead and
+/// the note are worded from the document's `attribution`, which hosts word
+/// themselves, so they are English alone ([`crate::notice`]).
+pub fn ordered_notices(document: &Value, notices: &[Notice], limit: usize) -> Vec<Notice> {
     let AttributionNotices { lead, note } = document_attribution_notices(document);
-    let own = |notice: &&String| Some(*notice) == lead.as_ref() || Some(*notice) == note.as_ref();
+    let own = |notice: &&Notice| Some(notice.english()) == lead.as_deref() || Some(notice.english()) == note.as_deref();
     let room = limit.saturating_sub(usize::from(lead.is_some()) + usize::from(note.is_some()));
-    let others = notices.iter().filter(|notice| !own(notice)).take(room).cloned();
-    lead.clone().into_iter().chain(others).chain(note.clone()).collect()
+    let others: Vec<Notice> = notices.iter().filter(|notice| !own(notice)).take(room).cloned().collect();
+    lead.map(Notice::plain)
+        .into_iter()
+        .chain(others)
+        .chain(note.map(Notice::plain))
+        .collect()
 }
 
 /// What one difference says, lowercase, to join with the others.

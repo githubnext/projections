@@ -48,6 +48,10 @@
             "type": "boolean",
             "description": "A draft pull request"
           },
+          "release": {
+            "type": "boolean",
+            "description": "A push to a release branch whose commit is the version bump alone"
+          },
           "events": {
             "type": "array",
             "items": {
@@ -75,10 +79,14 @@
                   },
                   {
                     "type": "string",
+                    "const": "release"
+                  },
+                  {
+                    "type": "string",
                     "const": "change"
                   }
                 ],
-                "description": "How the plan is made: a draft's cheap jobs, the smoke set, or following the change"
+                "description": "How the plan is made: a draft's cheap jobs, the smoke set, the release set, or following the change"
               },
               "platforms": {
                 "type": "boolean",

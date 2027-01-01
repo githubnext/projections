@@ -610,6 +610,21 @@
       }
     },
     {
+      "concept": "A path the definition declares",
+      "cells": {
+        "typescript": {"gap":"not yet (#1787)"},
+        "python": {"gap":"not yet (#1787)"},
+        "rust": ["Context::declared_path"],
+        "go": {"gap":"not yet (#1787)"},
+        "dotnet": {"gap":"not yet (#1787)"},
+        "java": {"gap":"not yet (#1787)"},
+        "swift": {"gap":"not yet (#1787)"},
+        "elixir": {"gap":"not yet (#1787)"},
+        "php": {"gap":"not yet (#1787)"},
+        "ruby": {"gap":"not yet (#1787)"}
+      }
+    },
+    {
       "concept": "Report the subject's presence",
       "cells": {
         "typescript": ["extraction()"],

@@ -131,6 +131,8 @@ pub(crate) fn check_paths(paths: &[String], label: &str) -> Result<Vec<String>> 
     (|| {
         for path in paths {
             text(&json!(path), label)?;
+            // A declared path separates its folders with `/` alone, on every system.
+            projections_extractor_sdk::declared(path)?;
         }
         ensure!(!paths.is_empty(), "{label} must name at least one path");
         paths.iter().map(|path| crate::files::join("", path)).collect()

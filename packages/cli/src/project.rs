@@ -9,7 +9,7 @@
 //! with it. [`resolve`] turns one into a repository-relative path.
 //! See docs/runner/execution.md#nested-projects.
 
-use anyhow::{Result, bail, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use serde_json::Value;
 use std::{path::Path, sync::OnceLock};
 
@@ -102,6 +102,33 @@ pub fn resolve(relative: &str) -> Result<String> {
     projections_extractor_sdk::project_path(prefix(), relative)
 }
 
+/// The files a built-in's inputs name, repository-relative, when it reads only
+/// those: the scope it applies when its definition declares none, or `None`.
+/// Fails when a path one of those inputs declares, a glob it leaves out of its
+/// scope included, holds a `\`, as no declared path may, or leaves the
+/// repository: a scope that can't apply is never widened to the whole revision.
+pub fn implied_scope(definition: &Value) -> Result<Option<Vec<String>>> {
+    let Some(builtin) = crate::extractors::builtin(definition) else {
+        return Ok(None);
+    };
+    for name in crate::extractors::scope_inputs(builtin) {
+        let given = &definition["inputs"][name];
+        let paths = given
+            .as_str()
+            .into_iter()
+            .chain(given.as_array().into_iter().flatten().filter_map(Value::as_str));
+        for path in paths {
+            let label = format!("inputs.{name}");
+            crate::artifact::declared(path, &label)?;
+            resolve(path).with_context(|| format!("{label} names {path}, which leaves the repository"))?;
+        }
+    }
+    let Some(named) = crate::extractors::scope(builtin, &definition["inputs"]) else {
+        return Ok(None);
+    };
+    named.iter().map(|path| resolve(path)).collect::<Result<_>>().map(Some)
+}
+
 /// Fails, naming the field, when a path a definition declares (its sources,
 /// comparator file, renderer bundle or scope) leaves the repository from this
 /// project.
@@ -129,6 +156,16 @@ pub fn check(definition: &Value) -> Result<()> {
     }
     for (index, path) in definition["execution"]["scope"].as_array().into_iter().flatten().enumerate() {
         paths.push((format!("/execution/scope/{index}"), path));
+    }
+    // The files a built-in's inputs name scope it, so one it can't be scoped to fails here rather than widening it.
+    if let Err(error) = implied_scope(definition) {
+        // Its input's field, or the inputs when it names none.
+        let pointer = crate::artifact::error_pointer(&error).unwrap_or_else(|| "/inputs".into());
+        return Err(crate::artifact::FieldError {
+            pointer,
+            message: format!("{error:#}"),
+        }
+        .into());
     }
     for (pointer, path) in paths {
         let path = path.as_str().unwrap_or_default();

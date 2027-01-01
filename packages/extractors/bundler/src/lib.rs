@@ -138,9 +138,10 @@ impl<'c> Database<'c> {
             None => beside("Gemfile.lock"),
         };
         // The subject is the lockfile; a gem that tracks none is its gemspec, whose declarations stand in for it.
+        let named = gemspec.is_some();
         if !cx.exists(&path)?
             && let Some(gemspec) = gemspec.map_or_else(|| gemspec::beside(cx, &path), |path| Ok(Some(path)))?
-            && cx.subject_exists(&gemspec)?
+            && gemspec_anchor(cx, &gemspec, named)?
         {
             self.subject = Some(Subject::Gemspec(gemspec));
             return Ok(());
@@ -471,6 +472,18 @@ pub fn lockfile_graph(lockfile: &Lockfile, path: &str) -> Graph {
         metadata: object(json!({"lockfile": path, "unresolved": unresolved, "limitations": limitations})),
         gems: gems.into_iter().map(|gem| (gem.id, gem.first)).collect(),
     }
+}
+
+/// Whether the gemspec `path`, the subject's anchor, exists, recorded as the subject's: as a declared path when
+/// `inputs.gemspec` names it (`named`), else as the file beside the lockfile the revision lists, whose name may hold a
+/// `\` where the system allows one.
+fn gemspec_anchor(cx: &Context, path: &str, named: bool) -> Result<bool> {
+    if named {
+        return cx.subject_exists(path);
+    }
+    let exists = cx.exists(path)?;
+    cx.subject_found(path, exists);
+    Ok(exists)
 }
 
 #[cfg(test)]

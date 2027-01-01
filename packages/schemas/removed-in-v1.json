@@ -23,6 +23,34 @@
       "decision": "0222"
     },
     {
+      "schema": "comparison-document/v0",
+      "pointer": "/properties/notices",
+      "replacement": "`noticeEntries`: each notice's English as `message`, with the CLI's words for it (`words`) where it wrote them.",
+      "upgrade": "Drops `notices` and keeps `noticeEntries`. An older document without entries gets one `{message}` per string of `notices`, in order.",
+      "decision": "0222"
+    },
+    {
+      "schema": "cli/batch/v0",
+      "pointer": "/$defs/result/properties/notices",
+      "replacement": "A result's `noticeEntries`: each notice's English as `message`, with the CLI's words for it (`words`) where it wrote them.",
+      "upgrade": "Drops `notices` and keeps `noticeEntries`. Output of an older CLI without entries gets one `{message}` per string of `notices`, in order.",
+      "decision": "0222"
+    },
+    {
+      "schema": "cli/pull-request/v0",
+      "pointer": "/properties/changedProjections/items/properties/notices",
+      "replacement": "A changed projection's `noticeEntries`: each notice's English as `message`, with the CLI's words for it (`words`) where it wrote them.",
+      "upgrade": "Drops `notices` and keeps `noticeEntries`. Output of an older CLI without entries gets one `{message}` per string of `notices`, in order.",
+      "decision": "0222"
+    },
+    {
+      "schema": "cli/validation/v0",
+      "pointer": "/properties/notices",
+      "replacement": "`noticeEntries`: each notice's English as `message`, with the CLI's words for it (`words`) where it wrote them.",
+      "upgrade": "Drops `notices` and keeps `noticeEntries`. Output of an older CLI without entries gets one `{message}` per string of `notices`, in order.",
+      "decision": "0222"
+    },
+    {
       "schema": "comparison/v0",
       "pointer": "/$defs/varied/properties/generated",
       "replacement": "The change's `generated` list, separate from `varied`, which keeps volatile values only.",

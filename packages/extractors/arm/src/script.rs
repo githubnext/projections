@@ -64,6 +64,7 @@ const RULES: GraphRules = GraphRules {
     // And the relationships the containment, references and dependencies stages draw, which share the items' IDs: an
     // entity a script adds before a later stage draws one would take its ID.
     drawn_ids: &[UNNAMESPACED, "contains:", "references:"],
+    drawn_kinds: &[],
     owns: &[],
 };
 

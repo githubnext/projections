@@ -83,6 +83,7 @@ const RULES: GraphRules = GraphRules {
         "workflows",
     ],
     drawn_ids: &["workflow:", "group:"],
+    drawn_kinds: &[],
     owns: &[],
 };
 

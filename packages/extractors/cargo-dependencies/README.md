@@ -39,7 +39,7 @@ follow the registry at extraction time, and the extraction says so. An older
 Cargo reads and may update the workspace's own lockfile, and in place it can't
 ignore one Git ignores: that extraction is marked approximate.
 
-Shared input, path and trust rules for native ecosystem extractors are in
+Shared input, path and tool rules for native ecosystem extractors are in
 [the extractors overview](../README.md#ecosystem-extractors).
 
 ## Extending
@@ -79,10 +79,10 @@ fn main() -> std::process::ExitCode {
 }
 ```
 
-It runs a command, so it requires `--trust` whatever its inputs, as every custom
-extractor does. The [`cargo-packages` README](../cargo-packages/README.md)
-describes the core (`resolve`, `model`, the IDs), the stages, and the example
-its extension conformance test runs.
+It runs a command whatever its inputs, as every custom extractor does. The
+[`cargo-packages` README](../cargo-packages/README.md) describes the core
+(`resolve`, `model`, the IDs), the stages, and the example its extension
+conformance test runs.
 
 **Without Rust (experimental):** a convention can be a
 [Starlark script](../../../docs/guides/starlark-scripts.md#dependency-lockfiles)
@@ -90,7 +90,7 @@ the CLI runs itself, with no toolchain or build. Its stage goes after the graph
 stage and gets the shared graph context: it reads the packages, sets values of
 its own, removes a package with every relationship to it, and reports warnings.
 What the metadata says about a package stays as it says it. The definition names
-the built-in and the script, and runs with `--trust`:
+the built-in and the script:
 
 ```python
 load("@projections/cargo", "cargo")

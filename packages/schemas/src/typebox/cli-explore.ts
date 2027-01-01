@@ -160,16 +160,20 @@ export const SweepChangeSchema = define(
 )
 
 /**
- * Whether a projection could be swept: `ready`, skipped because it needs `--trust`, failed to prepare, `timedOut`: its
+ * Whether a projection could be swept: `ready`, failed to prepare, `timedOut`: its
  * extraction timed out on 3 consecutive revisions, so the sweep skipped the rest, or `blocked`: every extraction the
  * sweep made of it failed, those of changes outside its relevance hints included, so it can't run here as defined; its
  * `error` is the first, and it has no `signal`. A candidate with a need explore reports as unmet (an install, or one it
- * marks `blocking`) is `blocked` without being swept, with those `needs`, unless named with `-p`.
+ * marks `blocking`) is `blocked` without being swept, with those `needs`, unless named with `-p`. `trust` is no longer
+ * written: every command runs projections' code, as a test runner runs tests. v0 keeps it so older sweeps still read.
  */
 export const SweepProjectionStatusSchema = define(
   'cli/sweep',
   'projectionStatus',
-  Type.Enum(['ready', 'trust', 'failed', 'timedOut', 'blocked']),
+  Type.Enum(['ready', 'trust', 'failed', 'timedOut', 'blocked'], {
+    description:
+      "`ready`, `failed` (it failed to prepare), `timedOut` or `blocked`. `trust` is deprecated and no longer written: every command runs projections' code, as a test runner runs tests, so no projection is skipped for it.",
+  }),
 )
 
 /**
@@ -206,7 +210,7 @@ export const SweepProjectionSchema = define(
       prepares: Type.Optional(
         Type.Array(Type.String(), {
           description:
-            "For a projection an untrusted sweep skipped (`status` `trust`) because it runs the environment's prepare steps, which run repository code: those steps.",
+            "No longer written. It named the environment's prepare steps of a projection skipped with `status` `trust`, which no sweep writes now that every command runs projections' code.",
         }),
       ),
       signal: Type.Optional(
@@ -254,14 +258,14 @@ export const SweepProjectionSchema = define(
           description:
             "The window's changes that touched the files it reads: the paths its `execution.scope` names; else its relevance hints, its definition's `relevance` or, without it, its built-in extractor's default for its inputs; else, for a projection that may read any file, all of them. " +
             'It sampled its changes from these, and its signal weighs how often it changed on them by how often changes touch it.' +
-            " Absent for a projection the sweep doesn't run (one that needs `--trust`, failed to prepare or can't run yet), which samples none.",
+            " Absent for a projection the sweep doesn't run (one that failed to prepare or can't run yet), which samples none.",
         }),
       ),
       sampled: Type.Optional(
         annotated(Count, {
           description:
             "The changes it sampled from those `touching` it: people's first, spread across them, and bots' only in the slots left (all of them when fewer than `--last`), none when no change touched it." +
-            " Absent for a projection the sweep doesn't run (one that needs `--trust`, failed to prepare or can't run yet), which samples none.",
+            " Absent for a projection the sweep doesn't run (one that failed to prepare or can't run yet), which samples none.",
         }),
       ),
       outsideHints: Type.Optional(
@@ -389,7 +393,7 @@ export const SweepNoteSchema = define('cli/sweep', 'note', Type.String())
 /** The changes a sweep swept: those the projections it runs sampled. */
 const SweptChangesSchema = Type.Array(SweepChangeSchema, {
   description:
-    "The changes swept: those the projections the sweep runs sampled. One it doesn't run (it needs `--trust`, failed to prepare or can't run yet) samples none, so its changes count neither here nor in `botChanges`.",
+    "The changes swept: those the projections the sweep runs sampled. One it doesn't run (it failed to prepare or can't run yet) samples none, so its changes count neither here nor in `botChanges`.",
 })
 
 /** The JSON Schema of `projections.sweep`, what `projections explore --sweep --json` prints. */

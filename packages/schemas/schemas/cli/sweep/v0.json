@@ -10,7 +10,7 @@
     "format": {"type": "string", "const": "projections.sweep"},
     "version": {"type": "number", "const": 0},
     "changes": {
-      "description": "The changes swept: those the projections the sweep runs sampled. One it doesn't run (it needs `--trust`, failed to prepare or can't run yet) samples none, so its changes count neither here nor in `botChanges`.",
+      "description": "The changes swept: those the projections the sweep runs sampled. One it doesn't run (it failed to prepare or can't run yet) samples none, so its changes count neither here nor in `botChanges`.",
       "type": "array",
       "items": {"$ref": "#/$defs/change"}
     },
@@ -60,7 +60,10 @@
         }
       }
     },
-    "projectionStatus": {"enum": ["ready", "trust", "failed", "timedOut", "blocked"]},
+    "projectionStatus": {
+      "description": "`ready`, `failed` (it failed to prepare), `timedOut` or `blocked`. `trust` is deprecated and no longer written: every command runs projections' code, as a test runner runs tests, so no projection is skipped for it.",
+      "enum": ["ready", "trust", "failed", "timedOut", "blocked"]
+    },
     "projection": {
       "description": "One projection of the sweep, and its tally over the changes it sampled.",
       "type": "object",
@@ -87,7 +90,7 @@
           "items": {"$ref": "https://schemas.projections.githubnext.com/cli/explore/v0.json#/$defs/need"}
         },
         "prepares": {
-          "description": "For a projection an untrusted sweep skipped (`status` `trust`) because it runs the environment's prepare steps, which run repository code: those steps.",
+          "description": "No longer written. It named the environment's prepare steps of a projection skipped with `status` `trust`, which no sweep writes now that every command runs projections' code.",
           "type": "array",
           "items": {"type": "string"}
         },
@@ -164,13 +167,13 @@
           "maximum": 9007199254740991
         },
         "touching": {
-          "description": "The window's changes that touched the files it reads: the paths its `execution.scope` names; else its relevance hints, its definition's `relevance` or, without it, its built-in extractor's default for its inputs; else, for a projection that may read any file, all of them. It sampled its changes from these, and its signal weighs how often it changed on them by how often changes touch it. Absent for a projection the sweep doesn't run (one that needs `--trust`, failed to prepare or can't run yet), which samples none.",
+          "description": "The window's changes that touched the files it reads: the paths its `execution.scope` names; else its relevance hints, its definition's `relevance` or, without it, its built-in extractor's default for its inputs; else, for a projection that may read any file, all of them. It sampled its changes from these, and its signal weighs how often it changed on them by how often changes touch it. Absent for a projection the sweep doesn't run (one that failed to prepare or can't run yet), which samples none.",
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
         },
         "sampled": {
-          "description": "The changes it sampled from those `touching` it: people's first, spread across them, and bots' only in the slots left (all of them when fewer than `--last`), none when no change touched it. Absent for a projection the sweep doesn't run (one that needs `--trust`, failed to prepare or can't run yet), which samples none.",
+          "description": "The changes it sampled from those `touching` it: people's first, spread across them, and bots' only in the slots left (all of them when fewer than `--last`), none when no change touched it. Absent for a projection the sweep doesn't run (one that failed to prepare or can't run yet), which samples none.",
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991

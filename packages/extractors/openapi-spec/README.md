@@ -41,8 +41,8 @@ see [Extending](#extending).
 
 ## How the document is read
 
-Statically, and only the document: no generator, toolchain, network or trust, so
-it is quick and works on every revision. The input is also the projection's
+Statically, and only the document: no generator, toolchain or network, so it is
+quick and works on every revision. The input is also the projection's
 [scope](../../../docs/runner/execution.md#scopes), so a commit that doesn't
 touch the document reuses its extraction.
 
@@ -249,8 +249,7 @@ extension conformance test runs.
 
 **Without Rust (experimental):** the same stage can be a
 [Starlark script](../../../docs/guides/starlark-scripts.md) the CLI runs itself,
-with no toolchain or build. The definition names the built-in and the script,
-and runs with `--trust`:
+with no toolchain or build. The definition names the built-in and the script:
 
 ```python
 load("@projections/openapi", "openapi")

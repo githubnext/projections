@@ -12,7 +12,7 @@ calls, extends or implements the library.
 - ID: `php-public-api`
 - Extraction schema: [`api/v0`](../../reference/schemas/api.md)
 - Drawn by default with: [`api`](../renderers/api.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `composer.json`, `**/composer.json`
 
@@ -27,16 +27,15 @@ parameter becoming required, a return type becoming nullable, a method removed
 from a class or added to an interface, a constant's value changing or a method
 being deprecated all stand out at a glance.
 
-It needs PHP 8.3 or newer on `PATH`, outside the repository, which runs its
-program with PHP's built-in extensions alone (`php -n`); it installs nothing,
-and needs no Composer, no `vendor` directory and no `--trust`, since it reads
-the source as text and runs none of it. A revision without the package's
-`composer.json` needs no PHP. Applications, such as a Laravel or Symfony site,
-aren't libraries that other code calls, so `projections explore` doesn't propose
-it for them. For Python use [`python-public-api`](python-public-api.md), for
-TypeScript use [`typescript-public-api`](typescript-public-api.md), and for the
-packages a PHP project depends on use
-[`composer-dependencies`](composer-dependencies.md).
+It needs PHP 8.3 or newer on `PATH`, which runs its program with PHP's built-in
+extensions alone (`php -n`); it installs nothing, and needs no Composer and no
+`vendor` directory, since it reads the source as text and runs none of it. A
+revision without the package's `composer.json` needs no PHP. Applications, such
+as a Laravel or Symfony site, aren't libraries that other code calls, so
+`projections explore` doesn't propose it for them. For Python use
+[`python-public-api`](python-public-api.md), for TypeScript use
+[`typescript-public-api`](typescript-public-api.md), and for the packages a PHP
+project depends on use [`composer-dependencies`](composer-dependencies.md).
 
 In a repository with several libraries, `projections explore` proposes the
 root's and at most eight below it, each with `inputs.root`. It proposes first
@@ -48,9 +47,9 @@ definition with `inputs.root`.
 
 ## Requirements
 
-- **PHP 8.3 or newer** on `PATH`, outside the repository: `projections doctor`
-  checks it. Before this release it needed nothing; it moved to PHP so a team
-  extends it in the language it writes
+- **PHP 8.3 or newer** on `PATH`: `projections doctor` checks it. Before this
+  release it needed nothing; it moved to PHP so a team extends it in the
+  language it writes
   ([0092](../../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
 - **macOS and Windows** read the working tree from a copy with no links in it,
   which the runner makes in a private directory, because PHP there can't tell a

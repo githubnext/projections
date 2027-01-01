@@ -11,7 +11,7 @@ and whether those changes break downstream callers.
 - ID: `dotnet-public-api`
 - Extraction schema: [`api/v0`](../../reference/schemas/api.md)
 - Drawn by default with: [`api`](../renderers/api.md)
-- Needs `--trust`: When it runs ecosystem tools or repository code
+- Runs tools: When an input asks for them: ecosystem tools or repository code
   (`when-executing-tools`)
 - Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 - Suggested when the repository has: `**/*.csproj`
@@ -33,7 +33,7 @@ automatically. Pairing it with the
 every change using the .NET SDK's ApiCompat rules, distinguishing binary breaks
 from source breaks.
 
-Extraction requires `--trust` and the project's .NET SDK (see
+Extraction builds your project with its .NET SDK, running its code (see
 [What it reads](#what-it-reads)), and currently supports C# projects. For
 TypeScript use [`typescript-public-api`](typescript-public-api.md), for Rust use
 [`rust-public-api`](rust-public-api.md), and for Go use
@@ -63,8 +63,8 @@ multi-targeted project and a `configuration` (default `Release`):
   Roslyn instance from the SDK that ran the build (selected by `global.json`).
   This requires .NET SDK 8.0.100 or newer, either as `dotnet` on `PATH` or via
   the `dotnet` input.
-- **`--trust`** is required because MSBuild targets and source generators run
-  repository code.
+- **Repository code runs**: MSBuild targets and source generators run, as in
+  your normal build.
 - **NuGet packages** restore just as they do in your normal build. Your
   `nuget.config` selects the feeds, and your global packages cache is reused if
   the definition grants `HOME` (or `NUGET_PACKAGES`) in `execution.environment`,
@@ -76,7 +76,7 @@ multi-targeted project and a `configuration` (default `Release`):
   whatever its cache lacks. Offline, that build fails, so `projections explore`
   lists the proposal with a `network` need.
 - **Or a file.** Pass `snapshot` to import a previously exported
-  extraction—nothing runs, and neither `--trust` nor the SDK is needed.
+  extraction—nothing runs, and the SDK isn't needed.
 
 Unlike the dependency-injection and EF Core extractors that share the same
 helper, this extractor always compiles `project` and does not accept a prebuilt
@@ -304,10 +304,9 @@ projections init <id> --language node --renderer api
 ```
 
 Any extractor that emits `api/v0` declarations with a `data.signature` works
-with the `api` renderer. Run `projections show -p <id> --trust` while you
-iterate—an open projection tab picks up your uncommitted edits ("Your edits")
-and flags stale results, and the Testing view runs your projection's checks.
-Walk through [Write your first extractor](../../guides/first-extractor.md) to
-get started, and check
-[Extraction schema](../../guides/schemas.md#extraction-schema) for the output
-format.
+with the `api` renderer. Run `projections show -p <id>` while you iterate—an
+open projection tab picks up your uncommitted edits ("Your edits") and flags
+stale results, and the Testing view runs your projection's checks. Walk through
+[Write your first extractor](../../guides/first-extractor.md) to get started,
+and check [Extraction schema](../../guides/schemas.md#extraction-schema) for the
+output format.

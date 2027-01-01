@@ -177,7 +177,7 @@ Because a projection is a model rather than a picture, more becomes possible:
 ## Where to go next
 
 - [How Projections works](how-it-works.md): extractors, comparators and
-  renderers, trust and determinism.
+  renderers, running code and determinism.
 - [Quick start](../setup/quick-start.md): try projections on your own
   repository.
 - [Agent tools](../runner/agent-tools.md): what agents can do with projections.

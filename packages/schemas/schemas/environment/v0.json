@@ -11,7 +11,7 @@
     "format": {"type": "string", "const": "projections.environment"},
     "version": {"type": "number", "const": 0},
     "prepare": {
-      "description": "Run in order in a workspace before a toolchain extractor runs there, and in the working tree only on demand (`projections prepare`). They are repository code, so they need `--trust`.",
+      "description": "Run in order in a workspace before a toolchain extractor runs there, and in the working tree only on demand (`projections prepare`). They are repository code, as a build step is.",
       "type": "array",
       "items": {"$ref": "#/$defs/step"},
       "maxItems": 20

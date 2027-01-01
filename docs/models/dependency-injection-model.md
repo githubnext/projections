@@ -37,7 +37,7 @@ running the application's own version, what it will actually do:
 
 Because the model captures _what the container decided_, differences between
 ecosystems reflect real container semantics rather than extraction quirks. All
-three execute application code and therefore require `--trust`.
+three execute application code, as the application's own tests do.
 
 The Effect extractor uses the application's TypeScript compiler to read Layer
 outputs, typed requirements and visible provision sites. It reports derived

@@ -22,7 +22,7 @@ Until the libraries publish to PyPI, the CLI bundles them with the programs and
 the SDK (`helpers/python-extractors` and `helpers/python-sdk`), and each
 built-in's Rust crate runs its program through the interim bridge
 [`python-support`](../python-support/src/lib.rs), with the machine's Python 3.9
-or newer, never one the examined repository holds
+or newer on `PATH`
 ([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
 Each library is versioned with Projections, and `npm run tools -- version` sets
 its `pyproject.toml`, and its requirement of the SDK at exactly that version.

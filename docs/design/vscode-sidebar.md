@@ -206,11 +206,11 @@ changes" view.
 - **Two UIs, one model.** The web Inspector keeps its Explorer and toolbar; VS
   Code projects the same runner API and mountable view into native side bar
   trees, tabs, and editor title actions.
-- **Trust, remote, and multi-root.** Restricted Mode shows "Manage Workspace
-  Trust" on trusted extractors and restarts with `--trust` once granted. Because
-  webviews never hit localhost directly, remote workspaces and Codespaces work
-  out of the box. Multi-root workspaces group Projections by folder, each with
-  its own runner and pair.
+- **Trust, remote, and multi-root.** In Restricted Mode the extension runs
+  nothing for the repository and shows "Manage Workspace Trust"; trusting the
+  workspace starts its backend. Because webviews never hit localhost directly,
+  remote workspaces and Codespaces work out of the box. Multi-root workspaces
+  group Projections by folder, each with its own runner and pair.
 
 ## Jobs to be done (decided)
 

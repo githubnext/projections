@@ -13,9 +13,9 @@ Yarn and Bun `workspaces` and pnpm's `pnpm-workspace.yaml`, and reads
 `package-lock.json` (or `npm-shrinkwrap.json`), `pnpm-lock.yaml`, `yarn.lock`
 from Yarn classic and Yarn Berry, and Bun's text `bun.lock`.
 
-Reading manifests and lockfiles executes nothing and does not require `--trust`.
-This is the default projection the CLI uses when a revision has no authored
-definitions; it is only applied to revisions with a root `package.json`.
+Reading manifests and lockfiles executes nothing. This is the default projection
+the CLI uses when a revision has no authored definitions; it is only applied to
+revisions with a root `package.json`.
 
 ## Inputs
 
@@ -61,8 +61,8 @@ Berry leaves out the directory a pattern's wildcards start from (`dir` in
 
 Lockfiles are parsed, not resolved by running the package manager: its read-only
 commands either need an installed `node_modules` (`yarn list`, `pnpm list`), may
-download the package manager itself, or would make this default projection
-require `--trust`. Each lockfile is read with the manager's own resolution
+download the package manager itself, or would make this default projection run
+the repository's tools. Each lockfile is read with the manager's own resolution
 rules:
 
 - **npm:** a dependency declared by the package in `dir` resolves to the nearest
@@ -348,8 +348,7 @@ the CLI runs itself, with no toolchain or build. Its stage goes after the graph
 stage and gets the shared graph context: it reads the workspace's packages and
 what they install, sets values of its own, removes an entity with every
 relationship to it, and reports warnings. What the lockfile says stays as it
-says it. The definition names the built-in and the script, and runs with
-`--trust`:
+says it. The definition names the built-in and the script:
 
 ```python
 load("@projections/workspace", "workspace")

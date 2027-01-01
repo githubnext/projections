@@ -15,7 +15,7 @@ external packages with the versions `Package.resolved` pins. The user guide is
 | Key | Meaning |
 |---|---|
 | `root` | Repository-relative package directory. Default `"."`. |
-| `manifest` | `"static"` (default) reads `Package.swift` without running it; `"dump-package"` runs `swift package dump-package` for each package and requires `--trust`. |
+| `manifest` | `"static"` (default) reads `Package.swift` without running it; `"dump-package"` runs `swift package dump-package` for each package, which runs the manifests. |
 | `manifestJsonPath` | `swift package dump-package` output for the root package, part of each revision. Nothing runs. Local packages are still read statically. |
 | `swiftPath` | The Swift executable for `dump-package`. Default `swift`. |
 
@@ -109,10 +109,10 @@ fn main() -> std::process::ExitCode {
 }
 ```
 
-It runs a command, so it requires `--trust` whatever its inputs, as every custom
-extractor does. The [`swift-packages` README](../swift-packages/README.md)
-describes the core (`read`, `mode`, the IDs), the stages, and the example its
-extension conformance test runs.
+It runs a command whatever its inputs, as every custom extractor does. The
+[`swift-packages` README](../swift-packages/README.md) describes the core
+(`read`, `mode`, the IDs), the stages, and the example its extension conformance
+test runs.
 
 **Without Rust (experimental):** a convention can be a
 [Starlark script](../../../docs/guides/starlark-scripts.md#dependency-lockfiles)
@@ -121,7 +121,7 @@ stage and gets the shared graph context: it reads the targets, products and
 external packages, sets values of its own, removes an entity with every
 relationship to it, and reports warnings. What the manifests and
 `Package.resolved` say stays as they say it. The definition names the built-in
-and the script, and runs with `--trust`:
+and the script:
 
 ```python
 load("@projections/swift", "swift")

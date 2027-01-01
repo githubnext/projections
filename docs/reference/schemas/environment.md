@@ -12,7 +12,7 @@ definitions into [`packages/schemas/schemas/environment/v0.json`](../../../packa
 | `$schema` | string |  |  |
 | `format` | `"projections.environment"` | Yes |  |
 | `version` | `0` | Yes |  |
-| `prepare` | array of [`step`](#step) |  | Run in order in a workspace before a toolchain extractor runs there, and in the working tree only on demand (`projections prepare`). They are repository code, so they need `--trust`. At most 20 items. |
+| `prepare` | array of [`step`](#step) |  | Run in order in a workspace before a toolchain extractor runs there, and in the working tree only on demand (`projections prepare`). They are repository code, as a build step is. At most 20 items. |
 | `toolchain` | array of array of string |  | Commands whose output identifies the toolchain, such as `node --version`; part of the environment fingerprint that keys cached environmental extractions. At most 10 items. |
 | `workspace` | object |  |  |
 | `workspace.strategy` | `"fresh"` or `"worktree"` or `"clone"` or `"sparse"` or `"none"` | Yes | The team's workspace strategy for this repository; a developer's `--workspace` or user configuration overrides it. |

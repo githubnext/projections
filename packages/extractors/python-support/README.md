@@ -28,38 +28,36 @@ projections_extractor_python_support::run(cx, &PROGRAM)
 
 `run` runs the program with the machine's Python, in the run's own directory,
 never the repository's, the request on stdin and the revision's files listed for
-it. Python is the first launcher on `PATH` found as the runner finds a program
-without `--trust`: only in absolute directories, never in, or linking into, the
-repository, another checkout of it or the checkout the run started in. The
-Python runs isolated (`-I -B`), so it reads no `PYTHON*` variable, and a small
-bootstrap puts the program's own directory, the Python SDK (`projections`) and
-the built-in's libraries first on `sys.path`. Nothing the repository holds is
-imported before the standard library, even when a granted `PYTHONPATH` names the
-working directory, and what the program runs, such as a helper, gets the granted
-variables exactly as they are. Its warnings are the extractor's, a failure it
-reports is the extractor's failure, in its words, and its extraction is read
-again here, so its numbers are written as a Rust built-in writes them, and
-checked against its schema and `validate`.
+it. Python is the first launcher on `PATH` found as the runner finds any program
+([program search](../../../docs/runner/program-search.md)): only in absolute
+directories. The Python runs isolated (`-I -B`), so it reads no `PYTHON*`
+variable, and a small bootstrap puts the program's own directory, the Python SDK
+(`projections`) and the built-in's libraries first on `sys.path`. Nothing the
+repository holds is imported before the standard library, even when a granted
+`PYTHONPATH` names the working directory, and what the program runs, such as a
+helper, gets the granted variables exactly as they are. Its warnings are the
+extractor's, a failure it reports is the extractor's failure, in its words, and
+its extraction is read again here, so its numbers are written as a Rust built-in
+writes them, and checked against its schema and `validate`.
 
 ## Requirements
 
-- Python 3.9 or newer on `PATH`, outside the examined repository: the first of
-  `python3`, `python` and `py -3` that is runs the program. One the repository
-  holds or links to (a virtual environment, a script named `python3`) is passed
-  over, since the repository controls what it runs. Nothing is installed.
+- Python 3.9 or newer on `PATH`: the first of `python3`, `python` and `py -3`
+  that is runs the program, an activated virtual environment's included, never
+  in a relative `PATH` directory. Nothing is installed.
 - Nothing else. A distribution of Projections ships the SDK's module
   (`helpers/python-sdk`) and the Python built-ins' programs and libraries
   (`helpers/python-extractors`); a source checkout runs them from
   `packages/cli/python` and `packages/extractors/sdk-python`.
 
 What a library runs in the project, such as `django-schema`'s helper under
-`inputs.python`, it runs through the SDK's tool runner, behind `--trust`.
-`python-public-api`'s parser runs only its interpreter's standard library, so it
-runs through the tool runner without `--trust`.
+`inputs.python`, it runs through the SDK's tool runner, with the project's
+Python. `python-public-api`'s parser runs only its interpreter's standard
+library, through the same tool runner.
 
 ## Tests
 
 `cargo test -p projections-extractor-python-support` runs stand-in programs with
 the machine's Python, the SDK and their libraries, reads the failure one
-reports, picks the first Python new enough among stand-in launchers, passes over
-one inside the repository, and says when a distribution lacks a program.
+reports, picks the first Python new enough among stand-in launchers, skips a
+relative `PATH` directory, and says when a distribution lacks a program.

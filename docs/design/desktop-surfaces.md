@@ -30,8 +30,8 @@ had four milestones:
    over stdin and stdout and exposes the same operations the HTTP API used to,
    backed by a single service layer. Because the extension spawns it directly,
    there is no port, token, or network listener, and VS Code workspace trust
-   maps cleanly to `--trust`. This replaced `inspect`'s loopback server and
-   startup token ([Stdio backend](../runner/stdio-backend.md)).
+   decides whether the backend starts at all. This replaced `inspect`'s loopback
+   server and startup token ([Stdio backend](../runner/stdio-backend.md)).
 2. **The extension is the product** (done). It hosts the Inspector, the Explore
    view, Adopt, and Add to CI using the VS Code UI (`host-vscode`), plus saved
    artifacts (**Open Artifact…**), renderer scenarios (**Open Renderer
@@ -166,10 +166,10 @@ Inspector, Explore view, saved document, snapshot, or fixtures. Passing
 
 `mountInspector` returns a handle that hosts can use to drive the view on the
 user's behalf; it can only perform actions the user could perform in the page
-and never grants trust. Hosts can also supply a custom `projectionView`, such as
-the VS Code UI. There is no standalone HTML page left — the VS Code webview, the
-CLI's headless pages, and the browser test harness are all consumers of this
-mount API.
+and never changes whether the repository's code runs. Hosts can also supply a
+custom `projectionView`, such as the VS Code UI. There is no standalone HTML
+page left — the VS Code webview, the CLI's headless pages, and the browser test
+harness are all consumers of this mount API.
 
 For hosts spawning the runner as a child process, `projections serve --stdio`
 exposes the service API over JSON-RPC on stdin/stdout
@@ -301,10 +301,12 @@ tools and MCP writes would bypass the extension's confirmation UI. See
   bodies, and responses capped at 64 MiB are allowed. File-open requests from
   the webview must be repository-relative (no absolute paths, drive letters, or
   `..`), and revisions must be plain refs rather than CLI options.
-- **Trust.** Repository extractor and renderer code only executes when the
-  runner receives `--trust`. VS Code passes it only in trusted workspaces
-  (`untrustedWorkspaces: limited`) and restarts the runner if trust is granted.
-  Nothing inside the page can grant trust.
+- **Trust.** Projections runs a repository's projections as a test runner runs
+  tests, so the host decides whether to run the repository at all. VS Code
+  starts the repository's backend only in a trusted workspace
+  (`untrustedWorkspaces: limited`); in Restricted Mode it runs nothing for the
+  repository and only opens saved artifacts, and trusting the workspace starts
+  it. Nothing inside the page can trust the workspace.
 - **Content security policy.** The VS Code webview makes zero network requests:
   scripts require nonces from extension resources, `connect-src` is limited to
   resources, and Workers and frames come exclusively from `blob:`. Headless

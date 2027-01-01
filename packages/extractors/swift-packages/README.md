@@ -39,9 +39,9 @@ serde_json = "1"
 
 - `mode(definition)` says how the definition's inputs read the manifests (part
   of `options(definition)`): a `Mode` that is `Static` (`Package.swift` without
-  running it), `DumpPackage` (SwiftPM's own evaluation, with trust) or
-  `Imported` (dump-package output the revision holds). `requires_trust(inputs)`
-  is the built-in's trust rule.
+  running it), `DumpPackage` (SwiftPM's own evaluation, which runs the
+  manifests) or `Imported` (dump-package output the revision holds).
+  `runs_tools(inputs)` says whether the built-in runs SwiftPM.
 - `read(cx, root, mode)` reads the package in `root` (checked and normalized as
   `inputs.root` is, `.` for the project's root, and `mode` as its inputs are,
   before anything is read) and, breadth first, every local package it depends on

@@ -13,7 +13,7 @@ nullability, indexes and relations shift.
 - ID: `laravel-schema`
 - Extraction schema: [`database/v0`](../../reference/schemas/database.md)
 - Drawn by default with: [`database`](../renderers/database.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `database/migrations/*.php`,
   `**/database/migrations/*.php`, `database/schema/*-schema.sql`,
@@ -33,13 +33,12 @@ Use this extractor in any Laravel application to review migrations as an
 entity-relationship diagram rather than as a list of Blueprint calls. Every
 application commits its migrations, so the schema is already in the repository:
 Projections reads it without running the application, Composer, its
-dependencies, its `.env` or a database, and without `--trust`. It runs in
-seconds, works safely on pull requests from forks, and reads any commit in your
-history, even one whose dependencies no longer install.
+dependencies, its `.env` or a database. It runs in seconds and reads any commit
+in your history, even one whose dependencies no longer install.
 
-It needs PHP 8.3 or newer on `PATH`, outside the repository, which runs its
-program with PHP's built-in extensions alone (`php -n`); it installs nothing. A
-revision without a Laravel application's migrations or schema dump needs no PHP.
+It needs PHP 8.3 or newer on `PATH`, which runs its program with PHP's built-in
+extensions alone (`php -n`); it installs nothing. A revision without a Laravel
+application's migrations or schema dump needs no PHP.
 
 Pair it with [`laravel-routes`](laravel-routes.md) to review your routes
 alongside your schema, and [`composer-dependencies`](composer-dependencies.md)
@@ -47,9 +46,9 @@ for the packages you depend on.
 
 ## Requirements
 
-- **PHP 8.3 or newer** on `PATH`, outside the repository: `projections doctor`
-  checks it. Before this release it needed nothing; it moved to PHP so a team
-  extends it in the language it writes
+- **PHP 8.3 or newer** on `PATH`: `projections doctor` checks it. Before this
+  release it needed nothing; it moved to PHP so a team extends it in the
+  language it writes
   ([0092](../../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
 - **macOS and Windows** read the working tree from a copy with no links in it,
   which the runner makes in a private directory, because PHP there can't tell a
@@ -213,8 +212,8 @@ Consider writing a custom extractor if the migrations don't capture what you
 need:
 
 - **A live database's schema**, by running `php artisan schema:dump` or querying
-  `information_schema` with `--trust`. Comparing history then requires a
-  database for each revision.
+  `information_schema`. Comparing history then requires a database for each
+  revision.
 - **Eloquent models and their relations**, read from `app/Models`, as an
   architecture graph of `hasMany`, `belongsTo` and the like.
 - **Seed data or lookup tables**, from your seeders.
@@ -231,7 +230,7 @@ projections init <id> --language node --renderer database
 ```
 
 An extractor can be any program that prints an extraction. Test your changes as
-you go with `projections show -p <id> --trust`.
+you go with `projections show -p <id>`.
 [Write your first extractor](../../guides/first-extractor.md) walks through a
 complete example, and the
 [`database/v0` schema](../../reference/schemas/database.md) documents the fields

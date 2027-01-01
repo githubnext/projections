@@ -14,18 +14,17 @@ private and is never installed by users. Its Rust crate,
 those extractors with the [extractor SDK](../sdk/README.md): it passes the
 extractor request on stdin and the working checkout, where the project's own
 `typescript` is installed, as an argument. Loading a package installed in the
-repository runs repository code, so the helper refuses to start for
-`typescript-public-api`, `effect-di` and `nestjs-di` without `--trust`.
-`nestjs-routes` reads the revision's files alone, through the SDK's request, so
-it runs without a checkout (a commit read from Git objects, or under container
-isolation), needs none of the project's packages and runs without `--trust`.
-`prisma-schema` runs `@githubnext/projections-prisma`'s `./schema/library` (its
-readers without their options' TypeBox schemas), which the helper bundles from
-source: it reads the revision through the SDK's request, and a Prisma 5–7 schema
-with the schema engine of the `prisma` installed in the repository checkout. It
-loads only that engine, WebAssembly in V8's sandbox with no imports beyond
-building errors, never the repository's JavaScript, so it runs without
-`--trust`.
+repository runs repository code, as the project's build does, and
+`typescript-public-api`, `effect-di` and `nestjs-di` do so. `nestjs-routes`
+reads the revision's files alone, through the SDK's request, so it runs without
+a checkout (a commit read from Git objects, or under container isolation) and
+needs none of the project's packages. `prisma-schema` runs
+`@githubnext/projections-prisma`'s `./schema/library` (its readers without their
+options' TypeBox schemas), which the helper bundles from source: it reads the
+revision through the SDK's request, and a Prisma 5–7 schema with the schema
+engine of the `prisma` installed in the repository checkout. It loads only that
+engine, WebAssembly in V8's sandbox with no imports beyond building errors,
+never the repository's JavaScript.
 
 ## Manifest rules for callers that don't run the helper
 
@@ -95,11 +94,11 @@ never part of an extraction root. Packages are resolved from the **repository's
 working checkout** instead (the one the CLI runs in, or `-C`), and the same
 installation examines every compared revision whose JavaScript lockfiles match
 the working checkout's, exactly as an ecosystem toolchain on `PATH` does for
-other extractors. A trusted run with remote use (`--trust --remote`) on a commit
-whose lockfile differs installs that commit's own packages, with scripts
-disabled, in the workspace the CLI checks it out in, and resolves them there;
-without `--remote`, or if that install fails, the working checkout's are used
-and the extraction is labeled approximate (see
+other extractors. A run with remote use (`--remote`) on a commit whose lockfile
+differs installs that commit's own packages, with scripts disabled, in the
+workspace the CLI checks it out in, and resolves them there; without `--remote`,
+or if that install fails, the working checkout's are used and the extraction is
+labeled approximate (see
 [Node packages a commit installs itself](../../../docs/runner/environments.md#node-packages-a-commit-installs-itself)).
 Either way, resolution follows these rules in the checkout:
 
@@ -143,17 +142,16 @@ node extractor.mjs <extractor> <absolute repository checkout> < request.json
 
 `typescript-public-api` uses real TypeScript programs and checker symbols. It
 does not import repository JavaScript, evaluate configuration scripts, run
-builds, install dependencies, or need trust/network capabilities. It writes
-`api/v0`: `export`, `type` and `member` entities with `data.signature`, and
-`contains` relationships. Repository-relative evidence contains source
-locations; absolute source paths and line numbers are not semantic data. Exports
-are checker-authoritative, not a claim about arbitrary runtime-generated
-exports.
+builds, install dependencies, or need network capabilities. It writes `api/v0`:
+`export`, `type` and `member` entities with `data.signature`, and `contains`
+relationships. Repository-relative evidence contains source locations; absolute
+source paths and line numbers are not semantic data. Exports are
+checker-authoritative, not a claim about arbitrary runtime-generated exports.
 
 `nestjs-di` composes the application's root module with its own NestJS in
-preview mode, so it requires trust: application sources are transpiled with the
-repository's `typescript` as they load, and their packages resolve from the
-repository checkout only (never above it). It writes the shared
+preview mode, running the application's code: application sources are transpiled
+with the repository's `typescript` as they load, and their packages resolve from
+the repository checkout only (never above it). It writes the shared
 [dependency-injection model](../../../docs/models/dependency-injection-model.md);
 see [NestJS](../nestjs-di/README.md).
 

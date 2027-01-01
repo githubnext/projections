@@ -5,7 +5,8 @@ description: "TypeScript packages' public API (typescript-public-api)"
 # TypeScript public api — `typescript-public-api`
 
 It reads the public API with the TypeScript compiler installed in the
-repository. Loading that package runs repository code, so it needs `--trust`.
+repository. Loading that package runs repository code, as the project's build
+does.
 
 Discovery precedence:
 

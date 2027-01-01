@@ -1,7 +1,6 @@
 //! A custom extractor written with the extractor SDK: the Cargo features each
 //! crate in the revision declares, what each feature enables, and the optional
-//! dependencies it activates. It reads only manifests, so it runs no tools and
-//! needs no trust beyond running the extractor itself.
+//! dependencies it activates. It reads only manifests, so it runs no tools.
 
 use anyhow::{Context as _, Result};
 use projections_extractor_sdk::{Context, extraction, key, read_source, relationship};

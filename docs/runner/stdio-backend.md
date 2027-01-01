@@ -1,7 +1,7 @@
 # Stdio backend
 
 ```sh
-projections serve --stdio [--trust] [-C DIR]
+projections serve --stdio [-C DIR]
 projections serve --stdio --document FILE
 projections serve --stdio --fixtures PATH... [--renderer DIR...]
 ```
@@ -13,9 +13,9 @@ process can reach it. By default it runs in repository mode against `-C DIR` (or
 the current working directory) and watches the working tree. `--stdio` is
 required because it is the only supported transport.
 
-Two alternative modes serve static inputs without running any code (neither
-accepts `--trust`): `--document FILE` loads a saved extraction, comparison, or
-pull request review, and `--fixtures` serves renderer scenarios (see
+Two alternative modes serve static inputs without running any code:
+`--document FILE` loads a saved extraction, comparison, or pull request review,
+and `--fixtures` serves renderer scenarios (see
 [Fixtures mode](#fixtures-mode)). In VS Code, open them with **Projections: Open
 Artifact…** and **Projections: Open Renderer Scenarios…**.
 
@@ -23,22 +23,23 @@ Every `request` is handled in memory by the Inspector service (see
 [Requests](#requests) for the full endpoint list), the same service used by the
 CLI's headless `--png` and `check` pages.
 
-**Trust and writes.** Passing `--trust` allows repository code (custom
-extractors and custom renderers) to run and enables saving via
-`POST /api/definition`. Editors should pass `--trust` only for trusted
-workspaces. The explore candidates returned by `GET /api/explore` (discovered at
-startup just like `projections explore`) are always available as trial
-definitions for jobs, sweeps, and comparators so the Explore view can preview
-and open them.
+**Running code and writes.** In repository mode the backend runs the
+repository's projections as a test runner runs its tests: custom extractors,
+built-ins that run the project's toolchain, and custom renderers and their
+builds. It also saves via `POST /api/definition`. Editors pass no `--trust`;
+they start the backend only where they'd run the repository's code (VS Code
+starts none in Restricted Mode). The explore candidates returned by
+`GET /api/explore` (discovered at startup just like `projections explore`) are
+always available as trial definitions for jobs, sweeps, and comparators so the
+Explore view can preview and open them.
 
 When the working tree has no projections of its own, the backend runs in an
 explore session: `GET /api/definitions` returns the explore candidates, and
 `POST /api/adopt` can write definitions and bookmarks after a preview (`dryRun`,
-then its `digest`) without `--trust`, since it only writes built-in definitions
-and bookmarks and never runs repository code. Once the repository defines its
-own projections, `GET /api/definitions` returns only those (plus any candidate
-explicitly requested via `include`, as the Explore view does), and adopting
-requires `--trust`.
+then its `digest`). Once the repository defines its own projections,
+`GET /api/definitions` returns only those (plus any candidate explicitly
+requested via `include`, as the Explore view does), and adopting still writes
+after the same preview.
 
 **Framing.** Messages use JSON-RPC 2.0 encoded as one UTF-8 JSON object per line
 with no embedded newlines (NDJSON), capped at 1 MiB per request line. Standard
@@ -50,8 +51,10 @@ concurrently and replies may arrive out of order, so match responses by `id`.
 - `initialize` takes `{"protocol": 2}`, returning
   `{"protocol", "version", "repository", "trusted", "explore", "mode"}`: its
   protocol (1, with a canceled status `cancelled`, to a host naming none, until
-  0.17.0), the CLI version, repository path, whether `--trust` is on, an explore
-  session, and `mode` (`repository`, `document`, or `fixtures`).
+  0.17.0), the CLI version, repository path, `trusted` (whether it runs the
+  repository's code: `true` in repository mode, `false` for `--document` and
+  `--fixtures`), an explore session, and `mode` (`repository`, `document`, or
+  `fixtures`).
 - `request` takes `{"method": "GET"|"POST", "path", "body"?}` and returns
   `{"status", "contentType", "headers"?, "body"}` with the service's HTTP status
   and `headers` (`content-security-policy` and `x-content-type-options`, which
@@ -115,21 +118,22 @@ service tests validate these responses against it
   `invalid` (just like `list`) without blocking valid ones. Outside an explore
   session, `include` lets the Explore view include a specific explore candidate
   (see [Stdio backend](#)). Each entry in `policies` carries
-  `{"id", "requiresTrust", "rendererRequiresTrust"}` (matching `list`), plus for
-  `working-tree`, `rendererDevServer` (the loopback URL of a running custom
-  renderer dev server, described below) and `scenarios` (the repository path to
-  its renderer package's `scenarios.json`).
+  `{"id", "requiresTrust", "rendererRequiresTrust"}` (matching `list`; both are
+  deprecated and always `false`), plus for `working-tree`, `rendererDevServer`
+  (the loopback URL of a running custom renderer dev server, described below)
+  and `scenarios` (the repository path to its renderer package's
+  `scenarios.json`).
 - `GET /api/renderer-builds?since=N[&wait]` (repository mode only) returns
   `{"sequence", "builds"}`, describing each custom renderer build with
-  `projection`, `phase` (`building`, `built`, `failed`, or `untrusted`), `error`
-  (first error line or startup failure reason), `script` (`watch` or `build`),
-  `package`, `located` (whether the error names a file and position), `started`
-  (whether its script started: a build that fails without starting, such as one
-  whose dependencies aren't installed, had nothing to build with, and the
-  viewer's page says nothing of it while the renderer has a bundle), `run`
-  (incremented per script start), `running`, `exit` (last exit code), and
-  `lines` (output after sequence `N`, retaining the last 2000 lines). Passing
-  `wait` long-polls until new output arrives after `N` or 20 seconds elapse.
+  `projection`, `phase` (`building`, `built`, or `failed`), `error` (first error
+  line or startup failure reason), `script` (`watch` or `build`), `package`,
+  `located` (whether the error names a file and position), `started` (whether
+  its script started: a build that fails without starting, such as one whose
+  dependencies aren't installed, had nothing to build with, and the viewer's
+  page says nothing of it while the renderer has a bundle), `run` (incremented
+  per script start), `running`, `exit` (last exit code), and `lines` (output
+  after sequence `N`, retaining the last 2000 lines). Passing `wait` long-polls
+  until new output arrives after `N` or 20 seconds elapse.
 - `POST /api/renderer-builds` takes `{"projection", "event"}` to signal
   lifecycle events: `opened` (builds unless the last build that wrote the bundle
   succeeded and read the sources as they are now, or, before any build has
@@ -141,8 +145,8 @@ service tests validate these responses against it
   (too many, or unreadable), and `changed` then says in the build's output that
   it can't tell rather than rebuilding on the build's own output. If the
   renderer package defines a `watch` script, it runs once and rebuilds on save;
-  otherwise `build` runs once per save. Without `--trust`, nothing runs and the
-  phase is `untrusted`. Returns the build states without output lines.
+  otherwise `build` runs once per save. Returns the build states without output
+  lines.
 - `GET /api/changes?since=N` (repository mode only) returns
   `{"generation", "changes", "complete"}` immediately if the current generation
   differs from `N`, or waits up to 20 seconds for a change. `changes` reports
@@ -191,9 +195,8 @@ service tests validate these responses against it
   `defaultBranch` is `origin/HEAD`'s branch, the local branch of that name when
   there is one, else the remote one; without `origin/HEAD`, the first of `main`,
   `master`, `origin/main` and `origin/master`. Every surface uses this one
-  policy (trust's stricter `origin/HEAD`-only rule is separate). `mergeBase` is
-  the merge base with it whenever `HEAD` is on another branch. `suggestions`
-  lists candidate pairs
+  policy. `mergeBase` is the merge base with it whenever `HEAD` is on another
+  branch. `suggestions` lists candidate pairs
   `{"before"?, "after", "label", "source", "bookmark"?, "identical", "backwards"?, "error"?}`
   in default-selection priority: bookmarks from `.projections-bookmarks.json`,
   merge base → working tree on a feature branch, previous tag → `HEAD` (or
@@ -242,8 +245,8 @@ service tests validate these responses against it
   validating the result and returning
   `{"path", "before", "after", "digest", "changed", "written"}`. Set `dryRun` to
   preview; writing requires the preview's `digest` (returning `409` if the file
-  changed since) and `--trust` (`403` otherwise). This backs the Inspector's
-  **Save to definition** action.
+  changed since); a `--document` or `--fixtures` backend writes nothing (`403`).
+  This backs the Inspector's **Save to definition** action.
 - `GET /api/scenarios?projection=ID` (repository mode) returns the scenarios
   from the working-tree projection's renderer package:
   `{"file", "scenarios": [{"id", "title", "description"?, "before"?, "after"} or {"id", "title", "error"}]}`,
@@ -262,8 +265,8 @@ service tests validate these responses against it
   [Comparator tests](#comparator-tests).
 - `POST /api/comparator-tests/run` (repository mode) accepts
   `{"path"?, "cases"?, "projection"?, "update"?, "coverage"?}` and runs the
-  tests sandboxed without `--trust`; passing `update` rewrites snapshots and
-  requires `--trust` (403 otherwise). See [Comparator tests](#comparator-tests).
+  tests sandboxed; passing `update` rewrites snapshots. See
+  [Comparator tests](#comparator-tests).
 - `GET /api/rule-tests` and `POST /api/rule-tests/run` (repository mode) list
   and run the projections' structural rule tests, and `POST /api/enforce` (a
   job, as `POST /api/jobs` is) enforces their rules on the working tree's
@@ -300,7 +303,7 @@ service tests validate these responses against it
 - `POST /api/prepare` kicks off `{"revision"?, "steps"?, "force"?}` just like
   `projections prepare` (targeting the working tree if `revision` is omitted),
   returning `202` with the run record. Only one prepare run can be active at a
-  time (`409`), and `--trust` is required (`403`).
+  time (`409`).
 - `GET /api/prepare/:id` and `POST /api/prepare/:id/cancel` inspect or cancel a
   prepare run:
   `{"id", "status": "running"|"succeeded"|"failed"|"canceled", "events": [{"step", "event": "start"|"skip"|"succeeded"|"failed", ...}], "report"?, "error"?, "log"?}`,
@@ -343,8 +346,7 @@ service tests validate these responses against it
   where `skipped` lists the changes passed over as too large to read, each
   `{"projection", "change", "changes", "reason", "message"}` (see
   [`adopt`](commands.md)). Use `dryRun` to preview; writing requires the
-  preview's `digest` (`409` if files changed since) and either an explore
-  session or `--trust` (`403` otherwise).
+  preview's `digest` (`409` if files changed since).
 
 Viewers normally compare at viewing time: they extract each revision with jobs
 using a shared definition revision, then run the comparator fetched from
@@ -353,24 +355,21 @@ using a shared definition revision, then run the comparator fetched from
 browser-safe types are exported from `@githubnext/projections-inspector`.
 
 Jobs surface raw stdout and stderr, normalized extractions or comparisons, and
-engine diagnostics (`TRUST_REQUIRED`, `INVALID_DEFINITION`, `RUNNER_ERROR`, or
-Engine codes). One job executes at a time across all connected views (panels and
-projection tabs), with up to 16 running or queued; the four most recent finished
-results stay in memory without persisting raw output. `--document FILE` loads a
-validated offline document and disables repository execution completely. `--png`
-runs the same in-process service for a single document and opens its chrome-free
+engine diagnostics (`INVALID_DEFINITION`, `RUNNER_ERROR`, or Engine codes). One
+job executes at a time across all connected views (panels and projection tabs),
+with up to 16 running or queued; the four most recent finished results stay in
+memory without persisting raw output. `--document FILE` loads a validated
+offline document and disables repository execution completely. `--png` runs the
+same in-process service for a single document and opens its chrome-free
 `?view=snapshot&color-mode=…[&theme=…]&frame=…[&matte=…][&mode=…][&progress=…]`
 page, which sets `<html data-projections-snapshot="ready">` once every pane
 finishes painting (or `"failed"` with `data-projections-snapshot-error`).
 
-The UI prompts for trust only when the active definition actually needs it
-(`requiresTrust` or `rendererRequiresTrust`). Built-in extractors that never run
-repository code work even without `--trust`, and the runner's `--trust` flag (a
-trusted workspace in VS Code) is the sole source of trust—the UI can never grant
-or expand it. Without trust, extractors that run repository code are disabled
-and custom renderers requiring trust fall back to the built-in renderer for that
-schema with a notice. Both saved comparison documents and comparison jobs show
-their notices in the view.
+Whether code runs is the host's choice, made when it starts the backend: a
+repository-mode backend runs the projections' code, and a `--document` or
+`--fixtures` backend runs none. Nothing in the UI or the API can change that
+(`executionAuthorized` in `GET /api/definitions` reports it). Both saved
+comparison documents and comparison jobs show their notices in the view.
 
 Renderer bundles are served by path so relative subresource URLs keep working:
 
@@ -378,11 +377,11 @@ Renderer bundles are served by path so relative subresource URLs keep working:
   the Inspector assets (`renderers/index.json` lists their manifests).
 - `/custom-renderers/<capability>/<commit|working-tree>/<projection>/<path>`
   serves a custom renderer bundle from the projection's definition at that
-  revision. Bundles with `rendererRequiresTrust` return 403 unless the backend
-  was started with `--trust`. The capability token is a random per-service value
-  exposed only via `/api/renderers`, and the revision segment is always a full
-  commit hash or `working-tree` (never a symbolic ref—resolve symbolic refs via
-  `commit` from `GET /api/definitions`) so relative subresources resolve
+  revision (`403` from a `--document` or `--fixtures` backend, which serves no
+  repository's custom renderer). The capability token is a random per-service
+  value exposed only via `/api/renderers`, and the revision segment is always a
+  full commit hash or `working-tree` (never a symbolic ref—resolve symbolic refs
+  via `commit` from `GET /api/definitions`) so relative subresources resolve
   cleanly. Only regular `index.html` and `renderer.json` files inside the
   declared bundle directory are served, never through symlinks or `..`.
 
@@ -414,9 +413,9 @@ bundles—either a directory containing `index.html` and `renderer.json`, or a
 package whose `package.json` points to one via
 `"projections": {"renderer": ...}`. Supplied bundles take precedence over
 built-ins, letting you override a built-in renderer while developing it.
-`--fixtures` cannot be combined with `--trust`, and `--renderer` requires
-`--fixtures`. Missing paths fail at startup, and nothing executes: repository
-endpoints (`definitions`, `revisions`, `comparator`, `jobs`) all return 403.
+`--renderer` requires `--fixtures`. Missing paths fail at startup, and nothing
+executes: repository endpoints (`definitions`, `revisions`, `comparator`,
+`jobs`) all return 403.
 
 `GET /api/fixtures` returns
 `{"generation", "sources", "renderers", "scenarios"}`:
@@ -472,8 +471,8 @@ comparator has no test file (`No tests beside <file>: add <path>`), and is
 skipped for the default comparator. Cases execute once per projection that uses
 the comparator: cases without explicit options inherit that projection's
 options, and `{revision}` sources extract with its working-tree definition—so
-they require `--trust` when the extractor runs repository code (and are skipped
-with a note otherwise).
+they run the extractor, as `show` does (and are skipped with a note when no
+projection uses the comparator).
 
 Pass `projections check --update` to write or refresh snapshots (expectations
 are never rewritten), with the step listing what it `written`. Pass
@@ -510,11 +509,10 @@ explorer (such as VS Code's Testing view):
   `{"results": [{"path", "projection", "cases": [...], "written"?, "diagnostics"?, "coverage"?}]}`—one
   result per projection using the comparator (`projection: null` if none does,
   skipping revision cases). Case objects match the `check` step's schema.
-  Running tests needs no `--trust` because comparators are sandboxed, though
-  `update: true` writes snapshots and requires `--trust` (403 otherwise, like
-  `POST /api/definition`), and revision cases whose extractor runs repository
-  code are skipped without it. Passing `coverage: true` attaches each result's
-  rule coverage in the same format as the step's `coverage`.
+  Comparators run sandboxed; `update: true` writes snapshots (like
+  `POST /api/definition`), and revision cases extract with the projection's
+  working-tree definition. Passing `coverage: true` attaches each result's rule
+  coverage in the same format as the step's `coverage`.
 
 Clients re-list tests after receiving a `changes` notification; there is no
 dedicated test-change notification.

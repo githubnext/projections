@@ -49,11 +49,11 @@ removes it. If the revision already contains an `index.scip` there, extraction
 fails rather than reading a file the indexer may not have written.
 
 Running an indexer runs project tooling, which can load the project's
-configuration, compile code or resolve dependencies, so it **requires
-`--trust`**. The indexer runs without a shell in the revision (or
-`inputs.root`), within the definition's `execution.timeoutMs`, with only the
-environment `execution.environment` allows. Indexers are the project's own
-tools: install the version the project uses, as its own build does.
+configuration, compile code or resolve dependencies, as the project's own build
+does. The indexer runs without a shell in the revision (or `inputs.root`),
+within the definition's `execution.timeoutMs`, with only the environment
+`execution.environment` allows. Indexers are the project's own tools: install
+the version the project uses, as its own build does.
 
 ### Installed packages
 
@@ -83,13 +83,13 @@ do.
 ## Reading an existing index
 
 `inputs.index` reads a SCIP index file committed to the revision, such as one
-generated in CI, instead of running an indexer. Reading executes nothing and
-does not require `--trust`. The index must match the revision: a document absent
-from the revision is an error, because a stale index explains the wrong code.
+generated in CI, instead of running an indexer. Reading executes nothing. The
+index must match the revision: a document absent from the revision is an error,
+because a stale index explains the wrong code.
 
 | Key       | Meaning                                                                                                          |
 | --------- | ---------------------------------------------------------------------------------------------------------------- |
-| `indexer` | Indexer argv run at each revision. Requires `--trust`.                                                           |
+| `indexer` | Indexer argv run at each revision.                                                                               |
 | `index`   | Repository-relative index to read instead. Exactly one of `indexer` and `index` is required.                     |
 | `root`    | Repository-relative directory the indexer runs in and the index's document paths are relative to. Default `"."`. |
 

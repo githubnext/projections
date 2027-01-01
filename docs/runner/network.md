@@ -14,10 +14,10 @@ says so before each access, and one switch turns every access off
 | A host's Pull request… choice: `gh pr list`, and a fetch of the chosen head when it isn't here             | Opening the picker, and choosing one                                               |
 | CI's extractions of a commit ([CI artifacts](caches.md#ci-artifacts-as-a-source)), through `gh`            | `--remote`                                                                         |
 | Verifying an `--artifact DIR`'s attestation                                                                | `--remote` beside `--artifact DIR` (a directory alone is read offline)             |
-| A commit's own Node packages, installed for a trusted extraction whose lockfiles differ                    | `--trust` and `--remote`                                                           |
+| A commit's own Node packages, installed for an extraction whose lockfiles differ                           | `--remote`                                                                         |
 | The files a partial clone (`git clone --filter`) lacks, fetched from its remote                            | Reading a revision whose files aren't here: the clone fetches them whatever you do |
-| A Helm chart's dependencies that its `charts/` directory lacks, for a chart a built-in renders             | `--trust` and `--remote`                                                           |
-| [Prepare steps](environments.md), extractors, renderer builds                                              | `--trust`: they are the repository's own code, and go online if they do            |
+| A Helm chart's dependencies that its `charts/` directory lacks, for a chart a built-in renders             | `--remote`                                                                         |
+| [Prepare steps](environments.md), extractors, renderer builds                                              | Running them: they are the repository's own code, and go online if they do         |
 
 Each access the CLI starts prints one line on stderr first:
 
@@ -33,14 +33,12 @@ The CLI never checks for updates and sends no telemetry.
 ## `--remote`
 
 `--remote` lets Projections go online for what it can't compute on this machine:
-CI's extractions of a commit, and, with `--trust`, a commit's own Node packages
-when its lockfiles differ from the working tree's. Without it, such a commit's
-trusted extraction fails rather than use packages that aren't its own, naming
-both remedies: `--remote`, or
-[holding the extractor fixed](#holding-the-extractor-fixed). A workspace that
-already holds the commit's install reuses it without going online. Without
-`--trust`, nothing installs, and the commit borrows the working tree's packages,
-labeled `approximate`, as before.
+CI's extractions of a commit, and a commit's own Node packages when its
+lockfiles differ from the working tree's. Without it, such a commit's extraction
+fails rather than use packages that aren't its own, naming both remedies:
+`--remote`, or [holding the extractor fixed](#holding-the-extractor-fixed). A
+workspace that already holds the commit's install reuses it without going
+online.
 
 The commands that extract take it, and so do `serve`, `view` and `mcp`, and
 `explore --sweep` and `adopt` for their installs. `--remote` alone is
@@ -114,18 +112,19 @@ and a viewer started with it holds it too. A running viewer whose
 `view show`, and `view refresh` and `view screenshot` say so rather than run
 with the viewer's.
 
-Without it, a trusted comparison whose side needs its own packages installed
-fails when the install can't run: remote use is off, or `--offline` and the
-package manager's cache doesn't hold them. The failure names the commit, its
-lockfiles and both remedies, and `--json` reports it as `INSTALL_NEEDS_NETWORK`.
-A failed install for any other reason, or a missing package manager, still
-borrows, labeled `approximate`.
+Without it, a comparison whose side needs its own packages installed fails when
+the install can't run: remote use is off, or `--offline` and the package
+manager's cache doesn't hold them. The failure names the commit, its lockfiles
+and both remedies, and `--json` reports it as `INSTALL_NEEDS_NETWORK`. A failed
+install for any other reason, or a missing package manager, still borrows,
+labeled `approximate`.
 
 ## Extractors and other repository code
 
-`--trust` lets an extractor, a prepare step or a renderer build run. It isn't
-network permission: what they reach is declared instead, shown, and turned off
-with the rest.
+Extractors, prepare steps and renderer builds are the repository's own code, and
+every command runs them, as a test runner runs tests. Running them isn't network
+permission: what they reach is declared instead, shown, and turned off with the
+rest.
 
 - **Built-ins declare it** for their inputs: a registry they may download from
   (`cargo-dependencies`, `rust-public-api` and the Go extractors), a live

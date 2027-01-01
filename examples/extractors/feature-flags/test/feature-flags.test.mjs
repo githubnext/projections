@@ -62,6 +62,6 @@ test('missing conventions, invalid arguments and a missing compiler fail explici
   )
   await assert.rejects(
     run('feature-flags', fixture('feature-flags', 'flags'), cases('feature-flags')[0].inputs, {checkout: null}),
-    /only to trusted extractors/u,
+    /names no checkout/u,
   )
 })

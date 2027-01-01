@@ -8,7 +8,7 @@ Reads a repository's Composer projects from the revision's files: every
 `composer.json` (a monorepo's packages too), the `composer.lock` beside each,
 and the path repositories and `replace` entries that link the repository's own
 packages to each other. Nothing runs: no PHP, no Composer, no network, so it
-needs no `--trust` and reads any history revision. The user guide is
+reads any history revision. The user guide is
 [its page](../../../docs/builtins/extractors/composer-dependencies.md).
 
 The built-in is composable: it is the default composition of the public
@@ -172,7 +172,7 @@ the CLI runs itself, with no toolchain or build. Its stage goes after the graph
 stage and gets the shared graph context: it reads the project and its packages,
 sets values of its own, removes a package with every relationship to it, and
 reports warnings. What `composer.lock` says about a package stays as it says it.
-The definition names the built-in and the script, and runs with `--trust`:
+The definition names the built-in and the script:
 
 ```python
 load("@projections/composer", "composer")

@@ -17,7 +17,7 @@ Request = TypedDict(
         "projection": "Projection",
         # Where the examined revision is and what it is.
         "repository": "Repository",
-        # Whether the run is trusted and may use the network.
+        # Whether the run is trusted (always true) and may use the network.
         "capabilities": "Capabilities",
         # Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates.
         "generations": "GenerationSnapshot",
@@ -154,12 +154,13 @@ LinkFreeCopy = TypedDict(
     total=False,
 )
 
-# Whether the run is trusted and may use the network.
+# Whether the run is trusted (always true) and may use the network.
 # Required: trusted, network.
 Capabilities = TypedDict(
     "Capabilities",
     {
-        # Whether the run is trusted (`--trust`).
+        # Always true: Projections runs a repository's projections as a test runner runs its tests. Kept so SDKs before
+        # 0.17 keep working.
         "trusted": bool,
         # Whether the run may use the network.
         "network": bool,

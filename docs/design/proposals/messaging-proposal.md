@@ -34,9 +34,9 @@ Two complementary sources fit that rule:
    and 3.x) is already a declared contract covering servers, channels,
    operations (`send` and `receive` in 3.x; `publish` and `subscribe` in 2.x),
    messages, and payload schemas per application. Reading committed documents
-   executes no code, needs no `--trust`, and is deterministic. When a repository
-   has multiple AsyncAPI documents (one per service), they join naturally on
-   channel addresses and message IDs.
+   executes no code and is deterministic. When a repository has multiple
+   AsyncAPI documents (one per service), they join naturally on channel
+   addresses and message IDs.
 2. **Framework subscriber registries.** When there is no AsyncAPI document — or
    when you want to verify that the code matches it — we can ask the framework
    what it registered without ever connecting to a broker. By analogy with the
@@ -45,8 +45,8 @@ Two complementary sources fit that rule:
    Spring `@KafkaListener`, `@RabbitListener`, and `@JmsListener` endpoints plus
    Spring Cloud Stream bindings from the bean factory; and .NET MassTransit or
    NServiceBus endpoint and consumer registrations from the built host. Like
-   `nestjs-di`, `spring-di`, and `dotnet-di`, these run application code, need
-   `--trust`, and could share the same helpers.
+   `nestjs-di`, `spring-di`, and `dotnet-di`, these run application code and
+   could share the same helpers.
 
 Both sources describe static structure, not live traffic. Broker introspection,
 consumer lag, throughput, and traced message flows are out of scope because they

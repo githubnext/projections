@@ -32,7 +32,7 @@ the built-in (see [Extending](#extending)).
 ```
 
 Inputs `module`, `patterns`, `goPath` and `goHelperPath`, the requirements (Go
-1.24 or newer, `--trust`) and cache handling are those of
+1.24 or newer) and cache handling are those of
 [Go support](../go-support/README.md); `module` and `patterns` behave as in
 [Go public API](../go-public-api/README.md). `detail` is `functions` (the
 default) or `packages`, never chosen by size: a package graph merges every call

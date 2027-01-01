@@ -1000,11 +1000,12 @@ always agree: its text as its language writes it, as ordered fragments that join
 defmodule Projections.Schema.Capabilities
 ```
 
-Whether the run is trusted and may use the network.
+Whether the run is trusted (always true) and may use the network.
 
 **Fields**
 
-* `:trusted` (`"trusted"`, required): Whether the run is trusted (`--trust`).
+* `:trusted` (`"trusted"`, required): Always true: Projections runs a repository's projections
+  as a test runner runs its tests. Kept so SDKs before 0.17 keep working.
 * `:network` (`"network"`, required): Whether the run may use the network.
 
 
@@ -1460,8 +1461,8 @@ The document an extractor receives on stdin.
 * `:protocol_version` (`"protocolVersion"`, required): The extractor protocol's version.
 * `:projection` (`"projection"`, required): The projection's ID and definition.
 * `:repository` (`"repository"`, required): Where the examined revision is and what it is.
-* `:capabilities` (`"capabilities"`, required): Whether the run is trusted and may use the
-  network.
+* `:capabilities` (`"capabilities"`, required): Whether the run is trusted (always true) and may
+  use the network.
 * `:generations` (`"generations"`): Earlier generated values to reuse for an equal basis. Absent
   when the store is empty or the run regenerates.
 * `:cache` (`"cache"`): A custom extractor's cache for what it builds and downloads, such as a

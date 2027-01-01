@@ -8,10 +8,10 @@ The resolved package graph, direct and transitive, presented by the graph
 renderer's
 [`dependencies` view](../../renderers/graph/README.md#dependency-graphs).
 
-- `assetsPaths`: array of `project.assets.json` paths in the revision, read
-  without trust. Git-ignored files aren't part of a revision, and one a checkout
-  has on disk but Git ignores fails, naming it.
-- If omitted, the extractor requires trust and restores each revision:
+- `assetsPaths`: array of `project.assets.json` paths in the revision, read as
+  files, with no tool run. Git-ignored files aren't part of a revision, and one
+  a checkout has on disk but Git ignores fails, naming it.
+- If omitted, the extractor runs `dotnet` and restores each revision:
   `dotnet restore <project> -p:RestoreRecursive=false -p:MSBuildProjectExtensionsPath=<private folder>/`
   for every `.csproj`, `.fsproj` and `.vbproj` of the revision (or the
   `projects` array), with `dotnet` (default `dotnet`) and the repository's NuGet
@@ -73,7 +73,7 @@ an alias/RID regression fixture. V4 inputs missing the normalized framework
 field, and unknown versions such as v5, are rejected. The native test uses the
 selected SDK without pinning SDK 8, so CI can exercise either supported format.
 
-Shared input, path and trust rules for native ecosystem extractors are in
+Shared input, path and tool rules for native ecosystem extractors are in
 [the extractors overview](../README.md#ecosystem-extractors).
 
 ## Extending
@@ -112,7 +112,7 @@ the CLI runs itself, with no toolchain or build. Its stage goes after the graph
 stage and gets the shared graph context: it reads the projects and their
 packages, sets values of its own, removes a package with every relationship to
 it, and reports warnings. What the assets files say stays as they say it. The
-definition names the built-in and the script, and runs with `--trust`:
+definition names the built-in and the script:
 
 ```python
 load("@projections/nuget", "nuget")

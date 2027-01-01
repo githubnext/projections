@@ -1020,8 +1020,8 @@ Rules cover every comparator we need, and heavier work belongs elsewhere:
 
 ## Running comparators in a hosted view
 
-Hosted views of CI artifacts never execute untrusted code from artifacts.
-Because comparator rules are pure data interpreted inside a sandbox — just like
+Hosted views of CI artifacts never execute code from a pull request. Because
+comparator rules are pure data interpreted inside a sandbox — just like
 rendering an extraction — hosted views can run them safely, given four decisions
 (see [What changes](#what-changes) for what is built).
 
@@ -1036,7 +1036,7 @@ identifies the comparator when verifying a saved comparison.
 
 ### Base versus head
 
-Choosing whose rules judge a PR follows the same trust rule as definitions: by
+Choosing whose rules judge a PR follows the same rule as definitions: by
 default, the **base** revision's comparator judges both revisions so a PR can't
 rewrite its own verdict:
 
@@ -1075,7 +1075,7 @@ As built:
   `createNativeRulesRuntime()`
   (`@githubnext/projections-comparator-runtime/node`) with a 10 s deadline.
   Browsers keep the Worker sandbox (`createRulesRuntime()`); see
-  [the security architecture](../guides/security.md#layer-3-comparators-are-data-interpreted-in-a-sandbox).
+  [the security architecture](../guides/security.md#comparators-are-data-interpreted-in-a-sandbox).
 - **`verifyComparison`** (`packages/engine/js/src/artifacts`) accepts optional
   `rules` (bytes + runtime), verifies `comparator.id` and `comparator.digest`,
   reruns the comparator, validates output with the Engine, and compares. Missing

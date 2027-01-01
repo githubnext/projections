@@ -54,10 +54,9 @@ which `projections explore` reads too.
   globally or through a link out of it. The engine runs in V8's WebAssembly
   sandbox with no imports beyond building errors and messages, so it can't read
   files, start programs or reach the network: V8 is that boundary, and the run's
-  timeout limits how long it runs. So the built-in needs no `--trust`. A
-  comparison of another commit reads that commit's own Prisma: with `--trust`
-  and `--remote`, the runner installs a commit's packages when its JavaScript
-  lockfile differs from the working tree's.
+  timeout limits how long it runs. A comparison of another commit reads that
+  commit's own Prisma: with `--remote`, the runner installs a commit's packages
+  when its JavaScript lockfile differs from the working tree's.
 - **Prisma 8.** A schema marked `// use prisma-8` (or the legacy
   `// use prisma-next`) on its first line is read from the `contract.json`
   Prisma emits from it (`prisma contract emit`), which the project commits: the
@@ -113,8 +112,8 @@ scalar. A contract's late-bound namespace (`unbound`) is the default schema.
 ## Pre-exported extractions
 
 `inputs.snapshot` names a repository-relative, pre-exported `database/v0`
-extraction JSON file. It is read here, without Node, requires no trust,
-validates graph structure and column types, and labels its authority
+extraction JSON file. It is read here, without Node, runs nothing, validates
+graph structure and column types, and labels its authority
 `pre-exported database schema`. A revision without it is absent. A pre-exported
 file's freshness and claims are its producer's responsibility.
 
@@ -160,7 +159,7 @@ await runSchema(options => schemaDefaults(options).after(PRISMA.TABLES, tags({pi
 See [its building blocks](../prisma-typescript/README.md#its-building-blocks)
 and
 [`examples/extractors/prisma-soft-delete`](../../../examples/extractors/prisma-soft-delete/README.md).
-Run it as a custom extractor, with `--trust`.
+Run it as a custom extractor.
 
 ## Tests
 

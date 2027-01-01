@@ -21,8 +21,8 @@ alternative is described and deferred.
 first, then ergonomic customization: a team extends an integration in a language
 it already uses. Working with no setup ranks far below both and isn't a goal of
 its own. And Projections runs code, as a test runner does: the design doesn't
-try to avoid running code, so extractors run under today's conservative
-`--trust` model ([trust](#trust)).
+try to avoid running code, so extractors ran under the conservative `--trust`
+model of the time ([trust](#trust)); since 0.17 they run with no flag.
 
 **Integrations are extractors**
 ([integrations as extractors](#integrations-as-extractors)). Core, the Rust CLI,
@@ -170,6 +170,10 @@ A decision that trades setup for correctness or ergonomics takes correctness or
 ergonomics.
 
 ### Trust
+
+Before 0.17, extractors ran under `--trust`, as below; Projections now runs
+projections as a test runner runs tests, with no flag, so the regression this
+section accepts no longer exists.
 
 Projections is like a test runner. Running Jest or xUnit runs a project's code
 and its dependencies, which nobody reviewed line by line, and needs no flag to

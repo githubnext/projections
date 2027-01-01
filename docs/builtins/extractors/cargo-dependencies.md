@@ -11,7 +11,7 @@ what pulls each one into the build.
 - ID: `cargo-dependencies`
 - Extraction schema: [`graph/v0`](../../reference/schemas/graph.md)
 - Drawn by default with: [`dependencies`](../renderers/graph.md)
-- Needs `--trust`: When it runs ecosystem tools or repository code
+- Runs tools: When an input asks for them: ecosystem tools or repository code
   (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Suggested when the repository has: `Cargo.toml`, `**/Cargo.toml`
@@ -28,9 +28,10 @@ tree, or two semver-incompatible versions of the same crate built side by side.
 Because it queries Cargo directly, the graph reflects what Cargo actually
 resolves, including Git and path dependencies.
 
-Running Cargo requires `--trust` unless you supply a pre-exported metadata file
-(described below). This extractor covers Rust crates only; for Node workspaces
-use [`workspace-dependencies`](workspace-dependencies.md), and for .NET use
+It runs Cargo, which builds nothing but reads your workspace's manifests, unless
+you supply a pre-exported metadata file (described below). This extractor covers
+Rust crates only; for Node workspaces use
+[`workspace-dependencies`](workspace-dependencies.md), and for .NET use
 [`nuget-dependencies`](nuget-dependencies.md).
 
 ## What it reads
@@ -53,10 +54,10 @@ takes longer:
 ```
 
 If you set `metadataPath`, the extractor reads that repository-relative JSON
-file instead (the output of `cargo metadata --format-version 1`). Nothing runs
-and `--trust` is not required, though the file must exist and stay up to date in
-every revision you compare. Metadata generated with `--no-deps` is rejected
-because it lacks the resolved graph.
+file instead (the output of `cargo metadata --format-version 1`). Nothing runs,
+though the file must exist and stay up to date in every revision you compare.
+Metadata generated with `--no-deps` is rejected because it lacks the resolved
+graph.
 
 Each resolved crate becomes a `package` entity with its `name`, its `version`,
 its `source` (a registry, a Git repository, or `local`), and a `workspaceMember`
@@ -213,9 +214,9 @@ projections init <id> --language node --renderer dependencies
 ```
 
 An extractor is any program that prints an extraction. Run
-`projections show -p <id> --trust` while you iterate—an open projection tab
-picks up your uncommitted edits ("Your edits") and flags stale results, and the
-Testing view runs your projection's checks. Walk through
+`projections show -p <id>` while you iterate—an open projection tab picks up
+your uncommitted edits ("Your edits") and flags stale results, and the Testing
+view runs your projection's checks. Walk through
 [Write your first extractor](../../guides/first-extractor.md) to get started,
 and check [Extraction schema](../../guides/schemas.md#extraction-schema) for the
 output format.

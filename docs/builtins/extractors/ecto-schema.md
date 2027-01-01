@@ -13,7 +13,7 @@ types, defaults or foreign keys changed.
 - ID: `ecto-schema`
 - Extraction schema: [`database/v0`](../../reference/schemas/database.md)
 - Drawn by default with: [`database`](../renderers/database.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `lib/**/*.ex`, `**/lib/**/*.ex`
 
@@ -35,11 +35,10 @@ Projections never installs Elixir: one missing or too old fails the extraction,
 saying what it found.
 
 It reads the source as text and never compiles or runs your application, so it
-needs no Mix, no dependencies, no database connection, and no `--trust`. It
-works safely on pull requests from forks, and handles any commit in your
-history, even older ones whose dependencies you no longer have. It reads the
-revision's files from a copy with no links in it, which the runner makes for it
-on every operating system, since Erlang can't open a file without following a
+needs no Mix, no dependencies and no database connection. It handles any commit
+in your history, even older ones whose dependencies you no longer have. It reads
+the revision's files from a copy with no links in it, which the runner makes for
+it on every operating system, since Erlang can't open a file without following a
 link; a link or special file the copy leaves out is named in the extraction's
 limitations.
 
@@ -212,10 +211,10 @@ Consider writing a custom extractor if the schema modules aren't the view you
 need:
 
 - **The live database**, to see what's actually deployed or spot drift, by
-  querying `information_schema` from a script with `--trust`.
+  querying `information_schema` from a script.
 - **The compiled schemas**, including fields other libraries' macros add, by
-  calling each schema's `__schema__/1` from `mix run` with `--trust`. Comparing
-  history then requires an environment that compiles each revision.
+  calling each schema's `__schema__/1` from `mix run`. Comparing history then
+  requires an environment that compiles each revision.
 - **Metadata outside the schema**, such as which context owns each table or
   which fields hold personal data.
 
@@ -236,7 +235,7 @@ projections init <id> --language node --renderer database
 ```
 
 An extractor can be any program that prints an extraction. Test it as you go
-with `projections show -p <id> --trust`.
+with `projections show -p <id>`.
 [Write your first extractor](../../guides/first-extractor.md) walks through a
 complete example, and the
 [`database/v0` schema](../../reference/schemas/database.md) documents the fields

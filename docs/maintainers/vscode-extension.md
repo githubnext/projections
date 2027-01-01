@@ -54,12 +54,13 @@ is wired together, and how to build, run, and test it locally.
   reachable through the parent process's pipes, so no other local process or web
   page can talk to it, and the webview holds no credentials. Because the webview
   never makes network calls, `portMapping` isn't needed.
-- **Trust.** The extension passes `--trust` only in trusted workspaces
-  (`untrustedWorkspaces: limited`). In Restricted Mode, only built-in extractors
-  and renderers run and definitions can't be saved; granting workspace trust
-  restarts the backend with `--trust`. When a repository has no projections yet,
-  the backend runs in an explore session so Adopt can write in either mode;
-  otherwise writing requires a trusted workspace.
+- **Trust.** Projections runs a repository's projections as a test runner runs
+  tests, so the extension starts a repository's backend only in a trusted
+  workspace (`untrustedWorkspaces: limited`). In Restricted Mode it runs nothing
+  for the repository: saved artifacts (**Open Artifact…**) still open, as they
+  run nothing, and renderer scenarios use the built-in renderer for their
+  schema. Trusting the workspace starts the backend. When a repository has no
+  projections yet, the backend runs in an explore session.
 
 ## Webview content security policy
 
@@ -235,9 +236,9 @@ Several screenshot and asset scripts keep visual regressions in check:
    the Viewing row checkmark and status bar label should update.
 5. Press `⌘K` → **Reveal After in source control** and check that Source Control
    opens with the commit ready to copy.
-6. In a Restricted Mode window, confirm a repo-defined extractor prompts for
-   trust; grant trust and verify the backend restarts with `--trust` and
-   extracts.
+6. In a Restricted Mode window, confirm the extension runs nothing for the
+   repository and offers to trust the workspace; trust it and verify the backend
+   starts and extracts.
 7. Run **Projections: Compare Branch With Default** on a feature branch and
    confirm it compares the merge base → `HEAD`.
 8. Run **Projections: Explore Repository**, check recent commits, and click a

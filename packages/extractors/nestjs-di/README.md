@@ -31,7 +31,7 @@ passes to `NestFactory.create`, `createApplicationContext` or
 | `module` | The root module as `<file>#<exported class>`, for example `apps/api/src/app.module.ts#AppModule`; overrides `entry` |
 | `tsconfig` | The tsconfig whose compiler options load the application; default the nearest `tsconfig.json` to the root module |
 | `include` | `application` (default): the application's modules' providers and controllers, plus the framework providers they inject. `all`: every module and provider, including Nest's internal core module |
-| `snapshot` | A pre-exported `architecture/v0` state to import instead (no trust needed) |
+| `snapshot` | A pre-exported `architecture/v0` state to import instead (nothing runs) |
 
 ## How it works
 
@@ -62,9 +62,9 @@ project's own toolchain:
    follow Nest's module-scoped lookup of the declared token and are `derived`.
 
 Loading the root module runs the application's import-time code, decorators and
-module factories (`ConfigModule.forRoot(...)`), so the extractor requires
-`--trust`. The working directory is the application's package directory, as when
-it starts. Application output never reaches stdout.
+module factories (`ConfigModule.forRoot(...)`), as the application's tests do.
+The working directory is the application's package directory, as when it starts.
+Application output never reaches stdout.
 
 ## What it writes
 
@@ -174,12 +174,12 @@ await run(options => defaults(options).after(NESTJS_DI.REGISTRATIONS, queues))
 ```
 
 Declare the script and its sources as a custom extractor run with `node`, with
-the SDK installed, and run it with `--trust`: like the built-in, it loads the
-application with the repository's own `typescript` and `@nestjs/core`, and takes
-the same inputs except `snapshot`. `run` declares the built-in's vocabulary, and
-returns an empty, absent extraction when a declared `entry`, `module` or
-`tsconfig` is missing from the examined revision, so comparisons can add or
-remove an application.
+the SDK installed: like the built-in, it loads the application with the
+repository's own `typescript` and `@nestjs/core`, and takes the same inputs
+except `snapshot`. `run` declares the built-in's vocabulary, and returns an
+empty, absent extraction when a declared `entry`, `module` or `tsconfig` is
+missing from the examined revision, so comparisons can add or remove an
+application.
 
 Its extraction keeps every item nestjs-di draws and adds `queue:orders` with
 `consumes` from `service:OrdersModule:class:OrdersWorker`.

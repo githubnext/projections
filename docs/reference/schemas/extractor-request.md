@@ -29,8 +29,8 @@ definitions into [`packages/schemas/schemas/extractor-request/v0.json`](../../..
 | `repository.files.file` | string | Yes | A read-only JSON file holding an array of repository-relative, `/`-separated paths in byte order. At least 1 character. |
 | `repository.linkFree` | object |  | A copy of the revision's files with no links in it, for an extractor whose definition declares `extractor.linkFree` for this operating system: read the revision's files here by path, without needing to refuse links yourself. Tools still run in `root`. Absent otherwise, and in `git-objects` mode. |
 | `repository.linkFree.root` | string | Yes | A private directory holding a copy of the files the extractor may read (the listed files within `scope`, and `buildOutputs`) at the same relative paths as under `root`, with only regular files and directories: every symlink, junction, other reparse point and special file is left out. At least 1 character. |
-| `capabilities` | object | Yes | Whether the run is trusted and may use the network. |
-| `capabilities.trusted` | boolean | Yes | Whether the run is trusted (`--trust`). |
+| `capabilities` | object | Yes | Whether the run is trusted (always true) and may use the network. |
+| `capabilities.trusted` | boolean | Yes | Always true: Projections runs a repository's projections as a test runner runs its tests. Kept so SDKs before 0.17 keep working. |
 | `capabilities.network` | boolean | Yes | Whether the run may use the network. |
 | `generations` | object |  | Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates. |
 | `generations.file` | string | Yes | A read-only JSON Lines snapshot of the generation store: one `{"path", "basis", "value"}` per line, keyed by a generated declaration's `path` and its basis digest. At least 1 character. |

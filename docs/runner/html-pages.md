@@ -29,15 +29,15 @@ document exactly as `show` or `compare` does and writes it into the page along
 with the Inspector's page script and stylesheet, the shared Engine (its Worker
 and Wasm modules), and the renderer documents: the built-in renderer the
 definition names and the one its schema falls back to, and the document's custom
-renderer under the same [trust rule](../contracts.md#trust) as `--png`. A
-renderer can show other built-in renderers in frames of its own, as the gallery
-does, so with the gallery or a custom renderer the page holds every built-in
-one. A custom renderer, being repository code, needs `--trust` (also accepted
-with `--from` and `--before-extraction`, where it authorizes only the renderer);
-without it, the page draws with the built-in renderer for the schema and the CLI
-notes it on stderr. With `--from`, the custom renderer is found as it is for
-`--png`, including `--projections DIR`. Custom comparator comparisons are
-presented as computed; the page runs no comparator.
+renderer as `--png` draws it (see [Running code](../contracts.md#running-code)).
+A renderer can show other built-in renderers in frames of its own, as the
+gallery does, so with the gallery or a custom renderer the page holds every
+built-in one. A custom renderer is repository code, and it draws the page, with
+`--from` and `--before-extraction` too; when it can't be built, the page draws
+with the built-in renderer for the schema and the CLI notes it on stderr. With
+`--from`, the custom renderer is found as it is for `--png`, including
+`--projections DIR`. Custom comparator comparisons are presented as computed;
+the page runs no comparator.
 
 The Engine, the renderers and the page script make up most of the file. All but
 the page script and stylesheet are gzipped, and the page inflates them in the

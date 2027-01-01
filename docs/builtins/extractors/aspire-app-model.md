@@ -8,7 +8,7 @@ request, it shows which resources the change adds or removes, which ones it
 reconfigures, and how their dependencies are rewired.
 
 It reads the source without building or running it, so it needs no .NET SDK,
-container runtime, credentials or `--trust`.
+container runtime or credentials, and runs none of your code.
 
 <!-- generated: facts -->
 
@@ -16,7 +16,7 @@ container runtime, credentials or `--trust`.
 - Extraction schema:
   [`architecture/v0`](../../reference/schemas/architecture.md)
 - Drawn by default with: [`architecture`](../renderers/graph.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `**/AppHost.cs`, `**/apphost.cs`,
   `**/Program.cs`
@@ -50,12 +50,11 @@ projects aren't drawn. For what a service registers in its own dependency
 injection container, use [`dotnet-di`](dotnet-di.md); for the packages each
 project depends on, use [`nuget-dependencies`](nuget-dependencies.md).
 
-It needs the .NET 10 runtime on `PATH`, outside the repository (the runtime
-alone, not an SDK), except at a revision without C#: the built-in is a C#
-program that ships with Projections and reads the AppHost's files as text, so
-you customize it in the language your AppHost is written in. Projections never
-installs it, and `projections doctor` says when it is missing. Earlier releases
-needed no .NET
+It needs the .NET 10 runtime on `PATH` (the runtime alone, not an SDK), except
+at a revision without C#: the built-in is a C# program that ships with
+Projections and reads the AppHost's files as text, so you customize it in the
+language your AppHost is written in. Projections never installs it, and
+`projections doctor` says when it is missing. Earlier releases needed no .NET
 ([0092](../../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
 
 ## What it reads
@@ -325,8 +324,8 @@ Consider writing a custom extractor if the source isn't enough:
 
 - **The running app model**, including what integrations add and what helpers in
   other files and packages declare, by running the AppHost to write its
-  deployment manifest, with `--trust`. Keep in mind that comparing history then
-  needs the .NET SDK and each revision's packages.
+  deployment manifest. Keep in mind that comparing history then needs the .NET
+  SDK and each revision's packages.
 - **Deployment targets**, drawing which compute environment each resource is
   published to.
 - **Several AppHosts compared side by side**, such as one per environment.
@@ -343,7 +342,7 @@ projections init <id> --language node --renderer architecture
 ```
 
 An extractor can be any program that prints an extraction. Test your changes as
-you go with `projections show -p <id> --trust`.
+you go with `projections show -p <id>`.
 [Write your first extractor](../../guides/first-extractor.md) walks through a
 complete example, and the
 [`architecture/v0` schema](../../reference/schemas/architecture.md) documents

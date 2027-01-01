@@ -10,7 +10,7 @@ type Request struct {
 	Projection Projection `json:"projection"`
 	// Repository is where the examined revision is and what it is.
 	Repository Repository `json:"repository"`
-	// Capabilities is whether the run is trusted and may use the network.
+	// Capabilities is whether the run is trusted (always true) and may use the network.
 	Capabilities Capabilities `json:"capabilities"`
 	// Generations is earlier generated values to reuse for an equal basis. Absent when the store is empty or the run
 	// regenerates.
@@ -118,9 +118,10 @@ type Revision struct {
 	Dirty bool `json:"dirty"`
 }
 
-// Capabilities is whether the run is trusted and may use the network.
+// Capabilities is whether the run is trusted (always true) and may use the network.
 type Capabilities struct {
-	// Trusted is whether the run is trusted (`--trust`).
+	// Trusted is always true: Projections runs a repository's projections as a test runner runs its tests. Kept so SDKs
+	// before 0.17 keep working.
 	Trusted bool `json:"trusted"`
 	// Network is whether the run may use the network.
 	Network bool `json:"network"`

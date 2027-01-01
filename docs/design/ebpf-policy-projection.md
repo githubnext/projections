@@ -53,9 +53,9 @@ newly enforce, stop covering, or apply to a different set of workloads?**
    effective mode, scope) live in `data`. We only need a dedicated domain schema
    later if the Engine needs to validate those fields directly.
 2. **Extractor: a built-in Rust `tetragon-policies` extractor that parses YAML
-   with no trust required.** The checked-in YAML _is_ the policy — nothing needs
-   to be compiled or executed to read it. Helm and Kustomize rendering stay
-   optional, trusted input modes, just like `terraform-infrastructure`'s native
+   and runs nothing.** The checked-in YAML _is_ the policy — nothing needs to be
+   compiled or executed to read it. Helm and Kustomize rendering stay optional
+   input modes that run tools, just like `terraform-infrastructure`'s native
    mode.
 3. **Renderer: a new `runtime-policy` renderer** presenting a static diff (plus
    side-by-side) of _hook lanes_: who a rule applies to on the left, the
@@ -244,7 +244,8 @@ static fact is "this object contains a kprobe whose default target is
 `do_sys_openat2`". Reading compiled ELF objects rather than regex-scraping C or
 Rust follows our
 [extractor rule](../../packages/extractors/README.md#ecosystem-extractors), and
-requires either building the program (trusted) or reading a checked-in object.
+requires either building the program (running the toolchain) or reading a
+checked-in object.
 
 ---
 
@@ -460,7 +461,7 @@ Here is the head revision of the [sample pull request](#sample-pull-request)
 
 ## 5. Extraction feasibility and trust
 
-### Recommended: static YAML (no trust)
+### Recommended: static YAML (runs nothing)
 
 A built-in Rust extractor, `tetragon-policies`, in the style of
 [`github-actions-jobs`](../../packages/extractors/github-actions-jobs/README.md):
@@ -490,8 +491,8 @@ A built-in Rust extractor, `tetragon-policies`, in the style of
   their pattern and a limitation note, and `matchCEL` stays opaque text.
 - Keeps `${VAR}` placeholders literal and flags the policy as `templated`.
 
-Because reading YAML executes no code, it requires no trust and safely inspects
-untrusted fork pull requests using a base-defined extractor.
+Because reading YAML executes no code, a base-defined extractor reads a fork
+pull request's policies without running anything from it.
 
 #### Version skew
 
@@ -512,11 +513,11 @@ There are two ways to tap into it, neither suitable as a default:
 - **A Go helper calling `FromYAML`** requires the `github.com/cilium/tetragon`
   module. Fetching or bundling it violates our
   [runtime rule](../models/domain-model.md#runtime-requirements) against
-  bundling third-party code, so it only makes sense as a trusted mode when the
-  repository's own `go.mod` already depends on Tetragon.
+  bundling third-party code, so it only makes sense as a tool-running mode when
+  the repository's own `go.mod` already depends on Tetragon.
 - **The CRD's structural schema** is pure data. Setting `inputs.crdPath` to the
   repo's vendored CRD (such as a chart's `crds-yaml/`) validates against the
-  exact Tetragon version deployed there with no trust needed. CEL rules
+  exact Tetragon version deployed there without running anything. CEL rules
   (`x-kubernetes-validations`) aren't evaluated, and the extractor notes that.
   We shouldn't embed a copy of the CRD inside Projections, as it would pin the
   wrong version for most clusters.
@@ -525,18 +526,18 @@ Tetragon's `tetra` CLI currently lacks an offline validation command — its
 `tracingpolicy` subcommands talk to a live agent
 ([`tracingpolicy.go`](https://github.com/cilium/tetragon/blob/9b905a6b2f0bf9a4f8585c37b9702a230320ac03/cmd/tetra/tracingpolicy/tracingpolicy.go)).
 
-### Optional: rendering Helm and Kustomize (trusted)
+### Optional: rendering Helm and Kustomize (runs tools)
 
 Following
 [`terraform-infrastructure`](../../packages/extractors/terraform-infrastructure/README.md),
 we support two input modes:
 
-- `renderedManifestsPath`: reads manifests already rendered by CI, requiring no
-  trust.
+- `renderedManifestsPath`: reads manifests already rendered by CI, running
+  nothing.
 - `helm: {chart, values, helmPath}` or `kustomize: {path, kustomizePath}`: runs
   the user's `helm template` (never `dependency update` or `install`) or
   `kustomize build` directly without a shell, then parses the output. This
-  **requires `--trust`**, since templates can read files and Helm
+  **runs the project's toolchain**, since templates can read files and Helm
   post-renderers/Kustomize plugins execute code.
 
 ### Multiple extractors
@@ -551,13 +552,13 @@ Every extractor emits the same vocabulary, differing only in
   binary/path subjects, maps `Allow`/`Audit`/`Block` to `effect`, and sets
   `enforcement: posture-dependent` whenever effective behavior depends on
   namespace or global posture (with an optional input to supply that posture).
-- `falco-rules` (Falco rules files, **trusted**): runs the user's `falco -L`
+- `falco-rules` (Falco rules files, **runs tools**): runs the user's `falco -L`
   with `json_output` enabled to dump every rule, macro, and list with resolved
   `details.events`, `condition_fields`, `macros`, and `exceptions`
   ([`falco_engine.cpp`](https://github.com/falcosecurity/falco/blob/master/userspace/engine/falco_engine.cpp),
   [options](https://github.com/falcosecurity/falco/blob/master/userspace/falco/app/options.cpp)).
   Events become `hook:syscall:<name>`, conditions stay opaque text, and `effect`
-  is `observe` with `priority`. Trust is required because Falco configs can load
+  is `observe` with `priority`. It runs tools because Falco configs can load
   shared-library plugins; parsing conditions ourselves would mean reimplementing
   Falco's grammar and `append`/`override` layering.
 
@@ -668,8 +669,9 @@ comparator (now the rules comparator `runtime-policy.comparator.yaml`) that:
   alter what a policy's scope means. Phase 4 adds an optional `agentValues`
   input to inspect the Tetragon chart's values and surface findings.
 - **Helm, Kustomize, and `envsubst` templating.** Raw templates aren't valid
-  policies on their own; we handle them via rendered-manifest import (no trust),
-  `helm template`/`kustomize build` (trusted), and `templated` flags.
+  policies on their own; we handle them via rendered-manifest import (runs
+  nothing), `helm template`/`kustomize build` (runs tools), and `templated`
+  flags.
 - **Kernel dependence.** Kprobe symbols vary across kernels and architectures
   ([kprobes](https://tetragon.io/docs/concepts/tracing-policy/hooks/#kprobes)),
   `Override` requires `CONFIG_BPF_KPROBE_OVERRIDE` and error-injectable
@@ -706,7 +708,7 @@ comparator (now the rules comparator `runtime-policy.comparator.yaml`) that:
 | 0 | This proposal and samples | Done |
 | 1 | `tetragon-policies` extractor (static YAML, lists, macros, scope, mode, effect, version skew), the vocabulary document, fixtures (our own, modelled on Tetragon's examples), engine conformance; presented by `architecture` and the host views | 1.5–2 weeks |
 | 2 | `runtime-policy` renderer (diff, side-by-side, single revision, `scenarios.json`, browser suites in Chromium and WebKit, accessibility review) and the JavaScript comparator (now the rules comparator) | 2–3 weeks |
-| 3 | `kubearmor-policies` (static) and `falco-rules` (trusted, the user's Falco); vocabulary revisions they force | 2–3 weeks |
+| 3 | `kubearmor-policies` (static) and `falco-rules` (runs the user's Falco); vocabulary revisions they force | 2–3 weeks |
 | 4 | Enrichment: rendered Helm/Kustomize, `crdPath` validation, agent values, kernel profiles, and a workload × policy matrix from the repository's own workload manifests | 2–3 weeks |
 | Later | Sibling projections: Cilium network policy (shared scope view), seccomp/AppArmor, and a hooks-only eBPF programs view from compiled objects | Separate proposals |
 
@@ -726,9 +728,9 @@ comparator (now the rules comparator `runtime-policy.comparator.yaml`) that:
 4. **Where findings live.** Derived findings (like the `Sigkill` caveat or
    monitor-elided enforcement) are useful but opinionated. Should they live in
    the extractor (`data.findings`), the comparator (summaries), or the renderer?
-5. **Falco trust.** Is running the user's `falco -L` acceptable as a trusted
-   native tool (since configs can load plugins), or should Falco wait for a
-   dedicated static parser?
+5. **Running Falco.** Is running the user's `falco -L` acceptable as a native
+   tool (since configs can load plugins), or should Falco wait for a dedicated
+   static parser?
 6. **Selector identity.** Should the extractor warn whenever a hook has multiple
    unlabelled selectors, since reordering them is ambiguous?
 7. **Tetragon collaboration.** Since Tetragon has no offline validation CLI,

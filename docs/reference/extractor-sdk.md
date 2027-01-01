@@ -2387,7 +2387,7 @@ so a document read and written back is unchanged.
 | Member | Signature | Description |
 |---|---|---|
 | `api` | `pub mod api` | `api/v0`'s kinds and what their `data` holds. |
-| `Capabilities` | `pub struct Capabilities { .. }` | Whether the run is trusted and may use the network. |
+| `Capabilities` | `pub struct Capabilities { .. }` | Whether the run is trusted (always true) and may use the network. |
 | `Confidence` | `pub enum Confidence` | How an item is known: `authoritative`, read from the source of truth such as a compiler or a lockfile; `derived`, computed from authoritative facts; or `inferred`, a heuristic guess. |
 | `database` | `pub mod database` | `database/v0`'s kinds and what their `data` holds. |
 | `Entity` | `pub struct Entity { .. }` | One thing an extraction describes. |
@@ -3287,12 +3287,12 @@ One fragment of a declaration as its language writes it.
 pub struct Capabilities { .. }
 ```
 
-Whether the run is trusted and may use the network.
+Whether the run is trusted (always true) and may use the network.
 
 | Member | Signature | Description |
 |---|---|---|
 | `network` | `pub network: bool` | Whether the run may use the network. |
-| `trusted` | `pub trusted: bool` | Whether the run is trusted (`--trust`). |
+| `trusted` | `pub trusted: bool` | Always true: Projections runs a repository's projections as a test runner runs its tests. Kept so SDKs before 0.17 keep working. |
 
 ### `schema::Confidence`
 
@@ -3650,7 +3650,7 @@ The document an extractor receives on stdin.
 | Member | Signature | Description |
 |---|---|---|
 | `cache` | `pub cache: Option<ExtractorCache>` | A custom extractor's cache for what it builds and downloads, such as a harness it compiles against the examined revision; never its extractions, which must not depend on what it holds. Absent for built-in extractors and under container isolation. |
-| `capabilities` | `pub capabilities: Capabilities` | Whether the run is trusted and may use the network. |
+| `capabilities` | `pub capabilities: Capabilities` | Whether the run is trusted (always true) and may use the network. |
 | `generations` | `pub generations: Option<GenerationSnapshot>` | Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates. |
 | `projection` | `pub projection: Projection` | The projection's ID and definition. |
 | `protocol_version` | `pub protocol_version: i64` | The extractor protocol's version. |

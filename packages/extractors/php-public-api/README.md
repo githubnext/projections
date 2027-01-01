@@ -25,12 +25,11 @@ parser written in PHP read them as text, without running them. The user guide is
 
 ## Requirements
 
-- **PHP 8.3 or newer on `PATH`**, outside the examined repository. It runs the
-  built-in's program with PHP's built-in extensions alone (`php -n`, without
-  php.ini); nothing is installed, and a `php` the repository holds is passed
-  over. A revision without the package's `composer.json` needs no PHP.
-- **No `--trust`.** PHP runs only the built-in's own program, which reads the
-  package's sources as text and runs none of them.
+- **PHP 8.3 or newer on `PATH`**. It runs the built-in's program with PHP's
+  built-in extensions alone (`php -n`, without php.ini); nothing is installed. A
+  revision without the package's `composer.json` needs no PHP.
+- **No repository code runs.** PHP runs only the built-in's own program, which
+  reads the package's sources as text and runs none of them.
 - **macOS and Windows** read the working tree from a copy with no links in it:
   PHP can't tell a file it opened from one a link led to there, so the runner
   copies the files the built-in may read (its scope's, at most 50,000 files and

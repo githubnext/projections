@@ -11,7 +11,7 @@ upgraded, or downgraded—and what pulls them in.
 - ID: `workspace-dependencies`
 - Extraction schema: [`graph/v0`](../../reference/schemas/graph.md)
 - Drawn by default with: [`dependencies`](../renderers/graph.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `package.json`
 
@@ -25,9 +25,9 @@ wading through a lockfile diff. A new direct dependency and the dozens of
 transitive packages it brings, a major bump deep in the tree, or two versions of
 the same package installed side by side all stand out immediately.
 
-Because it only reads manifests and lockfiles, it runs safely on any pull
-request without `--trust`, and it is the default projection the CLI shows for
-repositories with a root `package.json` and no definitions yet.
+Because it only reads manifests and lockfiles, it runs nothing, and it is the
+default projection the CLI shows for repositories with a root `package.json` and
+no definitions yet.
 
 It covers JavaScript and TypeScript packages only. For Rust use
 [`cargo-dependencies`](cargo-dependencies.md), and for .NET use
@@ -221,7 +221,7 @@ projections init <id> --language node --renderer dependencies
 ```
 
 An extractor can be any program that prints an extraction. Test changes as you
-go with `projections show -p <id> --trust`. An open projection tab picks up your
+go with `projections show -p <id>`. An open projection tab picks up your
 uncommitted edits ("Your edits") and flags stale results, and the Testing view
 runs your projection's checks.
 [Write your first extractor](../../guides/first-extractor.md) walks through a

@@ -100,9 +100,10 @@ export function extract(extractor, inputs, {repository = root, trusted = false} 
   return JSON.parse(run(projections(), ['__extract', extractor], {input: JSON.stringify(request)}))
 }
 
+/** What the catalog's `trust` says a built-in runs: tools only when an input asks for them, or none. */
 export const trustText = {
-  none: 'No (`none`)',
-  'when-executing-tools': 'When it runs ecosystem tools or repository code (`when-executing-tools`)',
+  none: 'No: it reads files only (`none`)',
+  'when-executing-tools': 'When an input asks for them: ecosystem tools or repository code (`when-executing-tools`)',
 }
 
 /** A built-in extractor's default timeout, as the catalog declares it: `3 minutes (180000 ms)`. */

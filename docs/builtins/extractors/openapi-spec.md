@@ -12,7 +12,7 @@ change the API's contract?
 - ID: `openapi-spec`
 - Extraction schema: [`api/v0`](../../reference/schemas/api.md)
 - Drawn by default with: [`api`](../renderers/api.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `**/openapi.json`, `**/openapi.yaml`,
   `**/openapi.yml`, `**/swagger.json`, `**/swagger.yaml`, `**/swagger.yml`,
@@ -28,10 +28,10 @@ FastAPI, springdoc, NSwag and the like) and checked in. A raw diff of a
 generated document is thousands of reordered lines; this lists the operations
 and schemas that actually changed, each as a signature.
 
-It reads only the document at each revision: no generator, no toolchain, no
-network and no `--trust`, so it is quick on any commit in your history. It shows
-what the document says, so a generated document has to be regenerated and
-committed for a code change to show up.
+It reads only the document at each revision: no generator, no toolchain and no
+network, so it is quick on any commit in your history. It shows what the
+document says, so a generated document has to be regenerated and committed for a
+code change to show up.
 
 What the document says and what the code serves can disagree. In a NestJS
 application, [`nestjs-routes`](nestjs-routes.md) lists the routes the
@@ -199,8 +199,8 @@ Consider writing a custom extractor if the committed document doesn't capture
 what you need:
 
 - **An API that isn't committed as a document**, generated at build time by
-  running the application or its generator with `--trust`. Comparing history
-  then needs an environment that can build each revision.
+  running the application or its generator. Comparing history then needs an
+  environment that can build each revision.
 - **Several documents as one API**, such as one per service or one split across
   files with `$ref`s between them, merged before listing.
 - **Breaking-change rules for your API**, a comparator file classifying each
@@ -218,7 +218,7 @@ projections init <id> --language node --renderer api
 ```
 
 An extractor can be any program that prints an extraction. Test your changes as
-you go with `projections show -p <id> --trust`.
+you go with `projections show -p <id>`.
 [Write your first extractor](../../guides/first-extractor.md) walks through a
 complete example, and the [`api/v0` schema](../../reference/schemas/api.md)
 documents the fields the `api` renderer expects.

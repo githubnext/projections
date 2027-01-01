@@ -22,7 +22,7 @@ parses their modules without importing them. The user guide is
 |---|---|
 | `root` | The project's directory, holding `pyproject.toml`; default the repository root |
 | `packages` | Import names of the packages to read (`acme`, `acme.client`); default those `pyproject.toml` publishes |
-| `python` | The interpreter that parses; default the first of `python3`, `python` and `py -3` that runs the helper. Named on `PATH` (`python3.12`) or by absolute path. One inside the repository (`.venv/bin/python`) never runs, as the repository controls it: named it is refused, on `PATH` passed over |
+| `python` | The interpreter that parses; default the first of `python3`, `python` and `py -3` that runs the helper. Named on `PATH` (`python3.12`), an activated virtual environment's included, or by absolute path; a relative path (`.venv/bin/python`) is refused |
 
 ## Parts
 
@@ -44,19 +44,19 @@ run(defaults)
 `src/lib.rs` is the descriptor, the relevance hints and the programs `doctor`
 checks, and runs the program through the interim bridge
 [`python-support`](../python-support/README.md), with the machine's Python 3.9
-or newer, never one the examined repository holds
+or newer on `PATH`
 ([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
 A revision without the project's `pyproject.toml` has no API, which it says
 without running Python.
 
 The library's README describes each part: the layout rules; the module list; the
-interpreter, never one inside the repository; the Python the project requires;
-and the helper, `projections_python/api/helper/python_public_api.py`, which
-parses with `ast` and writes the `api/v0` model. The helper imports only `ast`,
-`json` and `sys`, and runs isolated (`python -I -S -B`) from its own directory,
-so nothing of the examined repository, its environment or its `site` runs.
-`projections explore` and `doctor` apply the same layout, module, requirement
-and interpreter rules before anything runs, in Rust
+interpreter, found on `PATH` or by its absolute path; the Python the project
+requires; and the helper, `projections_python/api/helper/python_public_api.py`,
+which parses with `ast` and writes the `api/v0` model. The helper imports only
+`ast`, `json` and `sys`, and runs isolated (`python -I -S -B`) from its own
+directory, so nothing of the examined repository, its environment or its `site`
+runs. `projections explore` and `doctor` apply the same layout, module,
+requirement and interpreter rules before anything runs, in Rust
 ([`python-api`](../python-api/README.md)), and a test runs both copies over the
 same layouts.
 

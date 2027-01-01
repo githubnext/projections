@@ -11,7 +11,7 @@ consumers might break.
 - ID: `typescript-public-api`
 - Extraction schema: [`api/v0`](../../reference/schemas/api.md)
 - Drawn by default with: [`api`](../renderers/api.md)
-- Needs `--trust`: When it runs ecosystem tools or repository code
+- Runs tools: When an input asks for them: ecosystem tools or repository code
   (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Suggested when the repository has: `tsconfig*.json`, `**/tsconfig*.json`
@@ -29,10 +29,10 @@ export stands out immediately. Pair it with the
 [`api-compatibility`](#classify-changes-as-breaking) comparator file to classify
 changes as breaking, additive, or compatible.
 
-It needs `--trust`: it loads the TypeScript compiler installed in your checkout
+It loads the TypeScript compiler installed in your checkout
 (`node_modules/typescript`), and loading a package installed in the repository
-runs repository code. It then type-checks your source files without running
-them, running builds, or evaluating config scripts.
+runs repository code, as your build does. It then type-checks your source files
+without running them, running builds, or evaluating config scripts.
 
 Because it only inspects exported symbols, applications with no public API won't
 have much to show. For other languages, see
@@ -73,7 +73,7 @@ are committed. Revisions from before that commit still lack it; for them,
 declare a prepare step that installs it in
 `.github/projections/environment.json` (see
 [Environments](../../runner/environments.md)), which runs in each revision's
-workspace with `--trust`.
+workspace.
 
 When a package's sources import another package of the repository whose types
 are build output Git doesn't track (such as `dist/index.d.ts`), the proposal
@@ -83,21 +83,21 @@ share its name. Building it once in your working tree doesn't change that: every
 other revision a sweep or comparison reads lacks the output too. Declare a
 prepare step that builds it in `.github/projections/environment.json` (see
 [Environments](../../runner/environments.md)), which runs in each revision's
-workspace with `--trust`, or map the package to its sources with
-`compilerOptions.paths`. The same goes for an entry of the tsconfig's
-`compilerOptions.types` (or one under its `typeRoots`) that names such a
-package, imported or not: the compiler fails the whole program when it can't
-find it (TS2688), and `compilerOptions.paths` doesn't map it, so only a build
-meets that need. When an extraction fails because it couldn't find a package's
-build output, its error says it needs a build rather than an install. Once a
-declared prepare step builds the package, the need is met for every revision and
-explore no longer lists it. A step builds it when its argument list runs `tsc`
-without `--noEmit`, or runs a `build` or `compile` task through npm, pnpm, Yarn,
-Bun, Turborepo, Nx or Lerna, either from the package's directory or above it, or
-for a selection (`--filter`, `--workspace`, `--scope`, `--projects`) that names
-the package or a pattern matching it. A selection by dependency (`pkg...`) or by
-change isn't resolved, and explore doesn't read a shell script (`sh -c`,
-`cmd /c`), so for those the need stays listed.
+workspace, or map the package to its sources with `compilerOptions.paths`. The
+same goes for an entry of the tsconfig's `compilerOptions.types` (or one under
+its `typeRoots`) that names such a package, imported or not: the compiler fails
+the whole program when it can't find it (TS2688), and `compilerOptions.paths`
+doesn't map it, so only a build meets that need. When an extraction fails
+because it couldn't find a package's build output, its error says it needs a
+build rather than an install. Once a declared prepare step builds the package,
+the need is met for every revision and explore no longer lists it. A step builds
+it when its argument list runs `tsc` without `--noEmit`, or runs a `build` or
+`compile` task through npm, pnpm, Yarn, Bun, Turborepo, Nx or Lerna, either from
+the package's directory or above it, or for a selection (`--filter`,
+`--workspace`, `--scope`, `--projects`) that names the package or a pattern
+matching it. A selection by dependency (`pkg...`) or by change isn't resolved,
+and explore doesn't read a shell script (`sh -c`, `cmd /c`), so for those the
+need stays listed.
 
 Likewise, when a package's public API imports a file Git doesn't list, such as
 generated code that `.gitignore` leaves out (a Prisma client from
@@ -206,11 +206,11 @@ its tsconfig, and so does one that runs out of time.
   doesn't bundle a compiler, so run your package manager install (`npm ci`)
   first. Third-party declarations come from your checkout's installed packages,
   while workspace source files always come from the revision being extracted.
-  With `--trust` and `--remote`, a past commit whose JavaScript lockfile differs
-  from your checkout's installs its own packages in a workspace, with scripts
-  disabled, so a package it imports that you no longer install still resolves;
-  without `--remote`, or if that install fails, it borrows your checkout's and
-  is labeled approximate (see
+  With `--remote`, a past commit whose JavaScript lockfile differs from your
+  checkout's installs its own packages in a workspace, with scripts disabled, so
+  a package it imports that you no longer install still resolves; without
+  `--remote`, or if that install fails, it borrows your checkout's and is
+  labeled approximate (see
   [Node packages a commit installs itself](../../runner/environments.md#node-packages-a-commit-installs-itself)).
 
 Each export becomes an `export` entity (or `type` for interfaces and type
@@ -558,9 +558,9 @@ Any extractor that emits `api/v0` declarations with `data.signature` works with
 the `api` renderer; emitting the same contract facts also unlocks
 `api-compatibility` (use `options.ecosystem` to pick the rule set if the
 extraction doesn't set `metadata.ecosystem`). Test changes as you go with
-`projections show -p <id> --trust`. An open projection tab picks up your
-uncommitted edits ("Your edits") and flags stale results, and the Testing view
-runs your projection's checks.
+`projections show -p <id>`. An open projection tab picks up your uncommitted
+edits ("Your edits") and flags stale results, and the Testing view runs your
+projection's checks.
 [Write your first extractor](../../guides/first-extractor.md) walks through a
 complete example, and
 [Extraction schema](../../guides/schemas.md#extraction-schema) documents the

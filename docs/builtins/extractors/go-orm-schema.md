@@ -14,7 +14,7 @@ changed.
 - ID: `go-orm-schema`
 - Extraction schema: [`database/v0`](../../reference/schemas/database.md)
 - Drawn by default with: [`database`](../renderers/database.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `**/*.go`
 
@@ -29,11 +29,10 @@ dozens of files.
 
 It reads the source without building it or loading its packages, so it needs no
 build and no database, and reads any commit in your history. Its reader is a Go
-program it runs with the machine's Go (1.24 or newer, on `PATH`, outside the
-repository), isolated from your Go settings. It reads your Go source as text and
-uses only Go's standard library, so it runs none of your code, downloads nothing
-and needs no `--trust`: it works on pull requests from forks. A revision without
-Go source, or without the `paths` you name, is empty without running Go.
+program it runs with the machine's Go (1.24 or newer, on `PATH`), isolated from
+your Go settings. It reads your Go source as text and uses only Go's standard
+library, so it runs none of your code, downloads nothing. A revision without Go
+source, or without the `paths` you name, is empty without running Go.
 
 It reflects what the registered models declare, not a live database: it won't
 connect, run migrations or detect drift. For other ecosystems, see
@@ -225,10 +224,10 @@ for the reading rules and the extraction model.
 ## Build your own
 
 Consider a custom extractor when the struct tags aren't the view you need: the
-live database (query `information_schema` with `--trust`), the schema the ORM
-itself builds (run its table creation against an in-memory SQLite from a small
-program, with `--trust` and a build per revision), or naming conventions your
-code applies (`owner_id` meaning a user).
+live database (query `information_schema`), the schema the ORM itself builds
+(run its table creation against an in-memory SQLite from a small program, with a
+build per revision), or naming conventions your code applies (`owner_id` meaning
+a user).
 
 **With the CLI**, keep the `database` renderer:
 

@@ -14,11 +14,11 @@ model, shared with [`azure-what-if`](../azure-what-if/README.md), is in
 
 ## Inputs
 
-| Input          | Mode                                                                                            | Trust              |
-| -------------- | ----------------------------------------------------------------------------------------------- | ------------------ |
-| `planJsonPath` | Reads an existing `terraform show -json <plan>` (or `terraform show -json` of a state)          | None: no tool runs |
-| `planPath`     | Runs only `terraform show -json <plan>` on a saved binary plan                                  | `--trust`          |
-| _(neither)_    | Runs `terraform plan` in `directory` (default the repository root), then `terraform show -json` | `--trust`          |
+| Input          | Mode                                                                                            | What runs                                              |
+| -------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `planJsonPath` | Reads an existing `terraform show -json <plan>` (or `terraform show -json` of a state)          | Nothing                                                |
+| `planPath`     | Runs only `terraform show -json <plan>` on a saved binary plan                                  | The user's Terraform                                   |
+| _(neither)_    | Runs `terraform plan` in `directory` (default the repository root), then `terraform show -json` | The user's Terraform and the configuration's providers |
 
 `terraformPath` names the executable (default `terraform`; OpenTofu's `tofu`
 works too). `planArguments` adds arguments to `terraform plan`, for example
@@ -83,9 +83,8 @@ added.
   marked as sensitive cannot be detected: declare sensitive variables and
   outputs. Data sources carry no values, because every plan reads them again.
 
-Requires JSON format 1.x. Shared input, path and trust rules for native
-ecosystem extractors are in
-[the extractors overview](../README.md#ecosystem-extractors).
+Requires JSON format 1.x. Shared input, path and tool rules for native ecosystem
+extractors are in [the extractors overview](../README.md#ecosystem-extractors).
 
 ## Extending
 

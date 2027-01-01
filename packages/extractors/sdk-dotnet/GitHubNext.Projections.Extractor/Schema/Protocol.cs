@@ -28,7 +28,7 @@ public sealed partial class Request
     public required Repository Repository { get; set; }
 
     /// <summary>
-    /// Whether the run is trusted and may use the network.
+    /// Whether the run is trusted (always true) and may use the network.
     /// </summary>
     [JsonPropertyName("capabilities")]
     public required Capabilities Capabilities { get; set; }
@@ -256,12 +256,13 @@ public sealed partial class LinkFreeCopy
 }
 
 /// <summary>
-/// Whether the run is trusted and may use the network.
+/// Whether the run is trusted (always true) and may use the network.
 /// </summary>
 public sealed partial class Capabilities
 {
     /// <summary>
-    /// Whether the run is trusted (<c>--trust</c>).
+    /// Always true: Projections runs a repository's projections as a test runner runs its tests. Kept so SDKs before
+    /// 0.17 keep working.
     /// </summary>
     [JsonPropertyName("trusted")]
     public required bool Trusted { get; set; }

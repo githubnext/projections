@@ -51,10 +51,10 @@ schema, which the built-in says without Elixir. Nothing is installed, and a
 missing or older Elixir fails the extraction, saying what it found.
 
 It reads the sources as text and never runs the application, so it needs no
-`--trust`, no network, no Mix, no dependencies and no database. Because Erlang
-can't open a file without following a link, it reads the revision's files from a
-copy with no links in it that the runner makes on every operating system; a link
-or special file the copy leaves out is named in the extraction's limitations.
+network, no Mix, no dependencies and no database. Because Erlang can't open a
+file without following a link, it reads the revision's files from a copy with no
+links in it that the runner makes on every operating system; a link or special
+file the copy leaves out is named in the extraction's limitations.
 
 ## How schemas are read
 

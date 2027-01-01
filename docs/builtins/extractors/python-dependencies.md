@@ -11,7 +11,7 @@ downgraded—and what pulls them in.
 - ID: `python-dependencies`
 - Extraction schema: [`graph/v0`](../../reference/schemas/graph.md)
 - Drawn by default with: [`dependencies`](../renderers/graph.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `pyproject.toml`, `uv.lock`, `poetry.lock`,
   `pdm.lock`, `requirements*.txt`, `requirements/*.txt`, `setup.py`,
@@ -28,8 +28,8 @@ dependency changes as a graph instead of wading through a lockfile diff. A new
 direct dependency and the transitive packages it brings, a major bump deep in
 the tree, or a dependency group growing a new tool all stand out immediately.
 
-Because it only reads manifests and lockfiles, it runs safely on any pull
-request without `--trust`, and needs no Python installation.
+Because it only reads manifests and lockfiles, it runs nothing, and needs no
+Python installation.
 
 `projections explore` suggests it for a setuptools project too, one with only a
 `setup.py` or `setup.cfg` at its root, when that file lists dependencies or

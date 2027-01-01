@@ -1,12 +1,13 @@
 # Keep an extractor safe
 
 An extractor reads a revision that someone else may have written: a pull
-request's head, with its files, its links and its configuration. Projections
-keeps that revision from reaching further than the extraction, the run's log and
-what the person running it chose to allow
-([security architecture](security.md)), but only if every extractor holds up its
-end. This page lists what that end is, for an extractor in any language, and the
-part of each SDK that does it for you.
+request's head, with its files, its links and its configuration. Running a
+projection runs code, as running tests does, and the host decides where that
+happens ([security architecture](security.md)). Within a run, an extractor keeps
+what it reads and what it shares to what it was asked for: the revision's own
+files, the network only when asked, and in shared summaries only what it wrote
+to be shared. This page lists what that takes, for an extractor in any language,
+and the part of each SDK that does it for you.
 
 The rules hold for custom extractors and built-ins alike. A built-in also
 follows [contribute a built-in extractor](contribute-a-built-in-extractor.md),
@@ -16,8 +17,8 @@ In short, an extractor:
 
 1. [Reads the revision only through the SDK](#1-read-the-revision-only-through-the-sdk):
    its own files, within the scope, never through a link.
-2. [Runs programs only with trust](#2-run-programs-only-with-trust-from-an-argument-list),
-   from an argument list, found outside the repository.
+2. [Runs programs from an argument list](#2-run-programs-from-an-argument-list),
+   through the SDK, found on `PATH`.
 3. [Uses the network only when asked](#3-use-the-network-only-when-its-asked-for),
    and says so.
 4. [Gives the same output for the same revision](#4-give-the-same-output-for-the-same-revision).
@@ -76,27 +77,25 @@ Also:
   it follows: a compiler given a project, or `import()` of the project's own
   module. That's running the project's code, which rule 2 covers.
 
-## 2. Run programs only with trust, from an argument list
+## 2. Run programs from an argument list
 
-- **Start a program only in a trusted run.** Reading files needs no trust;
-  starting any program does, even one that never runs the repository's code: it
-  reads the machine's configuration and credentials and can start other programs
-  ([0098](../../.decisions/0098-programs-need-trust-per-input.md),
-  [0016](../../.decisions/0016-like-a-test-runner.md)). Every SDK's tool runner
-  checks trust by default before it starts a program: leave that check on,
-  though each SDK lets you turn it off. (An SDK's own reads of Git objects start
-  `git` without trust.) A built-in declares its programs per input, so an input
-  that only reads files needs no trust.
+- **Start programs through the SDK's tool runner.** Starting a program runs
+  code, as a test runner's does: a toolchain reads the machine's configuration
+  and credentials, can start other programs, and may run the repository's own
+  code. That's expected; where it happens is the host's choice. A built-in
+  declares per input whether it runs tools, so an input that only reads files
+  starts none (the catalog's `trust` says which built-ins may). The tool
+  runners' trust checks are deprecated and do nothing.
 - **Pass an argument list, never shell text you built.** Don't run `sh -c` or
   `cmd /c` with a string you put together, and don't split or parse one. Shell
   text you read from the repository, such as a Containerfile's `RUN` lines, is
   data: read it, never run it
   ([0055](../../.decisions/0055-shell-text-as-data.md)). Every SDK's tool runner
   takes an argument list.
-- **Find programs outside the repository.** A program named without a directory
-  (`git`, `node`) is found on `PATH`, never in a relative or empty `PATH` entry,
-  and, in a run without trust, never in the repository or the directory it runs
-  in. Otherwise a revision could add its own `git` and have it run
+- **Find programs on `PATH`, as the shell does.** A program named without a
+  directory (`git`, `node`) is found on `PATH`, in the order it lists its
+  directories, never in a relative or empty `PATH` entry, which would be read
+  from wherever the process runs
   ([how the runner finds a command's program](../runner/program-search.md)). The
   Rust SDK does this for a tool named without a directory and for the `git` it
   reads Git objects with; the [other SDKs don't yet](#gaps).
@@ -115,7 +114,7 @@ Also:
 
 - **Reach the network only when `capabilities.network` is true.** It's true only
   when the definition says `"execution": {"network": true}` (or a built-in
-  declares a need for its inputs) and the run isn't offline. `--trust` isn't
+  declares a need for its inputs) and the run isn't offline. Running code isn't
   network permission ([0040](../../.decisions/0040-no-surprise-network-use.md),
   [network use](../runner/network.md#extractors-and-other-repository-code)).
 - **When it's false, reach nothing**: run tools in their offline modes yourself.
@@ -216,7 +215,7 @@ own words with its `fail`, as the
 every other shared name.
 
 <!-- prettier-ignore -->
-| SDK | Read a revision file | Run a tool, trust checked | Program found outside the repository | A network helper | Credentials removed from a URL |
+| SDK | Read a revision file | Run a tool | Relative `PATH` entries skipped | A network helper | Credentials removed from a URL |
 |---|---|---|---|---|---|
 | TypeScript | `Request.readText()`, `Request.readBytes()` (on disk on Windows: declare `linkFree`) | `Request.run()` | — | — | — |
 | Python | `Request.read_text()`, `Request.read_bytes()` | `Request.run()` | — | — | — |
@@ -242,39 +241,21 @@ What the columns mean:
   the file opens. Rust's free readers (`read_source(root, path)`, `read_json`)
   refuse links below the root they're given but don't check the scope or that a
   file is the revision's: use the context's.
-- **Run a tool, trust checked**: an argument list, never a command line you
-  wrote; the base environment and the definition's grants; stdout bounded by
-  `execution.maxOutputBytes`; and trust checked first.
-- **Program found outside the repository**: a bare name is never found in a
-  relative `PATH` entry or, without trust, in the repository, and neither is the
-  `git` the SDK reads Git objects with.
+- **Run a tool**: an argument list, never a command line you wrote; the base
+  environment and the definition's grants; and stdout bounded by
+  `execution.maxOutputBytes`.
+- **Relative `PATH` entries skipped**: a bare name is never found in a relative
+  or empty `PATH` entry, and neither is the `git` the SDK reads Git objects
+  with.
 - **A network helper**: one that says whether `capabilities.network` is true.
 
 ### Gaps
 
 These are where the SDKs don't yet do what this page asks. Until one does:
 
-- **Programs found outside the repository.** Only the Rust SDK skips relative
-  `PATH` entries and, without trust, the repository. The others search `PATH`
-  much as the operating system would, and most of them start `git` by its bare
-  name when they read Git objects. So keep relative entries, such as `.`, off
-  the `PATH` an extractor runs with, and, for a run without trust, every
-  directory in the repository or its workspaces, an activated `.venv/bin` or
-  `node_modules/.bin` included, whether named directly or through a link. On
-  Windows, the system can also find a bare name in the directory a program
-  starts in, so start a run without trust outside the repository.
-- **A checkout nothing names.** The Rust SDK keeps out every checkout Git
-  records under the repository's Git directory, and any whose own `.git` leads
-  there. It misses a checkout with no `.git` of its own that only a
-  `core.worktree` in a file the config includes names (`include.path`,
-  `includeIf`), since it doesn't read included files. Keep such a checkout's
-  directories off the `PATH` of a run without trust.
-- **Entry points you installed from the repository.** A program started without
-  trust never searches the repository, but a directory on `PATH` outside it can
-  hold a link into it (`npm link`'s, or one you made), an editable install
-  (`pip install -e`) or a program built from it (`cargo install --path`). These
-  are your machine's setup, and run by name like any other installed program.
-  `projections doctor` lists the links.
+- **Relative `PATH` entries.** Only the Rust SDK skips relative and empty `PATH`
+  entries. The others search `PATH` much as the operating system would, so keep
+  relative entries, such as `.`, off the `PATH` an extractor runs with.
 - **A network helper.** Read `capabilities.network` from the request.
 - **Credentials in URLs.** Remove the user name and password from a URL before
   it reaches the extraction or a message.

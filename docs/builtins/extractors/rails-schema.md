@@ -11,7 +11,7 @@ are added or removed, and which types, defaults, or nullability rules changed.
 - ID: `rails-schema`
 - Extraction schema: [`database/v0`](../../reference/schemas/database.md)
 - Drawn by default with: [`database`](../renderers/database.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `db/schema.rb`, `**/db/schema.rb`,
   `db/*_schema.rb`, `**/db/*_schema.rb`, `db/structure.sql`,
@@ -27,19 +27,17 @@ can review migrations as an entity-relationship diagram instead of piecing
 together migration files and a noisy schema dump.
 
 Because Projections parses the file without running it, it needs no Bundler or
-gems, no database connection, and no `--trust`. It runs quickly, works safely on
-pull requests from forks, and handles any commit in your history—even older ones
-whose gems you no longer have installed.
+gems, and no database connection. It runs quickly and handles any commit in your
+history—even older ones whose gems you no longer have installed.
 
-It needs Ruby 3.3 or newer on `PATH`, outside the repository: the built-in is a
-Ruby program that reads the schema with Ruby's standard library and its own
-parser, so you customize it in the language your application is written in. Your
-CI job and your machine have Ruby already for a Rails application; Projections
-never installs it. Earlier releases needed no Ruby
+It needs Ruby 3.3 or newer on `PATH`: the built-in is a Ruby program that reads
+the schema with Ruby's standard library and its own parser, so you customize it
+in the language your application is written in. Your CI job and your machine
+have Ruby already for a Rails application; Projections never installs it.
+Earlier releases needed no Ruby
 ([0092](../../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
 `projections doctor` and `projections explore` say when the Ruby it would run is
-missing, older than 3.3 or only inside the repository. A pre-exported `snapshot`
-needs no Ruby.
+missing or older than 3.3. A pre-exported `snapshot` needs no Ruby.
 
 Keep in mind that it reflects the committed schema file, not a live database: it
 won't connect, run migrations, or detect drift. For other frameworks, see
@@ -246,8 +244,7 @@ Consider writing a custom extractor if `db/schema.rb` isn't the view you need:
 - **`db/structure.sql` or a live database**, to see what's actually deployed or
   spot schema drift.
 - **Active Record models instead of tables**, capturing associations,
-  validations, and callbacks by booting the app with `bin/rails runner` and
-  `--trust`.
+  validations, and callbacks by booting the app with `bin/rails runner`.
 - **Metadata outside the schema**, such as which team owns each table or which
   columns store personal data.
 
@@ -269,7 +266,7 @@ projections init <id> --language node --renderer database
 ```
 
 An extractor can be any program that prints an extraction. Test it as you go
-with `projections show -p <id> --trust`.
+with `projections show -p <id>`.
 [Write your first extractor](../../guides/first-extractor.md) walks through a
 complete example, and the
 [`database/v0` schema](../../reference/schemas/database.md) documents the fields

@@ -92,8 +92,7 @@ only documents served with it. Avoid sending `X-Frame-Options: DENY` or
 `frame-src 'self'` (or the origin serving the renderers) and no remote origin: a
 frame's navigation of itself is checked against it, so that stops a renderer
 from loading another site. WebRTC and, in WebKit, `preconnect` links still reach
-the network
-([security, Layer 4](security.md#layer-4-renderers-run-in-sandboxed-frames)).
+the network ([security](security.md#renderers-run-in-sandboxed-frames)).
 
 To package bundles at build time, call
 `collectRenderers({packages, outDir, from})` from

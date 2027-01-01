@@ -9,11 +9,11 @@ Effective EF Core model. Usually it needs only `inputs.project` (and
 way `dotnet ef` finds it, from an `IDesignTimeDbContextFactory<T>` first, else
 from the application's built but never started host, else from a parameterless
 constructor. This runs application startup code (in the `Development`
-environment by default, where hosts can read your user secrets), so it requires
-`--trust`; an explicit factory overrides the convention. EF Core itself is the
-application's own version, read by reflection. This extractor shares the .NET
-helper, configuration, application adapter contract and validation described in
-[.NET support](../dotnet-support/README.md).
+environment by default, where hosts can read your user secrets), as the
+application's tests do; an explicit factory overrides the convention. EF Core
+itself is the application's own version, read by reflection. This extractor
+shares the .NET helper, configuration, application adapter contract and
+validation described in [.NET support](../dotnet-support/README.md).
 
 It requires the **.NET 10 runtime** beside the repository's SDK: its program,
 which composes the library's `EfCoreSchema.Defaults()`, runs on it, while the

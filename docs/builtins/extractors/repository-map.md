@@ -10,7 +10,7 @@ which files and folders were added, removed, grew, or shrank.
 - ID: `repository-map`
 - Extraction schema: [`graph/v0`](../../reference/schemas/graph.md)
 - Drawn by default with: [`file-packing`](../renderers/file-packing.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Never suggested by `projections explore`: add it yourself
 
@@ -22,7 +22,7 @@ Use this extractor in any repository, regardless of language, to get a quick
 visual sense of a change's footprint: a new package or folder landing, a
 vendored library being removed, a generated file doubling in size, or large
 assets committed by mistake. Because it only inspects file paths and sizes, it
-runs on any pull request without `--trust`. `projections explore` doesn't
+runs nothing and is quick on any pull request. `projections explore` doesn't
 propose it, as it maps every repository the same way; adopt it by name with
 `projections adopt repository-map`.
 
@@ -178,9 +178,9 @@ projections init <id> --language node --renderer file-packing
 ```
 
 An extractor can be any program that prints an extraction. Test your changes as
-you go with `projections show -p <id> --trust`. An open projection tab picks up
-your uncommitted edits ("Your edits") and tells you when results are stale, and
-the Testing view runs your projection's checks.
+you go with `projections show -p <id>`. An open projection tab picks up your
+uncommitted edits ("Your edits") and tells you when results are stale, and the
+Testing view runs your projection's checks.
 [Write your first extractor](../../guides/first-extractor.md) walks through a
 complete example, and
 [Extraction schema](../../guides/schemas.md#extraction-schema) documents the

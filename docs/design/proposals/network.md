@@ -11,10 +11,12 @@ needs an install fails without `--remote`, with a "hold the extractor fixed"
 mode, rather than borrowing the working tree's packages labeled `approximate`;
 that is [#1567](https://github.com/githubnext/projections/issues/1567). And
 `dotnet-public-api` has no offline mode yet (`dotnet build --no-restore`), so
-`--offline` refuses it, naming `snapshot`. This records an audit of every place
-Projections uses the network, directly or through a tool it runs, and proposes
-one product-wide rule so that network use is never a surprise. It was prompted
-by two decisions:
+`--offline` refuses it, naming `snapshot`. (Before 0.17, repository code and
+ecosystem tools ran only with `--trust`, as the audit below records; Projections
+now runs projections as a test runner runs tests.) This records an audit of
+every place Projections uses the network, directly or through a tool it runs,
+and proposes one product-wide rule so that network use is never a surprise. It
+was prompted by two decisions:
 
 - interactive hosts (the viewer, VS Code, the Copilot canvas) would fetch the
   base side of a comparison from CI's published extractions by default when `gh`
@@ -43,11 +45,11 @@ Adopt four rules, each checkable:
    partial clone makes anyway. Every such call goes through one gate in the CLI,
    which the process runner enforces, so the list can't grow by accident. The
    GitHub Action runs in CI and is remote by name.
-2. **Trust isn't network.** `--trust` lets repository code and ecosystem tools
-   run. Network use by that code is declared separately: a definition's
-   `execution.network`, which built-ins set for their modes that download or
-   call a live service. `explore`, `doctor` and the host's projection list show
-   it.
+2. **Running code isn't network.** A projection runs repository code and
+   ecosystem tools. Network use by that code is declared separately: a
+   definition's `execution.network`, which built-ins set for their modes that
+   download or call a live service. `explore`, `doctor` and the host's
+   projection list show it.
 3. **Said as it happens, shown afterwards.** The CLI prints one line before each
    network access it starts. A result that came from the network says so where
    it is shown: "Base: CI run 4242 of owner/repo, downloaded just now", or "...,
@@ -210,9 +212,9 @@ Applied to the inventory:
   names the remote ("Fetching 212 files of 3f2a1c from origin: this is a partial
   clone"). Under `--offline`, set `GIT_NO_LAZY_FETCH=1` and skip the prefetch,
   so a missing file fails saying the clone doesn't have it.
-- **The runner's installs (rows 7 and 8).** These need `--remote` as well as
-  `--trust`. A side that can't be pinned to its own revision's packages is never
-  silently compared with someone else's (decided as D2 in
+- **The runner's installs (rows 7 and 8).** These need `--remote`. A side that
+  can't be pinned to its own revision's packages is never silently compared with
+  someone else's (decided as D2 in
   [#1309](https://github.com/githubnext/projections/pull/1309)). Without
   `--remote`, a comparison that needs an install fails, naming the side, the
   cause (its lockfile differs and installing needs the network) and the
@@ -227,17 +229,16 @@ Applied to the inventory:
   comparison fails the same way, naming `--offline` as the cause.
 - **Declared prepare steps (row 9)** are repository code: the repository wrote
   the step, as it writes an extractor's command. They fall under rule 2. They
-  run with `--trust`, a comparison that runs them says so, and `--offline` runs
-  them with the offline variables.
+  run as repository code, a comparison that runs them says so, and `--offline`
+  runs them with the offline variables.
 
-### 2. Trust isn't network
+### 2. Running code isn't network
 
-`--trust` stays what it is: permission to run repository code and ecosystem
-tools. Whether that code needs the network is declared, so it can be shown and
-refused:
+Running a projection runs repository code and ecosystem tools. Whether that code
+needs the network is declared, so it can be shown and refused:
 
 - A built-in declares, for the inputs it was given, whether it needs the network
-  (a `network(inputs)` beside its existing `requires_trust(inputs)`): yes for
+  (a `network(inputs)` beside its `runs_tools(inputs)`): yes for
   `azure-what-if`'s `templateFile` and `terraform-infrastructure`'s `directory`
   modes, and for the restore and build modes in rows 15 to 21; no for their
   saved-result modes.
@@ -316,9 +317,8 @@ someone offline sees why a side is missing rather than an error alone.
   off otherwise) and `projections.network` (`"on"` or `"off"`). VS Code shows
   both in its settings. The viewer and the canvas take them from the CLI's
   per-user configuration, so one change covers every host.
-- **`--trust` keeps its name and meaning.** It doesn't grant network access. The
-  runner's installs need `--remote` too, and repository code's network use is
-  declared (rule 2).
+- **Running code doesn't grant network access.** The runner's installs need
+  `--remote`, and repository code's network use is declared (rule 2).
 
 ## Checking it in CI
 

@@ -134,10 +134,10 @@ with a `DeprecationWarning`.
 
 To list a checkout or read a commit from Git objects, the SDK runs Git: the one
 the `PROJECTIONS_GIT` variable names, by its absolute path, when it is set, else
-`git` on `PATH`. The runner sets it, for a built-in it runs without `--trust`,
-to the Git it found on `PATH` outside the examined repository, or to `-` when it
-found none: then whatever needs Git fails ("git is needed on PATH, outside the
-repository: install Git") and never runs one by name. You don't set it.
+`git` on `PATH`. The runner sets it, for a built-in's program, to the Git it
+found on `PATH`, or to `-` when it found none: then whatever needs Git fails
+("git is needed on PATH: install Git") and never runs one by name. You don't set
+it.
 
 A built-in that declares `access: files` may be given a commit as Git objects,
 with nothing on disk (`repository.mode` `git-objects`): `request.files()` lists

@@ -18,7 +18,7 @@ final readonly class Request implements \JsonSerializable
         public Projection $projection,
         /** Where the examined revision is and what it is. Required. */
         public Repository $repository,
-        /** Whether the run is trusted and may use the network. Required. */
+        /** Whether the run is trusted (always true) and may use the network. Required. */
         public Capabilities $capabilities,
         /**
          * Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates.

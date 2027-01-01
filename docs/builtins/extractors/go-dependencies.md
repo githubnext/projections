@@ -10,7 +10,7 @@ removed, upgraded or downgraded.
 - ID: `go-dependencies`
 - Extraction schema: [`graph/v0`](../../reference/schemas/graph.md)
 - Drawn by default with: [`dependencies`](../renderers/graph.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `go.mod`, `**/go.mod`
 
@@ -23,9 +23,9 @@ changes as a graph rather than a `go.mod` and `go.sum` diff: a new direct
 dependency, the indirect modules a `go get -u` moved, a replacement pointing at
 a fork, or a module crossing a major version (`go-github/v62` to `/v72`).
 
-It only reads `go.mod`, so it runs on any pull request without `--trust`, needs
-no Go toolchain and downloads nothing. For a module's exported API, use
-[`go-public-api`](go-public-api.md) beside it.
+It only reads `go.mod`, so it runs nothing, needs no Go toolchain and downloads
+nothing. For a module's exported API, use [`go-public-api`](go-public-api.md)
+beside it.
 
 ## What it reads
 

@@ -192,13 +192,14 @@ or fails.
 Built-in extractors run under the exact same pipeline as custom ones. The runner
 launches each as a subprocess of the CLI itself (`projections __extract <id>`),
 passing the built-in definition's request on stdin under the same supervision,
-environment allowlist, timeout, output limits, and trust rules, and then
-decodes, normalizes, and records the result identically. Only the provenance
-differs: it names the built-in, and built-ins that run no tools or repository
-code need no trust. The CLI passes `--helpers` or `--cache-dir` so the
-subprocess can locate its own helpers despite the restricted environment.
-Container isolation remains limited to repository-owned extractor commands
-because the container image doesn't include the Projections executable.
+environment allowlist, timeout, and output limits, and then decodes, normalizes,
+and records the result identically. Only the provenance differs: it names the
+built-in. The catalog's `trust` field says whether a built-in runs tools (the
+project's toolchain or repository code) or only reads files. The CLI passes
+`--helpers` or `--cache-dir` so the subprocess can locate its own helpers
+despite the restricted environment. Container isolation remains limited to
+repository-owned extractor commands because the container image doesn't include
+the Projections executable.
 
 Every saved extraction records its definition and `definitionDigest`: the
 SHA-256 of the RFC 8785 canonical definition, followed (for nested projects) by
@@ -264,8 +265,8 @@ Each comparison records
 the digest reflects the file's semantics (ignoring comments and formatting) and
 the interpreter language (see
 [comparator files](../contracts/comparisons.md#comparator-files)). Because
-comparators have no access to files, the network, the clock, or randomness,
-running them never requires `--trust`.
+comparators have no access to files, the network, the clock, or randomness, they
+run sandboxed.
 
 When comparing saved extractions that use a custom comparator, supply the
 comparator file from the definition revision with `--comparator FILE`. To try a
@@ -278,17 +279,16 @@ flag, `validate` and the Inspector still verify a saved custom comparison
 against both extractions through the Engine (ensuring it cannot hide or invent
 changes), though they cannot reproduce its ordering and summaries.
 
-Passing `--trust` explicitly authorizes local execution of the projection's
-extractor—and any code or subprocesses it runs—on **both revisions**. Without
-it, custom argv extractors and tool-executing adapters fail before running,
-reporting `TRUST_REQUIRED` in batch and Inspector results (a definition file
-that isn't valid reports `INVALID_DEFINITION`, other runner failures
-`RUNNER_ERROR`). Parser-only built-ins can read repository data without trust.
-`--trust` also authorizes the projection's custom renderer, which is repository
-code too; see [Trust](../contracts.md#trust) for the full policy and the
-self-navigation threat it mitigates. Declarations like `network: false` or
-`hermetic` are metadata, not sandboxes, and normal local runs honestly report
-`local` provenance rather than claiming a hermetic environment.
+A comparison runs the projection's extractor—and any code or subprocesses it
+runs—on **both revisions**, as a test runner runs a repository's tests: custom
+argv extractors, built-ins that run the project's toolchain, and the
+projection's custom renderer, which is repository code too. Run Projections only
+where you'd run the repository's tests; see
+[Running code](../contracts.md#running-code). A definition file that isn't valid
+reports `INVALID_DEFINITION` in batch and Inspector results, and other runner
+failures `RUNNER_ERROR`. Declarations like `network: false` or `hermetic` are
+metadata, not sandboxes, and normal local runs honestly report `local`
+provenance rather than claiming a hermetic environment.
 
 The runner copies environment variables from the invocation environment rather
 than mutating `process.env`. Both built-in and custom extractors receive only
@@ -563,7 +563,7 @@ extractions that read build outputs aren't kept in the local extraction cache,
 and the Inspector and VS Code watch the files they match: rebuilding, adding or
 removing one makes a result that read them in place out of date.
 
-Build outputs are untrusted data, like the repository's tracked files: reading
-one runs nothing, so declaring them doesn't change what needs `--trust`. They
-stay inside the project (no `..` segments), symbolic links are neither matched
-nor followed, and with an `execution.scope` they must be inside it too.
+Build outputs are data, like the repository's tracked files: reading one runs
+nothing. They stay inside the project (no `..` segments), symbolic links are
+neither matched nor followed, and with an `execution.scope` they must be inside
+it too.

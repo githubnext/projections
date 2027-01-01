@@ -14,7 +14,7 @@ deleted, and what depends on them.
 - Extraction schema:
   [`architecture/v0`](../../reference/schemas/architecture.md)
 - Drawn by default with: [`infrastructure`](../renderers/graph.md)
-- Needs `--trust`: When it runs ecosystem tools or repository code
+- Runs tools: When an input asks for them: ecosystem tools or repository code
   (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Suggested when the repository has: `*.bicep`, `**/*.bicep`
@@ -41,10 +41,10 @@ The extractor reads the output of
 `az deployment <scope> what-if --no-pretty-print` in one of two ways:
 
 <!-- prettier-ignore -->
-| Inputs | What runs | Trust |
+| Inputs | What runs | Needs |
 |---|---|---|
-| `whatIfJsonPath` (and optionally `templateJsonPath`) | Nothing: it reads a what-if result that CI or you saved | None |
-| `templateFile` | `az deployment <scope> what-if` for a `.bicep` or `.json` template, then `az bicep build` for a Bicep file's dependencies | `--trust`, `"execution": {"network": true}` and an Azure CLI login |
+| `whatIfJsonPath` (and optionally `templateJsonPath`) | Nothing: it reads a what-if result that CI or you saved | Nothing |
+| `templateFile` | `az deployment <scope> what-if` for a `.bicep` or `.json` template, then `az bicep build` for a Bicep file's dependencies | `"execution": {"network": true}` and an Azure CLI login |
 
 What-if never deploys anything, though it does talk to Azure, a live service, so
 the definition says so with `"execution": {"network": true}`, which
@@ -267,9 +267,9 @@ An extractor is simply a program that prints an extraction. For the
 `infrastructure` presentation, emit an `architecture/v0` extraction declaring
 the
 [`infrastructure/v0` vocabulary](../../reference/schemas/vocabularies-infrastructure.md).
-Run `projections show -p <id> --trust` as you iterate—an open projection tab
-picks up your uncommitted edits ("Your edits") and flags stale results, while
-the Testing view runs your projection's checks. To learn more, walk through
+Run `projections show -p <id>` as you iterate—an open projection tab picks up
+your uncommitted edits ("Your edits") and flags stale results, while the Testing
+view runs your projection's checks. To learn more, walk through
 [Write your first extractor](../../guides/first-extractor.md) and see
 [Extraction schema](../../guides/schemas.md#extraction-schema) for the output
 format.

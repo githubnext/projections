@@ -13,6 +13,10 @@ per-SDK work to make each extension harness pass the shared `well-formed` family
 [#2035](https://github.com/githubnext/projections/issues/2035), and
 [#2041](https://github.com/githubnext/projections/issues/2041)) is paused.
 
+Before 0.17, repository code ran only with `--trust`, and the skip-without-trust
+rules and measurements below assume that; Projections now runs projections as a
+test runner runs tests, so `test` needs no flag and such cases simply run.
+
 A team that writes a custom extractor, or extends a built-in with stages of its
 own, needs to know two things: that its own code does what it means, and that
 the extractor does the right thing when Projections runs it. Today each of our
@@ -293,11 +297,11 @@ runs built-ins by ID. Customers got the in-process helpers instead.
 
 ## The layers a team should have
 
-| Layer               | What it tests                                                                                                   | Runs                                                                                                                                 | Catches                                                                                                                                                                                                                                |
-| ------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Unit tests       | The team's own functions: parsing a file's text into a model, each stage over a model, a pipeline's composition | The language's own test runner, in memory                                                                                            | Logic: a task left out, a relationship drawn to the wrong ID, a stage placed before the one it needs                                                                                                                                   |
-| 2. Extractor tests  | The extractor as a program, on small fixture repositories                                                       | `projections test extractors --trust`                                                                                                | Wiring: the request, the inputs as the definition gives them, reads through `repository.root`, the declared scope, failure reports, the Engine's validation, what a comparison shows, and that an extension keeps the built-in's items |
-| 3. The working tree | The projection on the real repository                                                                           | `projections test --trust`: the extraction, its audits and the comparison with `HEAD` (`extractors`), and the renderer (`renderers`) | The definition, determinism, churn, the renderer                                                                                                                                                                                       |
+| Layer               | What it tests                                                                                                   | Runs                                                                                                                         | Catches                                                                                                                                                                                                                                |
+| ------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Unit tests       | The team's own functions: parsing a file's text into a model, each stage over a model, a pipeline's composition | The language's own test runner, in memory                                                                                    | Logic: a task left out, a relationship drawn to the wrong ID, a stage placed before the one it needs                                                                                                                                   |
+| 2. Extractor tests  | The extractor as a program, on small fixture repositories                                                       | `projections test extractors`                                                                                                | Wiring: the request, the inputs as the definition gives them, reads through `repository.root`, the declared scope, failure reports, the Engine's validation, what a comparison shows, and that an extension keeps the built-in's items |
+| 3. The working tree | The projection on the real repository                                                                           | `projections test`: the extraction, its audits and the comparison with `HEAD` (`extractors`), and the renderer (`renderers`) | The definition, determinism, churn, the renderer                                                                                                                                                                                       |
 
 Layer 1 is where most tests go: they're fast, precise, and need nothing but the
 SDK. Layer 2 has a few cases per extractor, each a small made-up repository.
@@ -485,14 +489,14 @@ cases:
 ```
 
 ```sh
-projections test extractors -p turbo-tasks --trust            # the extractor tests (and the working tree's extraction and audits)
-projections test extractors -p turbo-tasks --trust --update   # write or rewrite the snapshots, then review them
-projections test extractors -p turbo-tasks --trust --keep     # keep each case's copy and request, to rerun one by hand
-projections test --trust                                      # every test: comparators, rules, extractors, renderers
+projections test extractors -p turbo-tasks            # the extractor tests (and the working tree's extraction and audits)
+projections test extractors -p turbo-tasks --update   # write or rewrite the snapshots, then review them
+projections test extractors -p turbo-tasks --keep     # keep each case's copy and request, to rerun one by hand
+projections test                                      # every test: comparators, rules, extractors, renderers
 ```
 
-A team adds `projections check`, then `projections test --trust`, to its test
-script beside `npm test` or `pytest`.
+A team adds `projections check`, then `projections test`, to its test script
+beside `npm test` or `pytest`.
 
 ## What each SDK provides for unit tests
 
@@ -1033,8 +1037,8 @@ The owner settled every question this proposal raised.
   [CLI verification proposal](cli-verification.md): extractor tests run with
   `projections test extractors`. There's no `--tests` flag on `check`.
 - **Should plain `projections check` run extractor tests?** No. `check`
-  validates and runs nothing; plain `projections test --trust` runs extractor
-  tests beside comparator and rule tests.
+  validates and runs nothing; plain `projections test` runs extractor tests
+  beside comparator and rule tests.
 - **Ruby's and Swift's testing helpers before their first release.** They don't
   ship in 0.15.0, and they're removed before it.
 - **How the built-ins' cases run `preserves`.** `extractor.test.yaml` expresses

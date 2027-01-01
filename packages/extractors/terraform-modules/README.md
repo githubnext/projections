@@ -31,7 +31,7 @@ rather than as plan actions. The data model is
 | `include` | Globs selecting the `.tf` files to read; default every `.tf` file. Each directory with one is a module |
 | `exclude` | Globs to skip, for example `["examples/**"]`; `.terraform` directories (downloaded modules) always are |
 
-No input needs `--trust`.
+No input runs a tool.
 
 The built-in is composable: it is the default composition of the public
 [`terraform-configuration`](../terraform-configuration/README.md) library's
@@ -144,8 +144,7 @@ fn main() -> std::process::ExitCode {
 [Starlark script](../../../docs/guides/starlark-scripts.md#terraform-modules)
 the CLI runs itself, with no toolchain or build. A script gives the names as
 data, globs matched against each name as written, and never runs while the files
-are read. The definition names the built-in and the script, and runs with
-`--trust`:
+are read. The definition names the built-in and the script:
 
 ```python
 load("@projections/terraform", "terraform")

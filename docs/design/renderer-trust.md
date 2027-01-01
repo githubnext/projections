@@ -1,16 +1,19 @@
 # Renderer trust
 
-Status: implemented. A custom renderer bundle always needs trust. This replaces
-an exception that let a bundle run without trust when it matched the default
-branch's.
+Status: implemented. Since 0.17 a custom renderer runs as the rest of a
+repository's projections do, with no flag: Projections runs a repository's
+projections as a test runner runs its tests, and the host decides whether to run
+the repository at all. Before 0.17, custom renderers needed `--trust`. Earlier
+still, an exception let a bundle run without it when it matched the default
+branch's; this note also records why that exception was removed.
 
 This is an internal design note, not user documentation. The user-facing rule is
-in [the trust contract](../contracts.md#trust) and
-[security architecture, Layer 4](../guides/security.md#layer-4-renderers-run-in-sandboxed-frames).
+in [the contract for running code](../contracts.md#running-code) and
+[security architecture, renderers](../guides/security.md#renderers-run-in-sandboxed-frames).
 File references are to this repository at the commit that made the change;
 "before" references are to `0443c4e3`, the `main` it was based on.
 
-## How renderer trust works now
+## How custom renderers run now
 
 ### What a renderer can do
 
@@ -22,74 +25,73 @@ serves every renderer file with `RENDERER_CSP`
 `connect-src 'none'`, `frame-src 'none'`, `form-action 'none'` and
 `sandbox allow-scripts`. It can't read files, call APIs or fetch anything.
 
-Two threats remain, both in the threat model (`docs/guides/security.md`, "Threat
-model"):
+Two threats remain:
 
-- **Exfiltration by self-navigation.** A renderer receives the extraction or
-  comparison it draws, which can describe private source code. The sandbox and
-  CSP don't close every way out, so a hostile renderer can send the data out
-  (`docs/guides/security.md`, Layer 4, lists what browser tests measure;
-  `docs/guides/how-it-works.md`, Trust). This is why choosing which renderer
-  runs is a trust decision at all.
-- **Misleading renderers.** The threat model's "manipulate how their changes are
-  explained so a reviewer overlooks something important" applies to a renderer
-  as much as to an extractor: a renderer can draw a change as smaller than it is
-  or leave it out. The mitigation is that hosts always label which renderer is
-  active and keep the built-in table and text views available
+- **The data it draws.** A renderer receives the extraction or comparison it
+  draws, which can describe private source code. The sandbox and CSP contain a
+  renderer; they aren't a reason to run code nobody merged
+  (`docs/guides/security.md`, "Renderers run in sandboxed frames", lists what
+  browser tests measure). So a custom renderer is repository code, run where the
+  repository's other code runs, and shared surfaces draw only merged code.
+- **Misleading renderers.** A pull request could try to change how its changes
+  are explained so a reviewer overlooks something important. That applies to a
+  renderer as much as to an extractor: a renderer can draw a change as smaller
+  than it is or leave it out. The mitigation is that hosts always label which
+  renderer is active and keep the built-in table and text views available
   (`docs/models/domain-model.md`, "Host-owned fallbacks are always available").
 
 ### The rule
 
-A custom renderer bundle is repository code, so it runs only with trust, on
-every revision. That is the same rule as for extractors: an extractor that runs
-repository code needs `--trust` (`requires_trust` in
-`packages/extractors/catalog/src/lib.rs:277`), and one grant covers the whole
-session, both revisions included.
+A custom renderer, by bundle or package, is repository code, and it runs
+wherever the repository's projections run, on every revision: the same rule as
+for a custom extractor or a built-in that runs the project's toolchain. Run
+Projections only where you'd run that repository's tests. Whether to run it at
+all is the host's choice: the CLI runs it with no flag, VS Code once the
+workspace is trusted, and the Copilot canvas by the app's own repository trust.
 
-The decision reads only the definition: `Runner::renderer_requires_trust`
-(`packages/cli/src/runtime/components.rs:106`) is true exactly when the
-definition declares `renderer.bundle`. It runs no Git. `Runner::policy`
-(`packages/cli/src/runtime/definitions.rs:278`) reports it as
-`rendererRequiresTrust` next to the extractor's `requiresTrust`, for
-`projections list` and for the Inspector's `GET /api/definitions`
-(`packages/cli/src/service/repository/mod.rs:113`).
+`Runner::renderer_requires_trust` (`packages/cli/src/runtime/components.rs:115`)
+still says whether a definition's renderer is custom. It reads only the
+definition and runs no Git. `Runner::policy`
+(`packages/cli/src/runtime/definitions.rs`) reports `rendererRequiresTrust` next
+to `requiresTrust` for `projections list` and the Inspector's
+`GET /api/definitions`; both are deprecated and always `false`.
 
-Without trust, every host draws with the built-in renderer for the extraction's
-schema and says why:
+Where each host draws a custom renderer:
 
-| Host                                                    | Where it is enforced                                                                                                                                                                                                                   |
-| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Inspector and viewer (`projections view`, `serve`)      | `/custom-renderers/…` answers 403 (`packages/cli/src/service/assets/bundles.rs:65`); the page withholds the renderer from `rendererRequiresTrust` (`packages/host/inspector/src/app/use-comparison.ts:120`, `page.tsx:329`)            |
-| VS Code                                                 | A trusted workspace starts the backend with `--trust` (`packages/integrations/vscode/src/backend-sources.ts:54`, `runner.ts:159`); otherwise the same 403 and fallback                                                                 |
-| `show`/`compare --png`, `--html`, the `screenshot` tool | `document_renderer::from_repository` withholds it (`packages/cli/src/document_renderer.rs:156`), called from `snapshot.rs:306` and `html_export.rs:98`; the screenshot tool passes the service's own trust (`tools/screenshot.rs:114`) |
-| `check`'s renderer checks                               | They fail with "runs only with --trust" (`packages/cli/src/check/projection.rs:101`), or are skipped with `--no-render`                                                                                                                |
-| The Action's snapshots                                  | `show --from … --png` gets `--trust` only with `trust: true` (`packages/integrations/github-action/src/snapshot.mjs:38`)                                                                                                               |
+| Host                                                    | How                                                                                                                                                                     |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Inspector and viewer (`projections view`, `serve`)      | The service serves `/custom-renderers/…` at the revision asked for (`packages/cli/src/service/assets/bundles.rs`)                                                       |
+| VS Code                                                 | A trusted workspace starts the repository's backend, which draws as the viewer does; in Restricted Mode the extension runs no local extraction and only opens artifacts |
+| `show`/`compare --png`, `--html`, the `screenshot` tool | `document_renderer::from_repository` supplies the renderer from the revision's definition (`packages/cli/src/document_renderer.rs`)                                     |
+| `check`'s renderer checks                               | They run the custom renderer, or are skipped with `--no-render` (`packages/cli/src/check/projection.rs`)                                                                |
+| The Action's snapshots                                  | `show --from … --png` draws with the repository's renderer in the runner's own Chrome (`packages/integrations/github-action/src/snapshot.mjs`)                          |
+| CI consumers and hosted views                           | Only the base branch's push run's renderer, from its verified artifact ([renderers from source](renderers-from-source.md))                                              |
 
-Two paths are outside this rule on purpose, and didn't change:
+Two paths don't read the repository's renderer at all:
 
 - **A saved document with a built bundle the user picks.** The viewer and
   `show --from` can draw a saved document with a bundle from a projections
   folder (`--projections DIR`, or the folder beside `documents/`;
-  `document_renderer::locate`, `packages/cli/src/document_renderer.rs:71`). The
+  `document_renderer::locate`, `packages/cli/src/document_renderer.rs`). The
   person names the folder, so that is the choice (`docs/design/agent-viewer.md`,
   "Same sandbox").
-- **A review document in document mode.** `serve --stdio --document FILE`, which
-  VS Code's **Open Artifact…** uses for `projections pr` reviews, serves no
-  repository renderer at all (`custom_renderers: false`,
-  `packages/cli/src/commands/serve.rs:66`).
+- **A document in document mode.** `serve --stdio --document FILE`, which VS
+  Code's **Open Artifact…** uses for saved documents and CI's extractions,
+  serves no repository renderer at all (`custom_renderers: false`,
+  `packages/cli/src/commands/serve.rs`).
 
 ## The exception we removed
 
 ### How it worked
 
 `renderer_requires_trust(definition, reference)` (before:
-`packages/cli/src/runtime/components.rs:168`) let a bundle run without trust
+`packages/cli/src/runtime/components.rs:168`) let a bundle run without `--trust`
 when its `index.html` and `renderer.json` were byte-identical to the bundle the
 same projection declared at the merge base of the revision (`HEAD` for the
 working tree) with `refs/remotes/origin/HEAD`. The reasoning, from its doc
 comment: the repository's maintainers merged that renderer, and what it is given
 comes from the same repository. Without `refs/remotes/origin/HEAD` every custom
-renderer needed trust.
+renderer needed the flag.
 
 To decide, for one definition it:
 
@@ -143,149 +145,42 @@ by this change.
 
 ## Why we simplified
 
-- **One rule.** Extractors that run repository code need trust on every
+- **One rule.** Extractors that ran repository code needed the flag on every
   revision, the default branch's included. Renderers had a second rule with its
-  own vocabulary (merge base, `origin/HEAD`, byte identity of two files). Now
-  "repository code needs `--trust`" is the whole story for both, in the docs,
-  the UI and the error messages.
-- **Little value.** A projection with a custom extractor needs trust anyway, and
-  one grant covers its renderer too, so the exception only mattered for
-  projections that pair a built-in, read-only extractor with a custom renderer,
-  and for surfaces that can't grant trust. The project's owner judged those not
-  key use cases yet.
-- **A subtle guarantee.** Whether a renderer ran depended on state the reader of
-  a projection can't see:
-  - `refs/remotes/origin/HEAD` is a local ref. `git clone` sets it; a checkout
-    made with `git init` and `git fetch`, as CI checkouts often are, doesn't
-    unless something runs `git remote set-head`; anyone can point it at any
-    branch. The same projection could run its renderer on one machine and not
-    another.
-  - "The default branch" is the default branch of whatever `origin` is. In a
-    clone of a fork, that is the fork owner's branch, so "merged by the
-    maintainers" meant whoever controls that remote.
-  - The comparison was with the merge base, not the default branch's tip, and
-    only of the two served files, so a renderer the default branch had since
-    replaced still qualified.
-  - The working tree qualified too, and its extraction can include untracked
-    files the default branch never saw.
+  own vocabulary (merge base, `origin/HEAD`, byte identity of two files).
+  Removing it left one rule for both, in the docs, the UI and the error
+  messages; since 0.17 that rule is the test-runner model above.
+- **Little value.** A projection with a custom extractor needed the flag anyway,
+  and it covered its renderer too, so the exception only mattered for
+  projections that pair a built-in, read-only extractor with a custom renderer.
+  The project's owner judged those not key use cases.
+- **It depended on state nobody sees.** Whether a renderer ran depended on local
+  Git state: whether the checkout had `refs/remotes/origin/HEAD` (a `git clone`
+  sets it, many CI checkouts don't), what `origin` was, and the merge base
+  rather than the default branch's tip. The same projection could run its
+  renderer on one machine and not another.
 - **Cost.** The exception was the only reason listing definitions ran Git per
   definition (see above). Making it cheap would have meant a cache with its own
   invalidation, for a feature we weren't sure we wanted.
 
-## What we gave up
+## Since 0.17
 
-- **Images for fork pull requests without `trust: true`.** The Action renders
-  snapshots of the projected commit with `show --from … --png`
-  (`packages/integrations/github-action/src/snapshot.mjs:37`). A workflow that
-  leaves `trust: false`, as it should for pull requests from forks
-  (`docs/guides/security.md`, Layer 2), used to get the custom renderer when the
-  checkout had `refs/remotes/origin/HEAD` and the pull request didn't touch the
-  bundle. Now it always gets the built-in renderer for the schema, with a note.
-  In practice the exception rarely applied there, because of the checkout point
-  above.
-- **`projections pr`.** It has no way to grant trust, by design
-  (`docs/guides/security.md`, Layer 2; `docs/runner/pull-requests.md`). Its
-  review opens in document mode, which already serves only built-in renderers
-  (`serve.rs:66`), so nothing it does today changed. What we gave up is the easy
-  path for a future review surface (images or a viewer for a review) to draw
-  with the base's merged custom renderer without trust: that now needs one of
-  the options below.
-- **Read-only extractor plus custom renderer.** A projection like
-  `{"extractor": "repository-map", "renderer": {"bundle": "ui"}}` used to need
-  no trust at all on the default branch: the extractor reads files, and the
-  renderer matched. Now the extraction and comparison still run without trust,
-  but the viewer, VS Code, images and `check` show the built-in renderer until
-  trust is granted. `packages/cli/tests/service/renderers.rs`
-  (`custom_renderers_need_trust_on_every_revision`) shows the byte-identical
-  default-branch bundle now answering 403.
+The test-runner model settled what the exception was for. Locally, a custom
+renderer runs wherever the repository's projections run, so a projection that
+pairs a read-only extractor with a custom renderer draws with its renderer on
+every revision, the working tree included, with no flag and no Git per
+definition.
 
-## When to bring an exception back
+Shared surfaces, where the person looking doesn't choose to run the repository,
+draw only merged code: the pull request workflow's images and pages, and hosted
+views, draw a custom renderer only from the base branch's push run's verified
+artifact, never from a pull request's run, forks included
+([renderers from source](renderers-from-source.md)). That is provenance from CI
+rather than from local Git, established by GitHub (the run's event, branch,
+repository and commit), which answers the objections above. Every surface labels
+which renderer drew and keeps the built-in view one click away.
 
-Any of these would be a reason to revisit:
-
-- People ask for custom-renderer images on fork pull requests, or for a hosted
-  or `pr` review that draws with the repository's own renderer, and
-  `trust: true` isn't acceptable to them.
-- Organisations that won't trust workspaces (VS Code's Restricted Mode) but use
-  projections with built-in extractors and custom renderers report the fallback
-  as a blocker.
-- A surface where the person can't grant trust becomes a main way to look at
-  projections, for example a review page that draws a pull request's projections
-  from CI artifacts ("Hosted views never load custom renderers from artifacts",
-  `docs/guides/how-it-works.md`).
-
-[Renderers from source, in artifacts and hosted views](renderers-from-source.md)
-proposes such an exception for CI consumers and hosted views: the base branch's
-push run supplies a renderer it built, and its `trust: true` is the grant.
-
-## Options for the future
-
-Whatever comes back should be decided lazily, when a projection's renderer is
-about to be served, not for the whole list: `GET /api/definitions` should stay
-free of Git per definition. The places to hook in are the two that already
-withhold a renderer, `bundles.rs:65` and `document_renderer.rs:156`, plus
-`check/projection.rs:101`.
-
-### (a) Provenance: the definition comes from the default branch
-
-Run a bundle without trust when its definition is read from a commit that is an
-ancestor of the default branch: one
-`git merge-base --is-ancestor <commit> <default>` per revision, cacheable for
-the request.
-
-- Cheap, and easy to explain: "renderers from commits already on the default
-  branch run".
-- Covers comparisons that use the base's definition, which is the default
-  (`DefinitionSource::Base`; `docs/guides/security.md`, Layer 2), so a pull
-  request's comparison draws with the base's renderer.
-- Doesn't cover the working tree, or a pull request's merge commit, which is
-  what the Action's snapshots draw. Snapshots would need to draw with the base's
-  definition to benefit.
-- Keeps the dependence on `refs/remotes/origin/HEAD` and on what `origin` is.
-
-### (b) Identity: the bundle matches the default branch's
-
-The old rule, made cheap: compare object IDs, not bytes, with
-`git rev-parse <rev>:<bundle>/index.html` and `…/renderer.json` (or the bundle
-directory's tree ID, which would also cover `THIRD_PARTY_NOTICES.txt`) at the
-revision and at the merge base. For the working tree, hash the two files
-in-process the way Git does (blob IDs) instead of capturing.
-
-- Keeps the old behaviour, including the working tree and merge commits whose
-  bundle didn't change.
-- A few Git processes per opened projection, instead of about a hundred per
-  listed one.
-- `rendererRequiresTrust` in the list would then mean "may need trust", or would
-  need a third value, and the Inspector would learn the answer from the bundle
-  request.
-- Keeps every subtlety listed under "A subtle guarantee".
-
-### (c) A pinned or signed digest
-
-Run a bundle without trust when its digest is on a list the person controls: a
-user-level file, an Action input, or a signature checked against a key they
-hold. The definition itself can't hold the pin, because a pull request can
-change the bundle and the pin together.
-
-- Works the same everywhere, forks and fresh checkouts included, with no Git.
-- Explicit: the person decides which renderer builds they accept.
-- Every rebuild of the renderer changes the digest, so someone has to update the
-  pin, and we'd have to design where it lives and how it's reviewed.
-
-### (d) Per-host policy
-
-Make it configuration instead of a rule, for example an Action input that lets
-CI run custom renderers without letting extractors run, or a CLI flag that
-grants trust to renderers only. `--trust` already authorizes only the renderer
-with `--from` and `--before-extraction` (`docs/runner/commands.md`, Images), so
-a renderer-only grant has precedent.
-
-- Simple, and the person who sets it understands it.
-- Fits CI: a `pull_request` job from a fork already runs with no secrets and
-  read-only permissions (`docs/guides/security.md`, Layer 2), so the remaining
-  risk is the extraction data itself.
-- Splits "trust" into two grants, which the docs, the UI and every host would
-  have to present.
-
-(a) or (d) are the cheapest to add. (b) is the closest to what we had. (c) is
-the most robust and the most work.
+What stays from this change: deciding whether a renderer is custom reads only
+the definition, and `GET /api/definitions` runs no Git per definition. Anything
+that decides per renderer should do so lazily, when a projection's renderer is
+about to be served, not for the whole list.

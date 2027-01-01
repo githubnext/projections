@@ -7,8 +7,8 @@ description: "The modules a go.mod requires, read without Go (graph/v0)"
 Reads a Go module's `go.mod` from the revision's files: the modules it requires,
 direct or `// indirect`, with their versions, replacements and exclusions, its
 `go` and `toolchain` versions and its `tool` packages. Nothing runs: no Go
-toolchain, no module downloads, no network, so it needs no `--trust` and reads
-any history revision. The user guide is
+toolchain, no module downloads, no network, so it reads any history revision.
+The user guide is
 [its page](../../../docs/builtins/extractors/go-dependencies.md).
 
 ## Inputs
@@ -100,7 +100,7 @@ the CLI runs itself, with no toolchain or build. Its stage goes after the graph
 stage and gets the shared graph context: it reads the project and its packages,
 sets values of its own, removes a package with every relationship to it, and
 reports warnings. What the go.mod says about a package stays as it says it. The
-definition names the built-in and the script, and runs with `--trust`:
+definition names the built-in and the script:
 
 ```python
 load("@projections/go", "go")

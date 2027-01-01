@@ -13,7 +13,7 @@ or a route that newly calls an outside API.
 - Extraction schema:
   [`architecture/v0`](../../reference/schemas/architecture.md)
 - Drawn by default with: [`architecture`](../renderers/graph.md)
-- Needs `--trust`: When it runs ecosystem tools or repository code
+- Runs tools: When an input asks for them: ecosystem tools or repository code
   (`when-executing-tools`)
 - Default timeout: 10 minutes (`execution.timeoutMs` 600000)
 - Suggested when the repository has: `go.mod`, `**/go.mod`
@@ -29,9 +29,10 @@ does (`go/types`), so a route registered in a helper function, a group or a
 mounted sub-router gets its full path, and a handler reached through an
 interface leads to the types that implement it. Nothing runs the application.
 
-Extraction requires `--trust` (see [What it reads](#what-it-reads)). For the
-module's exported API use [`go-public-api`](go-public-api.md); for the tables
-its ORM models declare, [`go-orm-schema`](go-orm-schema.md).
+Extraction runs your Go toolchain over the module (see
+[What it reads](#what-it-reads)). For the module's exported API use
+[`go-public-api`](go-public-api.md); for the tables its ORM models declare,
+[`go-orm-schema`](go-orm-schema.md).
 
 ## What it reads
 

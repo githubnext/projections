@@ -12,10 +12,9 @@ description: "The one inputs.conventions shape built-in extractors read: shared 
 
 `projections-extractor-conventions` reads a built-in extractor's
 `inputs.conventions` ([Conventions](../../../docs/contracts/conventions.md)): a
-team's conventions as data, with no code and no `--trust`. What data can't say
-is a stage in the team's own extractor, in its own language. Each built-in that
-adopts conventions reads them with it, so a section means the same in every
-built-in:
+team's conventions as data, with no code. What data can't say is a stage in the
+team's own extractor, in its own language. Each built-in that adopts conventions
+reads them with it, so a section means the same in every built-in:
 
 - `fields`: data a built-in draws on its items, from a documentation `tag`. A
   built-in declares the kinds it draws data on and the data it already draws

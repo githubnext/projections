@@ -28,9 +28,9 @@ credits) and whether its lock file is current. It writes the
 }
 ```
 
-The markdown is the workflow, so reading it runs nothing and needs no trust
-(`access: files`, `determinism: pure`): the same files always give the same
-extraction, whatever order they are listed in.
+The markdown is the workflow, so reading it runs nothing (`access: files`,
+`determinism: pure`): the same files always give the same extraction, whatever
+order they are listed in.
 
 The built-in is the default composition of the public
 [`agentic-workflows`](../agentic-workflows/README.md) library, whose modules

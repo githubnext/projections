@@ -5,9 +5,9 @@ description: "The objects a repository's Kubernetes manifests declare, and what 
 # Kubernetes resources — `architecture/v0`
 
 `kubernetes-resources` reads the Kubernetes objects a repository's manifests
-declare, and the references between them. It reads files alone, without
-`--trust`, unless `helm` names a chart: then it runs the user's own
-`helm template`, with trust. It contacts no cluster and downloads nothing.
+declare, and the references between them. It reads files alone, unless `helm`
+names a chart: then it runs the user's own `helm template`. It contacts no
+cluster and downloads nothing.
 
 **This is what the manifests declare, not what a cluster runs.** It is drawn by
 the `infrastructure` presentation of the
@@ -32,7 +32,7 @@ the `infrastructure` presentation of the
 | `paths`                 | Globs selecting the manifests to read; default every `.yaml` and `.yml` file                                                                                                                        |
 | `exclude`               | Globs to skip                                                                                                                                                                                       |
 | `renderedManifestsPath` | A file of rendered manifests to read instead, such as `kustomize build` output: a committed one, or one CI writes that `execution.buildOutputs` declares. `paths`, `exclude` and `helm` don't apply |
-| `helm`                  | `{chart, values?, releaseName?, namespace?, helmPath?}`: render a chart in the repository with `helm template`. Requires trust. `paths` is read only when it is set too                             |
+| `helm`                  | `{chart, values?, releaseName?, namespace?, helmPath?}`: render a chart in the repository with `helm template`. `paths` is read only when it is set too                                             |
 | `namespace`             | Namespace of the objects that name none, by default `helm.namespace`. Custom resources are left without one                                                                                         |
 
 ## What is extracted
@@ -122,8 +122,8 @@ README.
 **Without Rust (experimental):** the same stage can be a
 [Starlark script](../../../docs/guides/starlark-scripts.md#kubernetes-manifests)
 the CLI runs itself, with no toolchain or build. The definition names the
-built-in and the script, and runs with `--trust`. A script reads a Secret's
-values as `(sensitive value)`, so it can't copy them either:
+built-in and the script. A script reads a Secret's values as
+`(sensitive value)`, so it can't copy them either:
 
 ```python
 load("@projections/kubernetes", "kubernetes")

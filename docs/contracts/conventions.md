@@ -10,16 +10,14 @@
 A team's conventions are what it means by its own code: an annotation that names
 an owner, a documentation tag that marks personal data, a prefix its ORM puts on
 every table. The built-ins below read them from their definition's
-`inputs.conventions`, as data: a table of what the convention is, with no code
-and no `--trust`.
+`inputs.conventions`, as data: a table of what the convention is, with no code.
 
 Anything else is code in the team's own language: a stage of its own in a custom
-extractor, on top of the built-in's library, which needs `--trust`. Conventions
-take no expression language: what options can't say is a stage in the team's own
-language, or, for a built-in with no programming language of its own to be
-customized in that [offers Starlark scripts](../guides/starlark-scripts.md)
-(`openapi-spec`, for one), a Starlark script (experimental, and run only with
-`--trust`).
+extractor, on top of the built-in's library. Conventions take no expression
+language: what options can't say is a stage in the team's own language, or, for
+a built-in with no programming language of its own to be customized in that
+[offers Starlark scripts](../guides/starlark-scripts.md) (`openapi-spec`, for
+one), a Starlark script (experimental).
 [Decision 0120](../../.decisions/0120-every-built-in-can-be-customized.md) has
 every such built-in, including those that read the repository itself or a tool's
 output, offer scripts in time; until one does, a definition that gives it a

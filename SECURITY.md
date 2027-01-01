@@ -53,14 +53,15 @@ Artifacts and repository-authored configuration are untrusted input. Integrity
 hashes establish bytes, not producer trust or authorization. Anything that
 displays CI artifacts consumes them and never runs repository extractors.
 
-Local extractors can execute repository code only under their explicit trust
-policy. A trusted local process is not an operating-system sandbox: extractors,
-including the built-in ones that run builds or application startup code, have no
-network or filesystem sandbox, so trust is the control. Optional container
+Projections runs a repository's projections as a test runner runs its tests.
+Custom extractors, and built-in ones that run builds or application startup
+code, run repository code with no network or filesystem sandbox; custom
+renderers run it in a sandboxed frame. Whether to run them is the host's choice,
+as it is for the repository's tests: run Projections only where you'd run them
+([security architecture](docs/guides/security.md)). Optional container
 restrictions and their tested scope are documented in
-[runner coverage](docs/maintainers/runner-coverage.md). Local PR acquisition
-never grants execution trust to a head revision or forwards acquisition
-credentials to extractors.
+[runner coverage](docs/maintainers/runner-coverage.md). The credentials used to
+fetch a pull request are never forwarded to extractors.
 
 ## Dependency vulnerabilities
 

@@ -166,7 +166,7 @@ export const ConventionsSchema = define(
     {fields: Type.Optional(fields('fields')), naming: Type.Optional(NamingSchema)},
     {
       description:
-        "A built-in extractor's conventions (`inputs.conventions`): data, as that built-in's own options, with no code and no `--trust`. Anything data can't say is a stage in the team's own language. Sections mean the same in every built-in that reads them; each built-in's own `$defs` entry lists the ones it reads.",
+        "A built-in extractor's conventions (`inputs.conventions`): data, as that built-in's own options, with no code. Anything data can't say is a stage in the team's own language. Sections mean the same in every built-in that reads them; each built-in's own `$defs` entry lists the ones it reads.",
     },
   ),
 )

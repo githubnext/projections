@@ -223,8 +223,8 @@ What the request gives you:
   return no items: the extraction is then `absent`, with the path in
   `missingInputs`, so a comparison with a revision from before the project
   adopted the tool shows everything as added, rather than failing.
-- `request.inputs` is the definition's `inputs`, and `request.trusted` says
-  whether the run has `--trust`.
+- `request.inputs` is the definition's `inputs` (`request.trusted` is deprecated
+  and always `true`).
 
 [Make it correct in place](first-extractor.md#5-make-it-correct-in-place) and
 [the extractor contract](../contracts/extractors.md) say more about reading a
@@ -247,15 +247,15 @@ The import gives you the module's exports. When a project spreads its schema
 over several files, load the module that exports all of it (an `index.ts` that
 re-exports each file), or each file in turn.
 
-- Loading the project's module runs the project's code, which is one more reason
-  a custom extractor runs only with `--trust`.
+- Loading the project's module runs the project's code, as a custom extractor
+  does, and as the project's tests do.
 - The projection's `execution.scope` names what the module reads: the directory
   of the files it imports (the schema directory, not only its entry file), and
   the `package.json` that says whether `.js` files are ES modules. Your
   extractor's own code goes in `sources`, not the scope.
 - The module's own imports resolve from where it is, in the examined revision:
   in your working tree, from the packages you installed. For another commit,
-  Projections runs the extractor in a workspace, and, with `--trust`, installs
+  Projections runs the extractor in a workspace, and, with `--remote`, installs
   that commit's packages there first when its lockfile differs from your working
   tree's
   ([Node packages a commit installs itself](../runner/environments.md#node-packages-a-commit-installs-itself)).
@@ -464,7 +464,7 @@ A projection runs your extractor as a command. Define one in
   (the SDK, TypeBox). For another commit, Projections runs it with the packages
   installed in your working tree. If the lockfile nearest the project's
   directory, or nearest a path its `inputs` name, differs at that commit,
-  `--trust` with `--remote` installs that commit's own packages instead
+  `--remote` installs that commit's own packages instead
   ([Node packages a commit installs itself](../runner/environments.md#node-packages-a-commit-installs-itself)).
   That's why the extractor is a workspace of the repository: the root lockfile
   is that nearest one, so a commit's install includes the extractor's packages
@@ -472,18 +472,18 @@ A projection runs your extractor as a command. Define one in
 - `execution.scope` names the files the extraction depends on, so changes
   elsewhere reuse it.
 
-Projections runs repository code only when you allow it, with `--trust`. Every
-command, `show` on the working tree included, needs the repository to have at
-least one commit:
+Projections runs repository code as a test runner runs tests, so run it where
+you'd run the repository's tests. Every command, `show` on the working tree
+included, needs the repository to have at least one commit:
 
 ```sh
-projections show -p turbo-tasks --trust                    # extract the working tree, as text
-projections show -p turbo-tasks --trust --json             # the saved document, with the extraction at .extraction
-projections show -p turbo-tasks --trust --html tasks.html  # drawn with its renderer, to open in a browser
-projections check -p turbo-tasks --trust         # validate the definition, the extraction and the renderer
-projections check -p turbo-tasks --trust --no-render  # the same, without the renderer checks in a headless browser
-projections compare main..HEAD -p turbo-tasks --trust
-projections compare main..HEAD -p turbo-tasks --trust --focus all --png diff.png  # the whole graph as an image
+projections show -p turbo-tasks                    # extract the working tree, as text
+projections show -p turbo-tasks --json             # the saved document, with the extraction at .extraction
+projections show -p turbo-tasks --html tasks.html  # drawn with its renderer, to open in a browser
+projections check -p turbo-tasks         # validate the definition, the extraction and the renderer
+projections check -p turbo-tasks --no-render  # the same, without the renderer checks in a headless browser
+projections compare main..HEAD -p turbo-tasks
+projections compare main..HEAD -p turbo-tasks --focus all --png diff.png  # the whole graph as an image
 ```
 
 `projections check` reruns the extractor to see that it's deterministic, checks
@@ -494,7 +494,7 @@ fail the check, and they're the renderer's to fix, so look at the drawing and
 change your extraction only if it is what's wrong. `check` also compares `HEAD`
 with your working tree, which shows no changes when you have none: to see a
 comparison of your own, change the configuration and commit it, then
-`projections compare HEAD~1..HEAD -p turbo-tasks --trust`. `projections compare`
+`projections compare HEAD~1..HEAD -p turbo-tasks`. `projections compare`
 extracts both revisions with one definition and extractor code (the base
 revision's, by default; `--definition head` or
 `--definition-revision working-tree` picks another) and shows what changed. A

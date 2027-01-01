@@ -12,7 +12,7 @@ and how column types, nullability, and keys change.
 - ID: `jpa-schema`
 - Extraction schema: [`database/v0`](../../reference/schemas/database.md)
 - Drawn by default with: [`database`](../renderers/database.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `**/*.java`, `**/*.kt`
 
@@ -25,11 +25,10 @@ Use this extractor in a Java or Kotlin application that maps its data with JPA
 Micronaut, or Jakarta EE application using Hibernate, when you want to review
 entity changes as an entity-relationship diagram instead of a diff of annotated
 classes. Projections parses the sources itself with a Java program of its own,
-so it needs no Gradle or Maven build, no database, and no `--trust`: it runs
-none of your code. It needs Java 17 or newer (a JDK or a JRE) on `PATH`, outside
-the repository, which runs that program; Projections never installs it, and
-`projections doctor` says when it's missing. A Java project's CI machines and
-dev boxes usually have one
+so it needs no Gradle or Maven build and no database: it runs none of your code.
+It needs Java 17 or newer (a JDK or a JRE) on `PATH`, which runs that program;
+Projections never installs it, and `projections doctor` says when it's missing.
+A Java project's CI machines and dev boxes usually have one
 ([decision 0092](../../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
 Until it moved to Java, this extractor needed no Java. It is safe on any pull
 request, including forks. Reformatting sources, editing comments, or renaming a
@@ -231,9 +230,9 @@ projections init <id> --language node --renderer database
 ```
 
 An extractor is any program that prints an extraction. Run
-`projections show -p <id> --trust` while you iterate—an open projection tab
-picks up your uncommitted edits ("Your edits") and flags stale results, and the
-Testing view runs your projection's checks. Walk through
+`projections show -p <id>` while you iterate—an open projection tab picks up
+your uncommitted edits ("Your edits") and flags stale results, and the Testing
+view runs your projection's checks. Walk through
 [Write your first extractor](../../guides/first-extractor.md) to get started,
 check [Extraction schema](../../guides/schemas.md#extraction-schema) for the
 output format, and see the

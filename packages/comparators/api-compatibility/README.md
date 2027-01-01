@@ -5,8 +5,8 @@ comparison as **breaking**, **additive**, **compatible** or **unknown**, with a
 reason and the rule that decided it. It ships with the CLI as a built-in
 comparator: a comparator file,
 [`api-compatibility.comparator.yaml`](api-compatibility.comparator.yaml), that
-runs exactly like anyone's: it has no privileges, needs no `--trust`, and runs
-the same way in the CLI, the Inspector and browsers.
+runs exactly like anyone's: it has no privileges, runs no code, and runs the
+same way in the CLI, the Inspector and browsers.
 
 Its classifications inform review: they say what a change means for consumers,
 and never decide whether CI passes.
@@ -107,5 +107,5 @@ now write.
 The real extractions are the
 [api renderer's fixtures](../../renderers/api/fixtures), regenerated with
 `node packages/renderers/api/scripts/fixtures.mjs <ecosystem>…`, which runs
-`projections compare --trust` on the before and after projects in each
-extractor's `tests/fixtures/compatibility`.
+`projections compare` on the before and after projects in each extractor's
+`tests/fixtures/compatibility`.

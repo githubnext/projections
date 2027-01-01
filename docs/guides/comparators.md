@@ -332,7 +332,7 @@ Comparator files are pure data: expressions with no access to files, the
 network, clocks, or randomness, guaranteed to terminate under a cost budget that
 is identical across machines. The interpreter itself runs inside a memory-capped
 sandbox. Because of that, the same pair of extractions always yields the exact
-same comparison, and custom comparators never require `--trust`.
+same comparison, on every machine.
 
 That determinism is what lets viewers verify a comparison instead of blindly
 trusting it. A saved comparison records the semantic digest of its comparator

@@ -12,7 +12,7 @@ users install against.
 - ID: `bundler-dependencies`
 - Extraction schema: [`graph/v0`](../../reference/schemas/graph.md)
 - Drawn by default with: [`dependencies`](../renderers/graph.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `Gemfile.lock`, `gems.locked`,
   `**/Gemfile.lock`, `**/gems.locked`, `*.gemspec`, `**/*.gemspec`
@@ -27,8 +27,8 @@ rather than a lockfile diff. A `bundle update rails` that moves two dozen gems,
 a new gem and everything it brings, or a Git dependency moving to another commit
 all stand out.
 
-It only reads the lockfile, so it runs on any pull request without `--trust`,
-needs no Ruby, and reads any revision in history.
+It only reads the lockfile, so it runs nothing, needs no Ruby, and reads any
+revision in history.
 
 Gem libraries usually don't commit a lockfile. When the lockfile isn't tracked,
 it reads the gem's `*.gemspec` (the one beside where the lockfile would be, or

@@ -39,9 +39,9 @@ Comparisons are computed with the runner's comparison service
 (`Context::compare`): the default comparator module, or the scenario's
 comparator file read from the examined revision, both run in the comparator
 runtime's sandbox and validated by the Engine, exactly as for a projection.
-Comparator files are data, so nothing here runs repository code and it never
-needs trust. The `projections` CLI provides the service to its built-in
-extractors; elsewhere the extraction fails, saying so.
+Comparator files are data, so nothing here runs repository code. The
+`projections` CLI provides the service to its built-in extractors; elsewhere the
+extraction fails, saying so.
 
 Scenario IDs are `scenario:<document path>:<scenario id>`, so moving a document
 replaces its scenarios. The extraction fails, naming the document and scenario,

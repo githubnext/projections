@@ -64,8 +64,8 @@ python3 -m pip install \
 - `modules` lists a package's modules: every `.py` and `.pyi` whose path is a
   dotted identifier, a stub standing in for its module, outside the subpackages
   setuptools doesn't ship.
-- `interpreter` resolves the interpreter through `PATH` and links, and refuses
-  or passes over one inside the repository.
+- `interpreter` resolves the interpreter on `PATH`'s absolute directories, or by
+  its absolute path, and refuses a relative path.
 - `requires` reads the Python the project requires (`requires-python`, else
   Poetry's `python`, `setup.cfg` or `setup.py`'s `python_requires`) and tells
   whether an interpreter is older than its lowest bound: a parse failure names
@@ -81,10 +81,10 @@ python3 -m pip install \
   `json` and `sys`, and runs isolated (`python -I -S -B`) from its own
   directory, through the SDK's tool runner, with the interpreter `inputs.python`
   names, else the first of `python3`, `python` and `py -3` that runs it. So
-  nothing of the examined repository, its environment or its `site` runs, and it
-  needs no `--trust`. Its rules are named functions with docstrings:
-  `public_modules`, `public_names`, `is_reexport`, `resolve`, `canonical_path`,
-  `dataclass_fields`, `hidden_bases` and the rest; its constants are at its top.
+  nothing of the examined repository, its environment or its `site` runs. Its
+  rules are named functions with docstrings: `public_modules`, `public_names`,
+  `is_reexport`, `resolve`, `canonical_path`, `dataclass_fields`, `hidden_bases`
+  and the rest; its constants are at its top.
 
 `ast.unparse` normalizes annotations and defaults, so the extraction is the same
 whatever the source's formatting, and the same with every Python from 3.9.

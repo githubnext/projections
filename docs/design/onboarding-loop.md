@@ -159,9 +159,10 @@ adopted instead.
   the Diff when the renderer has one and its default view otherwise). Every
   extraction still obeys the extractor protocol's time and output limits, and
   starting a new sweep cancels any previous one.
-- **Trust.** Built-in extractors that don't execute repository code sweep
-  without needing trust. Candidates or definitions that do run repository code
-  are still listed, but skipped with an explanation unless `--trust` is passed.
+- **Running code.** A sweep runs every candidate and definition, those that run
+  repository code or the project's toolchain included, as any command does:
+  Projections runs a repository's projections as a test runner runs its tests.
+  In VS Code's Restricted Mode nothing is swept until the workspace is trusted.
 
 ## Writing files
 
@@ -169,14 +170,13 @@ Explore never touches disk until you explicitly adopt, and every write is
 previewed first. Adopting never overwrites an existing file. Each preview
 returns a digest of the target files' current contents, and the write is refused
 if anything changed on disk in the meantime. Through the extension's backend
-(`serve --stdio`), writes are permitted inside an explore session or with
-`--trust`, while previews are always allowed.
+(`serve --stdio`), a repository's backend may write, and previews are always
+allowed; a backend presenting a saved document writes nothing.
 
 Because the GitHub Action extracts every projection defined in the repository,
 "exactly the adopted projections" works automatically without maintaining a
 separate list in the workflow. Adding another projection later requires no CI
-edit. The Action only asks for `contents: read`, and only needs `trust: true` if
-an adopted projection runs repository code.
+edit. The Action only asks for `contents: read`.
 
 We removed an earlier `projections publish` command that generated a standalone
 workflow file. A separate workflow re-installs dependencies from scratch, misses

@@ -40,20 +40,20 @@ naming strategy is a `Naming` it sets in a small custom extractor in Java; see
 The built-in is a Java program: the `jpa` library's default composition,
 [`cmd/jpa-schema`](../sdk-java/cmd/jpa-schema), which the CLI embeds as a jar of
 first-party code (the Java extractor SDK and the library, compiled for Java 17)
-and runs with the machine's Java: the first `java` on `PATH` outside the
-repository, 17 or newer, a JDK or a JRE
+and runs with the machine's Java: the first `java` on `PATH`, 17 or newer, a JDK
+or a JRE
 ([decision 0092](../../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
 Projections never installs it; without one, the extraction fails saying so, and
 `projections doctor` says so before it runs. Until it moved to Java, the
 built-in was Rust and needed no Java.
 
-It runs none of the repository's code, so it needs no `--trust`: the program
-reads the sources as text, in a directory of its own, with none of the user's
-Java options (`JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS`) and a `PATH` without the
-repository's directories ([Java support](../java-support/README.md)), and
-reaches nothing over the network. This crate describes it, checks its inputs as
-the library does (so an invalid one fails without Java), reads a snapshot
-itself, and starts the program for everything else.
+It runs none of the repository's code: the program reads the sources as text, in
+a directory of its own, with none of the user's Java options
+(`JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS`) and a `PATH` of only absolute
+directories ([Java support](../java-support/README.md)), and reaches nothing
+over the network. This crate describes it, checks its inputs as the library does
+(so an invalid one fails without Java), reads a snapshot itself, and starts the
+program for everything else.
 
 On macOS and Windows, where the Java SDK reads a file without following links
 only from Java 22, the runner gives the program a copy of the revision's files

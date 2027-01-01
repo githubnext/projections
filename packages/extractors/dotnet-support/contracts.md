@@ -102,7 +102,7 @@
   version lacks (such as descending index columns before EF Core 7) are `null`.
 
 Already-exported protocol-v0 extractions may be read with
-`"inputs": { "snapshot": "snapshots/api.json" }` without trust or an SDK. They
-must match the extractor's schema and required API/column data contracts.
+`"inputs": { "snapshot": "snapshots/api.json" }`, with no SDK and no code run.
+They must match the extractor's schema and required API/column data contracts.
 Pre-exported extractions are an optional import mode, not the native
 implementation.

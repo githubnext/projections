@@ -12,10 +12,10 @@ projections init service-map                 # starter extractor, built-in graph
 projections init service-map --renderer custom --comparator js   # add custom parts
 projections init files --extractor repository-map --renderer graph
 projections init services --command '["python3","collect.py"]'
-projections check -p service-map --trust     # verify it end to end, renderer checks included
+projections check -p service-map             # verify it end to end, renderer checks included
 projections doctor                           # what this checkout needs, running nothing
-projections prepare --trust                  # run the environment's prepare steps in the working tree
-projections prepare --revision main --trust  # prepare the workspace for a commit
+projections prepare                          # run the environment's prepare steps in the working tree
+projections prepare --revision main          # prepare the workspace for a commit
 projections workspace list                   # the workspaces Projections keeps
 projections workspace clean
 projections help authoring                   # the guide to building a projection
@@ -28,7 +28,7 @@ projections show --all main                  # every projection main defines
 projections show --from saved.json --png saved.png
 projections show --from hand-made.json -p files --png made.png   # raw extractor output
 projections list                             # definitions and execution policy, running nothing
-projections serve --stdio --trust            # the Inspector's backend, which the VS Code extension starts
+projections serve --stdio                    # the Inspector's backend, which the VS Code extension starts
 projections mcp                              # the agent tools, for a coding agent (an MCP server)
 
 projections compare main -p files            # main compared with the working tree
@@ -42,7 +42,7 @@ git fetch origin pull/42/head && projections compare main...FETCH_HEAD  # a pull
 
 projections extractor list
 projections extractor view repository-map
-projections show HEAD -p services --trust --output /tmp/services.extraction.json
+projections show HEAD -p services --output /tmp/services.extraction.json
 projections validate /tmp/services.extraction.json
 ```
 
@@ -101,7 +101,6 @@ projections validate /tmp/services.extraction.json
   changes spaced evenly since then. The sweep notes where the window starts
   (resolved once) and how many changes it held. At the end, it prints how many
   extractions failed and the first reason, exiting nonzero if all failed.
-  Projections that run repository code are skipped unless `--trust` is passed.
 - `adopt ID...` writes definitions for the chosen explore candidates into
   `.github/projections/ID/projection.json` (or `.projections/` if in use, never
   overwriting an existing file) and adds the `--bookmarks N` (default 3) changes
@@ -177,17 +176,18 @@ projections validate /tmp/services.extraction.json
   (`comparator.test.yaml`, with `--update` to rewrite snapshots and `--coverage`
   to report exercised functions, expressions, and branches—see
   [Comparator tests](stdio-backend.md#comparator-tests)), checks a custom
-  renderer's output is current (`--trust` builds it), and runs the standard
-  renderer checks in a headless browser against the working tree, the comparison
-  (formatted per the definition's `presentation`), and a custom renderer
-  package's `scenarios.json`. Each check reports `pass`, `fail`, `warn`, or
-  `skip` in plain words, and the command exits nonzero if any check fails. Pass
-  `--png FILE` to also render the single projection's working tree (failing only
-  that step if the file already exists), `--from FILE` to check a saved or raw
-  extraction for that projection without extracting or comparing, `--no-render`
-  to skip the browser checks, `--parity REV` to compare a local extraction
-  against CI's (see [CI artifacts](caches.md#ci-artifacts-as-a-source)), or
-  `--json` to print the `projections.check` document.
+  renderer's output is current (building it when its package declares a
+  `build`), and runs the standard renderer checks in a headless browser against
+  the working tree, the comparison (formatted per the definition's
+  `presentation`), and a custom renderer package's `scenarios.json`. Each check
+  reports `pass`, `fail`, `warn`, or `skip` in plain words, and the command
+  exits nonzero if any check fails. Pass `--png FILE` to also render the single
+  projection's working tree (failing only that step if the file already exists),
+  `--from FILE` to check a saved or raw extraction for that projection without
+  extracting or comparing, `--no-render` to skip the browser checks,
+  `--parity REV` to compare a local extraction against CI's (see
+  [CI artifacts](caches.md#ci-artifacts-as-a-source)), or `--json` to print the
+  `projections.check` document.
 - `doctor [-p ID]...` inspects what this checkout needs to run its projections:
   the Git checkout, commits and clone, definition validity, the environment
   (what is declared, what the working tree has prepared, stale steps, and
@@ -204,8 +204,8 @@ projections validate /tmp/services.extraction.json
 - `prepare` runs the environment file's prepare steps in the working tree—or,
   with `--revision REV`, in the workspace for that commit. Each step runs only
   if its key files changed since its last run there or an earlier step ran
-  (`--force` reruns all steps; `--step ID` selects specific ones). Requires
-  `--trust` and supports `--json` for the `projections.prepare` document. See
+  (`--force` reruns all steps; `--step ID` selects specific ones). It supports
+  `--json` for the `projections.prepare` document. See
   [Environments and workspaces](environments.md#environments-and-workspaces).
 - `workspace list` and `workspace clean` inspect the workspaces Projections
   keeps for toolchain extractions of other commits and delete unused ones.
@@ -232,15 +232,16 @@ projections validate /tmp/services.extraction.json
   `--before-extraction FILE --after-extraction FILE [--comparator FILE]`.
   `--png FILE` also renders an image.
 - `list` prints the validated definitions at `--revision` (working tree by
-  default) along with `requiresTrust` and `rendererRequiresTrust`, without
-  running any code. `defaults` indicates when the working tree has no authored
-  definitions and the built-in default (`workspace-dependencies`, when the root
-  has a `package.json`) applies; without one there are no projections, and the
-  text output points to `projections explore` and `projections init`. Once you
-  author projections, the default disappears from `list` but remains addressable
-  by ID (`-p workspace-dependencies`) unless a definition reuses that ID.
-  Invalid definition files never hide valid ones: `invalid` lists each with its
-  `path` and `diagnostics` (including the field's `pointer` and `location`,
+  default) without running any code (their `requiresTrust` and
+  `rendererRequiresTrust` are deprecated and always `false`). `defaults`
+  indicates when the working tree has no authored definitions and the built-in
+  default (`workspace-dependencies`, when the root has a `package.json`)
+  applies; without one there are no projections, and the text output points to
+  `projections explore` and `projections init`. Once you author projections, the
+  default disappears from `list` but remains addressable by ID
+  (`-p workspace-dependencies`) unless a definition reuses that ID. Invalid
+  definition files never hide valid ones: `invalid` lists each with its `path`
+  and `diagnostics` (including the field's `pointer` and `location`,
   `{path, line, column}`), text output prints
   `id: invalid: path:line:column: message`, and the command exits nonzero.
 - `serve --stdio` runs the Inspector's JSON-RPC backend over standard input and
@@ -248,11 +249,12 @@ projections validate /tmp/services.extraction.json
   serves the live working tree by default, a saved extraction, comparison, or
   pull request review with `--document FILE` (running nothing), or scenario
   fixtures for renderer and comparator development with `--fixtures` (see
-  [Stdio backend](stdio-backend.md)). Pass `--trust` to allow repository code.
+  [Stdio backend](stdio-backend.md)). On the live working tree it runs the
+  projections' code.
 - `mcp` exposes Projections' [agent tools](agent-tools.md) as a Model Context
   Protocol server over standard input and output for coding agents like GitHub
-  Copilot CLI, Claude Code, or any other MCP client. Pass `--trust` to allow
-  running repository code and writing outside an explore session.
+  Copilot CLI, Claude Code, or any other MCP client. It runs the projections'
+  code, and writes once a preview is confirmed.
 - `bookmark list` and `bookmark run [ID]...` list or run saved comparisons from
   `.projections-bookmarks.json` (running all of them by default as a batch).
   Each bookmark uses its base revision's definition, falling back to the working
@@ -282,8 +284,8 @@ projections validate /tmp/services.extraction.json
 Every command accepts `-C DIR` (`--directory`) pointing to any directory inside
 a Git checkout and resolves its top level automatically, so commands work from
 subdirectories even without the flag. Commands that run extractors also accept
-`--trust` and the container isolation options. Because every working tree
-records the commit it is based on, the repository must have at least one commit.
+the container isolation options. Because every working tree records the commit
+it is based on, the repository must have at least one commit.
 
 Commands that extract also share `--no-cache` (bypass the
 [extraction cache](caches.md#extraction-cache)), `--remote` and `--artifact DIR`

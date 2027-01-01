@@ -12,7 +12,7 @@ added, removed, upgraded or downgraded, and what pulls them in.
 - ID: `composer-dependencies`
 - Extraction schema: [`graph/v0`](../../reference/schemas/graph.md)
 - Drawn by default with: [`dependencies`](../renderers/graph.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `composer.json`, `**/composer.json`
 
@@ -26,9 +26,8 @@ lockfile diff: a `composer update` that moves a framework and its components, a
 new package and everything it brings, a new package of the monorepo's own, or
 the PHP version and extensions a project requires.
 
-It reads `composer.json` and `composer.lock` as data, so it runs on any pull
-request without `--trust`, needs no PHP, no Composer and no network, and reads
-any revision in history.
+It reads `composer.json` and `composer.lock` as data, so it runs nothing, needs
+no PHP, no Composer and no network, and reads any revision in history.
 
 It covers Composer only. For Node use
 [`workspace-dependencies`](workspace-dependencies.md), for Rust
@@ -191,9 +190,9 @@ To add your conventions to this graph, extend the built-in (see
 [above](#extending-it-with-your-conventions)). Consider a custom extractor of
 your own when you need what the files don't say: what Composer would resolve for
 a project without a lockfile, the packages a private repository serves, or which
-classes a package autoloads. Running `composer show --tree` in an extractor that
-declares `--trust` gives Composer's own view. To draw the same graph
-differently, keep this extractor and write a custom renderer.
+classes a package autoloads. Running `composer show --tree` in a command
+extractor gives Composer's own view. To draw the same graph differently, keep
+this extractor and write a custom renderer.
 
 [Write your first extractor](../../guides/first-extractor.md) walks through a
 complete example, and

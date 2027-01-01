@@ -89,11 +89,11 @@ extractor's `request`, the symbol `graphs`, the `modules` whose declarations are
 the API, the `sources`, and the `entities`, `relationships` and more `metadata`.
 `SwiftAPI.defaults(options)` is, in order:
 
-| Stage                           | What it does                                                                                                          |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `swift-public-api/graphs`       | Reads `inputs.symbolGraphPath`'s graphs, or runs `swift package dump-symbol-graph` (with trust); chooses the modules. |
-| `swift-public-api/re-exports`   | Leaves out what the modules re-export from outside the package, a `re-export` declaration each.                       |
-| `swift-public-api/declarations` | Converts the modules' public symbols into declarations with their contract facts.                                     |
+| Stage                           | What it does                                                                                             |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `swift-public-api/graphs`       | Reads `inputs.symbolGraphPath`'s graphs, or runs `swift package dump-symbol-graph`; chooses the modules. |
+| `swift-public-api/re-exports`   | Leaves out what the modules re-export from outside the package, a `re-export` declaration each.          |
+| `swift-public-api/declarations` | Converts the modules' public symbols into declarations with their contract facts.                        |
 
 Each stage has a factory that makes it:
 `SwiftAPI.graphs(package:graphs:modules:)`, `SwiftAPI.reexports()` and

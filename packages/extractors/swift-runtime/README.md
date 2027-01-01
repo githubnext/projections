@@ -32,26 +32,25 @@ finds the SDK
 ([0091](../../../.decisions/0091-sdks-bundled-until-their-registry-publishes.md)).
 The build runs in the extractor's base environment, without the definition's
 grants but with the machine's `SDKROOT` (which Swift's Windows installer sets,
-and the runner passes to the built-in from its own environment), when it names a
-directory outside the repository, into a build directory of its own: in the
-per-user cache beside the helpers (`swift-builds/<helpers>-<toolchain>`), or in
-a source checkout under `target/swift-built-ins`; with a helper directory
+and the runner passes to the built-in from its own environment), when it names
+an absolute directory, into a build directory of its own: in the per-user cache
+beside the helpers (`swift-builds/<helpers>-<toolchain>`), or in a source
+checkout under `target/swift-built-ins`; with a helper directory
 `PROJECTIONS_COLLECTOR_ASSETS` names, which is in no cache, in the run's own
 temporary directory. It is kept across runs, so only the first run on a machine
 (about a minute) builds; later ones only check the build is current. The version
 probe, the build and the program each run with a `PATH` of the machine Swift's
-directory and the absolute directories outside the repository alone (with
-`NoDefaultCurrentDirectoryInExePath` set), so nothing the repository holds is
-found by name, or loads as a DLL on Windows; on Windows the `swift` found is
-`swift.exe`, the file that runs. Only with `--trust`, the program also gets the
-absolute directories of the extractor's `PATH` (no relative or empty entry) in
-`PROJECTIONS_SWIFT_TOOL_PATH`, and its `swift package` commands, which run the
-project's code, find `swift` on them, with `NoDefaultCurrentDirectoryInExePath`
-set, so they use the toolchain the repository selects, as the Rust extractor
-did. The build directories are private (mode 700 on Unix, owned by the current
-user, never a link), since the program built there runs without `--trust`. While
-it builds and runs the program it holds a shared lock on `swift-builds/.lock`,
-and `projections cache prune` (`prune`) removes an older CLI's build directories
+directory and then `PATH`'s absolute directories alone (with
+`NoDefaultCurrentDirectoryInExePath` set), so no relative directory is searched
+by name; on Windows the `swift` found is `swift.exe`, the file that runs. The
+program also gets the absolute directories of the extractor's `PATH` (no
+relative or empty entry) in `PROJECTIONS_SWIFT_TOOL_PATH`, and its
+`swift package` commands, which run the project's code, find `swift` on them,
+with `NoDefaultCurrentDirectoryInExePath` set, so they use the toolchain the
+repository selects, as the Rust extractor did. The build directories are private
+(mode 700 on Unix, owned by the current user, never a link). While it builds and
+runs the program it holds a shared lock on `swift-builds/.lock`, and
+`projections cache prune` (`prune`) removes an older CLI's build directories
 only once it holds the lock exclusively. Then it runs the program with the
 request on stdin and the revision's files listed for it, in the extractor's
 environment with the definition's grants, as any extractor runs. Its warnings
@@ -61,11 +60,10 @@ Rust built-in writes them, and checked against its schema and `validate`.
 
 ## Requirements
 
-- Swift 6.4 or newer on `PATH`, outside the examined repository: the first
-  `swift` there builds and runs the program
-  ([the Swift SDK](../sdk-swift/README.md#why-it-is-built-this-way)). One the
-  repository holds or links to is passed over, since the repository controls
-  what it runs. Nothing is installed.
+- Swift 6.4 or newer on `PATH`: the first `swift` there, never in a relative
+  `PATH` directory, builds and runs the program
+  ([the Swift SDK](../sdk-swift/README.md#why-it-is-built-this-way)). Nothing is
+  installed.
 - Nothing else. A distribution of Projections ships the SDK's package
   (`helpers/swift-sdk`) and the built-ins' package (`helpers/swift-extractors`);
   a source checkout builds them from `packages/extractors/sdk-swift` and
@@ -73,13 +71,13 @@ Rust built-in writes them, and checked against its schema and `validate`.
   fetches nothing.
 
 What a library runs in the project, such as `swift-public-api`'s
-`swift package dump-symbol-graph`, it runs through the SDK's tool runner, behind
-`--trust`.
+`swift package dump-symbol-graph`, it runs through the SDK's tool runner, with
+the project's toolchain.
 
-Building first-party code with the built-in's own runtime isn't a program the
-built-in starts for its input, so reading saved symbol graphs needs no
-`--trust`. On Windows the Swift SDK can't read a checkout without following
-links ([the Swift SDK](../sdk-swift/README.md#why-it-is-built-this-way)), so
+Reading saved symbol graphs runs only the built-in's own program, built from
+first-party code, never the repository's. On Windows the Swift SDK can't read a
+checkout without following links
+([the Swift SDK](../sdk-swift/README.md#why-it-is-built-this-way)), so
 `swift-public-api` declares Windows in the catalog's `LINK_FREE`, and the runner
 gives it a copy with no links in it there
 ([0072](../../../.decisions/0072-runner-gives-a-link-free-copy.md)).

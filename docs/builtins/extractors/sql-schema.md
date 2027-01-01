@@ -13,7 +13,7 @@ change's DDL does to your schema.
 - ID: `sql-schema`
 - Extraction schema: [`database/v0`](../../reference/schemas/database.md)
 - Drawn by default with: [`database`](../renderers/database.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `**/schema.sql`, `**/migrations/*.sql`,
   `**/migration/*.sql`, `**/sqlc.yaml`, `**/sqlc.yml`, `**/sqlc.json`,
@@ -27,8 +27,8 @@ Use this extractor when your team writes its schema as SQL rather than ORM
 models: hand-written DDL, or migrations run by Flyway, golang-migrate, dbmate,
 goose, Liquibase (formatted SQL), Atlas, DbUp or Reylo Migrate, SQL Server Data
 Tools (SSDT) projects, and sqlc projects. Projections reads the files, so it
-needs no database, credentials or `--trust`, runs in seconds, works on pull
-requests from forks, and reads any commit in your history.
+needs no database or credentials, runs in seconds, and reads any commit in your
+history.
 
 If your schema comes from an ORM, use its built-in instead:
 [`prisma-schema`](prisma-schema.md), [`rails-schema`](rails-schema.md) (which
@@ -230,8 +230,8 @@ how statements are applied and how the extraction is shaped.
 
 Consider writing a custom extractor if the SQL doesn't capture what you need:
 
-- **A live database's schema**, by querying `information_schema` with `--trust`.
-  Comparing history then requires a database for each revision.
+- **A live database's schema**, by querying `information_schema`. Comparing
+  history then requires a database for each revision.
 - **Stored procedures and triggers**, as a graph of what each one reads and
   writes.
 - **Seed data or lookup tables**, from the `INSERT`s your migrations make.
@@ -248,7 +248,7 @@ projections init <id> --language node --renderer database
 ```
 
 An extractor can be any program that prints an extraction. Test your changes as
-you go with `projections show -p <id> --trust`.
+you go with `projections show -p <id>`.
 [Write your first extractor](../../guides/first-extractor.md) walks through a
 complete example, and the
 [`database/v0` schema](../../reference/schemas/database.md) documents the fields

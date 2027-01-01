@@ -148,17 +148,17 @@ it in a worker — neither needs Node.
 **Comparator files only.** Declarative comparator files are the only supported
 custom comparator format. Once they landed, we removed JavaScript and Wasm
 custom comparators because comparators must run safely in production client and
-server contexts displaying pull requests — untrusted repo code can't run there,
-whereas bounded, validated data can (see
+server contexts displaying pull requests — a pull request's code can't run
+there, whereas bounded, validated data can (see
 [Custom comparators](../design/declarative-comparators.md#comparator-files-only)).
 
 - **The default comparator uses the same sandbox.** It is the Engine's
   comparison compiled to `default-comparator.wasm`, run inside the comparator
   runtime by every host including the CLI. Custom comparator files refine its
   output by pairing unmatched items, classifying changes, and reordering steps.
-- **No trust required.** Because a comparator can't touch files or the network,
-  even one from an untrusted revision is safe to run. The only policy question
-  is whose explanation to display (see
+- **Safe on any revision.** Because a comparator can't touch files or the
+  network, even one from a pull request's revision is safe to run. The only
+  policy question is whose explanation to display (see
   [one projection definition, two revisions](#one-projection-definition-two-revisions)).
 - **Verifiable by rerunning.** Since comparators are deterministic, any viewer
   can recompute a comparison to verify a saved artifact rather than taking its
@@ -218,19 +218,20 @@ protection, and `pull_request_target`.
 A few things follow from this:
 
 - When a PR modifies a projection definition or component code, Projections
-  calls it out explicitly and offers a head-defined comparison (which requires
-  trusting the head).
+  calls it out explicitly and offers a head-defined comparison (which runs the
+  head's code).
 - Custom components must declare their source paths, since Projections can't
   reliably infer imports, and those paths are needed for both change detection
   and provenance.
-- Extractor trust splits into two separate questions: is the extractor code
-  trusted, and does running it execute the target repo's code? A trusted base
-  extractor that only parses `package.json` can safely inspect an untrusted fork
-  PR, whereas one that imports a Django app still executes untrusted code.
+- Whose extractor runs and what running it executes are separate questions. A
+  base extractor that only parses `package.json` reads a fork PR's files,
+  whereas one that imports a Django app executes the PR's code. Projections runs
+  a repository's projections as a test runner runs tests, so a PR's projections
+  run where its tests run: its own `pull_request` job, never a hosted view.
   Comparators are sandboxed, so only the choice of whose explanation to show
   remains.
 - A projection introduced in a PR has no base definition; show the head
-  extraction alone, or compare with an explicitly trusted head definition.
+  extraction alone, or compare with the head's definition, chosen explicitly.
 - Developing an extractor is the mirror image of reviewing a PR: hold the code
   revision constant and compare two versions of the projection definition.
 
@@ -263,11 +264,11 @@ We enforce stricter rules than Azure DevOps:
   text views remain available alongside every custom renderer (keeping every
   projection accessible), and the host always labels which renderer is active.
 - **Renderer provenance is policy.** A custom renderer is repository code, so it
-  requires explicit trust on every revision, just like a custom extractor — a
-  sandbox blocks fetch calls, but not top-level navigation that could leak data
-  in a URL. Without trust, the host falls back to the built-in renderer or
-  table/text views with a notice. Installed packages and org allow-lists remain
-  open.
+  runs wherever the repository's projections run, just like a custom extractor:
+  the host decides whether to run the repository at all. Shared surfaces (the
+  pull request workflow, hosted views) draw only the base branch's merged
+  renderer, and otherwise fall back to the built-in renderer or table/text views
+  with a notice. Installed packages and org allow-lists remain open.
 
 This design has three practical consequences:
 
@@ -276,9 +277,10 @@ This design has three practical consequences:
   same `sandbox="allow-scripts"` frame under the same CSP, receives the same
   messages, and is tested via `@githubnext/projections-sdk/testing` — no
   in-process shortcuts. The only difference is provenance: a built-in ships with
-  the host, so it needs no trust, can serve as a schema fallback, and is the
-  only kind hosted views run (since hosted views never execute code from
-  artifacts).
+  the host, so it runs nothing of the repository's, can serve as a schema
+  fallback, and draws in hosted views wherever the base branch's push run
+  supplies no custom renderer (hosted views never execute code from a pull
+  request).
 - Rendering is asynchronous. Progress updates are tiny and extractions are sent
   once so scrubbing stays smooth, while tests wait for the renderer to
   acknowledge rendered progress.
@@ -304,8 +306,9 @@ builds with.
 
 Extractors are not filesystem- or network-sandboxed. An extractor, the tools it
 invokes, and any repo code those tools run (build targets, source generators,
-app startup) execute with the user's privileges. `--trust` is the gate: native
-extraction only runs when the user explicitly trusts the repository.
+app startup) execute with the user's privileges. Projections runs them as a test
+runner runs tests, so run it only where you'd run the repository's tests: the
+host decides whether to run the repository at all (in VS Code, Workspace Trust).
 
 Here is what each built-in extractor needs:
 
@@ -386,9 +389,10 @@ artifacts — it has no extractor, runner, or collection pipeline of its own.
 - **Producer.** The GitHub Action invokes the CLI inside the repo's workflow:
   `show --all <commit> --in-place` on the commit the job checked out, for pushes
   and pull requests alike (on a pull request, GitHub's merge commit). It never
-  compares. Workflow authors opt into trust via `trust: true`, mirroring
-  `--trust` locally. The uploaded artifact contains one saved extraction per
-  projection plus a manifest recording each projection's status (see
+  compares. It runs the projections as the job runs the tests, so a pull
+  request's job runs with read-only permissions and no secrets, as its tests
+  should. The uploaded artifact contains one saved extraction per projection
+  plus a manifest recording each projection's status (see
   [CI artifacts](../contracts/saved-documents.md#ci-artifacts)). Consumers
   compare saved extractions, joining the artifacts of the runs that produced
   each side.

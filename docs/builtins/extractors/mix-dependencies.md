@@ -10,7 +10,7 @@ added, removed, upgraded or downgraded, and what pulls them in.
 - ID: `mix-dependencies`
 - Extraction schema: [`graph/v0`](../../reference/schemas/graph.md)
 - Drawn by default with: [`dependencies`](../renderers/graph.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `mix.lock`, `**/mix.lock`
 
@@ -24,7 +24,7 @@ lockfile diff: a `mix deps.update` that moves Phoenix and LiveView, a new
 package and what it brings, or a Git dependency moving to another tag.
 
 It reads `mix.lock` and `mix.exs` as data and never runs them, so it needs no
-`--trust`, no Elixir and no network, and reads any revision in history.
+Elixir and no network, and reads any revision in history.
 
 ## What it reads
 
@@ -154,9 +154,8 @@ To add your conventions to this graph, extend the built-in (see
 [above](#extending-it-with-your-conventions)). Consider a custom extractor of
 your own when you need what reading can't follow: a `deps` list built by code,
 one environment's dependencies, or the applications a release starts. Running
-`mix deps.tree` in an extractor that declares `--trust` gives Mix's own view. To
-draw the same graph differently, keep this extractor and write a custom
-renderer.
+`mix deps.tree` in a command extractor gives Mix's own view. To draw the same
+graph differently, keep this extractor and write a custom renderer.
 
 [Write your first extractor](../../guides/first-extractor.md) walks through a
 complete example, and

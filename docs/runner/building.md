@@ -88,7 +88,7 @@ cd tools/gh-projections && gh extension install .
 
 cd /path/to/target-repository
 gh projections --help
-gh projections show HEAD -p services --trust
+gh projections show HEAD -p services
 ```
 
 Running the extension requires only an installed `gh` and a POSIX shell with
@@ -118,11 +118,11 @@ npm run test:gh --workspace @githubnext/projections-cli
 This test extends the fresh-cache package proof with a disposable public-root
 layout, isolated HOME/XDG/GH_CONFIG_DIR directories, and a real
 `gh extension install .`. Through `gh projections`, it verifies help output
-parity, real native-validated collection, trust failures, relative output paths
-in the caller's repository, and missing-build diagnostics. A refusing local
-proxy combined with disabled update checks catches any unexpected API or network
-calls from `gh`, using only a fake offline authentication sentinel rather than
-real user credentials, and temporary registration and config are cleaned up with
-the fixture. While explicit npm preparation or production dependency installs
-may talk to the npm registry, the launcher and local gh proof never install
-anything themselves or call a live GitHub API.
+parity, real native-validated collection, relative output paths in the caller's
+repository, and missing-build diagnostics. A refusing local proxy combined with
+disabled update checks catches any unexpected API or network calls from `gh`,
+using only a fake offline authentication sentinel rather than real user
+credentials, and temporary registration and config are cleaned up with the
+fixture. While explicit npm preparation or production dependency installs may
+talk to the npm registry, the launcher and local gh proof never install anything
+themselves or call a live GitHub API.

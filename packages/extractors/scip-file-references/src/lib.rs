@@ -27,7 +27,7 @@ pub fn descriptor() -> Descriptor {
         access: projections_extractor_sdk::Access::Checkout,
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({
-            "indexer":"SCIP indexer argv run at each revision, such as [\"scip-typescript\",\"index\",\"--output\",\"{output}\"]; {output} names a private index path, otherwise the indexer writes index.scip in its working directory. Requires --trust",
+            "indexer":"SCIP indexer argv run at each revision, such as [\"scip-typescript\",\"index\",\"--output\",\"{output}\"]; {output} names a private index path, otherwise the indexer writes index.scip in its working directory",
             "index":"Repository-relative SCIP index to read instead of running an indexer; it must match the revision",
             "root":"Repository-relative directory the indexer runs in and the index's document paths are relative to; default \".\""
         }),

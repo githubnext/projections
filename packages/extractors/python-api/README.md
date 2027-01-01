@@ -25,8 +25,8 @@ drift.
 - `src/modules.rs` lists a package's modules: every `.py` and `.pyi` whose path
   is a dotted identifier, a stub standing in for its module, outside the
   subpackages setuptools doesn't ship.
-- `src/interpreter.rs` resolves the interpreter through `PATH` and links, and
-  refuses or passes over one inside the repository.
+- `src/interpreter.rs` resolves the interpreter on `PATH`'s absolute
+  directories, or by its absolute path, and refuses a relative path.
 - `src/requires.rs` reads the Python the project requires (`requires-python`,
   else Poetry's `python`, `setup.cfg` or `setup.py`'s `python_requires`) and
   tells whether an interpreter is older than its lowest bound.

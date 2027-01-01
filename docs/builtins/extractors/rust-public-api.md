@@ -11,7 +11,7 @@ the public API, and does it require a major version bump?
 - ID: `rust-public-api`
 - Extraction schema: [`api/v0`](../../reference/schemas/api.md)
 - Drawn by default with: [`api`](../renderers/api.md)
-- Needs `--trust`: When it runs ecosystem tools or repository code
+- Runs tools: When an input asks for them: ecosystem tools or repository code
   (`when-executing-tools`)
 - Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 - Suggested when the repository has: `Cargo.toml`, `**/Cargo.toml`
@@ -52,9 +52,9 @@ losing `Send`. Pair it with the
 each change according to the
 [Cargo SemVer reference](https://doc.rust-lang.org/cargo/reference/semver.html).
 
-Because it runs rustdoc, it requires a nightly toolchain and `--trust` (see
-[What it reads](#what-it-reads)). Each projection documents a single library
-crate; binaries have no public API here. For other languages, see
+Because it runs rustdoc, it requires a nightly toolchain and builds your crate
+(see [What it reads](#what-it-reads)). Each projection documents a single
+library crate; binaries have no public API here. For other languages, see
 [`typescript-public-api`](typescript-public-api.md),
 [`go-public-api`](go-public-api.md), or
 [`dotnet-public-api`](dotnet-public-api.md). To inspect the crates your
@@ -83,15 +83,15 @@ one replaces any `RUSTFLAGS` or `RUSTDOCFLAGS` and `build.rustflags` or
 - **Format 61 only.** It reads rustdoc JSON format 61 (from nightly-2026-09-17)
   and fails with the supported range on other versions rather than misreading
   them.
-- **`--trust` and environment setup.** Generating docs compiles build scripts
-  and proc macros, so `--trust` is required. Because extractors only see
+- **Build scripts and environment setup.** Generating docs compiles and runs
+  build scripts and proc macros, as your build does. Because extractors only see
   environment variables explicitly allowed by the definition, the starter
   definition grants `HOME`, `USERPROFILE`, `RUSTUP_HOME` and `CARGO_HOME` in
   `execution.environment` so rustup and Cargo can find toolchains and caches. It
   defaults to five minutes, for a cold build; set `execution.timeoutMs` (up to
   3600000, an hour) to give a slower machine longer or to stop sooner.
 - **Pre-generated JSON.** If you set `rustdocJson`, the extractor reads that
-  file from each revision instead—nothing executes and no trust is required.
+  file from each revision instead—nothing executes.
 
 Every public item becomes an entity: `crate`, `module`, `struct`, `union`,
 `enum`, `variant`, `field`, `trait` (and its associated items), `function`,
@@ -347,10 +347,9 @@ projections init <id> --language node --renderer api
 ```
 
 Any extractor that emits `api/v0` declarations with a `data.signature` works
-with the `api` renderer. Test changes as you go with
-`projections show -p <id> --trust`. An open projection tab uses your uncommitted
-edits ("Your edits") and flags stale results, and the Testing view runs your
-projection's checks.
+with the `api` renderer. Test changes as you go with `projections show -p <id>`.
+An open projection tab uses your uncommitted edits ("Your edits") and flags
+stale results, and the Testing view runs your projection's checks.
 [Write your first extractor](../../guides/first-extractor.md) walks through a
 complete example, and
 [Extraction schema](../../guides/schemas.md#extraction-schema) documents the

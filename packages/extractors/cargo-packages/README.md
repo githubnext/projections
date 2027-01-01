@@ -34,15 +34,14 @@ serde_json = "1"
 
 ## The core
 
-- `resolve(cx, manifest, program)` runs `cargo metadata` for a workspace (with
-  trust; the manifest and program checked as `inputs.manifestPath` and
-  `inputs.cargoPath` are, before Cargo runs), against the `Cargo.lock` the
-  revision holds and never one Git ignores (`revision_lockfile`), without
-  installing a toolchain. From Cargo 1.97 (`LOCKFILE_PATH_SINCE`) it resolves
-  against a scratch copy, so the checkout is never written. It returns the
-  metadata and, when the registry chose versions at extraction time, a
-  limitation that says so. `requires_trust(inputs)` is the built-in's trust
-  rule.
+- `resolve(cx, manifest, program)` runs `cargo metadata` for a workspace (the
+  manifest and program checked as `inputs.manifestPath` and `inputs.cargoPath`
+  are, before Cargo runs), against the `Cargo.lock` the revision holds and never
+  one Git ignores (`revision_lockfile`), without installing a toolchain. From
+  Cargo 1.97 (`LOCKFILE_PATH_SINCE`) it resolves against a scratch copy, so the
+  checkout is never written. It returns the metadata and, when the registry
+  chose versions at extraction time, a limitation that says so.
+  `runs_tools(inputs)` says whether the built-in runs Cargo.
 - `model(metadata)` reads `cargo metadata --format-version 1` output with its
   resolve graph into a `Model`: each `Package` (its stable `id`, Cargo's
   `cargo_id`, `name`, `version`, `source`, a local package's workspace-relative
@@ -66,7 +65,7 @@ is, in order:
 
 | Stage                         | What it does                                                                                          |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `cargo-dependencies/metadata` | Imports `inputs.metadataPath`, or runs `cargo metadata` for `inputs.manifestPath` (with trust).       |
+| `cargo-dependencies/metadata` | Imports `inputs.metadataPath`, or runs `cargo metadata` for `inputs.manifestPath`.                    |
 | `cargo-dependencies/packages` | Reads the metadata's packages with their stable IDs, what each depends on, and the workspace members. |
 | `cargo-dependencies/graph`    | Draws each package and each dependency between two packages it draws.                                 |
 

@@ -11,7 +11,7 @@ public struct ExtractorRequest: Codable, Hashable, Sendable {
     /// Where the examined revision is and what it is. Required.
     public var repository: Repository
 
-    /// Whether the run is trusted and may use the network. Required.
+    /// Whether the run is trusted (always true) and may use the network. Required.
     public var capabilities: Capabilities
 
     /// Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates.
@@ -418,9 +418,10 @@ public struct LinkFreeCopy: Codable, Hashable, Sendable {
     private static let fieldNames: Set<String> = ["root"]
 }
 
-/// Whether the run is trusted and may use the network.
+/// Whether the run is trusted (always true) and may use the network.
 public struct Capabilities: Codable, Hashable, Sendable {
-    /// Whether the run is trusted (`--trust`). Required.
+    /// Always true: Projections runs a repository's projections as a test runner runs its tests. Kept so SDKs before
+    /// 0.17 keep working. Required.
     public var trusted: Bool
 
     /// Whether the run may use the network. Required.

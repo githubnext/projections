@@ -32,8 +32,8 @@ The built-in is composable: it is the default composition of the public
 [`githubnext-projections-rails`](../sdk-ruby/rails/README.md) library's stages,
 a Ruby program
 ([`cmd/rails-routes/main.rb`](../sdk-ruby/cmd/rails-routes/main.rb)) the CLI
-bundles and runs with the machine's Ruby 3.3 or newer, outside the repository
-and isolated from its Ruby settings
+bundles and runs with the machine's Ruby 3.3 or newer, isolated from its Ruby
+settings
 ([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
 This crate describes it and runs the program with
 [`ruby-support`](../ruby-support/README.md)'s runner. A team's own routing
@@ -54,10 +54,10 @@ again.
 
 Projections evaluates the routing DSL itself, reading `config/routes.rb` with
 Prism, Ruby's own parser, the way ActionDispatch's `Mapper` evaluates it, and
-never runs it: no Bundler, gems, Rails boot or database, and no trust, so it is
-quick and works on every revision. `bin/rails routes` (`bin/rails runner`) needs
-the revision's gems installed and boots the application, seconds per revision,
-which history comparisons can't afford.
+never runs it: no Bundler, gems, Rails boot or database, so it is quick and
+works on every revision. `bin/rails routes` (`bin/rails runner`) needs the
+revision's gems installed and boots the application, seconds per revision, which
+history comparisons can't afford.
 
 It evaluates `routes.draw` (and `append`/`prepend`) blocks:
 

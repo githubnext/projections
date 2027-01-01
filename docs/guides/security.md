@@ -1,31 +1,80 @@
 # Security architecture
 
-Because Projections visualizes code changes, it regularly deals with code you
-haven't reviewed yet—namely, a pull request's head. Its security model comes
-down to a single rule: **Projections' own code and declarative data run freely;
-repository code, on any revision, runs only when you explicitly trust it.** Six
-layers enforce that boundary, from where an extractor executes all the way to
-the page that displays the result.
+Projections runs a repository's projections as a test runner runs its tests:
+custom extractors, built-in extractors that run the project's toolchain or load
+its installed packages, custom renderers and the commands that build them all
+run with the rights of whoever runs Projections. So run it only where you'd run
+that repository's tests. Whether to run it at all is the host's choice: your
+shell, VS Code's Workspace Trust, the Copilot app's repository trust, or a CI
+workflow's event and permissions.
 
-## Threat model
+Around that, Projections keeps what it shows honest and contained. Extractors
+run only on your own compute, supervised. Comparators are data, interpreted in a
+sandbox. Renderers draw in sandboxed frames. The network is used only when a
+command or flag says so. CI artifacts are verified before they're shown, and
+hosted views never run anything from a pull request.
 
-We assume an adversary controls a pull request's head, including its source
-code, projection definitions, extractor programs, and renderer bundles. They may
-try to:
+## What runs, and where
 
-- Run their own code on your machine or in your CI with access to your
-  credentials.
-- Manipulate how their changes are explained so a reviewer overlooks something
-  important.
-- Exfiltrate private repository data through a custom renderer.
-- Trick a hosted view into displaying projections CI never produced, or running
-  their code inside the view.
+Running a projection runs code, the same way running a test suite does, and the
+code it runs is as trustworthy as the repository it comes from. Projections
+doesn't sandbox it (a
+[container](../runner/environments.md#optional-container-isolation) can): a
+custom extractor, or a toolchain a built-in runs, reads what the user running it
+can read. That's the same position as `npm test`, `cargo test` or `pytest`, and
+the same answer applies: the decision is where you run it, not a switch inside
+the runner.
 
-We trust GitHub, the Actions runner, your browser, and the toolchains you
-install yourself. Code you explicitly trust runs with whatever permissions you
-give it—trust is the security boundary, not a sandbox.
+<!-- prettier-ignore -->
+| What | Runs |
+|---|---|
+| Built-in extractor that only reads files | Projections' own code, reading the revision as data |
+| Custom extractor, or a built-in that runs your toolchain or loads packages installed in the repository | Repository code, with the rights of the user or job running it |
+| A renderer package's `build.command` | Repository code, in the working tree |
+| A definition's Starlark script | Repository code, composing a built-in's stages |
+| Comparator file | Data, interpreted in a sandbox with no files, network, clock or randomness |
+| Custom renderer, from any revision | Repository code, in a sandboxed frame |
 
-## Layer 1: Extractors run in your CI, with your toolchain
+Each host decides whether to run a repository's projections, as it decides
+whether to run its tests or its build:
+
+<!-- prettier-ignore -->
+| Host | Runs a repository's projections |
+|---|---|
+| The CLI | Whenever you run it in that repository, as `npm test` does |
+| VS Code | Only in a trusted workspace. In [Restricted Mode](../../packages/integrations/vscode/README.md#restricted-mode) it runs nothing and still opens artifacts and saved documents |
+| The Copilot app's canvas | Only in sessions whose repository the Copilot app lets run code |
+| An agent (`projections mcp`) | Wherever the agent's host starts the server ([agent tools](../runner/agent-tools.md)) |
+| The GitHub Action | In the job that checked the commit out, after its own setup; on pull requests, as their tests run ([below](#pull-requests-in-ci)) |
+| A hosted view | Never: it reads CI artifacts only |
+
+A comparison runs both revisions' projections, so reviewing a pull request
+locally runs its code, just as checking it out and running its tests would.
+Fetch it as you would to run its tests, and compare:
+
+```sh
+git fetch origin pull/123/head
+projections compare main...FETCH_HEAD
+```
+
+A comparison applies the **base** revision's definition to both sides unless
+`--definition head` picks the head's, so a change can't rewrite how it's
+explained. The `--trust` flag is deprecated and ignored; every command runs the
+projections' code without it.
+
+### Pull requests in CI
+
+Run Projections on pull requests as you run their tests: on the `pull_request`
+event (never `pull_request_target`), with read-only `permissions`, no secrets,
+and a checkout with `persist-credentials: false`. That's how GitHub already runs
+workflows for pull requests from forks, and if a job already runs a pull
+request's tests, adding Projections to it changes nothing about what runs. The
+Action refuses to project on `pull_request_target`, `workflow_run` and
+`issue_comment`, which run with the base repository's token and secrets, and
+says to use `pull_request` instead
+([Pull requests](../setup/ci.md#pull-requests)).
+
+## Extractors run on your compute
 
 Extractors only ever run where you run Projections: locally through the CLI, or
 in your repository's own workflow via the GitHub Action. They use the toolchain
@@ -37,20 +86,21 @@ install your projects' toolchains and dependencies, as you would for a build;
 Projections runs last, after them, and uses what's there. It downloads only what
 you ask for by name, saying so as it does ([network use](../runner/network.md)):
 its own CI artifacts (`--remote`,
-[Layer 5](#layer-5-artifacts-are-verified-before-theyre-shown)), a pull request
-you review (`projections pr`), and, with `--trust` and `--remote`, a commit's
-own Node packages from your registry when its lockfiles differ from the working
-tree's (scripts disabled). The browser it draws images with is one already
-installed. A toolchain an extractor runs is repository code, not Projections: it
-may still fetch what it's configured to, as it would in your own build, and
-`--offline` runs it in its offline mode or refuses it.
+[below](#artifacts-are-verified-before-theyre-shown)), the pull request the
+deprecated `projections pr` fetches, and, with `--remote`, a commit's own Node
+packages from your registry when its lockfiles differ from the working tree's
+(scripts disabled). The browser it draws images with is one already installed. A
+toolchain an extractor runs is repository code, not Projections: it may still
+fetch what it's configured to, as it would in your own build, and `--offline`
+runs it in its offline mode or refuses it.
 
-Every extractor run is closely supervised. Projections materializes the exact
-Git revision into a disposable directory rather than touching your checkout. It
+Every extractor run is supervised. Projections materializes the exact Git
+revision into a disposable directory rather than touching your checkout. It
 launches the extractor directly from an argv array—never through a shell—with
 only `PATH`, a fixed locale and time zone, and the environment variables
 explicitly named in its definition. No `HOME`, tokens, or proxies are passed
-through unless declared.
+through unless declared. A program is found on `PATH` as your shell finds it
+([program search](../runner/program-search.md)).
 
 The extractor and every child process it spawns are terminated together if it
 hits its timeout (at most an hour), and its output size is capped. When you want
@@ -66,41 +116,11 @@ every failure says where that is: the CI job's log, or, on your own machine, a
 file only you can read in your per-user cache
 ([the failure's log](../contracts/extractor-failure-log.md)).
 
-Learn more: [the extractor process](../contracts/extractors.md#process) and
+Learn more: [the extractor process](../contracts/extractors.md#process),
+[keep an extractor safe](extractor-safety.md) and
 [container isolation](../runner/environments.md#optional-container-isolation).
 
-## Layer 2: Repository code runs only with explicit trust
-
-Built-in extractors that only read files run without trust because their code
-ships inside the Projections executable, not in your repository. Reading a file
-as data is not the same as loading it: loading a package installed in the
-repository (a `node_modules` package such as the TypeScript compiler) runs
-repository code. So a custom extractor, a built-in extractor that invokes your
-project's toolchain, and a built-in extractor that loads a package installed in
-the repository (`typescript-public-api`, `effect-di`) all execute repository
-code, and they only run when you pass `--trust` (or `trust: true` in the
-Action). That trust covers both revisions in a comparison.
-
-A comparison evaluates both revisions using one definition, defaulting to the
-base revision's, so a pull request author can't rewrite how their own diff is
-explained. Custom renderers count as repository code too and always require the
-same trust (Layer 4), and so does the command a renderer package's
-`renderer.json` declares to build it (`build`): the CLI runs it in the working
-tree, as it runs a custom extractor, from its argv and never through a shell,
-with `PATH`, a fixed locale and the variables the definition grants. It installs
-nothing; the command uses what you installed. For extra safety when reviewing
-someone else's PR locally, `projections pr` offers no way to grant trust at all.
-
-When you do trust a pull request's head in CI, trigger the workflow on the plain
-`pull_request` event (never `pull_request_target`) with no secrets, read-only
-permissions, and `persist-credentials: false`—the same restrictions GitHub
-already applies to pull requests from forks.
-
-Learn more: [trust](how-it-works.md#trust),
-[the trust contract](../contracts.md#trust) and
-[the Action on pull requests](../setup/ci.md#pull-requests).
-
-## Layer 3: Comparators are data, interpreted in a sandbox
+## Comparators are data, interpreted in a sandbox
 
 A comparator relates two extractions. Rather than running arbitrary code, a
 custom comparator is a **comparator file** (`comparator.yaml` or
@@ -108,11 +128,12 @@ custom comparator is a **comparator file** (`comparator.yaml` or
 rules interpreter validates it on load and evaluates it under a deterministic
 cost budget. Because CEL has no filesystem access, network, clock, randomness,
 or unbounded loops, a comparator file can only compute a comparison from the two
-extractions it receives. It never needs trust, and because it is deterministic,
-anyone can rerun it to verify a saved comparison. These same limits apply to
-files carried in CI artifacts: they supply data, never an executable module.
+extractions it receives, and because it is deterministic, anyone can rerun it to
+verify a saved comparison. These same limits apply to files carried in CI
+artifacts: they supply data, never an executable module. That's what lets a
+hosted view compare extractions without running anything from the repository.
 
-As defence in depth against bugs in the interpreter or its underlying CEL
+As defense in depth against bugs in the interpreter or its underlying CEL
 implementation, the interpreter itself (`rules.wasm`, a WebAssembly module with
 zero imports) always runs inside a sandbox:
 
@@ -136,14 +157,17 @@ comparator, `default-comparator.wasm`, runs in the exact same sandbox.
 Learn more: [comparator files](../contracts/comparisons.md#comparator-files) and
 [custom comparators](../design/declarative-comparators.md#determinism-termination-and-cost).
 
-## Layer 4: Renderers run in sandboxed frames
+## Renderers run in sandboxed frames
 
 Every renderer is a web page loaded inside an iframe with
 `sandbox="allow-scripts"` and a content security policy that grants no origin
 and sets `connect-src 'none'`. It receives a single extraction or comparison to
 draw, and it can't read local files, call APIs, or fetch network resources.
 
-Even so, the sandbox doesn't close every way out, so a renderer could leak the
+The frame limits what a renderer reaches; it doesn't make a renderer's code safe
+to run anywhere. A custom renderer is repository code like a custom extractor,
+and it runs where the host runs the repository's projections. The frame also
+doesn't close every way out of the page, so a renderer could pass on the
 extraction data it was handed. Browser tests
 (`packages/cli/browser/sandbox-gaps.spec.ts`) check each surface's renderer
 frame in Chromium and WebKit:
@@ -158,17 +182,13 @@ frame in Chromium and WebKit:
 - **Connection hints:** a `preconnect` link opens a connection in WebKit, not in
   Chromium. DNS prefetching isn't measured: a name lookup isn't observable from
   a browser test. Served renderer responses send `X-DNS-Prefetch-Control: off`
-  for the browsers that honour it; the `--html` and pull request artifact pages'
+  for the browsers that honor it; the `--html` and pull request artifact pages'
   frames (`blob:` and `srcdoc` documents) get no response headers.
 
-That makes choosing which renderer to run a trust decision. A custom renderer, a
-bundle or a package's output, is treated as repository code and requires
-`--trust` (a trusted workspace in VS Code, or `trust: true` in the Action), just
-like a custom extractor. That holds for every revision, including a bundle
-already merged on the default branch: a renderer added or modified in a pull
-request and the one maintainers merged follow the same rule. Without trust,
-viewers fall back to the built-in renderer for the extraction's schema with a
-notice, and `check` reports that the renderer checks need `--trust`.
+That's why shared surfaces draw only a renderer the repository merged: a pull
+request workflow and a hosted view draw the custom renderer from the base
+branch's push run, never one from the pull request
+([below](#artifacts-are-verified-before-theyre-shown)).
 
 When the CLI draws images or runs renderer checks, it starts a headless browser
 with the browser's own sandbox on, which also isolates the renderer's process
@@ -185,7 +205,7 @@ isolation boundary.
 
 Learn more: [the renderer frame protocol](../contracts/renderer-frames.md).
 
-## Layer 5: Artifacts are verified before they're shown
+## Artifacts are verified before they're shown
 
 When the Action uploads projections, it includes a manifest naming the
 repository, workflow run, and commits, along with a SHA-256 digest for every
@@ -207,14 +227,14 @@ its projection is marked as failing verification.
 
 Since artifact version 3, the producer also packages each projection's custom
 renderer output, stored by digest. A renderer is code, so the pull request
-workflow draws one only from the **base branch's push run**, and only when that
-run had `trust: true`: the grant maintainers made in the base branch's workflow,
-which a pull request can't change. It checks each file against the base
-manifest's digests and sizes, draws in the browser's sandbox (Layer 4), names
-the renderer in the comment, and keeps the built-in renderer one click away.
-Nothing from the pull request's own run draws, a fork's included; a pull request
-that changes the renderer is drawn by the merged one, and the comment says the
-change draws once it's merged.
+workflow draws one only from the **base branch's push run**, whose manifest
+records `trust: true`, as every run from Projections 0.17 does. It checks each
+file against the base manifest's digests and sizes, draws in the browser's
+sandbox ([above](#renderers-run-in-sandboxed-frames)), names the renderer in the
+comment, and keeps the built-in renderer one click away. Nothing from the pull
+request's own run draws, a fork's included; a pull request that changes the
+renderer is drawn by the merged one, and the comment says the change draws once
+it's merged.
 
 Locally, the CLI applies the same digest, commit, and definition checks before
 reusing CI extractions, and marks an extraction as official only when it is
@@ -223,32 +243,31 @@ only from a completed run of this repository's Projections workflow for a push
 or a same-repository pull request—never from a fork PR, since a fork runs its
 own workflow files and could upload arbitrary artifacts. Similarly, importing a
 local artifact directory with `--artifact DIR` marks it official only if its
-attestation verifies and points to such a run; otherwise it is labelled
-imported.
+attestation verifies and points to such a run; otherwise it is labeled imported.
 
 Learn more: [CI artifacts](../contracts/saved-documents.md#ci-artifacts) and
 [CI artifacts as a source](../runner/caches.md#ci-artifacts-as-a-source).
 
-## Layer 6: Nothing from a pull request runs in a hosted view
+## Hosted views run nothing from a pull request
 
 A hosted view never runs extractors, collects extractions on demand or accepts
 uploads, and comparator files from artifacts are data interpreted inside the
 sandbox above. The only code it may draw is a repository's **merged** custom
-renderer, by the same rule as the pull request workflow (Layer 5): its output
-from the base branch's push run in the same repository, never a fork's, and only
-when that run had `trust: true`. A hosted view that draws one:
+renderer, by the same rule as the pull request workflow: its output from the
+base branch's push run in the same repository, never a fork's, when that run's
+manifest records `trust: true`. A hosted view that draws one:
 
 - checks each renderer file's size and SHA-256 against the verified manifest;
 - runs it in `<iframe sandbox="allow-scripts">`, never with `allow-same-origin`,
-  under the renderer policy (Layer 4), from a page whose `frame-src` admits no
-  remote origin. The renderer's document gets that policy as a response header,
-  or from a sandboxed frame served with it: a `srcdoc` frame inherits its
-  embedder's policy, so the view's own page never embeds the renderer's HTML
-  directly;
+  under the renderer policy ([above](#renderers-run-in-sandboxed-frames)), from
+  a page whose `frame-src` admits no remote origin. The renderer's document gets
+  that policy as a response header, or from a sandboxed frame served with it: a
+  `srcdoc` frame inherits its embedder's policy, so the view's own page never
+  embeds the renderer's HTML directly;
 - labels which renderer drew, and from which commit, and keeps the built-in
   renderer one click away.
 
-Nothing from the pull request's own run draws. Without a trusted base renderer,
+Nothing from the pull request's own run draws. Without a merged renderer,
 projections draw with the built-in renderer for their schema. Every read uses
 the viewer's own read-only GitHub permissions and re-checks access on each
 request, so a repository's projections are only visible to people who can
@@ -260,17 +279,17 @@ part of this repository.
 
 ## Your responsibilities
 
-Each layer still leaves a few operational decisions to the people who author
+Each part still leaves a few operational decisions to the people who author
 projections and run workflows or hosts:
 
 <!-- prettier-ignore -->
 | Surface | Author and operator responsibility |
 |---|---|
-| Extractor toolchain | Projections uses whatever toolchain is on `PATH` and never installs or pins one. Pin and review it as you would for a build, declare only the environment variables an extractor needs, and use [container isolation](../runner/environments.md#optional-container-isolation) for code you haven't reviewed. |
-| Extractor code | An extractor you write or adopt reads the revision only through its SDK, runs programs only with trust, reaches the network only when its definition says so, and shares only what it wrote to be shared: [keep an extractor safe](extractor-safety.md). |
-| Trust for repository code | Grant `--trust` (or `trust: true` in the Action) only for code you've reviewed, or inside a workflow triggered by the plain `pull_request` event with no secrets, read-only permissions, and `persist-credentials: false`. |
+| Where it runs | Run Projections only where you'd run the repository's tests. In CI, run it on pull requests on the plain `pull_request` event with no secrets, read-only permissions, and `persist-credentials: false`. |
+| Extractor toolchain | Projections uses whatever toolchain is on `PATH` and never installs or pins one. Pin and review it as you would for a build, declare only the environment variables an extractor needs, and use [container isolation](../runner/environments.md#optional-container-isolation) when you want a boundary around a run. |
+| Extractor code | An extractor you write or adopt reads the revision only through its SDK, starts programs from an argument list, reaches the network only when its definition says so, and shares only what it wrote to be shared: [keep an extractor safe](extractor-safety.md). |
 | Comparators | Review edits to classification rules. Verify the base push artifact's file digest and use its rules, never the PR artifact's, for the default judgment. |
-| Renderer sandbox | If you [embed Projections in your app](embedding.md#embedding-projections-in-your-own-app), serve renderer bundles with [the renderer response headers](host.md#serving-renderer-bundles) and never weaken the frame's sandbox or content security policy. Load custom renderers only when the repository is trusted, matching the CLI. |
+| Renderer sandbox | If you [embed Projections in your app](embedding.md#embedding-projections-in-your-own-app), serve renderer bundles with [the renderer response headers](host.md#serving-renderer-bundles) and never weaken the frame's sandbox or content security policy. Run a repository's custom renderers only where you run its projections, and on a shared surface only the merged one. |
 | Artifact digests | Don't add or edit files inside a `projections` artifact after the Action uploads it—an unlisted file rejects the whole artifact, and a modified document fails verification. Any custom viewer you build should verify documents with the Engine's loader. |
 | Hosted views | Grant a hosted view access only to repositories whose projections readers should be able to view. Artifacts expire according to your repository's retention settings. |
 | Agent viewer link | The viewer listens only on loopback behind a URL token that is new every time a viewer starts ([agent viewer](../design/agent-viewer.md)). Treat that URL like a secret: anyone on the machine who has it can watch the repository's projections. Once shared, rotate it with `projections view stop --rotate`. |
@@ -278,16 +297,16 @@ projections and run workflows or hosts:
 ## Component overview
 
 ```text
-  pull request head ──▶ your CI runner (the Projections Action)
-                          ├─ extractors: your toolchain; repo code only with trust  Layers 1, 2
-                          └─ comparator files: interpreted in a wasmi sandbox       Layer 3
+  pull request head ──▶ your CI runner (the Projections Action, on pull_request)
+                          ├─ extractors: your toolchain, run as the job runs tests
+                          └─ comparator files: interpreted in a wasmi sandbox
                                    │
                                    ▼
                         projections artifact: manifest, documents, SHA-256 each
                                    │
                                    ▼
                         a hosted view
-                          ├─ verifies run, commits, digests and comparisons         Layer 5
-                          ├─ runs nothing from the pull request                     Layer 6
-                          └─ renderers in sandboxed frames: built-in, or merged     Layer 4
+                          ├─ verifies run, commits, digests and comparisons
+                          ├─ runs nothing from the pull request
+                          └─ renderers in sandboxed frames: built-in, or merged
 ```

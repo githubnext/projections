@@ -2,9 +2,9 @@
 
 `before.json` and `after.json` are two saved extractions of the same projection:
 the [polyglot example](../polyglot/README.md)'s `services-node`, extracted with
-`projections show <commit> -p services-node --trust --output <file>` before and
-after a commit added a `queue` service that `api` depends on. Saved extractions
-like these are what the [GitHub Action](../../docs/setup/ci.md) uploads in its
+`projections show <commit> -p services-node --output <file>` before and after a
+commit added a `queue` service that `api` depends on. Saved extractions like
+these are what the [GitHub Action](../../docs/setup/ci.md) uploads in its
 `projections` artifact, one `<id>.json` for each projection.
 
 Comparing and presenting them needs only the CLI: no repository, extractor,

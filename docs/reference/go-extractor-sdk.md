@@ -447,12 +447,12 @@ A BasisOption changes how `NewBasis` records its parts.
 type Capabilities struct
 ```
 
-Capabilities is whether the run is trusted and may use the network.
+Capabilities is whether the run is trusted (always true) and may use the network.
 
 | Member | Signature | Description |
 |---|---|---|
 | `Network` | `Network bool` | Network is whether the run may use the network. |
-| `Trusted` | `Trusted bool` | Trusted is whether the run is trusted (`--trust`). |
+| `Trusted` | `Trusted bool` | Trusted is always true: Projections runs a repository's projections as a test runner runs its tests. Kept so SDKs before 0.17 keep working. |
 
 ### `Confidence`
 
@@ -768,7 +768,7 @@ Request is the document an extractor receives on stdin.
 |---|---|---|
 | `Cache` | `Cache *ExtractorCache` | Cache is a custom extractor's cache for what it builds and downloads, such as a harness it compiles against the examined revision; never its extractions, which must not depend on what it holds. Absent for built-in extractors and under container isolation. |
 | `CacheDirectory` | `func (*Request) CacheDirectory() (string, bool)` | CacheDirectory is the custom extractor's own cache directory for its projection, and whether there is one: kept across runs and revisions for what it builds and downloads, never its extractions. There is none for a built-in or under container isolation. |
-| `Capabilities` | `Capabilities Capabilities` | Capabilities is whether the run is trusted and may use the network. |
+| `Capabilities` | `Capabilities Capabilities` | Capabilities is whether the run is trusted (always true) and may use the network. |
 | `Checkout` | `func (*Request) Checkout() (string, bool)` | Checkout is the project's directory where its dependencies (node_modules, a virtualenv, a module cache) are installed, and whether there is one. |
 | `DecodeInputs` | `func (*Request) DecodeInputs(v any) error` | DecodeInputs decodes the definition's inputs into v, a pointer to a struct or map, as encoding/json does. |
 | `Definition` | `func (*Request) Definition() map[string]any` | Definition is the projection's definition, never nil. |

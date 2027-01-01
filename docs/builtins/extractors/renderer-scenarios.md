@@ -12,7 +12,7 @@ which scenarios were added, removed, or redrawn.
 - ID: `renderer-scenarios`
 - Extraction schema: [`graph/v0`](../../reference/schemas/graph.md)
 - Drawn by default with: [`gallery`](../renderers/gallery.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `**/scenarios.json`
 
@@ -22,9 +22,9 @@ which scenarios were added, removed, or redrawn.
 
 Use this extractor in any repository that develops renderers and keeps scenario
 fixtures (like Projections itself, or your own custom renderer repo). Because
-every scenario is synthetic data committed to Git, no repository code runs and
-no `--trust` is required. When a pull request edits a fixture, reviewers see the
-updated scenario redrawn directly by its renderer.
+every scenario is synthetic data committed to Git, no repository code runs. When
+a pull request edits a fixture, reviewers see the updated scenario redrawn
+directly by its renderer.
 
 ## What it reads
 

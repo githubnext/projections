@@ -20,11 +20,10 @@ relationship from the trigger to each job with no prerequisites, and a
 
 - `workflowPath` (required): repository-relative path to the workflow file.
 
-Reading the workflow executes nothing and requires no trust. Entity IDs come
-from the workflow's job keys (`job:<id>`), so changing a job's `name` modifies
-the job, whereas renaming its key replaces it. `needs` accepts either a single
-job or a list. Each job is labeled with its `name`, or with its key when its
-name contains expressions.
+Reading the workflow executes nothing. Entity IDs come from the workflow's job
+keys (`job:<id>`), so changing a job's `name` modifies the job, whereas renaming
+its key replaces it. `needs` accepts either a single job or a list. Each job is
+labeled with its `name`, or with its key when its name contains expressions.
 
 ## Data
 
@@ -123,7 +122,7 @@ fn main() -> std::process::ExitCode {
 **Without Rust (experimental):** the same stage can be a
 [Starlark script](../../../docs/guides/starlark-scripts.md#github-actions-workflows)
 the CLI runs itself, with no toolchain or build. The definition names the
-built-in and the script, and runs with `--trust`:
+built-in and the script:
 
 ```python
 load("@projections/github-actions", "actions")

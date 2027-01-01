@@ -12,7 +12,7 @@ behind different guards?
 - ID: `nestjs-routes`
 - Extraction schema: [`api/v0`](../../reference/schemas/api.md)
 - Drawn by default with: [`api`](../renderers/api.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `*.controller.ts`, `**/*.controller.ts`,
   `*.controller.mts`, `**/*.controller.mts`, `*.controller.cts`,
@@ -30,9 +30,9 @@ concrete routes.
 
 Projections reads the controllers' TypeScript source itself, the way NestJS's
 router builds paths from their decorators: no TypeScript compiler, no
-`node_modules`, no build and no `--trust`. It needs only Node.js 20 or newer on
-`PATH`, which runs its reader. It runs quickly on any revision in your history,
-even old commits whose dependencies you no longer have.
+`node_modules` and no build. It needs only Node.js 20 or newer on `PATH`, which
+runs its reader. It runs quickly on any revision in your history, even old
+commits whose dependencies you no longer have.
 
 It only sees what the controllers' decorators declare with literal arguments, or
 with paths built from static values (see
@@ -261,9 +261,9 @@ Consider writing a custom extractor if the controllers' source doesn't capture
 what you need:
 
 - **The registered route table**, including routes from computed paths, by
-  starting the application with `--trust` and reading what its HTTP adapter
-  registered. Comparing history then requires an environment that installs and
-  builds each revision.
+  starting the application and reading what its HTTP adapter registered.
+  Comparing history then requires an environment that installs and builds each
+  revision.
 - **Routes grouped by what protects them**, as an architecture graph of guards
   and the routes behind each.
 
@@ -279,7 +279,7 @@ projections init <id> --language node --renderer api
 ```
 
 An extractor can be any program that prints an extraction. Test your changes as
-you go with `projections show -p <id> --trust`.
+you go with `projections show -p <id>`.
 [Write your first extractor](../../guides/first-extractor.md) walks through a
 complete example, and the [`api/v0` schema](../../reference/schemas/api.md)
 documents the fields the `api` renderer expects.

@@ -65,8 +65,8 @@ on how the value was produced.
    inspect Before's wording. When bases differ, they show both passages side by
    side, explain why ("Regenerated because the input changed"), and offer an
    optional word diff.
-6. An extractor that calls a model is repository code requiring `--trust`, with
-   `network` and credential variables declared. Saved extractions record
+6. An extractor that calls a model is repository code, with `network` and
+   credential variables declared. Saved extractions record
    `provenance.generated`, and agent tools (`compare`, `current_view`) note
    generated fields so models don't present summaries as ground-truth facts.
 
@@ -487,10 +487,10 @@ verbatim in monospace with no CSS recasing.
 ## 6. Trust, provenance and agents
 
 Because an extractor calling a model needs credentials and network access, it is
-ordinary trusted repository code (`--trust`) declaring `execution.network: true`
-and its credential variable names in `execution.environment`. Generated values
-don't alter any trust boundary: hosted views never run extractors, they simply
-display CI-published values and compare bases.
+ordinary repository code declaring `execution.network: true` and its credential
+variable names in `execution.environment`. Generated values don't alter any
+trust boundary: hosted views never run extractors, they simply display
+CI-published values and compare bases.
 
 We recommend `execution.determinism: environmental`. Note that the environment
 fingerprint hashes granted environment variable values, so rotating an API key

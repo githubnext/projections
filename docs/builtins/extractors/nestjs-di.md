@@ -13,7 +13,7 @@ rewired, and whether any scope changed.
   [`architecture/v0`](../../reference/schemas/architecture.md)
 - Drawn by default with:
   [`dependency-injection`](../renderers/dependency-injection.md)
-- Needs `--trust`: When it runs ecosystem tools or repository code
+- Runs tools: When an input asks for them: ecosystem tools or repository code
   (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Suggested when the repository has: `**/*.module.ts`
@@ -39,10 +39,10 @@ and judges what is installed by the package that holds the modules, where the
 extractor looks once `inputs.entry` is set. An adopted definition's own
 `inputs.entry` or `inputs.module` names the application instead.
 
-Loading your application's modules executes import-time code, so extraction
-requires `--trust` (see [What it reads](#what-it-reads)). For .NET use
-[`dotnet-di`](dotnet-di.md), and for Spring Boot use
-[`spring-di`](spring-di.md)—all three emit the same model.
+Loading your application's modules executes import-time code, as your tests do
+(see [What it reads](#what-it-reads)). For .NET use [`dotnet-di`](dotnet-di.md),
+and for Spring Boot use [`spring-di`](spring-di.md)—all three emit the same
+model.
 
 ## What it reads
 
@@ -89,10 +89,9 @@ In most repositories, it works out of the box with no extra configuration:
   scanning modules and resolving dependencies without instantiating providers or
   invoking factories. Your bootstrap file (`app.listen`) never runs, though
   importing modules still executes top-level code, decorators, and dynamic
-  module factories (`ConfigModule.forRoot(...)`)—which is why `--trust` is
-  needed.
+  module factories (`ConfigModule.forRoot(...)`), as they do when it starts.
 - **Or a file.** Pass `snapshot` to load a previously exported extraction with
-  nothing executed and no `--trust` required.
+  nothing executed.
 
 Each provider or controller in a module becomes a `service` (its token within
 that module), a `registration` (its scope and kind: `class`, `value`, `factory`,
@@ -221,7 +220,7 @@ apps open at a readable size near the root with pan and zoom controls.
 - [`dotnet-di`](dotnet-di.md) and [`spring-di`](spring-di.md) produce the same
   model for .NET and Spring Boot.
 - [`nestjs-routes`](nestjs-routes.md) lists the routes the application's
-  controllers declare, read from their source without `--trust`.
+  controllers declare, read from their source without running them.
 - [`typescript-public-api`](typescript-public-api.md) uses the same installed
   TypeScript toolchain.
 - [The default comparator](../comparators/default.md) compares extractions
@@ -258,9 +257,9 @@ you need to review:
   serves, which guards and interceptors apply to them, or team ownership per
   module, when you'd rather not
   [extend the built-in](#extending-it-with-your-conventions).
-- **No code execution**, if CI cannot load your app under `--trust`. Export the
-  graph from a test and load it via `snapshot`, or write a static extractor that
-  reads module metadata from source.
+- **No code execution**, if CI cannot load your app. Export the graph from a
+  test and load it via `snapshot`, or write a static extractor that reads module
+  metadata from source.
 
 Check the built-in options first: `module` and `entry` pick the application,
 `include` widens or narrows the graph, and `snapshot` imports test-generated
@@ -283,9 +282,9 @@ it** and describe what you want to see.
 projections init <id> --language node --renderer dependency-injection
 ```
 
-Run `projections show -p <id> --trust` while you iterate—an open projection tab
-picks up your uncommitted edits ("Your edits") and flags stale results, and the
-Testing view runs your projection's checks. Walk through
+Run `projections show -p <id>` while you iterate—an open projection tab picks up
+your uncommitted edits ("Your edits") and flags stale results, and the Testing
+view runs your projection's checks. Walk through
 [Write your first extractor](../../guides/first-extractor.md) to get started,
 and check [Extraction schema](../../guides/schemas.md#extraction-schema) for the
 output format.

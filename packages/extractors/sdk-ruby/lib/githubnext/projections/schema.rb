@@ -18,7 +18,7 @@ module GitHubNext
         # Where the examined revision is and what it is. Required.
         field :repository, "repository", :Repository, required: true
 
-        # Whether the run is trusted and may use the network. Required.
+        # Whether the run is trusted (always true) and may use the network. Required.
         field :capabilities, "capabilities", :Capabilities, required: true
 
         # Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates.
@@ -141,9 +141,10 @@ module GitHubNext
         field :root, "root", :string, required: true
       end
 
-      # Whether the run is trusted and may use the network.
+      # Whether the run is trusted (always true) and may use the network.
       class Capabilities < Record
-        # Whether the run is trusted (`--trust`). Required.
+        # Always true: Projections runs a repository's projections as a test runner runs its tests. Kept so SDKs before
+        # 0.17 keep working. Required.
         field :trusted, "trusted", :boolean, required: true
 
         # Whether the run may use the network. Required.

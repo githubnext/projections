@@ -44,7 +44,7 @@ teams whose schema is SQL rather than an ORM's models.
   you to choose.
 
 It's files-only (`access: files`): it reads the SQL and never runs it, connects
-to a database or runs the migration tool, so it needs no trust.
+to a database or runs the migration tool.
 
 It reads each file as UTF-8, or as UTF-16 when it starts with UTF-16's byte
 order mark (SQL Server Management Studio saves scripts so), past a leading byte
@@ -333,7 +333,7 @@ fn main() -> std::process::ExitCode {
 **Without Rust (experimental):** the same stage can be a
 [Starlark script](../../../docs/guides/starlark-scripts.md#sql-schemas) the CLI
 runs itself, with no toolchain or build. The definition names the built-in and
-the script, and runs with `--trust`:
+the script:
 
 ```python
 load("@projections/sql", "sql")

@@ -3031,6 +3031,7 @@ name = "projections-extractor-python-api"
 version = "0.15.0"
 dependencies = [
  "anyhow",
+ "projections-extractor-sdk",
  "serde_json",
  "toml",
 ]

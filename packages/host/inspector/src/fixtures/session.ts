@@ -1,6 +1,14 @@
 import type {ComputedComparison, RendererEntry, RulesRuntime} from '@githubnext/projections-host'
 import {allChecks, runChecks, selectedChecks} from '@githubnext/projections-renderer-testing'
-import type {CheckDriver, CheckId, CheckResult, StageApi, StageLoad, StageSubject} from '@githubnext/projections-renderer-testing'
+import type {
+  CheckDriver,
+  CheckId,
+  CheckName,
+  CheckResult,
+  StageApi,
+  StageLoad,
+  StageSubject,
+} from '@githubnext/projections-renderer-testing'
 import type {ProjectionEngine} from '@githubnext/projections-schemas'
 import type {RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
 import type {InspectorApi} from '../client/api.js'
@@ -130,7 +138,7 @@ export async function checkScenario(
   context: FixturesContext,
   scenario: FixtureScenario,
   options: {
-    checks?: readonly CheckId[]
+    checks?: readonly CheckName[]
     /** The scenario's renderer is a built-in, not the definition's own (`CheckOptions.builtInRenderer`). */
     builtInRenderer?: boolean
     colorMode?: 'light' | 'dark'
@@ -246,7 +254,7 @@ export function stageApi(stage: Stage, store: FixturesStore, context: FixturesCo
     startChecks(name, {shareLayouts = true, part, ...given} = {}) {
       // A part runs every `of`th check, unless the checks asked for name one that doesn't exist: then each runs them all,
       // so the run fails naming every unknown one, as a run of one page does.
-      const known = (given.checks ?? []).every(id => (allChecks as readonly string[]).includes(id))
+      const known = selectedChecks(given).every(id => (allChecks as readonly string[]).includes(id))
       const options = part && known ? {...given, checks: selectedChecks(given).filter((_, index) => index % part.of === part.index)} : given
       const run = progress.start(selectedChecks(options).length)
       const {end, ...callbacks} = run

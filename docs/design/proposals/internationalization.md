@@ -448,9 +448,11 @@ summary formats to its English.
 in its own words `words` beside it (a tool's ending, a stage, the shared words,
 led by the purpose as `sdk.purpose-failed`), with the same IDs and arguments for
 the same failure; the Rust SDK formats its English from the catalog, and the CLI
-carries them into `projections.error`'s report. The conformance runner checks a
-case's `expected.words` where it has one; the cases gain them next, now that
-every SDK emits them.
+carries them into `projections.error`'s report. The conformance runner formats
+every report's words with the renderer SDK's formatter and fails a case whose
+words don't say its summary exactly; a case's `worded` says whether its summary
+must have words (the SDK's own) or none (the author's or the error's messages),
+and its `expected.words` holds them where every SDK's are the same.
 
 ### 5. The locale for shared artifacts
 

@@ -1,10 +1,12 @@
-//! The bundled fonts an exported page's built-in renderer documents share with its page script.
+//! The bundled fonts an exported page's renderer documents share with its page script.
 //!
-//! The page script and every built-in renderer document hold the same fonts, as `data:` URLs (about 127 KB each).
-//! The page writes each renderer document with every font the page script also holds named by a placeholder,
-//! `projections-font:<length>`, the `data:` URL's length, and the page puts its own copy back before a frame loads
-//! the document (the Inspector's `export/fonts.ts`). Lengths name the fonts only when they tell the page script's
-//! apart; when they don't, the documents keep their fonts.
+//! The page script and every built-in renderer document hold the same fonts, as `data:` URLs (about 127 KB each), and
+//! so does a custom renderer built with the renderer SDK. The page writes each renderer document, the custom
+//! renderer's too, with every font the page script also holds named by a placeholder, `projections-font:<length>`, the
+//! `data:` URL's length, and the page puts its own copy back before a frame loads the document (the Inspector's
+//! `export/fonts.ts`). Only an exact copy of one of the page script's fonts is named: a font a custom renderer bundles
+//! that differs from them stays in its document. Lengths name the fonts only when they tell the page script's apart;
+//! when they don't, the documents keep their fonts.
 
 use std::collections::HashMap;
 

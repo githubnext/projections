@@ -1,4 +1,4 @@
-//! Structured messages and their English (decisions 0099 and 0119): a producer of words a viewer reads keeps them in a
+//! Structured messages and their English (decision 0222): a producer of words a viewer reads keeps them in a
 //! MessageFormat 2 catalog beside its code, `messages/en.json`, which it embeds, and emits each message as its ID and
 //! arguments (`Message`) with its English formatted from that catalog here. Hosts word the same message in the
 //! viewer's language from catalogs; Rust only ever formats English.

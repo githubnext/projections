@@ -398,7 +398,7 @@ export const sdkMaxErrorBytes = 16 * kibibyte
  */
 export const environmentVariableName = String.raw`^[A-Za-z_][A-Za-z0-9_]*(\([A-Za-z0-9_]+\))?$`
 
-// Producers' structured messages (`words`, decision 0119): a message in a producer's catalog by its ID and arguments,
+// Producers' structured messages (`words`, decision 0222): a message in a producer's catalog by its ID and arguments,
 // which hosts word in the viewer's language beside the English the producer wrote.
 
 /** The most messages one `words` list shows together, in order. */

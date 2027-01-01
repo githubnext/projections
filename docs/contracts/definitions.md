@@ -429,9 +429,9 @@ kind's `noun` and each field's `phrase`) are in its source language in
 definition's catalogs: one file per language in its folder's `messages`
 directory, named after the language's BCP 47 locale tag (`messages/es.json`,
 `messages/pt-BR.json`, or with an extension, `messages/ar-u-nu-latn.json`), as
-[decision 0115](../../.decisions/0115-definition-catalogs-are-files-beside-it.md)
-settles. `projection.json` doesn't change, and a viewer reads the definition's
-own text wherever a catalog lacks a word.
+[decision 0222](../../.decisions/0222-words-chosen-at-the-edge.md) settles.
+`projection.json` doesn't change, and a viewer reads the definition's own text
+wherever a catalog lacks a word.
 
 A catalog is a JSON object (its schema is
 [`definition-catalog/v0.json`](../reference/schemas/definition-catalog.md)).

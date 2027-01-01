@@ -1,7 +1,7 @@
 # Conventions
 
 > **Deprecated**
-> ([decision 0117](../../.decisions/0117-conventions-are-code.md)). A team's
+> ([decision 0210](../../.decisions/0210-conventions-are-code.md)). A team's
 > conventions are code: a stage its built-in's library exports ready-made, such
 > as one that draws a documentation tag as data, or a stage of its own beside
 > them. `inputs.conventions` keeps working in the two built-ins below until each
@@ -19,8 +19,7 @@ take no expression language: what options can't say is a stage in the team's own
 language, or, for a built-in with no programming language of its own to be
 customized in that [offers Starlark scripts](../guides/starlark-scripts.md)
 (`openapi-spec`, for one), a Starlark script (experimental, and run only with
-`--trust`).
-[Decision 0120](../../.decisions/0120-every-built-in-can-be-customized.md) has
+`--trust`). [Decision 0210](../../.decisions/0210-conventions-are-code.md) has
 every such built-in, including those that read the repository itself or a tool's
 output, offer scripts in time; until one does, a definition that gives it a
 script fails to load. How the framework itself is configured, such as GORM's

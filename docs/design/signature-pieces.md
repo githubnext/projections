@@ -1,7 +1,8 @@
 # How an API declaration is written
 
-Status: **accepted** ([0049](../../.decisions/0049-written-declarations.md));
-readers first, then a release, then the extractors.
+Status: **accepted**
+([0211](../../.decisions/0211-only-structured-facts-are-compared.md)); readers
+first, then a release, then the extractors.
 
 ## What we want to draw
 
@@ -41,8 +42,8 @@ An API declaration has two parts, each with one job:
 If we started today, `written` would be the only stored text and the plain
 string would be derived from it. In api/v0 we can't get there by removing
 `data.signature`: schemas evolve strictly additively within a major version
-([0012](../../.decisions/0012-additive-schemas.md), an invariant; 0030's "no
-deprecation windows" is about bundled extractors' versions, not schemas). So:
+([0212](../../.decisions/0212-schemas-evolve-additively.md); "no deprecation
+windows" before 1.0 is about bundled extractors' versions, not schemas). So:
 
 - **api/v0, now**: `written` is added, optional, shaped exactly as it would be
   from scratch. `data.signature` stays required and must equal `written` joined.
@@ -143,18 +144,18 @@ partial one.
   only `written` shows (an extractor that starts writing it, or tags `self`
   differently) is never a change. `api/v0`'s data rules mark `written` as
   [presentation data](../contracts/extractions.md#presentation-data)
-  ([0074](../../.decisions/0074-presentation-data.md)), which the Engine skips
-  on matched pairs, the omitted-item checks included, and which renderers leave
-  out of their changed fields (`presentationFields`).
+  ([0211](../../.decisions/0211-only-structured-facts-are-compared.md)), which
+  the Engine skips on matched pairs, the omitted-item checks included, and which
+  renderers leave out of their changed fields (`presentationFields`).
 - **`api-compatibility`** is unchanged: it reads facts from `contract`, and its
   two text rules (`presentation` and `unrecordedTypeParameters`) read
   `signature`.
 - **`printed`** is unchanged: the toolchain's own print, a compatibility fact
-  ([0043](../../.decisions/0043-public-api-fidelity.md)). A change only
-  `printed` shows stays `unknown` even when `signature` also changes. Where a
-  toolchain prints structured parts (Roslyn's `ToDisplayParts`, Swift's
-  declaration fragments), the extractor builds `written` from them, so it is as
-  faithful without being the same fact.
+  ([0205](../../.decisions/0205-correctness-first.md)). A change only `printed`
+  shows stays `unknown` even when `signature` also changes. Where a toolchain
+  prints structured parts (Roslyn's `ToDisplayParts`, Swift's declaration
+  fragments), the extractor builds `written` from them, so it is as faithful
+  without being the same fact.
 - **Readers first**: `data` is open, so an Engine released before this accepts
   `written` but would count it arriving as a change. A release that ignores it
   goes out before any built-in writes it.

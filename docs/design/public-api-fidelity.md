@@ -1,6 +1,6 @@
 # Public API fidelity
 
-Status: **accepted** ([0043](../../.decisions/0043-public-api-fidelity.md)), in
+Status: **accepted** ([0205](../../.decisions/0205-correctness-first.md)), in
 the order below: move 2, then move 1 for TypeScript, then move 3. Triggered by
 six reports filed on one day, each a real breaking change that our API diff
 showed as no change:
@@ -49,28 +49,25 @@ recommendation:
 
 ## Settled decisions this touches
 
-- [0018](../../.decisions/0018-integrations-as-extractors.md), integrations are
-  extractors in their ecosystem's language: the declaration text comes from each
-  extractor's own toolchain (TypeScript's declaration emit in the Node helper,
-  Roslyn in the .NET helper). Nothing here adds a facts layer or a seam to core;
-  the text is one more fact in each extraction.
-- [0019](../../.decisions/0019-extractors-are-stage-pipelines.md) and
-  [0021](../../.decisions/0021-built-ins-from-public-parts.md), stage pipelines
+- [0208](../../.decisions/0208-integrations-in-their-ecosystems-language.md),
+  integrations are extractors in their ecosystem's language: the declaration
+  text comes from each extractor's own toolchain (TypeScript's declaration emit
+  in the Node helper, Roslyn in the .NET helper). Nothing here adds a facts
+  layer or a seam to core; the text is one more fact in each extraction.
+- [0209](../../.decisions/0209-built-ins-from-public-parts.md), stage pipelines
   and built-ins from public parts: move 1 is one named, public stage per
   library, appended to the default pipeline, so a team can `replace` it with its
   own normalization or drop it with `without`. Its options (which normalizations
   apply) are captured by its factory, not read from the context. The TypeScript
   prototype is written exactly as a team's extension would be, using only the
   public library.
-- [0009](../../.decisions/0009-public-sdks-for-first-party.md), first-party code
-  uses the public SDKs: the prototype needed nothing private.
-- [0012](../../.decisions/0012-additive-schemas.md), additive schemas: the text
-  is a new optional contract fact.
-- [0017](../../.decisions/0017-correctness-over-zero-setup.md), correctness
-  first: an `unknown` "declaration changed" is preferred to a confident silence.
-- [0014](../../.decisions/0014-failing-check-is-evidence.md) and
-  [0015](../../.decisions/0015-synthetic-fixtures.md): a disagreement with an
-  oracle is a finding, never a test to loosen, and the mutation corpora stay
+- [0212](../../.decisions/0212-schemas-evolve-additively.md), additive schemas:
+  the text is a new optional contract fact.
+- [0205](../../.decisions/0205-correctness-first.md), correctness first: an
+  `unknown` "declaration changed" is preferred to a confident silence.
+- [AGENTS.md](../../AGENTS.md) and
+  [0229](../../.decisions/0229-fixtures-are-synthetic.md): a disagreement with
+  an oracle is a finding, never a test to loosen, and the mutation corpora stay
   synthetic.
 - The adopted [API compatibility](../models/api-compatibility.md) design:
   compiler facts per revision, official rules per comparison, and no
@@ -132,16 +129,16 @@ Two cases need rules beyond "the only fact that changed":
   `printed` rule then adds no finding, but the Engine would still mark the
   declaration modified, since its content differs. Options: accept a one-time
   diff with a notice, as an extractor version change already gives
-  ([0030](../../.decisions/0030-bundled-extractors.md) for bundled extractors);
-  or have the Engine leave `printed` out of change detection when only one side
-  has it. Recommendation: the second, so a rollout shows no false modifications.
-  Only `printed`: other facts, such as `readonly`, which is left out when false,
-  must still count when they appear or disappear. The comparator must ignore a
-  one-sided `printed` too, in its `printed` rule and in the generic fallback
-  that lists the facts that changed (`changedFacts`), or a declaration modified
-  for another reason, such as its signature's formatting, becomes `unknown`
-  instead of `compatible`. Tested with old and new artifacts built from the same
-  API, modified and not.
+  ([0208](../../.decisions/0208-integrations-in-their-ecosystems-language.md)
+  for bundled extractors); or have the Engine leave `printed` out of change
+  detection when only one side has it. Recommendation: the second, so a rollout
+  shows no false modifications. Only `printed`: other facts, such as `readonly`,
+  which is left out when false, must still count when they appear or disappear.
+  The comparator must ignore a one-sided `printed` too, in its `printed` rule
+  and in the generic fallback that lists the facts that changed
+  (`changedFacts`), or a declaration modified for another reason, such as its
+  signature's formatting, becomes `unknown` instead of `compatible`. Tested with
+  old and new artifacts built from the same API, modified and not.
 
 The rollout is readers first. Today's Engine rejects a contract field it doesn't
 know, so an older CLI or viewer would reject a whole extraction that has
@@ -535,12 +532,12 @@ mutations fail:
 | .NET ApiCompat (`Microsoft.DotNet.ApiCompat.Tool`) | Compares two compiled assemblies. Already run on one fixture pair (`PROJECTIONS_APICOMPAT=1`); the harness would run it on every mutation's pair | Its diagnostic IDs (CP0001 to CP0021) are what `api-compatibility` reproduces; each is a mutation. Out of its scope: a constant's value |
 | Go `apidiff` (`golang.org/x/exp/apidiff`) | Compares two packages' export data. Already run on one pair (`PROJECTIONS_APIDIFF=1`), agreeing on all 12 changes | Its README's rules are what the comparator reproduces; each is a mutation |
 | Rust `cargo-semver-checks` | Compares two rustdoc JSON documents, the format `rust-public-api` already reads. Already run on one fixture when installed | Its lint catalogue, each lint with test crates, is the most complete mutation source of the three; it doesn't cover every rule in the Cargo SemVer reference, so it bounds what we can check |
-| Python | No official tool. A consumer type-checked with a type checker, or imported and probed in a sandbox (running code in our own tests is fine, [0016](../../.decisions/0016-like-a-test-runner.md)) | Griffe's API breakage checks are a source of rules |
+| Python | No official tool. A consumer type-checked with a type checker, or imported and probed in a sandbox (running code in our own tests is fine, [0204](../../.decisions/0204-projections-run-like-a-test-runner.md)) | Griffe's API breakage checks are a source of rules |
 
 These run only in our CI, on synthetic pairs. Users' extractions still never
-install or invoke a two-revision tool, as the API compatibility design decided
-and [0018](../../.decisions/0018-integrations-as-extractors.md)'s rejection of
-installing on demand requires.
+install or invoke a two-revision tool, as the API compatibility design decided;
+Projections never installs one
+([0202](../../.decisions/0202-runs-last-on-the-teams-setup.md)).
 
 ### Recommendation
 

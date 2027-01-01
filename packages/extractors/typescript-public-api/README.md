@@ -336,10 +336,10 @@ top in a custom extractor, without forking or patching the built-in.
   them (`const k = 1;`) so a change to their type shows. A change no other fact
   shows, such as a re-export made `export type` or a merged namespace's value
   side, changes it, and `api-compatibility` reports it as `unknown`
-  ([decision 0043](../../../.decisions/0043-public-api-fidelity.md)). Its
-  options `unions` and `members` (both on) order union members and members by
-  name, so a reordering doesn't change the text. `defaults(options)` doesn't
-  include it yet: a release that reads the fact comes first.
+  ([decision 0205](../../../.decisions/0205-correctness-first.md)). Its options
+  `unions` and `members` (both on) order union members and members by name, so a
+  reordering doesn't change the text. `defaults(options)` doesn't include it
+  yet: a release that reads the fact comes first.
 - **A program of your own.** A stage that builds a TypeScript program over the
   analysis (to emit declarations, or to resolve a module specifier) builds it on
   `revisionHost(analysis, program)`, as `printed` builds its

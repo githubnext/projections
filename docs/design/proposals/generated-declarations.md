@@ -1,51 +1,50 @@
 # Generated values, declared apart from volatile values
 
-Status: **proposed.** It applies proposed decision
-[0083](../../../.decisions/0083-special-values-are-peers.md) (volatile,
-generated, propagated and presentation values are peers, each in its own list)
-to generated values, through
-[0093](../../../.decisions/0093-schema-field-replaced-in-three-steps.md)'s
-procedure for replacing a field. Nothing here is implemented. The definitions it
-relies on are drafted on one page,
-[special values](../../concepts/special-values.md).
+Status: **proposed.** It applies decision
+[0211](../../../.decisions/0211-only-structured-facts-are-compared.md)
+(volatile, generated, propagated and presentation values are peers, each in its
+own list) to generated values, through the procedure for
+[replacing a field](../../maintainers/schema-publishing.md#replacing-a-field).
+Nothing here is implemented. The definitions it relies on are drafted on one
+page, [special values](../../concepts/special-values.md).
 
 ## Settled decisions this touches
 
-- [0012](../../../.decisions/0012-additive-schemas.md): schemas evolve strictly
-  additively within a major version. This proposal adds fields to
+- [0212](../../../.decisions/0212-schemas-evolve-additively.md): schemas evolve
+  strictly additively within a major version. This proposal adds fields to
   `extraction/v0` and `comparison/v0`, deprecates the old ones, and removes them
   only in `extraction/v1` and `comparison/v1`.
-- [0048](../../../.decisions/0048-deprecation-optional-before-1-0.md): before
-  1.0, deprecation is optional, and a shipped deprecation needs an open removal
-  issue. The old form is deprecated, not removed, because 0012 requires it; the
+- [0213](../../../.decisions/0213-deprecation-before-1-0.md): before 1.0,
+  deprecation is optional, and a shipped deprecation needs an open removal
+  issue. The old form is deprecated, not removed, because 0212 requires it; the
   implementing pull request opens the issue.
-- [0041](../../../.decisions/0041-ci-flag-becomes-remote.md): `--ci` stayed for
-  one minor version. That window isn't available here, since a schema field
-  can't go within v0 (0012). 0041 is a precedent only, not a rule this follows.
-- [0093](../../../.decisions/0093-schema-field-replaced-in-three-steps.md)
+- The rename of `--ci` to `--remote`: `--ci` stayed for one minor version. That
+  window isn't available here, since a schema field can't go within v0 (0212).
+  It is a precedent only, not a rule this follows.
+- [replacing a field](../../maintainers/schema-publishing.md#replacing-a-field)
   (proposed): a schema field is replaced in three steps. This proposal is its
   first application.
-- [0003](../../../.decisions/0003-ci-job-projects-own-commit.md): a pull
+- [0203](../../../.decisions/0203-ci-job-projects-own-commit.md): a pull
   request's comparison reads the base commit's published artifact. An artifact
   written by an older release must keep comparing, so the Engine keeps reading
   the old form and normalization never rewrites it.
-- [0004](../../../.decisions/0004-one-engine.md) and
-  [0005](../../../.decisions/0005-separate-layers.md): the Engine alone judges
-  generated values, native and Wasm alike; extractors declare them, and
-  renderers and hosts draw the judgment.
-- [0009](../../../.decisions/0009-public-sdks-for-first-party.md),
-  [0035](../../../.decisions/0035-sdk-functions-for-built-ins.md) and
-  [0111](../../../.decisions/0111-extractor-sdks-language-alone-and-idiomatic.md):
+- [0207](../../../.decisions/0207-one-engine.md) and
+  [boundaries](../../../CONTRIBUTING.md#boundaries-and-changes): the Engine
+  alone judges generated values, native and Wasm alike; extractors declare them,
+  and renderers and hosts draw the judgment.
+- [0209](../../../.decisions/0209-built-ins-from-public-parts.md) and
+  [0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md):
   every SDK gets the new declaration from the published schemas through
   `tools/sdkgen`.
-- [0040](../../../.decisions/0040-no-surprise-network-use.md): unchanged. An
+- [0214](../../../.decisions/0214-network-never-a-surprise.md): unchanged. An
   extractor that calls a model is trusted repository code that declares
   `network` and its credentials, as the
   [generated values design](../generated-values.md#6-trust-provenance-and-agents)
   says.
-- [0074](../../../.decisions/0074-presentation-data.md), presentation data,
-  accepted from [#1616](https://github.com/githubnext/projections/pull/1616),
-  and 0077, propagated values, proposed in
+- [0211](../../../.decisions/0211-only-structured-facts-are-compared.md),
+  presentation data, accepted from
+  [#1616](https://github.com/githubnext/projections/pull/1616), and 0211,
+  propagated values, proposed in
   [#1660](https://github.com/githubnext/projections/pull/1660): both already
   treat volatile, generated, presentation and propagated as separate
   declarations that may not overlap. This proposal makes the shipped contract
@@ -151,11 +150,11 @@ Each kind of special value covers its own values, and identity is never special.
 Within one extraction the Engine rejects every overlap:
 
 <!-- prettier-ignore -->
-| | volatile | generated | a generated basis or a propagated cause | presentation (0074) | propagated (0077) |
+| | volatile | generated | a generated basis or a propagated cause | presentation | propagated |
 |---|---|---|---|---|---|
-| **volatile** | allowed (tighter bound wins) | `generated-volatile` | `volatile-basis` | rejected by 0074 | rejected by 0077 |
-| **generated** | `generated-volatile` | `duplicate-generated` when identical | `generated-basis` | rejected by 0074 once it names generated paths (see [disagreements](#where-the-documents-disagree)) | rejected by 0077 |
-| **identity** (IDs, kinds, labels, endpoints, anything matching reads) | outside `/data/` | outside `/data/` | outside `/data/` | top-level `data` fields only | rejected by 0077 |
+| **volatile** | allowed (tighter bound wins) | `generated-volatile` | `volatile-basis` | rejected by 0211 | rejected by 0211 |
+| **generated** | `generated-volatile` | `duplicate-generated` when identical | `generated-basis` | rejected by 0211 once it names generated paths (see [disagreements](#where-the-documents-disagree)) | rejected by 0211 |
+| **identity** (IDs, kinds, labels, endpoints, anything matching reads) | outside `/data/` | outside `/data/` | outside `/data/` | top-level `data` fields only | rejected by 0211 |
 
 A basis stays ordinary data. It isn't volatile, generated, presentation or
 propagated, and the Engine judges it only through its value, never as a data
@@ -244,12 +243,12 @@ fails the rules check, with a message that names `change.generated`.
 
 ### 7. Rollout
 
-Three steps, the first two in consecutive releases (0012, as 0074 does for
-`presentation`). Readers first is a deployment requirement, not forward
-compatibility: an Engine from before the Read release still rejects the new
-fields, so anything that reads artifacts from the Write release on needs at
-least the Read release. Keeping the old form is what lets newer readers read the
-artifacts older releases wrote.
+Three steps, the first two in consecutive releases (0212, as
+[presentation data](../presentation-data.md) did). Readers first is a deployment
+requirement, not forward compatibility: an Engine from before the Read release
+still rejects the new fields, so anything that reads artifacts from the Write
+release on needs at least the Read release. Keeping the old form is what lets
+newer readers read the artifacts older releases wrote.
 
 1. **Read.** The next release's Engine, rules, renderer SDK, hosts and CLI read
    `extraction.generated` and `change.generated`, and keep reading the old form.
@@ -261,7 +260,7 @@ artifacts older releases wrote.
    `extraction.generated`. Readers still accept the old form. The CLI warns when
    an extraction uses `volatile[].generated`, naming the replacement, as it
    warned about the flat definition layout until 0.16.0. The pull request opens
-   the removal issue (0048).
+   the removal issue (0213).
 3. **v1.** `extraction/v1` and `comparison/v1`, at or before 1.0, leave the old
    fields out entirely. v1 code reads a v0 artifact through one upgrade step at
    its edge, which moves each old-form declaration and entry to the new lists,
@@ -283,8 +282,8 @@ artifacts older releases wrote.
 lists every field a v0 schema keeps only for compatibility: its schema, its JSON
 pointer, what replaces it, how the v1 upgrade step handles it, and the decision
 behind it. It starts with this proposal's four fields and the four conventions
-hooks [0100](../../../.decisions/0100-how-a-built-in-is-customized.md) removes,
-which `conventions/v0` already marks `deprecated`. An entry may come before the
+hooks [0210](../../../.decisions/0210-conventions-are-code.md) removes, which
+`conventions/v0` already marks `deprecated`. An entry may come before the
 release that marks its field.
 
 The `removed-in-v1` gate (`npm run check:removed-in-v1`, part of
@@ -357,10 +356,10 @@ section: renderer-authors
 ## Where the documents disagree
 
 Read on December 27, 2026, from `main` for presentation
-([0074](../../../.decisions/0074-presentation-data.md), merged from
-[#1616](https://github.com/githubnext/projections/pull/1616)) and from the
+([0211](../../../.decisions/0211-only-structured-facts-are-compared.md), merged
+from [#1616](https://github.com/githubnext/projections/pull/1616)) and from the
 branch of [#1660](https://github.com/githubnext/projections/pull/1660)
-(propagated, 0077, last pushed at 9:41 PM). This list is for their authors and
+(propagated, 0211, last pushed at 9:41 PM). This list is for their authors and
 the owner to settle, not settled here.
 
 1. **Generated's definition.** The shipped contract and design say "produced
@@ -368,35 +367,35 @@ the owner to settle, not settled here.
    used here and in #1660 ("an external semantic computer, a large language
    model"), is narrower. The presentation design's comparison table says "worded
    freely from a basis", which fits either.
-2. **Presentation's guard after the split.** 0074 forbids a presentation field
+2. **Presentation's guard after the split.** 0211 forbids a presentation field
    that a `volatile` path targets or that holds a generated value's basis. Today
    a generated path is a volatile path, so that also covers generated values.
-   Once generated has its own list, 0074 needs to say "a `volatile` or
+   Once generated has its own list, 0211 needs to say "a `volatile` or
    `generated` path", or a field could be both generated and presentation. #1660
    already says "a volatile path, a generated value or its basis".
 3. **Which side's declaration applies.** Volatile and generated apply from
-   either side, the stricter judgment winning; presentation (0074) and
-   propagated (0077) apply only where both versions declare them. This proposal
-   keeps generated on either side: a declaration on one side can't hide a
-   change, since a basis on one side only is already a change. No conflict,
-   recorded because the rules differ.
+   either side, the stricter judgment winning; presentation and propagated apply
+   only where both versions declare them. This proposal keeps generated on
+   either side: a declaration on one side can't hide a change, since a basis on
+   one side only is already a change. No conflict, recorded because the rules
+   differ.
 4. **Two drafts of one page.** #1660's "Special values" section says it's
    written to become a docs page, and this proposal drafts
    [special values](../../concepts/special-values.md). They agree on substance,
    including the decision test's order. One should link to the other rather than
    both landing.
-5. **How many SDKs.** 0074 says "all six extractor SDKs", but the PHP SDK
+5. **How many SDKs.** 0211 says "all six extractor SDKs", but the PHP SDK
    ([its README](../../../packages/extractors/sdk-php/README.md)) has since made
    seven. This proposal says "every extractor SDK".
 6. **Where generated values are listed.** #1660's side-by-side table lists them
    in `varied`, with `generated` and `because`, which is the shipped wire
-   format; it leaves the split to this decision. If 0083 is accepted, that cell
+   format; it leaves the split to this decision. If 0211 is accepted, that cell
    reads `generated`.
 
 Settled since the first draft: #1660 renamed derived values to **propagated**
 and named their pointer `cause`, so "basis" keeps one meaning, the inputs that
 judge a generated value. #1660's presentation step now uses the owner's approved
-0074 wording, as the page does. Its earlier "another field" source became "facts
+0211 wording, as the page does. Its earlier "another field" source became "facts
 outside its item". Both drafts agree that only volatile and generated values
 (with an equal basis) are excused in a rerun.
 
@@ -413,13 +412,12 @@ outside its item". Both drafts agree that only volatile and generated values
 
 ## Alternatives rejected
 
-[0083](../../../.decisions/0083-special-values-are-peers.md#rejected-alternatives)
-records why the kinds are peers. For this replacement in particular:
+[0211](../../../.decisions/0211-only-structured-facts-are-compared.md) records
+why the kinds are peers. For this replacement in particular:
 
 - Moving the fields at once in v0, accepting the old form for one minor version
-  as `--ci` was ([0041](../../../.decisions/0041-ci-flag-becomes-remote.md)):
-  removing a field within a major version breaks 0012, and a pull request's base
-  artifact written by the previous release would stop comparing.
+  as `--ci` was: removing a field within a major version breaks 0212, and a pull
+  request's base artifact written by the previous release would stop comparing.
 - Keeping the old form in v1, deprecated: v1 would carry every v0 form forward,
   and each reader would handle two forms for as long as v1 lasts.
 - Rewriting the old form into the new list during normalization: every existing

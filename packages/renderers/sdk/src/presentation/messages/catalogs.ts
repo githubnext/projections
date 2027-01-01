@@ -1,4 +1,4 @@
-// Catalogs and resolution (decision 0099): a message is taken from the first locale of the viewer's chain that has it in
+// Catalogs and resolution (decision 0222): a message is taken from the first locale of the viewer's chain that has it in
 // any catalog, the most specific owner first, and keeps the locale it was found in, so a fallback reads as correct
 // English rather than English words under another language's rules.
 import {nounLocale} from '../../constants.js'

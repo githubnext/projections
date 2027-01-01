@@ -34,7 +34,7 @@ dependencies are installed, the project is built and its tests have run. The job
 that built and tested a commit runs Projections on that same commit, in the
 job's working tree rather than a separate checkout, and those projections may
 use that job's build, lint and test output and its environment
-([AGENTS.md](../../AGENTS.md#invariants)). That is the intended way to use it,
+([AGENTS.md](../../AGENTS.md#own-commit)). That is the intended way to use it,
 not a constraint to work around. So a built-in can rely on the project's
 installed tools and dependencies, its built code and its test output, and should
 use them whenever they give the more definitive answer.
@@ -138,7 +138,7 @@ plans the tiers in full:
 <!-- prettier-ignore -->
 | Level | What a team writes | Needs `--trust` | Today |
 |---|---|---|---|
-| 1. Configuration | The built-in's `inputs` in a projection definition (the configuration that runs the extractor), such as `openapi-spec`'s `extensions` or how the framework it reads is configured, never expressions and never a team's own conventions ([0117](../../.decisions/0117-conventions-are-code.md)) | No | Available. Each built-in declares its own inputs |
+| 1. Configuration | The built-in's `inputs` in a projection definition (the configuration that runs the extractor), such as `openapi-spec`'s `extensions` or how the framework it reads is configured, never expressions and never a team's own conventions ([0210](../../.decisions/0210-conventions-are-code.md)) | No | Available. Each built-in declares its own inputs |
 | 2. Code | A custom extractor that composes the built-in's public library with a ready-made stage the library exports for a common convention, or a named stage of its own (see [stages](built-in-extractor-library.md#the-library-and-its-stages)) | Yes | Available for every built-in with public parts |
 
 For a contributor, that means:
@@ -164,9 +164,9 @@ too.
 ### Ruby, Elixir, PHP and Swift
 
 A built-in for a code ecosystem is written in that ecosystem's language, on its
-extractor SDK ([0018](../../.decisions/0018-integrations-as-extractors.md),
-[0092](../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)). The
-Ruby, Elixir, PHP and Swift SDKs are in progress
+extractor SDK
+([0208](../../.decisions/0208-integrations-in-their-ecosystems-language.md)).
+The Ruby, Elixir, PHP and Swift SDKs are in progress
 ([#1787](https://github.com/githubnext/projections/issues/1787) tracks them),
 and today's Rust readers for those ecosystems (`rails-routes`, `rails-schema`,
 `phoenix-routes`, `ecto-schema` and `swift-public-api`) are moving to them, as
@@ -308,8 +308,8 @@ Declare it honestly: `Trust::WhenExecutingTools`, with `requires_trust` true for
 every input combination that runs something. Any program a built-in starts needs
 `--trust`, even one that never runs repository code, and only the inputs that
 ask for it declare it
-([0098](../../.decisions/0098-programs-need-trust-per-input.md)). The runner
-starts those tools without a shell, and a tool sees only the environment
+([0204](../../.decisions/0204-projections-run-like-a-test-runner.md)). The
+runner starts those tools without a shell, and a tool sees only the environment
 variables the projection definition grants. Run each through the SDK's runner,
 `cx.tool(program).args(args)`, with a `purpose` that says what the extractor was
 doing (`.purpose("Building the project with Maven")`): a failure's summary leads
@@ -388,7 +388,7 @@ on a cold cache.
   `run_with(Summaries::Messages, …)`, which designates their errors' messages
   for output: keep a tool's output, paths from the environment and secrets out
   of them, and prefer `fail` with a summary you wrote
-  ([0034](../../.decisions/0034-failure-summaries-are-the-sdks-words.md)).
+  ([0216](../../.decisions/0216-shared-summaries-hold-authored-words.md)).
 - **Warn about what you skipped.** Something you couldn't read, such as one
   statement, or a file outside what the extractor supports: warn with
   `Context::warn` (at most 20 warnings) rather than failing the extraction or
@@ -429,8 +429,8 @@ Fixtures are small synthetic projects written for the test, in each case's
 directory under `tests/cases/` and, when cases share them, `tests/fixtures/`.
 Never copy files from a real project, open source or not: fixtures carry the
 repository's license, and must hold no third-party code, credentials or machine
-state ([invariants](../../CONTRIBUTING.md#invariants)). Name things generically
-(a storefront, a billing service), and compare two revisions of a project.
+state ([decisions](../../CONTRIBUTING.md#decisions)). Name things generically (a
+storefront, a billing service), and compare two revisions of a project.
 
 ### What the tests cover
 
@@ -453,8 +453,7 @@ state ([invariants](../../CONTRIBUTING.md#invariants)). Name things generically
   subject is present), the missing-input case in
   `packages/cli/tests/extractors.rs`, and the extractor list in
   `packages/cli/test/cli.test.mjs`.
-- **Native tests** in Rust only for what a case can't express
-  ([0065](../../.decisions/0065-end-to-end-tests-are-data-cases.md)), such as
+- **Native tests** in Rust only for what a case can't express, such as
   `sql-schema`'s real-database suite: a missing tool skips locally, fails in CI.
 
 No line or branch coverage threshold applies to extractor crates today. The

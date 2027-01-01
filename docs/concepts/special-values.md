@@ -1,13 +1,13 @@
 # Special values
 
-Status: **draft.** Proposed decision
-[0083](../../.decisions/0083-special-values-are-peers.md) makes the four kinds
-peers, each declared in its own list. Volatile, generated and presentation
-values ship today ([0074](../../.decisions/0074-presentation-data.md)), with
-generated values still declared on `volatile` until they move to their own list
+Status: **draft.** Decision
+[0211](../../.decisions/0211-only-structured-facts-are-compared.md) makes the
+four kinds peers, each declared in its own list. Volatile, generated and
+presentation values ship today, with generated values still declared on
+`volatile` until they move to their own list
 ([proposal](../design/proposals/generated-declarations.md)). Propagated values
-are proposed in [#1660](https://github.com/githubnext/projections/pull/1660)
-(decision 0077). This page defines all four side by side; the
+are proposed in [#1660](https://github.com/githubnext/projections/pull/1660).
+This page defines all four side by side; the
 [extractions contract](../contracts/extractions.md) and each design hold the
 exact rules.
 
@@ -80,9 +80,9 @@ the system behaves, so it isn't volatile.
 **Who declares it.** The extraction, in its `generated` list: a `/data/` path,
 the `basis` pointer, and optional `collection` and `kinds`. Today it's a
 `volatile` declaration with `"generated": true` and `basis`, which moves to the
-`generated` list as
-[0093](../../.decisions/0093-schema-field-replaced-in-three-steps.md) says a
-field is replaced. A basis is ordinary data that no declaration may cover.
+`generated` list the way a published field is replaced
+([replacing a field](../maintainers/schema-publishing.md#replacing-a-field)). A
+basis is ordinary data that no declaration may cover.
 
 **In a comparison.** Equal bases leave the item `unchanged`, however the wording
 moved. A basis that moved, or a value on one side only, makes it `modified`, and

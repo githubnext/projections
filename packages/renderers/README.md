@@ -113,6 +113,27 @@ into an application's static output as `packages/renderers/<name>/` and writes
 The Inspector and the Storybook use it, as can any other application that serves
 renderers.
 
+## Change marks
+
+Every renderer draws change the same way, so a change reads alike wherever it's
+drawn:
+
+- A change's status is one icon followed by one string: the kit's change icons
+  (`statusIcons`), never a text character (`+`, `−`, `~`, `→`) or a mark drawn
+  to look like one. A status worded in parts is joined into one string, drawn
+  with the last part's icon and hue (`Superseded and modified`); the kit's
+  `statusLine` draws every status that way. Text glyphs (`statusGlyphs`) are for
+  plain text only, and where the words already state the change as a quantity
+  (`+9 lines`, `77 → 158 lines`), no icon is drawn.
+- A container never takes a change color because of what it holds
+  ([0221](../../.decisions/0221-containers-never-take-a-change-color.md)).
+- Where three lines meet and two share a hue, that hue paints the junction and
+  the third line stops short of it.
+- Marks (text, icons, dots, badges) never overlap each other: one that doesn't
+  fit shrinks, moves or is left out, and what it said stays in its item's
+  accessible name and tooltip. A label may overlap what it labels only behind a
+  knockout or a pill.
+
 ## Writing a renderer
 
 1. Start with `projections init <id> --renderer custom`: a kit renderer that

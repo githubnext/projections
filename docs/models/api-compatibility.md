@@ -213,9 +213,9 @@ missing contracts or an unrecognized ecosystem.
 
 `contract.printed` is the declaration as the ecosystem's own toolchain prints
 it, such as TypeScript's declaration emit
-([decision 0043](../../.decisions/0043-public-api-fidelity.md)). It makes a
-change the other facts miss visible, as `unknown`, rather than leaving it out.
-It is compared only when both sides have it: an older extraction, or one whose
+([decision 0205](../../.decisions/0205-correctness-first.md)). It makes a change
+the other facts miss visible, as `unknown`, rather than leaving it out. It is
+compared only when both sides have it: an older extraction, or one whose
 extractor doesn't print it, says nothing, and the Engine doesn't count the fact
 appearing or disappearing as a change.
 

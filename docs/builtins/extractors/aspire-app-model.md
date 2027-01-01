@@ -56,7 +56,7 @@ program that ships with Projections and reads the AppHost's files as text, so
 you customize it in the language your AppHost is written in. Projections never
 installs it, and `projections doctor` says when it is missing. Earlier releases
 needed no .NET
-([0092](../../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
+([0204](../../../.decisions/0204-projections-run-like-a-test-runner.md)).
 
 ## What it reads
 

@@ -1,106 +1,36 @@
 # Decisions
 
-Settled decisions about Projections, one record per file, so people and agents
-stop relitigating them. Before feature work or a bug fix, run:
+Settled decisions about Projections, one record per file, so a pull request
+never has to argue them again. Before feature work or a bug fix, run:
 
 ```sh
-npm run tools -- decisions --changed    # what governs the files you changed, and every invariant and principle
+npm run tools -- decisions --changed    # the records governing the files you changed, then every other record
 npm run tools -- decisions <topic>      # what was decided about an area
 ```
 
 and follow what they return. `--paths <globs>` chooses by area, `--all` lists
 every record, `--include-superseded` adds history and `--json` prints JSON.
 
-## Invariants
+## What a record is
 
-Every change must uphold these. CI, lint or a test enforces most of them.
+[0200](0200-what-a-decision-record-is.md) says it: a decision record states, in
+one or two sentences, a choice about the project that contributors could
+reasonably make differently and that shapes how they design a change. It isn't a
+design, a plan or a procedure: designs live in [docs/design](../docs/design/),
+how-tos in the guides and [CONTRIBUTING.md](../CONTRIBUTING.md), and one-time
+moves in the pull request that makes them. Records are never designs.
 
-<!-- generated: invariants -->
+Write a record only when contributors could reasonably choose otherwise, and the
+choice shapes how they design a change. A rule that a linter or a check already
+enforces, a tool choice or a naming convention belongs in the docs beside the
+thing it governs. Before writing one, run `decisions <topic>` to check that no
+record already states it.
 
-- Extraction runs only on compute the repository's owner already runs that
-  repository's code on: their own machine or their own CI. Nothing Projections
-  operates ever runs an extractor; hosted views, the website, any service, and
-  the pull request commenter only read artifacts the owner's CI published.
-  ([0001](0001-extraction-on-owners-compute.md))
-- Projections runs at the end of a CI job, after the team's own steps have
-  installed its toolchains and dependencies, built the project and run its
-  tests. Projections never installs packages, toolchains or runtimes.
-  ([0002](0002-runs-last-in-ci.md))
-- The job that built and tested a commit projects that commit, in place, and
-  publishes the extractions as an artifact. Comparing commits and integrating
-  with pull requests is the job of a separate consumer, which combines published
-  artifacts and never checks out or extracts another commit.
-  ([0003](0003-ci-job-projects-own-commit.md))
-- One Rust semantic implementation, the Engine, serves both native and Wasm
-  hosts. Never add a JavaScript semantic fallback. ([0004](0004-one-engine.md))
-- Collection, acquisition, semantic processing (validation, matching, hashing)
-  and presentation remain separate. ([0005](0005-separate-layers.md))
-- Browser-safe packages (schemas, renderers, the host and host-vscode) never
-  import Node execution, authentication, extractors or host-specific UI
-  dependencies. `npm run check:boundaries` enforces it.
-  ([0006](0006-browser-safe-packages.md))
-- No workspace depends on a third-party design system. Renderers and the host
-  style themselves with the kit's own components and tokens, and each host
-  themes them through those tokens. `npm run check:boundaries` enforces it.
-  ([0007](0007-no-design-system.md))
-- Workspaces depend strictly downward: schemas, Engine, renderer SDK, kit,
-  built-in renderers, hosts, Inspector, then the VS Code extension and CLI. A
-  workspace imports only first-party packages it declares, and never reaches
-  into another workspace's shipped `src/` by path.
-  ([0008](0008-downward-dependencies.md))
-- First-party extractors, comparators and renderers use the same public SDKs as
-  anyone, never the runner, CLI, host or runtime that runs them.
-  ([0009](0009-public-sdks-for-first-party.md))
-- Lifecycles in the hosts and integrations (anything with more than two states,
-  a timer, a poll or a result that comes back later) are explicit state machines
-  built with `packages/machine`, each backed by an `explore` test.
-  ([0010](0010-explicit-state-machines.md))
-- Recorded debt only steps down: a ceiling above what the code has fails.
-  ([0011](0011-debt-only-steps-down.md))
-- JSON Schemas evolve strictly additively within a major version.
-  ([0012](0012-additive-schemas.md))
-- We chose deliberately to install packages only through the registry the
-  committed configuration names (`.npmrc`, and `nuget.config` for NuGet), never
-  directly from the public registries. Use the latest version it offers. When a
-  fix hasn't reached it yet, wait for it: don't work around the registry.
-  ([0013](0013-committed-registry.md))
-- A failing check is evidence to investigate, not a reason to loosen a deadline,
-  drop an assertion or substitute a fixture.
-  ([0014](0014-failing-check-is-evidence.md))
-- Fixtures stay synthetic and reproducible, with no credentials, private source
-  or machine state. ([0015](0015-synthetic-fixtures.md))
-- Every network access the Projections CLI and hosts start is part of an
-  obviously remote command or sits behind a named flag or setting, through one
-  lint-enforced gate. `--trust` isn't network permission: built-ins declare
-  `execution.network`. The CLI prints a line before each access, and hosts label
-  results that came from the network. One `--offline` switch turns every gated
-  access off. ([0040](0040-no-surprise-network-use.md))
-- One extractor's output never refers to another extractor's output. Extractions
-  combine only within one extractor, by composing stages from one or more
-  libraries. No extractor runs downstream of another, receives another's
-  extraction or reads another's output.
-  ([0045](0045-extractions-combine-within-one-extractor.md))
-- Projections never parses a shell command string to run a command, propose one,
-  or name one in a failure. It launches tools with an argument list, never
-  through a shell, and reads anything about a command it runs (its program, its
-  arguments) only from an argument list it holds. An extractor may statically
-  read shell text that a repository file contains, such as a Containerfile's
-  `RUN` lines, as data to extract, provided it never runs that text and redacts
-  what it puts in the extraction. ([0055](0055-shell-text-as-data.md))
-- Every extractor SDK and built-in resolves a path a definition declares in the
-  same way. The path is resolved from the project lexically, without asking the
-  file system, with `/` as its only separator and `.` and `..` as steps: a
-  declared path that contains `\` is an input error that says to use `/`. It may
-  leave the project but never the repository: an absolute path, or one whose
-  `..` steps climb above the repository's root, is an input error. It is never
-  read through a symlink or junction at any component, either by opening each
-  component relative to the directory before it
-  ([0073](0073-reads-open-relative-to-each-directory.md)) or by reading the
-  runner's copy with no links in it
-  ([0072](0072-runner-gives-a-link-free-copy.md)).
-  ([0112](0112-declared-paths-stay-in-the-repository.md))
-
-<!-- end generated: invariants -->
+The records numbered 0001 to 0127 were retired when the records restarted at
+0200: they held designs and procedures as well as decisions. Their principles
+that still hold are restated from 0201 on, and the rest moved to the docs. Git
+history keeps them; the last commit that held them is
+[`30093c1`](https://github.com/githubnext/projections/tree/30093c1592b966aaf4bc4dbc14718dbd1781067d/.decisions).
 
 ## A record
 
@@ -110,11 +40,10 @@ lowercase words. Its front matter is compatible with
 
 ```yaml
 ---
-id: '0001'
-title: The rule, as a short sentence
+id: '0201'
+title: The decision, as a short phrase
 status: accepted # proposed | accepted | superseded
-date: 2026-12-18
-kind: decision # decision | invariant | principle
+date: 2026-12-31
 supersedes: [] # IDs this record replaces
 superseded_by: [] # IDs that replace this record
 keywords: [] # synonyms, related terms and common misspellings
@@ -123,64 +52,44 @@ links: [] # pull requests, issues and docs
 ---
 ```
 
-- **kind**: an `invariant` holds for every change, and CI or lint usually
-  enforces it. A `principle` guides choices across the product. A `decision`
-  settles one question. `decisions --changed` always lists invariants and
-  principles, and lists a decision when the change touches its `paths`.
 - **keywords**: expand them eagerly. Search is plain text matching, so list the
   words someone would look for: synonyms, related terms, abbreviations and
   common misspellings.
-- **paths**: globs relative to the repository root. A glob that matches no
-  tracked file is a warning; a path without wildcards that doesn't exist is a
-  problem, since it usually means the file moved.
+- **paths**: globs relative to the repository root. `decisions --changed` lists
+  the records governing a change's files first. A glob that matches no tracked
+  file is a warning; a path without wildcards that doesn't exist is a problem,
+  since it usually means the file moved.
 
-The body has these sections, kept short:
+The body is short:
 
-- `## Decision`: what was decided. Its first paragraph is the one-line summary
-  `decisions` prints.
-- `## Why`: the reasons.
-- `## Implications`: what follows for designs and code.
+- `## Decision`: the decision, in one or two sentences and at most 60 words.
+  `decisions` prints it.
+- `## Why`: the reasons, in a few lines.
+- `## Implications` (optional): what follows for designs and code, in a line or
+  two.
 - `## Rejected alternatives` (optional): one list item per alternative that was
   rejected, each with its reason: `- <alternative>: <reason>`.
 
-## When to write a record
-
-Write a record only when all three hold:
-
-1. There was a real choice between plausible alternatives.
-2. The reason isn't evident from the code or configuration.
-3. Someone, often an agent, is likely to propose the alternative again.
-
-A record states what stays true after the work is done: a lasting rule, design
-or principle. A one-time migration, move, plan or schedule ("every built-in
-moves now", a list of what moves where) isn't a record: it goes in the pull
-request, an issue or a [design proposal](../docs/design/proposals/README.md).
-Before writing one, run `decisions <topic>` to check whether an existing record
-already states the rule, and cite or supersede it instead of adding a
-near-duplicate.
-
-Tool choices and how-tos that configuration and CI already enforce don't get
-records: they go in [CONTRIBUTING.md](../CONTRIBUTING.md) or
-[AGENTS.md](../AGENTS.md). One decision per record: two rules that could change
-independently, such as two lint rules, get two records.
+A whole record stays within about 200 words. There are no variances: a record
+that needs more is holding a design or a procedure, which belongs in the docs.
 
 ## Changing a decision
 
-Never rewrite the substance of an accepted record. To change a decision, add a
-new record that names the old one in `supersedes`, and set the old one's
-`status` to `superseded` and its `superseded_by` to the new ID, in the same pull
-request. Fixing a typo, adding keywords, paths or links, or clarifying wording
-is fine.
+A record is superseded only when the project's thinking changes, not when its
+mechanics do, so that should be rare. Never rewrite the substance of an accepted
+record: add a new record that names the old one in `supersedes`, and set the old
+one's `status` to `superseded` and its `superseded_by` to the new ID, in the
+same pull request. Fixing a typo, adding keywords, paths or links, or clarifying
+wording is fine. When only the mechanics change, change the docs.
 
 ## Checks
 
 `npm run tools -- check --only decisions` (part of `check --fast`) checks the
 front matter, that IDs are unique, that supersession is named on both sides
 without cycles, that `links` to repository files exist, that each rejected
-alternative gives its reason and that the list of [invariants](#invariants)
-above, which `node tools/scripts/decisions.mjs` generates from the records, is
-current. `npm run check:boundaries` checks the records like any other public
-file.
+alternative gives its reason, and each record's length: a Decision of at most
+two sentences and 60 words, and about 200 words in all.
+`npm run check:boundaries` checks the records like any other public file.
 
 The `decisions` projection
 ([`.github/projections/decisions/`](../.github/projections/decisions/rules.yaml))

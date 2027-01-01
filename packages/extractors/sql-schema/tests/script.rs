@@ -1,4 +1,4 @@
-//! Starlark scripts that compose the built-in (experimental, decision 0100): a team's conventions as a script, the
+//! Starlark scripts that compose the built-in (experimental, decision 0210): a team's conventions as a script, the
 //! conformance test (a script's conventions give exactly the extraction the same convention in Rust does), the
 //! factories' arguments, and where a script's failures point.
 

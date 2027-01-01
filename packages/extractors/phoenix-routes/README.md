@@ -39,8 +39,8 @@ stages, run by its program
 This crate describes it and runs the program with
 [`elixir-support`](../elixir-support/README.md), until the Elixir extractors
 publish to hex.pm
-([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
-A team's own routing macros are macros it adds to the library's router DSL in a
+([interim bundling](../../../docs/builtins/README.md#interim-bundling)). A
+team's own routing macros are macros it adds to the library's router DSL in a
 small custom extractor; see [Extending](#extending).
 
 ## Requirements
@@ -49,7 +49,7 @@ Elixir 1.16 or newer, on Erlang/OTP 25 or newer, on `PATH` outside the examined
 repository: the machine's Elixir runs the program. Before this release the
 built-in needed nothing; built-ins for a code ecosystem are written in its
 language and may need its runtime
-([0092](../../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
+([0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md)).
 A revision without an application's router to discover has no routes, which the
 built-in says without Elixir, and an `inputs.router` that names none fails
 without it. Nothing is installed, and a missing or older Elixir fails the

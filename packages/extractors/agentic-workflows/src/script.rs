@@ -3,7 +3,7 @@
 //!
 //! The module exports `agentic`: the stage names (`agentic.GRAPH` is [`STAGE_GRAPH`], and so on), a factory for each
 //! stage (`agentic.groups(groups = "prefix")`) and `agentic.defaults(options)`, the built-in's pipeline. A script's
-//! stage goes after the graph stage and gets the shared graph context ([`GraphContext`]) over the workflows and their
+//! stage goes after the graph stage and gets the shared graph context ([`GraphContext`](projections_extractor_starlark::GraphContext)) over the workflows and their
 //! groups: it reads them, sets values of its own, removes a workflow or group with every relationship to it, adds
 //! entities and relationships, and reports warnings. What the workflows say stays as they say it.
 
@@ -15,7 +15,7 @@ use crate::{Options, Workflows, extract, options};
 use anyhow::{Result, anyhow, bail};
 use projections_extractor_sdk::Context;
 use projections_extractor_starlark::{
-    Binding, Composed, DrawnValues, GraphContext, GraphHost, GraphRules, Runtime, builtin_stage, compose, new_pipeline, to_json,
+    Binding, Composed, DrawnValues, GraphHost, GraphRules, Runtime, builtin_stage, compose, new_pipeline, to_json,
 };
 use serde_json::{Value as Json, json};
 use starlark::environment::GlobalsBuilder;
@@ -127,7 +127,7 @@ fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool, recorded: &Drawn
                 if drawn {
                     recorded.record(&workflows.entities);
                 }
-                let mut host = GraphHost {
+                let host = GraphHost {
                     entities: &mut workflows.entities,
                     relationships: &mut workflows.relationships,
                     runtime: &runtime,
@@ -135,6 +135,7 @@ fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool, recorded: &Drawn
                     drawn,
                     rules: &RULES,
                     recorded: Some(&recorded),
+                    lookup: &projections_extractor_starlark::Lookup::default(),
                 };
                 // The first stage after the graph sees only the groups the built-in drew; a later one may see a
                 // script's own, which aren't the built-in's to bring in line.
@@ -147,7 +148,7 @@ fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool, recorded: &Drawn
                         .collect();
                     *groups.borrow_mut() = Some(drawn_groups);
                 }
-                let ran = runtime.run_stage(&stage, &run, GraphContext, &mut host);
+                let ran = host.run(&run);
                 // Before the graph stage nothing is drawn, so there's nothing to bring in line.
                 if let Some(groups) = groups.borrow().as_ref().filter(|_| drawn) {
                     reconcile(workflows, groups);

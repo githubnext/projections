@@ -383,3 +383,75 @@ def generated(context):
         if ".gen." in file["path"]:
             context.group(file["path"], "Generated " + file["language"])
 ```
+
+## Repository map
+
+`repository-map` offers the same, as `@projections/repository-layout`:
+`"extractor": {"builtin": "repository-map", "script": "<path>.star"}`. Its
+`options` are `include`, `exclude` and `lines`, as the definition gives them.
+
+- **`load("@projections/repository-layout", "layout")`** gives
+  `layout.defaults(options)`; the stage names `layout.FILES`, `layout.LINES` and
+  `layout.TREE`; a factory for each
+  (`layout.files(include = None, exclude = None)`,
+  `layout.lines(count = False)`, `layout.tree()`); and `layout.VERSION`. The
+  factories read their options as the definition's inputs of the same names, and
+  the entity limit is always the definition's.
+- **The context** is the graph context the lockfile readers share (above), over
+  the directories and files, after `layout.TREE`. What the revision's files say
+  of each (`path`, `size`, `lines`) stays as they say it, and only the tree
+  stage draws a `contains` relationship. Removing a directory removes everything
+  in it.
+
+```python
+load("@projections/repository-layout", "layout")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return layout.defaults(options).after(layout.TREE, stage("acme/generated", generated))
+
+def generated(context):
+    for directory in context.entities(kind = "directory"):
+        # One inside another generated directory went with it.
+        if directory["label"] == "generated" and context.entity(directory["id"]):
+            context.remove(directory["id"])
+```
+
+## Command output
+
+`command-output` offers its own, as `@projections/command-results`:
+`"extractor": {"builtin": "command-output", "script": "<path>.star"}`. Its
+`options` are the definition's `commands`. A script only shapes what the
+built-in's run stage captured: it never runs a command. Its commands stage runs
+only the commands the definition names, as the definition names them, so the CLI
+checks each program and keys its cache by them; a script that gives
+`results.defaults` other commands fails before anything runs.
+
+- **`load("@projections/command-results", "results")`** gives
+  `results.defaults(options)`; the stage names `results.COMMANDS`, `results.RUN`
+  and `results.ENTITIES`; a factory for each (`results.commands()`,
+  `results.run()`, `results.entities()`); and `results.VERSION`.
+- **The context** is its own, over what each command printed, after
+  `results.RUN`. Each read returns copies:
+
+| Method                   | Where the stage runs           | What it does                                                                                                                 |
+| ------------------------ | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `outputs()`              | after `RUN`                    | Each output, in the order the definition names its command: `id`, `label`, `presentation`, `text`, `data`.                   |
+| `output(id)`             | after `RUN`                    | One output, or `None`.                                                                                                       |
+| `text(id, text)`         | after `RUN`, before `ENTITIES` | Replaces an output's text, checked as a command's own output is: at most 256 KiB, without control characters.                |
+| `value(id, name, value)` | after `RUN`, before `ENTITIES` | Sets one of an output's values: a string, number, bool or `None`. Its `text` and `presentation` aren't values a script sets. |
+| `remove(id)`             | after `RUN`, before `ENTITIES` | Leaves an output out.                                                                                                        |
+| `warn(message)`          | after `RUN`                    | Reports a warning at the script's line.                                                                                      |
+
+```python
+load("@projections/command-results", "results")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return results.defaults(options).after(results.RUN, stage("acme/steady", steady))
+
+def steady(context):
+    for output in context.outputs():
+        lines = [line for line in output["text"].split("\n") if not line.startswith("Generated at ")]
+        context.text(output["id"], "\n".join(lines))
+```

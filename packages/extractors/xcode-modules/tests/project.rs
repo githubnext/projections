@@ -300,6 +300,19 @@ fn an_unresolved_product_that_starts_with_the_integer_mark_is_reported_as_the_pr
 }
 
 #[test]
+fn a_target_named_with_the_integer_mark_is_labelled_as_the_project_names_it() {
+    let extraction = written_edited(|text| text.replace("name = \"Harbor Widgets\";", "name = \"\u{E000}1\";"));
+    let labels: Vec<&Value> = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entity| entity["kind"] == "target")
+        .map(|entity| &entity["label"])
+        .collect();
+    assert!(labels.contains(&&json!("\u{E000}1")), "{labels:?}");
+}
+
+#[test]
 fn a_listed_source_the_revision_lacks_is_a_limitation_not_a_failure() {
     // A generated, gitignored source the Sources build phase lists, as code generators' `.g.swift` files are.
     let extraction = edited(|text| text.replace("path = Berth.swift; sourceTree", "path = Generated/Berth.g.swift; sourceTree"));

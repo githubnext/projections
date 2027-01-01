@@ -1,8 +1,8 @@
 # Says whether the last-known-good branch (docs/maintainers/last-known-good.md) can move to the commit of main's
 # nightly full run: whether that commit is known good (a full run of it passed and no run of it on main failed, in any
 # attempt, apart from jobs that only report; tools/cli/src/lib/last-known-good.ts) and ahead of the branch. It holds no
-# credential that can write a ref: the job summary gives the command a maintainer runs to move the branch with their
-# own gh, which checks the rule again. It runs from main and checks main out for its script alone: it reads the nightly
+# credential that can write a ref: the job summary gives the command a maintainer, or their automation, runs to move
+# the branch with a workflow-scoped gh token; it checks the rule again. It runs from main and checks main out for its script alone: it reads the nightly
 # run's results through the API, and never checks out, builds, extracts or projects that commit.
 name: Last known good
 on:

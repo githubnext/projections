@@ -10,13 +10,13 @@ whether the branch can move to that run's commit. It holds no credential that
 can write a ref, so when the commit is known good, its job summary gives the
 command that moves the branch:
 `MOVE=1 GITHUB_REPOSITORY=githubnext/projections HEAD_SHA=<commit> node tools/scripts/last-known-good.mjs`.
-A maintainer runs it from a checkout of `main` with `gh` signed in (its token
-needs the `workflow` scope, since the move can cover workflow changes: run
-`gh auth refresh -s workflow` once). It checks the rule again and only creates
-the branch or fast-forwards it. Until the branch exists, find the last known
-good commit by hand: the newest `main` commit with a full run that passed and no
-run, full or not, that failed (the Projections workflow's runs of it). Move the
-branch only with that command.
+A maintainer, or their automation, runs it from a checkout of `main` with a `gh`
+token that has the `workflow` scope, since the move can cover workflow changes
+(`gh auth refresh -s workflow` adds it). It checks the rule again and only
+creates the branch or fast-forwards it. Until the branch exists, find the last
+known good commit by hand: the newest `main` commit with a full run that passed
+and no run, full or not, that failed (the Projections workflow's runs of it).
+Move the branch only with that command.
 
 ## Why
 
@@ -54,8 +54,9 @@ push ([what CI runs](../../CONTRIBUTING.md#what-ci-runs)).
 
 ## How the branch behaves
 
-- **It's updated automatically** after a full run on `main` passes. Nobody
-  pushes to it by hand, no pull request targets it, and moving it starts no CI.
+- **It moves only by the nightly's command**, after a known good nightly run of
+  `main`. Nobody pushes to it, no pull request targets it, and moving it starts
+  no CI.
 - **It only fast-forwards.** Squash merges keep `main` linear, so
   `last-known-good` is always an ancestor of `main`, or equal to it.
 - **It can lag `main`.** Commits merged since the last full run that passed

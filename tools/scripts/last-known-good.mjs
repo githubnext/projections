@@ -4,8 +4,8 @@
 // the branch is created there the first time and only ever fast-forwarded after that. It reads runs and refs through
 // the GitHub API with `gh` and never checks a commit out: GITHUB_REPOSITORY, HEAD_SHA (the nightly run's commit), and
 // GITHUB_STEP_SUMMARY for the report. By default it writes nothing and prints the command that moves the branch; the
-// nightly workflow holds no credential that can. A maintainer runs that command, MOVE=1, which checks the rule again
-// and moves the branch with their own `gh`.
+// nightly workflow holds no credential that can. A maintainer, or their automation, runs that command, MOVE=1, which
+// checks the rule again and moves the branch with their `gh`, whose token needs the `workflow` scope.
 import {spawnSync} from 'node:child_process'
 import {appendFileSync} from 'node:fs'
 import {branchMove, commitVerdict} from '../cli/src/lib/last-known-good.ts'
@@ -45,7 +45,7 @@ if (!verdict.good) {
     const move = branchMove(sha, current, comparison)
     if (!moveIt && move.action !== 'none') {
       say(
-        `\`${branch}\` can ${move.action === 'create' ? 'be created' : 'fast-forward'} at ${short}: full runs ${verdict.passed.join(', ')} passed and none failed. To move it, from a checkout of main with gh signed in:`,
+        `\`${branch}\` can ${move.action === 'create' ? 'be created' : 'fast-forward'} at ${short}: full runs ${verdict.passed.join(', ')} passed and none failed. To move it, a maintainer or their automation runs, from a checkout of main with a gh token that has the workflow scope:`,
       )
       say(`\`\`\`sh\nMOVE=1 GITHUB_REPOSITORY=${repo} HEAD_SHA=${sha} node tools/scripts/last-known-good.mjs\n\`\`\``)
     } else if (move.action === 'create') {

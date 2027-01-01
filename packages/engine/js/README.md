@@ -199,6 +199,14 @@ definition names, whose digest must match, rerun in a rules runtime
 object key order is irrelevant; array order is not. Unknown fields, invalid
 claims and unsupported versions fail explicitly.
 
+`loadWrittenArtifact(json, {engine})`, from
+`@githubnext/projections-engine/artifacts/written`, verifies the same way but
+doesn't check the envelope against the JSON schemas again, and doesn't carry
+their validators. It is for a page that presents only the document the CLI wrote
+into it after the CLI's Engine loaded it (an HTML export or a pull request
+artifact). Load anything else, such as a file someone opens, with
+`loadArtifact`.
+
 Inputs are bounded to 320 MiB of UTF-8 and 64 envelope levels; individual
 extractions retain the engine's own limits. Larger combined documents can exceed
 the artifact budget even when their individual extractions are valid. Errors

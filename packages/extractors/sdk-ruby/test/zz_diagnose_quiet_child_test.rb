@@ -7,7 +7,7 @@
 require_relative "test_helper"
 
 class ZzDiagnoseQuietChildTest < Minitest::Test
-  RUNS = 10
+  RUNS = 40
   QUIET = "test_a_tool_whose_quiet_child_holds_stderr_fails_when_it_writes_too_much"
 
   def test_diagnose_the_quiet_child_in_the_suite

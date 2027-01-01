@@ -50,13 +50,25 @@ Thread.new do
     next if probe[:said] || probe[:stdout].nil? || now - probe[:last] < 15
 
     probe[:said] = true
-    processes = begin
-      script = "Get-CimInstance Win32_Process -Filter \"Name='ruby.exe'\" | ForEach-Object { \"$($_.ProcessId)<$($_.ParentProcessId)\" }"
-      IO.popen(["powershell", "-NoProfile", "-Command", script], err: File::NULL, &:read).split.join(",")
-    rescue SystemCallError
-      "unknown"
+    tool = probe[:pid].to_s
+    alive = begin
+      Process.kill(0, probe[:pid])
+      "alive"
+    rescue SystemCallError => error
+      "gone (#{error.class.name.split("::").last})"
     end
-    $stderr.puts "PROBE at #{(now - probe[:started]).round(1)}s: #{probe[:counted]} B read, tool #{probe[:pid]}, " \
-                 "ruby.exe pid<parent #{processes}, self #{Process.pid}, stderr=#{probe[:stderr].inspect[0, 200]}"
+    processes = begin
+      script = "Get-CimInstance Win32_Process | ForEach-Object { \"$($_.ProcessId)<$($_.ParentProcessId):$($_.Name)\" }"
+      IO.popen(["powershell", "-NoProfile", "-Command", script], err: File::NULL, &:read).split
+    rescue SystemCallError
+      []
+    end
+    parents = processes.to_h { |entry| entry.split(/[<:]/, 3).first(2) }
+    tree = processes.select do |entry|
+      pid, parent, = entry.split(/[<:]/, 3)
+      pid == tool || parent == tool || parents[parent] == tool
+    end
+    $stderr.puts "PROBE at #{(now - probe[:started]).round(1)}s: stderr=#{probe[:stderr].inspect[0, 200]}; tool #{tool} " \
+                 "#{alive}; its tree #{tree.join(",")}; #{probe[:counted]} B read; self #{Process.pid}"
   end
 end

@@ -158,6 +158,7 @@ single renderer and comparator can work for all of them:
 - Maintainer guides cover [merging](maintainers/merging.md),
   [the `last-known-good` branch](maintainers/last-known-good.md),
   [releasing](maintainers/releasing.md),
+  [recovering a failed release](maintainers/release-recovery.md),
   [scheduled removals](maintainers/scheduled-removals.md),
   [npm publishing](maintainers/npm-publishing.md),
   [NuGet publishing](maintainers/nuget-publishing.md),
@@ -172,6 +173,7 @@ single renderer and comparator can work for all of them:
   [what CI runs for what](maintainers/ci-plan.md),
   [flaky tests](maintainers/flaky-tests.md),
   [test coverage](maintainers/test-coverage.md),
+  [dependencies](maintainers/dependencies.md),
   [dependency advisories](maintainers/dependency-advisories.md), and
   [developing the VS Code extension](maintainers/vscode-extension.md).
 

@@ -46,7 +46,7 @@ const WARNING: &str = r#"<svg aria-hidden="true" width="24" height="24" viewBox=
 ///
 /// GitHub's preview runs the page's HTML in a frame that allows inline scripts but no WebAssembly, Workers, network
 /// or `blob:` frames, and inserts it as the body's `innerHTML`, where `<script>` elements never run. So the page holds
-/// the engine as JavaScript, loads renderer frames as `srcdoc`, takes GitHub's theme, starts its scripts from one image's
+/// no Engine but the CLI's Engine's answers about its document (see `saved`), loads renderer frames as `srcdoc`, takes GitHub's theme, starts its scripts from one image's
 /// `onload` (the only part that depends on how the preview inserts it), and shows a loading indicator from its first
 /// paint, with no script, until the view has drawn. Where scripts never run, the comparison in words shows instead.
 pub struct PrArtifact {

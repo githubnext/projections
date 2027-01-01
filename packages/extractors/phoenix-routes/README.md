@@ -48,12 +48,14 @@ small custom extractor; see [Extending](#extending).
 Elixir 1.16 or newer, on Erlang/OTP 25 or newer, on `PATH` outside the examined
 repository: the machine's Elixir runs the program. Before this release the
 built-in needed nothing; built-ins for a code ecosystem are written in its
-language and may need its runtime
-([0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md)).
-A revision without an application's router to discover has no routes, which the
-built-in says without Elixir, and an `inputs.router` that names none fails
-without it. Nothing is installed, and a missing or older Elixir fails the
-extraction, saying what it found.
+language
+([0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md))
+and may need its runtime, which Projections never installs
+([0202](../../../.decisions/0202-runs-last-on-the-teams-setup.md)). A revision
+without an application's router to discover has no routes, which the built-in
+says without Elixir, and an `inputs.router` that names none fails without it.
+Nothing is installed, and a missing or older Elixir fails the extraction, saying
+what it found.
 
 It reads the router as text and never runs the application, so it needs no
 `--trust`, no network, no Mix, no dependencies and no compile. Because Erlang

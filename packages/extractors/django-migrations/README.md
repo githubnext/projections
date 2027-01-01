@@ -23,7 +23,7 @@ It reads files only, as text: no Django, project dependencies, settings or
 database, and no `--trust`. It needs Python 3.9 or newer on `PATH`, outside the
 repository, which runs its program (a revision without migrations needs none);
 nothing is installed for you
-([0204](../../../.decisions/0204-projections-run-like-a-test-runner.md)). Every
+([0202](../../../.decisions/0202-runs-last-on-the-teams-setup.md)). Every
 revision can be read, however old its dependencies, a pull request's base from
 Git objects included, and a sweep reads each revision in about the time it takes
 to list its files. [`django-schema`](../django-schema/README.md), which imports

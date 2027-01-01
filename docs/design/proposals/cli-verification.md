@@ -67,8 +67,9 @@ names the tests it doesn't run
   never a surprise. No verb here adds network use; what goes online today stays
   behind its flag, input or setting.
 - [0213](../../../.decisions/0213-deprecation-before-1-0.md) Deprecation is
-  optional before 1.0, and each shipped deprecation has a removal issue. Every
-  move below is a deprecation with an issue.
+  optional before 1.0, and each deprecation's removal is scheduled in
+  `.deprecations.yaml`. Every move below is a deprecation with a scheduled
+  removal.
 - The rename of `--ci` to `--remote` is the precedent for renaming a CLI flag:
   the old name kept as a hidden alias with a note for one minor version.
   Narrowing what a command does is a bigger change than a rename, so this
@@ -451,10 +452,10 @@ one that skips it gets the third release's reminder:
    and its document lists them as not run, so a caller that skipped the second
    release still sees what `check` no longer covers. The MCP tool in static mode
    rejects renderer inputs (`render`, `scenarios`, `checks`), naming the `test`
-   call that takes them. Each step opens its removal issue (0213), and the
-   release notes list it under behavior changes. A test per first-party caller
-   shows that a failing comparator case, rule test, extractor, rule or renderer
-   build still fails its gate after each step.
+   call that takes them. Each step schedules its removal (0213), and the release
+   notes list it under behavior changes. A test per first-party caller shows
+   that a failing comparator case, rule test, extractor, rule or renderer build
+   still fails its gate after each step.
 
 `check --all` is exactly today's `check`, so it can still run `--parity` and
 extract the revisions comparator cases name; a CI job that uses it keeps what it

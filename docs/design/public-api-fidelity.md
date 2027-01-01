@@ -1,10 +1,10 @@
 # Public API fidelity
 
-Status: **accepted** ([0205](../../.decisions/0205-correctness-first.md)), in
-the order below: move 2, then move 1 for TypeScript, then move 3. Triggered by
-six reports filed on one day, each a real breaking change that our API diff
-showed as no change:
-[#1448](https://github.com/githubnext/projections/issues/1448),
+Status: **accepted** (it follows from
+[0206](../../.decisions/0206-unknown-rather-than-a-guess.md)), in the order
+below: move 2, then move 1 for TypeScript, then move 3. Triggered by six reports
+filed on one day, each a real breaking change that our API diff showed as no
+change: [#1448](https://github.com/githubnext/projections/issues/1448),
 [#1451](https://github.com/githubnext/projections/issues/1451),
 [#1452](https://github.com/githubnext/projections/issues/1452),
 [#1453](https://github.com/githubnext/projections/issues/1453),
@@ -128,17 +128,16 @@ Two cases need rules beyond "the only fact that changed":
   dropped the stage, or a declaration whose emit failed has no text. The
   `printed` rule then adds no finding, but the Engine would still mark the
   declaration modified, since its content differs. Options: accept a one-time
-  diff with a notice, as an extractor version change already gives
-  ([0208](../../.decisions/0208-integrations-in-their-ecosystems-language.md)
-  for bundled extractors); or have the Engine leave `printed` out of change
-  detection when only one side has it. Recommendation: the second, so a rollout
-  shows no false modifications. Only `printed`: other facts, such as `readonly`,
-  which is left out when false, must still count when they appear or disappear.
-  The comparator must ignore a one-sided `printed` too, in its `printed` rule
-  and in the generic fallback that lists the facts that changed
-  (`changedFacts`), or a declaration modified for another reason, such as its
-  signature's formatting, becomes `unknown` instead of `compatible`. Tested with
-  old and new artifacts built from the same API, modified and not.
+  diff with a notice, as a bundled extractor's version change already gives; or
+  have the Engine leave `printed` out of change detection when only one side has
+  it. Recommendation: the second, so a rollout shows no false modifications.
+  Only `printed`: other facts, such as `readonly`, which is left out when false,
+  must still count when they appear or disappear. The comparator must ignore a
+  one-sided `printed` too, in its `printed` rule and in the generic fallback
+  that lists the facts that changed (`changedFacts`), or a declaration modified
+  for another reason, such as its signature's formatting, becomes `unknown`
+  instead of `compatible`. Tested with old and new artifacts built from the same
+  API, modified and not.
 
 The rollout is readers first. Today's Engine rejects a contract field it doesn't
 know, so an older CLI or viewer would reject a whole extraction that has

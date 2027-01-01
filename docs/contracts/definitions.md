@@ -428,8 +428,9 @@ kind's `noun` and each field's `phrase`) are in its source language in
 `projection.json`. Viewers who read another language get them from the
 definition's catalogs: one file per language in its folder's `messages`
 directory, named after the language's BCP 47 locale tag (`messages/es.json`,
-`messages/pt-BR.json`, or with an extension, `messages/ar-u-nu-latn.json`), as
-[decision 0222](../../.decisions/0222-words-chosen-at-the-edge.md) settles.
+`messages/pt-BR.json`, or with an extension, `messages/ar-u-nu-latn.json`).
+Words are chosen only at the presentation edge
+([decision 0222](../../.decisions/0222-words-chosen-at-the-edge.md)):
 `projection.json` doesn't change, and a viewer reads the definition's own text
 wherever a catalog lacks a word.
 

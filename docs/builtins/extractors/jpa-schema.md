@@ -30,7 +30,7 @@ none of your code. It needs Java 17 or newer (a JDK or a JRE) on `PATH`, outside
 the repository, which runs that program; Projections never installs it, and
 `projections doctor` says when it's missing. A Java project's CI machines and
 dev boxes usually have one
-([decision 0204](../../../.decisions/0204-projections-run-like-a-test-runner.md)).
+([decision 0202](../../../.decisions/0202-runs-last-on-the-teams-setup.md)).
 Until it moved to Java, this extractor needed no Java. It is safe on any pull
 request, including forks. Reformatting sources, editing comments, or renaming a
 field while keeping its `@Column(name)` produces no diff. `projections explore`

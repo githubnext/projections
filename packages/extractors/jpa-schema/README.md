@@ -42,7 +42,7 @@ The built-in is a Java program: the `jpa` library's default composition,
 first-party code (the Java extractor SDK and the library, compiled for Java 17)
 and runs with the machine's Java: the first `java` on `PATH` outside the
 repository, 17 or newer, a JDK or a JRE
-([decision 0204](../../../.decisions/0204-projections-run-like-a-test-runner.md)).
+([decision 0202](../../../.decisions/0202-runs-last-on-the-teams-setup.md)).
 Projections never installs it; without one, the extraction fails saying so, and
 `projections doctor` says so before it runs. Until it moved to Java, the
 built-in was Rust and needed no Java.

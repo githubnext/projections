@@ -2,8 +2,8 @@
 
 Status: **proposed.** It applies decision
 [0211](../../../.decisions/0211-only-structured-facts-are-compared.md)
-(volatile, generated, propagated and presentation values are peers, each in its
-own list) to generated values, through the procedure for
+(volatile, generated, propagated and presentation values are peers, each
+declared as such) to generated values, through the procedure for
 [replacing a field](../../maintainers/schema-publishing.md#replacing-a-field).
 Nothing here is implemented. The definitions it relies on are drafted on one
 page, [special values](../../concepts/special-values.md).
@@ -15,9 +15,9 @@ page, [special values](../../concepts/special-values.md).
   `extraction/v0` and `comparison/v0`, deprecates the old ones, and removes them
   only in `extraction/v1` and `comparison/v1`.
 - [0213](../../../.decisions/0213-deprecation-before-1-0.md): before 1.0,
-  deprecation is optional, and a shipped deprecation needs an open removal
-  issue. The old form is deprecated, not removed, because 0212 requires it; the
-  implementing pull request opens the issue.
+  deprecation is optional, and a deprecation's removal is scheduled in
+  `.deprecations.yaml`. The old form is deprecated, not removed, because 0212
+  requires it; the implementing pull request adds its entry.
 - The rename of `--ci` to `--remote`: `--ci` stayed for one minor version. That
   window isn't available here, since a schema field can't go within v0 (0212).
   It is a precedent only, not a rule this follows.
@@ -41,12 +41,12 @@ page, [special values](../../concepts/special-values.md).
   `network` and its credentials, as the
   [generated values design](../generated-values.md#6-trust-provenance-and-agents)
   says.
-- [0211](../../../.decisions/0211-only-structured-facts-are-compared.md),
-  presentation data, accepted from
-  [#1616](https://github.com/githubnext/projections/pull/1616), and 0211,
-  propagated values, proposed in
-  [#1660](https://github.com/githubnext/projections/pull/1660): both already
-  treat volatile, generated, presentation and propagated as separate
+- The earlier presentation-data record, accepted from
+  [#1616](https://github.com/githubnext/projections/pull/1616), and the
+  propagated-values record proposed in
+  [#1660](https://github.com/githubnext/projections/pull/1660), both now part of
+  [0211](../../../.decisions/0211-only-structured-facts-are-compared.md): both
+  already treat volatile, generated, presentation and propagated as separate
   declarations that may not overlap. This proposal makes the shipped contract
   match them. [Where the documents disagree](#where-the-documents-disagree)
   lists what differs.
@@ -152,9 +152,9 @@ Within one extraction the Engine rejects every overlap:
 <!-- prettier-ignore -->
 | | volatile | generated | a generated basis or a propagated cause | presentation | propagated |
 |---|---|---|---|---|---|
-| **volatile** | allowed (tighter bound wins) | `generated-volatile` | `volatile-basis` | rejected by 0211 | rejected by 0211 |
-| **generated** | `generated-volatile` | `duplicate-generated` when identical | `generated-basis` | rejected by 0211 once it names generated paths (see [disagreements](#where-the-documents-disagree)) | rejected by 0211 |
-| **identity** (IDs, kinds, labels, endpoints, anything matching reads) | outside `/data/` | outside `/data/` | outside `/data/` | top-level `data` fields only | rejected by 0211 |
+| **volatile** | allowed (tighter bound wins) | `generated-volatile` | `volatile-basis` | rejected by the presentation-data record | rejected by the propagated-values record |
+| **generated** | `generated-volatile` | `duplicate-generated` when identical | `generated-basis` | rejected by the presentation-data record once it names generated paths (see [disagreements](#where-the-documents-disagree)) | rejected by the propagated-values record |
+| **identity** (IDs, kinds, labels, endpoints, anything matching reads) | outside `/data/` | outside `/data/` | outside `/data/` | top-level `data` fields only | rejected by the propagated-values record |
 
 A basis stays ordinary data. It isn't volatile, generated, presentation or
 propagated, and the Engine judges it only through its value, never as a data
@@ -259,8 +259,8 @@ newer readers read the artifacts older releases wrote.
    (`class-summaries`, `model-upgrades`) and fixtures write
    `extraction.generated`. Readers still accept the old form. The CLI warns when
    an extraction uses `volatile[].generated`, naming the replacement, as it
-   warned about the flat definition layout until 0.16.0. The pull request opens
-   the removal issue (0213).
+   warned about the flat definition layout until 0.16.0. The pull request
+   schedules the removal in `.deprecations.yaml` (0213).
 3. **v1.** `extraction/v1` and `comparison/v1`, at or before 1.0, leave the old
    fields out entirely. v1 code reads a v0 artifact through one upgrade step at
    its edge, which moves each old-form declaration and entry to the new lists,
@@ -355,24 +355,26 @@ section: renderer-authors
 
 ## Where the documents disagree
 
-Read on December 27, 2026, from `main` for presentation
-([0211](../../../.decisions/0211-only-structured-facts-are-compared.md), merged
-from [#1616](https://github.com/githubnext/projections/pull/1616)) and from the
-branch of [#1660](https://github.com/githubnext/projections/pull/1660)
-(propagated, 0211, last pushed at 9:41 PM). This list is for their authors and
-the owner to settle, not settled here.
+Read on December 27, 2026, from `main` for presentation (the presentation-data
+record, merged from [#1616](https://github.com/githubnext/projections/pull/1616)
+and since part of
+[0211](../../../.decisions/0211-only-structured-facts-are-compared.md)) and from
+the branch of [#1660](https://github.com/githubnext/projections/pull/1660)
+(propagated, last pushed at 9:41 PM). This list is for their authors and the
+owner to settle, not settled here.
 
 1. **Generated's definition.** The shipped contract and design say "produced
    from an identifiable input", whatever produced it. The owner's definition,
    used here and in #1660 ("an external semantic computer, a large language
    model"), is narrower. The presentation design's comparison table says "worded
    freely from a basis", which fits either.
-2. **Presentation's guard after the split.** 0211 forbids a presentation field
-   that a `volatile` path targets or that holds a generated value's basis. Today
-   a generated path is a volatile path, so that also covers generated values.
-   Once generated has its own list, 0211 needs to say "a `volatile` or
-   `generated` path", or a field could be both generated and presentation. #1660
-   already says "a volatile path, a generated value or its basis".
+2. **Presentation's guard after the split.** The presentation-data record
+   forbids a presentation field that a `volatile` path targets or that holds a
+   generated value's basis. Today a generated path is a volatile path, so that
+   also covers generated values. Once generated has its own list, that record
+   needs to say "a `volatile` or `generated` path", or a field could be both
+   generated and presentation. #1660 already says "a volatile path, a generated
+   value or its basis".
 3. **Which side's declaration applies.** Volatile and generated apply from
    either side, the stricter judgment winning; presentation and propagated apply
    only where both versions declare them. This proposal keeps generated on
@@ -384,20 +386,21 @@ the owner to settle, not settled here.
    [special values](../../concepts/special-values.md). They agree on substance,
    including the decision test's order. One should link to the other rather than
    both landing.
-5. **How many SDKs.** 0211 says "all six extractor SDKs", but the PHP SDK
+5. **How many SDKs.** The presentation-data record says "all six extractor
+   SDKs", but the PHP SDK
    ([its README](../../../packages/extractors/sdk-php/README.md)) has since made
    seven. This proposal says "every extractor SDK".
 6. **Where generated values are listed.** #1660's side-by-side table lists them
    in `varied`, with `generated` and `because`, which is the shipped wire
-   format; it leaves the split to this decision. If 0211 is accepted, that cell
-   reads `generated`.
+   format; it leaves the split to this decision. If the peers record is
+   accepted, that cell reads `generated`.
 
 Settled since the first draft: #1660 renamed derived values to **propagated**
 and named their pointer `cause`, so "basis" keeps one meaning, the inputs that
 judge a generated value. #1660's presentation step now uses the owner's approved
-0211 wording, as the page does. Its earlier "another field" source became "facts
-outside its item". Both drafts agree that only volatile and generated values
-(with an equal basis) are excused in a rerun.
+presentation-data wording, as the page does. Its earlier "another field" source
+became "facts outside its item". Both drafts agree that only volatile and
+generated values (with an equal basis) are excused in a rerun.
 
 ## Open questions
 

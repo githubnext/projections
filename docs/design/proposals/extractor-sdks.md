@@ -1996,12 +1996,12 @@ The owner's decisions:
     [extractors are self-contained](#extractors-are-self-contained)).
 19. **CEL isn't a central tier** (2026-12-18; superseded 2026-12-26). Whether an
     extractor's options accept an expression language was that extractor's own
-    design. Superseded, after two more records, by
-    [0210](../../../.decisions/0210-conventions-are-code.md): extractors take
-    options with no expression hooks, a team's own conventions are code, and the
-    CEL hooks of `prisma-schema` and `go-orm-schema` and the Rust SDK's `hooks`
-    feature are removed. CEL in structural rules and custom comparators is
-    unchanged ([conventions](#conventions-options-then-code)).
+    design. Superseded, after two more records, by what
+    [0210](../../../.decisions/0210-conventions-are-code.md) now states: a
+    team's own conventions are code, never an expression hook. The CEL hooks of
+    `prisma-schema` and `go-orm-schema` and the Rust SDK's `hooks` feature are
+    removed. CEL in structural rules and custom comparators is unchanged
+    ([conventions](#conventions-options-then-code)).
 
 20. **What ships bundled** (2026-12-18). The CLI bundles the extractors for
     language-neutral formats and the dependency and lockfile readers, in Rust.

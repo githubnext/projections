@@ -2,9 +2,9 @@
 
 Status: **draft.** Decision
 [0211](../../.decisions/0211-only-structured-facts-are-compared.md) makes the
-four kinds peers, each declared in its own list. Volatile, generated and
-presentation values ship today, with generated values still declared on
-`volatile` until they move to their own list
+four kinds peers, each declared as such; the designs give each its own list.
+Volatile, generated and presentation values ship today, with generated values
+still declared on `volatile` until they move to their own list
 ([proposal](../design/proposals/generated-declarations.md)). Propagated values
 are proposed in [#1660](https://github.com/githubnext/projections/pull/1660).
 This page defines all four side by side; the

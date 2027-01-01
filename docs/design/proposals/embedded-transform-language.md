@@ -1062,8 +1062,9 @@ a custom language (above).
 ## Decisions for the owner
 
 One at a time, in order; each later one assumes the earlier ones. All are taken:
-1 to 5 by [0210](../../../.decisions/0210-conventions-are-code.md), and 6 to 8
-as [Starlark scripts](../../guides/starlark-scripts.md) records.
+1 to 5 by since-retired records whose outcome
+[0210](../../../.decisions/0210-conventions-are-code.md) states, and 6 to 8 as
+[Starlark scripts](../../guides/starlark-scripts.md) records.
 
 1. **Provide an embedded scripting utility at all**, for extractors written in
    Rust to offer, or leave customizing a built-in extractor to a local extractor

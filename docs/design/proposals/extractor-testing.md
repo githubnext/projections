@@ -71,7 +71,7 @@ paused issues close.
 | What do the SDKs provide?                                                                          | What they have now for unit tests (`Context`, `Graph`, `Pipeline`, stage factories), plus, in TypeScript and Python, a failure that is an error and per-request state. No fake file systems, no request builders, no validation.                                                          |
 | What does the CLI provide?                                                                         | `projections test extractors`: cases of fixture repositories with partial expectations and snapshots of the Engine's normalized extraction (or failure, or comparison), `--case` to run some, `--keep` to rerun a case under a debugger, and `preserves:` for extensions.                 |
 | Where does preservation live?                                                                      | One Rust function in the Engine, run by the CLI on a case's two extractions, with a built-in's documented exceptions as data.                                                                                                                                                             |
-| What happens to `fixtureRequest`, `isolated`, `matchGolden`, `compose` and the well-formed checks? | Frozen now; deprecated in every SDK once their replacements ship, each deprecation with a removal issue ([0213](../../../.decisions/0213-deprecation-before-1-0.md)); then removed. Ruby's and Swift's, which hadn't shipped, are removed before 0.15.0, the owner decided.               |
+| What happens to `fixtureRequest`, `isolated`, `matchGolden`, `compose` and the well-formed checks? | Frozen now; deprecated in every SDK once their replacements ship, each with its removal scheduled ([0213](../../../.decisions/0213-deprecation-before-1-0.md)); then removed. Ruby's and Swift's, which hadn't shipped, are removed before 0.15.0, the owner decided.                     |
 | What happens to #2026 and the paused issues?                                                       | The family leaves the SDK conformance suite now, taking its gaps with it (258 of the suite's 351 now that Ruby's and Swift's harnesses are gone; 314 of 407 when this was written); its cases stay as a test of the Engine's reading. The ten issues close as not planned, pointing here. |
 
 ## Settled decisions this touches
@@ -79,16 +79,12 @@ paused issues close.
 - [contribute a built-in extractor](../../guides/contribute-a-built-in-extractor.md)
   A built-in's end-to-end tests are data cases, run by one runner through the
   CLI. This proposal gives teams what built-ins already have, and for the same
-  reason:
-  [contribute a built-in extractor](../../guides/contribute-a-built-in-extractor.md)
-  rejected "calling extractors in-process from the test" because "it skips the
-  CLI's definition, trust, normalization and failure reporting, which are what
-  users get". The customer-facing helpers are that rejected alternative. The
+  reason: a case never calls an extractor in-process, because that would skip
+  the CLI's definition, trust, normalization and failure reporting, which are
+  what users get. The customer-facing helpers are that rejected alternative. The
   built-ins' runner stays as it is until `extractor.test.yaml` can express its
-  cases; then it moves onto `projections test extractors`, with a record that
-  supersedes
-  [contribute a built-in extractor](../../guides/contribute-a-built-in-extractor.md)
-  ([settled](#settled-questions)).
+  cases; then it moves onto `projections test extractors`, and the guide changes
+  with it ([settled](#settled-questions)).
 - [0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md)
   Each SDK depends on its language alone. This is about the SDK package's
   runtime dependencies, not about how a team tests. Nothing here adds a
@@ -121,7 +117,7 @@ paused issues close.
   run inside the CLI and have no in-language harness at all, so runner-side
   tests are the only kind that reach them.
 - [0213](../../../.decisions/0213-deprecation-before-1-0.md) Deprecation is
-  optional before 1.0, and each shipped deprecation has a removal issue. These
+  optional before 1.0, and each deprecation's removal is scheduled. These
   helpers have shipped, so this proposal deprecates rather than breaks.
 - [AGENTS.md](../../../AGENTS.md) Recorded debt only steps down. Removing the
   `well-formed` family removes its gaps; nothing adds any.
@@ -892,9 +888,9 @@ once what replaces it covers what its callers do:
    has shipped by then).
 4. **When TypeScript and Python keep subject anchors per request**: deprecate
    `isolated`.
-5. Each deprecation's pull request opens its removal's tracking issue, and the
-   release notes list it under behavior changes, as 0213 requires. Removal comes
-   in a later release, closing its issue.
+5. Each deprecation's pull request schedules its removal in `.deprecations.yaml`
+   (0213), and the release notes list it under behavior changes. Removal comes
+   in a later release, deleting its entry.
 
 Every step waits for first-party callers: each helper is deprecated only once no
 first-party code calls it (0209).

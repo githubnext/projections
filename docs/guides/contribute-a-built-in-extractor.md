@@ -438,6 +438,9 @@ storefront, a billing service), and compare two revisions of a project.
   ([format](../../packages/extractors/README.md#end-to-end-cases)). Write and
   review a case's outcome with
   `PROJECTIONS_UPDATE_GOLDEN=1 npm run tools -- test extractor-cases --filter <id>/<case>`.
+  A case runs the extractor through the `projections` CLI, never in-process from
+  a test: calling it in-process would skip the CLI's definition, trust,
+  normalization and failure reporting, which are what users get.
 - **Focused tests** for each rule the reading code applies, in the extractor's
   or the library's tests.
 - **The conformance test** in the library, composing a sample convention.

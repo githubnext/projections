@@ -346,7 +346,8 @@ fact held a non-default value and the other side holds the default (a
 `ref struct` that became a plain struct, against a base from before `refLike`),
 this fact reports nothing. The change still shows where another fact or the
 signature records it, and the rules' recovery (section 4) classifies it. That is
-the limit beside [0205](../../../.decisions/0205-correctness-first.md): an older
+the limit beside
+[0206](../../../.decisions/0206-unknown-rather-than-a-guess.md): an older
 extraction can't report what it never recorded, and nothing here claims it did.
 
 Facts are compared after the volatile and presentation paths the Engine already
@@ -496,7 +497,7 @@ presentation or volatile. An SDK conformance case checks `editions` and
 author remembers, and four .NET facts got three different mechanisms. It also
 hides changes: a path in `ONE_SIDED` is skipped whenever one side lacks it, so
 if the head's value is one the base's extractor couldn't have seen, the change
-is silently nothing. 0205 forbids exactly that. And the allowlist lives in the
+is silently nothing. 0206 forbids exactly that. And the allowlist lives in the
 Engine, so third-party extractors can't add their facts to it.
 
 **B. Defaults alone, with no editions.** The schema declares defaults, and an

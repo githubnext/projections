@@ -54,10 +54,11 @@ remembered.
   This is why plain strings are rejected below.
 - [0209](../../../.decisions/0209-built-ins-from-public-parts.md): the fix lives
   in the five public SDKs, and built-ins get it the same way any extractor does.
-  A new SDK concept needs the owner's sign-off, which this one has.
+  The owner has signed off on the new SDK concept.
 - [0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md):
-  bundled extractors are versioned, and their changed output is attributed to
-  the version ([migration](#migration)).
+  language-neutral formats are read by extractors bundled in the CLI. Each is
+  versioned, and its changed output is attributed to the version
+  ([migration](#migration)).
 - [AGENTS.md](../../../AGENTS.md): the shared fixture's gaps can only shrink.
 - [extractions](../../contracts/extractions.md): reserved forms appear only in
   written free-form data (`data` and `metadata`) as single-key objects, a real
@@ -92,7 +93,7 @@ what we have today.
 ambiguous. The number `9223372036854775807` and the string
 `"9223372036854775807"` are written identically, so a default that changes from
 one to the other compares as unchanged, and renderers can't tell a number from
-text. That's the silent, invisible change 0205 rules out. It also changes the
+text. That's the silent, invisible change 0206 rules out. It also changes the
 field's type only for some values, unlike protobuf's mapping.
 
 **(c) A tagged object, only for out-of-range numbers.**
@@ -286,7 +287,7 @@ database renderer). Counts, sizes and scales never come close.
   known. Digests and comparisons of saved extractions don't change.
 - **Versions.** Built-ins whose output changes are the ones that used to fail on
   such input: `kubernetes-resources`, `github-actions-jobs` and
-  `django-migrations`. Each takes a minor bump, recorded in provenance (0208).
+  `django-migrations`. Each takes a minor bump, recorded in provenance.
   `openapi-spec` writes its bounds into text, so its goldens shouldn't move. If
   they do, it gets a bump too.
 - **#1727 and #499.** Rework #1727 rather than merge it as is. Merged first, it
@@ -298,7 +299,8 @@ database renderer). Counts, sizes and scales never come close.
 
 ## Work breakdown
 
-Readers first, as in 0205. Each PR leaves `main` releasable.
+Readers first, as the public API fidelity rollout was. Each PR leaves `main`
+releasable.
 
 1. **Contract and schema.** `$defs/exactNumber`, the `ExactNumber` type, the
    contract section with its "Reserved forms" list, and the `unsafe-integer`

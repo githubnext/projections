@@ -18,7 +18,7 @@ presentation is for how the ecosystem says it. The line isn't sharp, since an
 idiom can carry nuance the structured fields don't, so when unsure, an extractor
 models it as structured data.
 
-The first case is an `api/v0` declaration's `written` (decision 0211, in
+The first case is an `api/v0` declaration's `written` (recorded in
 [#1360](https://github.com/githubnext/projections/pull/1360)): its text as the
 language writes it, each fragment pointing into `contract`. When a printer
 changes its spacing, `written` changes and `contract` doesn't. That must never
@@ -123,8 +123,8 @@ Each row, explained:
     separately.
 - **Items, not values.** Presentation covers values on matched items. An item
   added or removed is still a change, whatever its presentation fields hold.
-- **Validation.** Presentation is still data. `written`'s structural check
-  (0211) is unchanged, and data-rule types still apply.
+- **Validation.** Presentation is still data. `written`'s structural check is
+  unchanged, and data-rule types still apply.
 - **Canonical form and digest.** Presentation stays in, along with the
   declarations. An extraction's digest is its identity. Two extractions that
   render differently aren't the same artifact, and a cache keyed on the digest
@@ -135,8 +135,8 @@ Each row, explained:
 `ONE_SIDED = [["contract", "printed"]]` is a different rule:
 
 - When both sides have `printed`, it is compared. It's a compatibility fact
-  ([0205](../../.decisions/0205-correctness-first.md)): a printed change is an
-  API change.
+  ([0206](../../.decisions/0206-unknown-rather-than-a-guess.md)): a printed
+  change is an API change.
 - It's skipped only when one side lacks it, because extractions from before
   `printed` existed don't know it. Missing means "unknown", not "removed".
 
@@ -221,8 +221,8 @@ stays compatible, but Rust source doesn't, so the changelog calls that out:
 | Go         | `Presentation`             | `Extraction.Presentation []Presentation`  |
 | .NET       | `Presentation`             | `Extraction.Presentation`                 |
 
-The `Written` builders (0211) don't declare anything: the schema does. The SDK
-concepts table (`sdk-concepts.ts`) gains a "presentation declaration" row.
+The `Written` builders don't declare anything: the schema does. The SDK concepts
+table (`sdk-concepts.ts`) gains a "presentation declaration" row.
 
 ### The name
 
@@ -247,8 +247,8 @@ unused in the schemas and reads plainly: "display fields never change".
 The guarantee is that `written`'s own changes (its fragments, pointers and
 kinds) are never a change. It doesn't make every reformatting free:
 
-- `data.signature` stays a compared field in v0 (0211). A printer that changes
-  the joined text still changes `signature`.
+- `data.signature` stays a compared field in v0. A printer that changes the
+  joined text still changes `signature`.
 - Where a declaration has no `signature`, `written` is skipped entirely, and its
   facts are compared through `contract`, which the fragments point into.
 

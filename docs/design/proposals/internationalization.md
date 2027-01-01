@@ -18,18 +18,20 @@ build, in order.
 
 ## Settled decisions this touches
 
-- [0222](../../../.decisions/0222-words-chosen-at-the-edge.md): the
-  architecture. Viewers of rendered projections are the audience, and authors'
-  tooling stays English. Producers emit structured messages
-  `{id, args, English fallback}`, and the Engine and CLI never translate.
-  Messages are MessageFormat 2 (MF2), formatted by `messageformat` until
-  browsers ship `Intl.MessageFormat`. Catalogs are typed data passed by the
-  host, typed by their English, an override beats a catalog, and a noun carries
-  every grammatical form translation needs. A repository may reword built-in
-  English. Interactive views follow the browser's locale; shared artifacts take
-  a `locale` input and a `--locale` flag. English is the only official language,
-  with per-message fallback. Fonts and full right-to-left layout are open. Every
-  slice below stays within it.
+- [0222](../../../.decisions/0222-words-chosen-at-the-edge.md): producers emit
+  structured messages with stable IDs, and typed catalogs word them in the
+  viewer's language only at the presentation edge, falling back to English. The
+  rest of the architecture, as a since-retired record set it out: viewers of
+  rendered projections are the audience, and authors' tooling stays English.
+  Producers emit structured messages `{id, args, English fallback}`, and the
+  Engine and CLI never translate. Messages are MessageFormat 2 (MF2), formatted
+  by `messageformat` until browsers ship `Intl.MessageFormat`. Catalogs are
+  typed data passed by the host, typed by their English, an override beats a
+  catalog, and a noun carries every grammatical form translation needs. A
+  repository may reword built-in English. Interactive views follow the browser's
+  locale; shared artifacts take a `locale` input and a `--locale` flag. English
+  is the only official language, with per-message fallback. Fonts and full
+  right-to-left layout are open. Every slice below stays within it.
 - [0212](../../../.decisions/0212-schemas-evolve-additively.md): every new field
   in a schema or the renderer protocol is additive, and the English text stays
   required beside it.
@@ -336,12 +338,11 @@ contract and the protocol schema describe `messages`; an `init` with and without
 
 ### 3. Catalog files for definitions
 
-> Landed. Where a definition keeps its catalogs is
-> [0222](../../../.decisions/0222-words-chosen-at-the-edge.md): one file per
-> language beside it, as below, with `projection.json` unchanged. The CLI reads
-> them with the definition (folder layout only), checks them against it (unknown
-> pointers, nouns without `other`, text and nouns swapped, file names that
-> aren't locale tags), reports a bad one as an
+> Landed. A definition keeps its catalogs in one file per language beside it, as
+> below, with `projection.json` unchanged. The CLI reads them with the
+> definition (folder layout only), checks them against it (unknown pointers,
+> nouns without `other`, text and nouns swapped, file names that aren't locale
+> tags), reports a bad one as an
 > [invalid definition](../../contracts/definitions.md#catalogs-a-definition-in-other-languages),
 > and records them as data in each extraction's `provenance.definitionCatalogs`,
 > outside the definition digest; hosts pass the after extraction's to the view.
@@ -550,8 +551,8 @@ These are open within 0222; none reopens it.
 - **Layout under longer words.** A pseudo-locale and a right-to-left run of the
   renderer harness's layout checks, and measuring words by their font rather
   than counting characters for status cells and graph cards.
-- **Fonts and right-to-left layout** stay open in 0222: system fonts for
-  non-Latin scripts for now, and CSS logical properties
+- **Fonts and right-to-left layout** stay open: system fonts for non-Latin
+  scripts for now, and CSS logical properties
   ([linting](../../maintainers/linting.md), in progress) as the base for
   right-to-left.
 

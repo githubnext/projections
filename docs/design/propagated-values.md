@@ -22,17 +22,20 @@ of their own.
 - [0209](../../.decisions/0209-built-ins-from-public-parts.md): the Helm
   built-in stays a composition of public parts, and a cause names items in the
   same extraction, never another extractor's output.
-- [0205](../../.decisions/0205-correctness-first.md): `contract.printed` is a
-  compatibility fact, so it is never presentation or propagated.
+- [0206](../../.decisions/0206-unknown-rather-than-a-guess.md):
+  `contract.printed` is a compatibility fact, so it is never presentation or
+  propagated.
 - [0219](../../.decisions/0219-layout-from-meaning.md): layout follows
   extraction meaning, not saved positions.
 - [Presentation data](presentation-data.md): propagated values share its Engine
   path and stay a separate concept.
-- Proposed 0211, volatile, generated, propagated and presentation values are
-  peers ([#1873](https://github.com/githubnext/projections/pull/1873)): it
-  records how the four kinds relate, and #1873 adds the canonical special values
-  page, `docs/concepts/special-values.md`. This design doesn't restate or add a
-  second one.
+- A proposed record that volatile, generated, propagated and presentation values
+  are peers, since folded into
+  [0211](../../.decisions/0211-only-structured-facts-are-compared.md)
+  ([#1873](https://github.com/githubnext/projections/pull/1873)): it records how
+  the four kinds relate, and #1873 adds the canonical special values page,
+  `docs/concepts/special-values.md`. This design doesn't restate or add a second
+  one.
 
 ## The problem
 
@@ -100,10 +103,11 @@ value is a `volatile` declaration with `"generated": true`. It is defined as
 LLM-written summary", which is broader than a language model's output.
 [`generated-values.md`](generated-values.md) also describes it as volatile with
 "a different kind of tolerance". This design doesn't change that wire format.
-[#1873](https://github.com/githubnext/projections/pull/1873) would split it:
-proposed 0211 has each kind declared in its own list. The table below describes
-the concepts, not how the wire format nests them. If 0211 is accepted, a
-comparison lists generated values under `generated` rather than `varied`.
+[#1873](https://github.com/githubnext/projections/pull/1873) would split it: the
+proposed peers record has each kind declared in its own list. The table below
+describes the concepts, not how the wire format nests them. If that record is
+accepted, a comparison lists generated values under `generated` rather than
+`varied`.
 
 ## Side by side
 
@@ -273,10 +277,10 @@ An extraction carries a top-level `propagated` list next to `volatile` and
 ```
 
 - `path` is a `/data/` JSON pointer with RFC 6901 escapes. It covers the value
-  at that path, not the structure around it. It has no `*` segments for now.
-  0211 rejected wildcards because one could silence real changes. A propagated
-  difference stays listed, so the risk is smaller, but the first user doesn't
-  need one.
+  at that path, not the structure around it. It has no `*` segments for now. The
+  earlier presentation-data record rejected wildcards because one could silence
+  real changes. A propagated difference stays listed, so the risk is smaller,
+  but the first user doesn't need one.
 - `collection` is `entities` (the default) or `relationships`. `kinds` is an
   optional nonempty list of unique kinds.
 - `cause` is required. A declaration without one is invalid (`missing-cause`).
@@ -348,10 +352,10 @@ its own extraction and for its own item's kind, with the same `cause` pointer,
 and each item carries its cause. If the two versions name different pointers, or
 either item lacks its cause, the path compares as ordinary data for that pair.
 This keeps a cause path from being skipped on a side where it's ordinary data.
-This is 0211's rule, not `volatile`'s either-side rule. The earlier draft of
-this proposal used either side. A newer extractor could then demote a fact the
-older extraction counted. The cost is one comparison that straddles the change
-and counts the difference once.
+This is the presentation-data rule, not `volatile`'s either-side rule. The
+earlier draft of this proposal used either side. A newer extractor could then
+demote a fact the older extraction counted. The cost is one comparison that
+straddles the change and counts the difference once.
 
 When a propagated value or its cause differs, including when it's on one side
 only, the change lists it in a separate additive `propagated` field:

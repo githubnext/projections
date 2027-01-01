@@ -19,10 +19,11 @@ take no expression language: what options can't say is a stage in the team's own
 language, or, for a built-in with no programming language of its own to be
 customized in that [offers Starlark scripts](../guides/starlark-scripts.md)
 (`openapi-spec`, for one), a Starlark script (experimental, and run only with
-`--trust`). [Decision 0210](../../.decisions/0210-conventions-are-code.md) has
-every such built-in, including those that read the repository itself or a tool's
-output, offer scripts in time; until one does, a definition that gives it a
-script fails to load. How the framework itself is configured, such as GORM's
+`--trust`). [Decision 0210](../../.decisions/0210-conventions-are-code.md) makes
+a script the way to customize a built-in with no language of its own, so every
+such built-in, including those that read the repository itself or a tool's
+output, is to offer scripts in time; until one does, a definition that gives it
+a script fails to load. How the framework itself is configured, such as GORM's
 table prefix, is an option rather than a convention: when `go-orm-schema` moves,
 its package takes it as an option of its own. See
 [built-ins from public parts](../design/built-ins-from-public-parts.md).

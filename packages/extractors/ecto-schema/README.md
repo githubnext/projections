@@ -44,11 +44,13 @@ small custom extractor; see [Extending](#extending).
 Elixir 1.16 or newer, on Erlang/OTP 25 or newer, on `PATH` outside the examined
 repository: the machine's Elixir runs the program. Before this release the
 built-in needed nothing; built-ins for a code ecosystem are written in its
-language and may need its runtime
-([0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md)).
-A revision with no Elixir source in a `lib` directory and no migration has no
-schema, which the built-in says without Elixir. Nothing is installed, and a
-missing or older Elixir fails the extraction, saying what it found.
+language
+([0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md))
+and may need its runtime, which Projections never installs
+([0202](../../../.decisions/0202-runs-last-on-the-teams-setup.md)). A revision
+with no Elixir source in a `lib` directory and no migration has no schema, which
+the built-in says without Elixir. Nothing is installed, and a missing or older
+Elixir fails the extraction, saying what it found.
 
 It reads the sources as text and never runs the application, so it needs no
 `--trust`, no network, no Mix, no dependencies and no database. Because Erlang

@@ -5,10 +5,10 @@ until someone offers to
 ([#871](https://github.com/githubnext/projections/issues/871)).** Nothing here
 is implemented. The design is settled first, so that a contributor who offers to
 build `react-native-modules` gets an answer to every detail. It recommends how
-one extractor, in TypeScript, reads the native side of a React Native project;
-[decision 0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md)
-records the general rule that answer implies. The
-[open questions](#open-questions) remain open.
+one extractor, in TypeScript, reads the native side of a React Native project,
+and the general rule that answer implies, within the one seam of
+[decision 0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md).
+The [open questions](#open-questions) remain open.
 
 ## The recommendation
 
@@ -43,9 +43,8 @@ what would make it worth revisiting.
   TypeScript or Flow, `codegenConfig` is in `package.json` and codegen is a
   JavaScript package. So the extractor is TypeScript, on the TypeScript SDK,
   even though most of what it reads is Objective-C, Swift, Kotlin, Java and C++.
-  How it reads that source is its own concern ("how an extractor reads its
-  source, and any helper it runs, are its own"). The recommendation adds no seam
-  to core.
+  How it reads that source, and any helper it runs, are its own concern. The
+  recommendation adds no seam to core.
 - [The extractor SDKs plan](extractor-sdks.md)
   ([#1876](https://github.com/githubnext/projections/pull/1876) revises it): the
   package is `@githubnext/projections-react-native`, bundled with the CLI until
@@ -65,7 +64,8 @@ what would make it worth revisiting.
   (`react-native.config.js`), is repository tooling, so the optional mode that
   does it ([inputs](#inputs)) requires `--trust`. A built-in for a code
   ecosystem may also require its runtime: this one requires Node.js, which every
-  React Native project has, and never installs it.
+  React Native project has, and Projections never installs it
+  ([0202](../../../.decisions/0202-runs-last-on-the-teams-setup.md)).
 - [0214](../../../.decisions/0214-network-never-a-surprise.md): no surprise
   network use. Nothing here touches the network: the grammars are files inside
   the package, loaded from disk, and codegen reads only what is installed.
@@ -485,9 +485,8 @@ TypeScript extractor can't compose the Rust `swift-api` library or a Java SDK
 library, and no extractor reads another's output. Without a facts layer
 ([0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md))
 there's no place for a Swift reader's findings to meet a Kotlin reader's. Making
-it work means superseding 0209 with a way to combine across languages, which
-0209 says needs a record of its own, or writing the extractor in Rust,
-against 0208.
+it work means a new record superseding 0209 with a way to combine across
+languages, or writing the extractor in Rust, against 0208.
 
 **On real code.** Worse than it sounds even if allowed:
 
@@ -629,10 +628,10 @@ Plainly, why:
   reason, and the corpus pins exactly the constructs the extractor relies on, so
   a grammar upgrade that loses one fails a test, not a projection.
 
-[Decision 0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md)
-records the rule this implies for any extractor that reads another language's
-source: a parser it pins, not a core service and not text matching to find
-declarations.
+For any extractor that reads another language's source, this implies a parser it
+pins, not text matching to find declarations, and not a core service, which
+[decision 0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md)
+rules out.
 
 ### Why not a parsing service in core
 
@@ -840,9 +839,10 @@ JavaScript calls a module's members by name, so a member's name identifies it
 within its module; a schema holding two members with one name (an overloaded
 method, if a codegen version accepts one) fails the extraction, naming both. Two
 specs registering one JavaScript name for one platform fail the extraction,
-naming both files ([0205](../../../.decisions/0205-correctness-first.md)); one
-per platform (`NativeFoo.ios.ts`, `NativeFoo.android.ts`) is one row. The
-catalog's `IDENTITY_VERSIONS` gets an entry from the start.
+naming both files
+([0206](../../../.decisions/0206-unknown-rather-than-a-guess.md)); one per
+platform (`NativeFoo.ios.ts`, `NativeFoo.android.ts`) is one row. The catalog's
+`IDENTITY_VERSIONS` gets an entry from the start.
 
 ### Inputs
 

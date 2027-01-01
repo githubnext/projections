@@ -27,10 +27,10 @@ in another. The Inspector's "Theme: Dark" picks a color mode. The embedding
 bridge's `tokens` aren't theme tokens. This proposal catalogs every theme-like
 concept and where it is set, gives each one name with a test for telling it
 apart from its neighbors, and proposes the flags, URL parameters, protocol
-fields and APIs under those names. Before 1.0 any of these may break, as long as
-the release notes say so
-([0213](../../../.decisions/0213-deprecation-before-1-0.md)), so every breaking
-change below is marked, with its release-note line drafted.
+fields and APIs under those names. Before 1.0 any of these may break
+([0213](../../../.decisions/0213-deprecation-before-1-0.md)) if the release
+notes say so, so every breaking change below is marked, with its release-note
+line drafted.
 
 ## Recommendation
 
@@ -64,9 +64,9 @@ flag (`check_theme`, `ThemeOption`).
   where swapping components is discussed, and it has to reckon with 0223 on its
   own.
 - [0213](../../../.decisions/0213-deprecation-before-1-0.md), breaking changes
-  before 1.0: every deprecation below ships with a tracking issue for its
-  removal, opened by the pull request that deprecates it, and is listed under
-  behavior changes.
+  before 1.0: every deprecation below schedules its removal in
+  `.deprecations.yaml`, in the pull request that deprecates it, and is listed
+  under behavior changes.
 - `--ci` becoming `--remote`: the precedent for renaming a flag with a hidden
   alias for one minor version. `--theme light,dark` → `--color-mode light,dark`
   follows it.

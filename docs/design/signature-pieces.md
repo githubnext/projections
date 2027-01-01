@@ -42,8 +42,9 @@ An API declaration has two parts, each with one job:
 If we started today, `written` would be the only stored text and the plain
 string would be derived from it. In api/v0 we can't get there by removing
 `data.signature`: schemas evolve strictly additively within a major version
-([0212](../../.decisions/0212-schemas-evolve-additively.md); "no deprecation
-windows" before 1.0 is about bundled extractors' versions, not schemas). So:
+([0212](../../.decisions/0212-schemas-evolve-additively.md); an earlier record's
+"no deprecation windows" before 1.0 was about bundled extractors' versions, not
+schemas). So:
 
 - **api/v0, now**: `written` is added, optional, shaped exactly as it would be
   from scratch. `data.signature` stays required and must equal `written` joined.
@@ -151,11 +152,11 @@ partial one.
   two text rules (`presentation` and `unrecordedTypeParameters`) read
   `signature`.
 - **`printed`** is unchanged: the toolchain's own print, a compatibility fact
-  ([0205](../../.decisions/0205-correctness-first.md)). A change only `printed`
-  shows stays `unknown` even when `signature` also changes. Where a toolchain
-  prints structured parts (Roslyn's `ToDisplayParts`, Swift's declaration
-  fragments), the extractor builds `written` from them, so it is as faithful
-  without being the same fact.
+  ([0206](../../.decisions/0206-unknown-rather-than-a-guess.md)). A change only
+  `printed` shows stays `unknown` even when `signature` also changes. Where a
+  toolchain prints structured parts (Roslyn's `ToDisplayParts`, Swift's
+  declaration fragments), the extractor builds `written` from them, so it is as
+  faithful without being the same fact.
 - **Readers first**: `data` is open, so an Engine released before this accepts
   `written` but would count it arriving as a change. A release that ignores it
   goes out before any built-in writes it.

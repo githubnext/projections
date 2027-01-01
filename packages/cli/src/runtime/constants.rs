@@ -117,3 +117,8 @@ pub(super) const MIN_CONTAINER_FILE_BYTES: u64 = 64 * 1024 * 1024;
 /// left in a pipe takes longer to read. A pipe still open then is held by a process outside the group (a daemon it
 /// started, a credential helper), and waiting for it could last forever.
 pub(super) const READER_BOUND: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// How the runner resolves and matches a scope, as `projections check` records with each scope it verifies: a record
+/// made by another (a file input that held a directory of its name, a built-in's bracketed path read as a glob) no
+/// longer vouches for a scope. Raise it whenever resolving or matching a scope changes.
+pub(super) const SCOPE_RESOLUTION: u64 = 2;

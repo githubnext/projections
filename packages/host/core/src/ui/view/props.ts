@@ -66,6 +66,8 @@ export interface ProjectionViewProps {
    * renderer say the definition's words in the viewer's language from them. Absent: its English.
    */
   definitionCatalogs?: Readonly<Record<string, FrameCatalog>> | undefined
+  /** The BCP 47 locale the view words and formats in (`ProjectionOptions.locale`). Absent: the browser's. */
+  locale?: string | undefined
   beforeLabel?: string
   afterLabel?: string
   /**

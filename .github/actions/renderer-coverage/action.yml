@@ -10,11 +10,10 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@v6.5.0
+    # Node.js, and npm's cache, which a pull request restores and doesn't save (see the node action).
+    - uses: $/.github/actions/node
       with:
-        node-version-file: ${{ inputs.workspace }}/.node-version
-        cache: npm
-        cache-dependency-path: ${{ inputs.workspace }}/package-lock.json
+        workspace: ${{ inputs.workspace }}
     # The tests read the Wasm Engine's build; the toolchain rust-toolchain.toml pins builds it. As in the check action,
     # only pushes to main save the cache.
     - uses: Swatinem/rust-cache@v2.9.3

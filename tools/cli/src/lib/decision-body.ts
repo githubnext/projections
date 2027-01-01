@@ -39,9 +39,11 @@ export function statementOf(body: string): string {
 function prose(markdown: string): string {
   return plain(
     markdown
+      .split('\n')
+      .filter(line => !(line.includes('|') && /^[\s|:-]+$/u.test(line)))
+      .join('\n')
       .replaceAll(/^#+\s*/gmu, '')
       .replaceAll(/^\s*(?:[-*+]|\d+[.)])\s+/gmu, '')
-      .replaceAll(/^\s*\|?(?:\s*:?-+:?\s*\|)+\s*:?-*:?\s*$/gmu, '')
       .replaceAll('|', ' '),
   )
 }

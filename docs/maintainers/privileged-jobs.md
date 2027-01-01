@@ -13,11 +13,18 @@ what that job produced:
 The other publish jobs download the release's attested assets and check out
 nothing.
 
-Two kinds of privileged jobs still run code from a checkout, and are accepted:
+Three kinds of privileged jobs still run code from a checkout, and are accepted:
 
 - **dist's own jobs.** `plan`, `build-global-artifacts`, `host` and `announce`
   have `contents: write` and run only the pinned dist binary and `gh` over a
   checkout. They compile nothing.
+- **dist's native builds.** `build-local-artifacts` compiles the release with
+  `id-token: write` and `attestations: write`, because dist attests what it
+  builds (`github-attestations` in `dist-workspace.toml`). In dist 0.34.0,
+  turning that off also drops the job's read-only `contents` permission and
+  leaves it with the workflow's `contents: write`, which is worse. So it stays.
+  release-approval attests the same assets again once a person approves the
+  release, and every publish job verifies that attestation, not dist's.
 - **The pull request comment.** The comment and image jobs of the pull request
   workflows have `pull-requests: write`, and the image job also has
   `contents: write`. They run the Action's own code (its `artifact`, `comment`
@@ -27,5 +34,8 @@ Two kinds of privileged jobs still run code from a checkout, and are accepted:
 dist passes `secrets: inherit` to every workflow it calls, including
 release-inputs and release-proof, which need no secret. dist 0.34.0 has no
 setting to scope them (axodotdev/cargo-dist#2282), and `release.yml` is never
-edited by hand. A called workflow can read a secret only where its own YAML
-names one, and those two name none.
+edited by hand. So both workflows can read every secret the release can, through
+their `secrets` context (`${{ toJSON(secrets) }}` would expose them all). Today
+neither gives that context to any step, but that is a convention, not a
+boundary. Review a change to either workflow as if it held every release secret.
+A step that reads `secrets` there needs the same review as a privileged job.

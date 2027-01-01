@@ -44,6 +44,9 @@ test("a revision's facts word today's English label, byte for byte", () => {
     assert.equal(revisionLabelText({kind: 'commit', name, commit}, undefined, now), name)
   }
   assert.equal(revisionLabelText({kind: 'branch', name: 'cafe', commit}, undefined, now), 'cafe · 57b6e797')
+  // A branch or tag is a name, though it looks like its commit's hash.
+  assert.equal(revisionLabelText({kind: 'branch', name: '57b6e79', commit}, undefined, now), '57b6e79 · 57b6e797')
+  assert.equal(revisionLabelText({kind: 'tag', name: '57b6e797', commit}, undefined, now), '57b6e797 · 57b6e797')
   assert.equal(
     revisionLabelText({kind: 'working-tree', name: 'working-tree', uncommitted: true}, undefined, now),
     'Working tree · uncommitted changes',

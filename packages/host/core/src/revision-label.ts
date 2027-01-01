@@ -124,9 +124,13 @@ function namesCommit(name: string, commit: string): boolean {
   return lower === commit.toLowerCase() || (abbreviatedHash.test(name) && commit.toLowerCase().startsWith(lower))
 }
 
-/** The short commit a revision label shows beside a named ref (`HEAD~30 · 57b6e797`); none for a commit named by itself. */
+/**
+ * The short commit a revision label shows beside a named ref (`HEAD~30 · 57b6e797`); none for a commit named by its
+ * hash. A branch or tag is a name whatever it looks like (a branch may be called `57b6e79`), so it keeps its commit.
+ */
 function besideCommit(facts: RevisionFacts): string | undefined {
-  if (facts.kind === 'working-tree' || !facts.commit || namesCommit(facts.name, facts.commit)) return undefined
+  if (facts.kind === 'working-tree' || !facts.commit) return undefined
+  else if (facts.kind === 'commit' && namesCommit(facts.name, facts.commit)) return undefined
   else return facts.commit.slice(0, shortCommitLength)
 }
 

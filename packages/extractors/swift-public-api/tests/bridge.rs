@@ -2,6 +2,10 @@
 //! reads, which needs no Swift. Its library's own tests, its goldens among them, are Swift's
 //! (`packages/extractors/swift-api/Tests`); with Swift 6.4 or newer on PATH, the program runs here too, through the
 //! bridge, and writes the goldens byte for byte.
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; extractors start theirs through Context::tool"
+)]
 
 use projections_extractor_sdk::{Context, repository_files, testing};
 use projections_extractor_swift_public_api::{collect, programs, requires_trust};

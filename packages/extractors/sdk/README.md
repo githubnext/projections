@@ -127,6 +127,16 @@ example with tests.
   examined repository, the directory it runs in or the checkout either is in,
   and on Windows only as an `.exe`. Under `--trust` on Windows, a batch file
   (`npm.cmd`) runs as the runner starts one.
+- `launch`: the Rust SDK and the Rust built-ins start programs through one
+  recorded place, so a run lists what that code started. That place is
+  `launch::launch`, which `cx.tool` and the SDK's own Git start through; use it
+  directly only for what `cx.tool` can't run, such as a server the extractor
+  speaks to while it runs. Each start is recorded (program, purpose, directory,
+  how it ended), and the extractor reports them as `started` when the runner
+  asks
+  ([the programs an extractor started](../../../docs/contracts/extractor-started.md)).
+  `spawn` and `spawn_bounded` are deprecated: in a test context's `with_tools`,
+  run real tools with `testing::run_tool`.
 - `path`, `read_source`, `read_json` and `read_file`: repository-contained paths
   that never traverse symlinks, and bounded reads. JSON is parsed by the
   Engine's strict parser, which rejects duplicate keys and unsafe numbers;

@@ -1,6 +1,10 @@
 //! laravel-schema reads a commit from Git objects, with nothing on disk, as the runner gives a built-in that declares
 //! `access: files` a commit (`repository.mode` `git-objects`): its extraction is the one it writes for the same files in a
 //! directory, pinned in `tests/fixtures/goldens`.
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; extractors start theirs through Context::tool"
+)]
 
 mod common;
 

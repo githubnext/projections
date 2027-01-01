@@ -34,9 +34,11 @@ test('an item compiled only for tests is left out, and the lines after it keep t
   assert.deepEqual(findings('#[cfg(test)]\nmod tests;\nfn e() { Command::new("git"); }', rust), [3])
 })
 
-test('test files, the chokepoint and code outside the CLI are not read', () => {
+test('test files, the chokepoints and code outside the CLI and the extractor crates are not read', () => {
   assert.equal(rust.read('packages/cli/src/doctor/go.rs'), true)
   assert.equal(rust.read('packages/cli/src/runtime/process.rs'), true)
+  assert.equal(rust.read('packages/extractors/sdk/src/process.rs'), true)
+  assert.equal(rust.read('packages/extractors/mcp/src/session.rs'), true)
   for (const path of [
     'packages/cli/src/runtime/process/tests.rs',
     'packages/cli/src/runtime/process/program_tests.rs',
@@ -44,10 +46,13 @@ test('test files, the chokepoint and code outside the CLI are not read', () => {
     'packages/cli/src/explore/nestjs/tests.rs',
     'packages/cli/tests/execution.rs',
     'packages/cli/build.rs',
-    'packages/extractors/sdk/src/process.rs',
+    'packages/extractors/sdk/src/launch/tests.rs',
+    'packages/extractors/mcp/tests/session.rs',
+    'packages/extractors/sdk/examples/conformance.rs',
+    'packages/engine/src/lib.rs',
   ]) {
     assert.equal(rust.read(path), false, path)
   }
   assert.equal(rustTestFile('packages/cli/src/runtime/process/launch.rs'), false)
-  assert.equal(rust.chokepoint, 'packages/cli/src/runtime/process/launch.rs')
+  assert.deepEqual(rust.chokepoints, ['packages/cli/src/runtime/process/launch.rs', 'packages/extractors/sdk/src/launch.rs'])
 })

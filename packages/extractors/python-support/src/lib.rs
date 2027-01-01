@@ -7,6 +7,13 @@
 //! libraries first on its path, and the request on stdin. `sys.path[0]` is its own directory, never the repository.
 //! Its extraction is read again here with `serde_json`, its exact numbers as the numbers they are
 //! (`numbers::read_written`), so its numbers are what a Rust built-in writes.
+#![cfg_attr(
+    test,
+    allow(
+        clippy::disallowed_methods,
+        reason = "tests start their fixtures' programs directly; extractors start theirs through Context::tool"
+    )
+)]
 
 mod interpreter;
 

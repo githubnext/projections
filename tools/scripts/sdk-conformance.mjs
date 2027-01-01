@@ -15,6 +15,7 @@ import {cargoTargetDirectory} from './cargo-target-directory.mjs'
 import {prepared} from './sdk-conformance/prepare.mjs'
 import {ratchet} from './sdk-conformance/ratchet.mjs'
 import {resultVerdict} from './sdk-conformance/result-cases.mjs'
+import {startedVerdict} from './sdk-conformance/started-cases.mjs'
 import {failuresVerdict, unrunNote, unrunnable} from './sdk-conformance/tool-cases.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -90,6 +91,7 @@ const pick = (value, wanted) => Object.fromEntries(Object.keys(wanted).map(key =
 const ownVerdicts = {
   failures: (family, testCase, answer) => failuresVerdict(testCase, answer, (logged, judged) => matched(family, judged, logged)),
   result: (_family, testCase, answer) => resultVerdict(testCase, answer),
+  started: (_family, testCase, answer) => startedVerdict(testCase, answer),
 }
 
 /** Whether a driver's answer is what the case expects, and if not, why. */

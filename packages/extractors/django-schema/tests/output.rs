@@ -6,6 +6,10 @@
 //! Django on `python3`. The goldens are Django 5.2's, the release that requirement installs; with another Django the
 //! test says so and checks nothing. The Django and Python versions in the metadata are written as `<django>` and
 //! `<python>`, and the scratch project and the interpreter as `<root>` and `<python-path>`.
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; extractors start theirs through Context::tool"
+)]
 
 use projections_extractor_django_schema::collect;
 use projections_extractor_sdk::{Context, Failed, Summaries, repository_files, testing};

@@ -53,7 +53,7 @@ fn words(failed: &Failed) -> Value {
 #[cfg(unix)]
 fn ran(script: &str) -> anyhow::Error {
     let argv = ["/bin/sh", "-c", script].map(str::to_owned);
-    crate::spawn_bounded(&argv, std::path::Path::new("/"), None, &Default::default(), 1024).unwrap_err()
+    crate::process::bounded(&argv, std::path::Path::new("/"), None, &Default::default(), 1024, None).unwrap_err()
 }
 
 #[cfg(unix)]
@@ -82,7 +82,7 @@ fn a_tool_s_ending_is_said_in_the_sdks_words_led_by_its_purpose() {
 #[test]
 fn a_tool_that_never_started_and_an_error_without_words_say_the_sdks() {
     let argv = ["/nonexistent/tool".to_owned()];
-    let missing = crate::spawn_bounded(&argv, std::path::Path::new("/"), None, &Default::default(), 10).unwrap_err();
+    let missing = crate::process::bounded(&argv, std::path::Path::new("/"), None, &Default::default(), 10, None).unwrap_err();
     let failed = Failed::summarized(&missing, Summaries::Sdk);
     assert_eq!(failed.summary, "Could not start /nonexistent/tool");
     assert_eq!(

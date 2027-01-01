@@ -6,7 +6,7 @@
 //! runs, so those cases run everywhere.
 
 use projections_extractor_command_output::collect;
-use projections_extractor_sdk::{Diagnostic, Failed, Summaries, spawn_bounded, testing};
+use projections_extractor_sdk::{Diagnostic, Failed, Summaries, testing};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
@@ -64,9 +64,7 @@ fn pin(name: &str, root: &Path, definition: Value, trusted: bool) {
         ("PATH".to_owned(), std::env::var("PATH").unwrap_or_default()),
         (GRANTED.to_owned(), "hello from the environment".to_owned()),
     ]);
-    let cx = cx
-        .with_environment(environment)
-        .with_tools(|call| spawn_bounded(call.argv, call.cwd, call.stdin, call.environment, call.max_stdout));
+    let cx = cx.with_environment(environment).with_tools(testing::run_tool);
     match testing::extract(&cx, collect) {
         Ok(extraction) => golden(
             &goldens.join(format!("{name}.json")),
@@ -375,7 +373,7 @@ fn a_failed_command_is_summarized_as_running_one() {
     let inputs = json!({"commands": [sh("broken", "printf 'secret\\n' >&2; exit 3")]});
     let cx = testing::trusted(root.path(), definition(inputs))
         .with_environment(BTreeMap::from([("PATH".to_owned(), std::env::var("PATH").unwrap_or_default())]))
-        .with_tools(|call| spawn_bounded(call.argv, call.cwd, call.stdin, call.environment, call.max_stdout));
+        .with_tools(testing::run_tool);
     let failed = Failed::summarized(&testing::extract(&cx, collect).unwrap_err(), Summaries::Sdk);
     assert_eq!(
         failed.summary,

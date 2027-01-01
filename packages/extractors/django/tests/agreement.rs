@@ -1,6 +1,10 @@
 //! The rules explore finds apps with, and `projections_django.migrations`' own copy, agree: both label the same apps
 //! for each layout, the built-in's fixtures and `apps.py` files written each way the reader here reads. Needs Python 3
 //! on `PATH`.
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; extractors start theirs through Context::tool"
+)]
 
 use projections_extractor_django::app_labels;
 use serde_json::{Value, json};

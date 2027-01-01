@@ -1,6 +1,10 @@
 //! Golden extractions of the fixtures (see `scripts/fixtures.mjs`) and the
 //! facts a reviewer relies on. Regenerate goldens with
 //! `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-github-agentic-workflows`.
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; extractors start theirs through Context::tool"
+)]
 
 use projections_extractor_github_agentic_workflows::collect;
 use projections_extractor_sdk::testing::{self, golden};

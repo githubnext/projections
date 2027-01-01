@@ -1,6 +1,10 @@
 //! The `projections_django` library's own tests (`packages/extractors/sdk-python/django/tests`), its extension
 //! conformance test among them, run with Python 3 and the Python SDK and the library on `PYTHONPATH`. They need no
 //! Django. And the programs the built-in declares it runs.
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; extractors start theirs through Context::tool"
+)]
 
 use std::path::Path;
 use std::process::Command;

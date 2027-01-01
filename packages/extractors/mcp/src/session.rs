@@ -9,12 +9,13 @@
 //! that outlives its launcher) stops with it, even when the extractor itself is killed.
 
 use anyhow::{Context as _, Result, anyhow, bail, ensure};
+use projections_extractor_sdk::launch::{Start, launch};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
-use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio as Piped};
+use std::process::{Child, ChildStdin, ExitStatus, Stdio as Piped};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -28,6 +29,9 @@ pub const MAX_PAGES: usize = 1000;
 
 /// The most of a server's stderr the session keeps: its end, which says why it failed.
 pub const MAX_STDERR: usize = 32 * 1024;
+
+/// Why the session starts the server, as the record of the programs the extractor started says it.
+const PURPOSE: &str = "Listing the MCP server's surface";
 
 /// How long the session waits for each step.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -184,6 +188,8 @@ enum Incoming {
 /// A server running as a child process, spoken to over its stdin and stdout.
 pub struct Stdio {
     child: Child,
+    /// Its start in the record of the programs the extractor started, which says how it ended.
+    start: Start,
     stdin: Option<ChildStdin>,
     incoming: Receiver<Incoming>,
     /// The end of what the server has written to stderr so far, kept as it arrives.
@@ -234,16 +240,16 @@ impl Stdio {
             !argv.is_empty() && !argv[0].is_empty() && argv.iter().all(|part| !part.contains('\0')),
             "The server's command must be a nonempty argv without NULs"
         );
-        let mut command = Command::new(&argv[0]);
-        command
+        let (mut child, start) = launch(&argv[0], Some(PURPOSE))
             .args(&argv[1..])
             .current_dir(directory)
             .env_clear()
             .envs(environment)
             .stdin(Piped::piped())
             .stdout(Piped::piped())
-            .stderr(Piped::piped());
-        let mut child = command.spawn().with_context(|| format!("Could not start {}", argv[0]))?;
+            .stderr(Piped::piped())
+            .spawn()
+            .with_context(|| format!("Could not start {}", argv[0]))?;
         let stdin = child.stdin.take().context("Missing the server's stdin")?;
         let stdout = child.stdout.take().context("Missing the server's stdout")?;
         let diagnostics = child.stderr.take().context("Missing the server's stderr")?;
@@ -258,6 +264,7 @@ impl Stdio {
         });
         Ok(Stdio {
             child,
+            start,
             stdin: Some(stdin),
             incoming: received,
             stderr,
@@ -328,6 +335,10 @@ impl Stdio {
                 }
             }
         };
+        match (status, stopped) {
+            (Some(status), Stopped::Exited) => self.start.ended(status),
+            _ => self.start.stopped(),
+        }
         // A process it started and left running can hold stderr open: what was read by then is kept.
         let _ = self.stderr_closed.recv_timeout(grace);
         let stderr = self.stderr.lock().map(|kept| kept.clone()).unwrap_or_default();

@@ -388,6 +388,7 @@ pub(crate) fn reported_by_tool(cx: &crate::Context, error: anyhow::Error) -> any
     for warning in warnings {
         cx.warn(warning);
     }
+    crate::launch::adopt(crate::launch::read_started(&failure.stdout));
     failed.into()
 }
 

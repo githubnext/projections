@@ -34,6 +34,12 @@ export const sdkTiers: readonly SdkTier[] = [
     description: "The extension test harness: what an extension preserves of a built-in's items, and the extractions it reads.",
   },
   {name: 'redaction', required: false, description: "#1179's shared Redaction utility."},
+  {
+    name: 'process-starts',
+    required: false,
+    description:
+      "The programs the SDK's own code starts, through its one place for them, reported beside the extraction or failure report.",
+  },
 ]
 
 /** The conformance suite's families. */
@@ -76,6 +82,13 @@ export const sdkFamilies: readonly SdkFamily[] = [
     name: 'contract',
     tier: 'core',
     description: "A constant of the contract by name, and the value the SDK uses: the contract's, which every SDK echoes.",
+  },
+  {
+    name: 'started',
+    tier: 'process-starts',
+    cases: 'sdk/started.json',
+    description:
+      "An extractor whose tool runner runs tools, with or without the runner's `PROJECTIONS_REPORT_STARTED`; the `started` it reports beside its extraction or failure report, and its exit status.",
   },
   {
     name: 'tokens',

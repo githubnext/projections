@@ -1,4 +1,8 @@
 //! What running a case in a database gives, and running the programs that do it.
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; extractors start theirs through Context::tool"
+)]
 
 use crate::shape::Shape;
 use std::process::Command;

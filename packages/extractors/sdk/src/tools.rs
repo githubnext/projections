@@ -157,6 +157,7 @@ impl<'cx> ToolCommand<'cx> {
             stdin: self.stdin.as_deref(),
             environment: &environment,
             max_stdout: cap.unwrap_or(limit),
+            purpose: self.purpose.as_deref().filter(|purpose| !purpose.trim().is_empty()),
         };
         cx.invoke_tool(&invocation, self.purpose.as_deref())
             .map_err(|error| held_to(error, cap, limit))

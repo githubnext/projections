@@ -1,7 +1,7 @@
 //! What the tests share: a context that runs the built-in's program with the machine's PHP.
 
 use projections_extractor_php_public_api::ID;
-use projections_extractor_sdk::{Context, repository_files, spawn_bounded, testing};
+use projections_extractor_sdk::{Context, repository_files, testing};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -25,5 +25,5 @@ pub fn context(root: &Path, inputs: Value) -> Context {
         .unwrap()
         .with_files(files)
         .with_environment(BTreeMap::from([("PATH".to_owned(), path)]))
-        .with_tools(|call| spawn_bounded(call.argv, call.cwd, call.stdin, call.environment, call.max_stdout))
+        .with_tools(testing::run_tool)
 }

@@ -1,5 +1,9 @@
 //! The result family (`.decisions/0070-extractor-result-file.md`): an extractor that prints around publishing its
 //! extraction to the file the request names, run as a process of its own through [`serve`].
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; extractors start theirs through Context::tool"
+)]
 
 use anyhow::{Context as _, Result, ensure};
 use projections_extractor_sdk::{Context, fail, serve};

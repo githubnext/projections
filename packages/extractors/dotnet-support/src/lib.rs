@@ -9,6 +9,13 @@
 //! repository's own `dotnet` and never restores or builds it. Each built-in's
 //! program builds the project and runs the helper itself, with the orchestration
 //! its C# library compiles in (`sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet`).
+#![cfg_attr(
+    test,
+    allow(
+        clippy::disallowed_methods,
+        reason = "tests start their fixtures' programs directly; extractors start theirs through Context::tool"
+    )
+)]
 
 use anyhow::{Context as _, Result, anyhow};
 use failure::{failing, invalid_input};

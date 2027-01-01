@@ -9,7 +9,7 @@
 //! helpers are Ruby: the library's golden test runs it.
 
 use projections_extractor_rails_routes::collect;
-use projections_extractor_sdk::{Context, Diagnostic, Failed, Summaries, repository_files, spawn_bounded, testing};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Summaries, repository_files, testing};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
@@ -73,7 +73,7 @@ fn context(root: &Path, inputs: Value) -> Context {
     testing::context(root, definition)
         .with_files(repository_files(root).unwrap())
         .with_environment(BTreeMap::from([("PATH".to_owned(), path)]))
-        .with_tools(|call| spawn_bounded(call.argv, call.cwd, call.stdin, call.environment, call.max_stdout))
+        .with_tools(testing::run_tool)
 }
 
 /// `extraction` with its entities and relationships in ID order, by UTF-16 code units, as an extraction is read.

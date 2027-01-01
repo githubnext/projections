@@ -508,6 +508,23 @@ pub const EXTRACTOR_CACHE: &str = "PROJECTIONS_EXTRACTOR_CACHE"
 The variable naming a custom extractor's own cache directory for its projection, the request's
 `cache.directory`: kept across runs and revisions for what it builds and downloads, never its extractions.
 
+### `launch::MAX_STARTED`
+
+```rust
+pub const MAX_STARTED: usize = 100
+```
+
+The most starts one extraction reports: the latest, as a run's log keeps the latest.
+
+### `launch::REPORT_STARTED`
+
+```rust
+pub const REPORT_STARTED: &str = "PROJECTIONS_REPORT_STARTED"
+```
+
+The variable the runner sets, to `1`, when it reads `started` beside the extraction or failure report: without it,
+an extractor reports nothing, as a runner that doesn't read the name would reject it.
+
 ### `OFFLINE_FROM_SNAPSHOT`
 
 ```rust
@@ -849,6 +866,48 @@ Sets an item's label from runs of code and text (`labelParts`), and
 returns it: the label is the runs joined. Empty runs are dropped and
 neighbors in one format joined; a label of one format is declared whole
 (`labelFormat`) instead, and an empty one not at all.
+
+### `launch::launch`
+
+```rust
+pub fn launch(program: impl AsRef<OsStr>, purpose: Option<&str>) -> Launch
+```
+
+`program`, to start for `purpose` (a few words, as `crate::ToolCommand::purpose` takes them; `None` for none),
+started as `Command::new` starts it: find the program first where it must be found some way of your own.
+
+### `launch::read_started`
+
+```rust
+pub fn read_started(stdout: &[u8]) -> Vec<Started>
+```
+
+The `started` of the failure report on `stdout`: none when it isn't one.
+
+### `launch::reporting`
+
+```rust
+pub fn reporting() -> bool
+```
+
+Whether the runner asked for `started`: `REPORT_STARTED` is `1`.
+
+### `launch::started`
+
+```rust
+pub fn started() -> Vec<Started>
+```
+
+The starts this process recorded, oldest first: at most `MAX_STARTED`, the latest.
+
+### `launch::take_started`
+
+```rust
+pub fn take_started(document: &mut Map<String, Value>) -> Vec<Started>
+```
+
+Takes `started` off an extraction (or failure report) `document`, returning those it can read: at most
+`MAX_STARTED`, the latest.
 
 ### `link_beneath`
 
@@ -2110,6 +2169,37 @@ pub use projections_tokens::latest;
 Token estimates, from the reference estimator: `estimate_tokens(text, version, family)`, the versions it ships and
 the newest of them. `Context::estimate_tokens` takes the version from the definition's `tokens`.
 
+### `launch`
+
+```rust
+pub mod launch
+```
+
+The Rust SDK and the Rust built-ins start programs through one recorded place, so a run lists what that code
+started. That place is `launch`: the tool runner behind `crate::Context::tool`, the SDK's own Git, and a
+program an extractor speaks to while it runs (an MCP server) all start through it. Each start is recorded
+(`started`), and when the runner asks (`REPORT_STARTED`) the extractor reports the record beside its extraction
+or failure report as `started`, which the runner adds to its own (`--verbose`, and a failed extraction's log). The
+record is an audit trail of that code, not a guarantee: what those programs start in turn, and what third-party
+libraries start internally, is invisible to it.
+
+Run a tool with `crate::Context::tool`: it checks trust, gives the tool its environment and bounds its output.
+Use `launch` itself only for what that can't run, such as a program the extractor speaks to while it runs.
+
+| Member | Signature | Description |
+|---|---|---|
+| `launch` | `pub fn launch(program: impl AsRef<OsStr>, purpose: Option<&str>) -> Launch` | `program`, to start for `purpose` (a few words, as `crate::ToolCommand::purpose` takes them; `None` for none), started as `Command::new` starts it: find the program first where it must be found some way of your own. |
+| `Launch` | `pub struct Launch { .. }` | A program about to start, for a purpose: configured as a `Command` is, and started only by `Launch::spawn`, `Launch::output` or `Launch::status`, which record the start and, when they see it, how it ended. |
+| `MAX_STARTED` | `pub const MAX_STARTED: usize = 100` | The most starts one extraction reports: the latest, as a run's log keeps the latest. |
+| `Outcome` | `pub enum Outcome` | How a start went, as far as the code that started it saw. |
+| `read_started` | `pub fn read_started(stdout: &[u8]) -> Vec<Started>` | The `started` of the failure report on `stdout`: none when it isn't one. |
+| `REPORT_STARTED` | `pub const REPORT_STARTED: &str = "PROJECTIONS_REPORT_STARTED"` | The variable the runner sets, to `1`, when it reads `started` beside the extraction or failure report: without it, an extractor reports nothing, as a runner that doesn't read the name would reject it. |
+| `reporting` | `pub fn reporting() -> bool` | Whether the runner asked for `started`: `REPORT_STARTED` is `1`. |
+| `Start` | `pub struct Start(_)` | A start the code that made it may say the end of. |
+| `started` | `pub fn started() -> Vec<Started>` | The starts this process recorded, oldest first: at most `MAX_STARTED`, the latest. |
+| `Started` | `pub struct Started { .. }` | One program started, as the protocol's `started` carries it. |
+| `take_started` | `pub fn take_started(document: &mut Map<String, Value>) -> Vec<Started>` | Takes `started` off an extraction (or failure report) `document`, returning those it can read: at most `MAX_STARTED`, the latest. |
+
 ### `MAX_BASIS_PART_BYTES`
 
 ```rust
@@ -2878,6 +2968,7 @@ One tool run: what a `crate::ToolCommand` hands to the tool runner.
 | `cwd` | `pub cwd: &'a Path` |  |
 | `environment` | `pub environment: &'a BTreeMap<String, String>` |  |
 | `max_stdout` | `pub max_stdout: usize` | The most the tool may write to stdout: `Context::max_tool_output`. |
+| `purpose` | `pub purpose: Option<&'a str>` | What the extractor is doing by running it (`crate::ToolCommand::purpose`), which the record of the programs it started keeps (`crate::launch`). |
 | `stdin` | `pub stdin: Option<&'a str>` |  |
 
 ### `KeyLines`
@@ -2915,6 +3006,79 @@ declares neither is code.
 | `Code` | `Code` |  |
 | `name` | `pub fn name(self) -> &'static str` | The format as an extraction writes it. |
 | `Text` | `Text` |  |
+
+### `launch::Launch`
+
+```rust
+pub struct Launch { .. }
+```
+
+A program about to start, for a purpose: configured as a `Command` is, and started only by `Launch::spawn`,
+`Launch::output` or `Launch::status`, which record the start and, when they see it, how it ended.
+
+| Member | Signature | Description |
+|---|---|---|
+| `arg` | `pub fn arg(&mut self, arg: impl AsRef<OsStr>) -> &mut Self` |  |
+| `args` | `pub fn args<I, S>(&mut self, args: I) -> &mut Self where I: IntoIterator<Item = S>, S: AsRef<OsStr>` |  |
+| `command` | `pub fn command(&mut self) -> &mut Command` | The `Command` itself, for what only it takes (a process group, a hook before it runs). Start it with `Launch::spawn`, `Launch::output` or `Launch::status`, never through this. |
+| `current_dir` | `pub fn current_dir(&mut self, directory: impl AsRef<Path>) -> &mut Self` |  |
+| `env` | `pub fn env(&mut self, key: impl AsRef<OsStr>, value: impl AsRef<OsStr>) -> &mut Self` |  |
+| `env_clear` | `pub fn env_clear(&mut self) -> &mut Self` |  |
+| `envs` | `pub fn envs<I, K, V>(&mut self, variables: I) -> &mut Self where I: IntoIterator<Item = (K, V)>, K: AsRef<OsStr>, V: AsRef<OsStr>` |  |
+| `get_program` | `pub fn get_program(&self) -> &OsStr` | The program it starts. |
+| `output` | `pub fn output(&mut self) -> Result<Output>` | Runs it to its end, collecting its output, recorded with how it ended. |
+| `spawn` | `pub fn spawn(&mut self) -> Result<(Child, Start)>` | Starts it, recorded as started: say how it ended with the `Start` returned. |
+| `status` | `pub fn status(&mut self) -> Result<ExitStatus>` | Runs it to its end, recorded with how it ended. |
+| `stderr` | `pub fn stderr(&mut self, stderr: impl Into<Stdio>) -> &mut Self` |  |
+| `stdin` | `pub fn stdin(&mut self, stdin: impl Into<Stdio>) -> &mut Self` |  |
+| `stdout` | `pub fn stdout(&mut self, stdout: impl Into<Stdio>) -> &mut Self` |  |
+
+### `launch::Outcome`
+
+```rust
+pub enum Outcome
+```
+
+How a start went, as far as the code that started it saw.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Ended` | `Ended(String)` | Ended without an exit code, as this says (a signal ended it). |
+| `Exited` | `Exited(i32)` | Exited with this code. |
+| `NotStarted` | `NotStarted(String)` | Couldn't start, and why. |
+| `of` | `pub fn of(status: ExitStatus) -> Self` | How a process that ended with `status` ended. |
+| `Running` | `Running` | Started, and not seen to end. |
+| `Stopped` | `Stopped` | Stopped by the code that started it (it wrote too much, or didn't exit when asked). |
+
+### `launch::Start`
+
+```rust
+pub struct Start(_)
+```
+
+A start the code that made it may say the end of.
+
+| Member | Signature | Description |
+|---|---|---|
+| `ended` | `pub fn ended(self, status: ExitStatus)` | It ended with `status`. |
+| `stopped` | `pub fn stopped(self)` | The code that started it stopped it. |
+
+### `launch::Started`
+
+```rust
+pub struct Started { .. }
+```
+
+One program started, as the protocol's `started` carries it.
+
+| Member | Signature | Description |
+|---|---|---|
+| `directory` | `pub directory: Option<String>` | The directory it ran in, absolute where known. |
+| `from_json` | `pub fn from_json(value: &Value) -> Option<Self>` | One read from `value` leniently: `None` without a program or a known outcome; its text cut to its bound. |
+| `json` | `pub fn json(&self) -> Value` | Its JSON: `{"program", "purpose"?, "directory"?, "outcome", "exitCode"?, "reason"?}`. |
+| `outcome` | `pub outcome: Outcome` |  |
+| `program` | `pub program: String` | The program as started: the file found for it, or the name when the system found it. |
+| `purpose` | `pub purpose: Option<String>` | Why it started, in the words of the code that started it. |
 
 ### `Link`
 

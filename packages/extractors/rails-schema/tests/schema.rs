@@ -6,7 +6,7 @@
 
 use anyhow::Result;
 use projections_extractor_rails_schema::collect;
-use projections_extractor_sdk::{Context, Diagnostic, Failed, Summaries, spawn_bounded, testing};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Summaries, testing};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
@@ -22,7 +22,7 @@ fn context(root: &Path, definition: Value, files: Vec<String>) -> Context {
     testing::context(root, definition)
         .with_files(files)
         .with_environment(BTreeMap::from([("PATH".to_owned(), path)]))
-        .with_tools(|call| spawn_bounded(call.argv, call.cwd, call.stdin, call.environment, call.max_stdout))
+        .with_tools(testing::run_tool)
 }
 
 /// The extraction of `files` (path, source), each a schema file `inputs.schemas` names, without inflections.

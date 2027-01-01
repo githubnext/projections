@@ -4,6 +4,10 @@
 //! socket in that directory, never TCP, and stopped and removed when the test ends, a panic included; one left by a test
 //! process that ended without stopping it is stopped and removed by the next run), or a throwaway server [`URL`] names,
 //! on which the test only creates and drops databases of its own; or several, one after another.
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; extractors start theirs through Context::tool"
+)]
 
 use crate::expressions::order;
 use crate::run::{Ran, output, runs};

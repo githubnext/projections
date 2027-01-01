@@ -33,6 +33,9 @@ pub struct Invocation<'a> {
     pub environment: &'a BTreeMap<String, String>,
     /// The most the tool may write to stdout: [`Context::max_tool_output`].
     pub max_stdout: usize,
+    /// What the extractor is doing by running it ([`crate::ToolCommand::purpose`]), which the record of the programs it
+    /// started keeps ([`crate::launch`]).
+    pub purpose: Option<&'a str>,
 }
 
 /// Two extractions to compare, and the comparator to compare them with: what

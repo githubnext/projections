@@ -2,6 +2,10 @@
 //! on stdin and writes `{"value"}` or `{"error"}` on stdout. A protocol case runs as an extractor does, through
 //! [`serve`] in a process of its own with the request on stdin, so its extraction, failure report and exit are the entry
 //! point's.
+#![allow(
+    clippy::disallowed_methods,
+    reason = "the conformance driver starts the extractor it tests directly; extractors start theirs through Context::tool"
+)]
 
 use anyhow::{Context as _, Result, bail, ensure};
 use projections_extractor_sdk::pipeline::{self, Plain};
@@ -28,6 +32,8 @@ const CASE: &str = "PROJECTIONS_CONFORMANCE_CASE";
 
 #[path = "conformance/result.rs"]
 mod result;
+#[path = "conformance/started.rs"]
+mod started;
 
 fn main() -> ExitCode {
     if std::env::args().any(|argument| argument == "--failure") {
@@ -37,6 +43,9 @@ fn main() -> ExitCode {
             _ => Summaries::Sdk,
         };
         return serve_with(summaries, Context::read("conformance"), |cx| failing(cx, &case));
+    }
+    if std::env::args().any(|argument| argument == "--started") {
+        return started::extractor(CASE);
     }
     if std::env::args().any(|argument| argument == "--result") {
         return result::extractor(CASE);
@@ -66,6 +75,7 @@ fn answer(input: &str) -> Result<Value> {
         "round-trip" => round_trip(case),
         "failures" => failures(case),
         "result" => result::answer(case, CASE),
+        "started" => started::answer(case, CASE),
         "composition" => composition(case),
         "preservation" => harness::preservation(case),
         "well-formed" => harness::well_formed(case),

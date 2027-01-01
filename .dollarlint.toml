@@ -467,6 +467,10 @@ file = "packages/cli/clippy.toml"
 schema = "./packages/schemas/internal/clippy.json"
 
 [[schemas.associations]]
+file = "packages/extractors/clippy.toml"
+schema = "./packages/schemas/internal/clippy.json"
+
+[[schemas.associations]]
 file = "packages/engine/verified/verus.toml"
 schema = "./packages/schemas/internal/verus.json"
 
@@ -570,6 +574,10 @@ schema = "./packages/schemas/internal/sdk-cases.json"
 
 [[schemas.associations]]
 file = "packages/schemas/fixtures/sdk/result.json"
+schema = "./packages/schemas/internal/sdk-cases.json"
+
+[[schemas.associations]]
+file = "packages/schemas/fixtures/sdk/started.json"
 schema = "./packages/schemas/internal/sdk-cases.json"
 
 [[schemas.associations]]

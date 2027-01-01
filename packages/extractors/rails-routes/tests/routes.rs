@@ -3,7 +3,7 @@
 //! from the fixtures, and how routes are read, are the Ruby library's tests (`packages/extractors/sdk-ruby/rails/test/routes`).
 
 use projections_extractor_rails_routes::collect;
-use projections_extractor_sdk::{repository_files, spawn_bounded, testing};
+use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
@@ -19,7 +19,7 @@ fn discovered_or_declared_routes_files_are_the_subject_and_a_revision_without_th
         let cx = testing::context(root.path(), definition)
             .with_files(repository_files(root.path()).unwrap())
             .with_environment(BTreeMap::from([("PATH".to_owned(), path.clone())]))
-            .with_tools(|call| spawn_bounded(call.argv, call.cwd, call.stdin, call.environment, call.max_stdout));
+            .with_tools(testing::run_tool);
         testing::extract(&cx, collect).unwrap()
     };
     let discovered = run(json!({}));

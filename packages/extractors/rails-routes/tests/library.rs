@@ -1,6 +1,10 @@
 //! The `githubnext-projections-rails` library's routes tests (`packages/extractors/sdk-ruby/rails/test/routes`), its
 //! extension conformance test and golden test among them, run with this machine's Ruby and the SDK beside it. And the
 //! programs the built-in declares it runs.
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; extractors start theirs through Context::tool"
+)]
 
 use std::path::Path;
 use std::process::Command;

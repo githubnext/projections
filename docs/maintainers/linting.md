@@ -282,11 +282,16 @@ Left out:
   found, why it started it, the directory it runs in and how it ended.
   `--verbose` says each start on stderr, and a failed extraction's log lists
   them. The list is an audit trail of the CLI's own code, not a guarantee: what
-  those programs start in turn is invisible to it. The script flags
-  `Command::new` in the CLI's Rust sources outside that file and its tests, and
-  `clippy.toml` disallows `std::process::Command::new` too, allowed only there
-  (`#[expect]`) and in test code. Each language is one entry in the script's
-  `languages`.
+  those programs start in turn is invisible to it. The Rust SDK and the Rust
+  built-ins start programs through one recorded place too,
+  `projections_extractor_sdk::launch` (`packages/extractors/sdk/src/launch.rs`),
+  which `Context::tool` starts its tools through; an extractor reports what it
+  started beside its extraction, and `--verbose` lists it as the extractor's.
+  The script flags `Command::new` in the CLI's and the extractor crates' Rust
+  sources outside those two files and their tests, and `clippy.toml` (in
+  `packages/cli` and `packages/extractors`) disallows
+  `std::process::Command::new` too, allowed only there (`#[expect]`) and in test
+  code. Each language is one entry in the script's `languages`.
 - `no-restricted-properties` forbids Playwright's `waitForTimeout`: a fixed
   sleep is too long on a fast machine and too short on a slow one. Wait for what
   the test needs instead: a web-first assertion, `expect.poll` or

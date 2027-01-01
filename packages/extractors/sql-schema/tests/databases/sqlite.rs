@@ -1,6 +1,10 @@
 //! SQLite: each case run by the `sqlite3` shell into a database file of its own, then read back from its catalog
 //! (`sqlite_master` and the `table_xinfo`, `index_list`, `index_xinfo` and `foreign_key_list` pragmas) and from the
 //! `CREATE` statements SQLite keeps, as it has rewritten them.
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; extractors start theirs through Context::tool"
+)]
 
 use crate::expressions::order;
 use crate::run::{Ran, output};

@@ -85,10 +85,13 @@ export const RAN_SUFFIX = '.ran'
 /** `text` as one word `sh` reads as it is. */
 const quoted = text => `'${text.replaceAll("'", "'\\''")}'`
 
+/** The file name `{missing}` names in a tool's command: a program beside the written ones that doesn't exist. */
+export const MISSING_TOOL = 'missing-tool'
+
 /**
- * Each of a failures case's `tools` with `{tool}` in its command filled in: a program written under `directory` that
- * leaves a file beside it (`ran`) to show it ran, writes what the tool `prints` to stdout and what it `writes` to
- * stderr, and exits as it says.
+ * Each of a failures or started case's `tools` with `{tool}` in its command filled in: a program written under
+ * `directory` that leaves a file beside it (`ran`) to show it ran, writes what the tool `prints` to stdout and what it
+ * `writes` to stderr, and exits as it says. `{missing}` is filled in with [MISSING_TOOL] there, never written.
  */
 function writtenTools(tools, directory) {
   return tools.map((tool, index) => {
@@ -99,7 +102,7 @@ function writtenTools(tools, directory) {
     const end = tool.signal === undefined ? `exit ${tool.exit}` : `kill -s ${tool.signal} $$`
     writeFileSync(program, `#!/bin/sh\n: > ${quoted(ran)}\n${prints}printf '%s\\n' ${quoted(tool.writes)} >&2\n${end}\n`)
     chmodSync(program, 0o755)
-    const fill = text => text.replaceAll('{tool}', program)
+    const fill = text => text.replaceAll('{tool}', program).replaceAll('{missing}', join(directory, MISSING_TOOL))
     return {...tool, ran, ...(tool.command ? {command: tool.command.map(fill)} : {}), ...(tool.shell ? {shell: fill(tool.shell)} : {})}
   })
 }
@@ -108,8 +111,8 @@ function writtenTools(tools, directory) {
 const execution = testCase => (testCase.maxOutputBytes === undefined ? {} : {execution: {maxOutputBytes: testCase.maxOutputBytes}})
 
 /**
- * A failures case ready for a driver: a request for a fresh, empty revision, for its extractor to read on stdin, and
- * the programs its `tools` run.
+ * A failures or started case ready for a driver: a request for a fresh, empty revision, for its extractor to read on
+ * stdin, and the programs its `tools` run.
  */
 function preparedFailures(testCase) {
   const {directory, cleanup} = temporary()
@@ -130,7 +133,7 @@ function preparedFailures(testCase) {
 /** A case ready for a driver: with what its family needs on disk, and how to remove it. */
 export function prepared(family, testCase) {
   if ((family === 'protocol' || family === 'scope-globs') && testCase.stdin?.repository) return preparedProtocol(testCase)
-  if (family === 'failures') return preparedFailures(testCase)
+  if (family === 'failures' || family === 'started') return preparedFailures(testCase)
   if (family === 'result') {
     const {directory, cleanup} = temporary()
     return {testCase: preparedResult(testCase, directory), cleanup}

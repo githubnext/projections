@@ -123,7 +123,15 @@ mod tests {
     #[cfg(unix)]
     fn ended(script: &str) -> String {
         let argv = ["/bin/sh", "-c", script].map(str::to_owned);
-        let error = super::super::spawn(&argv, std::path::Path::new("/"), None, &Default::default()).unwrap_err();
+        let error = super::super::bounded(
+            &argv,
+            std::path::Path::new("/"),
+            None,
+            &Default::default(),
+            super::super::MAX_STDOUT,
+            None,
+        )
+        .unwrap_err();
         error.downcast_ref::<super::super::Failure>().expect("a failure").message.clone()
     }
 

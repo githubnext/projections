@@ -1,10 +1,14 @@
 //! python-public-api's behaviour on its fixtures and on small packages, parsed with this machine's Python 3.
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; extractors start theirs through Context::tool"
+)]
 
 use anyhow::Result;
 use projections_extractor_python_public_api::{ID, collect, programs, relevance, requires_trust};
 use projections_extractor_sdk::Context;
 use projections_extractor_sdk::testing::{self, golden};
-use projections_extractor_sdk::{Failed, Summaries, normalize_extraction, repository_files, spawn_bounded};
+use projections_extractor_sdk::{Failed, Summaries, normalize_extraction, repository_files};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
@@ -26,7 +30,7 @@ fn context(root: &Path, inputs: Value) -> Context {
     testing::context(root, definition)
         .with_files(repository_files(root).unwrap())
         .with_environment(BTreeMap::from([("PATH".to_owned(), path)]))
-        .with_tools(|call| spawn_bounded(call.argv, call.cwd, call.stdin, call.environment, call.max_stdout))
+        .with_tools(testing::run_tool)
 }
 
 fn extract(root: &Path, inputs: Value) -> Result<Value> {
@@ -534,7 +538,7 @@ fn a_python_on_path_in_the_repository_in_another_case_never_runs() {
     let cx = testing::context(&root, definition)
         .with_files(repository_files(&root).unwrap())
         .with_environment(BTreeMap::from([("PATH".to_owned(), path.to_string_lossy().into_owned())]))
-        .with_tools(|call| spawn_bounded(call.argv, call.cwd, call.stdin, call.environment, call.max_stdout));
+        .with_tools(testing::run_tool);
     let extraction = testing::extract(&cx, collect).unwrap();
     assert!(!marker.exists(), "the repository's python3 ran");
     assert_eq!(extraction["presence"], "present");

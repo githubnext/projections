@@ -2408,10 +2408,13 @@ dependencies = [
 name = "projections-extractor-code-counts"
 version = "0.15.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "regex",
  "serde_json",
+ "starlark",
  "tempfile",
  "tokei",
 ]
@@ -2421,6 +2424,7 @@ name = "projections-extractor-code-statistics"
 version = "0.15.0"
 dependencies = [
  "anyhow",
+ "projections-engine",
  "projections-extractor-code-counts",
  "projections-extractor-sdk",
  "serde_json",

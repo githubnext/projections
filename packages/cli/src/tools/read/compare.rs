@@ -34,12 +34,11 @@ pub(in crate::tools) async fn compare(service: &Service, input: &Value) -> Answe
         (None, None) => {}
     }
     let job = run_job(service, &body).await?;
-    let notices: Vec<String> = job["notices"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|notice| notice.as_str().map(str::to_owned))
-        .collect();
+    // The job's notices are its comparison's, whose entries say them where it has them.
+    let notices = match job["comparison"].get("noticeEntries") {
+        Some(_) => crate::notice::english_of(&job["comparison"]),
+        None => crate::notice::english_of(&job),
+    };
     let limit = input["maxChanges"].as_u64().unwrap_or(100) as usize;
     Ok(summarize_comparison(
         &job["comparison"],

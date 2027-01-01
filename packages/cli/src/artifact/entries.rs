@@ -1,5 +1,6 @@
-//! A saved extraction's `provenance.limitationEntries`: each limitation's English (`message`) and, where a producer
-//! said it in its catalog's words, those words (`words`, decision 0222), checked as the schema bounds them.
+//! Entries that say a list of texts in a producer's words (decision 0222): a saved extraction's
+//! `provenance.limitationEntries` and a comparison's `noticeEntries`, each its English (`message`) and, where a producer
+//! said it in its catalog's words, those words (`words`), checked as the schema bounds them.
 
 use anyhow::{Context, Result, ensure};
 use serde_json::{Map, Value};
@@ -14,20 +15,38 @@ const MAX_ID_CHARS: usize = 128;
 const MAX_ARGS: usize = 32;
 /// The longest argument name, in characters (`maxMessageArgumentNameLength`).
 const MAX_ARG_NAME_CHARS: usize = 64;
+/// What JSON adds around each argument (its name's quotes, a colon, a comma) and each message (`{"id":`, `"args":{}`).
+const WORDS_PUNCTUATION_BYTES: usize = 16;
+/// The most bytes an entry's words take beyond their arguments' values: their IDs and argument names, with their JSON.
+pub(crate) const WORDS_STRUCTURE_BYTES: usize =
+    MAX_WORDS * (MAX_ID_CHARS + WORDS_PUNCTUATION_BYTES + MAX_ARGS * (MAX_ARG_NAME_CHARS + WORDS_PUNCTUATION_BYTES));
 
-/// The entries, each `{message, words?}`, as written.
+/// A saved extraction's limitation entries, each `{message, words?}`, as written.
 pub(super) fn limitation_entries(value: &Value) -> Result<Value> {
-    let label = "provenance.limitationEntries";
+    entries(value, "provenance.limitationEntries", |message, label| {
+        text(message, label).map(drop)
+    })?;
+    Ok(value.clone())
+}
+
+/// A saved comparison's notice entries, each `{message, words?}` with `message` its notice's English (`notice`
+/// checks it as a notice's string is), as written.
+pub(super) fn notice_entries(value: &Value, notice: impl Fn(&Value, &str) -> Result<()>) -> Result<Vec<Value>> {
+    entries(value, "noticeEntries", notice).map(<[Value]>::to_vec)
+}
+
+/// `value`'s entries, labelled `label`, each `{message, words?}`, with its `message` as `message` checks it.
+fn entries<'a>(value: &'a Value, label: &str, message: impl Fn(&Value, &str) -> Result<()>) -> Result<&'a [Value]> {
     let entries = value.as_array().with_context(|| format!("{label} must be an array"))?;
     for (index, entry) in entries.iter().enumerate() {
         let label = format!("{label}[{index}]");
         fields(entry, &["message", "words"], &label)?;
-        text(&entry["message"], &format!("{label}.message"))?;
+        message(&entry["message"], &format!("{label}.message"))?;
         if let Some(words) = entry.get("words") {
             validate_words(words, &format!("{label}.words"))?;
         }
     }
-    Ok(value.clone())
+    Ok(entries)
 }
 
 /// A producer's words: 1 to [`MAX_WORDS`] messages, each `{id, args}`.
@@ -86,21 +105,26 @@ mod tests {
 
     #[test]
     fn the_bounds_are_the_published_schema_s() {
-        let document: Value = serde_json::from_str(include_str!("../../../schemas/schemas/extraction-document/v0.json")).unwrap();
-        let words = &document["$defs"]["limitationEntry"]["properties"]["words"];
-        let args = &words["items"]["properties"]["args"];
-        let bounds = [
-            (&words["maxItems"], MAX_WORDS),
-            (&words["items"]["properties"]["id"]["maxLength"], MAX_ID_CHARS),
-            (&args["maxProperties"], MAX_ARGS),
-            (&args["propertyNames"]["maxLength"], MAX_ARG_NAME_CHARS),
-            (
-                &args["additionalProperties"]["anyOf"][1]["maxItems"],
-                projections_engine::MAX_RELATIONSHIPS,
-            ),
-        ];
-        for (published, bound) in bounds {
-            assert_eq!(published.as_u64(), Some(bound as u64));
+        let extraction: Value = serde_json::from_str(include_str!("../../../schemas/schemas/extraction-document/v0.json")).unwrap();
+        let comparison: Value = serde_json::from_str(include_str!("../../../schemas/schemas/comparison-document/v0.json")).unwrap();
+        for words in [
+            &extraction["$defs"]["limitationEntry"]["properties"]["words"],
+            &comparison["$defs"]["noticeEntry"]["properties"]["words"],
+        ] {
+            let args = &words["items"]["properties"]["args"];
+            let bounds = [
+                (&words["maxItems"], MAX_WORDS),
+                (&words["items"]["properties"]["id"]["maxLength"], MAX_ID_CHARS),
+                (&args["maxProperties"], MAX_ARGS),
+                (&args["propertyNames"]["maxLength"], MAX_ARG_NAME_CHARS),
+                (
+                    &args["additionalProperties"]["anyOf"][1]["maxItems"],
+                    projections_engine::MAX_RELATIONSHIPS,
+                ),
+            ];
+            for (published, bound) in bounds {
+                assert_eq!(published.as_u64(), Some(bound as u64));
+            }
         }
     }
 

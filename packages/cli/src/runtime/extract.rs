@@ -128,7 +128,7 @@ impl Runner {
                 self.artifacts.extracted_instead(reason);
                 Ok(document)
             }
-            (Some(reason), Err(error)) => Err(error.context(reason.clone())),
+            (Some(reason), Err(error)) => Err(error.context(reason.to_string())),
             (None, document) => document,
         }
     }

@@ -203,6 +203,18 @@ test('saved comparisons become a preselected pair of extractions', () => {
   assert.deepEqual([before, after], ['before', 'after'])
 })
 
+test("a saved comparison's notices are its entries' English, else an older comparison's notices", () => {
+  const side = commit => ({format: 'projections.extraction', provenance: {revision: {kind: 'commit', ref: 'HEAD', commit, dirty: false}}})
+  const saved = rest => ({format: 'projections.comparison', before: side('a'.repeat(40)), after: side('b'.repeat(40)), ...rest})
+  const entry = {
+    message: 'The head changes the comparator file for api.',
+    words: [{id: 'cli.comparator-file-changed', args: {projection: 'api'}}],
+  }
+  assert.deepEqual(artifactChoices(saved({notices: ['Older.'], noticeEntries: [entry]})).notices, [entry.message])
+  assert.deepEqual(artifactChoices(saved({notices: ['Older.']})).notices, ['Older.'])
+  assert.equal(artifactChoices(saved({})).notices, undefined)
+})
+
 test('a hand-made comparison names each side by the file it was supplied in', () => {
   const supplied = path => ({
     format: 'projections.extraction',

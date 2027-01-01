@@ -477,6 +477,18 @@ argument. The Engine's formatter selects on a count (`.match` on `:integer`: an
 exact number, then `one` or `other`), as English's plurals and "and 3 more"
 need.
 
+**Landed for a comparison's notices.** A saved comparison's `noticeEntries`, and
+the CLI's output that carries notices (a batch result's, a pull request's
+changed projection's, `validate --json`'s), give each notice its English and its
+words beside `notices`, which is deprecated for them in the same three steps.
+The CLI words each notice it says itself (`cli.other-revision-changes-code`,
+`cli.extracted-here`, …), a side or a revision as a closed set it selects on.
+The notices worded from a comparison's own data, its `attribution` lead and note
+and the declared inputs a side lacks, are English alone: their clauses vary
+independently, which one message could only say in fragments or in hundreds of
+variants, and hosts word them from that data themselves. The Action and the
+hosts read the entries' English, falling back to `notices`.
+
 ### 5. The locale for shared artifacts
 
 - **The Action.** A `locale` input, a BCP 47 tag, defaulting to `en-US`. The

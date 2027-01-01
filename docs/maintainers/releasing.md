@@ -448,9 +448,7 @@ first release:
    tag the Go extractor SDK, sync the Swift extractor SDK's mirror repository
    once it's configured ([the Swift mirror](swift-mirror.md)), and — for stable
    releases — advance the major-version tag (`v0`) that
-   `uses: githubnext/projections@v0` tracks. Each first checks the tag's commit
-   is approved and on the default or a `release/*` branch (a guard against
-   mistakes: `.github/actions/release-provenance`).
+   `uses: githubnext/projections@v0` tracks.
 
    Go versions a module in a subdirectory by tags prefixed with its directory,
    so `tag-go-module.yml` creates `packages/extractors/sdk-go/v0.2.0` at the

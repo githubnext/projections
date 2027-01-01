@@ -3113,6 +3113,113 @@ fn definition_file(path: std::path::PathBuf) -> std::path::PathBuf {
     path
 }
 
+/// The most bytes the `--pr-artifact` page of an empty comparison drawn with the built-in graph renderer may hold: what
+/// every such page carries before its document (the graph renderer's document, the page script, the notices and the
+/// stylesheet), with about 1% to spare. GitHub takes at most 1 MiB per pull request artifact. Lower it whenever a change
+/// shrinks the page; raising it needs the owner's agreement.
+const EMPTY_PR_ARTIFACT_BUDGET: u64 = 2_150_000;
+
+/// Each part of a pull request artifact page, by the bytes it takes in the file, largest first.
+fn pr_artifact_parts(page: &Path) -> Vec<(String, usize)> {
+    let html = fs::read_to_string(page).unwrap();
+    let element = |id: &str| {
+        html.split(&format!(r#"id="{id}">"#))
+            .nth(1)
+            .and_then(|rest| rest.split("</script>").next())
+            .map_or(0, str::len)
+    };
+    let data = export_data(page);
+    let length = |value: &serde_json::Value| value.as_str().map_or(0, str::len);
+    let mut parts: Vec<(String, usize)> = ["projections-notices", "projections-style", "projections-page"]
+        .into_iter()
+        .map(|id| (format!("#{id}"), element(id)))
+        .collect();
+    for (name, document) in data["renderers"]["documents"].as_object().into_iter().flatten() {
+        parts.push((format!("renderer {name}"), length(document)));
+    }
+    parts.push(("document".into(), length(&data["document"])));
+    parts.push(("custom renderer".into(), length(&data["custom"])));
+    let canonical = data["engine"]["saved"]["canonical"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(length)
+        .sum();
+    parts.push(("canonical text".into(), canonical));
+    let counted: usize = parts.iter().map(|(_, bytes)| bytes).sum();
+    parts.push(("the rest (shell, boot, catalog)".into(), html.len() - counted));
+    parts.sort_by_key(|(_, bytes)| std::cmp::Reverse(*bytes));
+    parts
+}
+
+/// The `--pr-artifact` page of an empty graph comparison stays within [`EMPTY_PR_ARTIFACT_BUDGET`], so what every page
+/// carries can only shrink. In CI it never skips: without the Inspector client it fails.
+#[test]
+fn an_empty_comparisons_pr_artifact_page_stays_within_its_budget() {
+    if !assets().join("renderers/index.json").is_file() {
+        assert!(
+            std::env::var_os("CI").is_none(),
+            "The pull request artifact page budget can't be checked without the Inspector client; build it first (npm run build). In CI this check never skips."
+        );
+        eprintln!(
+            "skipping the pull request artifact page budget: the Inspector client is not built (npm run build -w @githubnext/projections-inspector)"
+        );
+        return;
+    }
+    let repo = tempfile::tempdir().unwrap();
+    let path = repo.path();
+    git(path, &["init", "--quiet", "--template="]);
+    fs::write(
+        definition_file(path.join(".projections/deps/projection.json")),
+        serde_json::to_vec(&json!({"id": "deps", "title": "Dependencies", "extractor": "repository-map", "renderer": "graph"})).unwrap(),
+    )
+    .unwrap();
+    git(path, &["add", "--all"]);
+    git(path, &["commit", "--quiet", "-m", "graph"]);
+    let output = tempfile::tempdir().unwrap();
+    let empty = output.path().join("empty.json");
+    fs::write(
+        &empty,
+        serde_json::to_vec(&json!({"protocolVersion": 0, "schema": "graph/v0", "entities": [], "relationships": []})).unwrap(),
+    )
+    .unwrap();
+    let empty = empty.to_string_lossy().into_owned();
+    let page = output.path().join("page.html");
+    let result = cli(
+        path,
+        Path::new("no-browser"),
+        &[
+            "compare",
+            "--before-extraction",
+            &empty,
+            "--after-extraction",
+            &empty,
+            "-p",
+            "deps",
+            "--pr-artifact",
+            &page.to_string_lossy(),
+        ],
+    );
+    succeeded(&result);
+    let size = fs::metadata(&page).unwrap().len();
+    let parts: Vec<String> = pr_artifact_parts(&page)
+        .into_iter()
+        .filter(|(_, bytes)| *bytes > 0)
+        .map(|(name, bytes)| format!("  {name}: {bytes} bytes"))
+        .collect();
+    assert!(
+        size <= EMPTY_PR_ARTIFACT_BUDGET,
+        "An empty graph comparison's --pr-artifact page is {size} bytes, over EMPTY_PR_ARTIFACT_BUDGET ({EMPTY_PR_ARTIFACT_BUDGET} bytes, \
+         packages/cli/tests/snapshot.rs). Make the page smaller: raising the budget needs the owner's agreement. (When a \
+         change shrinks the page, lower the budget to match.) Its parts:\n{}",
+        parts.join("\n")
+    );
+    eprintln!(
+        "An empty graph comparison's --pr-artifact page is {size} bytes, within EMPTY_PR_ARTIFACT_BUDGET ({EMPTY_PR_ARTIFACT_BUDGET}). \
+         When a change shrinks the page, lower the budget to match."
+    );
+}
+
 /// `--pr-artifact` is refused before anything is extracted or written: beside `--all`, which writes no page, and at a
 /// path another output (the image or `--html`) also writes, or that already exists. Its own options need it.
 #[test]

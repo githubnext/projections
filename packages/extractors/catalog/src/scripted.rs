@@ -130,6 +130,11 @@ const SCRIPTED: &[Scripted] = &[
         module: projections_extractor_scip_file_references::SCRIPT_MODULE,
         collect: projections_extractor_scip_file_references::collect_script,
     },
+    Scripted {
+        id: projections_extractor_code_statistics::ID,
+        module: projections_extractor_code_statistics::SCRIPT_MODULE,
+        collect: projections_extractor_code_statistics::collect_script,
+    },
 ];
 
 /// The IDs of the built-in extractors that offer scripts.

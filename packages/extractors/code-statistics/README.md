@@ -207,6 +207,38 @@ The [`code-counts` README](../code-counts/README.md) describes the options,
 readers and counters, the stages and the complete example its extension
 conformance test runs.
 
+**Without Rust (experimental):** a convention can be a
+[Starlark script](../../../docs/guides/starlark-modules.md#code-statistics) the
+CLI runs itself, with no toolchain or build. After the files stage it leaves out
+a file or classifies it as a test; after the counts stage it counts a file
+toward a group of its own; and after the languages stage it sets values of its
+own on a language. What was counted stays as it was counted. The definition
+names the built-in and the script, and runs with `--trust`:
+
+```python
+load("@projections/code-counts", "counts")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return counts.defaults(options).after(counts.FILES, stage("acme/vendored", vendored))
+
+def vendored(context):
+    for file in context.files():
+        if file["path"].startswith("third_party/"):
+            context.remove(file["path"])
+```
+
+```json
+{
+  "id": "code-statistics",
+  "extractor": { "builtin": "code-statistics", "script": ".github/projections/code-statistics/extract.star" },
+  "renderer": "code-statistics"
+}
+```
+
+[`tests/script.rs`](tests/script.rs) checks that a script's conventions give
+exactly the extraction the same stages in Rust do.
+
 ## Tests
 
 `tests/golden.rs` extracts the fixture repositories under `tests/fixtures/`

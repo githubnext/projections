@@ -5,13 +5,27 @@ write token, an OIDC token (`id-token: write`) or an environment's secret. A job
 with only read access runs the repository's code, and the privileged job acts on
 what that job produced:
 
-- publish-npm packs, then publishes the tarballs.
-- publish-schemas stages, then uploads.
-- move-major-tag decides which tag moves, then pushes it.
-- release-approval writes the notes, then drafts the release.
+- publish-npm's `pack` job packs, then `publish` publishes the tarballs.
+- publish-schemas' `stage` job stages, then `publish` uploads.
+- move-major-tag's `decide` job decides which tag moves, then `move` pushes it.
+- release-approval's `notes` job writes the notes, then `draft` drafts the
+  release.
+- schemas-pages' `build` job builds the site, then `deploy` deploys it.
 
 The other publish jobs download the release's attested assets and check out
-nothing.
+nothing, and tag-go-module's `tag` job creates the tag through the API, checking
+out nothing either.
+
+Each workflow that acts on a release tag first runs a `provenance` job
+(`.github/actions/release-provenance`), which its privileged job needs: every
+publish workflow, the Swift mirror, move-major-tag and tag-go-module. It has
+only `contents: read` and `deployments: read`, and runs the tag's copy of
+`tools/scripts/release-provenance.mjs` to check that the tag's commit is on the
+default branch or a `release/*` branch and that the `release` environment
+approved it. It catches release mistakes, not attacks: it runs from the tag's
+own workflow files, so the environments' protection rules remain what guard a
+publish. schemas-pages has no provenance job, because it builds on the default
+branch from the published releases, not from a tag.
 
 Three kinds of privileged jobs still run code from a checkout, and are accepted:
 

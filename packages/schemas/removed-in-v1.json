@@ -16,6 +16,13 @@
       "decision": "0211"
     },
     {
+      "schema": "extraction-document/v0",
+      "pointer": "/properties/provenance/properties/limitations",
+      "replacement": "`provenance.limitationEntries`: each limitation's English as `message`, with the CLI's words for it (`words`) where it wrote them.",
+      "upgrade": "Drops `limitations` and keeps `limitationEntries`. An older document without entries gets one `{message}` per string of `limitations`, in order.",
+      "decision": "0222"
+    },
+    {
       "schema": "comparison/v0",
       "pointer": "/$defs/varied/properties/generated",
       "replacement": "The change's `generated` list, separate from `varied`, which keeps volatile values only.",

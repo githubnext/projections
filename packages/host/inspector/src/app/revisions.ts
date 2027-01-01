@@ -55,16 +55,32 @@ export function choiceRevision(ref: string, document: ExtractionDocument, revisi
 export function choiceLabel(ref: string, document: ExtractionDocument, revisions: KnownRevisions = [], now?: number): string {
   return revisionLabelText(choiceRevision(ref, document, revisions), undefined, now)
 }
+/** The CLI's message saying an extraction was supplied as extractor output, by its ID (`packages/cli/messages/en.json`). */
+const suppliedOutputId = 'cli.supplied-output'
+/** How that message's English starts: an extraction saved before `limitationEntries` is read by it. */
 const suppliedPrefix = 'Supplied as extractor output in '
+type Provenance = ExtractionDocument['provenance']
+
+/** The file its limitations say a supplied extraction came from: its entries' words name it, else older English does. */
+function suppliedPath(provenance: Provenance): string | undefined {
+  const entries = provenance.limitationEntries
+  if (entries) {
+    // Any of an entry's messages may say it.
+    const file = entries.flatMap(entry => entry.words ?? []).find(word => word.id === suppliedOutputId)?.args.file
+    return typeof file === 'string' ? file : undefined
+  }
+  const limitation = provenance.limitations?.find(text => text.startsWith(suppliedPrefix))
+  return limitation?.slice(suppliedPrefix.length).split('; ')[0]
+}
+
 /**
  * The file a supplied extraction came from (`show --from FILE -p ID`, `compare --before-extraction FILE -p ID`): no
  * extractor ran, so its revision names only the definition's.
  */
 function suppliedFile(document: ExtractionDocument): string | undefined {
   if (document.provenance.execution || document.provenance.reproducibility !== 'unknown') return undefined
-  const limitation = document.provenance.limitations.find(text => text.startsWith(suppliedPrefix))
-  if (!limitation) return 'Supplied extraction'
-  const path = limitation.slice(suppliedPrefix.length).split('; ')[0] ?? ''
+  const path = suppliedPath(document.provenance)
+  if (path === undefined) return 'Supplied extraction'
   return (path.split(/[\\/]/u).pop() ?? '') || 'Supplied extraction'
 }
 
@@ -87,15 +103,20 @@ export function revisionLabel(document: ExtractionDocument): string {
   const commit = revision.commit.slice(0, shortCommit)
   return namesCommit(revision.ref, revision.commit) ? commit : `${revision.ref} · ${commit}`
 }
+/** Each extraction's limitations as warnings: its entries' English, or an older extraction's `limitations`. */
 export function limitations(choices: readonly ExtractionChoice[]): Diagnostic[] {
-  return choices.flatMap(choice =>
-    choice.document.provenance.limitations.map(message => ({
+  return choices.flatMap(choice => {
+    const {limitationEntries, limitations: english} = choice.document.provenance
+    const [field, messages] = limitationEntries
+      ? ['limitationEntries', limitationEntries.map(entry => entry.message)]
+      : ['limitations', english ?? []]
+    return messages.map(message => ({
       severity: 'warning' as const,
       code: 'EXTRACTION_LIMITATION',
-      path: `/provenance/limitations (${choice.label})`,
+      path: `/provenance/${field} (${choice.label})`,
       message,
-    })),
-  )
+    }))
+  })
 }
 export function revisionOption(revision: InspectorRevision): string {
   if (revision.ref === workingTree) return `Working tree${revision.dirty ? ' (uncommitted changes)' : ''}`

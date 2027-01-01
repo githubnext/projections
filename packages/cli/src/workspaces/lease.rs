@@ -22,7 +22,7 @@ pub struct Lease {
     /// Where its prepare runs are recorded.
     pub records: crate::environment::Records,
     /// Notes for provenance, such as a fallback.
-    pub notes: Vec<String>,
+    pub notes: Vec<crate::limitation::Limitation>,
     /// Where a run records the links it lends the checkout ([`crate::runtime::lending`]), so the next lease removes
     /// any it left.
     pub lent: PathBuf,
@@ -45,7 +45,7 @@ pub fn lease(runner: &Runner, commit: &str, strategy: Strategy, scope: Option<&[
     let root = runner.repository_root()?;
     let mut strategy = strategy;
     if strategy == Strategy::Sparse && scope.is_none() {
-        notes.push("The sparse workspace strategy needs a declared scope; this projection has none, so a full worktree was used.".into());
+        notes.push(crate::limitation::sparse_without_scope());
         strategy = Strategy::Worktree;
     }
     crate::cache::private_directory(&directory(runner)?)?;
@@ -61,7 +61,7 @@ pub fn lease(runner: &Runner, commit: &str, strategy: Strategy, scope: Option<&[
         create(runner, &root, &checkout, strategy, scope, commit, &mut notes)?;
     }
     if remove_index_lock(&checkout)? {
-        notes.push("Removed a stale Git index.lock left in this workspace by an interrupted run.".into());
+        notes.push(crate::limitation::stale_index_lock());
     }
     // Only changed files are rewritten; ignored files (prepared dependencies,
     // build caches) stay, untracked ones are removed.
@@ -198,7 +198,7 @@ fn create(
     strategy: Strategy,
     scope: Option<&[String]>,
     commit: &str,
-    notes: &mut Vec<String>,
+    notes: &mut Vec<crate::limitation::Limitation>,
 ) -> Result<()> {
     if checkout.exists() {
         fs::remove_dir_all(checkout)?;
@@ -215,9 +215,7 @@ fn create(
                 1024 * 1024,
             )?;
             if let Err(error) = seed(runner, root, checkout) {
-                notes.push(format!(
-                    "The checkout couldn't be cloned copy-on-write ({error:#}), so a plain worktree was used."
-                ));
+                notes.push(crate::limitation::clone_fallback(format!("{error:#}")));
                 fs::remove_dir_all(checkout).ok();
                 runner.git(root, &["worktree", "prune"], None, 1024 * 1024)?;
                 worktree(runner, root, path, commit)?;

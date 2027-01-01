@@ -212,3 +212,67 @@ def owners(context):
         if workflow["data"].get("group") == "docs-bot":
             context.value(workflow["id"], "owner", "docs")
 ```
+
+## MCP servers
+
+`mcp-server` offers the same, as `@projections/mcp`:
+`"extractor": {"builtin": "mcp-server", "script": "<path>.star"}`. Its `options`
+are `command` and `directory`, or `configuration`, as the built-in read them.
+
+- **`load("@projections/mcp", "mcp")`** gives `mcp.defaults(options)`; the stage
+  names `mcp.LAUNCH`, `mcp.LIST` and `mcp.ENTITIES`; a factory for each
+  (`mcp.launch(command = None, directory = None, file = None, server = None)`,
+  `mcp.list()`, `mcp.entities()`); and `mcp.VERSION`. The server starts only as
+  the definition's own inputs say, so `mcp.launch` takes only those.
+- **The context** is the graph context the lockfile readers share (above), over
+  the server's tools, prompts, resources and resource templates, after
+  `mcp.ENTITIES`. What the server lists (a tool's description, its schema and
+  contract) stays as it lists it; a script adds its own values and
+  relationships.
+
+```python
+load("@projections/mcp", "mcp")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return mcp.defaults(options).after(mcp.ENTITIES, stage("acme/review", review))
+
+def review(context):
+    for tool in context.entities(kind = "tool"):
+        if tool["id"].startswith("tool:delete_"):
+            context.value(tool["id"], "review", "required")
+```
+
+## OpenRewrite data tables
+
+`openrewrite-data-tables` offers the same, as `@projections/openrewrite`:
+`"extractor": {"builtin": "openrewrite-data-tables", "script": "<path>.star"}`.
+Its `options` are `tables`, `detail`, `packages`, `projects` and `root`, as the
+built-in read them.
+
+- **`load("@projections/openrewrite", "openrewrite")`** gives
+  `openrewrite.defaults(options)`; the stage names `openrewrite.TABLES`,
+  `openrewrite.USES` and `openrewrite.DEPENDENCIES`; a factory for each
+  (`openrewrite.tables(paths = None, root = None)`,
+  `openrewrite.uses(detail = None, packages = None, root = None)`,
+  `openrewrite.dependencies(projects = None)`, where `projects` is a dict of
+  build project name to module directory); and `openrewrite.VERSION`.
+- **The context** is the graph context the lockfile readers share (above), over
+  the modules, sources, packages, types and artifacts, after `openrewrite.USES`.
+  What the tables say (an artifact's version, a use's members) stays as they say
+  it. The dependencies stage only adds what isn't drawn yet, so a module a
+  script removes before it may be drawn again; a script that leaves things out
+  usually goes after `openrewrite.DEPENDENCIES`.
+
+```python
+load("@projections/openrewrite", "openrewrite")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return openrewrite.defaults(options).after(openrewrite.DEPENDENCIES, stage("acme/owners", owners))
+
+def owners(context):
+    for artifact in context.entities(kind = "artifact"):
+        if artifact["id"].startswith("artifact:org.junit"):
+            context.value(artifact["id"], "owner", "testing")
+```

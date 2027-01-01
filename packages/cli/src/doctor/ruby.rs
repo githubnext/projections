@@ -6,7 +6,6 @@
 use projections_extractor_catalog::candidacy::ruby_program;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 /// The built-ins whose program the Ruby bridge runs. Interim, while the CLI bundles them
 /// (`docs/builtins/README.md#interim-bundling`).
@@ -51,7 +50,7 @@ fn unmet(root: &Path, project: &Path, definition: &Value, path: Option<&str>) ->
 /// doesn't run.
 fn probe(ruby: &Path, path: &str) -> Option<String> {
     super::lookup::asked(
-        Command::new(ruby)
+        crate::runtime::launch(ruby, "ask Ruby its version")
             .args(ruby_program::VERSION_PROBE)
             .current_dir(std::env::temp_dir())
             .env_clear()

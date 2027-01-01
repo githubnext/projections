@@ -163,7 +163,7 @@ pub(super) fn for_viewer(record: &registry::Record, tool: &str, input: &mut serd
 pub(super) async fn start_viewer(root: &Path, trust: bool, port: Option<u16>, named: Option<&str>) -> Result<registry::Record> {
     // Said here, since the viewer's own output goes nowhere.
     crate::view::frame_ancestors_from_environment()?;
-    let mut command = std::process::Command::new(std::env::current_exe()?);
+    let mut command = crate::runtime::launch(std::env::current_exe()?, "viewer, in the background");
     // The same project as this command's, which a viewer started at the repository's root wouldn't find again.
     let project = crate::project::prefix();
     command.arg("-C").arg(root);
@@ -200,11 +200,11 @@ pub(super) async fn start_viewer(root: &Path, trust: bool, port: Option<u16>, na
     {
         use std::os::unix::process::CommandExt;
         // Its own process group, so the terminal's Ctrl+C for this command doesn't stop it.
-        command.process_group(0);
+        command.command().process_group(0);
     }
     #[cfg(windows)]
     keep_standard_handles();
-    let mut child = command.spawn().context("Cannot start the viewer")?;
+    let (mut child, recorded) = command.spawn().context("Cannot start the viewer")?;
     for _ in 0..300 {
         if let Some(record) = running_viewer(root).await?
             && record.pid == child.id()
@@ -213,6 +213,7 @@ pub(super) async fn start_viewer(root: &Path, trust: bool, port: Option<u16>, na
             return Ok(record);
         }
         if let Some(status) = child.try_wait()? {
+            recorded.ended(status);
             bail!("The viewer stopped as it started ({status})");
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
@@ -239,18 +240,21 @@ fn keep_standard_handles() {
     }
 }
 
+/// Why the opener starts, as the run's record of its starts says it.
+const OPEN_BROWSER: &str = "open the viewer in the default browser";
+
 /// Opens `url` in the default browser, through a launch page ([`crate::view::launch::write`]): the URL, with its token, is in no process's arguments
 /// (another user can read those: `/proc` on Linux, `ps` elsewhere), neither the opener's nor a browser it starts.
 pub(super) fn open_browser(url: &str) -> Result<()> {
     let page = crate::view::launch::write(&crate::cache::base()?, url)?;
     let mut command = if cfg!(target_os = "macos") {
-        std::process::Command::new("open")
+        crate::runtime::launch("open", OPEN_BROWSER)
     } else if cfg!(windows) {
-        let mut command = std::process::Command::new("rundll32");
+        let mut command = crate::runtime::launch("rundll32", OPEN_BROWSER);
         command.arg("url.dll,FileProtocolHandler");
         command
     } else {
-        std::process::Command::new("xdg-open")
+        crate::runtime::launch("xdg-open", OPEN_BROWSER)
     };
     command
         .arg(&page)

@@ -68,6 +68,9 @@ struct Cli {
     /// Run a commit whose lockfiles differ from the working tree's over the working tree's installed packages, and so with the extractor they hold, rather than fail when its own can't be installed; labeled in the extraction; PROJECTIONS_HOLD_EXTRACTOR=1 does the same
     #[arg(long, global = true)]
     hold_extractor: bool,
+    /// Say on stderr each program the CLI starts: why, the program it found, the directory it runs in and how it ended; what those programs start in turn isn't listed; PROJECTIONS_VERBOSE=1 does the same
+    #[arg(long, global = true)]
+    verbose: bool,
     #[command(subcommand)]
     command: Commands,
 }
@@ -275,10 +278,12 @@ fn main() -> std::process::ExitCode {
     }
     projections_cli::network::set_offline(cli.offline);
     projections_cli::runtime::hold::set(cli.hold_extractor);
+    projections_cli::runtime::set_verbose(cli.verbose);
     let json = wants_json(&cli.command);
     // A relative --root is in the -C directory, as every other path is.
     let root = cli.root.as_ref().map(|root| cli.directory.join(root));
     let (directory, toplevel) = checkout(&cli.directory, root.as_deref());
+    projections_cli::runtime::set_repository(&toplevel);
     // A browser is never found in the repository examined, wherever the CLI runs from.
     projections_cli::browser::examining(&directory);
     match projections_cli::project::choose(&toplevel, &directory, root.as_deref()) {

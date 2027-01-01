@@ -1,6 +1,11 @@
 //! The `projections` Python module: its own tests, and Python extractors that
 //! import it with nothing installed, because the runner puts it on PYTHONPATH.
 
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; the CLI starts its own through runtime::launch"
+)]
+
 mod support;
 
 use serde_json::{Value, json};

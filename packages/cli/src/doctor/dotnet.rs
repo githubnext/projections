@@ -9,7 +9,6 @@ use std::{
     cmp::Ordering,
     collections::HashMap,
     path::{Path, PathBuf},
-    process::Command,
     sync::{Mutex, OnceLock},
 };
 
@@ -210,7 +209,7 @@ fn run_host(dotnet: &Path, flag: &str, root: &Path) -> Option<String> {
     // What it runs by a bare name is never found in the checkout, a relative directory or where it runs.
     let searched = crate::runtime::probe_path(&environment, &[root, away.path()]);
     super::lookup::asked(
-        Command::new(dotnet)
+        crate::runtime::launch(dotnet, format!("ask .NET {flag}"))
             .arg(flag)
             .current_dir(away.path())
             .env_clear()

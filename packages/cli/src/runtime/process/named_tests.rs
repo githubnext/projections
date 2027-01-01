@@ -25,6 +25,7 @@ fn launched_builtin(
 ) -> anyhow::Result<String> {
     let bounds = crate::runtime::process::Bounds {
         builtin: true,
+        purpose: "test",
         ..crate::runtime::process::Bounds::stdout(1024 * 1024)
     };
     let (stdout, _, _) = runner.run_within(argv, cwd, None, 30_000, environment, &bounds)?;

@@ -14,7 +14,7 @@ use std::{
     ffi::OsStr,
     io::Read,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::Stdio,
     sync::{Mutex, OnceLock},
     thread,
     time::{Duration, Instant},
@@ -441,7 +441,7 @@ fn reported_version(
     };
     let mut excluded = excluded.to_vec();
     excluded.extend(scratch.as_ref().map(tempfile::TempDir::path));
-    let Ok(mut child) = Command::new(&prefix[0])
+    let Ok((mut child, recorded)) = crate::runtime::launch(&prefix[0], "ask Python its version")
         .current_dir(directory.or(scratch.as_ref().map(tempfile::TempDir::path))?)
         .args(&prefix[1..])
         .arg("--version")
@@ -465,10 +465,12 @@ fn reported_version(
             _ => {
                 let _ = child.kill();
                 let _ = child.wait();
+                recorded.timed_out();
                 return None;
             }
         }
     };
+    recorded.ended(status);
     let mut output = String::new();
     let read = child
         .stdout

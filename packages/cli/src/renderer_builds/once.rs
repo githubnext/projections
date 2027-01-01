@@ -6,14 +6,14 @@
 use std::{
     io::Read,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::Stdio,
     time::{Instant, SystemTime},
 };
 
 use serde_json::Value;
 
 use super::{
-    constants::{COMMAND_TIMEOUT, MAX_SCANNED_ENTRIES, ONCE_OUTPUT_BYTES, ONCE_REPORTED_LINES, RECORDS_DIRECTORY},
+    constants::{BUILD, COMMAND_TIMEOUT, MAX_SCANNED_ENTRIES, ONCE_OUTPUT_BYTES, ONCE_REPORTED_LINES, RECORDS_DIRECTORY},
     next_id, plan_sources,
     process::program,
     record::{self, Record},
@@ -123,7 +123,7 @@ fn run(root: &Path, definition: &Value, plan: &Plan) -> Result<(), String> {
         .map(|(_, path)| std::ffi::OsString::from(path));
     let found = program(&argv[0], path.as_deref()).map_err(|error| format!("`{shown}` didn't start: {error}"))?;
     let batch = crate::runtime::batch_environment(&found, &environment, &[]);
-    let mut command = Command::new(&found);
+    let mut command = crate::runtime::launch(&found, BUILD);
     command
         .args(&argv[1..])
         .current_dir(&directory)
@@ -140,8 +140,8 @@ fn run(root: &Path, definition: &Value, plan: &Plan) -> Result<(), String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     let mut group = Group::new().map_err(|error| format!("`{shown}` didn't start: {error:#}"))?;
-    group.prepare(&mut command);
-    let mut child = command.spawn().map_err(|error| format!("`{shown}` didn't start: {error}"))?;
+    group.prepare(command.command());
+    let (mut child, recorded) = command.spawn().map_err(|error| format!("`{shown}` didn't start: {error}"))?;
     group
         .adopt(&mut child)
         .map_err(|error| format!("`{shown}` didn't start: {error:#}"))?;
@@ -168,6 +168,11 @@ fn run(root: &Path, definition: &Value, plan: &Plan) -> Result<(), String> {
     let _ = group.stop(&mut child);
     let _ = group.drain();
     let _ = child.wait();
+    match &status {
+        Ok(Some(status)) => recorded.ended(*status),
+        Ok(None) => recorded.timed_out(),
+        Err(_) => {}
+    }
     let status = status?;
     let output: String = threads
         .into_iter()

@@ -1,6 +1,12 @@
 # Turning a failed Result into its default (empty list, `false`, `0`) hides errors as missing data. Match or propagate
 # the error, or return a typed outcome; use `#[expect(clippy::disallowed_methods, reason = "…")]` only when an error
 # genuinely means the default.
+#
+# The CLI starts its programs through one recorded place, so a run lists what the CLI started (`--verbose`, and a failed
+# extraction's log). That place is `runtime::launch`
+# (src/runtime/process/launch.rs), the only function that creates a `Command`; tests, which start their fixtures'
+# programs directly, allow it (npm run check:processes checks the same).
 disallowed-methods = [
   { path = "core::result::Result::unwrap_or_default", reason = "hides errors as default values; handle or propagate the error" },
+  { path = "std::process::Command::new", reason = "start a process with crate::runtime::launch, which records it" },
 ]

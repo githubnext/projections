@@ -3,6 +3,11 @@
 //! custom extractor command, `projections __extract <id>`, gets exactly the
 //! extraction the built-in definition does.
 
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; the CLI starts its own through runtime::launch"
+)]
+
 mod support;
 
 use projections_cli::extractors;

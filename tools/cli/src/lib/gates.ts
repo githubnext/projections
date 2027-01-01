@@ -116,6 +116,12 @@ export const gates: Gate[] = [
     plan: () => ({commands: [npm('run', '--silent', 'check:network')]}),
   },
   {
+    name: 'processes',
+    fast: true,
+    description: 'The CLI starts its programs through one recorded place, runtime::launch (npm run check:processes)',
+    plan: () => ({commands: [npm('run', '--silent', 'check:processes')]}),
+  },
+  {
     name: 'styles',
     fast: true,
     description:

@@ -1,6 +1,10 @@
 //! The declared environment: prepare steps in the working tree and in
 //! workspaces, workspace strategies, and borrowed dependencies.
 
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; the CLI starts its own through runtime::launch"
+)]
 #![cfg(unix)]
 
 mod support;

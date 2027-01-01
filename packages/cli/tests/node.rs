@@ -2,6 +2,11 @@
 //! (the version its lockfile pins) runs, and the copy bundled with the CLI only when the project has none, which the
 //! extraction's limitations then say.
 
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; the CLI starts its own through runtime::launch"
+)]
+
 mod support;
 
 use serde_json::{Value, json};

@@ -7,6 +7,11 @@
 //! does, adds the suites' counts and holds the sum to the comparator's gate.
 //! Without the variable it does nothing.
 
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; the CLI starts its own through runtime::launch"
+)]
+
 mod support;
 
 use projections_cli::comparator_tests::{self, Context};

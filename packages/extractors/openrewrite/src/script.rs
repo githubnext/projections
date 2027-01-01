@@ -1,4 +1,4 @@
-//! The `openrewrite-data-tables` built-in's Starlark scripts (**experimental**, decision 0100): the module a script
+//! The `openrewrite-data-tables` built-in's Starlark scripts (**experimental**, decision 0210): the module a script
 //! loads, `@projections/openrewrite`, over the graph the uses stage draws. With the `scripts` feature.
 //!
 //! The module exports `openrewrite`: the stage names (`openrewrite.USES` is [`STAGE_USES`], and so on), a factory for

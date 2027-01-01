@@ -10,6 +10,7 @@ import com.githubnext.projections.extractor.json.JsonNumber;
 import com.githubnext.projections.extractor.json.JsonObject;
 import com.githubnext.projections.extractor.schema.Entity;
 import com.githubnext.projections.extractor.schema.Extraction;
+import com.githubnext.projections.extractor.schema.Relationship;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
@@ -75,6 +76,24 @@ final class ExtractorTest {
                     entity.object("data").toJson());
         }
         assertEqual(before, extraction.json().toJson());
+    }
+
+    @Test
+    void readsAWrittenExtractionBackAsItsExtractorHeldIt() {
+        Request request = Request.read(String.format(REQUEST, "/repo"));
+        JsonObject tag = new JsonObject().with("exactNumber", "12");
+        JsonObject data = new JsonObject().with("max", JsonNumber.of(Long.MAX_VALUE)).with("tag", tag);
+        Extraction extraction = request.finish(new Extraction()
+                .entities(List.of(new Entity().id("a").kind("k").label("A").data(data), new Entity().id("b").kind("k").label("B").data(tag)))
+                .relationships(List.of(new Relationship().id("ab").kind("k").from("a").to("b").data(data)))
+                .metadata(data));
+        ByteArrayOutputStream written = new ByteArrayOutputStream();
+        request.write(extraction, written);
+        JsonObject document = (JsonObject) Json.parse(written.toByteArray());
+        // An item's data is never an exact number itself.
+        assertEqual(tag, ((JsonObject) document.array("entities").get(1)).object("data"));
+        assertEqual(extraction.json(), Extractor.readWritten(document).json());
+        assertEqual(Json.parse(written.toByteArray()), document);
     }
 
     @Test

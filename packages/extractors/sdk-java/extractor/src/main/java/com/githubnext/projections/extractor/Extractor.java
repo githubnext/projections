@@ -1,6 +1,7 @@
 package com.githubnext.projections.extractor;
 
 import com.githubnext.projections.extractor.json.JsonArray;
+import com.githubnext.projections.extractor.json.JsonObject;
 import com.githubnext.projections.extractor.schema.Extraction;
 import com.githubnext.projections.extractor.schema.ResultFile;
 import java.io.ByteArrayOutputStream;
@@ -154,6 +155,20 @@ public final class Extractor {
     public static Extraction normalize(Extraction extraction) {
         Normalization.normalize(extraction);
         return extraction;
+    }
+
+    /**
+     * The extraction {@code written} holds, which {@link Request#write} or another SDK's writer wrote, as its extractor
+     * held it: in its items' {@code data} and its {@code metadata}, each exact number is the number it is, and each
+     * object escaped with {@code ~} loses one. An extractor that replays an extraction reads it with this, so that it
+     * writes it again as it was.
+     *
+     * @param written the extraction's JSON: of a saved document, its {@code extraction}; of an extractor's result, all
+     *     but its {@code warnings}
+     * @return the extraction
+     */
+    public static Extraction readWritten(JsonObject written) {
+        return Extraction.of(ExactNumbers.read(written));
     }
 
     /**

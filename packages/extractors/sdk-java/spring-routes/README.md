@@ -114,9 +114,12 @@ servlet path, which aren't part of a mapping.
 - `SpringRoutes.extract(request, compose)` is the whole extractor: it checks the
   run's trust, reads the options, starts the application and draws its routes
   with `compose(options)`. A saved extraction (`inputs.snapshot`) is drawn as it
-  is, without the stages, and needs no trust; a revision without the file, or
-  without the project, has no routes. `SpringRoutes.run(compose)` runs `extract`
-  as the extractor process.
+  is, without the stages, and needs no trust: the
+  [document](../../../../docs/contracts/saved-documents.md#saved-extractions)
+  that `projections show --output` writes, or the
+  [result](../../../../docs/contracts/extractor-result.md) that an extractor
+  publishes. A revision without the file, or without the project, has no routes.
+  `SpringRoutes.run(compose)` runs `extract` as the extractor process.
 
 ## Stages
 

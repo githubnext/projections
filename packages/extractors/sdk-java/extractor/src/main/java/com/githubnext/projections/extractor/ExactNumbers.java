@@ -7,6 +7,7 @@ import com.githubnext.projections.extractor.json.JsonString;
 import com.githubnext.projections.extractor.json.JsonValue;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 
 /**
  * The writer for numbers past JavaScript's safe-integer range and the objects that look like the form it writes them
@@ -28,34 +29,44 @@ final class ExactNumbers {
      * {@code {"exactNumber": "<text>"}}. A new document: {@code document} is unchanged.
      */
     static JsonObject written(JsonObject document) {
+        return freeForm(document, ExactNumbers::value);
+    }
+
+    /** {@code document}, an extraction a writer wrote, as its extractor held it ({@link #decoded}). A new document, too. */
+    static JsonObject read(JsonObject document) {
+        return freeForm(document, ExactNumbers::decoded);
+    }
+
+    /** {@code document}, an extraction, with {@code each} done to its items' {@code data} and its {@code metadata}. */
+    private static JsonObject freeForm(JsonObject document, UnaryOperator<JsonValue> each) {
         JsonObject output = new JsonObject(document);
         for (String listed : new String[] {"entities", "relationships"}) {
             if (document.get(listed) instanceof JsonArray items) {
-                JsonArray writtenItems = new JsonArray();
-                items.forEach(item -> writtenItems.add(item(item)));
-                output.put(listed, writtenItems);
+                JsonArray outputItems = new JsonArray();
+                items.forEach(item -> outputItems.add(item(item, each)));
+                output.put(listed, outputItems);
             }
         }
         if (document.get("metadata") instanceof JsonObject metadata) {
-            output.put("metadata", fields(metadata));
+            output.put("metadata", fields(metadata, each));
         }
         return output;
     }
 
-    /** An entity or relationship with its {@code data} written; anything else as it is. */
-    private static JsonValue item(JsonValue item) {
+    /** An entity or relationship with {@code each} done to its {@code data}; anything else as it is. */
+    private static JsonValue item(JsonValue item, UnaryOperator<JsonValue> each) {
         if (item instanceof JsonObject fields && fields.get("data") instanceof JsonObject data) {
-            return new JsonObject(fields).with("data", fields(data));
+            return new JsonObject(fields).with("data", fields(data, each));
         } else {
             return item;
         }
     }
 
-    /** Each value of {@code fields}, never {@code fields} itself: an item's data and the metadata aren't forms. */
-    private static JsonObject fields(JsonObject fields) {
-        JsonObject written = new JsonObject();
-        fields.forEach((key, value) -> written.put(key, value(value)));
-        return written;
+    /** {@code each} of {@code fields}, never {@code fields} itself: an item's data and the metadata aren't forms. */
+    private static JsonObject fields(JsonObject fields, UnaryOperator<JsonValue> each) {
+        JsonObject output = new JsonObject();
+        fields.forEach((key, value) -> output.put(key, each.apply(value)));
+        return output;
     }
 
     private static JsonValue value(JsonValue value) {
@@ -70,7 +81,7 @@ final class ExactNumbers {
             Map.Entry<String, JsonValue> only = fields.entrySet().iterator().next();
             return new JsonObject().with(ESCAPE + only.getKey(), value(only.getValue()));
         } else if (value instanceof JsonObject fields) {
-            return fields(fields);
+            return fields(fields, ExactNumbers::value);
         } else {
             return value;
         }

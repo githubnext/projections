@@ -103,15 +103,26 @@ public final class OptionsTest {
     void aSnapshotIsTheExtractionAsItWasSaved() throws Exception {
         String saved = """
                 {"protocolVersion": 0, "schema": "api/v0", "entities": [{"id": "route:/orders GET", "kind": "route",
-                "label": "GET /orders"}], "relationships": [], "metadata": {"include": "all"}}""";
+                "label": "GET /orders", "data": {"limit": {"exactNumber": "9007199254740993"}}}], "relationships": [],
+                "metadata": {"include": "all", "limit": {"~exactNumber": "12"}}}""";
+        // As projections show --output writes it, with a field of the runner's own.
+        String document = """
+                {"format": "projections.extraction", "version": 0, "projection": {"id": "routes"}, "extraction": %s,
+                "provenance": {}, "digest": ""}""".formatted(saved.replace("\"metadata\"", "\"correspondence\": {}, \"metadata\""));
         if (Fixtures.readsRefused() != null) {
             assertTrue(snapshot(saved).toString().contains(Fixtures.readsRefused()), "the platform's refusal is reported");
             return;
         }
-        for (String text : List.of(saved, "\ufeff" + saved)) {
+        for (String text : List.of(saved, document, "\ufeff" + saved)) {
             assertEqual(((JsonObject) Json.parse(saved)).with("presence", "present"), snapshot(text));
         }
-        for (String broken : List.of("", "[]", saved.replace("api/v0", "graph/v0"),
+        // An extractor writes its warnings beside the extraction.
+        String warned = saved.replace("\"relationships\": [],", "\"relationships\": [], \"presence\": \"present\", \"warnings\":"
+                + " [{\"message\": \"Slow to read\", \"path\": \"Orders.java\", \"line\": 3, \"code\": \"W1\"}],");
+        assertEqual(Json.parse(warned), snapshot(warned));
+        for (String broken : List.of("", "[]", document.replace("projections.extraction", "projections.comparison"),
+                document.replace("\"version\": 0", "\"version\": 1"), document.replace("\"extraction\":", "\"after\":"),
+                saved.replace("api/v0", "graph/v0"),
                 saved.replace("\"protocolVersion\": 0", "\"protocolVersion\": 1"), saved.replace("\"entities\"", "\"items\""),
                 saved.replace("\"relationships\": [],", ""), saved.replace("\"kind\": \"route\",", ""))) {
             JsonObject failure = snapshot(broken).object("failure");

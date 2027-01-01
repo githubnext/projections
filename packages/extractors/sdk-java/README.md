@@ -180,7 +180,7 @@ A number past JavaScript's safe-integer range in an item's `data` or the
 is escaped with `~`: `Request.write` does both, so an extractor never builds the
 form. `JsonNumber` remembers whether it's an integer or a double, so the two
 never share a text, and `Generations` reads a replayed value's exact numbers
-back as numbers.
+back as numbers, as `Extractor.readWritten` does a written extraction's.
 
 ## Stages over your own context
 

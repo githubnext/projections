@@ -23,28 +23,40 @@ final class Snapshot {
 
     private Snapshot() {}
 
-    /** The extraction in the revision's file {@code path}, or one without items when the revision has no such file. */
+    /**
+     * The extraction in the revision's file {@code path}, saved by {@code projections show --output} or as an extractor
+     * wrote it, or one without items when the revision has no such file.
+     */
     static Extraction read(Request request, String path) {
         try {
             if (!request.subjectExists(path)) {
                 return new Extraction().schema(SpringRoutes.SCHEMA);
             }
             String text = request.readText(path);
-            return checked(Json.parse(text.startsWith(BYTE_ORDER_MARK) ? text.substring(1) : text));
+            return checked(request, Json.parse(text.startsWith(BYTE_ORDER_MARK) ? text.substring(1) : text));
         } catch (IOException | IllegalArgumentException unreadable) {
             throw Extractor.fail(UNREADABLE, Diagnostic.of(unreadable.getMessage()).at(path));
         }
     }
 
-    private static Extraction checked(JsonValue value) {
-        if (value instanceof JsonObject extraction
+    private static Extraction checked(Request request, JsonValue value) {
+        JsonValue held = value instanceof JsonObject document
+                && JsonString.of("projections.extraction").equals(document.get("format"))
+                && JsonNumber.of(0).equals(document.get("version")) ? document.get("extraction") : value;
+        if (held instanceof JsonObject extraction
                 && JsonNumber.of(Contract.PROTOCOL_VERSION).equals(extraction.get("protocolVersion"))
                 && JsonString.of(SpringRoutes.SCHEMA).equals(extraction.get("schema"))
                 && extraction.get("entities") instanceof JsonArray
                 && extraction.get("relationships") instanceof JsonArray) {
-            return Extractor.normalize(Extraction.of(extraction));
+            // The runner saves correspondence with an extraction, and an extractor writes its warnings beside it.
+            extraction.remove("correspondence");
+            if (extraction.remove("warnings") instanceof JsonArray warnings) {
+                warnings.forEach(warning -> request.warn(Diagnostic.fromJson(warning)));
+            }
+            return Extractor.normalize(Extractor.readWritten(extraction));
         }
-        throw new IllegalArgumentException("A saved extraction must have protocolVersion " + Contract.PROTOCOL_VERSION
-                + ", schema " + SpringRoutes.SCHEMA + ", entities and relationships");
+        throw new IllegalArgumentException("The file must hold an extraction with protocolVersion "
+                + Contract.PROTOCOL_VERSION + ", schema " + SpringRoutes.SCHEMA + ", entities and relationships, alone or"
+                + " in a projections.extraction document of version 0");
     }
 }

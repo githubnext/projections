@@ -159,6 +159,82 @@ fn a_read_only_built_in_reads_a_commit_from_git_objects() {
 }
 
 #[test]
+fn an_import_of_assets_reads_the_revision_on_disk_where_git_ignored_ones_are() {
+    // An import runs no tool, but the assets it reads are often Git-ignored build output: on the clean head it reads the
+    // checkout, which has the file, and names it as ignored rather than as missing from Git objects.
+    let repository = Repository::new("");
+    fs::create_dir_all(repository.path().join("ignored")).unwrap();
+    fs::write(repository.path().join("ignored/project.assets.json"), "{}").unwrap();
+    fs::create_dir_all(repository.path().join(".projections/nuget")).unwrap();
+    fs::write(
+        repository.path().join(".projections/nuget/projection.json"),
+        serde_json::to_vec(
+            &json!({"id": "nuget", "extractor": "nuget-dependencies", "renderer": "dependencies",
+            "inputs": {"assetsPaths": ["ignored/project.assets.json"]}}),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let head = commit(repository.path());
+    let error = repository.runner().show("nuget", &head, None).unwrap_err();
+    assert!(format!("{error:#}").contains("ignored by Git"), "{error:#}");
+}
+
+#[test]
+fn a_script_that_changes_nothing_draws_what_its_built_in_draws() {
+    // The import alone reads its assets file, so it identifies the project by that file; the script must read the same
+    // scope, or it would find the tracked `Web/Web.csproj` the assets record and identify the project by that instead.
+    let repository = Repository::new("");
+    let root = repository.path();
+    fs::create_dir_all(root.join("deps")).unwrap();
+    fs::copy(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../extractors/nuget-dependencies/tests/fixtures/nuget/project.assets.json"),
+        root.join("deps/project.assets.json"),
+    )
+    .unwrap();
+    fs::create_dir_all(root.join("Web")).unwrap();
+    fs::write(root.join("Web/Web.csproj"), "<Project />").unwrap();
+    fs::create_dir_all(root.join("scripts")).unwrap();
+    fs::write(
+        root.join("scripts/extract.star"),
+        "load(\"@projections/nuget\", \"nuget\")\n\ndef pipeline(options, inputs):\n    return nuget.defaults(options)\n",
+    )
+    .unwrap();
+    let inputs = json!({"assetsPaths": ["deps/project.assets.json"]});
+    for (id, extractor) in [
+        ("plain", json!("nuget-dependencies")),
+        (
+            "scripted",
+            json!({"builtin": "nuget-dependencies", "script": "scripts/extract.star"}),
+        ),
+    ] {
+        let definition = json!({"id": id, "extractor": extractor, "renderer": "dependencies", "inputs": inputs});
+        fs::create_dir_all(root.join(format!(".projections/{id}"))).unwrap();
+        fs::write(
+            root.join(format!(".projections/{id}/projection.json")),
+            serde_json::to_vec(&definition).unwrap(),
+        )
+        .unwrap();
+    }
+    let head = commit(root);
+    let runner = repository.runner();
+    let ids = |id: &str| -> Vec<Value> {
+        let document = runner.show(id, &head, None).unwrap();
+        let mut ids: Vec<Value> = document["extraction"]["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entity| entity["id"].clone())
+            .collect();
+        ids.sort_by_key(Value::to_string);
+        ids
+    };
+    let plain = ids("plain");
+    assert!(!plain.is_empty());
+    assert_eq!(ids("scripted"), plain);
+}
+
+#[test]
 fn a_toolchain_on_the_clean_head_runs_in_place_and_on_another_commit_in_a_copy() {
     let repository = Repository::new("");
     let first = git(repository.path(), &["rev-parse", "HEAD"]);

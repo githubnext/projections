@@ -78,7 +78,7 @@ other fields are documented here and left open. Cluster-wide policies set
 | `findings` | Warnings about the presented revision ([findings](#findings)) |
 | `options`, `enforcers`, `states` | Other engine options, enforcer attach points and state names |
 | `templated` | The declaration contains `${…}` placeholders, read as literal text |
-| `unmodelled` | Fields the extractor doesn't model ([version skew](#version-skew)) |
+| `unmodeled` | Fields the extractor doesn't model ([version skew](#version-skew)); also `unmodelled`, its earlier spelling, until 0.17.0 |
 
 ### hook
 
@@ -97,7 +97,7 @@ Hook IDs follow the format `hook:<hookType>:<target>`.
 
 A probe records `hookType`, `target`, and the engine's own capture details:
 `message`, `tags`, `args`, `data`, `return`, `returnArg`, `syscall`, `raw`,
-`binary`, `viaList` (the list a target was expanded from), and `unmodelled`.
+`binary`, `viaList` (the list a target was expanded from), and `unmodeled`.
 
 ### selector
 
@@ -233,7 +233,7 @@ Policy engines add new fields frequently. When an extractor encounters a field
 it doesn't model, it shouldn't fail (the newer engine config is still valid) and
 it shouldn't silently drop it (changes to that field would slip past review).
 Instead, unknown fields on a policy spec, probe, or selector are copied into
-`data.unmodelled` and noted in `metadata.limitations`. Because `data.unmodelled`
+`data.unmodeled` and noted in `metadata.limitations`. Because `data.unmodeled`
 is part of the extraction, editing an unknown field still marks the item as
 modified. Unknown actions set the selector's effect to `unknown` unless a known
 action enforces.

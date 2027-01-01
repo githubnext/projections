@@ -27,7 +27,7 @@ import type {SnapshotDocument} from './document.js'
 import {SnapshotFrame} from './frames.js'
 import {snapshotDrawn} from './drawn.js'
 import {frames, markSnapshot, markWaiting, quiet} from './marker.js'
-import {sizeWaiting, snapshotReadiness} from './readiness.js'
+import {snapshotReadiness, snapshotWaiting} from './readiness.js'
 import {snapshotScope} from './scope.js'
 import type {SnapshotSettings} from './settings.js'
 import {usePageViewport} from './viewport.js'
@@ -171,7 +171,7 @@ export function SnapshotPage({
     // A color mode switched in place repaints every frame, and the page marks the color mode it is ready in.
     colorMode,
   ])
-  const readiness = snapshotReadiness({
+  const assessed = {
     projection,
     settings,
     comparing,
@@ -180,8 +180,9 @@ export function SnapshotPage({
     notice: resolution.notice,
     catalogFailure: rendererFailure,
     panes,
-  })
-  const waiting = readiness === 'waiting' ? sizeWaiting(panes) : undefined
+  }
+  const readiness = snapshotReadiness(assessed)
+  const waiting = readiness === 'waiting' ? snapshotWaiting(assessed) : undefined
   useEffect(() => markWaiting(waiting), [waiting])
   // The first failure is the snapshot's.
   if (!failure && typeof readiness === 'object') setFailure(readiness.failure)

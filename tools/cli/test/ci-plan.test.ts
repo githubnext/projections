@@ -163,7 +163,8 @@ test("public-product's output is the workflow's matrix.include: each chosen entr
   const macos = [
     {name: 'macos-latest, Rust 1/2', os: 'macos-latest', part: 'rust', partition: 'slice:1/2'},
     {name: 'macos-latest, Rust 2/2', os: 'macos-latest', part: 'rust', partition: 'slice:2/2'},
-    {name: 'macos-latest, Node', os: 'macos-latest', part: 'checks node'},
+    {name: 'macos-latest, checks', os: 'macos-latest', part: 'checks'},
+    {name: 'macos-latest, Node', os: 'macos-latest', part: 'node'},
   ]
   assert.deepEqual(include(['README.md']), [])
   assert.deepEqual(include(['packages/renderers/database/src/styles.css']), linux)

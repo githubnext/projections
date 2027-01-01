@@ -482,9 +482,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 3
-    },
-    "no-restricted-properties": {
-      "count": 1
     }
   },
   "packages/host/core/browser/swipe-divider.spec.ts": {
@@ -770,14 +767,6 @@
   "packages/host/core/src/projection/memo.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    }
-  },
-  "packages/host/core/src/projection/paint.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "ternaries/no-returned-after-if": {
-      "count": 2
     }
   },
   "packages/host/core/src/projection/payloads.ts": {
@@ -1375,7 +1364,7 @@
       "count": 1
     },
     "ternaries/no-returned-after-if": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/host/inspector/src/snapshot/scope.ts": {

@@ -29,7 +29,7 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       # The .NET helper the dotnet extractors embed, and the .NET built-ins' programs, on the SDK sdk-dotnet pins.
-      - uses: actions/setup-dotnet@v6.0.0
+      - uses: actions/setup-dotnet@v6.1.0
         with:
           dotnet-version: 8.0.x
           global-json-file: packages/extractors/sdk-dotnet/global.json
@@ -43,7 +43,7 @@ jobs:
       # Never runs: it locks, for this workflow, the actions of the GitHub Action, which the next step runs as `./`.
       - if: false
         uses: $/.github/actions/action-dependencies
-      - uses: ./
+      - uses: ./ # zizmor: ignore[self-repository]
         with:
           trust: true
           cli-path: packages/cli/dist/projections

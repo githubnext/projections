@@ -103,6 +103,7 @@ pub(super) fn pnpm(text: &str, registries: &Registries) -> Result<Lockfile> {
 pub(super) fn project_document(text: &str) -> Result<Value> {
     parse_yaml_documents(text, "pnpm-lock.yaml")?
         .pop()
+        .map(|document| projections_extractor_sdk::numbers::literal(&document))
         .context("pnpm-lock.yaml has no YAML document")
 }
 

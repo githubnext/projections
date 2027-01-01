@@ -300,7 +300,7 @@
  * spare, and wraps there rather than pushing the columns after it out of the frame; where the frame is too narrow even
  * so, the table scrolls sideways as any does, every column keeping its width. Its plain text stays a label
  * (`pk-table-text`, a `pk-label`), trimmed to its capitals and padded back to whole line heights however many lines it
- * wraps onto, so a one-line value is centred on its capitals in its row as any cell's is (the label-centring check), and
+ * wraps onto, so a one-line value is centred on its capitals in its row as any cell's is (the label-centering check), and
  * a cell as tall as its lines makes its row that tall. A column's rendered content (a `ValueList`, its `render`) is no
  * label: it keeps its lines' own boxes, untrimmed.
  */
@@ -316,7 +316,7 @@
 /*
  * A changed value's pills there shrink to the cell and wrap inside it, so what they hold stays inside their edges. A
  * pill's text stays a label (`pk-label`), trimmed to its capitals and padded back to whole line heights however many
- * lines it wraps onto, so it is centred in its pill as a pill on one line is (the label-centring check). A pill holding
+ * lines it wraps onto, so it is centred in its pill as a pill on one line is (the label-centering check). A pill holding
  * a list keeps its lines' own boxes: it is lines of items, each its own label, not one label trimmed to its capitals,
  * set in from the pill's edge by a sliver above and below, as a cell's lines are from its row (the region-insets check).
  */
@@ -424,7 +424,7 @@
  * A column's rendered content (its `render`, not plain text) is no label: its text is trimmed to its capitals
  * (`pk-table-text`) but not padded back to whole line heights, so its box is as tall as the capitals, a fraction of a
  * pixel. Moved to whole pixels as a label or pill is (`pk-pixel-centered`, status.css), it would sit off its centre by up
- * to a pixel, its capitals low in its row (the label-centring check); it stays exactly centred down the cell instead,
+ * to a pixel, its capitals low in its row (the label-centering check); it stays exactly centred down the cell instead,
  * as in the diff. Text has no hard edge for a fraction of a pixel to blur.
  */
 .pk .pk-table-reserve > .pk-table-text:not(.pk-label) {

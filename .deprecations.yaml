@@ -118,15 +118,83 @@ deprecations:
     locations:
       - {path: tools/cli/src/lib/changelog.ts, contains: earlierKeys}
 
+  - id: runner-cancelled-status
+    kind: value
+    what: "`cancelled`, a canceled job's, sweep's or prepare run's `status` from a CLI before 0.16, which the runner schema, the VS Code extension and the Inspector still read."
+    replacement: '`canceled`, which the CLI reports.'
+    deprecated: 0.16.0
+    remove: 0.17.0
+    note: No tracking issue yet. Goes with stdio-protocol-1, which still writes it.
+    locations:
+      - {path: packages/schemas/src/runner/api.ts, contains: "'cancelled'"}
+      - {path: packages/integrations/vscode/src/canceled.ts, contains: "'cancelled'"}
+      - {path: packages/integrations/vscode/src/environment-model.ts, contains: "'cancelled'"}
+      - {path: packages/host/inspector/src/types.ts, contains: "'cancelled'"}
+      - {path: packages/host/inspector/src/app/extraction-state.ts, contains: "'cancelled'"}
+
+  - id: stdio-protocol-1
+    kind: protocol
+    what: "`serve --stdio`'s protocol 1, which answers a host whose `initialize` names no protocol, spelling a canceled `status` `cancelled`."
+    replacement: 'Protocol 2: `initialize {"protocol": 2}`, whose statuses say `canceled`.'
+    deprecated: 0.16.0
+    remove: 0.17.0
+    note: No tracking issue yet. A host that names no protocol should then be refused, saying to ask for protocol 2.
+    locations:
+      - {path: packages/cli/src/stdio/mod.rs, contains: EARLIER_PROTOCOL}
+      - {path: packages/cli/src/stdio/session.rs, contains: EARLIER_PROTOCOL}
+      - {path: packages/integrations/vscode/src/runner/cli.ts, contains: 'supportedProtocols = [1, 2]'}
+
+  - id: comparator-cancelled-code
+    kind: value
+    what: "The comparator runtime's `cancelled` error code, which it still knows as a code."
+    replacement: '`canceled`, the code it reports.'
+    deprecated: 0.16.0
+    remove: 0.17.0
+    note: No tracking issue yet.
+    locations:
+      - {path: packages/comparators/runtime/js/src/abi.ts, contains: "'cancelled'"}
+
+  - id: neighbor-group-id-prefix
+    kind: value
+    what: "`pk-fold:neighbours:`, the prefix a neighbor group card's ID had, which the kit still reads in a host's selection or focus (`--entity`)."
+    replacement: '`pk-fold:neighbors:`, the prefix the kit writes.'
+    deprecated: 0.16.0
+    remove: 0.17.0
+    note: No tracking issue yet.
+    locations:
+      - {path: packages/renderers/kit/src/scope-neighbor-ids.ts, contains: earlierNeighborGroupPrefix}
+      - {path: packages/renderers/kit/src/react/shell/kit-renderer.tsx, contains: currentRowId}
+
+  - id: renderer-testing-uk-names
+    kind: api
+    what: "The renderer testing library's UK-spelled names: the `OffCentreLabel` type, and the check IDs `label-centring` and `centred-pixels` as a caller names them in `checks`."
+    replacement: '`OffCenterLabel`, and the check IDs `label-centering` and `centered-pixels`, which the results always carry.'
+    deprecated: 0.16.0
+    remove: 0.17.0
+    note: No tracking issue yet.
+    locations:
+      - {path: packages/renderers/testing/src/types.ts, contains: OffCentreLabel}
+      - {path: packages/renderers/testing/src/types/check-id.ts, contains: EarlierCheckId}
+
+  - id: tetragon-unmodelled-field
+    kind: value
+    what: "`tetragon-policies`' `data.unmodelled`, the fields it doesn't model, under their earlier spelling."
+    replacement: '`data.unmodeled`, which holds the same fields.'
+    deprecated: 0.16.0
+    remove: 0.17.0
+    note: No tracking issue yet. Removing it changes the extraction of every item with fields it doesn't model.
+    locations:
+      - {path: packages/extractors/tetragon/src/policy/values.rs, contains: 'data["unmodelled"]'}
+
   - id: extraction-limitations-strings
     kind: schema
     what: The extraction document's `provenance.limitations`, its limitations as a list of English strings.
     replacement: "`provenance.limitationEntries`: each limitation's English as `message`, with the CLI's words for it (`words`)."
-    deprecated: 0.16.0
-    remove: 0.17.0
+    deprecated: 0.17.0
+    remove: 0.18.0
     issue: 1903
     decision: '0093'
-    note: Writers stop writing it in 0.17.0 (decision 0093's second step); readers keep reading it, and the v0 schema keeps it, until extraction-document/v1, whose upgrade step builds entries from it (packages/schemas/removed-in-v1.json).
+    note: Writers stop writing it in 0.18.0 (decision 0093's second step); readers keep reading it, and the v0 schema keeps it, until extraction-document/v1, whose upgrade step builds entries from it (packages/schemas/removed-in-v1.json).
     locations:
       - {path: packages/schemas/src/typebox/documents.ts, contains: 'limitations: Type.Optional('}
       - {path: packages/cli/src/limitation/mod.rs, contains: 'pub(crate) fn recorded'}

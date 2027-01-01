@@ -179,9 +179,9 @@ suites. Generated files are never linted as authored code. CI runs the same
 public composite action on both Linux and macOS, so passing locally on macOS
 doesn't guarantee those remote matrix jobs will pass. Rust suites run with
 [cargo-nextest](https://nexte.st)—giving each test its own process via
-`npm run test:rust:nextest`, while `.config/nextest.toml` keeps the .NET suites
-serialized because they share a published helper—and restore dependency build
-outputs from a cache populated on pushes to `main`.
+`npm run test:rust:nextest`, while `.config/nextest.toml` serializes the .NET
+suites, which share a published helper, and fails a hung test by name—and
+restore dependency build outputs from a cache populated on pushes to `main`.
 
 - **Linux** runs the browser suites in dedicated jobs (sharding the larger ones)
   that test one build of the workspace, which `browser-build` makes once a run,
@@ -194,8 +194,8 @@ outputs from a cache populated on pushes to `main`.
   proof, and file-system checks, and `windows-integration` runs the CLI browser
   suite, a renderer smoke test and the GitHub Action end to end in one job and
   the VS Code extension in VS Code in another.
-- **macOS** runs the Rust suites in two nextest slices and everything else in a
-  third job, and also runs the renderers in WebKit.
+- **macOS** runs the Rust suites in two nextest slices, the checks and the Node
+  suites in a job each, and also runs the renderers in WebKit.
 
 Windows, macOS and WebKit run nightly and in every full run, and on a pull
 request only when its change is platform-dependent or it has the `ci:platforms`
@@ -218,15 +218,15 @@ intentional exception in `.portability.yaml` with its justification.
 What runs where
 ([decision 0051](.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md)):
 
-| Run                                                                    | What runs                                                                                                                                                                                                                     |
-| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Draft pull request                                                     | The cheap checks alone: `quick` (`tools check --fast` and the changelog check, no build), `docs` for documentation alone, `actions-lock` for a workflow change, and `dollarlint`, `release-fragments` and `dependency-review` |
-| Pull request, ready for review                                         | The jobs its change reaches, on Linux, with the browser suites in Chromium                                                                                                                                                    |
-| …with platform-dependent code or `ci:platforms`                        | Those jobs on macOS and Windows too, and the browser suites in WebKit too                                                                                                                                                     |
-| …with `ci:full`, or changing CI itself, a toolchain or a root manifest | Everything, on every platform                                                                                                                                                                                                 |
-| Push to `main`                                                         | The smoke set, on Linux: `public-product`'s Linux jobs, `actions-lock`, and the CLI's and minimal example's browser suites in Chromium; documentation alone runs `docs`                                                       |
-| Push that changes the root `Cargo.toml` (a release's version bump)     | Everything, on every platform: the release commit's own full run                                                                                                                                                              |
-| Nightly and manual runs                                                | Everything, on every platform                                                                                                                                                                                                 |
+| Run                                                                    | What runs                                                                                                                                                                                                                                         |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Draft pull request                                                     | The cheap checks alone: `quick` (`tools check --fast` and the changelog check, no build), `docs` for documentation alone, `actions-lock` and `workflow-lint` for a workflow change, and `dollarlint`, `release-fragments` and `dependency-review` |
+| Pull request, ready for review                                         | The jobs its change reaches, on Linux, with the browser suites in Chromium                                                                                                                                                                        |
+| …with platform-dependent code or `ci:platforms`                        | Those jobs on macOS and Windows too, and the browser suites in WebKit too                                                                                                                                                                         |
+| …with `ci:full`, or changing CI itself, a toolchain or a root manifest | Everything, on every platform                                                                                                                                                                                                                     |
+| Push to `main`                                                         | The smoke set, on Linux: `public-product`'s Linux jobs, `actions-lock`, and the CLI's and minimal example's browser suites in Chromium; documentation alone runs `docs`                                                                           |
+| Push that changes the root `Cargo.toml` (a release's version bump)     | Everything, on every platform: the release commit's own full run                                                                                                                                                                                  |
+| Nightly and manual runs                                                | Everything, on every platform                                                                                                                                                                                                                     |
 
 A break that shows only on macOS, Windows or WebKit is caught by the nightly
 run, and `main` may be red until it's fixed, as it may between releases
@@ -387,7 +387,8 @@ action missing from that lockfile. Workflows invoke local composite actions as
 `$/.github/actions/<name>` at the running commit so their dependencies are
 locked too. Whenever you add a workflow or change a `uses:` line, run
 `gh actions-lock --ignore-local-actions` and commit the updated lockfile rather
-than editing it by hand. CI's `actions-lock` job enforces this.
+than editing it by hand. CI's `actions-lock` job enforces this. The workflows
+and actions are linted too ([zizmor](docs/maintainers/linting.md#workflows)).
 
 A few special cases to know about:
 

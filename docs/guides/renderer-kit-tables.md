@@ -119,7 +119,7 @@ export function View(props: RendererProps) {
   heights. Content `render` draws itself (an element, a `ValueList`) keeps its
   own lines; one line of it is still centred on its capitals in its row, in the
   first column too, so a renderer that wraps a name in an element of its own
-  passes the `label-centring` check without CSS.
+  passes the `label-centering` check without CSS.
 - **Scrolling** — Tables wider than the frame scroll horizontally in their own
   container with the first column frozen (pass `frozen={false}` to let it scroll
   with the rest).

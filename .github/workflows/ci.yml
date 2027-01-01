@@ -60,6 +60,7 @@ jobs:
       renderer-coverage: ${{ steps.plan.outputs.renderer-coverage }}
       mutants-diff: ${{ steps.plan.outputs.mutants-diff }}
       actions-lock: ${{ steps.plan.outputs.actions-lock }}
+      workflow-lint: ${{ steps.plan.outputs.workflow-lint }}
       browser: ${{ steps.plan.outputs.browser }}
       browser-macos: ${{ steps.plan.outputs.browser-macos }}
     steps:
@@ -148,7 +149,9 @@ jobs:
         # The entries the rules choose: public-product's matrix in .github/ci-rules.json. Each names its runner (os)
         # and the parts of the check it runs (.github/actions/check): on Linux the checks, the Node suites (and the
         # generated reference docs) and the Rust suites as three parallel jobs; on macOS, the Rust suites in two nextest
-        # slices (its three cores are busy throughout: 47 minutes of tests in one job) and the rest.
+        # slices (its three cores are busy throughout: 47 minutes of tests in one job), the checks and the Node suites
+        # (one job until it reached 90 minutes on a slow runner whose Rust cache had been evicted: 40 of them the
+        # checks, 46 the suites after the build).
         include: ${{ fromJson(needs.changes.outputs.public-product) }}
     runs-on: ${{ matrix.os }}
     steps:
@@ -197,7 +200,7 @@ jobs:
           path: ~/.cache/dollarlint
           key: dollarlint-schemas-${{ steps.day.outputs.day }}
           restore-keys: dollarlint-schemas-
-      - uses: dollarlint/dollarlint@v0.1.28
+      - uses: dollarlint/dollarlint@v0.1.29
         with:
           upload-sarif: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
   # A release leaves no changelog fragment behind (docs/maintainers/releasing.md#cutting-a-release): when the commit
@@ -233,7 +236,7 @@ jobs:
       - id: allowed
         name: Allowed GitHub advisories
         run: echo "ghsas=$(jq -r '[.allowances[].ids[] | select(startswith("GHSA-"))] | join(",")' .github/advisory-allowances.json)" >> "$GITHUB_OUTPUT"
-      - uses: actions/dependency-review-action@v5.0.0
+      - uses: actions/dependency-review-action@v5.0.1
         with:
           fail-on-severity: low
           fail-on-scopes: runtime, development, unknown
@@ -265,6 +268,19 @@ jobs:
         run: |
           gh extension install github/gh-actions-lock --pin v0.4.1
           gh actions-lock --verify --ignore-local-actions
+  # zizmor audits the workflows, the actions and Dependabot's configuration (docs/maintainers/linting.md#workflows),
+  # when any of them or its configuration changes, and in full runs.
+  workflow-lint:
+    needs: changes
+    if: needs.changes.outputs.workflow-lint == 'true'
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with: {persist-credentials: false}
+      - uses: $/.github/actions/workflow-lint
   # Verus proves the Engine's verified crate and the mutation check plants one bug per specification clause
   # (packages/engine/VERIFICATION.md), when a change reaches the Engine's crates. It needs no npm install or build, so it
   # runs alongside the other jobs.
@@ -633,6 +649,7 @@ jobs:
       - dollarlint
       - dependency-review
       - actions-lock
+      - workflow-lint
       - verus
       - dotnet
       - browser

@@ -184,6 +184,9 @@
         "return": false,
         "syscall": false,
         "target": "do_init_module",
+        "unmodeled": {
+          "futureField": true
+        },
         "unmodelled": {
           "futureField": true
         }
@@ -964,7 +967,7 @@
     "engine": "tetragon",
     "limitations": [
       "`TracingPolicy all-syscalls` contains `${…}` placeholders, read as literal text.",
-      "`TracingPolicy module-loading spec.kprobes[0].futureField` is not modelled; changes to it mark the item modified without interpretation.",
+      "`TracingPolicy module-loading spec.kprobes[0].futureField` is not modeled; changes to it mark the item modified without interpretation.",
       "`TracingPolicy module-loading spec.kprobes[0].selectors[1].matchActions[0]` uses action `Teleport`, which Projections doesn't know; its effect is unknown.",
       "`TracingPolicyNamespaced egress` contains `${…}` placeholders, read as literal text."
     ],

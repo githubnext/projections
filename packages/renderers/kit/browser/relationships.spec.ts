@@ -7,7 +7,7 @@ import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
  * A `RelationshipItem` whose content runs to several lines (a flag's name and type, its usage, its status) keeps room
  * between its lines and its tint's edge, measured by the region-insets check's own probe; one-line items keep their
  * height. One holding a value change (`ValueChange`) shows both values whole, on one line or stacked, and one named by
- * a long identifier shows all of it, measured by the clipping and label-centring checks' probe. One whose label is
+ * a long identifier shows all of it, measured by the clipping and label-centering checks' probe. One whose label is
  * code (`font="code"`) breaks its text only between words, as an `Identifier` does, measured by the text-breaks check's
  * probe. One holding its status on its line (`ChangeStatus`) keeps its height as the status fades out and back.
  */

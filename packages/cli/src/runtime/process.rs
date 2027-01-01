@@ -58,6 +58,10 @@ pub(super) struct Bounds<'a> {
     pub(super) workspace: Option<&'a Path>,
     /// Whether the process is the runner's own (its `git`), found as without `--trust` whatever the run's trust.
     pub(super) own: bool,
+    /// Whether the process is a built-in extractor this runner launches with its own executable
+    /// ([`Runner::executable`]): only then does that executable start by its own path wherever it is, without the check a
+    /// program named by a path gets without trust.
+    pub(super) builtin: bool,
 }
 
 impl Bounds<'_> {
@@ -72,6 +76,7 @@ impl Bounds<'_> {
             result: None,
             workspace: None,
             own: false,
+            builtin: false,
         }
     }
 }
@@ -181,14 +186,22 @@ impl Runner {
         // A bare `python3` or `python` runs this machine's Python 3, whatever its launcher is called, and any other
         // name without a directory is found on PATH as the run's trust allows ([`Finding`]). The runner's own `git`
         // is found as without trust, even before the checkout's root is known.
-        let excluded: Vec<&Path> = [&*self.repo, cwd].into_iter().chain(bounds.workspace).collect();
+        // Kept out of without trust: the repository, the directory the process runs in and the revision's workspace,
+        // the checkout each is in, and this process's own directory with its checkout when it is in one.
+        let places: Vec<&Path> = [&*self.repo, cwd].into_iter().chain(bounds.workspace).collect();
+        let excluded = program::kept_out(&places);
+        let excluded: Vec<&Path> = excluded.iter().map(PathBuf::as_path).collect();
         let finding = self.finding(&excluded, bounds.own);
         let own = program::own_program(argv, bounds.own, cfg!(windows));
         let launched = crate::python::launch(&own, environment, finding, cwd)?;
         // Named in a failure as written, not as the file found for it (`node` or `git`, never `node.exe`): a bare
         // Python as the interpreter it runs as, as before.
         let shown = program_name(if bounds.own { argv } else { &launched });
-        let found = program::found_bare(&launched, environment, finding).map_err(|error| super::StartFailure {
+        // Without trust, a program named by a path runs only outside `excluded`, but for this executable launching a
+        // built-in, which the runner starts by its own path.
+        let executable = self.executable().ok();
+        let from = (!program::launches_itself(bounds.builtin, executable.as_deref(), &launched[0])).then_some(cwd);
+        let found = program::found_bare(&launched, environment, finding, from).map_err(|error| super::StartFailure {
             program: launched[0].clone(),
             error,
         })?;
@@ -332,10 +345,11 @@ impl Runner {
         );
         let file = Arc::new(Mutex::new((fs::File::create(log)?, 0u64)));
         // As for an extractor ([`Runner::run_within`]).
-        let excluded: [&Path; 3] = [&self.repo, workspace, cwd];
+        let excluded = program::kept_out(&[&self.repo, workspace, cwd]);
+        let excluded: Vec<&Path> = excluded.iter().map(PathBuf::as_path).collect();
         let finding = self.finding(&excluded, false);
         let launched = crate::python::launch(argv, environment, finding, cwd)?;
-        let found = program::found_bare(&launched, environment, finding).map_err(|error| super::StartFailure {
+        let found = program::found_bare(&launched, environment, finding, Some(cwd)).map_err(|error| super::StartFailure {
             program: launched[0].clone(),
             error,
         })?;

@@ -21,6 +21,7 @@
           "renderer-coverage": false,
           "mutants-diff": false,
           "actions-lock": false,
+          "workflow-lint": false,
           "quick": false
         },
         "browser": [],
@@ -238,6 +239,7 @@
         "allBrowserJobs": true,
         "jobs": {
           "actions-lock": true,
+          "workflow-lint": true,
           "release-config": true,
           "mutants-diff": true,
           "docs": true
@@ -342,14 +344,15 @@
           "verus": false,
           "windows": false,
           "mutants-diff": false,
-          "actions-lock": false
+          "actions-lock": false,
+          "workflow-lint": false
         },
         "browser": [],
         "macos": []
       }
     },
     {
-      "name": "A draft that changes CI runs its cheap checks and the workflow lockfile, not everything",
+      "name": "A draft that changes CI runs its cheap checks, the workflow lockfile and the workflow lint, not everything",
       "files": [".github/workflows/ci.yml"],
       "draft": true,
       "expect": {
@@ -358,6 +361,7 @@
         "jobs": {
           "quick": true,
           "actions-lock": true,
+          "workflow-lint": true,
           "public-product": []
         },
         "browser": []
@@ -438,7 +442,13 @@
       ],
       "expect": {
         "jobs": {
-          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust", "macos-latest, Node"]
+          "public-product": [
+            "ubuntu-latest, checks",
+            "ubuntu-latest, Node",
+            "ubuntu-latest, Rust",
+            "macos-latest, checks",
+            "macos-latest, Node"
+          ]
         }
       }
     },
@@ -452,7 +462,13 @@
       ],
       "expect": {
         "jobs": {
-          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust", "macos-latest, Node"],
+          "public-product": [
+            "ubuntu-latest, checks",
+            "ubuntu-latest, Node",
+            "ubuntu-latest, Rust",
+            "macos-latest, checks",
+            "macos-latest, Node"
+          ],
           "windows-node": true
         }
       }
@@ -468,6 +484,7 @@
             "ubuntu-latest, Node",
             "ubuntu-latest, Rust",
             "ubuntu-latest, upgrade",
+            "macos-latest, checks",
             "macos-latest, Node"
           ],
           "windows-node": true
@@ -488,7 +505,13 @@
         "full": false,
         "platforms": true,
         "jobs": {
-          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust", "macos-latest, Node"],
+          "public-product": [
+            "ubuntu-latest, checks",
+            "ubuntu-latest, Node",
+            "ubuntu-latest, Rust",
+            "macos-latest, checks",
+            "macos-latest, Node"
+          ],
           "windows-node": true
         }
       }
@@ -505,7 +528,13 @@
         "full": false,
         "platforms": true,
         "jobs": {
-          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust", "macos-latest, Node"],
+          "public-product": [
+            "ubuntu-latest, checks",
+            "ubuntu-latest, Node",
+            "ubuntu-latest, Rust",
+            "macos-latest, checks",
+            "macos-latest, Node"
+          ],
           "windows-node": true
         }
       }
@@ -676,6 +705,20 @@
       }
     },
     {
+      "name": "zizmor's configuration and pin, and Dependabot's configuration, run the workflow lint and the Linux checks",
+      "each": true,
+      "files": [".github/zizmor.yml", ".github/requirements-zizmor.txt", ".github/dependabot.yml"],
+      "expect": {
+        "full": false,
+        "jobs": {
+          "workflow-lint": true,
+          "actions-lock": false,
+          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust"]
+        },
+        "browser": []
+      }
+    },
+    {
       "name": "The GitHub Action's definition runs it on every platform",
       "files": ["action.yml"],
       "expect": {
@@ -686,6 +729,7 @@
             "ubuntu-latest, Rust",
             "macos-latest, Rust 1/2",
             "macos-latest, Rust 2/2",
+            "macos-latest, checks",
             "macos-latest, Node"
           ],
           "windows-node": true,
@@ -735,7 +779,7 @@
         "Cargo.lock"
       ],
       "expect": {
-        "productIncludes": ["macos-latest, Rust 1/2", "macos-latest, Rust 2/2", "macos-latest, Node"]
+        "productIncludes": ["macos-latest, Rust 1/2", "macos-latest, Rust 2/2", "macos-latest, checks", "macos-latest, Node"]
       },
       "labels": ["ci:platforms"]
     },

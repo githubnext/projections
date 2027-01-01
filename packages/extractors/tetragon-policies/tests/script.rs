@@ -202,6 +202,23 @@ def rewrite(context):
     );
     assert_eq!(failed.line, Some(8), "{}", failed.message);
     assert!(failed.message.contains("\"templated\" is a value"), "{}", failed.message);
+
+    // Nor say what it doesn't model, under either spelling, though the fixture's policy has nothing unmodeled.
+    for name in ["unmodeled", "unmodelled"] {
+        let failed = first(&format!(
+            r#"load("@projections/tetragon", "tetragon")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return tetragon.defaults(options).after(tetragon.AGENT, stage("acme/rewrite", rewrite))
+
+def rewrite(context):
+    context.value(context.entities(kind = "policy")[0]["id"], "{name}", True)
+"#
+        ));
+        assert_eq!(failed.line, Some(8), "{}", failed.message);
+        assert!(failed.message.contains(&format!("\"{name}\" is a value")), "{}", failed.message);
+    }
 }
 
 #[test]

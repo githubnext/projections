@@ -3,14 +3,21 @@ use serde_json::json;
 
 #[test]
 fn node_programs_and_typescript_built_ins_read_node_packages() {
-    assert!(reads_node_packages(&json!({"extractor": "typescript-public-api"})));
-    assert!(reads_node_packages(&json!({"extractor": "nestjs-di"})));
-    assert!(!reads_node_packages(&json!({"extractor": "cargo-dependencies"})));
-    assert!(reads_node_packages(&json!({"extractor": {"command": ["node", "extract.mjs"]}})));
+    assert!(reads_node_packages(&json!({"extractor": "typescript-public-api"}), None));
+    assert!(reads_node_packages(&json!({"extractor": "nestjs-di"}), None));
+    assert!(!reads_node_packages(&json!({"extractor": "cargo-dependencies"}), None));
     assert!(reads_node_packages(
-        &json!({"extractor": {"command": ["/usr/local/bin/bun", "extract.ts"]}})
+        &json!({"extractor": {"command": ["node", "extract.mjs"]}}),
+        None
     ));
-    assert!(!reads_node_packages(&json!({"extractor": {"command": ["python3", "extract.py"]}})));
+    assert!(reads_node_packages(
+        &json!({"extractor": {"command": ["/usr/local/bin/bun", "extract.ts"]}}),
+        None
+    ));
+    assert!(!reads_node_packages(
+        &json!({"extractor": {"command": ["python3", "extract.py"]}}),
+        None
+    ));
 }
 
 /// A revision of `files` on disk, as a temporary materialization.
@@ -39,6 +46,36 @@ fn install(files: &[(&str, &str)], definition: Value, differing: &[&str]) -> Opt
     let examined = revision(files);
     let differing: Vec<String> = differing.iter().map(|path| (*path).to_owned()).collect();
     Runner::new(std::env::temp_dir(), true).node_install(&examined, &definition, &differing)
+}
+
+#[test]
+fn a_prisma_8_schema_needs_no_install_of_the_commit_s_packages() {
+    let definition = json!({"extractor": "prisma-schema"});
+    let prisma_8 = [
+        ("package-lock.json", "{}"),
+        ("prisma/schema.prisma", "// use prisma-8\n"),
+        ("prisma/contract.json", "{}"),
+    ];
+    assert!(install(&prisma_8, definition.clone(), &["package-lock.json"]).is_none());
+    // Its installed Prisma reads an earlier schema.
+    let prisma_6 = [
+        ("package-lock.json", "{}"),
+        ("prisma/schema.prisma", "model User {\n  id Int @id\n}\n"),
+    ];
+    assert!(install(&prisma_6, definition, &["package-lock.json"]).is_some());
+    // An earlier schema outside the definition's scope is never read.
+    let both = [
+        ("package-lock.json", "{}"),
+        ("prisma/schema.prisma", "// use prisma-8\n"),
+        ("prisma/contract.json", "{}"),
+        ("legacy/old.prisma", "model User {\n  id Int @id\n}\n"),
+    ];
+    let scoped = json!({"extractor": "prisma-schema", "execution": {"scope": ["prisma"]}});
+    assert!(install(&both, scoped, &["package-lock.json"]).is_none());
+    assert!(install(&both, json!({"extractor": "prisma-schema"}), &["package-lock.json"]).is_some());
+    // A glob in the scope selects what it matches in the revision.
+    let globbed = json!({"extractor": "prisma-schema", "execution": {"scope": ["legacy/*.prisma"]}});
+    assert!(install(&both, globbed, &["package-lock.json"]).is_some());
 }
 
 #[test]

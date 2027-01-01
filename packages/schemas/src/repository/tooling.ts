@@ -51,6 +51,66 @@ export const RemovedInV1Schema = Closed({
   ),
 })
 
+const LocationPath = Type.String({
+  minLength: 1,
+  pattern: '^[^/\\\\][^\\\\]*$',
+  description: 'A repository-relative path, or a glob (`*` within a path segment, `**` across them), that must match a file or directory.',
+})
+
+/** A release version, MAJOR.MINOR.PATCH, such as `0.16.0`, that `description` says the meaning of. */
+const releaseVersion = (description: string) => Type.String({pattern: '^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$', description})
+
+/**
+ * `.deprecations.yaml`: everything deprecated that is scheduled for removal, with the release it must be gone by.
+ * `npm run tools -- version` refuses to bump to that release while the entry is there, and `tools check` (the
+ * `deprecations` gate) checks each entry's locations and that every deprecation marker in `packages/` names one
+ * (docs/maintainers/scheduled-removals.md).
+ */
+export const DeprecationsSchema = Closed({
+  deprecations: Type.Array(
+    Closed({
+      id: Type.String({
+        pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$',
+        description: 'A stable name for the entry, which deprecation markers in code name: `(deprecations: <id>)`.',
+      }),
+      kind: Type.Union(
+        [
+          Type.Literal('api', {description: 'A function, type, option or export of a published package, crate or SDK'}),
+          Type.Literal('flag', {description: 'A command-line flag or argument, or a query parameter of a CLI endpoint'}),
+          Type.Literal('setting', {description: "A configuration key or input: the user configuration, a definition's, an Action's"}),
+          Type.Literal('value', {description: 'A value Projections writes or emits: a status, a name or an ID in its output'}),
+          Type.Literal('schema', {description: 'A field or value of a JSON Schema, left out of a new version of that schema'}),
+          Type.Literal('protocol', {description: 'A message or field of a protocol between a host and what it embeds or runs'}),
+          Type.Literal('layout', {description: 'A file layout or format Projections reads from a repository'}),
+          Type.Literal('built-in', {description: 'A built-in extractor or renderer, or a library one is built from'}),
+        ],
+        {description: 'What sort of thing is deprecated.'},
+      ),
+      what: Type.String({minLength: 1, pattern: '\\S', description: 'What is deprecated, by the name its users know it by.'}),
+      replacement: Type.String({minLength: 1, pattern: '\\S', description: 'What replaces it, as its users would move to it.'}),
+      deprecated: releaseVersion('The release that first shipped it deprecated.'),
+      remove: releaseVersion(
+        'The release it must be gone by: `npm run tools -- version` refuses to bump to it, or to anything later, while this entry remains.',
+      ),
+      locations: Type.Array(
+        Type.Union([
+          LocationPath,
+          Closed({
+            path: LocationPath,
+            contains: Type.String({minLength: 1, description: 'Text a file the path matches must contain, such as the deprecated name.'}),
+          }),
+        ]),
+        {minItems: 1, description: 'Where it lives: what its removal deletes or edits. A location that no longer matches fails the check.'},
+      ),
+      note: Type.Optional(
+        Type.String({minLength: 1, pattern: '\\S', description: 'Why the removal waits for this release, or what it takes.'}),
+      ),
+      decision: Type.Optional(Type.String({pattern: '^[0-9]{4}$', description: 'The decision record behind the deprecation.'})),
+      issue: Type.Optional(Type.Integer({minimum: 1, description: 'The issue that describes the removal, in this repository.'})),
+    }),
+  ),
+})
+
 /** `.portability.yaml`: the operating-system assumptions in shipped code that are intended (tools/scripts/check-portability.mjs). */
 export const PortabilitySchema = Closed({
   allow: Type.Array(
@@ -331,6 +391,7 @@ export const UpgradeCasesSchema = Closed({
             Type.Literal('java'),
             Type.Literal('dotnet'),
             Type.Literal('dotnet-programs'),
+            Type.Literal('swift'),
           ]),
           {
             minItems: 1,

@@ -58,7 +58,7 @@ export interface RendererFocus {
    * Ignored when `id` names an item.
    */
   on?: 'changes' | 'all'
-  /** The selection ID of one item to open on, centred with what it connects to where they fit. */
+  /** The selection ID of one item to open on, centered with what it connects to where they fit. */
   id?: string
   /**
    * Fit what is focused into the view even when that draws its smallest text below the opening floor

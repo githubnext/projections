@@ -7,9 +7,10 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 pub use projections_extractor_catalog::{
-    Ecosystem, IDS, Packages, Program, builtin, catalog, configuration, default_definitions, default_timeout_ms, determinism,
-    field_phrases, link_free, network, noun, packages, per_file_input, programs, reads_files_only, reads_node_packages, relevance,
-    requires_trust, scope, script_module, scripted, unsupported_lockfile,
+    Ecosystem, IDS, Packages, Program, RevisionFiles, builtin, builtin_requires_trust, catalog, configuration, default_definitions,
+    default_timeout_ms, determinism, field_phrases, link_free, machine_variables, network, noun, nuget_project_files, packages,
+    per_file_input, programs, reads_beyond_project, reads_files_only, reads_node_packages, relevance, requires_trust, runs_no_tool, scope,
+    script_module, scripted, unsupported_lockfile,
 };
 
 /// When the built-in extractor a catalog entry describes needs `--trust`, in the reference docs' words

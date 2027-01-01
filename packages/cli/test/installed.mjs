@@ -67,6 +67,16 @@ const environment = {
   GIT_CONFIG_GLOBAL: '/dev/null',
   npm_config_registry: registry,
   ...(windows ? {TEMP: process.env.TEMP, TMP: process.env.TMP} : {}),
+  // The SDK's first-run steps that change the machine, off for the dotnet this proof runs itself, as .NET extraction
+  // turns them off for its own (FIRST_RUN in dotnet-support's toolchain.rs). The SDK keeps its first-run sentinels in
+  // the CLI home, under this proof's new home each run, so each run would repeat them: on Windows, appending that
+  // home's .dotnet\tools to the persistent user PATH in HKCU\Environment (dotnet/sdk#56512), and creating the
+  // ASP.NET Core development certificate in the user's certificate store.
+  DOTNET_ADD_GLOBAL_TOOLS_TO_PATH: 'false',
+  DOTNET_GENERATE_ASPNET_CERTIFICATE: 'false',
+  DOTNET_SKIP_WORKLOAD_INTEGRITY_CHECK: 'true',
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1',
+  DOTNET_NOLOGO: '1',
   ...isolated,
 }
 const invoke = (command, args, cwd) => {
@@ -256,7 +266,7 @@ try {
   await writeFile(path.join(repo, 'index.ts'), 'export function nativeExport(value: string): string { return value }\n')
   // TypeScript extractors use the repository's own compiler, which Projections never ships.
   assert.match(
-    spawnSync(binary, ['show', '-p', 'native-ts', '--json'], {
+    spawnSync(binary, ['show', '-p', 'native-ts', '--trust', '--json'], {
       cwd: repo,
       encoding: 'utf8',
       env: {PATH: process.env.PATH, LANG: 'C.UTF-8', ...isolated},
@@ -265,7 +275,7 @@ try {
   )
   await writeFile(path.join(repo, '.gitignore'), 'node_modules/\n')
   await cp(path.join(source, 'node_modules/typescript'), path.join(repo, 'node_modules/typescript'), {recursive: true})
-  const typed = JSON.parse(cli('show', '-p', 'native-ts', '--json'))
+  const typed = JSON.parse(cli('show', '-p', 'native-ts', '--trust', '--json'))
   assert.equal(typed.extraction.schema, 'api/v0')
   assert.ok(
     typed.extraction.entities.some(node => node.id.includes('nativeExport')),

@@ -37,7 +37,7 @@ runs:
     # jar's Java 22 ones (.decisions/0060), whose Windows reads run nowhere else; on Java 17 they run again, refused.
     # JDK 25 also builds the Java built-ins' programs (spring-di's and jpa-schema's, for --release 17), which the
     # installed proof requires.
-    - uses: actions/setup-java@v6.2.0
+    - uses: actions/setup-java@v6.3.0
       with:
         distribution: temurin
         java-version: |
@@ -49,8 +49,8 @@ runs:
       with:
         otp-version: '25'
         elixir-version: '1.16'
-    # The Ruby extractor SDK's tests (windows-node) on Windows' own file APIs, and rails-schema's Ruby program in the Rust
-    # suites (windows), on Ruby 3.3, its floor.
+    # The Ruby extractor SDK's tests (windows-node) on Windows' own file APIs, and rails-schema's and rails-routes' Ruby
+    # programs in the Rust suites (windows), on Ruby 3.3, its floor.
     - uses: ruby/setup-ruby@v1.349.0
       with:
         ruby-version: '3.3'

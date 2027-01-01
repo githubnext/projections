@@ -2,7 +2,7 @@ import {test, expect, type Locator, type Page} from '@playwright/test'
 import {story} from './harness.js'
 
 /**
- * Text in the chrome is centred by its cap height, not its line box: a capital "E" in the summary bar, in a figure's
+ * Text in the chrome is centered by its cap height, not its line box: a capital "E" in the summary bar, in a figure's
  * pill and in a toolbar text button has the same space above, below and to its left (docs/guides/host-ui.md, "The summary
  * bar"). Measured in pixels at 2× on a screenshot: the probe "E" replaces the label's text, and its ink is where the
  * screenshot departs from the container's background by half its peak contrast.
@@ -114,7 +114,7 @@ async function capGaps(page: Page, container: Locator, label: Locator, afterIcon
 }
 
 /** Top and bottom within a pixel of each other, and unless the label follows an icon, the left inset within a pixel of each. */
-function expectCentred(gaps: Gaps, what: string, afterIcon = false) {
+function expectCentered(gaps: Gaps, what: string, afterIcon = false) {
   const measured = `${what} ${JSON.stringify(gaps)}`
   test.info().annotations.push({type: 'gaps', description: measured})
   expect.soft(Math.abs(gaps.top - gaps.bottom), measured).toBeLessThanOrEqual(1)
@@ -154,41 +154,41 @@ async function open(page: Page, id: string) {
 test.use({viewport: {width: 1280, height: 800}, deviceScaleFactor: 2})
 
 for (const fallback of [false, true]) {
-  test(`a capital E sits optically centred in the summary bar and in a hovered figure's pill${fallback ? ', without text-box' : ''}`, async ({
+  test(`a capital E sits optically centered in the summary bar and in a hovered figure's pill${fallback ? ', without text-box' : ''}`, async ({
     page,
   }) => {
     await open(page, 'default-ui-projection-view--summary-bar')
     if (fallback) expect(await withoutTextBox(page)).toBeGreaterThan(0)
     await page.mouse.move(0, 0)
     const total = bar(page).locator('.ph-summary-figures [data-summary-total]').first()
-    // The figures sit centred in the bar, so only the E's top and bottom gaps meet; its left gap is the centring's.
-    expectCentred(await capGaps(page, bar(page), total), 'bar', true)
-    const centres = await bar(page).evaluate(element => {
+    // The figures sit centered in the bar, so only the E's top and bottom gaps meet; its left gap is the centering's.
+    expectCentered(await capGaps(page, bar(page), total), 'bar', true)
+    const centers = await bar(page).evaluate(element => {
       const box = element.getBoundingClientRect()
       // The figures (and, when some don't fit, their "…") and what the bar keeps at its end: the bar, as wide as they
       // need in the stage's foot, sits evenly around them.
-      const figures = element.querySelector('.ph-summary-centre')!.getBoundingClientRect()
+      const figures = element.querySelector('.ph-summary-center')!.getBoundingClientRect()
       const ends = [...element.querySelectorAll('.ph-summary-trail > *')].map(item => item.getBoundingClientRect().right)
       const end = Math.max(figures.right, ...ends)
       return {start: figures.left - box.left, end: box.right - end}
     })
-    expect(Math.abs(centres.start - centres.end), JSON.stringify(centres)).toBeLessThanOrEqual(1)
+    expect(Math.abs(centers.start - centers.end), JSON.stringify(centers)).toBeLessThanOrEqual(1)
     // The pill is drawn on hover.
     await total.hover()
-    expectCentred(await capGaps(page, total, total), 'pill')
+    expectCentered(await capGaps(page, total, total), 'pill')
   })
 }
 
-test("a capital E sits optically centred in the toolbar's text buttons", async ({page}) => {
+test("a capital E sits optically centered in the toolbar's text buttons", async ({page}) => {
   // The comparison mode's segments, each a label after its icon.
   await page.goto(story('default-ui-building-blocks--mode-switch-block'))
   const mode = page.locator('.ph-mode [data-mode]').nth(1)
   await expect(mode.locator('.ph-mode-label')).toBeVisible()
   await mode.hover()
-  expectCentred(await capGaps(page, mode, mode.locator('.ph-mode-label'), true), 'mode', true)
+  expectCentered(await capGaps(page, mode, mode.locator('.ph-mode-label'), true), 'mode', true)
 })
 
-test("a notice's icon is centred on the row it explains: its text and, without changes, the Show all button", async ({page}) => {
+test("a notice's icon is centered on the row it explains: its text and, without changes, the Show all button", async ({page}) => {
   for (const [id, notice] of [
     ['default-ui-projection-view--no-changes', '.ph-no-changes'],
     ['default-ui-projection-view--without-renderer', '.ph-notice'],
@@ -214,13 +214,13 @@ test("a notice's icon is centred on the row it explains: its text and, without c
   }
 })
 
-test("a capital E sits optically centred in a pane chip's side and in its revision", async ({page}) => {
+test("a capital E sits optically centered in a pane chip's side and in its revision", async ({page}) => {
   await page.goto(story('harness-default-ui--core-only', 'paneLabels=chips&labels=revisions'))
   await expect(page.getByLabel('Custom status')).toHaveText('ready')
   for (const side of ['before', 'after']) {
     const chip = page.locator(`section[data-side="${side}"] [data-pane-chip]`)
     // Each follows another part of the chip, so only its top and bottom gaps meet.
-    expectCentred(await capGaps(page, chip, chip.locator('[data-pane-side]'), true), `${side} side`, true)
-    expectCentred(await capGaps(page, chip, chip.locator('[data-pane-revision] > span').first(), true), `${side} name`, true)
+    expectCentered(await capGaps(page, chip, chip.locator('[data-pane-side]'), true), `${side} side`, true)
+    expectCentered(await capGaps(page, chip, chip.locator('[data-pane-revision] > span').first(), true), `${side} name`, true)
   }
 })

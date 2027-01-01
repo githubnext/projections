@@ -100,7 +100,7 @@ export interface RevisionRow {
 }
 /** An extraction's state, per projection and revision. */
 export interface RowState {
-  status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
+  status: 'queued' | 'running' | 'done' | 'failed' | 'canceled'
   jobId?: string
   started?: number
   ms?: number

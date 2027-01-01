@@ -18,7 +18,8 @@ to the next page you're likely to need.
    Action. To show reviewers what a pull request changes, add
    [pull request comments](setup/pull-request-comments.md), and
    [pull request artifacts](setup/pull-request-artifacts.md) for an interactive
-   viewer in the pull request's **Artifacts** tab.
+   viewer in the pull request's **Artifacts** tab. To run only the Projections
+   releases you've reviewed, [pin the Action](setup/pinning.md).
 3. [Run projections locally](runner.md) to learn every CLI workflow, including
    `explore`, `show`, `compare`, `check`, image export, and the GitHub CLI
    extension.
@@ -42,7 +43,9 @@ comparator (including options and when to build your own). For complete option
 lists, see the [CLI reference](reference/cli.md), the
 [GitHub Action reference](reference/github-action.md), the
 [built-in extractors reference](reference/extractors.md), and the
-[built-in renderers reference](reference/renderers.md).
+[built-in renderers reference](reference/renderers.md). To match Projections to
+your site or app, [color modes and themes](concepts/themes.md) defines each
+theming word and where you set it.
 
 If you're working with a coding agent, the [agent prompt files](agents/) cover
 the same tasks: [explore](agents/explore.md), [install](agents/install.md),
@@ -153,7 +156,9 @@ single renderer and comparator can work for all of them:
   [the Engine's verification](../packages/engine/VERIFICATION.md) to see what
   Verus proves.
 - Maintainer guides cover [merging](maintainers/merging.md),
+  [the `last-known-good` branch](maintainers/last-known-good.md),
   [releasing](maintainers/releasing.md),
+  [scheduled removals](maintainers/scheduled-removals.md),
   [npm publishing](maintainers/npm-publishing.md),
   [NuGet publishing](maintainers/nuget-publishing.md),
   [Hex publishing](maintainers/hex-publishing.md),

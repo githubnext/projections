@@ -94,13 +94,15 @@ export const intersect = (a: PlacementRect, b: PlacementRect): PlacementRect | n
   return width >= 1 && height >= 1 ? {x, y, width, height} : null
 }
 /** Whether two placements are the same to half a pixel. */
-export const samePlacement = (a: DetailCardPlacement | null, b: DetailCardPlacement | null) =>
-  a === b ||
-  (a !== null &&
-    b !== null &&
+export function samePlacement(a: DetailCardPlacement | null, b: DetailCardPlacement | null): boolean {
+  if (a === b) return true
+  if (a === null || b === null) return false
+  return (
     a.sheet === b.sheet &&
     a.side === b.side &&
     Math.abs(a.x - b.x) < 0.5 &&
     Math.abs(a.y - b.y) < 0.5 &&
     Math.abs(a.width - b.width) < 0.5 &&
-    Math.abs(a.maxHeight - b.maxHeight) < 0.5)
+    Math.abs(a.maxHeight - b.maxHeight) < 0.5
+  )
+}

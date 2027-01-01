@@ -4,7 +4,10 @@ To show reviewers what a pull request changes on the pull request itself, add a
 second workflow that runs when the one with the Projections step completes. It
 calls the pull request workflow,
 `githubnext/projections/.github/workflows/pull-request.yml`, pinned at the same
-version as the step:
+version as the step. `@v0` below follows each v0 release: to run only a release
+you've reviewed, call it by that release's full commit SHA
+([Pin the Action](pinning.md#the-pull-request-workflows-a-commit-sha)), since a
+lockfile doesn't pin a reusable workflow.
 
 ```yaml
 # .github/workflows/projections-pull-request.yml
@@ -186,22 +189,22 @@ the CLI it installed, for later steps of its job.
 **Animated comparisons.** With `apng: true` (an input of the workflow and of the
 compare command), compare also records each projection the pull request changes
 as the viewer plays it, from before to after and back, as a looping animated
-PNG, light and dark (`<id>.<theme>.animated.png`), with the same renderer,
+PNG, light and dark (`<id>.<colorMode>.animated.png`), with the same renderer,
 sandbox and `max-width` as the still images. They go where the stills go: into
 the comparison directory and artifact, listed in `comparison.json` (each
-projection's `animations`, `[{theme, path, sha256}]`, like its `images`) and in
-`snapshots.json` (marked `animated: true`), so the
+projection's `animations`, `[{colorMode, path, sha256}]`, like its `images`) and
+in `snapshots.json` (marked `animated: true`), so the
 [images step](#images-in-the-comment) commits them beside the stills and its
 `images` output maps their names to their URLs. The comment shows the animation
 in place of the still image, with a **Still image** link under it: one image a
 projection keeps the comment short, and a reader that doesn't play animated
 PNGs, such as an email client, shows the first frame, the before side. A reader
 who asks for reduced motion sees the light still image in place of the
-animation, whatever their theme. A projection drawn at the head alone (new, or
-redefined) doesn't play, so it stays still. It's off by default because it costs
-time: the CLI opens the comparison once, steps it through the playback at 12
-frames a second, then records it again in the other theme on the same page, so
-each frame costs a repaint and a capture. compare records once every
+animation, whatever their color mode. A projection drawn at the head alone (new,
+or redefined) doesn't play, so it stays still. It's off by default because it
+costs time: the CLI opens the comparison once, steps it through the playback at
+12 frames a second, then records it again in the other color mode on the same
+page, so each frame costs a repaint and a capture. compare records once every
 projection's stills are drawn, and the changed projections share 15 minutes of
 recording: each gets an equal share of what is left, and time one doesn't use
 goes to those after it, so the job finishes with its stills well within its
@@ -298,6 +301,9 @@ jobs:
       contents: write # the images, on projections-snapshots
       pull-requests: write # the comment
 ```
+
+Call both workflows at the same version: pinned, at the same release's commit
+SHA ([Pin the Action](pinning.md#the-pull-request-workflows-a-commit-sha)).
 
 Its `branch` input names another branch. The comment goes out first, linking the
 artifact, and gains its images when the images step finishes, shortly after. For

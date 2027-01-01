@@ -19,7 +19,7 @@ import {
   type result,
 } from '../src/extractor.ts'
 import {Context, Pipeline} from '../src/extractor/pipeline.ts'
-import {failureSummary} from '../src/extractor/report.ts'
+import {failureSaid, failureSummary} from '../src/extractor/report.ts'
 import {writeAll} from '../src/extractor/stdout.ts'
 
 // The same digests the Rust SDK's tests expect (packages/extractors/sdk/tests/generation.rs).
@@ -283,6 +283,49 @@ test("'messages' summaries share the error's messages, a failed child process st
   const invented = Object.assign(new Error('Command failed'), {output: [null, '', ''], pid: 1, status: null, signal: 'SIGS3CR3T'})
   assert.equal(failureSummary(invented), 'A command was stopped by a signal')
 })
+
+test("a summary in the SDK's own words is its messages too: a command's ending, a stage, the error's type; an author's is none", async () => {
+  const exited = caught(() => execFileSync(process.execPath, ['-e', 'process.exit(3)'], {stdio: 'pipe'}))
+  assert.deepEqual(failureSaid(new Error('Cannot fetch', {cause: exited}), 'sdk'), {
+    summary: 'A command exited with exit code 3',
+    words: [{id: 'sdk.command-exited', args: {code: 3}}],
+  })
+  assert.deepEqual(failureSaid(new Error('Authorization: Bearer s3cr3t')), {
+    summary: 'The extractor failed with Error',
+    words: [{id: 'sdk.extractor-failed-with-type', args: {type: 'Error'}}],
+  })
+  assert.deepEqual(failureSaid('a string').words, [{id: 'sdk.extractor-failed', args: {}}])
+  const broken = {
+    name: 'x/broken' as const,
+    run: () => {
+      throw new TypeError('s3cr3t')
+    },
+  }
+  const staged = await new Pipeline([broken]).run(new Context({}, [])).catch((error: unknown) => error)
+  assert.deepEqual(failureSaid(staged), {
+    summary: 'Stage "x/broken" failed with TypeError',
+    words: [{id: 'sdk.stage-failed-with-type', args: {stage: '"x/broken"', type: 'TypeError'}}],
+  })
+  // Messages shared are the extractor's own words, and so is a summary `fail()` reports: none.
+  assert.equal(failureSaid(new Error('Cannot read'), 'messages').words, undefined)
+  const failed = spawnSync(
+    process.execPath,
+    ['--input-type=module', '-e', `import {fail} from ${JSON.stringify(sdk)}\nfail('Nothing to read')`],
+    {encoding: 'utf8'},
+  )
+  const report: unknown = JSON.parse(failed.stdout)
+  assert.deepEqual(report, {protocolVersion: 0, failure: {summary: 'Nothing to read'}})
+})
+
+/** What `run` throws. */
+function caught(act: () => unknown): unknown {
+  try {
+    act()
+  } catch (error) {
+    return error
+  }
+  throw new Error('it threw nothing')
+}
 
 test('every copy of the SDK knows stdout holds its one document', async () => {
   const copy: unknown = await import(`${new URL('../src/extractor/report.ts', import.meta.url).href}?stdout-copy`)
@@ -562,7 +605,8 @@ test('a fail() in another error listener writes no second document, and a thrown
     (error: {stdout: string; stderr: string}) => {
       const written: unknown = JSON.parse(error.stdout)
       const failure = typeof written === 'object' && written !== null && 'failure' in written ? written.failure : undefined
-      return JSON.stringify(failure) === '{"summary":"The extractor failed"}' && error.stderr.includes('E_SCHEMA')
+      const said = '{"summary":"The extractor failed","words":[{"id":"sdk.extractor-failed","args":{}}]}'
+      return JSON.stringify(failure) === said && error.stderr.includes('E_SCHEMA')
     },
   )
 })

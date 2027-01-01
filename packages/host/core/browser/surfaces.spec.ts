@@ -64,7 +64,10 @@ const settled = (page: Page) =>
       [...document.querySelectorAll(scopes)]
         .flatMap(element => element.getAnimations({subtree: true}))
         .filter(animation => animation.playState !== 'finished')
-    const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve))
+    const nextFrame = () =>
+      new Promise<void>(resolve => {
+        requestAnimationFrame(() => resolve())
+      })
     for (;;) {
       for (let animations = running(); animations.length; animations = running()) {
         await Promise.allSettled(animations.map(animation => animation.finished))

@@ -129,26 +129,26 @@ test('the generated workflow pins every action and announces only after every pr
   // only one the github-pages environment allows.
   for (const [job, permissions] of [
     ['custom-schemas-pages', {actions: 'write', contents: 'read', deployments: 'read', 'id-token': 'write', pages: 'write'}],
-    ['custom-publish-schemas', {contents: 'read', 'id-token': 'write'}],
-    ['custom-publish-npm', {actions: 'write', contents: 'read', 'id-token': 'write'}],
-    ['custom-publish-nuget', {actions: 'write', attestations: 'read', contents: 'read', 'id-token': 'write'}],
-    ['custom-publish-packagist', {actions: 'write', attestations: 'read', contents: 'read'}],
-    ['custom-publish-hex', {actions: 'write', attestations: 'read', contents: 'read', 'id-token': 'write'}],
-    ['custom-publish-pypi', {actions: 'write', attestations: 'read', contents: 'read', 'id-token': 'write'}],
-    ['custom-publish-rubygems', {actions: 'write', attestations: 'read', contents: 'read', 'id-token': 'write'}],
+    ['custom-publish-schemas', {actions: 'read', contents: 'read', deployments: 'read', 'id-token': 'write'}],
+    ['custom-publish-npm', {actions: 'write', contents: 'read', deployments: 'read', 'id-token': 'write'}],
+    ['custom-publish-nuget', {actions: 'write', attestations: 'read', contents: 'read', deployments: 'read', 'id-token': 'write'}],
+    ['custom-publish-packagist', {actions: 'write', attestations: 'read', contents: 'read', deployments: 'read'}],
+    ['custom-publish-hex', {actions: 'write', attestations: 'read', contents: 'read', deployments: 'read', 'id-token': 'write'}],
+    ['custom-publish-pypi', {actions: 'write', attestations: 'read', contents: 'read', deployments: 'read', 'id-token': 'write'}],
+    ['custom-publish-rubygems', {actions: 'write', attestations: 'read', contents: 'read', deployments: 'read', 'id-token': 'write'}],
   ]) {
     assert.deepEqual(release.jobs[job].needs, ['plan', 'announce'], job)
     assert.deepEqual(release.jobs[job].permissions, permissions, job)
   }
   // The major version tag moves after the release is announced, with a deploy key rather than the workflow's token.
   assert.deepEqual(release.jobs['custom-move-major-tag'].needs, ['plan', 'announce'])
-  assert.deepEqual(release.jobs['custom-move-major-tag'].permissions, {contents: 'read'})
+  assert.deepEqual(release.jobs['custom-move-major-tag'].permissions, {contents: 'read', deployments: 'read'})
   // The Go module's tag is created once the release is announced, with the workflow's token, which starts no workflow.
   assert.deepEqual(release.jobs['custom-tag-go-module'].needs, ['plan', 'announce'])
-  assert.deepEqual(release.jobs['custom-tag-go-module'].permissions, {contents: 'write'})
+  assert.deepEqual(release.jobs['custom-tag-go-module'].permissions, {contents: 'write', deployments: 'read'})
   // The Swift mirror is synced once the release is announced, with a deploy key rather than the workflow's token.
   assert.deepEqual(release.jobs['custom-sync-swift-mirror'].needs, ['plan', 'announce'])
-  assert.deepEqual(release.jobs['custom-sync-swift-mirror'].permissions, {attestations: 'read', contents: 'read'})
+  assert.deepEqual(release.jobs['custom-sync-swift-mirror'].permissions, {attestations: 'read', contents: 'read', deployments: 'read'})
 })
 
 test("a release tags the Go module with its version, under the module's directory, through the API", async () => {

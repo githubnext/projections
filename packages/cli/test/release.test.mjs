@@ -1695,6 +1695,71 @@ test('a release waits for a person to approve the release environment, which mus
   await assertEnvironmentCheck(t, check.steps[0].run, 'release')
 })
 
+test("a release's commit needs a passing full run, or a passing release set on a version commit whose cut is known good", async t => {
+  const {check} = (await workflow('release-approval.yml')).jobs
+  const step = check.steps.find(candidate => candidate.run?.includes('node tools/scripts/known-good.mjs'))
+  const directory = await mkdtemp(path.join(tmpdir(), 'projections-release-runs-'))
+  t.after(() => rm(directory, {recursive: true, force: true}))
+  await mkdir(path.join(directory, 'bin'))
+  await mkdir(path.join(directory, 'tools/scripts'), {recursive: true})
+  // The known-good rule, standing in for tools/scripts/known-good.mjs: only GOOD_CUT is known good.
+  await writeFile(path.join(directory, 'tools/scripts/known-good.mjs'), 'process.exit(process.argv[2] === process.env.GOOD_CUT ? 0 : 1)\n')
+  // gh answers from state.json, already filtered as the step's --jq asks.
+  const gh = path.join(directory, 'bin/gh')
+  await writeFile(
+    gh,
+    `#!/usr/bin/env node
+const {readFileSync, writeFileSync} = require('node:fs')
+const state = JSON.parse(readFileSync(${JSON.stringify(path.join(directory, 'state.json'))}, 'utf8'))
+const [command, target, ...rest] = process.argv.slice(2)
+if (command === 'run' && target === 'download') {
+  const plan = state.plans[rest[0]]
+  if (!plan) process.exit(1)
+  writeFileSync(rest[rest.indexOf('--dir') + 1] + '/ci-plan.json', JSON.stringify({plan}))
+} else if (target.includes('/workflows/ci.yml/runs')) {
+  console.log(Object.keys(state.plans).join('\\n'))
+} else if (/\\/runs\\/\\d+\\/jobs/u.test(target)) {
+  console.log(state.ok[target.split('/').at(-2)] ?? 'failure')
+} else if (target.includes('/commits/')) {
+  console.log('cut')
+}
+`,
+  )
+  await chmod(gh, 0o755)
+  const approve = async state => {
+    await writeFile(path.join(directory, 'state.json'), JSON.stringify(state))
+    const result = spawnSync('bash', ['-c', step.run], {
+      cwd: directory,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${path.join(directory, 'bin')}${path.delimiter}${process.env.PATH}`,
+        GH_TOKEN: 'token',
+        SHA: 'version',
+        GOOD_CUT: state.goodCut ?? '',
+        GITHUB_REPOSITORY: 'githubnext/projections',
+        GITHUB_REF_NAME: 'v0.2.0',
+      },
+    })
+    return {code: result.status, output: result.stdout + result.stderr}
+  }
+  const full = await approve({plans: {11: {full: ['the nightly run'], mode: 'change'}}, ok: {11: 'success'}})
+  assert.equal(full.code, 0, full.output)
+  assert.match(full.output, /Run 11 ran everything on version/u)
+  const releaseSet = await approve({plans: {12: {full: [], mode: 'release'}}, ok: {12: 'success'}, goodCut: 'cut'})
+  assert.equal(releaseSet.code, 0, releaseSet.output)
+  assert.match(releaseSet.output, /Run 12 ran the release set on version, the version commit/u)
+  for (const [why, state] of [
+    ['a release set on a cut that is not known good', {plans: {12: {full: [], mode: 'release'}}, ok: {12: 'success'}}],
+    ['a full run whose ci-ok failed', {plans: {11: {full: ['the nightly run'], mode: 'change'}}, ok: {11: 'failure'}}],
+    ["a push's smoke set", {plans: {13: {full: [], mode: 'smoke'}}, ok: {13: 'success'}, goodCut: 'cut'}],
+  ]) {
+    const refused = await approve(state)
+    assert.equal(refused.code, 1, `${why}: ${refused.output}`)
+    assert.match(refused.output, /No CI run passed on the release's commit.*Nothing was published/u, why)
+  }
+})
+
 test("dist's checksum files are rewritten in sha256sum's format in their artifacts before they are attested", async t => {
   const jobs = (await workflow('release-approval.yml')).jobs
   const local = jobs['local-checksums']

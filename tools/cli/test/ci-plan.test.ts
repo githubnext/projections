@@ -82,7 +82,8 @@ for (const item of cases) {
       for (const paths of changes) {
         const label = `${paths.join(', ') || 'no files'} (${events})`
         const draft = item.draft ?? false
-        check(ciPlan(facts, rules, {paths, event: events, labels: item.labels ?? [], draft, contents}), item.expect, label)
+        const release = item.release ?? false
+        check(ciPlan(facts, rules, {paths, event: events, labels: item.labels ?? [], draft, release, contents}), item.expect, label)
       }
     }
   })

@@ -235,9 +235,11 @@ Left out:
   `/api/definition-edits`, `/api/pulls` and the like, through the host's
   backend), so every surface shows the same facts. `no-restricted-imports` bans
   `node:child_process` and `no-restricted-globals` bans `fetch` there, except in
-  an explicit allowlist: the files that launch the CLI (`launchesTheCli`:
-  `runner.ts`, New Projection's `wizard.ts`, the canvas's `extension.mjs`) and
-  the webview's loading of its own local resources (`fetchesLocalResources`).
+  an explicit allowlist: each host's one place to start the CLI, which records
+  it (`launchesTheCli`: the extension's `src/launch.ts`, which its `runner.ts`
+  and New Projection's `wizard.ts` start the CLI through, and the canvas's
+  `extension.mjs`, one file whose `launch` function is its place) and the
+  webview's loading of its own local resources (`fetchesLocalResources`).
   `no-restricted-syntax` bans starting `git` or `gh` everywhere in them, the
   allowlist included. When a host needs a new fact, add a CLI endpoint; when
   surfaces should differ, make the difference an input to it.
@@ -275,9 +277,27 @@ Left out:
   same reason. Call sites where an error genuinely means the default must use
   `#[expect(clippy::disallowed_methods, reason = "…")]`.
 - `processes/chokepoint` (`npm run check:processes`,
-  `tools/scripts/check-processes.mjs`, a `tools check --fast` gate): the CLI
-  starts its programs through one recorded place, so a run lists what the CLI
-  started. That place is `runtime::launch`
+  `tools/scripts/check-processes.mjs`, a `tools check --fast` gate):
+  Projections' own code starts programs only through one place per language, so
+  a run lists what our code started. The list is an audit trail of our own code,
+  not a guarantee and not a boundary: programs those programs start, and
+  third-party extensions and libraries that start processes internally, are
+  invisible to it. The script reads every file of each language it checks,
+  anywhere in the repository, leaving out only that language's tests and the
+  paths in `tools/scripts/check-processes/exemptions.mjs`, each with a one-line
+  reason: `tools/` (the repository's own tooling, which no release ships); build
+  scripts (`build.rs`, a package's `scripts/` outside its `src/`, the Java SDK's
+  `Build.java`, Swift's `Package.swift`); test fixtures (`fixtures/`); the SDK
+  conformance drivers (`conformance/`, `Conformance/`, the Rust SDK's
+  `examples/conformance`), which start the extractor they test;
+  `packages/renderers/testing/`, the renderers' private test harness;
+  `packages/cli/node/`, the CLI's copy of the TypeScript SDK, generated from
+  `packages/sdk/src`, which is read; `packages/cli/templates/`, starter code
+  `projections init` writes into a repository; vendored code
+  (`packages/vendor/`, `_vendor/`); `examples/`; `.github/` (this repository's
+  workflows and its own projections); and the files at the repository's root
+  (`eslint.config.js` and its kind). So shipped code is covered wherever it is
+  added. The CLI starts its programs through `runtime::launch`
   (`packages/cli/src/runtime/process/launch.rs`), which records the program it
   found, why it started it, the directory it runs in and how it ended.
   `--verbose` says each start on stderr, and a failed extraction's log lists
@@ -328,7 +348,17 @@ Left out:
   and `system` in Swift, each in the extractors' sources outside its `Launch`
   and the tests, conformance drivers and the PHP SDK's lint script. A Swift
   `Process` is made only in `Launch.start`, which takes the program, its
-  arguments and a block that configures the rest.
+  arguments and a block that configures the rest. The local hosts and the Node
+  bindings start programs through one module each, which records each start (its
+  purpose, the program, the directory it ran in and how it ended): the VS Code
+  extension's `src/launch.ts` (`launch` and `launchFile`, which write each start
+  to the Projections output channel when it ends), the Copilot canvas's `launch`
+  function in its one file, `extension.mjs` (a line on standard error when it
+  ends), the GitHub Action scripts' `src/launch.mjs` (`launchSync` and `launch`,
+  a line in the step's log when it ends), and the engine's and comparator
+  runtime's Node bindings' `src/launch.ts` (`started()` returns what they
+  started). ESLint's `no-restricted-imports` bans `child_process` in their
+  sources outside those files too.
 - `no-restricted-properties` forbids Playwright's `waitForTimeout`: a fixed
   sleep is too long on a fast machine and too short on a slow one. Wait for what
   the test needs instead: a web-first assertion, `expect.poll` or

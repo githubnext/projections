@@ -16,6 +16,12 @@
 // review of the code as it is now, and a later checkout may run different code.
 //
 // Standard output is the extension's JSON-RPC channel: nothing here writes to it.
+//
+// Projections' own code starts programs only through one place per language, so a run lists what our code started.
+// This canvas is one file, and its place is `launch`: it starts the CLI, the only program the canvas runs, and writes a
+// line to standard error when it ends (why, the program, the directory, how it ended). The list is an audit trail of
+// our own code, not a guarantee: programs those programs start, and third-party extensions and libraries that start
+// processes internally, are invisible to it.
 import {execFile, spawn} from 'node:child_process'
 import {mkdtemp, readFile, rename, rm, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
@@ -29,10 +35,37 @@ const cli = process.env.PROJECTIONS_CLI || 'projections'
 /** The tools this canvas answers, by the names VS Code's agent and `projections mcp` use. */
 const actions = ['open_projection', 'current_view', 'screenshot', 'refresh']
 
-/** Runs the CLI; resolves `{code, stdout, stderr, error}` and never rejects for a failing command. */
-function run(args, cwd, timeout = 300_000) {
+/** What a start's line says of how it ended. */
+function ending(code, signal, error) {
+  if (code !== null && code !== undefined) return `exited ${code}`
+  else if (signal) return `ended by ${signal}`
+  else return `not started: ${error?.message ?? 'no process'}`
+}
+
+/**
+ * Starts the CLI with `args` in `cwd` for `purpose`, as `execFile` does with `done` and as `spawn` does without it, and
+ * writes its line to standard error when it ends. The canvas starts no process anywhere else.
+ */
+function launch(purpose, args, spawnOptions, done) {
+  const child = done ? execFile(cli, args, spawnOptions, done) : spawn(cli, args, spawnOptions)
+  let said = false
+  const say = (code, signal, error) => {
+    if (said) return
+    said = true
+    process.stderr.write(`projections canvas: ${purpose}: ${cli} in ${spawnOptions.cwd}, ${ending(code, signal, error)}\n`)
+  }
+  child.once('exit', (code, signal) => say(code, signal))
+  // A program that couldn't start has no process; an error after it started is the caller's to handle.
+  child.once('error', error => {
+    if (child.pid === undefined) say(null, null, error)
+  })
+  return child
+}
+
+/** Runs the CLI for `purpose`; resolves `{code, stdout, stderr, error}` and never rejects for a failing command. */
+function run(purpose, args, cwd, timeout = 300_000) {
   return new Promise(resolve => {
-    execFile(cli, args, {cwd, timeout, maxBuffer: 64 * 1024 * 1024, windowsHide: true}, (error, stdout, stderr) =>
+    launch(purpose, args, {cwd, timeout, maxBuffer: 64 * 1024 * 1024, windowsHide: true}, (error, stdout, stderr) =>
       resolve({code: error ? (typeof error.code === 'number' ? error.code : 1) : 0, stdout, stderr, error}),
     )
   })
@@ -50,7 +83,7 @@ function describe(cwd, root = []) {
   return new Promise(resolve => {
     let child
     try {
-      child = spawn(cli, [...root, 'mcp'], {cwd, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true})
+      child = launch('Asking projections mcp for its tools', [...root, 'mcp'], {cwd, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true})
     } catch {
       resolve({tools: [], themes: []})
       return
@@ -186,6 +219,7 @@ async function call({cwd, root}, name, input, themes) {
       // without it.
       const screenshot = flag =>
         run(
+          'Taking a screenshot of the viewer',
           [
             ...root,
             'view',
@@ -225,7 +259,7 @@ async function call({cwd, root}, name, input, themes) {
           ? ['view', 'refresh', ...options(input, ['viewer'])]
           : undefined
   if (!args) throw new CanvasError('unknown_action', `Projections has no ${name} action`)
-  const answered = await run([...root, ...args], cwd)
+  const answered = await run(`Answering ${name}`, [...root, ...args], cwd)
   if (answered.code !== 0) throw new CanvasError('projections_failed', failure(answered))
   return {textResultForLlm: answered.stdout, resultType: 'success'}
 }
@@ -328,7 +362,11 @@ const canvas = createCanvas({
     const input = ctx.input ?? {}
     const {cwd, root: project} = await place(ctx.session?.workingDirectory ?? root, input)
     const again = await alreadyShown(ctx.instanceId, input)
-    const shown = await run([...project, 'view', 'show', '--json', ...(again ? options(input, ['viewer']) : options(input, showKeys))], cwd)
+    const shown = await run(
+      'Opening the canvas on the viewer',
+      [...project, 'view', 'show', '--json', ...(again ? options(input, ['viewer']) : options(input, showKeys))],
+      cwd,
+    )
     if (shown.code !== 0) throw new CanvasError('projections_failed', failure(shown))
     const view = JSON.parse(shown.stdout.trim().split('\n').at(-1) || '{}')
     if (typeof view.url !== 'string') throw new CanvasError('projections_failed', 'The viewer gave no URL')

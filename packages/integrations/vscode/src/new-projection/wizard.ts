@@ -1,9 +1,9 @@
 import * as vscode from 'vscode'
-import {execFile} from 'node:child_process'
 import type {NewProjectionHost} from '../new-projection.js'
 import {failureMessage} from '../new-projection-model.js'
 import {ensureExecutable, resolveCli} from '../runner/cli.js'
 import {wizardOutputBytes} from '../constants.ts'
+import {launchFile} from '../launch.ts'
 
 export const title = 'New projection'
 
@@ -58,20 +58,28 @@ export class Wizard {
     return new Promise<string>((resolve, reject) => {
       const executable = this.cli().path
       this.host.output.info(`projections ${args.map(arg => (/^[\w./@:-]+$/u.test(arg) ? arg : JSON.stringify(arg))).join(' ')}`)
-      execFile(executable, args, {cwd: folder.uri.fsPath, maxBuffer: wizardOutputBytes}, (error, stdout, stderr) => {
-        if (!error) {
-          resolve(stdout)
-          return
-        }
-        const missing = (error as NodeJS.ErrnoException).code === 'ENOENT'
-        if (stderr.trim()) this.host.output.error(stderr.trim())
-        reject(
-          new CliError(
-            missing ? `The projections CLI isn't installed: ${executable} was not found.` : failureMessage(stderr || error.message),
-            missing,
-          ),
-        )
-      })
+      const log = (line: string) => this.host.output.info(line)
+      launchFile(
+        'Running the CLI for New Projection',
+        executable,
+        args,
+        {cwd: folder.uri.fsPath, maxBuffer: wizardOutputBytes},
+        log,
+        (error, stdout, stderr) => {
+          if (!error) {
+            resolve(stdout)
+            return
+          }
+          const missing = (error as NodeJS.ErrnoException).code === 'ENOENT'
+          if (stderr.trim()) this.host.output.error(stderr.trim())
+          reject(
+            new CliError(
+              missing ? `The projections CLI isn't installed: ${executable} was not found.` : failureMessage(stderr || error.message),
+              missing,
+            ),
+          )
+        },
+      )
     })
   }
 

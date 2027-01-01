@@ -8,13 +8,13 @@
 // request; its token reads Actions artifacts, the pull request and those files, and the install, which takes none,
 // never gets it. render.mjs, which gets no token, finds everything it needs in one directory (plan.json, head/, base/,
 // comparators/ and the CLI).
-import {spawnSync} from 'node:child_process'
 import {appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {GitHubError, gitHub} from '../github.mjs'
 import {comparatorCopy, comparatorLayout} from '../artifact.mjs'
 import {baseFile, checkComparators} from './comparators.mjs'
+import {launchSync} from '../launch.mjs'
 import {commitSha, sha256} from '../lib.mjs'
 import {associatedPullRequests, runPullRequest} from '../run-pull-request.mjs'
 import {tokenVariables} from '../tools.mjs'
@@ -297,14 +297,14 @@ let version
 if (environment.PROJECTIONS_TEST_CLI) {
   // Testing the comparison itself: a CLI already on the machine.
   cpSync(environment.PROJECTIONS_TEST_CLI, cli)
-  version = spawnSync(cli, ['--version'], {encoding: 'utf8'}).stdout.trim()
+  version = launchSync("Reading the CLI's version", cli, ['--version'], {encoding: 'utf8'}).stdout.trim()
 } else {
   const install = fileURLToPath(new URL('../install.mjs', import.meta.url))
   const withoutTokens = Object.fromEntries(Object.entries(environment).filter(([name]) => !tokenVariables.includes(name)))
   for (const tag of tags) {
     const outputs = path.join(temporary, 'projections-install-outputs.txt')
     writeFileSync(outputs, '')
-    const result = spawnSync(process.execPath, [install], {
+    const result = launchSync(`Installing the CLI ${tag ?? 'latest'}`, process.execPath, [install], {
       stdio: 'inherit',
       // The install takes no token, so this step's never reaches it.
       env: {...withoutTokens, INPUT_VERSION: tag ?? 'latest', INPUT_BUILD_FROM_SOURCE: 'false', GITHUB_OUTPUT: outputs},

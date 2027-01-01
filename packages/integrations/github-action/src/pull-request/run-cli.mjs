@@ -1,20 +1,21 @@
 // How render.mjs runs the CLI and says why a run failed. No dependencies.
-import {spawn} from 'node:child_process'
+import {launch} from '../launch.mjs'
 import {maxCliOutput} from './lib.mjs'
 
 /**
- * Runs `command`, keeping at most maxCliOutput bytes of each of its output streams and draining the rest: the CLI
+ * Runs `command` for `purpose` (through launch.mjs, which records it), keeping at most maxCliOutput bytes of each of its output streams and draining the rest: the CLI
  * prints a whole extraction or change list before it draws, which can be far larger than a buffer should hold. With a
  * `timeout` in milliseconds, a run still going once it passes it is stopped and says so with `timedOut`, so a caller
  * needn't guess from a clock why it stopped.
+ * @param {string} purpose
  * @param {string} command
  * @param {string[]} args
  * @param {{timeout?: number} & import('node:child_process').SpawnOptions} [options]
  * @returns {Promise<{status: number | null, signal: NodeJS.Signals | null, timedOut: boolean, stdout: string, stderr: string}>}
  */
-export function runBounded(command, args, {timeout, ...options} = {}) {
+export function runBounded(purpose, command, args, {timeout, ...options} = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, {...options, stdio: ['ignore', 'pipe', 'pipe']})
+    const child = launch(purpose, command, args, {...options, stdio: ['ignore', 'pipe', 'pipe']})
     const kept = {stdout: [], stderr: []}
     const sizes = {stdout: 0, stderr: 0}
     for (const stream of ['stdout', 'stderr']) {

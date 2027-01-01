@@ -147,6 +147,11 @@ guards.
   in VS Code). Repository text is escaped and can't mention anyone; details that
   don't fit GitHub's limit are left out with a note. A hosted view is linked
   only when `hosted-url` is set.
+- `src/launch.mjs`: The scripts' one place to start a program (the CLI, `curl`,
+  `gh`, `cargo`, Node for the install). Each start is a line in the step's log
+  when it ends: why it started, the program, the directory it ran in and how it
+  ended. It lists what these scripts started, not what those programs start in
+  turn.
 
 With `attest: true`, `actions/attest` attests the manifest (on pushes and pull
 requests from this repository), so `projections --remote --artifact DIR` can

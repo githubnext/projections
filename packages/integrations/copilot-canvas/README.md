@@ -37,6 +37,10 @@ thin adapter: the viewer, its page and its tools are the CLI's.
   CLI's catalog (`projections mcp`'s `tools/list`): `open_projection`,
   `current_view`, `screenshot` (an image the model sees) and `refresh`.
 - **Session start** tells the agent, briefly, that the canvas exists.
+- **Programs:** the canvas starts only the CLI, and only through its `launch`
+  function. When each run ends it writes a line to standard error: why it
+  started, the program, the directory it ran in and how it ended. That lists
+  what the canvas started, not what the CLI starts in turn.
 - **Theme and layout:** the page follows the app's theme tokens and light or
   dark mode when the app mirrors them onto the canvas document, renderer stages
   included (its surfaces, text, rules, accent, focus ring and fonts; change

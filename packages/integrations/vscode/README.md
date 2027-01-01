@@ -142,6 +142,12 @@ side bar's, a panel's or the Testing view's), or starts one for the command. It
 takes `{projections?, write?: false}` when another extension or a test runs it:
 the candidates without asking, and a preview only.
 
+The extension starts programs only through one place, `src/launch.ts`: the
+backend and New Projection's `projections init`. When each ends, the
+**Projections** output channel says why it started, the program, the directory
+it ran in and how it ended. It lists what the extension started, not what those
+programs start in turn.
+
 Evidence locations and the definition file path open in the editor at their
 line, **Reveal Before/After in source control** in the Inspector's command
 palette (`⌘K`) shows the Source Control view, copying uses VS Code's clipboard

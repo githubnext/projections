@@ -34,12 +34,11 @@ const {workspaces} = JSON.parse(readFileSync(`${import.meta.dirname}/package.jso
 // (docs/maintainers/linting.md#rules-of-our-own). Only these files may start a process (to launch the CLI) or fetch
 // (a webview's own local resources); none of them may run `git` or `gh`.
 const localHosts = ['packages/integrations/vscode/src/**/*.ts', 'packages/integrations/copilot-canvas/**/*.mjs']
+// Each host's one place to start a process, which records it (npm run check:processes reads these sources too).
 const launchesTheCli = [
-  // `projections serve --stdio`, the extension's backend.
-  'packages/integrations/vscode/src/runner.ts',
-  // `projections init`, as New Projection asks.
-  'packages/integrations/vscode/src/new-projection/wizard.ts',
-  // `projections mcp` and `projections view`, the canvas's tools.
+  // The extension's: `projections serve --stdio`, its backend, and `projections init`, as New Projection asks.
+  'packages/integrations/vscode/src/launch.ts',
+  // The canvas's, one file the CLI installs, whose `launch` starts `projections mcp` and `projections view`.
   'packages/integrations/copilot-canvas/extension.mjs',
 ]
 const fetchesLocalResources = [
@@ -340,20 +339,30 @@ export default defineConfig(
         ...['node:child_process', 'child_process'].map(name => ({
           name,
           message:
-            'A local host asks the CLI (its backend) for facts about the repository, its revisions and GitHub, and starts no other process (docs/maintainers/linting.md#rules-of-our-own).',
+            "A local host asks the CLI (its backend) for facts about the repository, its revisions and GitHub, and starts it only through its launch module (the extension's src/launch.ts), which records it (docs/maintainers/linting.md#rules-of-our-own).",
         })),
       ],
     },
   },
   {
-    // The TypeScript SDK and the Node helper start programs through one recorded place each, so a run lists what that
-    // code started: the SDK's launch.ts and the helper's, an audit trail rather than a guarantee (npm run
-    // check:processes reads these sources too).
-    files: ['packages/sdk/src/**/*.{ts,tsx,js,mjs}', 'packages/extractors/*/src/**/*.{ts,tsx,js,mjs}'],
-    // The SDK's place, and the Node helper's, a program of its own that can't import the SDK.
+    // Projections' own code starts programs only through one place per language, so a run lists what our code started:
+    // in TypeScript and JavaScript, the SDK's launch.ts, the Node helper's, the GitHub Action scripts' launch.mjs and
+    // the engine's and comparator runtime's Node bindings' launch.ts (the local hosts' are above). An audit trail of our
+    // own code, not a guarantee (npm run check:processes reads every source, tools/ and build scripts aside).
+    files: [
+      'packages/sdk/src/**/*.{ts,tsx,js,mjs}',
+      'packages/extractors/*/src/**/*.{ts,tsx,js,mjs}',
+      'packages/integrations/github-action/src/**/*.mjs',
+      'packages/engine/js/src/**/*.ts',
+      'packages/comparators/runtime/js/src/**/*.ts',
+    ],
+    // The SDK's place, the Node helper's (a program of its own that can't import the SDK), the Action's and the bindings'.
     ignores: [
       'packages/sdk/src/extractor/launch.ts',
       'packages/extractors/typescript-support/src/launch.ts',
+      'packages/integrations/github-action/src/launch.mjs',
+      'packages/engine/js/src/launch.ts',
+      'packages/comparators/runtime/js/src/launch.ts',
       '**/test/**',
       '**/*.{test,spec}.*',
     ],
@@ -364,7 +373,7 @@ export default defineConfig(
         ...['node:child_process', 'child_process', 'execa', 'cross-spawn', 'nano-spawn', 'tinyexec', 'zx'].map(name => ({
           name,
           message:
-            "Start a process with request.run, or the SDK's launchSync or launchFileSync (packages/sdk/src/extractor/launch.ts), which record it for --verbose and the run's log (docs/maintainers/linting.md#rules-of-our-own).",
+            "Start a process with request.run, or the SDK's launchSync or launchFileSync (packages/sdk/src/extractor/launch.ts), which record it for --verbose and the run's log; the Action and the Node bindings start theirs through their own launch module (docs/maintainers/linting.md#rules-of-our-own).",
         })),
       ],
     },

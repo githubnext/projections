@@ -6,7 +6,6 @@
 // schema (a custom renderer is code the artifacts don't carry). It extracts nothing and needs no repository. It writes the images, each
 // comparison, comparison.json for the comment command and snapshots.json, which lists the images for the publish
 // command. With apng, it also records each changed projection's comparison as it plays, one animated PNG a color mode.
-import {spawnSync} from 'node:child_process'
 import {appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {randomUUID} from 'node:crypto'
 import {tmpdir} from 'node:os'
@@ -20,6 +19,7 @@ import {
   sha256,
   snapshotIndex,
 } from '../lib.mjs'
+import {launchSync} from '../launch.mjs'
 import {maxWidthInput} from '../max-width.mjs'
 import {showTheme} from '../theme.mjs'
 import {animatesProjection, animateProjections, publishedAnimations} from './animations.mjs'
@@ -170,7 +170,7 @@ async function runShow(document, options, {timeout} = {}) {
   const result = await imageTheme.drawing(options, themed => {
     const args = ['show', '--from', document, ...themed, ...rendererArguments]
     console.log(`projections ${args.join(' ')}`)
-    return runBounded(cli, args, {cwd: work, env: {...environment, NO_COLOR: '1'}, timeout})
+    return runBounded('Drawing an image', cli, args, {cwd: work, env: {...environment, NO_COLOR: '1'}, timeout})
   })
   if (!predatesRendererBundle(result)) return result
   refuseCustomRenderers()
@@ -352,7 +352,12 @@ for (const id of ids) {
     ]
     console.log(`projections ${args.join(' ')}`)
     // --output writes the comparison; nothing it prints is needed but its error.
-    const result = spawnSync(cli, args, {cwd: work, encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'], maxBuffer: maxCliOutput})
+    const result = launchSync('Comparing the extractions', cli, args, {
+      cwd: work,
+      encoding: 'utf8',
+      stdio: ['ignore', 'ignore', 'pipe'],
+      maxBuffer: maxCliOutput,
+    })
     if (result.error) throw result.error
     if (result.status !== 0 || !existsSync(comparison)) {
       const message = failure(result)

@@ -24,3 +24,6 @@ export const defaultTimeoutMs = 30_000
 export const maxTimeoutMs = 300_000
 /** The most a native engine may write to stderr, in bytes, before the call fails: 64 KiB. */
 export const nativeStderrBytes = 64 * bytesPerKibibyte
+
+/** The most starts `launch` keeps in its record: the oldest go first, so a long-lived process's record stays bounded. */
+export const maxStarted = 500

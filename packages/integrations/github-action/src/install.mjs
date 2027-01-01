@@ -1,11 +1,11 @@
 // Installs the Projections CLI for the runner: a verified release asset, a source build, or one an earlier step installed.
 // It uses no token on any host: the release is public on github.com, so it downloads the asset, its checksum and its
 // attestation bundle from the release with no credential, and verifies the bundle locally, calling no GitHub API.
-import {spawnSync} from 'node:child_process'
 import {randomUUID} from 'node:crypto'
 import {appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync} from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {launchSync} from './launch.mjs'
 import {githubOutput, sha256} from './lib.mjs'
 import {
   attestationIdentityProblem,
@@ -46,8 +46,8 @@ const temporary = process.env.RUNNER_TEMP
 if (!temporary) throw new Error('RUNNER_TEMP is not set; run this inside GitHub Actions')
 const directory = path.join(temporary, 'projections-cli')
 
-function run(command, args, options = {}) {
-  const result = spawnSync(command, args, {stdio: 'inherit', ...options})
+function run(purpose, command, args, options = {}) {
+  const result = launchSync(purpose, command, args, {stdio: 'inherit', ...options})
   if (result.error) throw result.error
   if (result.status !== 0) throw new Error(`${path.basename(command)} ${args[0]} failed with exit status ${result.status}`)
   return result
@@ -90,7 +90,7 @@ function download(url, file, {missing = false} = {}) {
 function curl(url, args) {
   const common = ['--disable', '--silent', '--show-error', '--proto', '=https', '--retry', String(retries)]
   const limits = ['--connect-timeout', String(connectTimeoutSeconds), '--max-time', String(requestTimeoutSeconds)]
-  const result = spawnSync(tool('curl'), [...common, ...limits, '--user-agent', userAgent, ...args, url], {
+  const result = launchSync(`Requesting ${url}`, tool('curl'), [...common, ...limits, '--user-agent', userAgent, ...args, url], {
     cwd: temporary,
     env: toolEnvironment(),
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -218,12 +218,17 @@ async function installRelease(repository, tag, asset, file) {
       '--source-ref',
       `refs/tags/${tag}`,
     ]
-    const verified = spawnSync(tool('gh'), ['attestation', 'verify', file, ...policy, '--bundle', bundle, '--format', 'json'], {
-      cwd: temporary,
-      stdio: ['ignore', 'pipe', 'inherit'],
-      encoding: 'utf8',
-      env: ghEnvironment({host: releaseHost, temporary}),
-    })
+    const verified = launchSync(
+      "Verifying the release's attestation",
+      tool('gh'),
+      ['attestation', 'verify', file, ...policy, '--bundle', bundle, '--format', 'json'],
+      {
+        cwd: temporary,
+        stdio: ['ignore', 'pipe', 'inherit'],
+        encoding: 'utf8',
+        env: ghEnvironment({host: releaseHost, temporary}),
+      },
+    )
     if (verified.error) throw verified.error
     if (verified.status !== 0) throw new Error(`gh attestation verify --bundle failed with exit status ${verified.status}`)
     const problem = attestationIdentityProblem(JSON.parse(verified.stdout || 'null'), {
@@ -261,18 +266,18 @@ if (given) {
   const root = process.env.GITHUB_ACTION_PATH
   if (!root) throw new Error('GITHUB_ACTION_PATH is not set')
   console.log('Building the Projections CLI from the action source (build-from-source: true)')
-  run(process.execPath, ['packages/comparators/default/scripts/build.mjs'], {
+  run('Building the default comparator', process.execPath, ['packages/comparators/default/scripts/build.mjs'], {
     cwd: root,
   })
   // The rules interpreter, which enforces structural rules, is embedded too.
-  run(process.execPath, ['packages/comparators/rules/scripts/build.mjs'], {
+  run('Building the rules interpreter', process.execPath, ['packages/comparators/rules/scripts/build.mjs'], {
     cwd: root,
   })
-  run('cargo', ['build', '--locked', '--release', '-p', 'projections-cli'], {
+  run('Building the CLI from source', 'cargo', ['build', '--locked', '--release', '-p', 'projections-cli'], {
     cwd: root,
   })
   // Where Cargo built it: `target/`, unless CARGO_TARGET_DIR or the Cargo configuration moves it.
-  const metadata = run('cargo', ['metadata', '--locked', '--format-version', '1', '--no-deps'], {
+  const metadata = run("Finding Cargo's target directory", 'cargo', ['metadata', '--locked', '--format-version', '1', '--no-deps'], {
     cwd: root,
     stdio: ['ignore', 'pipe', 'inherit'],
     encoding: 'utf8',
@@ -287,7 +292,7 @@ if (given) {
   copyFileSync(file, installed)
 }
 if (!given && !windows) chmodSync(installed, 0o755)
-const version = spawnSync(installed, ['--version'], {encoding: 'utf8'})
+const version = launchSync('Checking the installed CLI runs', installed, ['--version'], {encoding: 'utf8'})
 if (version.status !== 0) throw new Error('The installed CLI did not run')
 console.log(version.stdout.trim())
 output('cli-path', installed)

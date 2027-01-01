@@ -270,3 +270,6 @@ export const problemLineEnd = 10_000
 
 /** The `serve --stdio` protocol this extension asks for in `initialize`: 2, whose statuses spell `canceled`. */
 export const askedProtocol = 2
+
+/** The most starts `launch` keeps in its record: the oldest go first, so a long session's record stays bounded. */
+export const maxStarted = 500

@@ -5,9 +5,9 @@
 // Chrome. A custom renderer is repository code, so it draws only with
 // `trust: true`; otherwise the CLI uses the built-in renderer for its schema,
 // with a note.
-import {spawnSync} from 'node:child_process'
 import {appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
+import {launchSync} from './launch.mjs'
 import {drawColorModes, sha256, snapshotIds, snapshotIndex, snapshotName, snapshotNotes, snapshotPlan} from './lib.mjs'
 import {maxWidthInput} from './max-width.mjs'
 
@@ -40,7 +40,7 @@ function draw(document, drawing) {
   // Chrome won't start as root with its sandbox; only an explicit opt-in turns it off.
   if (environment.INPUT_BROWSER_NO_SANDBOX === 'true') args.push('--browser-no-sandbox')
   console.log(`projections ${args.join(' ')}`)
-  const result = spawnSync(cli, args, {
+  const result = launchSync('Drawing a snapshot', cli, args, {
     cwd: repo,
     encoding: 'utf8',
     env: {...environment, ...(environment.INPUT_BROWSER ? {PROJECTIONS_BROWSER: environment.INPUT_BROWSER} : {})},

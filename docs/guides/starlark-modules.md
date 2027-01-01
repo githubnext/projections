@@ -326,7 +326,7 @@ def owners(context):
   of a reference (`references`, `symbolCount`, `symbols`) stays as it says it,
   and only the index draws a `references` relationship.
 
-````python
+```python
 load("@projections/scip", "scip")
 load("@projections/sdk/extractor", "stage")
 
@@ -337,6 +337,7 @@ def owners(context):
     for file in context.entities(kind = "file"):
         if file["label"].startswith("src/"):
             context.value(file["id"], "owner", "web")
+```
 
 ## Code statistics
 
@@ -381,4 +382,4 @@ def generated(context):
     for file in context.counted():
         if ".gen." in file["path"]:
             context.group(file["path"], "Generated " + file["language"])
-````
+```

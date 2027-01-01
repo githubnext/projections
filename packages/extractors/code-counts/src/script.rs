@@ -68,6 +68,7 @@ const DRAWN_VALUES: [&str; 14] = [
 
 /// Where a script's stage runs, which says what its context can do: each window is after the stage before it.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[repr(usize)]
 enum Window {
     /// Before the files stage: no file has been selected.
     BeforeFiles,
@@ -90,15 +91,18 @@ pub fn collect_script(cx: &Context, script: &Script) -> Result<Json> {
     options(definition)?;
     let inputs = crate::options::script_inputs(definition);
     let (stages, runtime) = compose(script, &BINDING, &options_json(&inputs), &inputs)?;
-    let mut window = Window::BeforeFiles;
+    // The latest built-in stage that has run, which closes what the ones before it read, and each that has: a pipeline
+    // may leave one out, so a later stage isn't proof that an earlier one ran.
+    let (mut window, mut ran) = (Window::BeforeFiles, Ran::default());
     let mut made_stages = Vec::with_capacity(stages.len());
     for stage in stages {
-        let after = match &stage {
-            Composed::Builtin { name, .. } => window.max(opened_by(name)),
-            Composed::Script { .. } => window,
+        let opened = match &stage {
+            Composed::Builtin { name, .. } => opened_by(name),
+            Composed::Script { .. } => Window::BeforeFiles,
         };
-        made_stages.push(made(stage, &runtime, window)?);
-        window = after;
+        made_stages.push(made(stage, &runtime, window, ran)?);
+        window = window.max(opened);
+        ran.0[opened as usize] = true;
     }
     let pipeline = Pipeline::from(made_stages);
     let extraction = extract(cx, |_| pipeline);
@@ -107,6 +111,10 @@ pub fn collect_script(cx: &Context, script: &Script) -> Result<Json> {
     }
     extraction
 }
+
+/// Which windows a built-in stage has opened, by running: `ran.0[window as usize]`.
+#[derive(Clone, Copy, Default)]
+struct Ran([bool; 5]);
 
 /// The window a stage after the built-in's stage `name` runs in.
 fn opened_by(name: &str) -> Window {
@@ -130,7 +138,7 @@ fn options_json(inputs: &Json) -> Json {
 
 /// The stage `composed` names: one of the built-in's own, made by its factory, or the script's, run over the context in
 /// `window`.
-fn made(composed: Composed, runtime: &Rc<Runtime>, window: Window) -> Result<Stage> {
+fn made(composed: Composed, runtime: &Rc<Runtime>, window: Window, ran: Ran) -> Result<Stage> {
     match composed {
         Composed::Builtin { name, options } => builtin(&name, &options),
         Composed::Script { name, run } => {
@@ -144,6 +152,7 @@ fn made(composed: Composed, runtime: &Rc<Runtime>, window: Window) -> Result<Sta
                     runtime: &runtime,
                     stage: &stage,
                     window,
+                    ran,
                 };
                 runtime.run_stage(&stage, &run, CountsContext, &mut host)
             }))
@@ -243,6 +252,7 @@ struct Host<'a> {
     runtime: &'a Runtime,
     stage: &'a str,
     window: Window,
+    ran: Ran,
 }
 
 /// The context a script's stage function receives: its methods read and change the files, counts and languages.
@@ -277,7 +287,7 @@ fn host<'a, 'e>(eval: &'a mut Evaluator<'_, '_, 'e>) -> anyhow::Result<&'a mut H
 /// read yet.
 fn after<'a, 'e>(eval: &'a mut Evaluator<'_, '_, 'e>, from: Window) -> anyhow::Result<&'a mut Host<'e>> {
     let host = host(eval)?;
-    if host.window < from {
+    if !host.ran.0[from as usize] {
         bail!("{}: put this stage after it", made_by(from));
     }
     Ok(host)

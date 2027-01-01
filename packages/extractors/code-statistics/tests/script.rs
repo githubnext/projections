@@ -228,6 +228,21 @@ def early(context):
     assert_eq!(failed.line, Some(8), "{}", failed.message);
     assert!(failed.message.contains("put this stage after it"), "{}", failed.message);
 
+    // A later stage of the built-in's isn't proof an earlier one ran: without the counts stage, nothing is counted.
+    let failed = first(
+        r#"load("@projections/code-counts", "counts")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return counts.defaults(options).without(counts.COUNTS).after(counts.LANGUAGES, stage("acme/read", read))
+
+def read(context):
+    context.counted()
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(failed.message.contains("counted by code-statistics/counts"), "{}", failed.message);
+
     // A factory reads its options as the definition's inputs of the same names.
     let failed =
         first("load('@projections/code-counts', 'counts')\n\ndef pipeline(options, inputs):\n    return [counts.files(include = 'src')]\n");

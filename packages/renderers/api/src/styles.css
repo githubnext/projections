@@ -595,56 +595,6 @@ del.api-attribute-change .api-attribute-value,
 }
 
 /*
- * Compatibility, from the api-compatibility comparator: an icon and a word, never color alone. Change tokens stay
- * reserved for change status, so a breaking change reads in the foreground color and bold, the other levels muted.
- */
-.api-declaration-footer {
-  gap: var(--projections-space-2);
-}
-/* In a classified comparison, every row's change status is one width, so compatibility lines up in a column. */
-.api-classified-footer > .pk-status-text {
-  flex: none;
-  width: var(--pk-status-width);
-}
-.api-compatibility {
-  display: inline-flex;
-  flex: none;
-  align-items: baseline;
-  gap: var(--projections-space-1);
-  color: var(--muted);
-  font-weight: var(--projections-font-weight-semibold);
-}
-.api-compatibility.breaking {
-  color: var(--text);
-  font-weight: var(--projections-font-weight-bold);
-}
-/* The reason, under the signature in the diff: reserved on every classified row, shown while the change is emphasized. */
-.api-compatibility-reason {
-  margin-block: calc(var(--projections-space-1) / 2) 0;
-  margin-inline: 0;
-  padding-inline-start: var(--projections-space-5);
-  color: var(--muted);
-  font-size: var(--projections-font-size-xs);
-  overflow-wrap: anywhere;
-}
-.api-compatibility-reason[data-compatibility='breaking'] {
-  color: var(--text);
-}
-/* The classification's caveats, above the declarations; the host's summary bar counts the levels. */
-.api-compatibility-notices {
-  display: grid;
-  gap: var(--projections-space-1);
-  padding-block: var(--projections-space-2);
-  padding-inline: var(--projections-space-4);
-  border-block-end: var(--projections-border-width) solid var(--border);
-}
-.api-compatibility-notice {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--projections-font-size-xs);
-}
-
-/*
  * Stripes, as the kit's `DataTable` draws them: every other declaration on the subtle canvas, for following a long
  * signature across to its status. Styling only; a declaration's change is in its status and its marks.
  */
@@ -667,21 +617,4 @@ del.api-attribute-change .api-attribute-value,
   /* Twice the radius: the corner's curve, and its ring's, reach that far up the last row. */
   --api-section-foot: calc(2 * var(--pk-frame-radius, var(--projections-radius)));
   background: linear-gradient(to top, var(--canvas) var(--api-section-foot), transparent var(--api-section-foot)), var(--raised);
-}
-/*
- * An MCP server's surface (mcp-view.tsx): kit tables, one per kind of declaration. A row's compatibility, under its
- * description, is its level's icon and word with the reason under them, in the type of the declarations' reasons.
- */
-.api-mcp-compatibility {
-  display: grid;
-  gap: calc(var(--projections-space-1) / 2);
-  margin-block-start: var(--projections-space-1);
-}
-.api-mcp-reason {
-  color: var(--muted);
-  font-size: var(--projections-font-size-xs);
-  overflow-wrap: anywhere;
-}
-.api-mcp-compatibility[data-compatibility='breaking'] .api-mcp-reason {
-  color: var(--text);
 }

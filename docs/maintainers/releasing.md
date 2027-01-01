@@ -450,6 +450,17 @@ first release:
    releases — advance the major-version tag (`v0`) that
    `uses: githubnext/projections@v0` tracks.
 
+   Before any of them acts on the tag, a `provenance` job
+   (`.github/actions/release-provenance`,
+   `tools/scripts/release-provenance.mjs`) checks that the tag's commit is on
+   the default branch or a `release/*` branch, and that the `release`
+   environment has a successful deployment of that tag at that commit: **Release
+   approval / Approve and attest** approved it. Otherwise the job fails and
+   nothing is published. It catches mistakes, such as a publish started by hand
+   for the wrong tag. It isn't a security boundary: it runs from the workflow
+   files at the tag's own commit, so the environments' protection rules are what
+   guard a publish.
+
    Go versions a module in a subdirectory by tags prefixed with its directory,
    so `tag-go-module.yml` creates `packages/extractors/sdk-go/v0.2.0` at the
    release's commit, for prereleases too (Go orders them below the release, and

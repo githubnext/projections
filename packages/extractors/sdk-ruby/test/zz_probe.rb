@@ -63,7 +63,10 @@ Thread.new do
     rescue SystemCallError
       []
     end
-    parents = processes.to_h { |entry| entry.split(/[<:]/, 3).first(2) }
+    parents = processes.each_with_object({}) do |entry, found|
+      pid, parent, = entry.split(/[<:]/, 3)
+      found[pid] = parent if parent
+    end
     tree = processes.select do |entry|
       pid, parent, = entry.split(/[<:]/, 3)
       pid == tool || parent == tool || parents[parent] == tool

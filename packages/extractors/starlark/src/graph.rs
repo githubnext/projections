@@ -437,6 +437,14 @@ fn context_methods(builder: &mut MethodsBuilder) {
         if taken(host, &id) {
             bail!("{source:?} is already related to {target:?} by {kind:?}, or an item is named {id:?}");
         }
+        // An ID the drawing stage draws, in any revision, relates only what it draws: between a script's own entities,
+        // it would name another revision's relationship between different ones.
+        if claimed(host, &id) && !(claimed(host, source) && claimed(host, target)) {
+            bail!(
+                "{id:?} is an ID {} draws, between its own entities: relate {source:?} to {target:?} by another kind",
+                host.rules.drawn_from
+            );
+        }
         related["confidence"] = json!(DERIVED);
         related["evidence"] = json!([evidence]);
         host.relationships.push(related);

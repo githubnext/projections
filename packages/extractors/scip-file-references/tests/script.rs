@@ -48,13 +48,22 @@ fn index(lib: &str) -> Vec<u8> {
 /// What `run` makes of a repository with `index.scip` (in which `lib` is `lib.ts`'s symbol), in a run `trusted` or not:
 /// the normalized extraction as the extractor writes it, or its failure, and the warnings either way.
 fn run_with(lib: &str, trusted: bool, run: impl FnOnce(&Context) -> anyhow::Result<Value>) -> (anyhow::Result<Value>, Vec<Diagnostic>) {
+    run_in(json!({"index": "index.scip", "team": "platform"}), lib, trusted, run)
+}
+
+/// What `run` makes of that repository, with the definition's `inputs`.
+fn run_in(
+    inputs: Value,
+    lib: &str,
+    trusted: bool,
+    run: impl FnOnce(&Context) -> anyhow::Result<Value>,
+) -> (anyhow::Result<Value>, Vec<Diagnostic>) {
     let root = tempfile::tempdir().unwrap();
     for file in ["src/app.ts", "src/lib.ts", "src/util.ts"] {
         fs::create_dir_all(root.path().join(file).parent().unwrap()).unwrap();
         fs::write(root.path().join(file), "export {}\n").unwrap();
     }
     fs::write(root.path().join("index.scip"), index(lib)).unwrap();
-    let inputs = json!({"index": "index.scip", "team": "platform"});
     let definition = json!({"id": "impact", "extractor": "scip-file-references", "inputs": inputs});
     let process = Process {
         trusted,
@@ -177,6 +186,44 @@ def add(context):
 "#,
     );
     assert_eq!(failed.line, Some(8), "{}", failed.message);
+
+    // Nor relate its own entities by an ID the built-in gives a reference, as one another revision's index draws.
+    let failed = first(
+        r#"load("@projections/scip", "scip")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return scip.defaults(options).after(scip.GRAPH, stage("acme/relate", relate))
+
+def relate(context):
+    context.add({"id": "src/a.ts", "kind": "note", "label": "a"})
+    context.add({"id": "src/b.ts", "kind": "note", "label": "b"})
+    context.relate("references", "src/a.ts", "src/b.ts")
+"#,
+    );
+    assert_eq!(failed.line, Some(10), "{}", failed.message);
+    assert!(failed.message.contains("is an ID the index draws"), "{}", failed.message);
+}
+
+#[test]
+fn a_revision_without_the_index_is_absent_whatever_a_script_adds() {
+    let script = Script {
+        path: "extract.star".to_owned(),
+        source: r#"load("@projections/scip", "scip")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return scip.defaults(options).after(scip.GRAPH, stage("acme/add", add))
+
+def add(context):
+    context.add({"id": "team:platform", "kind": "team", "label": "platform"})
+"#
+        .to_owned(),
+    };
+    let (extraction, _) = run_in(json!({"index": "missing.scip"}), LIB, true, |cx| collect_script(cx, &script));
+    let extraction = extraction.unwrap();
+    assert_eq!(extraction["presence"], "absent", "{extraction}");
+    assert!(extraction["entities"].as_array().unwrap().is_empty(), "{extraction}");
 }
 
 #[test]
@@ -242,6 +289,29 @@ fn a_symbol_that_starts_with_the_integer_mark_is_written_as_the_index_has_it() {
         .find(|edge| edge["to"] == "file:src%2Flib.ts")
         .unwrap_or_else(|| panic!("{extraction}"));
     assert_eq!(to_lib["data"]["symbols"], json!(["\u{E000}1"]), "{to_lib}");
+}
+
+#[test]
+fn what_an_earlier_stage_draws_is_written_as_it_marked_it() {
+    let big = Stage::new("acme/big", |database| {
+        for id in ["team:a", "team:b"] {
+            database.entities.push(json!({"id": id, "kind": "team", "label": id}));
+        }
+        let data = projections_extractor_sdk::numbers::parse(r#"{"size":18446744073709551616}"#)?;
+        database
+            .relationships
+            .push(json!({"id": "owns:a:b", "kind": "owns", "from": "team:a", "to": "team:b", "data": data}));
+        Ok(())
+    });
+    let (extraction, _) = run_on(true, |cx| extract(cx, |options| defaults(options).before(STAGE_GRAPH, [big])));
+    let extraction = extraction.unwrap();
+    let owns = extraction["relationships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|edge| edge["kind"] == "owns")
+        .unwrap_or_else(|| panic!("{extraction}"));
+    assert_eq!(owns["data"]["size"], json!({"exactNumber": "18446744073709551616"}), "{owns}");
 }
 
 #[test]

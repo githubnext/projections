@@ -18,7 +18,8 @@ to the next page you're likely to need.
    Action. To show reviewers what a pull request changes, add
    [pull request comments](setup/pull-request-comments.md), and
    [pull request artifacts](setup/pull-request-artifacts.md) for an interactive
-   viewer in the pull request's **Artifacts** tab.
+   viewer in the pull request's **Artifacts** tab. To run only the Projections
+   releases you've reviewed, [pin the Action](setup/pinning.md).
 3. [Run projections locally](runner.md) to learn every CLI workflow, including
    `explore`, `show`, `compare`, `check`, image export, and the GitHub CLI
    extension.

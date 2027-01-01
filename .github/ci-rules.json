@@ -427,7 +427,8 @@
           "tools/scripts/dist.mjs",
           ".github/workflows/release.yml",
           "tools/scripts/release-permissions.mjs",
-          "tools/scripts/release-permissions.test.mjs"
+          "tools/scripts/release-permissions.test.mjs",
+          "tools/scripts/workflow-permissions.mjs"
         ]
       }
     },

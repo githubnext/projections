@@ -167,3 +167,12 @@ fn argv_of(argv: &Value) -> Result<Vec<String>> {
     ensure!(!argv.is_empty(), "command must be a nonempty argv array without NULs");
     Ok(argv)
 }
+
+/// The definition's inputs, as a script's `pipeline(options, inputs)` receives them: `{}` when it has none.
+#[cfg(feature = "scripts")]
+pub(crate) fn script_inputs(definition: &Value) -> Value {
+    match &definition["inputs"] {
+        Value::Null => json!({}),
+        inputs => inputs.clone(),
+    }
+}

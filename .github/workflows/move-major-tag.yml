@@ -68,14 +68,21 @@ jobs:
           TAG: ${{ steps.release.outputs.tag }}
         run: |
           set -euo pipefail
+          # The tag's target before the release list: a run that moves the tag after this read a newer list, and the move
+          # job's lease then fails, rather than pairing this run's older decision with that run's target.
+          expected=${TAG%%.*}
+          current=$(gh api "repos/$REPOSITORY/git/ref/tags/$expected" --jq .object.sha 2> /dev/null || true)
           releases=$(gh release list --repo "$REPOSITORY" --limit 1000 --json tagName,isDraft,isPrerelease)
           major=$(node tools/scripts/major-tag.mjs "$TAG" <<< "$releases" 2> reason.txt)
           if [ -z "$major" ]; then
             echo "::notice title=$TAG leaves its major version tag::$(cat reason.txt)"
             exit 0
           fi
+          if [ "$major" != "$expected" ]; then
+            echo "::error title=Unexpected major version tag::major-tag.mjs moves $major for $TAG, not $expected. Nothing was moved."
+            exit 1
+          fi
           commit=$(gh api "repos/$REPOSITORY/commits/$TAG" --jq .sha)
-          current=$(gh api "repos/$REPOSITORY/git/ref/tags/$major" --jq .object.sha 2> /dev/null || true)
           if [ "$current" = "$commit" ]; then
             echo "$major already points at $TAG ($commit)"
             exit 0

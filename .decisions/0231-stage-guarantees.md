@@ -44,25 +44,25 @@ or names.
 
 Built-ins and teams' conventions are both stages
 ([0209](0209-built-ins-from-public-parts.md),
-[0210](0210-conventions-are-code.md)), sharing one context. By order and names
-alone, what one assumes of another is invisible, so a wrapper or a replacement
-can silently drop work a later stage relies on, and names break under refactors.
+[0210](0210-conventions-are-code.md)) sharing one context. By order and names
+alone, wrappers and replacements can drop work later stages rely on, and names
+break under refactors.
 
 ## Implications
 
-- A guarantee is a public, namespaced constant, documented with what is true
-  once given, without parameters or versions. Each names a resulting state,
-  grouped beside its extractor's stage names; its value, such as
-  `typescript-public-api/guarantee/internal-stripped`, never equals a stage
-  name.
+- A guarantee is a public, namespaced constant named for a state and documented
+  with what holds once given, unparameterized and unversioned. Its value
+  (`<extractor>/guarantee/<name>`) never equals a stage name.
+- It may carry a check over the pipeline's state, in its extractor's language,
+  where cheap and meaningful.
 - A pipeline fails before it extracts when a stage needs a guarantee no earlier
-  stage gives, or a replacement drops one the replaced stage gave, and fails
-  after a stage that didn't give what it declared. A stage declaring none is
-  checked for none.
+  stage gives, or a replacement drops one the replaced stage gave. After a stage
+  that gives one, it fails, naming that stage, if the check fails or, without
+  one, the stage didn't declare it.
 - Every SDK and Starlark declare them alike, with a conformance case each,
   replacing ad hoc ordering checks.
 
 ## Rejected alternatives
 
-- The word "fact": it names .NET's Facts and what a comparison judges
-  ([0211](0211-only-structured-facts-are-compared.md)).
+- A `needs` that inserts a stage giving it: it hides ordering, and two givers
+  conflict.

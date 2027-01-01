@@ -24,7 +24,7 @@ records that decision, why it was made, and when to revisit it.
 - Pull requests keep merging while a release is prepared: the release branch
   holds only what was on `main` at its cut. The `release-fragments` gate keeps
   the release's notes complete: CI fails a version commit that leaves a fragment
-  in `changelog.d/`, and a merge back that leaves one at a path it folded.
+  in `changelog.d/`, and a merge back that leaves one that was in the cut.
   Fragments merged after the cut stay for the next release.
 
 ## Merge-back conflicts

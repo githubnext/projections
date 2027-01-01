@@ -201,18 +201,20 @@ them) before approving again.
 - **`tools/cli/src/lib/release-fragments.ts` and the `release-fragments` gate
   (`releaseFragmentsPlan` in `tools/cli/src/lib/gates.ts`).** Today a version
   change fails for any fragment left in `changelog.d/`. The new rule: a version
-  change fails for a leftover fragment only if the version commit folded a
-  fragment at the same path. Fragments that merged after the cut belong to the
-  next release, and pass. On a merge (the merge-back pull request's merge
-  commit, or its merge commit on `main`), the gate finds the release side's
-  version commit: the oldest commit on the second parent's first-parent chain,
-  since the sides met, that changes the release version. The fragments it folded
-  are those it deleted from `changelog.d/` itself, so a merge of `main` into the
-  release branch that brings one back doesn't hide it. A merge that folded
-  nothing, and any change with one parent (`V` itself, or a version pull request
-  squash-merged by mistake), keeps today's strict rule. The CI job deepens its
-  two-commit checkout until it has the version commit's parent, only when the
-  merge changes the root `Cargo.toml`.
+  change fails for a leftover fragment only if it was in the cut: the version
+  commit folded it, or left it unfolded. Fragments that merged after the cut
+  belong to the next release, and pass. On a merge (the merge-back pull
+  request's merge commit, or its merge commit on `main`), the gate finds the
+  release side's version commit: the oldest commit on the second parent's
+  first-parent chain, since the sides met, that changes the release version. The
+  fragments it folded are those it deleted from `changelog.d/` itself, so a
+  merge of `main` into the release branch that brings one back doesn't hide it,
+  and any fragment still in the version commit is one it left unfolded. A
+  version commit that folded nothing still merges back. A merge with no version
+  commit on either side, and any change with one parent (`V` itself, or a
+  version pull request squash-merged by mistake), keeps today's strict rule. The
+  CI job deepens its two-commit checkout until it has the version commit's
+  parent, only when the merge changes the root `Cargo.toml`.
 - **`tools version --at <commit>`**, a new option for the cut, so the maintainer
   doesn't have to branch from the right commit by hand. It reads every run of
   the Projections workflow on the commit except pull requests', and every

@@ -2436,6 +2436,7 @@ name = "projections-extractor-command-output"
 version = "0.16.0"
 dependencies = [
  "anyhow",
+ "projections-engine",
  "projections-extractor-command-results",
  "projections-extractor-sdk",
  "serde_json",
@@ -2446,10 +2447,13 @@ dependencies = [
 name = "projections-extractor-command-results"
 version = "0.16.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "regex",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 

@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {parse} from 'yaml'
-import {lower, staleVariances} from './considered-variances.mjs'
+import {execFileSync} from 'node:child_process'
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {layout, layoutProblem, lower, staleVariances} from './considered-variances.mjs'
 
 const text = `variances:
   # Kept together.
@@ -55,4 +59,79 @@ test('lowering steps a ceiling down to the actual value and removes a variance t
       'a.rs': {kind: 'cohesion', reason: 'One table.', metrics: {'scc.code_lines': {max: 590}, 'scc.complexity': {max: 80}}},
     },
   })
+})
+
+// Out of order and with no blank lines, as `considered variance add` writes it.
+const unsorted = `variances:
+  b.ts:
+    kind: declarative
+    reason: Long strings.
+    metrics:
+      filesystem.longest_line:
+        max: 500
+  # Kept together.
+  a.rs:
+    kind: cohesion
+    reason: One table.
+    metrics:
+      scc.code_lines:
+        max: 600
+`
+
+test('the variances are laid out sorted by path with a blank line before each, comments kept, and stay so', () => {
+  assert.ok(layoutProblem(unsorted))
+  const laidOut = layout(unsorted)
+  assert.equal(
+    laidOut,
+    `variances:
+  # Kept together.
+  a.rs:
+    kind: cohesion
+    reason: One table.
+    metrics:
+      scc.code_lines:
+        max: 600
+
+  b.ts:
+    kind: declarative
+    reason: Long strings.
+    metrics:
+      filesystem.longest_line:
+        max: 500
+`,
+  )
+  assert.equal(layout(laidOut), laidOut)
+  assert.equal(layoutProblem(laidOut), undefined)
+  assert.deepEqual(parse(laidOut), parse(unsorted))
+})
+
+test('lowering leaves the variances laid out', () => {
+  const lowered = lower(
+    unsorted,
+    staleVariances(parse(unsorted), measured(['a.rs', 'scc.code_lines', 590], ['b.ts', 'filesystem.longest_line', 500])),
+  )
+  assert.equal(layoutProblem(lowered), undefined)
+})
+
+test('laid out, a ceiling lowered on one side and the next variance renamed on the other merge without a conflict', () => {
+  const base = layout(unsorted)
+  const ours = base.replace('max: 600', 'max: 590')
+  const theirs = layout(base.replace('b.ts:', 'c.ts:'))
+  const directory = mkdtempSync(join(tmpdir(), 'considered-merge-'))
+  try {
+    for (const [name, version] of [
+      ['ours', ours],
+      ['base', base],
+      ['theirs', theirs],
+    ]) {
+      writeFileSync(join(directory, name), version)
+    }
+    // git merge-file exits with the number of conflicts.
+    execFileSync('git', ['merge-file', join(directory, 'ours'), join(directory, 'base'), join(directory, 'theirs')])
+    const merged = readFileSync(join(directory, 'ours'), 'utf8')
+    assert.deepEqual(Object.keys(parse(merged).variances), ['a.rs', 'c.ts'])
+    assert.equal(parse(merged).variances['a.rs'].metrics['scc.code_lines'].max, 590)
+  } finally {
+    rmSync(directory, {recursive: true, force: true})
+  }
 })

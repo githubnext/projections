@@ -39,6 +39,34 @@ export function describe({subject, metric, approved, actual}) {
   return `${subject}: ${metric} is ${actual}, but its variance allows ${bound} ${ceiling}; step it down with ${lowerCommand}`
 }
 
+export const formatCommand = 'node tools/scripts/considered.mjs format'
+
+/**
+ * Sorts `document`'s variances by path and puts a blank line before each: a change to one variance then never touches
+ * the lines of another, so two pull requests that change neighbouring variances merge without a conflict.
+ */
+function layOut(document) {
+  const variances = document.get('variances')
+  if (!variances?.items) return
+  variances.items.sort((a, b) => (String(a.key) < String(b.key) ? -1 : Number(String(a.key) > String(b.key))))
+  for (const [index, item] of variances.items.entries()) {
+    if (item.key && typeof item.key === 'object') item.key.spaceBefore = index > 0
+  }
+}
+
+/** `text` (.considered.yaml) laid out: its variances sorted by path, a blank line before each, comments kept. */
+export function layout(text) {
+  const document = parseDocument(text)
+  layOut(document)
+  return document.toString({lineWidth: 0})
+}
+
+/** A line that says `text` isn't laid out, or undefined when it is. */
+export function layoutProblem(text) {
+  if (layout(text) === text) return undefined
+  return `.considered.yaml: its variances must be sorted by path with a blank line before each, so changes to neighbouring variances don't conflict; lay it out with ${formatCommand}`
+}
+
 /** `text` (.considered.yaml) with each stale variance set to its file's actual value, or removed, comments kept. */
 export function lower(text, stale) {
   const document = parseDocument(text)
@@ -48,5 +76,6 @@ export function lower(text, stale) {
     else document.setIn([...path, approved.max === undefined ? 'min' : 'max'], actual)
     if (document.getIn(['variances', subject, 'metrics'])?.items.length === 0) document.deleteIn(['variances', subject])
   }
+  layOut(document)
   return document.toString({lineWidth: 0})
 }

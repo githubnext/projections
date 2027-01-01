@@ -116,3 +116,9 @@ the standard, excluded or gone), so the change that shrinks a file also lowers
 or removes its variance: `node tools/scripts/considered.mjs lower` does both.
 (You can also run `npm run considered -- variance add`, though be aware it
 strips comments from the YAML file.)
+
+The variances are sorted by path with a blank line before each, so two changes
+to neighbouring variances touch separate lines and merge without a conflict.
+`lower` keeps that layout, `node tools/scripts/considered.mjs format` restores
+it (after `variance add`, say), and `npm run check:considered` fails when the
+file isn't laid out.

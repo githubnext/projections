@@ -74,21 +74,21 @@ runs:
         key: ${{ contains(inputs.part, 'rust') && 'rust' || 'build' }}
         save-if: ${{ github.ref == 'refs/heads/main' }}
     - if: contains(inputs.part, 'rust')
-      uses: taiki-e/install-action@v2.91.7
+      uses: taiki-e/install-action@v2.91.8
       with:
         tool: cargo-nextest@0.9.152
     # The native suites' .NET fixtures build with .NET 8, and the .NET built-ins' programs run on .NET 10, the SDK
     # sdk-dotnet's global.json pins.
     # The upgrade test's dotnet-public-api case builds the same .NET 8 fixture with the .NET built-ins' programs.
     - if: inputs.native == 'true' || contains(inputs.part, 'upgrade')
-      uses: actions/setup-dotnet@v6.0.0
+      uses: actions/setup-dotnet@v6.1.0
       with:
         dotnet-version: 8.0.x
         global-json-file: ${{ inputs.workspace }}/packages/extractors/sdk-dotnet/global.json
     # The .NET SDK's conformance driver (the Node part's npm run test:sdk-conformance) builds on the .NET SDK its
     # global.json pins, restoring through the package proxy (nuget.config).
     - if: contains(inputs.part, 'node')
-      uses: actions/setup-dotnet@v6.0.0
+      uses: actions/setup-dotnet@v6.1.0
       with:
         global-json-file: ${{ inputs.workspace }}/packages/extractors/sdk-dotnet/global.json
     # The Java SDK's checks (checks: the java gate), tests and conformance driver (node), and the Java built-ins'
@@ -97,19 +97,20 @@ runs:
     # (.decisions/0060). The java gate also runs the packed jar on Java 17, and
     # `tools test` the tests: each finds it by setup-java's x64 or Arm name (floorJdk in
     # packages/extractors/sdk-java/scripts/check-maven.mjs and in tools/cli/src/lib/java.ts).
-    - uses: actions/setup-java@v6.2.0
+    - uses: actions/setup-java@v6.3.0
       with:
         distribution: temurin
         java-version: |
           17
           25
-    # The Swift SDK's checks (checks: the swift gate) and its tests and conformance driver (node) build with Swift 6.4, its
-    # floor: swift.org's toolchain, which the script downloads and checks against its pinned digest, and puts on PATH
-    # ahead of the runner's own: on Linux the build for the runner's Ubuntu release, which needs the libraries swift.org
-    # lists for it. In CI it never relies on the runner's swift, even of that version: /usr/share/swift is removed above,
-    # in the background, while the job runs. Only on Linux and macOS, where the script unpacks the toolchain itself: a
-    # job on Windows installs Swift with swift.org's installer on its own.
-    - if: (contains(inputs.part, 'checks') || contains(inputs.part, 'node')) && runner.os != 'Windows'
+    # The Swift SDK's checks (checks: the swift gate) and its tests and conformance driver (node), and swift-public-api's
+    # program (node, and upgrade, whose cases need every toolchain), build with Swift 6.4, its floor: swift.org's
+    # toolchain, which the script downloads and checks against its pinned digest, and puts on PATH ahead of the runner's
+    # own: on Linux the build for the runner's Ubuntu release, which needs the libraries swift.org lists for it. In CI it
+    # never relies on the runner's swift, even of that version: /usr/share/swift is removed above, in the background,
+    # while the job runs. Only on Linux and macOS, where the script unpacks the toolchain itself: a job on Windows
+    # installs Swift with swift.org's installer on its own.
+    - if: (contains(inputs.part, 'checks') || contains(inputs.part, 'node') || contains(inputs.part, 'upgrade')) && runner.os != 'Windows'
       name: Swift
       shell: bash
       working-directory: ${{ inputs.workspace }}
@@ -140,7 +141,8 @@ runs:
       env:
         HOMEBREW_NO_AUTO_UPDATE: '1'
         HOMEBREW_NO_INSTALL_CLEANUP: '1'
-      run: |
+      # It adds Homebrew's PHP directory to PATH: a fixed path, not a value from the event.
+      run: | # zizmor: ignore[github-env]
         brew install php
         echo "$(brew --prefix php)/bin" >> "$GITHUB_PATH"
     # The Ruby SDK's checks (checks: the ruby gate) and tests and conformance driver (node) run on Ruby 3.3, its floor, as
@@ -150,19 +152,19 @@ runs:
       with:
         ruby-version: '3.3'
     - if: inputs.native == 'true' || contains(inputs.part, 'upgrade')
-      uses: actions/setup-python@v7.0.0
+      uses: actions/setup-python@v7.1.0
       with:
         python-version: '3.12'
     # The Go SDK's checks (checks: gofmt and go vet) and tests (node), the native Go suite and the upgrade test's Go cases
     # use the pinned Go.
     - if: inputs.native == 'true' || contains(inputs.part, 'checks') || contains(inputs.part, 'node') || contains(inputs.part, 'upgrade')
-      uses: actions/setup-go@v7.0.0
+      uses: actions/setup-go@v7.1.0
       with:
         go-version: 1.25.7
         # The Go helper and the Go SDK use only the standard library, and the native Go suite runs offline.
         cache: false
     - if: inputs.native == 'true'
-      uses: actions/setup-java@v6.2.0
+      uses: actions/setup-java@v6.3.0
       with:
         distribution: temurin
         java-version: '21'
@@ -194,7 +196,8 @@ runs:
         NEXTEST_PARTITION: ${{ inputs.nextest-partition }}
         # npm run lint prints each workspace's ten slowest rules, so a slow type-aware rule shows in the log.
         TIMING: '10'
-      run: |
+      # The native suites' SCIP indexer installs at an exact version into a scratch directory, outside the lockfile.
+      run: | # zizmor: ignore[adhoc-packages]
         if [ "$PROJECTIONS_CHECK_NATIVE" = true ]; then
           python -m venv "$RUNNER_TEMP/projections-public-django"
           "$RUNNER_TEMP/projections-public-django/bin/python" -m pip install \

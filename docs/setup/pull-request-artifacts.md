@@ -39,10 +39,10 @@ projection whose name another one had before the pull request renamed it, so it
 never replaces that one's artifact. A name over GitHub's 231-character limit has
 its title shortened.
 
-The artifact is the Projections viewer, in GitHub's look, light or dark with the
-reader's system, with the selected item's details docked beside the view. It's
-drawn with the same renderer as the comment's images: the repository's custom
-renderer as the base branch's push run packaged it, when that run had
+The artifact is the Projections viewer, in GitHub's theme, light or dark with
+the reader's system, with the selected item's details docked beside the view.
+It's drawn with the same renderer as the comment's images: the repository's
+custom renderer as the base branch's push run packaged it, when that run had
 `trust: true`, and the built-in renderer for the schema otherwise. Its Renderer
 menu names the renderer that drew and switches to the built-in one, and **About
 this projection** says a custom one is this repository's renderer as merged on
@@ -81,7 +81,8 @@ does the same for `--pr-artifact`.
 ## Turn it on
 
 Start from the workflow in [Pull request comments](pull-request-comments.md) and
-give the pull request workflow `pr-artifacts: true`:
+give the pull request workflow `pr-artifacts: true` (call it by a release's
+commit SHA to [pin it](pinning.md#the-pull-request-workflows-a-commit-sha)):
 
 ```yaml
 # .github/workflows/projections-pull-request.yml
@@ -162,6 +163,9 @@ jobs:
           pr-artifacts: ${{ steps.artifact.outputs.artifacts }}
           pr-artifacts-unpublished: ${{ steps.artifact.outputs.unpublished }}
 ```
+
+A [lockfile](pinning.md#the-steps-a-lockfile) pins these steps as it does the
+project step.
 
 Keep compare in a job of its own, without write permissions, as here: only the
 job that publishes needs `pull-requests: write`. Compare reads commits

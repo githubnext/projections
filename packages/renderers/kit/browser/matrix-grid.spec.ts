@@ -5,8 +5,8 @@ import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
 
 /**
  * A `MatrixGrid` whose cells hold content (a runner label in code, a version in words, a count, a label of the
- * renderer's own) centres it on its capitals, in every cell and at any emphasis, measured by the label-centring and
- * centred-pixels checks' probe; straight in a group, it keeps the group's inset from its edge.
+ * renderer's own) centres it on its capitals, in every cell and at any emphasis, measured by the label-centering and
+ * centered-pixels checks' probe; straight in a group, it keeps the group's inset from its edge.
  */
 const kit = fileURLToPath(new URL('../', import.meta.url))
 const probeScript = fileURLToPath(new URL('../../testing/dist/probe.js', import.meta.url))

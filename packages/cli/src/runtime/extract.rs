@@ -316,6 +316,12 @@ impl Runner {
         // `node`, `@githubnext/projections-sdk/extractor`; built-ins run their own
         // helpers, beside code that may have a `projections` of its own.
         let custom = !definition["extractor"].is_string();
+        // A built-in that builds its program with the machine's runtime gets where that runtime's parts are, as this
+        // process has it; its bridge checks the value before the build uses it.
+        if self.isolation.is_none() {
+            let id = extractors::builtin(definition).unwrap_or_default();
+            Self::add_machine_variables(id, &mut environment);
+        }
         // A built-in composed by a script runs as the built-in does, in its own process under its memory ceiling.
         let builtin = extractors::builtin(definition).is_some();
         let python = custom.then(|| self.python_module()).flatten();
@@ -345,6 +351,8 @@ impl Runner {
             result: result.as_ref(),
             workspace: Some(root),
             own: false,
+            // A built-in's argv is this executable's own ([`crate::extractors::command`]).
+            builtin,
         };
         let output = if let Some((engine, image)) = &self.isolation {
             self.run_container(
@@ -532,14 +540,20 @@ pub fn determinism(definition: &Value) -> projections_extractor_sdk::Determinism
 }
 
 /// The scope that applies to a definition, repository-relative: its own
-/// `execution.scope`, else the files a built-in's inputs name (not for a
-/// scripted built-in, whose script may read others through its stages), else,
-/// in a nested project, the project itself. Its paths are relative to the project;
+/// `execution.scope`, else the files a built-in's inputs name, else, in a nested
+/// project, the project itself, unless the built-in's inputs name a file outside
+/// it, when it reads the whole revision. A built-in composed by a script has the
+/// built-in's scope, so a script that changes nothing reads what the built-in
+/// does; one that reads more declares it. Its paths are relative to the project;
 /// one that resolves to the repository's root means the whole revision (`None`).
 pub fn effective_scope(definition: &Value) -> Option<Vec<String>> {
+    let builtin = extractors::builtin(definition);
+    if definition_scope(definition).is_none() && builtin.is_some_and(|id| extractors::reads_beyond_project(id, &definition["inputs"])) {
+        return None;
+    }
     let paths = definition_scope(definition)
         .or_else(|| {
-            let builtin = extractors::builtin(definition).filter(|_| extractors::script(definition).is_none())?;
+            let builtin = builtin?;
             let scope = extractors::scope(builtin, &definition["inputs"])?;
             artifact::scope(&json!(scope)).ok().map(|value| {
                 value
@@ -600,41 +614,4 @@ pub(super) struct Site<'a> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn extractors_run_for_their_definitions_timeout_else_their_own_default() {
-        let spring = json!({"id":"beans","extractor":"spring-di"});
-        assert_eq!(timeout_ms(&spring), 180_000);
-        let mut shorter = spring.clone();
-        shorter["execution"] = json!({"timeoutMs": 45_000});
-        assert_eq!(timeout_ms(&shorter), 45_000);
-        // Each built-in declares its own: a toolchain gets minutes, an extractor that reads files keeps 30 s.
-        assert_eq!(timeout_ms(&json!({"id":"api","extractor":"dotnet-public-api"})), 300_000);
-        assert_eq!(timeout_ms(&json!({"id":"deps","extractor":"cargo-dependencies"})), 180_000);
-        assert_eq!(timeout_ms(&json!({"id":"jobs","extractor":"github-actions-jobs"})), 30_000);
-        assert_eq!(timeout_ms(&json!({"id":"custom","extractor":{"command":["node","x.js"]}})), 30_000);
-        // A definition may give a cold toolchain longer than any default, up to an hour.
-        let go = json!({"id":"go","extractor":"go-public-api","execution":{"timeoutMs": MAX_TIMEOUT_MS}});
-        assert_eq!(timeout_ms(&go), 3_600_000);
-        // Sized for a cold cache on a 2-vCPU runner, a first run's.
-        assert_eq!(timeout_ms(&json!({"id":"go","extractor":"go-public-api"})), 600_000);
-        assert_eq!(timeout_ms(&json!({"id":"deps","extractor":"nuget-dependencies"})), 420_000);
-        assert_eq!(timeout_text(30_000), "30 s");
-        assert_eq!(timeout_text(180_000), "3 min");
-        assert_eq!(timeout_text(150_000), "2 min 30 s");
-    }
-
-    #[test]
-    fn a_scripted_built_in_is_scoped_only_by_its_definition_s_declared_scope() {
-        let inputs = json!({"workflowPath": ".github/workflows/ci.yml"});
-        let named = json!({"id": "jobs", "extractor": "github-actions-jobs", "inputs": inputs});
-        assert_eq!(effective_scope(&named), Some(vec![".github/workflows/ci.yml".to_owned()]));
-        // Its script's stages may read files the inputs don't name.
-        let mut scripted = json!({"id": "jobs", "extractor": {"builtin": "github-actions-jobs", "script": "jobs.star"}, "inputs": inputs});
-        assert_eq!(effective_scope(&scripted), None);
-        scripted["execution"] = json!({"scope": [".github/workflows"]});
-        assert_eq!(effective_scope(&scripted), Some(vec![".github/workflows".to_owned()]));
-    }
-}
+mod tests;

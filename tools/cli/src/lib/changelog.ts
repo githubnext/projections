@@ -47,7 +47,10 @@ export const sections = [
 
 export type SectionKey = (typeof sections)[number]['key']
 
-/** Keys a section had before, which fragments may still name: each reads as the section it became. */
+/**
+ * Keys a section had before, which fragments may still name: each reads as the section it became, until 0.17.0
+ * (deprecations: changelog-behaviour-changes-key).
+ */
 const earlierKeys: readonly (readonly [string, SectionKey])[] = [['behaviour-changes', 'behavior-changes']]
 
 /** The section a fragment's `section:` value names: its key, or one it had before. */

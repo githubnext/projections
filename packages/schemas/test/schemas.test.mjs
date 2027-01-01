@@ -95,13 +95,14 @@ test('every published schema is draft 2020-12 at its URL, compiles strictly and 
     'vocabularies/runtime-policy',
     'vocabularies/scenarios',
   ])
-  // Every name has version 0; only the artifact manifest has a later major.
+  // Every name has version 0; only the artifact manifest and the CLI's screenshot output have a later major.
   assert.deepEqual(
     published.filter(({version}) => version > 0),
     [
       {name: 'artifact', version: 1},
       {name: 'artifact', version: 2},
       {name: 'artifact', version: 3},
+      {name: 'cli/screenshot', version: 1},
     ],
   )
   // Unknown keywords and formats are errors; artifact verification also enforces strict types.

@@ -272,7 +272,7 @@ impl Browser {
 
     fn check_alive(&mut self) -> Result<()> {
         if self.cancel.load(Ordering::SeqCst) {
-            bail!("Cancelled");
+            bail!("Canceled");
         }
         if let Some(status) = self.child.try_wait()? {
             bail!("The browser exited ({status}) before the snapshot was taken{}", self.diagnostics());
@@ -321,7 +321,7 @@ impl Browser {
         }
         loop {
             if self.cancel.load(Ordering::SeqCst) {
-                bail!("Cancelled");
+                bail!("Canceled");
             }
             if let Some(reason) = stop() {
                 bail!("{reason}");

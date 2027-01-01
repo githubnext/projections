@@ -410,3 +410,34 @@ fn a_lockfile_composer_cant_have_written_fails_at_the_entry() {
         Some(Diagnostic::new("an entry of packages has no name or version").at("composer.lock", Some(3)))
     );
 }
+
+#[test]
+fn a_version_that_starts_with_the_integer_mark_is_written_as_the_lockfile_has_it_on_the_package_and_its_dependency() {
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    fs::write(root.join("composer.json"), r#"{"name": "acme/app", "require": {"acme/odd": "*"}}"#).unwrap();
+    fs::write(
+        root.join("composer.lock"),
+        "{\n  \"packages\": [\n    {\"name\": \"acme/odd\", \"version\": \"\\ue000123\"}\n  ],\n  \"packages-dev\": []\n}\n",
+    )
+    .unwrap();
+    let files = repository_files(root).unwrap();
+    let definition = json!({"id": "composer", "extractor": "composer-dependencies", "inputs": {}});
+    let cx: Context = testing::context(root, definition).with_files(files);
+    let extraction = cx.finish(collect(&cx).unwrap()).unwrap();
+    let odd = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entity| entity["label"] == "acme/odd")
+        .unwrap_or_else(|| panic!("{extraction}"));
+    assert_eq!(odd["data"]["version"], "\u{E000}123", "{odd}");
+    // The dependency on it says what it resolves to, as the lockfile has it too.
+    let dependency = extraction["relationships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|relationship| relationship["to"] == odd["id"])
+        .unwrap_or_else(|| panic!("{extraction}"));
+    assert_eq!(dependency["data"]["resolved"], "\u{E000}123", "{dependency}");
+}

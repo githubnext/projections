@@ -30,7 +30,7 @@ function workspaceReader(folder: vscode.WorkspaceFolder): LayoutReader {
   }
 }
 
-/** The definition file (`<id>/projection.json`, or a flat one, in `.github/projections` or `.projections`) that defines a projection. */
+/** The definition file (`<id>/projection.json`, in `.github/projections` or `.projections`) that defines a projection. */
 export async function definitionFile(folder: vscode.WorkspaceFolder, id: string): Promise<vscode.Uri | undefined> {
   const path = await findDefinition(workspaceReader(folder), id)
   return path === undefined ? undefined : vscode.Uri.joinPath(folder.uri, ...path.split('/'))

@@ -674,7 +674,7 @@ impl Context {
     /// Adds text to the diagnostics written to stderr when the extractor finishes, whole, without the credentials of
     /// its URLs: for what a failure says is in the run's log, such as all a failed helper wrote, which
     /// [`Context::diagnose`] would cut to the end of the diagnostics. It comes before the rest of the diagnostics, in
-    /// the order it was added. Its size is what its writer kept, such as a tool's stderr as [`Context::run`] keeps it
+    /// the order it was added. Its size is what its writer kept, such as a tool's stderr as [`crate::ToolCommand`] keeps it
     /// ([`crate::MAX_STDERR`]); the runner keeps the last 1 MiB of an extractor's stderr.
     pub fn diagnose_whole(&self, text: &str) {
         if text.is_empty() {

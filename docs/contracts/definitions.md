@@ -215,13 +215,16 @@ it into a subfolder; the valid definitions beside it still load.
 
 ### The flat layout
 
-Earlier releases kept a projection's files side by side in the definition
-directory: `<id>.json`, `<id>.rules.yaml`, `<id>.rules.test.yaml` and
-`<id>.comparator.yaml` (or `<id>/<id>.comparator.yaml`) with its tests. That
-layout is deprecated and is still read for one release: each definition found in
-it prints a warning on stderr that names `projections migrate`. A projection
-whose ID is defined in both layouts is an invalid definition, which `list` and
-`check` report, never a silent choice between them.
+Releases before 0.16.0 also read an older layout that kept a projection's files
+side by side in the definition directory: `<id>.json`, `<id>.rules.yaml`,
+`<id>.rules.test.yaml` and `<id>.comparator.yaml` (or
+`<id>/<id>.comparator.yaml`) with its tests. Projections no longer reads it.
+Each `.json` file directly in a definition directory, other than
+`environment.json`, is an invalid definition, which `list` and `check` report,
+that says to run `projections migrate`. One left beside a folder, in either
+definition directory, that defines its projection makes that projection invalid
+too, until it's deleted. `init` and `adopt` refuse to write a projection's
+folder while a flat file still defines it.
 
 `projections migrate` moves every flat projection in the project into its
 folder, renaming its files as it goes:
@@ -427,9 +430,8 @@ definition's catalogs: one file per language in its folder's `messages`
 directory, named after the language's BCP 47 locale tag (`messages/es.json`,
 `messages/pt-BR.json`, or with an extension, `messages/ar-u-nu-latn.json`), as
 [decision 0115](../../.decisions/0115-definition-catalogs-are-files-beside-it.md)
-settles. `projection.json` doesn't change, a flat-layout definition has no
-catalogs, and a viewer reads the definition's own text wherever a catalog lacks
-a word.
+settles. `projection.json` doesn't change, and a viewer reads the definition's
+own text wherever a catalog lacks a word.
 
 A catalog is a JSON object (its schema is
 [`definition-catalog/v0.json`](../reference/schemas/definition-catalog.md)).

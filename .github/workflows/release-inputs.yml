@@ -39,7 +39,7 @@ jobs:
         with:
           node-version-file: .node-version
       - if: steps.needed.outputs.build == 'true'
-        uses: actions/setup-dotnet@v6.0.0
+        uses: actions/setup-dotnet@v6.1.0
         with:
           # The helper builds with any SDK from 8; the built-ins' programs with the one sdk-dotnet's global.json pins.
           dotnet-version: 8.0.x
@@ -48,7 +48,7 @@ jobs:
       # the Java SDK's floor, with the JDK alone. The SDK's jar also keeps classes for Java 22 (.decisions/0060), so it
       # builds with JDK 25, the newest long-term release, as CI does.
       - if: steps.needed.outputs.build == 'true'
-        uses: actions/setup-java@v6.2.0
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
           java-version: '25'

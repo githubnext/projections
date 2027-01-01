@@ -305,9 +305,9 @@ When the Action's `snapshots` input is enabled, PNG snapshots are uploaded to a
 separate artifact named `projections-snapshots` (`<artifact-name>-snapshots`),
 never mixed into `projections` (which must contain only the files listed in its
 manifest). Its `snapshots.json` (`format: "projections.snapshots"`,
-`version: 0`) repeats the manifest's `subject` and lists each image as
-`{"id", "theme": "light" | "dark", "path", "sha256", "notes"?}`, alongside any
-`skipped` and `failed` projections. `notes` lists what the CLI noted while
+`version: 1`) repeats the manifest's `subject` and lists each image as
+`{"id", "colorMode": "light" | "dark", "path", "sha256", "notes"?}`, alongside
+any `skipped` and `failed` projections. `notes` lists what the CLI noted while
 drawing the image as `{"severity": "note" | "warning", "message"}`, such as a
 warning that it scaled a wide projection down until its text may be too small to
 read; the run shows each warning too. Snapshot artifacts are purely

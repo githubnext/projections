@@ -124,7 +124,83 @@ class ToolsTest < Minitest::Test
     assert_equal "SIGKILL", Projections.const_get(:Tools).stopped_by(9)
   end
 
+  def test_a_failed_tools_words_are_its_purpose_then_how_it_ended_as_the_sdks_messages
+    program, arguments = Fixtures.ruby("exit 3")
+    error = assert_raises(Projections::ToolFailedError) do
+      Fixtures.request(@root).run(program, arguments, purpose: " Fetching\n the gems ")
+    end
+
+    assert_equal "Fetching the gems failed: #{program} exited with exit code 3", summary(error)
+    assert_equal [{"id" => "sdk.purpose-failed", "args" => {"purpose" => "Fetching the gems"}},
+                  {"id" => "sdk.tool-exited", "args" => {"tool" => program, "code" => 3}}], words(error)
+    # Messages the extractor chose to share are its own words.
+    assert_nil words(error, :messages)
+    unstarted = assert_raises(Projections::ToolNotStartedError) { Fixtures.request(@root).run("projections-no-such-tool") }
+    assert_equal [{"id" => "sdk.tool-not-started", "args" => {"tool" => "projections-no-such-tool"}}], words(unstarted)
+    # A `ToolError` the SDK's runner didn't raise says its author's words, which have no message of ours.
+    assert_nil words(Projections::ToolError.new("It broke", "make", "make broke"))
+  end
+
+  def test_a_tool_a_signal_stopped_says_which_as_the_sdks_message
+    skip "a POSIX signal" if Gem.win_platform?
+    program, arguments = Fixtures.ruby('Process.kill(:KILL, Process.pid)')
+    error = assert_raises(Projections::ToolFailedError) { Fixtures.request(@root).run(program, arguments) }
+
+    assert_equal [{"id" => "sdk.tool-stopped", "args" => {"tool" => program, "by" => "name", "signal" => "SIGKILL"}}],
+                 words(error)
+    unnamed = Projections::ToolFailedError.new("make", Struct.new(:exitstatus, :termsig).new(nil, 200), "", "")
+    assert_equal "make was stopped by signal 200", summary(unnamed)
+    assert_equal [{"id" => "sdk.tool-stopped", "args" => {"tool" => "make", "by" => "number", "signal" => 200}}],
+                 words(unnamed)
+  end
+
+  def test_a_tool_over_its_runs_limit_says_which_setting_raises_it_as_the_sdks_message
+    request = Fixtures.request(@root, definition: {"execution" => {"maxOutputBytes" => 2000}})
+    program, arguments = Fixtures.ruby('print "x" * 1500')
+    error = assert_raises(Projections::ToolOutputTooLargeError) { request.run(program, arguments, max_stdout: 1000) }
+
+    assert_includes summary(error), "which its max_stdout sets"
+    assert_equal [{"id" => "sdk.tool-output-too-large",
+                   "args" => {"tool" => program, "setting" => "max_stdout", "most" => Projections::MAX_STDOUT,
+                              "over" => "command", "written" => 1500, "limit" => 1000, "extraction" => 2000}}],
+                 words(error)
+  end
+
+  def test_a_summary_cut_to_its_bound_has_no_words_which_would_say_more
+    program, arguments = Fixtures.ruby("exit 3")
+    long = "projections-#{'x' * Projections.const_get(:FailureSummary)::MAX_SUMMARY_CHARS}"
+
+    assert_equal 2, words(failed(program, arguments, "Building")).length
+    [failed(program, arguments, "Building " * 120), failed(long, [])].each do |cut|
+      assert summary(cut).end_with?("…"), summary(cut)
+      assert_nil words(cut)
+    end
+  end
+
+  def test_a_size_is_said_in_whole_tenths_with_a_half_rounded_up_as_the_catalog_says_it
+    {1_310_720 => "1.3 MiB", 1_153_433 => "1.1 MiB", 2_097_151 => "2.0 MiB", 3 << 20 => "3 MiB"}.each do |count, said|
+      assert_equal said, Projections.const_get(:Tools).size(count)
+    end
+  end
+
   private
+
+  # `error`'s failure summary, as `summaries` shares it.
+  def summary(error, summaries = :sdk)
+    Projections.const_get(:FailureSummary).of(error, summaries)
+  end
+
+  # `error`'s failure summary's words, the SDKs' messages, as `summaries` shares it.
+  def words(error, summaries = :sdk)
+    Projections.const_get(:FailureSummary).with_words(error, summaries).last
+  end
+
+  # The error running `program` with `arguments` for `purpose` raised.
+  def failed(program, arguments, purpose = nil)
+    Fixtures.request(@root).run(program, arguments, purpose:)
+  rescue Projections::ToolError => error
+    error
+  end
 
   def with_environment(values)
     saved = values.keys.to_h { |name| [name, ENV.fetch(name, nil)] }

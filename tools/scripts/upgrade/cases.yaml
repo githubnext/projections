@@ -45,6 +45,7 @@ cases:
     before:
       'openrewrite': packages/extractors/openrewrite-data-tables/tests/fixtures/junit5-migration/before/rewrite
   - extractor: swift-public-api
+    toolchains: ['swift']
     inputs: {'symbolGraphPath': 'swift-api', 'modules': ['Ledger']}
     after:
       'swift-api': packages/extractors/swift-public-api/tests/fixtures/compatibility/after.symbols

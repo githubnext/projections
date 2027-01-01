@@ -91,12 +91,12 @@ first, then slugs. The headings for `security`, `behavior-changes` and
 `renderer-authors` include the version so a release's intro can link to them
 without colliding with an older release's anchor. The `behavior-changes` section
 was once spelled `behaviour-changes`: a fragment that still names it so goes in
-`behavior-changes`. Earlier releases titled its heading "Behaviour changes", and
-keep that heading and its anchor; a release that adds to a prerelease's notes
-under that heading keeps it too. When `renderer-authors` has entries, the
-release notes for a version include a line telling renderer authors which
-package tarball to upgrade to: the release being cut, a prerelease's own
-included.
+`behavior-changes` until 0.17.0, which drops the old key. Earlier releases
+titled its heading "Behaviour changes", and keep that heading and its anchor; a
+release that adds to a prerelease's notes under that heading keeps it too. When
+`renderer-authors` has entries, the release notes for a version include a line
+telling renderer authors which package tarball to upgrade to: the release being
+cut, a prerelease's own included.
 
 ## Checking
 

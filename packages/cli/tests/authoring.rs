@@ -873,8 +873,8 @@ fn doctor_and_explore_report_an_sdk_global_json_pins_that_isnt_installed() {
     )
     .unwrap();
     fs::create_dir_all(root.join(".github/projections")).unwrap();
-    fs::write(
-        root.join(".github/projections/app-api.json"),
+    crate::support::write(
+        root.join(".github/projections/app-api/projection.json"),
         r#"{"id": "app-api", "title": "App API", "extractor": "dotnet-public-api", "renderer": "api", "inputs": {"project": "src/App/App.csproj"}}"#,
     )
     .unwrap();
@@ -1565,15 +1565,15 @@ fn a_go_public_api_proposal_grants_home_so_go_finds_its_module_cache() {
     assert!(written["execution"]["timeoutMs"].is_null(), "{written}");
 
     // Initializing an existing definition with it keeps the definition's own execution settings.
-    fs::write(
-        root.join(".github/projections/mine.json"),
+    crate::support::write(
+        root.join(".github/projections/mine/projection.json"),
         serde_json::to_vec(&json!({"id": "mine", "renderer": "api", "extractor": "go-public-api",
             "execution": {"timeoutMs": 300000, "environment": ["GOMODCACHE", "HOME"]}}))
         .unwrap(),
     )
     .unwrap();
     succeed(cli(root, &["init", "mine", "--extractor", "go-public-api"]));
-    let mine: Value = serde_json::from_str(&fs::read_to_string(root.join(".github/projections/mine.json")).unwrap()).unwrap();
+    let mine: Value = serde_json::from_str(&fs::read_to_string(root.join(".github/projections/mine/projection.json")).unwrap()).unwrap();
     assert_eq!(mine["execution"]["timeoutMs"], 300000, "{mine}");
     assert_eq!(
         mine["execution"]["environment"],
@@ -2141,11 +2141,11 @@ fn an_invalid_definition_file_named_with_p_is_an_error_and_never_falls_back_to_a
     // The working tree, not yet committed, defines the candidate's ID with a definition that fails validation: explore
     // proposes the same ID, which the commands must never fall back to.
     let id = "github-actions-jobs-ci";
-    let file = format!(".github/projections/{id}.json");
+    let file = format!(".github/projections/{id}/projection.json");
     fs::create_dir_all(root.join(".github/projections")).unwrap();
     let definition = json!({"id": id, "title": "CI jobs", "extractor": "github-actions-jobs", "renderer": "dag",
         "inputs": {"workflowPath": ".github/workflows/ci.yml"}, "comparator": "ci"});
-    fs::write(root.join(&file), format!("{definition:#}\n")).unwrap();
+    crate::support::write(root.join(&file), format!("{definition:#}\n")).unwrap();
 
     for command in [
         &["compare", "HEAD~1..HEAD", "-p", id][..],
@@ -2764,8 +2764,8 @@ fn scripted_repository(projections: &[(&str, &str)], commits: u32, subject: Opti
     let root = repo.path();
     fs::create_dir_all(root.join(".github/projections")).unwrap();
     for (id, script) in projections {
-        fs::write(
-            root.join(format!(".github/projections/{id}.json")),
+        crate::support::write(
+            root.join(format!(".github/projections/{id}/projection.json")),
             serde_json::to_vec(&json!({"id": id, "renderer": "graph", "extractor": {"command": ["/bin/sh", "-c", script]}})).unwrap(),
         )
         .unwrap();
@@ -2989,8 +2989,8 @@ fn a_sweep_where_every_extraction_failed_says_so_and_fails() {
     let repo = repository(None);
     let root = repo.path();
     fs::create_dir_all(root.join(".github/projections")).unwrap();
-    fs::write(
-        root.join(".github/projections/broken.json"),
+    crate::support::write(
+        root.join(".github/projections/broken/projection.json"),
         serde_json::to_vec(&json!({"id": "broken", "renderer": "graph",
             "extractor": {"command": ["/bin/sh", "-c", "echo 'cannot read the schema' >&2; exit 3"]}}))
         .unwrap(),
@@ -3031,8 +3031,8 @@ fn a_sweep_where_every_extraction_failed_says_so_and_fails() {
     assert!(text.contains("Every extraction failed (2 of 2)"), "{text}");
 
     // A timeout keeps the runner's reason, not progress the extractor wrote before it.
-    fs::write(
-        root.join(".github/projections/slow.json"),
+    crate::support::write(
+        root.join(".github/projections/slow/projection.json"),
         serde_json::to_vec(&json!({"id": "slow", "renderer": "graph", "execution": {"timeoutMs": 300},
             "extractor": {"command": ["/bin/sh", "-c", "echo 'Loading schema' >&2; sleep 5"]}}))
         .unwrap(),
@@ -3062,7 +3062,7 @@ fn a_sweep_of_an_unknown_projection_fails_and_suggests_the_nearest() {
     fs::create_dir_all(root.join(".github/workflows")).unwrap();
     workflow("build");
     fs::create_dir_all(root.join(".github/projections/custom")).unwrap();
-    fs::write(
+    crate::support::write(
         root.join(".github/projections/custom/projection.json"),
         serde_json::to_vec(&json!({"id": "custom", "renderer": "graph",
             "extractor": {"command": ["/bin/sh", "-c", "exit 3"]}}))
@@ -3205,8 +3205,8 @@ fn a_spring_di_failure_is_summarized_by_its_diagnosis_not_the_builds_warnings() 
     );
     fs::write(root.join("build.gradle"), "plugins { id 'java' }\n").unwrap();
     fs::create_dir_all(root.join(".github/projections")).unwrap();
-    fs::write(
-        root.join(".github/projections/beans.json"),
+    crate::support::write(
+        root.join(".github/projections/beans/projection.json"),
         serde_json::to_vec(&json!({"id": "beans", "extractor": "spring-di", "renderer": "dependency-injection",
             "execution": {"environment": ["JAVA_HOME"]}}))
         .unwrap(),
@@ -3264,8 +3264,8 @@ fn timing_out_repository(slow: [bool; 7]) -> (tempfile::TempDir, tempfile::TempD
         list.display()
     );
     for (id, wait) in [("slow", wait.as_str()), ("fast", "")] {
-        fs::write(
-            root.join(format!(".github/projections/{id}.json")),
+        crate::support::write(
+            root.join(format!(".github/projections/{id}/projection.json")),
             serde_json::to_vec(&json!({"id": id, "renderer": "graph", "execution": {"timeoutMs": 300},
                 "extractor": {"command": ["/bin/sh", "-c", format!("{wait}printf '%s' '{extraction}'")]}}))
             .unwrap(),
@@ -3423,8 +3423,8 @@ fn a_sweep_keeps_extracting_a_projection_whose_timeouts_are_not_consecutive() {
 fn a_sweep_skips_the_rest_of_a_projection_that_fails_the_same_way_three_times_running() {
     let (repo, _listed) = timing_out_repository([false; 7]);
     let root = repo.path();
-    fs::write(
-        root.join(".github/projections/broken.json"),
+    crate::support::write(
+        root.join(".github/projections/broken/projection.json"),
         serde_json::to_vec(&json!({"id": "broken", "renderer": "graph",
             "extractor": {"command": ["/bin/sh", "-c", "cat >/dev/null; echo 'error: no API to read here' >&2; exit 1"]}}))
         .unwrap(),
@@ -3571,8 +3571,8 @@ fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
     );
     assert!(fail(cli(root, &["adopt", "repository-map"])).contains("already adopted"));
     // An extractor that reads one file is adopted for its template's file even when another file's is defined.
-    fs::write(
-        root.join(".github/projections/release-jobs.json"),
+    crate::support::write(
+        root.join(".github/projections/release-jobs/projection.json"),
         r#"{"id": "release-jobs", "title": "Release jobs", "extractor": "github-actions-jobs", "renderer": "dag", "inputs": {"workflowPath": ".github/workflows/release.yml"}}"#,
     )
     .unwrap();
@@ -3586,8 +3586,8 @@ fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
         ("lib-api", "dotnet-public-api", r#"{"project": "src/Lib/Lib.csproj"}"#),
         ("sdk-api", "typescript-public-api", r#"{"tsconfig": "packages/sdk/tsconfig.json"}"#),
     ] {
-        fs::write(
-            root.join(format!(".github/projections/{id}.json")),
+        crate::support::write(
+            root.join(format!(".github/projections/{id}/projection.json")),
             format!(r#"{{"id": "{id}", "title": "{id}", "extractor": "{extractor}", "renderer": "api", "inputs": {inputs}}}"#),
         )
         .unwrap();
@@ -3597,8 +3597,8 @@ fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
             "{preview}"
         );
     }
-    fs::write(
-        root.join(".github/projections/app-api.json"),
+    crate::support::write(
+        root.join(".github/projections/app-api/projection.json"),
         r#"{"id": "app-api", "title": "App API", "extractor": "dotnet-public-api", "renderer": "api", "inputs": {"project": "src/App/App.csproj"}}"#,
     )
     .unwrap();
@@ -3610,14 +3610,14 @@ fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
     fs::write(root.join("src/App/App.csproj"), "<Project />\n").unwrap();
     fs::write(root.join("src/App/AppDbContext.cs"), "class AppDbContext : DbContext {}\n").unwrap();
     fs::write(root.join("tsconfig.json"), "{}\n").unwrap();
-    fs::write(
-        root.join(".github/projections/library.json"),
+    crate::support::write(
+        root.join(".github/projections/library/projection.json"),
         r#"{"id": "library", "title": "Library", "extractor": "efcore-schema", "renderer": "database", "inputs": {"project": "src/Lib/Lib.csproj"}}"#,
     )
     .unwrap();
     // A TypeScript definition with its own entrypoints is another program than the root tsconfig.json's.
-    fs::write(
-        root.join(".github/projections/cli-api.json"),
+    crate::support::write(
+        root.join(".github/projections/cli-api/projection.json"),
         r#"{"id": "cli-api", "title": "CLI API", "extractor": "typescript-public-api", "renderer": "api", "inputs": {"entrypoints": ["src/cli.ts"]}}"#,
     )
     .unwrap();
@@ -3629,8 +3629,8 @@ fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
         );
     }
     // The root program, named as a list of configurations, is the one the template reads.
-    fs::write(
-        root.join(".github/projections/root-api.json"),
+    crate::support::write(
+        root.join(".github/projections/root-api/projection.json"),
         r#"{"id": "root-api", "title": "Root API", "extractor": "typescript-public-api", "renderer": "api", "inputs": {"tsconfigs": ["tsconfig.json"]}}"#,
     )
     .unwrap();
@@ -3665,8 +3665,8 @@ fn a_nested_project_keeps_its_own_definitions() {
     let repo = repository(None);
     let root = repo.path();
     fs::create_dir_all(root.join(".projections")).unwrap();
-    fs::write(
-        root.join(".projections/whole.json"),
+    crate::support::write(
+        root.join(".projections/whole/projection.json"),
         r#"{"id":"whole","extractor":"repository-map","renderer":"file-packing"}"#,
     )
     .unwrap();
@@ -3675,8 +3675,8 @@ fn a_nested_project_keeps_its_own_definitions() {
     fs::create_dir_all(app.join("src")).unwrap();
     fs::write(app.join("src/index.ts"), "export {}\n").unwrap();
     // Its paths are relative to the project, as if it were the repository's root.
-    fs::write(
-        app.join(".github/projections/app.json"),
+    crate::support::write(
+        app.join(".github/projections/app/projection.json"),
         r#"{"id":"app","extractor":"repository-map","renderer":"file-packing","inputs":{"include":["src/**"]}}"#,
     )
     .unwrap();
@@ -3719,8 +3719,8 @@ fn a_root_outside_the_working_directory_s_repository_is_its_own_repository() {
     git(&clone, &["config", "user.name", "Authoring fixture"]);
     git(&clone, &["config", "user.email", "authoring@example.invalid"]);
     fs::create_dir_all(clone.join(".projections")).unwrap();
-    fs::write(
-        clone.join(".projections/map.json"),
+    crate::support::write(
+        clone.join(".projections/map/projection.json"),
         r#"{"id":"map","extractor":"repository-map","renderer":"file-packing"}"#,
     )
     .unwrap();
@@ -3784,7 +3784,11 @@ process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', rel
         if let Some(scope) = scope {
             definition["execution"] = json!({"scope": scope});
         }
-        fs::write(app.join(format!(".github/projections/{id}.json")), definition.to_string()).unwrap();
+        crate::support::write(
+            app.join(format!(".github/projections/{id}/projection.json")),
+            definition.to_string(),
+        )
+        .unwrap();
     };
     probe("probe", None);
     // A nested project reads outside itself only by widening its scope.
@@ -3792,7 +3796,7 @@ process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', rel
     // A path that leaves the repository is refused, naming the field.
     let escape = json!({"id": "escape", "renderer": "graph",
         "extractor": {"command": ["node", "x.mjs"], "sources": [format!("{}outside", "../".repeat(3))]}});
-    fs::write(app.join(".github/projections/escape.json"), escape.to_string()).unwrap();
+    crate::support::write(app.join(".github/projections/escape/projection.json"), escape.to_string()).unwrap();
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
     let data = |id: &str| -> Value {
@@ -3846,8 +3850,8 @@ fn definitions_in_two_projects_with_the_same_paths_do_not_share_cached_extractio
         fs::create_dir_all(directory.join(".projections")).unwrap();
         fs::create_dir_all(directory.join("src")).unwrap();
         fs::write(directory.join("src").join(file), "export {}\n").unwrap();
-        fs::write(
-            directory.join(".projections/map.json"),
+        crate::support::write(
+            directory.join(".projections/map/projection.json"),
             r#"{"id":"map","extractor":"repository-map","renderer":"file-packing"}"#,
         )
         .unwrap();
@@ -3886,8 +3890,8 @@ fn a_package_manifest_or_lockfile_among_the_definitions_says_to_move_it_into_a_s
     let root = repo.path();
     let definitions = root.join(".github/projections");
     fs::create_dir_all(&definitions).unwrap();
-    fs::write(
-        definitions.join("map.json"),
+    crate::support::write(
+        definitions.join("map/projection.json"),
         r#"{"id":"map","extractor":"repository-map","renderer":"file-packing"}"#,
     )
     .unwrap();
@@ -3902,8 +3906,8 @@ fn a_package_manifest_or_lockfile_among_the_definitions_says_to_move_it_into_a_s
     )
     .unwrap();
     // A definition with a stray field gets the field's own diagnostic, not the advice to move it.
-    fs::write(
-        definitions.join("stray.json"),
+    crate::support::write(
+        definitions.join("stray/projection.json"),
         r#"{"id":"stray","extractor":"repository-map","renderer":"file-packing","lockfileVersion":3}"#,
     )
     .unwrap();
@@ -3986,7 +3990,11 @@ fn a_sweep_discounts_bot_updates_and_lockfile_churn_only_in_dependency_projectio
     fs::create_dir_all(root.join(".github/projections")).unwrap();
     for definition in [deps, releases] {
         let id = definition["id"].as_str().unwrap();
-        fs::write(root.join(format!(".github/projections/{id}.json")), format!("{definition:#}\n")).unwrap();
+        crate::support::write(
+            root.join(format!(".github/projections/{id}/projection.json")),
+            format!("{definition:#}\n"),
+        )
+        .unwrap();
     }
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
@@ -4217,7 +4225,7 @@ fn doctor_reports_the_configuration_an_adopted_definition_still_needs() {
     let file = root.join(".github/projections/terraform-infrastructure/projection.json");
     let mut definition: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
     definition["inputs"]["directory"] = json!("infra");
-    fs::write(&file, definition.to_string()).unwrap();
+    crate::support::write(&file, definition.to_string()).unwrap();
     let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json", "-p", "terraform-infrastructure"]).stdout).unwrap();
     assert!(!doctor.to_string().contains(need), "{doctor}");
 }
@@ -4300,8 +4308,8 @@ fn a_sweep_row_that_failed_before_any_change_has_the_failed_signal() {
     let repo = swept_repository();
     let root = repo.path();
     fs::create_dir_all(root.join(".github/projections")).unwrap();
-    fs::write(
-        root.join(".github/projections/broken.json"),
+    crate::support::write(
+        root.join(".github/projections/broken/projection.json"),
         r#"{"id": "broken", "extractor": "repository-map", "renderer": 5}"#,
     )
     .unwrap();
@@ -4805,13 +4813,13 @@ fn each_candidate_sweeps_a_sample_of_the_changes_that_touch_its_files() {
         "-p",
         "github-actions-jobs-c",
     ];
-    let sweep = |format: Option<&str>| {
+    let sweep = |extra: &[&str]| {
         let mut args = vec!["explore", "--sweep", "--since", "1d", "--last", "2"];
-        args.extend(format);
+        args.extend(extra);
         args.extend(ids);
         run(&args)
     };
-    let swept: Value = serde_json::from_str(&succeed(sweep(Some("--json")))).unwrap();
+    let swept: Value = serde_json::from_str(&succeed(sweep(&["--json"]))).unwrap();
     assert_eq!(swept["window"], 6, "{swept}");
     let row = |id: &str| {
         swept["projections"]
@@ -4875,7 +4883,7 @@ fn each_candidate_sweeps_a_sample_of_the_changes_that_touch_its_files() {
     );
 
     // In text, each says what it sampled.
-    let text = succeed(sweep(None));
+    let text = succeed(sweep(&[]));
     assert!(
         text.contains("  github-actions-jobs-a: changed in 2 of 2 (sampled 2 of 3 touching, 1 outside its relevance hints)"),
         "{text}"
@@ -4889,8 +4897,10 @@ fn each_candidate_sweeps_a_sample_of_the_changes_that_touch_its_files() {
         "{text}"
     );
 
-    // Streamed, `c` is finished first, after its one change, and every projection line carries its sample.
-    let streamed = succeed(sweep(Some("--json-lines")));
+    // Streamed, `c` is finished first, after its one change, and every projection line carries its sample. One worker
+    // extracts the revisions in order, newest first; with more, one still on #6's revisions when the others are done can
+    // finish `a` or `b` before `c`, since it finishes the projections on a revision in turn.
+    let streamed = succeed(sweep(&["--json-lines", "--concurrency", "1"]));
     let lines: Vec<Value> = streamed.lines().map(|line| serde_json::from_str(line).unwrap()).collect();
     assert_eq!(lines[0]["window"], 6);
     let first = lines.iter().find(|line| line["type"] == "projection").unwrap();
@@ -5003,8 +5013,8 @@ fn a_scoped_projection_stops_on_timeouts_among_its_own_revisions() {
         if let Some(scope) = scope {
             definition["execution"]["scope"] = scope;
         }
-        fs::write(
-            root.join(format!(".github/projections/{id}.json")),
+        crate::support::write(
+            root.join(format!(".github/projections/{id}/projection.json")),
             serde_json::to_vec(&definition).unwrap(),
         )
         .unwrap();
@@ -5753,8 +5763,8 @@ fn doctor_reports_a_trusted_commands_program_in_the_repository_without_running_i
     }
     fs::create_dir_all(root.join(".github/projections")).unwrap();
     fs::write(root.join("extract.mjs"), "").unwrap();
-    fs::write(
-        root.join(".github/projections/tooled.json"),
+    crate::support::write(
+        root.join(".github/projections/tooled/projection.json"),
         serde_json::to_vec(&json!({"id": "tooled", "renderer": "graph", "extractor": {"command": ["tool", "extract.mjs"]}})).unwrap(),
     )
     .unwrap();
@@ -5793,8 +5803,8 @@ fn doctor_checks_a_trusted_built_ins_program_as_its_run_finds_it_without_running
     fs::set_permissions(bin.join("report-tool"), fs::Permissions::from_mode(0o755)).unwrap();
     fs::create_dir_all(root.join(".github/projections")).unwrap();
     let commands = json!([{"id": "a", "label": "A", "command": ["report-tool"]}]);
-    fs::write(
-        root.join(".github/projections/reported.json"),
+    crate::support::write(
+        root.join(".github/projections/reported/projection.json"),
         serde_json::to_vec(
             &json!({"id": "reported", "renderer": "graph", "extractor": "command-output", "inputs": {"commands": commands}}),
         )

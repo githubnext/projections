@@ -64,8 +64,8 @@ impl Repository {
         fs::write(root.path().join("package-lock.json"), "{}").unwrap();
         fs::write(root.path().join("src.txt"), "first").unwrap();
         fs::create_dir_all(root.path().join(".projections")).unwrap();
-        fs::write(
-            root.path().join(".projections/probe.json"),
+        crate::support::write(
+            root.path().join(".projections/probe/projection.json"),
             serde_json::to_vec(&json!({"id":"probe","renderer":"graph",
                 "extractor":{"command":["/bin/sh","-c",format!("cat > \"$PROBE\"; printf '%s' '{EXTRACTION}'")]},
                 "execution":{"environment":["PROBE"]}}))
@@ -179,24 +179,24 @@ fn without_trust_a_workspace_extracts_without_its_prepare_steps_and_says_so() {
     )
     .unwrap();
     fs::create_dir_all(path.join(".projections")).unwrap();
-    fs::write(
-        path.join(".projections/cargo.json"),
+    crate::support::write(
+        path.join(".projections/cargo/projection.json"),
         serde_json::to_vec(&json!({"id":"cargo","renderer":"dependencies","extractor":"cargo-dependencies",
             "inputs":{"metadataPath":"cargo-metadata.json"}}))
         .unwrap(),
     )
     .unwrap();
     // The same, running none of the environment's steps.
-    fs::write(
-        path.join(".projections/none.json"),
+    crate::support::write(
+        path.join(".projections/none/projection.json"),
         serde_json::to_vec(&json!({"id":"none","renderer":"dependencies","extractor":"cargo-dependencies",
             "inputs":{"metadataPath":"cargo-metadata.json"},"execution":{"prepare":[]}}))
         .unwrap(),
     )
     .unwrap();
     // The same, declaring the file as a build output.
-    fs::write(
-        path.join(".projections/built.json"),
+    crate::support::write(
+        path.join(".projections/built/projection.json"),
         serde_json::to_vec(&json!({"id":"built","renderer":"dependencies","extractor":"cargo-dependencies",
             "inputs":{"metadataPath":"cargo-metadata.json"},"execution":{"buildOutputs":["cargo-metadata.json"]}}))
         .unwrap(),
@@ -299,8 +299,8 @@ fn proposal_repository(path: &Path, ran: &Path, probed: &Path) -> [String; 3] {
     )
     .unwrap();
     let command = format!("echo run >> '{}'; printf '%s' '{EXTRACTION}'", probed.display());
-    fs::write(
-        path.join(".projections/probe.json"),
+    crate::support::write(
+        path.join(".projections/probe/projection.json"),
         serde_json::to_vec(&json!({"id":"probe","renderer":"graph","extractor":{"command":["/bin/sh","-c",command]}})).unwrap(),
     )
     .unwrap();
@@ -418,9 +418,9 @@ fn a_clean_head_whose_working_tree_is_prepared_is_read_in_place() {
         .unwrap(),
     )
     .unwrap();
-    let mut probe: Value = serde_json::from_slice(&fs::read(path.join(".projections/probe.json")).unwrap()).unwrap();
+    let mut probe: Value = serde_json::from_slice(&fs::read(path.join(".projections/probe/projection.json")).unwrap()).unwrap();
     probe["execution"]["prepare"] = json!(["install"]);
-    fs::write(path.join(".projections/probe.json"), serde_json::to_vec(&probe).unwrap()).unwrap();
+    crate::support::write(path.join(".projections/probe/projection.json"), serde_json::to_vec(&probe).unwrap()).unwrap();
     commit(path);
     let runner = repository.runner(true);
     let install = environment::Options {
@@ -591,8 +591,9 @@ fn a_definition_runs_only_the_prepare_steps_it_needs() {
         .unwrap(),
     )
     .unwrap();
-    let mut probe: Value = serde_json::from_slice(&fs::read(path.join(".projections/probe.json")).unwrap()).unwrap();
-    let define = |probe: &Value| fs::write(path.join(".projections/probe.json"), serde_json::to_vec(probe).unwrap()).unwrap();
+    let mut probe: Value = serde_json::from_slice(&fs::read(path.join(".projections/probe/projection.json")).unwrap()).unwrap();
+    let define =
+        |probe: &Value| crate::support::write(path.join(".projections/probe/projection.json"), serde_json::to_vec(probe).unwrap()).unwrap();
     let first = commit(path);
     fs::write(path.join("src.txt"), "second").unwrap();
     commit(path);
@@ -661,7 +662,7 @@ fn a_failing_step_is_named_with_its_log_and_timeouts_and_cancellation_stop_it() 
     });
     let error = runner.prepare_environment(None, &environment::Options::default()).unwrap_err();
     canceller.join().unwrap();
-    assert!(format!("{error:#}").contains("cancelled"), "{error:#}");
+    assert!(format!("{error:#}").contains("canceled"), "{error:#}");
     assert!(started.elapsed() < Duration::from_secs(10));
 
     // A step's timeout.
@@ -692,8 +693,8 @@ fn a_helper_a_workspace_holds_outside_the_tree_is_never_served_from_the_cache() 
     fs::create_dir_all(repository.path().join("tools")).unwrap();
     fs::write(repository.path().join("tools/go-helper.sh"), go_helper("First")).unwrap();
     fs::write(repository.path().join("go.mod"), "module example.com/m\n\ngo 1.24\n").unwrap();
-    fs::write(
-        repository.path().join(".projections/api.json"),
+    crate::support::write(
+        repository.path().join(".projections/api/projection.json"),
         serde_json::to_vec(&json!({"id": "api", "extractor": "go-public-api", "renderer": "api",
             "inputs": {"goHelperPath": "./deps/go-helper"}}))
         .unwrap(),
@@ -877,8 +878,8 @@ fn a_past_commit_uses_the_environment_of_the_revision_its_definition_comes_from(
 #[test]
 fn the_order_of_prepare_steps_is_part_of_an_extractions_cache_key() {
     let repository = Repository::new(INSTALL, false);
-    fs::write(
-        repository.path().join(".projections/generated.json"),
+    crate::support::write(
+        repository.path().join(".projections/generated/projection.json"),
         serde_json::to_vec(&json!({"id":"generated","renderer":"graph","extractor":"command-output",
             "inputs":{"commands":[{"id":"generated","label":"Generated","command":["cat","generated.txt"]}]}}))
         .unwrap(),
@@ -969,8 +970,8 @@ before=$(wc -l < "$MARKS/beats"); sleep 0.3; after=$(wc -l < "$MARKS/beats")
 if [ "$before" = "$after" ]; then echo gone; else echo alive; fi > "$MARKS/seen"
 printf '%s' '{EXTRACTION}'"#
     );
-    fs::write(
-        repository.path().join(".projections/orphan.json"),
+    crate::support::write(
+        repository.path().join(".projections/orphan/projection.json"),
         serde_json::to_vec(
             &json!({"id":"orphan","renderer":"graph","extractor":{"command":["/bin/sh","-c",script]},
             "execution":{"environment":["MARKS"]}}),
@@ -1094,8 +1095,8 @@ fn a_lockfile_that_cant_pin_what_an_extractor_reads_is_never_its_failures_reason
     // lockfile of a custom renderer's package under the definition directory.
     let repository = Repository::new(INSTALL, false);
     let path = repository.path();
-    fs::write(
-        path.join(".projections/failing.json"),
+    crate::support::write(
+        path.join(".projections/failing/projection.json"),
         serde_json::to_vec(
             &json!({"id": "failing", "renderer": "graph", "extractor": {"command": ["/bin/sh", "-c",
             "echo 'src/Foo.cs(54,34): error CS0103: The name Strings does not exist' >&2; exit 1"]}}),
@@ -1137,8 +1138,8 @@ fn a_failure_for_a_packages_missing_build_output_says_it_needs_a_build_not_an_in
     .unwrap();
     fs::write(path.join("packages/types/src/globals.ts"), "export {};").unwrap();
     let failing = |id: &str, entry: &str| {
-        fs::write(
-            path.join(format!(".projections/{id}.json")),
+        crate::support::write(
+            path.join(format!(".projections/{id}/projection.json")),
             serde_json::to_vec(&json!({"id": id, "renderer": "graph", "extractor": {"command": ["/bin/sh", "-c",
                 format!("echo \"error TS2688: Cannot find type definition file for '{entry}'.\" >&2; exit 1")]}}))
             .unwrap(),
@@ -1184,8 +1185,8 @@ fn a_run_borrowing_a_renderers_packages_is_keyed_by_the_working_trees_lockfiles(
         serde_json::to_string(&runs).unwrap(),
         serde_json::to_string(EXTRACTION).unwrap()
     );
-    fs::write(
-        path.join(".projections/surface.json"),
+    crate::support::write(
+        path.join(".projections/surface/projection.json"),
         serde_json::to_vec(
             &json!({"id": "surface", "renderer": "graph", "extractor": {"command": ["node", "-e", script]},
             "inputs": {"package": ".projections/surface/renderer/package.json"}}),
@@ -1283,10 +1284,10 @@ fn a_sparse_workspace_holds_only_the_scope() {
     let repository = Repository::new(INSTALL, false);
     fs::create_dir_all(repository.path().join("api")).unwrap();
     fs::write(repository.path().join("api/schema.txt"), "v1").unwrap();
-    let definition = repository.path().join(".projections/probe.json");
+    let definition = repository.path().join(".projections/probe/projection.json");
     let mut probe: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();
     probe["execution"]["scope"] = json!(["api", ".projections"]);
-    fs::write(&definition, serde_json::to_vec(&probe).unwrap()).unwrap();
+    crate::support::write(&definition, serde_json::to_vec(&probe).unwrap()).unwrap();
     let first = commit(repository.path());
     fs::write(repository.path().join("api/schema.txt"), "v2").unwrap();
     commit(repository.path());
@@ -1320,8 +1321,8 @@ fn files_are_the_revisions_own_in_every_workspace_mode_with_or_without_prepare()
     // The prepare step installs ignored dependencies and generates a file Git doesn't ignore.
     let repository = Repository::new(&format!("{INSTALL} && echo generated > generated.txt"), true);
     fs::write(repository.path().join("extract.py"), FILES_PROBE).unwrap();
-    fs::write(
-        repository.path().join(".projections/probe.json"),
+    crate::support::write(
+        repository.path().join(".projections/probe/projection.json"),
         serde_json::to_vec(&json!({"id":"probe","renderer":"graph",
             "extractor":{"command":["python3","extract.py"],"sources":["extract.py"]},
             "execution":{"environment":["PROBE"]}}))
@@ -1334,7 +1335,7 @@ fn files_are_the_revisions_own_in_every_workspace_mode_with_or_without_prepare()
     let own = json!([
         ".gitignore",
         ".projections/environment.json",
-        ".projections/probe.json",
+        ".projections/probe/projection.json",
         "deps.lock",
         "extract.py",
         "package-lock.json",
@@ -1366,8 +1367,8 @@ fn files_are_the_revisions_own_in_every_workspace_mode_with_or_without_prepare()
 fn an_untracked_file_is_listed_in_place_in_the_working_tree_with_or_without_prepare() {
     let repository = Repository::new(INSTALL, true);
     fs::write(repository.path().join("extract.py"), FILES_PROBE).unwrap();
-    fs::write(
-        repository.path().join(".projections/probe.json"),
+    crate::support::write(
+        repository.path().join(".projections/probe/projection.json"),
         serde_json::to_vec(&json!({"id":"probe","renderer":"graph",
             "extractor":{"command":["python3","extract.py"],"sources":["extract.py"]},
             "execution":{"environment":["PROBE"]}}))
@@ -1380,7 +1381,7 @@ fn an_untracked_file_is_listed_in_place_in_the_working_tree_with_or_without_prep
     let own = json!([
         ".gitignore",
         ".projections/environment.json",
-        ".projections/probe.json",
+        ".projections/probe/projection.json",
         "deps.lock",
         "extract.py",
         "new.txt",
@@ -1410,8 +1411,8 @@ fn an_untracked_file_is_listed_in_place_in_the_working_tree_with_or_without_prep
 fn a_sparse_working_trees_absent_files_are_not_listed() {
     let repository = Repository::new(INSTALL, false);
     fs::write(repository.path().join("extract.py"), FILES_PROBE).unwrap();
-    fs::write(
-        repository.path().join(".projections/probe.json"),
+    crate::support::write(
+        repository.path().join(".projections/probe/projection.json"),
         serde_json::to_vec(&json!({"id":"probe","renderer":"graph",
             "extractor":{"command":["python3","extract.py"],"sources":["extract.py"]},
             "execution":{"environment":["PROBE"]}}))
@@ -1452,8 +1453,8 @@ fn node_project(repository: &Repository, version: &str, broken: bool) {
         ),
     )
     .unwrap();
-    fs::write(
-        path.join(".projections/probe.json"),
+    crate::support::write(
+        path.join(".projections/probe/projection.json"),
         serde_json::to_vec(&json!({"id":"probe","renderer":"graph",
             "extractor":{"command":["node",".projections/probe.mjs"]},
             "execution":{"environment":["PROBE"]}}))
@@ -1547,8 +1548,8 @@ fn an_extractor_is_told_whether_it_may_use_the_network_and_offline_its_tools_run
         if let Some(network) = network {
             definition["execution"]["network"] = json!(network);
         }
-        fs::write(
-            repository.path().join(".projections/probe.json"),
+        crate::support::write(
+            repository.path().join(".projections/probe/projection.json"),
             serde_json::to_vec(&definition).unwrap(),
         )
         .unwrap();
@@ -1682,8 +1683,8 @@ fn yarn_repository(yarn: Option<&str>) -> (tempfile::TempDir, tempfile::TempDir)
     let path = root.path();
     git(path, &["init", "--template=", "--quiet"]);
     fs::create_dir_all(path.join(".github/projections")).unwrap();
-    fs::write(
-        path.join(".github/projections/probe.json"),
+    crate::support::write(
+        path.join(".github/projections/probe/projection.json"),
         r#"{"id":"probe","renderer":"graph","extractor":{"command":["node","probe.mjs"]}}"#,
     )
     .unwrap();
@@ -1871,8 +1872,8 @@ fn a_borrowing_run_loads_the_working_trees_packages_not_another_commits_install(
     let path = root.path();
     git(path, &["init", "--template=", "--quiet"]);
     fs::create_dir_all(path.join(".github/projections")).unwrap();
-    fs::write(
-        path.join(".github/projections/probe.json"),
+    crate::support::write(
+        path.join(".github/projections/probe/projection.json"),
         r#"{"id":"probe","renderer":"graph","extractor":{"command":["node","probe.mjs"]}}"#,
     )
     .unwrap();

@@ -99,9 +99,9 @@ that frames the file can also theme it with the
 [embedding bridge](../contracts/embedding-bridge.md#theme). From highest to
 lowest, the page takes:
 
-1. a framing page's `theme` message: its color mode, and its colors in that
-   mode, over the theme's colors (a seed's font families stay, since the message
-   carries none);
+1. a framing page's `theme` message: its color mode, and its theme seed, which
+   replaces the theme in each color mode it lists (the page's font families stay
+   where that seed gives none);
 2. the theme in the page's URL;
 3. the theme written with `--theme`;
 4. the default theme, `projector`.

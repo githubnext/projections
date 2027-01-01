@@ -31,7 +31,7 @@ import {
   type EnvironmentReportSchema,
   type WorkspaceSchema,
 } from './cli-environment.js'
-import {CliScreenshotSchema, CliViewSchema} from './cli-viewer.js'
+import {CliScreenshotSchema, CliScreenshotV1Schema, CliViewSchema} from './cli-viewer.js'
 import {DefinitionSchema, Identifier, RendererReference} from './definition.js'
 import {ComparisonDocumentSchema, ExtractionDocumentSchema, RevisionSchema} from './documents.js'
 import {NoticeEntrySchema} from './entries.js'
@@ -361,6 +361,7 @@ export const cliSchemaDocuments = [
   {name: 'cli/prepare', title: 'CLI prepare', schema: CliPrepareSchema},
   {name: 'cli/pull-request', title: 'CLI pull request review', schema: CliPullRequestSchema},
   {name: 'cli/screenshot', title: 'CLI viewer screenshot', schema: CliScreenshotSchema},
+  {name: 'cli/screenshot', title: 'CLI viewer screenshot', schema: CliScreenshotV1Schema, version: 1},
   {name: 'cli/sweep', title: 'CLI sweep', schema: CliSweepSchema},
   {name: 'cli/sweep-line', title: 'CLI sweep line', schema: CliSweepLineSchema},
   {name: 'cli/validation', title: 'CLI validation', schema: CliValidationSchema},
@@ -436,4 +437,4 @@ export type CliValidation = Static<typeof CliValidationSchema>
 /** The `projections.view` document `projections view show`, `current` and `refresh` print with `--json`, or the viewer's refusal. */
 export type CliView = Static<typeof CliViewSchema>
 /** The `projections.screenshot` document `projections view screenshot --json` prints, or the viewer's refusal. */
-export type CliScreenshot = Static<typeof CliScreenshotSchema>
+export type CliScreenshot = Static<typeof CliScreenshotV1Schema>

@@ -243,8 +243,10 @@ Because IDs come from database names, changing a table's or column's mapped name
 - A Prisma 5–7 schema is read with the project's installed `prisma`, so a
   comparison of another commit needs that commit's packages: with `--trust` and
   `--remote`, the runner installs a commit's own when its JavaScript lockfile
-  differs from the working tree's. Since what it reads depends on the installed
-  `prisma`, its results are cached, and reused by `adopt` after an
+  differs from the working tree's. A commit whose schemas are all Prisma 8 reads
+  no installed package, so it needs no install, and a lockfile that differs
+  doesn't make its extraction approximate. Since what it reads depends on the
+  installed `prisma`, its results are cached, and reused by `adopt` after an
   `explore --sweep`, only in the same environment. Prisma's schema engine
   interface is undocumented: a Prisma release that changes it fails clearly
   until a Projections release reads it.

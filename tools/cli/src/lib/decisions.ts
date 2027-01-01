@@ -120,14 +120,26 @@ const citation = /\.decisions\/(\d{4})|\b[Dd]ecisions? (?:record )?(\d{4})(?![\d
 const bareId = /(?<![\w.#:/\\'"\x60{-])(0\d{3})(?![\w:"\x60}/\\-]|'(?!s\b)|\.\w)/gu
 
 /**
- * Spans a bare ID inside isn't a citation: a code span, a double-quoted string, a single-quoted one (its quote not
- * part of a word, so an apostrophe never opens one), and braces, each closed on the same line.
+ * Spans a bare ID inside isn't a citation: a code span, a double-quoted string and a single-quoted one (its quote not
+ * part of a word, so an apostrophe never opens one), each closed on the same line, escaped quotes inside included.
  */
-const quoted = /\x60[^\x60]*\x60|"[^"]*"|\B'[^']*'\B|\{[^{}]*\}/gu
+const quoted = /\x60[^\x60]*\x60|"(?:[^"\\]|\\.)*"|\B'(?:[^'\\]|\\.)*'\B/gu
 
-/** A line with its quoted strings, code spans and braces blanked out, so the columns of what's left don't move. */
+/** An innermost pair of braces: blanking these until none is left blanks every pair, nested ones included. */
+const innermostBraces = /\{[^{}]*\}/gu
+
+const blank = (span: string) => ' '.repeat(span.length)
+
+/**
+ * A line with its code spans, quoted strings and brace pairs closed on it blanked out, so the columns of what's left
+ * don't move. Strings go first, so a brace inside one can't pair with one outside.
+ */
 export function outsideQuotes(text: string): string {
-  return text.replaceAll(quoted, span => ' '.repeat(span.length))
+  let rest = text.replaceAll(quoted, blank)
+  for (let next = rest.replaceAll(innermostBraces, blank); next !== rest; next = rest.replaceAll(innermostBraces, blank)) {
+    rest = next
+  }
+  return rest
 }
 
 /** The lines git finds for an extended regular expression in the tracked text files, less the exempt ones. */

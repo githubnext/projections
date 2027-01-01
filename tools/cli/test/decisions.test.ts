@@ -304,6 +304,8 @@ test('a bare ID of a record that does not exist is a citation; dates, versions, 
       '// Load 0059/file.ts and 0061.py, 0062\\x, 0063-rc, const message = "error 0064 occurred"',
       "// `value = 0065 + 1`, { 0066 }, 'item 0067 here', but it's (0068) and it's done",
       'const weights = """{"classes":[["0069","009F"]]}"""',
+      'const message = "unexpected \\" token 0070 occurred"; const other = \'it\\\'s 0071 here\'',
+      '// { nested: {}, code: 0072 }, { a: { b: 0073 } }',
     ]
     writeFileSync(join(root, 'src/a.ts'), `${[...cited, ...not].join('\n')}\n`)
     execFileSync('git', ['init', '-q'], {cwd: root})

@@ -43,6 +43,7 @@ async fn record(browser: &Path, color_mode: ColorMode, also: &[ColorMode], fps: 
     let document = serde_json::from_str(SERVICES).unwrap();
     let repo = tempfile::tempdir().unwrap();
     let request = Request {
+        locale: None,
         document,
         repo: repo.path().to_owned(),
         trust: false,
@@ -202,6 +203,7 @@ async fn recording_a_large_comparison_opens_its_page_a_fixed_number_of_times_and
         crate::artifact::compare_extractions_from(&models(BUDGET_MODELS, false), &models(BUDGET_MODELS, true), None, None).unwrap();
     let repo = tempfile::tempdir().unwrap();
     let request = |progress: Option<f64>| Request {
+        locale: None,
         document: comparison.clone(),
         repo: repo.path().to_owned(),
         trust: false,

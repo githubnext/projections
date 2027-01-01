@@ -19,6 +19,7 @@ use sha2::{Digest, Sha256};
 
 mod custom;
 mod fonts;
+mod locale;
 mod pr_artifact;
 mod saved;
 
@@ -26,6 +27,7 @@ use custom::custom_renderer;
 #[cfg(test)]
 use custom::declared_nests;
 pub use custom::{carries_custom, oversize_notice};
+use locale::{ENGLISH, catalogs_read_in, english_within};
 pub use pr_artifact::PrArtifact;
 
 use crate::{artifact, assets, document_renderer, runtime::DefinitionSource};
@@ -58,6 +60,9 @@ pub struct Request {
     /// The color mode the page opens in (`--color-mode` with one mode): `light` or `dark`, below the reader's choice, a
     /// framing page's and its URL's; none follows the reader's system. A pull request artifact page takes none.
     pub color_mode: Option<&'static str>,
+    /// The BCP 47 locale the page is written in (`--locale`): its `<html lang>`, the locale its view words and formats
+    /// in for every reader, and the only one whose definition catalogs it carries. None follows the reader's browser.
+    pub locale: Option<String>,
     /// Where the page is shown.
     pub target: Target,
 }
@@ -343,6 +348,11 @@ pub fn export(request: &Request) -> Result<Exported> {
             }),
         ),
     };
+    // A page written in a locale carries only the catalogs its view reads.
+    let document = match &request.locale {
+        Some(locale) => std::borrow::Cow::Owned(catalogs_read_in(document.into_owned(), locale)),
+        None => document,
+    };
     let mut data = json!({
         "format": "projections.html-export",
         "version": 0,
@@ -368,6 +378,9 @@ pub fn export(request: &Request) -> Result<Exported> {
     if let (Some(color_mode), None) = (request.color_mode, artifact) {
         data["colorMode"] = json!(color_mode);
     }
+    if let Some(locale) = &request.locale {
+        data["locale"] = json!(locale);
+    }
     if artifact.is_some() {
         data["theme"] = json!({"name": "github"});
         data["revisionsNamed"] = json!(true);
@@ -375,12 +388,13 @@ pub fn export(request: &Request) -> Result<Exported> {
         data["details"] = json!("panel");
     }
     let data = script_json(&data)?;
+    let lang = request.locale.as_deref().unwrap_or(ENGLISH);
     let html = match artifact {
-        Some(artifact) => pr_artifact::html(&request.document, artifact, &data, &notices)?,
+        Some(artifact) => pr_artifact::html(&request.document, artifact, &data, &notices, lang)?,
         None => {
             let script = raw_text(&text_asset("export/page.js")?, "\\x3C");
             let style = raw_text(&text_asset("mount.css")?, "\\3C ");
-            file_html(&request.document, &data, &notices, &script, &style)
+            file_html(&request.document, &data, &notices, &script, &style, lang)
         }
     };
     // The page adds what it shows instead (the host's notice); the command's note says it.
@@ -396,12 +410,12 @@ pub fn export(request: &Request) -> Result<Exported> {
 
 /// The page for a browser: its scripts allowed by a nonce, a digest of what it holds, so the same document exports
 /// the same file.
-fn file_html(document: &Value, data: &str, notices: &str, script: &str, style: &str) -> String {
+fn file_html(document: &Value, data: &str, notices: &str, script: &str, style: &str, lang: &str) -> String {
     let nonce = hex(&Sha256::new().chain_update(data).chain_update(script).finalize()[..16]);
     format!(
         r#"<!doctype html>
 {comment}
-<html lang="en">
+<html lang="{lang}">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="{policy}">
@@ -421,6 +435,7 @@ html, body {{ margin: 0; min-height: 100%; }}
 </html>
 "#,
         comment = license_comment(),
+        lang = html_text(lang),
         policy = policy(&nonce),
         version = html_text(crate::VERSION),
         title = html_text(&title(document)),
@@ -450,6 +465,13 @@ pub fn write(path: &Path, request: &Request) -> Result<(Vec<String>, usize)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_page_in_a_locale_says_so_and_marks_what_it_says_in_english() {
+        let document = json!({"format": "projections.extraction", "projection": {"id": "deps", "title": "Dependencies"}});
+        assert!(file_html(&document, "{}", "", "", "", "en").contains(r#"<html lang="en">"#));
+        assert!(file_html(&document, "{}", "", "", "", "pt-BR").contains(r#"<html lang="pt-BR">"#));
+    }
 
     #[test]
     fn raw_text_never_ends_its_element() {

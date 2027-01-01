@@ -18,10 +18,12 @@ use crate::{
 };
 
 mod color_mode;
+mod locale;
 mod pages;
 mod theme;
 
 pub use color_mode::ColorMode;
+use locale::locale_argument;
 pub(super) use theme::{screenshot_theme, theme_argument};
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -138,7 +140,8 @@ impl Png {
     group(clap::ArgGroup::new("image").args(["png", "frames", "apng"]).multiple(true)),
     group(clap::ArgGroup::new("playback").args(["frames", "apng"]).multiple(true)),
     group(clap::ArgGroup::new("colored").args(["png", "frames", "apng", "html"]).multiple(true)),
-    group(clap::ArgGroup::new("drawing").args(["png", "frames", "apng", "pr_artifact"]).multiple(true))
+    group(clap::ArgGroup::new("drawing").args(["png", "frames", "apng", "pr_artifact"]).multiple(true)),
+    group(clap::ArgGroup::new("shared").args(["png", "frames", "apng", "html", "pr_artifact"]).multiple(true))
 )]
 pub struct Png {
     /// Also draw it with its real renderer in a headless browser, to a new PNG FILE
@@ -182,6 +185,12 @@ pub struct Png {
     /// drawn in `github` [default: the page's own theme, projector]
     #[arg(long, value_name = "THEME", value_parser = theme_argument)]
     pub theme: Option<String>,
+    /// The language images and pages are worded and formatted in, a BCP 47 locale tag (`de`, `pt-BR`): the browser
+    /// draws in it, renderers are told it and a definition's catalogs say their words in it, falling back to English
+    /// for any they don't have. The --html and --pr-artifact pages keep it whoever reads them, and carry only its
+    /// catalogs [default: English (en-US) for images; a page follows its reader's browser]
+    #[arg(long, value_name = "TAG", value_parser = locale_argument, requires = "shared")]
+    pub locale: Option<String>,
     /// How the image frames the renderer's content
     #[arg(long, value_enum, default_value = "card", requires = "image")]
     pub frame: ImageFrame,
@@ -315,7 +324,7 @@ pub(super) async fn draw_with(
     let exported = document.clone();
     let export = {
         let (document, revision, bundle) = (document.clone(), override_revision.clone(), renderer_bundle.clone());
-        let (repo, trust, theme) = (runner.repo.clone(), runner.trust, png.theme.clone());
+        let (repo, trust, theme, locale) = (runner.repo.clone(), runner.trust, png.theme.clone(), png.locale.clone());
         let color_mode = png.page_color_mode();
         move |target: html_export::Target| html_export::Request {
             document: document.clone(),
@@ -327,6 +336,7 @@ pub(super) async fn draw_with(
             withhold: None,
             theme: theme.clone(),
             color_mode,
+            locale: locale.clone(),
             target,
         }
     };
@@ -383,6 +393,7 @@ pub(super) async fn draw_with(
         focus: png.focus(),
         color_mode: png.color_modes()[0].snapshot(),
         page_theme: png.theme.clone(),
+        locale: png.locale.clone(),
         fitted: true,
         frame: match png.frame {
             ImageFrame::Card => snapshot::Frame::Card,

@@ -153,6 +153,8 @@ pub struct LaunchOptions<'a> {
     /// Device pixels per CSS pixel in every frame, including out-of-process ones (sandboxed renderer frames).
     pub scale: f64,
     pub sandbox: Sandbox,
+    /// The BCP 47 locale the browser draws in (`--lang`, `--accept-lang`); none for English, `en-US`.
+    pub locale: Option<&'a str>,
     /// How long the browser may take to start and answer its DevTools connection: the caller's own budget. A cold
     /// start (the first since boot, its files not yet cached or scanned) takes several times a warm one, and far longer
     /// on a loaded machine; a browser that exits fails at once whatever this allows.

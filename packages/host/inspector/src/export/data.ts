@@ -6,6 +6,7 @@ import type {ComparisonDocument, ExtractionDocument} from '@githubnext/projectio
 import {isBuiltInThemeName, parseThemeSeed, type ThemeChoice} from '@githubnext/projections-host'
 import {bytesFromBase64} from '../base64.js'
 import type {SavedAnswers} from './saved-engine.js'
+import {absentOrLocale, writtenLocale} from './locale.js'
 
 /** Bytes gzipped, in base64. */
 type Packed = string
@@ -50,6 +51,11 @@ export interface ExportFile {
    * page's and the URL's `?color-mode=`; without it, the reader's system's.
    */
   colorMode?: 'light' | 'dark'
+  /**
+   * The BCP 47 locale the page was written in (`--locale`): it words and formats in it whoever reads it, and holds only
+   * its catalogs. Without it, the reader's browser's.
+   */
+  locale?: string
   /** The surface showing the page names what it compares (a pull request page, its base and head): `InspectorHost.revisionsNamed`. */
   revisionsNamed?: true
   /** `srcdoc`: renderer frames load their documents as `srcdoc`, for a page whose policy admits no `blob:` frames. */
@@ -68,6 +74,7 @@ export interface ExportData {
   origin?: string
   theme?: ThemeChoice
   colorMode?: 'light' | 'dark'
+  locale?: string
   revisionsNamed?: true
   frames?: 'srcdoc'
   details?: 'panel'
@@ -121,6 +128,7 @@ function isExport(value: unknown): value is ExportFile {
     (value.origin === undefined || typeof value.origin === 'string') &&
     (value.theme === undefined || isThemeChoice(value.theme)) &&
     absentOr(value.colorMode, 'light', 'dark') &&
+    absentOrLocale(value.locale) &&
     absentOr(value.revisionsNamed, true) &&
     absentOr(value.frames, 'srcdoc') &&
     absentOr(value.details, 'panel')
@@ -191,6 +199,7 @@ export async function unpackExport(file: ExportFile): Promise<ExportData> {
     ...(file.origin === undefined ? {} : {origin: file.origin}),
     ...(file.theme === undefined ? {} : {theme: file.theme}),
     ...(file.colorMode === undefined ? {} : {colorMode: file.colorMode}),
+    ...writtenLocale(file.locale),
     ...(file.revisionsNamed ? {revisionsNamed: true as const} : {}),
     ...(file.frames === undefined ? {} : {frames: file.frames}),
     ...(file.details === undefined ? {} : {details: file.details}),

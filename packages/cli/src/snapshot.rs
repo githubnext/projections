@@ -92,6 +92,8 @@ pub struct Request {
     /// The theme it is drawn in (decision 0079), as the page's `?theme=` takes it (`view::theme::read`): a built-in
     /// theme's name or a seed's compact JSON; none for Projections' own, `projector`.
     pub page_theme: Option<String>,
+    /// The BCP 47 locale it is drawn in (`--locale`): the browser's, the page's and its renderers'; none for English.
+    pub locale: Option<String>,
     /// Whether a card or bare frame is fitted to its content: hugging it, or drawn smaller to fit an exact size. False
     /// draws a bare frame at exactly its size, as a viewer opens it, whatever its content asks for.
     pub fitted: bool,
@@ -244,6 +246,7 @@ async fn prepare(request: Request) -> Result<Prepared> {
     if let Some(theme) = &request.page_theme {
         parameters += &query("theme", theme);
     }
+    parameters += &request.locale.as_deref().map(|locale| query("locale", locale)).unwrap_or_default();
     if let Some(matte) = &request.matte {
         parameters += &query("matte", matte);
     }
@@ -315,6 +318,7 @@ async fn prepare(request: Request) -> Result<Prepared> {
         browser: request.browser,
         transport: request.transport,
         sandbox: request.sandbox,
+        locale: request.locale,
         color_mode: request.color_mode,
         transparent: request.frame == Frame::Card && request.matte.is_none(),
         width: first[0],
@@ -359,6 +363,8 @@ struct Capture {
     browser: PathBuf,
     transport: Transport,
     sandbox: browser::Sandbox,
+    /// The locale the browser draws in (`Request::locale`).
+    locale: Option<String>,
     color_mode: ColorMode,
     /// Captures with alpha: the page has no background, so a card frame's corners stay transparent.
     transparent: bool,
@@ -467,6 +473,7 @@ fn open(options: &Capture, browsers: &browser::Pool) -> Result<(Browser, Page)> 
         executable: &options.browser,
         transport: options.transport,
         sandbox: options.sandbox,
+        locale: options.locale.as_deref(),
         width: options.width,
         height: options.height,
         scale: options.scale,

@@ -2658,6 +2658,7 @@ async fn the_port_and_pipe_transports_render_the_same_image() {
     let runner = crate::support::runner(repo.path().to_owned(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
     let document = runner.compare_with("files", &base, &head, DefinitionSource::Base).unwrap().document;
     let request = |transport| snapshot::Request {
+        locale: None,
         document: document.clone(),
         repo: repo.path().to_owned(),
         trust: false,
@@ -2692,6 +2693,50 @@ async fn the_port_and_pipe_transports_render_the_same_image() {
     }
 }
 
+/// A picture drawn in English (`--locale en-US`) is the one drawn without a locale, and one in another language draws.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_locale_draws_and_english_is_the_default() {
+    let Some(browser) = prerequisites("snapshot locale") else {
+        return;
+    };
+    let (repo, base, head) = repository();
+    let runner = crate::support::runner(repo.path().to_owned(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let document = runner.compare_with("files", &base, &head, DefinitionSource::Base).unwrap().document;
+    let request = |locale: Option<&str>| snapshot::Request {
+        locale: locale.map(str::to_owned),
+        document: document.clone(),
+        repo: repo.path().to_owned(),
+        trust: false,
+        definition: DefinitionSource::Base,
+        definition_revision: None,
+        renderer_bundle: None,
+        custom_renderer: snapshot::CustomRenderer::Defined,
+        assets: assets(),
+        mode: Some(snapshot::Mode::SideBySide),
+        progress: None,
+        focus: snapshot::Focus::default(),
+        color_mode: snapshot::ColorMode::Light,
+        page_theme: None,
+        fitted: true,
+        frame: snapshot::Frame::Card,
+        matte: None,
+        size: snapshot::Size::exact(400, 300),
+        scale: 1.0,
+        browser: browser.clone(),
+        transport: Transport::default(),
+        sandbox: browser::Sandbox::On,
+        timeout: Duration::from_secs(60),
+        cancel: Arc::new(AtomicBool::new(false)),
+    };
+    let default = snapshot::render(request(None)).await.unwrap();
+    let english = snapshot::render(request(Some("en-US"))).await.unwrap();
+    if let Err(difference) = same_image(&default.png, &english.png) {
+        panic!("English drew a different image from the default: {difference}");
+    }
+    let german = snapshot::render(request(Some("de"))).await.unwrap();
+    assert_eq!(dimensions(&german.png), (400, 300));
+}
+
 /// Renders that share a browser draw what a fresh browser draws: each page's context leaves nothing to the next.
 #[tokio::test(flavor = "multi_thread")]
 async fn renders_sharing_a_browser_match_a_fresh_one() {
@@ -2702,6 +2747,7 @@ async fn renders_sharing_a_browser_match_a_fresh_one() {
     let runner = crate::support::runner(repo.path().to_owned(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
     let document = runner.compare_with("files", &base, &head, DefinitionSource::Base).unwrap().document;
     let request = |color_mode| snapshot::Request {
+        locale: None,
         document: document.clone(),
         repo: repo.path().to_owned(),
         trust: false,
@@ -3332,6 +3378,7 @@ async fn an_unfitted_bare_frame_is_the_stage_at_its_size() {
     succeeded(&compared);
     let document: serde_json::Value = serde_json::from_slice(&compared.stdout).unwrap();
     let request = |fitted, frame| snapshot::Request {
+        locale: None,
         document: document.clone(),
         repo: repo.path().to_owned(),
         trust: false,

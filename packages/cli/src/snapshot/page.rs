@@ -37,6 +37,7 @@ pub async fn page(request: PageRequest) -> Result<Snapshot> {
         browser: request.browser,
         transport: Default::default(),
         sandbox: crate::browser::Sandbox::from_environment(),
+        locale: None,
         color_mode: request.color_mode,
         transparent: false,
         width: request.width,

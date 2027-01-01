@@ -86,6 +86,12 @@ export type ProjectionOptions = {
    */
   definitionCatalogs?: Readonly<Record<string, FrameCatalog>> | undefined
   colorMode?: ColorMode | 'auto'
+  /**
+   * The BCP 47 locale the view words and formats in: renderers are told it (`RendererEnvironment.locale`), and it picks
+   * the definition's catalogs. For a view drawn for someone else (an image or a shared page, `--locale`). Omitted, the
+   * browser's (`navigator.language`).
+   */
+  locale?: string | undefined
   /** Theme token overrides, keyed by token name, for example from a design system. */
   themeTokens?: Record<string, string>
   /** Called when a renderer or the host asks to open a source location. The embedder decides whether to navigate. */

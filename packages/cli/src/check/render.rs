@@ -138,6 +138,7 @@ impl Checker<'_> {
         }
         let rendered = snapshot::render_with(
             snapshot::Request {
+                locale: None,
                 document: document.clone(),
                 definition_revision: Some("working-tree".into()),
                 renderer_bundle: None,

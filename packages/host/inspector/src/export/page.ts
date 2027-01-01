@@ -139,7 +139,16 @@ export function mountExport(element: HTMLElement, held: ExportData, nonce: strin
     subscribe: bridge.annotations.subscribe,
     onActivate: bridge.annotationActivated,
   }
-  const host = theme ? {theme, ...(data.revisionsNamed ? {revisionsNamed: true} : {}), ...(annotations ? {annotations} : {})} : undefined
+  // A page written in a locale (`--locale`) words in it for every reader.
+  const host =
+    theme || data.locale
+      ? {
+          ...(theme ? {theme} : {}),
+          ...(data.locale ? {locale: data.locale} : {}),
+          ...(data.revisionsNamed ? {revisionsNamed: true} : {}),
+          ...(annotations ? {annotations} : {}),
+        }
+      : undefined
   const mounted = mountInspector(element, {
     transport: exportTransport(data),
     assets: exportAssets(data, nonce),

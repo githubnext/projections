@@ -152,6 +152,7 @@ mod tests {
         let document = json!({"format": "projections.extraction",
             "provenance": {"definition": {"id": "map", "renderer": {"source": ".github/projections/map/renderer"}}}});
         let request = |document: &Value, withhold: Option<String>| Request {
+            locale: None,
             document: document.clone(),
             repo: bundle.path().to_path_buf(),
             trust: false,

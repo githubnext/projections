@@ -38,28 +38,43 @@ fn a_scripted_built_in_reads_what_the_built_in_reads_unless_its_definition_decla
 
 #[test]
 fn a_built_in_input_path_it_cant_be_scoped_to_fails_rather_than_widening_its_scope() {
-    let scoped = |document: &str| json!({"id": "api", "extractor": "openapi-spec", "inputs": {"document": document}});
+    let scoped = |inputs: Value| json!({"id": "api", "extractor": "openapi-spec", "inputs": inputs});
     // A declared path's `..` is resolved by its text.
     assert_eq!(
-        effective_scope(&scoped("api/../openapi.yaml")),
+        effective_scope(&scoped(json!({"document": "api/../openapi.yaml"}))),
         Some(vec!["openapi.yaml".to_owned()])
     );
-    for (document, message) in [
+    let backslash = "inputs.document: Use / to separate the folders of a declared path, not \\: api\\openapi.yaml";
+    for (definition, pointer, message) in [
+        (scoped(json!({"document": "api\\openapi.yaml"})), "/inputs/document", backslash),
         (
-            "api\\openapi.yaml",
-            "inputs: Use / to separate the folders of a declared path, not \\: api\\openapi.yaml",
+            scoped(json!({"document": "../openapi.yaml"})),
+            "/inputs/document",
+            "inputs.document names ../openapi.yaml, which leaves the repository",
         ),
-        ("../openapi.yaml", "inputs name ../openapi.yaml, which leaves the repository"),
+        (
+            scoped(json!({"document": "/"})),
+            "/inputs/document",
+            "inputs.document names /, which leaves the repository",
+        ),
+        // A glob the built-in leaves out of its scope is checked all the same.
+        (
+            json!({"id": "db", "extractor": "jpa-schema", "inputs": {"sources": ["src\\*.java"]}}),
+            "/inputs/sources",
+            "inputs.sources: Use / to separate the folders of a declared path, not \\: src\\*.java",
+        ),
     ] {
-        let definition = scoped(document);
         let error = crate::project::check(&definition).unwrap_err();
-        assert_eq!(crate::artifact::error_pointer(&error).as_deref(), Some("/inputs"), "{document}");
-        assert!(format!("{error:#}").starts_with(message), "{document}: {error:#}");
-        // Were it run unchecked, it would read nothing, never the whole revision.
-        assert_eq!(
-            effective_scope(&definition),
-            Some(vec![super::super::scope::NOTHING.to_owned()]),
-            "{document}"
+        assert_eq!(crate::artifact::error_pointer(&error).as_deref(), Some(pointer), "{definition}");
+        assert!(format!("{error:#}").starts_with(message), "{definition}: {error:#}");
+        // Were it run unchecked, it would read nothing, never the whole revision, whatever the revision holds.
+        let scope = effective_scope(&definition).expect("a scope");
+        let marker = format!("{}/data.txt", super::super::scope::NOTHING);
+        let files = vec![marker.clone(), "openapi.yaml".to_owned()];
+        let held = super::super::scope::expand(&scope, &files);
+        assert!(
+            files.iter().all(|file| !super::super::scope::within(&held, file)),
+            "{definition}: {held:?}"
         );
     }
 }

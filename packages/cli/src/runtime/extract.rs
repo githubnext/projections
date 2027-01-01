@@ -547,7 +547,9 @@ pub fn determinism(definition: &Value) -> projections_extractor_sdk::Determinism
 /// does; one that reads more declares it. Its paths are relative to the project;
 /// one that resolves to the repository's root means the whole revision (`None`).
 /// Loading a definition checks its paths ([`crate::project::check`]), so one
-/// still refused here ([`crate::project::implied_scope`]) reads nothing rather than everything.
+/// still refused here ([`crate::project::implied_scope`]) reads nothing rather
+/// than everything: an empty scope, which each revision names by a path it
+/// doesn't hold ([`super::scope::expand`]).
 pub fn effective_scope(definition: &Value) -> Option<Vec<String>> {
     let builtin = extractors::builtin(definition);
     if definition_scope(definition).is_none() && builtin.is_some_and(|id| extractors::reads_beyond_project(id, &definition["inputs"])) {
@@ -561,7 +563,7 @@ pub fn effective_scope(definition: &Value) -> Option<Vec<String>> {
         }
     };
     let Ok(mut resolved) = resolved else {
-        return Some(vec![super::scope::NOTHING.to_owned()]);
+        return Some(Vec::new());
     };
     if resolved.iter().any(String::is_empty) {
         return None;

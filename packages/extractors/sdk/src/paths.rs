@@ -270,8 +270,14 @@ pub fn without_bom(text: &str) -> &str {
 
 // These globs intentionally match the original extractor grammar, not shell braces/classes.
 pub fn glob(pattern: &str) -> Result<Regex> {
+    // Its `.` and `..` steps are resolved by their text, as a declared path's are, so it matches what it names.
+    let resolved = if pattern.split('/').any(|step| step == "." || step == "..") {
+        lexical(pattern)
+    } else {
+        pattern.to_owned()
+    };
     let mut source = String::from("^");
-    let mut chars = pattern.chars().peekable();
+    let mut chars = resolved.chars().peekable();
     while let Some(c) = chars.next() {
         match c {
             '*' if chars.peek() == Some(&'*') => {
@@ -405,6 +411,14 @@ mod canonical_tests {
 #[cfg(test)]
 mod separator_tests {
     use super::*;
+
+    #[test]
+    fn a_glob_matches_what_its_dot_steps_name() {
+        // As a subject anchor resolves them, so a built-in selects the files its subject was found by.
+        assert!(glob("src/../*.graphql").unwrap().is_match("schema.graphql"));
+        assert!(glob("./api/./*.yaml").unwrap().is_match("api/a.yaml"));
+        assert!(!glob("../*.yaml").unwrap().is_match("a.yaml"));
+    }
 
     #[test]
     fn backslashes_and_colons_separate_only_on_windows() {

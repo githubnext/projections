@@ -1,35 +1,57 @@
-# Deletes a closed pull request's Actions caches: everything its runs saved under refs/pull/<number>/merge and
+# Deletes closed pull requests' Actions caches: everything their runs saved under refs/pull/<number>/merge and
 # refs/pull/<number>/head, CodeQL's per-pull-request dependency caches included. Those caches serve only that pull
 # request's runs, and left behind they count against the repository's 10 GB until eviction, which removes the oldest
 # first: main's Rust caches among them, which every later run on main and every pull request restores.
 #
-# It's GitHub's documented cleanup (docs.github.com, "Managing caches": force deleting cache entries) with
-# `pull_request_target`, because a fork's pull request runs `pull_request` with a read-only token, and its runs save
-# caches in this repository too. It checks out nothing and runs no code from the pull request
-# (decision 0201 rules out only that): `gh` deletes by the event's pull request number, with `actions: write` in this
-# job alone.
+# It runs on a schedule on the default branch, not on a pull request's events: it reads the pull request numbers from
+# GitHub's own list of the repository's caches, takes only refs that are exactly refs/pull/<digits>/merge or /head, and
+# deletes a ref's caches only when its pull request isn't among the open ones the API lists and its own state, asked
+# then, is closed (merged or not). No pull request can start it or choose what it reads, so it runs no code and takes
+# no input from one (.github/privileged-triggers.yaml lists the workflows that do).
 name: Pull request caches
 on:
-  pull_request_target:
-    types: [closed]
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
 permissions: {}
+concurrency:
+  group: pull-request-caches
 jobs:
   delete:
-    timeout-minutes: 5
+    timeout-minutes: 10
     runs-on: ubuntu-24.04
     permissions:
       actions: write
+      pull-requests: read
     steps:
-      - name: Delete the pull request's caches
+      - name: Delete closed pull requests' caches
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          for ref in "refs/pull/$NUMBER/merge" "refs/pull/$NUMBER/head"; do
-            echo "Caches under $ref:"
-            gh cache list --ref "$ref" --limit 1000 --json key,sizeInBytes \
-              --jq '.[] | "  \(.key) (\(.sizeInBytes / 1048576 | floor) MB)"'
+          set -euo pipefail
+          # The open pull requests, once, narrow the candidates: a cached pull request among them stays. A page per 100
+          # open pull requests, however many caches there are.
+          open=$(gh api --paginate "repos/$GH_REPO/pulls?state=open&per_page=100" --jq '.[].number' | sort -u)
+          refs=$(gh api --paginate "repos/$GH_REPO/actions/caches?per_page=100" --jq '.actions_caches[].ref' | sort -u)
+          # Each candidate's state, asked once: "<number> <state>" lines.
+          asked=''
+          deleted=0
+          while IFS= read -r ref; do
+            [[ "$ref" =~ ^refs/pull/([0-9]+)/(merge|head)$ ]] || continue
+            number="${BASH_REMATCH[1]}"
+            if grep -qx "$number" <<< "$open"; then continue; fi
+            # Absent from the list isn't proof: one closed while the list was paged shifts another past it, and one may
+            # be reopened since. Each candidate's own state, once per pull request, must say closed.
+            state=$(awk -v number="$number" '$1 == number { print $2 }' <<< "$asked")
+            if [ -z "$state" ]; then
+              state=$(gh api "repos/$GH_REPO/pulls/$number" --jq .state)
+              asked+="$number $state"$'\n'
+            fi
+            [ "$state" = closed ] || continue
+            echo "Pull request #$number is closed: deleting the caches under $ref"
             gh cache delete --all --ref "$ref" --succeed-on-no-caches
-          done
+            deleted=$((deleted + 1))
+          done <<< "$refs"
+          echo "Deleted the caches of $deleted closed pull request refs"

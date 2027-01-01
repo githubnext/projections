@@ -20,7 +20,7 @@ definitions into [`packages/schemas/schemas/cli/pull-request/v0.json`](../../../
 | `fork` | boolean | Yes |  |
 | `execution` | `"untrusted"` | Yes |  |
 | `definition` | `"base"` | Yes |  |
-| `changedProjections` | array of any or any | Yes |  |
+| `changedProjections` | array of object | Yes |  |
 | `comparisons` | [CLI batch](cli-batch.md) | Yes |  |
 
 No other properties are allowed.

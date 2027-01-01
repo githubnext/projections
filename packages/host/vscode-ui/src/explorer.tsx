@@ -136,7 +136,12 @@ export function VscodeComparisonExplorer(props: VscodeComparisonExplorerProps) {
           toolbarStart={picker}
           comparator={comparator}
           {...(subject.mode === 'comparison'
-            ? {beforeLabel: pair.subjectLabels.before ?? 'Before', afterLabel: pair.subjectLabels.after ?? 'After'}
+            ? {
+                beforeLabel: pair.subjectLabels.before ?? 'Before',
+                afterLabel: pair.subjectLabels.after ?? 'After',
+                beforeRevision: pair.subjectRevisions?.before,
+                afterRevision: pair.subjectRevisions?.after,
+              }
             : {})}
           {...(props.colorMode ? {colorMode: props.colorMode} : {})}
           {...(props.themeTokens ? {themeTokens: props.themeTokens} : {})}

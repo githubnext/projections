@@ -58,3 +58,11 @@ writeFileSync(
       'Third-party licenses for the bundled native and Wasm engines.\nIncludes the default comparator module, the rules interpreter and the native CLI dependencies of every release platform.',
   }),
 )
+// Only what the Wasm Engine and default comparator compile in: the notices of a page that runs them in a browser.
+writeFileSync(
+  `${packageRoot}/artifacts/THIRD_PARTY_NOTICES.wasm.txt`,
+  crateNotices({
+    ...noticeBuilds()['engine-wasm'],
+    title: 'Third-party licenses for the Wasm Engine and default comparator (engine.wasm, default-comparator.wasm).',
+  }),
+)

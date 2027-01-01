@@ -758,6 +758,27 @@ test("a commit is a release's version commit only when its change is the bump al
     gitIn(root, 'add', '-A')
     gitIn(root, 'commit', '--quiet', '-m', 'Release 0.2.0, and a file')
     assert.match(notVersionBump(root, 'HEAD^1') ?? '', /packages\/py\/notes\.txt \(A\) isn't a file the bump edits/u)
+
+    // Deleting changelog.d/'s other files isn't folding, and a merge isn't a version commit.
+    gitIn(root, 'reset', '--quiet', '--hard', 'HEAD^1')
+    versionReport(root, {set: '0.2.0', offline: true})
+    rmSync(join(root, 'changelog.d/credit.json'))
+    gitIn(root, 'add', '-A')
+    gitIn(root, 'commit', '--quiet', '-m', 'Release 0.2.0, without credit')
+    assert.match(notVersionBump(root, 'HEAD^1') ?? '', /changelog\.d\/credit\.json \(D\) isn't a fragment the bump folds/u)
+    assert.deepEqual(
+      releaseCommitProblems(root, 'HEAD^1', '0.2.0').map(problem => problem.file),
+      ['changelog.d/credit.json'],
+    )
+    gitIn(root, 'reset', '--quiet', '--hard', 'HEAD^1')
+    const cut = gitIn(root, 'rev-parse', 'HEAD')
+    gitIn(root, 'switch', '--quiet', '--create', 'side')
+    versionReport(root, {set: '0.2.0', offline: true})
+    gitIn(root, 'add', '-A')
+    gitIn(root, 'commit', '--quiet', '-m', 'Release 0.2.0 on a side branch')
+    gitIn(root, 'switch', '--quiet', '--detach', cut)
+    gitIn(root, 'merge', '--quiet', '--no-ff', '--no-edit', 'side')
+    assert.match(notVersionBump(root, 'HEAD^1') ?? '', /a merge/u)
   } finally {
     rmSync(root, {recursive: true, force: true})
   }

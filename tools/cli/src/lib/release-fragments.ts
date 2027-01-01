@@ -5,6 +5,7 @@
 // commit, so fragments that merged to main after the cut stay behind for the next release: there, only a fragment at a
 // path the release branch folded is left over.
 import {fragmentDirectory} from './changelog.ts'
+import {isFragmentPath} from './fragment-path.ts'
 import {cargoVersion} from './release.ts'
 import {git, readText} from './repo.ts'
 
@@ -40,7 +41,7 @@ export function mergedSideOutOfReach(root: string): boolean {
 
 /**
  * When the checkout is a merge (a pull request's merge commit, or a release branch merged back into main), the
- * fragments the release side's version commit folded: what it deleted from changelog.d/. The version commit is the
+ * fragments the release side's version commit folded: what it deleted from changelog.d/, and any it left. The version commit is the
  * oldest commit on that side's first-parent chain, since the sides met, that changes the release version. Read from
  * that commit itself, so a later merge of main into the release branch that brings a folded fragment back doesn't
  * hide it. Empty when the version commit folded nothing (a release with no fragments still merges back); undefined
@@ -57,8 +58,10 @@ export function foldedOnMergedSide(root: string): Set<string> | undefined {
 }
 
 /**
- * The fragments the version commit on `side`'s first-parent chain, since it met `other`, folded: the oldest commit
- * there that changes the release version. Null when that chain changes no version; undefined when Git can't tell.
+ * The fragments the version commit on `side`'s first-parent chain, since it met `other`, folded or should have: what
+ * it deleted, and any it still holds, since the bump folds every fragment at the cut. The version commit is the oldest
+ * commit there that changes the release version. Null when that chain changes no version; undefined when Git can't
+ * tell.
  */
 function foldedOnSide(root: string, side: string, other: string): Set<string> | null | undefined {
   const chain = git(root, ['rev-list', '--first-parent', side, `^${other}`])
@@ -82,7 +85,8 @@ function foldedOnSide(root: string, side: string, other: string): Set<string> | 
     '--',
     `${fragmentDirectory}/`,
   ])
-  if (deleted === undefined) return undefined
+  const kept = git(root, ['ls-tree', '--name-only', version, `${fragmentDirectory}/`])
+  if (deleted === undefined || kept === undefined) return undefined
   // Paths relative to the repository's top; changelog.d/ sits there, as in fragmentFiles.
-  return new Set(deleted.split('\n').filter(line => line.startsWith(`${fragmentDirectory}/`)))
+  return new Set([...deleted.split('\n'), ...kept.split('\n')].filter(isFragmentPath))
 }

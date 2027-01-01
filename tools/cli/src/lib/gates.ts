@@ -79,7 +79,7 @@ function workspaceCommands(context: GateContext, script: string): Plan {
  */
 function leftOverMessage(release: VersionChange, mergingBack: boolean): string {
   if (mergingBack) {
-    return `This merge brings back a fragment the release ${release.to}'s version commit folded, likely kept while resolving a merge of main into the release branch. Delete it there (git rm), keeping the fragments merged after the cut, and don't fold again: ${TOOLS} version ${release.to} would pull those into this release`
+    return `This merge keeps a fragment from the release ${release.to}'s cut, which its version commit folds: likely one kept while resolving a merge of main into the release branch, or one the fold missed. Delete it there (git rm), with its note in CHANGELOG.md, keeping the fragments merged after the cut, and don't fold again: ${TOOLS} version ${release.to} would pull those into this release`
   } else {
     return `This change releases ${release.to} (from ${release.from}), but this fragment is still in ${fragmentDirectory}/: it merged after the release's bump, so its change would ship in ${release.to} without its note. Run ${TOOLS} version ${release.to} again on the release branch to fold it into CHANGELOG.md`
   }

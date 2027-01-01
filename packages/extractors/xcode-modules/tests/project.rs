@@ -191,7 +191,7 @@ fn edited(edit: impl Fn(String) -> String) -> Value {
 
 /// The extraction, or failure, of the fixture with its project file edited by `edit`.
 fn collect_edited(edit: impl Fn(String) -> String) -> anyhow::Result<Value> {
-    run_edited(edit, |cx| collect(cx))
+    run_edited(edit, collect)
 }
 
 /// [`collect_edited`]'s extraction as the extractor writes it, through `Context::finish`.

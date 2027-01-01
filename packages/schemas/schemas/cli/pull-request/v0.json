@@ -41,7 +41,7 @@
         "properties": {
           "id": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"},
           "notices": {
-            "description": "How the pull request changes the projection, in English alone: the messages of `noticeEntries`, in the same order. Deprecated for `noticeEntries`; the CLI writes both until v1, and a projection has at least one of the two.",
+            "description": "How the pull request changes the projection, in English alone: the messages of `noticeEntries`, in the same order. Deprecated for `noticeEntries`; the CLI writes both until 0.18.0, which writes only the entries, and v0 readers accept it until v1. A projection has at least one of the two.",
             "type": "array",
             "items": {"type": "string"},
             "deprecated": true

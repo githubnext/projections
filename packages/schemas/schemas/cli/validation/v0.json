@@ -24,7 +24,7 @@
       "const": false
     },
     "notices": {
-      "description": "A comparison not reproduced: its notices, which say why when another CLI version's comparator made it. In English alone: the messages of `noticeEntries`, in the same order. Deprecated for `noticeEntries`; the CLI writes both until v1.",
+      "description": "A comparison not reproduced: its notices, which say why when another CLI version's comparator made it. In English alone: the messages of `noticeEntries`, in the same order. Deprecated for `noticeEntries`; the CLI writes both until 0.18.0, which writes only the entries, and v0 readers accept it until v1.",
       "type": "array",
       "items": {"type": "string"},
       "deprecated": true

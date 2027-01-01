@@ -137,7 +137,7 @@ export const BatchResultSchema = define(
         Type.Array(Type.String(), {
           deprecated: true,
           description:
-            'What qualifies it, in English alone: the messages of `noticeEntries`, in the same order. Deprecated for `noticeEntries`; the CLI writes both until v1.',
+            'What qualifies it, in English alone: the messages of `noticeEntries`, in the same order. Deprecated for `noticeEntries`; the CLI writes both until 0.18.0, which writes only the entries, and v0 readers accept it until v1.',
         }),
       ),
       noticeEntries: Type.Optional(
@@ -235,7 +235,7 @@ export const CliPullRequestSchema = define(
               Type.Array(Type.String(), {
                 deprecated: true,
                 description:
-                  'How the pull request changes the projection, in English alone: the messages of `noticeEntries`, in the same order. Deprecated for `noticeEntries`; the CLI writes both until v1, and a projection has at least one of the two.',
+                  'How the pull request changes the projection, in English alone: the messages of `noticeEntries`, in the same order. Deprecated for `noticeEntries`; the CLI writes both until 0.18.0, which writes only the entries, and v0 readers accept it until v1. A projection has at least one of the two.',
               }),
             ),
             noticeEntries: Type.Optional(
@@ -331,7 +331,7 @@ export const CliValidationSchema = define(
         Type.Array(Type.String(), {
           deprecated: true,
           description:
-            "A comparison not reproduced: its notices, which say why when another CLI version's comparator made it. In English alone: the messages of `noticeEntries`, in the same order. Deprecated for `noticeEntries`; the CLI writes both until v1.",
+            "A comparison not reproduced: its notices, which say why when another CLI version's comparator made it. In English alone: the messages of `noticeEntries`, in the same order. Deprecated for `noticeEntries`; the CLI writes both until 0.18.0, which writes only the entries, and v0 readers accept it until v1.",
         }),
       ),
       noticeEntries: Type.Optional(

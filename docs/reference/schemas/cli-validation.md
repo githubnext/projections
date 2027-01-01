@@ -13,7 +13,7 @@ definitions into [`packages/schemas/schemas/cli/validation/v0.json`](../../../pa
 | `format` | `"projections.extraction"` or `"projections.comparison"` or `"projections.scenarios"` or `"extraction"` | Yes | What was validated: a saved extraction, a saved comparison, scenarios, or a bare extraction. |
 | `scenarios` | integer |  | The scenarios, for `projections.scenarios`. At least 0. At most 9007199254740991. |
 | `reproduced` | `false` |  | A comparison its comparator wasn't rerun to reproduce, only checked against its extractions: a custom comparator's without `--comparator`, or another CLI version's default or built-in comparator's. |
-| `notices` | array of string |  | A comparison not reproduced: its notices, which say why when another CLI version's comparator made it. In English alone: the messages of `noticeEntries`, in the same order. Deprecated for `noticeEntries`; the CLI writes both until v1. |
+| `notices` | array of string |  | A comparison not reproduced: its notices, which say why when another CLI version's comparator made it. In English alone: the messages of `noticeEntries`, in the same order. Deprecated for `noticeEntries`; the CLI writes both until 0.18.0, which writes only the entries, and v0 readers accept it until v1. |
 | `noticeEntries` | array of [`noticeEntry`](comparison-document.md#noticeentry) |  | A comparison not reproduced: its notices, each its English and, where the CLI wrote it, its words, which hosts word in the viewer's language. |
 
 No other properties are allowed.

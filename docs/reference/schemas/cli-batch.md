@@ -35,7 +35,7 @@ One projection's (or bookmark's) result: its document, or why it failed.
 | `comparator.rules` | string | Yes | Base64 of the comparator at the projected revision. |
 | `renderer` | object or object |  | Its custom renderer at the projected revision (`show --all`), as the producer packages it: its output, or why there's none. `path` is the renderer's repository path; `inputs` the digest of its sources there. |
 | `comparison` | [Projections saved comparison](comparison-document.md) |  |  |
-| `notices` | array of string |  | What qualifies it, in English alone: the messages of `noticeEntries`, in the same order. Deprecated for `noticeEntries`; the CLI writes both until v1. |
+| `notices` | array of string |  | What qualifies it, in English alone: the messages of `noticeEntries`, in the same order. Deprecated for `noticeEntries`; the CLI writes both until 0.18.0, which writes only the entries, and v0 readers accept it until v1. |
 | `noticeEntries` | array of [`noticeEntry`](comparison-document.md#noticeentry) |  | What qualifies it, such as how its revisions define the projection differently or a side CI hasn't projected: each notice's English and, where the CLI wrote it, its words, which hosts word in the viewer's language. |
 | `review` | object |  | The engine's review counts of a comparison. |
 | `review.reviewable` | integer | Yes | At least 0. At most 9007199254740991. |

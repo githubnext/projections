@@ -46,13 +46,13 @@ That promise is the part we're dropping, for three reasons:
 | Where                                 | Before                                                 | With the test-runner model                                                                                                                                                                                                                                 |
 | ------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | CLI                                   | Repository code ran only with `--trust`                | Runs a repository's projections. `--trust` is accepted and ignored, then removed ([`.deprecations.yaml`](../../.deprecations.yaml)).                                                                                                                       |
-| `list` / `explore` JSON               | `requiresTrust`, `rendererRequiresTrust`               | Always `false`, deprecated, then removed. `TRUST_REQUIRED` only from `pr`.                                                                                                                                                                                 |
+| `list` / `explore` JSON               | `requiresTrust`, `rendererRequiresTrust`               | Always `false`, deprecated, then removed. `TRUST_REQUIRED` is no longer emitted.                                                                                                                                                                           |
 | Custom renderers and Starlark scripts | Only with `--trust`                                    | Always. A renderer still runs in its sandboxed frame.                                                                                                                                                                                                      |
 | Extractor SDKs                        | `require_trust`, `trusted`, per-input `requires_trust` | Deprecated. `programs(inputs)` stays: `doctor` lists what a projection's inputs will start.                                                                                                                                                                |
 | GitHub Action                         | `trust` input                                          | Deprecated and ignored. Run Projections on pull requests as you run their tests: on `pull_request`, with read-only `permissions`, no secrets and `persist-credentials: false`. The Action won't project a pull request's code under `pull_request_target`. |
 | VS Code                               | Restricted Mode ran built-ins without trust            | Restricted Mode runs no extraction. It still opens artifacts, and offers to trust the workspace.                                                                                                                                                           |
 | Copilot canvas, `mcp`                 | Without `--trust` unless relaunched with it            | Follow the host's own trust: the Copilot app's repository trust, or the agent's approvals.                                                                                                                                                                 |
-| `projections pr`                      | Never trusted                                          | Unchanged for now. Its behaviour under this model is still open.                                                                                                                                                                                           |
+| `projections pr`                      | Reviewed a pull request without trust                  | Deprecated, and removed in 0.19.0. Until then it fetches the pull request's head and compares it as `compare` does, and says so. Use `git fetch origin pull/N/head` and `projections compare main...FETCH_HEAD`.                                           |
 
 What stays exactly as it is:
 
@@ -106,14 +106,23 @@ in 0.19.0):
 - `requiresTrust` and `rendererRequiresTrust` in the `list` and `explore`
   documents (schema fields follow
   [0093](../../.decisions/0093-schema-field-replaced-in-three-steps.md));
-- each SDK's trust API.
+- each SDK's trust API;
+- `projections pr`.
 
 Workflows and scripts that pass `--trust` keep working, and print a note that
 it's no longer needed.
 
-## Open
+## Pull requests belong to hosts
 
-- **`projections pr`.** It reviews a pull request on your own machine without
-  running its code, and it keeps doing that until its behaviour under this model
-  is decided. Its untrusted mode stays in place until then, alongside everything
-  that serves it.
+A pull request isn't a Projections primitive. The core knows Git, not any forge,
+so pull requests, CI artifacts and forge APIs belong in hosts and adapters. In
+0.17, `projections pr` is deprecated. It no longer reviews without running code:
+it does what this recipe does, and says so:
+
+```sh
+git fetch origin pull/42/head
+projections compare main...FETCH_HEAD
+```
+
+With `pr` running like any other command, untrusted mode has no remaining user,
+and the code that served it is removed.

@@ -242,7 +242,8 @@ impl Runner {
             None => (bounds.drain, 0),
         };
         let stdout = super::output::read_bounded(Box::new(stdout), bounds.stdout, drain, tail, sender);
-        let stderr = super::output::read_tail(Box::new(stderr), STDERR_TAIL, bounds.log.map(Path::to_path_buf));
+        let log_access = super::output::LogAccess::default();
+        let stderr = super::output::read_tail(Box::new(stderr), STDERR_TAIL, bounds.log.map(Path::to_path_buf), log_access.clone());
         let start = Instant::now();
         let mut failure = None;
         let mut timed_out = false;
@@ -285,6 +286,8 @@ impl Runner {
         // A pipe still open is the run's failure, unless it already has one, and what its reader kept is lost with it.
         let mut read = joined_into(stdout, ended, &shown, ("stdout", "Output reader panicked"), &mut failure).unwrap_or_default();
         let diagnostic = joined_into(stderr, ended, &shown, ("stderr", "Diagnostic reader panicked"), &mut failure).unwrap_or_default();
+        // Past here the run settles its log: a reader it stopped waiting for writes to it no more.
+        log_access.revoke();
         // Once the process and every one it started have ended, nothing writes its result any more.
         let succeeded = status.success() && failure.is_none();
         let (printed, unpublished) =
@@ -392,7 +395,7 @@ impl Runner {
                     if keep < count && *written <= log_limit {
                         let _ = log.write_all(b"\n[log truncated]\n");
                     }
-                    *written += count as u64;
+                    *written = written.saturating_add(count as u64);
                 }
             })
         };
@@ -425,6 +428,9 @@ impl Runner {
         let shown = program_name(argv);
         joined_into(stdout, ended, &shown, ("stdout", "Log writer panicked"), &mut failure);
         joined_into(stderr, ended, &shown, ("stderr", "Log writer panicked"), &mut failure);
+        // A copier it stopped waiting for writes to the log no more: its caller may write the step's failure there, and a
+        // later attempt's log has the same name. Past the limit, a copier writes nothing, not even the truncation note.
+        file.lock().unwrap_or_else(std::sync::PoisonError::into_inner).1 = u64::MAX;
         match failure {
             Some(error) => Err(error),
             None => Ok(status),

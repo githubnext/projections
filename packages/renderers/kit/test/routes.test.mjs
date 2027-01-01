@@ -1071,6 +1071,9 @@ test('routes keep to the boundaries round cards: through the gaps between them, 
   assert.ok(checked > 100, `only ${checked} routes checked`)
 })
 
+/** A boundary's two insets, which `LayoutNode.headingWidth` holds its heading between. */
+const insets = 32
+
 test("routes enter a card beside its boundary's heading, never across it", async () => {
   const {entity, extraction, relationship} = await import('./engine.mjs')
   const member = id => relationship(`contains:${id}`, 'module.network', id, 'contains')
@@ -1084,7 +1087,9 @@ test("routes enter a card beside its boundary's heading, never across it", async
       relationship('table->subnet', 'table', 'subnet'),
     ],
   )
-  const nodes = (await sizedNodes(before.entities)).map(node => (node.id === 'module.network' ? {...node, heading: 150} : node))
+  const nodes = (await sizedNodes(before.entities)).map(node =>
+    node.id === 'module.network' ? {...node, headingWidth: 150 + insets} : node,
+  )
   const layout = await layoutGraph(nodes, before.relationships, {compound: ['module']})
   const boundaries = layoutBoundaries(layout.groups, layout.points, layout.sizes, nodes)
   const heading = boundaries.get('module.network')?.heading
@@ -1108,7 +1113,7 @@ test('a route keeps to a boundary only crossing its outline square, and a headin
   const points = new Map([['zone', {x: 100, y: 100}]])
   const sizes = new Map([['zone', {width: 120, height: 120}]])
   // A heading wider than the outline is drawn whole, past it: routes keep off all of it.
-  const zone = layoutBoundaries(groups, points, sizes, [{id: 'zone', heading: 200}]).get('zone')
+  const zone = layoutBoundaries(groups, points, sizes, [{id: 'zone', headingWidth: 200 + insets}]).get('zone')
   assert.equal(zone.heading.width, 200)
   const own = new Set([zone])
   // Into its own boundary through the bottom, straight up: square.

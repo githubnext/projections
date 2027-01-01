@@ -174,6 +174,13 @@ fn unready(mark: &str, renderer: &str, timeout: Duration) -> String {
     }
 }
 
+impl Capture {
+    /// The locale the page formats in, `Intl`'s default (`Emulation.setLocaleOverride`): the one asked for, else English.
+    pub(super) fn language(&self) -> &str {
+        self.locale.as_deref().unwrap_or(crate::browser::ENGLISH)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::{Duration, Instant};
@@ -271,12 +278,5 @@ mod tests {
                 .to_string()
                 .starts_with("The Graph renderer didn't finish drawing")
         );
-    }
-}
-
-impl Capture {
-    /// The locale the page formats in, `Intl`'s default (`Emulation.setLocaleOverride`): the one asked for, else English.
-    pub(super) fn language(&self) -> &str {
-        self.locale.as_deref().unwrap_or(crate::browser::ENGLISH)
     }
 }

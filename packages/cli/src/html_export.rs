@@ -8,7 +8,7 @@
 //! started from `data:` URLs and renderer frames made from Blob documents, which run sandboxed under the renderer
 //! policy; nothing may connect anywhere. Building the file runs no browser.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use std::io::Write;
 
@@ -432,13 +432,6 @@ pub fn size(bytes: usize) -> String {
         1_000..1_000_000 => format!("{} KB", bytes / 1_000),
         _ => format!("{:.1} MB", bytes as f64 / 1_000_000.0),
     }
-}
-
-/// Writes the page for `request` to the new file `path`; returns its notices and size.
-pub fn write(path: &Path, request: &Request) -> Result<(Vec<String>, usize)> {
-    let exported = export(request)?;
-    crate::create_file(path, &exported.html)?;
-    Ok((exported.notices, exported.html.len()))
 }
 
 #[cfg(test)]

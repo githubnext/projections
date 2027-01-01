@@ -5,7 +5,7 @@ use std::path::Path;
 
 use anyhow::Result;
 
-use super::{Request, export, oversize_notice, size};
+use super::{Exported, Request, export, oversize_notice, size};
 
 /// Whether GitHub takes a page of `bytes` as a pull request artifact (an `embedded_html` artifact's body): at most the
 /// artifact contract's `pullRequestArtifact.maxBytes`, 1 MiB, which the Action publishes by too.
@@ -20,24 +20,23 @@ fn withholds_custom(with_custom: usize, without: usize) -> bool {
     !fits_pr_artifact(with_custom) && fits_pr_artifact(without)
 }
 
-/// The pull request artifact page to write, from `page`, which gives it with its custom renderer, or withheld for a
-/// reason: with the renderer when the page `carries_custom` and either fits with it or is over the limit without it
-/// too; then the second value is its size without it. Otherwise without it, the page saying why.
-pub fn pr_artifact_page(page: impl Fn(Option<String>) -> Request, carries_custom: bool) -> Result<(Request, Option<usize>)> {
+/// The pull request artifact page to write, from `page`, which gives its request with its custom renderer, or withheld
+/// for a reason: with the renderer when the page `carries_custom` and either fits with it or is over the limit without
+/// it too, the second value then its size without it; otherwise without it, the page saying why. Each page is exported
+/// once.
+pub fn pr_artifact_page(page: impl Fn(Option<String>) -> Request, carries_custom: bool) -> Result<(Exported, Option<usize>)> {
     let request = page(None);
-    if !carries_custom {
-        return Ok((request, None));
+    let exported = export(&request)?;
+    let size = exported.html.len();
+    if !carries_custom || fits_pr_artifact(size) {
+        return Ok((exported, None));
     }
-    let size = export(&request)?.html.len();
-    if fits_pr_artifact(size) {
-        return Ok((request, None));
-    }
-    let withheld = page(Some(oversize_notice(&request, size)?));
-    let without = export(&withheld)?.html.len();
+    let withheld = export(&page(Some(oversize_notice(&request, size)?)))?;
+    let without = withheld.html.len();
     if withholds_custom(size, without) {
         Ok((withheld, None))
     } else {
-        Ok((request, Some(without)))
+        Ok((exported, Some(without)))
     }
 }
 

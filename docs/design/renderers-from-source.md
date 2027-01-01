@@ -602,20 +602,23 @@ the renderer:
   `pullRequestArtifact.maxBytes`.) The runtimes and build are gzipped and
   base64'd as the page's other parts are. The
   [size spike](#size-spike-pull-request-artifact-pages) below put real custom
-  bundles into real pages: with one, a page is 8.0 to 9.8 MB, about half the
-  limit, because it carries every built-in renderer too. The encoded page's size
-  is what decides: if a page would exceed the limit with the renderer and fit
-  without it, compare writes it with the built-in renderer, rather than skipping
-  the projection, and the page says so in its info banner, since the reader is
-  looking at a degraded result. A page over the limit either way keeps its
-  renderer, and the CLI warns that GitHub won't take it: leaving the renderer
-  out wouldn't get it published. The banner names the renderer and gives its
-  size against the limit, and says what to do, for example: "The custom renderer
-  Service map (0.9 MiB) would make this page 1.3 MiB, over GitHub's 1 MiB limit
-  for an artifact. View this comparison with it locally with projections compare
-  --trust. Showing the built-in Graph renderer instead." The comment's images
-  say the same in one line. Nothing else about the renderer goes in the banner:
-  a page drawn with the custom renderer as expected shows only its usual label.
+  bundles into real pages when the limit was 16 MiB, and before a page carried
+  only the built-in renderers a custom one nests: with one, a page was then 8.0
+  to 9.8 MB, about half that limit. Pages are smaller now but still over 1 MiB
+  (self-code-breakdown's was 3.2 MB on December 31, 2026). The encoded page's
+  size is what decides: if a page would exceed the limit with the renderer and
+  fit without it, compare writes it with the built-in renderer, rather than
+  skipping the projection, and the page says so in its info banner, since the
+  reader is looking at a degraded result. A page over the limit either way keeps
+  its renderer, and the CLI warns that GitHub won't take it: leaving the
+  renderer out wouldn't get it published. The banner names the renderer and
+  gives its size against the limit, and says what to do, for example: "The
+  custom renderer Service map (0.9 MiB) would make this page 1.3 MiB, over
+  GitHub's 1 MiB limit for an artifact. View this comparison with it locally
+  with projections compare --trust. Showing the built-in Graph renderer
+  instead." The comment's images say the same in one line. Nothing else about
+  the renderer goes in the banner: a page drawn with the custom renderer as
+  expected shows only its usual label.
 - **Embedded as `srcdoc`.** The `--html` page loads a custom renderer from a
   `blob:` URL (`mountExport`, `packages/host/inspector/src/export/page.ts`),
   which GitHub's preview blocks, so on a `--pr-artifact` page the custom

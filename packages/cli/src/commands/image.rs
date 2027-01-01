@@ -331,7 +331,7 @@ pub(super) async fn draw_with(
         }
     };
     if let Some(path) = &png.html {
-        export_html(path, export(html_export::Target::File))?;
+        export_html(path, html_export::export(&export(html_export::Target::File))?)?;
     }
     if let Some(path) = &png.pr_artifact {
         let page = |withhold: Option<String>| html_export::Request {
@@ -342,8 +342,8 @@ pub(super) async fn draw_with(
             )))
         };
         let carries = html_export::carries_custom(&export(html_export::Target::File))?;
-        let (request, without_custom) = html_export::pr_artifact_page(page, carries)?;
-        let bytes = export_html(path, request)?;
+        let (exported, without_custom) = html_export::pr_artifact_page(page, carries)?;
+        let bytes = export_html(path, exported)?;
         if let Some(warning) = html_export::pr_artifact_warning(path, bytes, without_custom) {
             eprintln!("projections: warning: {warning}");
         }
@@ -439,10 +439,11 @@ pub(super) async fn draw_with(
     Ok(drawn)
 }
 
-/// Writes the HTML export of `request` to the new file `path`, saying how large it is; returns its size.
-fn export_html(path: &Path, request: html_export::Request) -> Result<usize> {
-    let (notices, bytes) = html_export::write(path, &request)?;
-    for notice in &notices {
+/// Writes the HTML export `exported` to the new file `path`, saying how large it is; returns its size.
+fn export_html(path: &Path, exported: html_export::Exported) -> Result<usize> {
+    crate::create_file(path, &exported.html)?;
+    let bytes = exported.html.len();
+    for notice in &exported.notices {
         eprintln!("projections: note: {}", crate::render::printable_lines(notice));
     }
     if bytes > html_export::LARGE_BYTES {

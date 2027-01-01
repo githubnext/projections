@@ -235,18 +235,36 @@ test("only a stable release that is its major version's newest moves the major v
   assert.match(majorTagMove('v0.1.0', releases).reason, /v0\.2\.0 is newer than v0\.1\.0, so v0 stays/u, 'never backwards')
   assert.match(majorTagMove('v0.3.0-beta.1', releases).reason, /not a stable release tag/u)
   assert.match(majorTagMove('v0.9.0', releases).reason, /not a published stable release/u, 'a draft')
-  const job = (await workflow('move-major-tag.yml')).jobs.move
-  // The tag ruleset's only bypass is a deploy key, whose private half is a secret of the major-tag environment.
+  const {decide, move: job} = (await workflow('move-major-tag.yml')).jobs
+  // The decision runs the repository's script without the key, in a job with no environment.
+  assert.deepEqual(decide.permissions, {contents: 'read'})
+  assert.equal(decide.environment, undefined)
+  const decision = decide.steps.find(step => step.id === 'decide')
+  assert.equal(decision.run.includes('${{'), false, 'Expressions must enter through environment, not shell text')
+  assert.match(decision.run, /node tools\/scripts\/major-tag\.mjs "\$TAG"/u)
+  // The tag's target is read before the release list, so a move in between fails the lease.
+  const targetRead = decision.run.indexOf('git/ref/tags/$expected')
+  assert.ok(targetRead >= 0 && targetRead < decision.run.indexOf('gh release list'), 'the target is read before the release list')
+  // Deciding and moving run one release at a time, so no two decisions share a target.
+  const moveTag = await workflow('move-major-tag.yml')
+  assert.deepEqual(moveTag.concurrency, {group: 'move-major-tag', 'cancel-in-progress': false})
+  assert.equal(job.concurrency, undefined, 'a job in the same group as its workflow would wait on itself')
+  // The tag ruleset's only bypass is a deploy key, whose private half is a secret of the major-tag environment. The job
+  // that holds it checks out nothing and runs no Node.
   assert.deepEqual(job.permissions, {contents: 'read'})
   assert.equal(job.environment, 'major-tag')
+  assert.equal(job.if, "needs.decide.outputs.major != ''")
+  assert.ok(!job.steps.some(step => step.uses), 'the move job runs no action, a checkout or Node among them')
   const move = job.steps.find(step => step.name === 'Move the tag')
   assert.equal(move.run.includes('${{'), false, 'Expressions must enter through environment, not shell text')
+  assert.doesNotMatch(move.run, /\bnode\b/u)
   assert.equal(move.env.DEPLOY_KEY, '${{ secrets.MAJOR_TAG_DEPLOY_KEY }}')
-  assert.match(move.run, /node tools\/scripts\/major-tag\.mjs "\$TAG"/u)
-  assert.match(move.run, /push -q --force "\$remote" "\$commit:refs\/tags\/\$major"/u)
+  // It pushes only if the tag still points where the decision saw it.
+  assert.match(move.run, /if \[ "\$current" != "\$DECIDED" \]; then/u)
+  assert.match(move.run, /push -q --force-with-lease="refs\/tags\/\$MAJOR:\$DECIDED" "\$remote" "\$COMMIT:refs\/tags\/\$MAJOR"/u)
   assert.match(move.run, /remote="git@github\.com:\$REPOSITORY\.git"/u)
   assert.match(move.run, /StrictHostKeyChecking=yes/u)
-  for (const step of job.steps) if (step.uses) assertLocked('move-major-tag.yml', step.uses)
+  for (const step of decide.steps) if (step.uses) assertLocked('move-major-tag.yml', step.uses)
 })
 
 /** Whether a workflow expression can be as long as the release notes: the whole plan or manifest, or its notes. */
@@ -609,11 +627,12 @@ test('npm publishing, once configured, needs a protected npm environment', async
   await assertEnvironmentCheck(t, protection.run, 'npm')
 })
 
-test('npm publishing publishes every npm package the release attaches, each after those it requires', async () => {
-  const {steps} = (await workflow('publish-npm.yml')).jobs.publish
-  const prepare = steps.find(step => step.id === 'prepare')
-  assert.deepEqual(prepare.env.PACKAGES.split(' '), NPM_PACKAGES)
-  assert.match(prepare.run, /node packages\/sdk\/scripts\/manifest\.mjs strip "\$\{unpublished\[@\]\}"/u)
+test('npm publishing packs every npm package the release attaches, each after those it requires, and publishes the tarballs', async () => {
+  const {pack, publish} = (await workflow('publish-npm.yml')).jobs
+  const packing = pack.steps.find(step => step.name === 'Pack the packages')
+  assert.deepEqual(packing.env.PACKAGES.split(' '), NPM_PACKAGES)
+  assert.match(packing.run, /node packages\/sdk\/scripts\/manifest\.mjs strip \$PACKAGES/u)
+  assert.match(packing.run, /for directory in \$PACKAGES; do\n.*npm pack --ignore-scripts --workspace "\$directory"/su)
   const order = NPM_PACKAGES.map(directory =>
     JSON.parse(readFileSync(new URL(`../../../${directory}/package.json`, import.meta.url), 'utf8')),
   )
@@ -621,12 +640,18 @@ test('npm publishing publishes every npm package the release attaches, each afte
     const required = Object.keys({...manifest.dependencies, ...manifest.peerDependencies})
     for (const later of order.slice(index + 1)) assert.ok(!required.includes(later.name), `${manifest.name} publishes after ${later.name}`)
   }
-  const build = steps.find(step => step.name === 'Build and check the packages').run
+  const build = pack.steps.find(step => step.name === 'Build and check the packages').run
   for (const directory of NPM_PACKAGES) assert.ok(build.includes(` ${directory}`), `${directory} is built`)
+  // The release's code runs without a credential: the job that holds one checks out nothing and publishes the tarballs
+  // in the order they were packed.
+  assert.deepEqual(pack.permissions, {contents: 'read'})
+  assert.deepEqual(publish.permissions, {'id-token': 'write'})
+  assert.ok(!publish.steps.some(step => step.uses?.startsWith('actions/checkout@')), 'the publish job checks out nothing')
+  assert.match(publish.steps.find(step => step.id === 'prepare').run, /done < order/u)
   for (const name of ['Publish with trusted publishing', 'Publish with a token']) {
-    const publish = steps.find(step => step.name === name)
-    assert.equal(publish.env.PACKAGES, '${{ steps.prepare.outputs.packages }}')
-    assert.match(publish.run, /for directory in \$PACKAGES; do\n.*publish --workspace "\$directory"/su)
+    const step = publish.steps.find(candidate => candidate.name === name)
+    assert.equal(step.env.TARBALLS, '${{ steps.prepare.outputs.tarballs }}')
+    assert.match(step.run, /for file in \$TARBALLS; do\n.*npm --ignore-scripts publish "\.\/\$file"/su)
   }
 })
 
@@ -1672,7 +1697,12 @@ process.stdout.write(String(status))
 
 test('a release waits for a person to approve the release environment, which must be protected, and only then is attested', async t => {
   const {check, approve} = (await workflow('release-approval.yml')).jobs
-  assert.deepEqual(check.permissions, {actions: 'read'})
+  assert.deepEqual(check.permissions, {actions: 'read', contents: 'read'})
+  // The known-good rule runs from the tagged commit's checkout, which keeps no credentials.
+  const checkout = check.steps.findIndex(step => step.uses?.startsWith('actions/checkout@'))
+  const known = check.steps.findIndex(step => step.run?.includes('node tools/scripts/known-good.mjs'))
+  assert.ok(checkout > 0 && checkout < known, 'the checkout comes before the known-good check')
+  assert.deepEqual(check.steps[checkout].with, {'persist-credentials': false})
   assert.deepEqual(check.steps[0].env, {GH_TOKEN: '${{ github.token }}', ENVIRONMENT: 'release', TAGS: 'v*.*.*'})
   assert.deepEqual(approve.needs, ['check', 'local-checksums', 'global-checksums'], "dist's checksum files are rewritten first")
   assert.equal(approve.environment, 'release')
@@ -1688,6 +1718,71 @@ test('a release waits for a person to approve the release environment, which mus
   assert.equal(approve.steps[2].with['subject-path'], 'artifacts/*')
 
   await assertEnvironmentCheck(t, check.steps[0].run, 'release')
+})
+
+test("a release's commit needs a passing full run, or a passing release set on a version commit whose cut is known good", async t => {
+  const {check} = (await workflow('release-approval.yml')).jobs
+  const step = check.steps.find(candidate => candidate.run?.includes('node tools/scripts/known-good.mjs'))
+  const directory = await mkdtemp(path.join(tmpdir(), 'projections-release-runs-'))
+  t.after(() => rm(directory, {recursive: true, force: true}))
+  await mkdir(path.join(directory, 'bin'))
+  await mkdir(path.join(directory, 'tools/scripts'), {recursive: true})
+  // The known-good rule, standing in for tools/scripts/known-good.mjs: only GOOD_CUT is known good.
+  await writeFile(path.join(directory, 'tools/scripts/known-good.mjs'), 'process.exit(process.argv[2] === process.env.GOOD_CUT ? 0 : 1)\n')
+  // gh answers from state.json, already filtered as the step's --jq asks.
+  const gh = path.join(directory, 'bin/gh')
+  await writeFile(
+    gh,
+    `#!/usr/bin/env node
+const {readFileSync, writeFileSync} = require('node:fs')
+const state = JSON.parse(readFileSync(${JSON.stringify(path.join(directory, 'state.json'))}, 'utf8'))
+const [command, target, ...rest] = process.argv.slice(2)
+if (command === 'run' && target === 'download') {
+  const plan = state.plans[rest[0]]
+  if (!plan) process.exit(1)
+  writeFileSync(rest[rest.indexOf('--dir') + 1] + '/ci-plan.json', JSON.stringify({plan}))
+} else if (target.includes('/workflows/ci.yml/runs')) {
+  console.log(Object.keys(state.plans).join('\\n'))
+} else if (/\\/runs\\/\\d+\\/jobs/u.test(target)) {
+  console.log(state.ok[target.split('/').at(-2)] ?? 'failure')
+} else if (target.includes('/commits/')) {
+  console.log('cut')
+}
+`,
+  )
+  await chmod(gh, 0o755)
+  const approve = async state => {
+    await writeFile(path.join(directory, 'state.json'), JSON.stringify(state))
+    const result = spawnSync('bash', ['-c', step.run], {
+      cwd: directory,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${path.join(directory, 'bin')}${path.delimiter}${process.env.PATH}`,
+        GH_TOKEN: 'token',
+        SHA: 'version',
+        GOOD_CUT: state.goodCut ?? '',
+        GITHUB_REPOSITORY: 'githubnext/projections',
+        GITHUB_REF_NAME: 'v0.2.0',
+      },
+    })
+    return {code: result.status, output: result.stdout + result.stderr}
+  }
+  const full = await approve({plans: {11: {full: ['the nightly run'], mode: 'change'}}, ok: {11: 'success'}})
+  assert.equal(full.code, 0, full.output)
+  assert.match(full.output, /Run 11 ran everything on version/u)
+  const releaseSet = await approve({plans: {12: {full: [], mode: 'release'}}, ok: {12: 'success'}, goodCut: 'cut'})
+  assert.equal(releaseSet.code, 0, releaseSet.output)
+  assert.match(releaseSet.output, /Run 12 ran the release set on version, the version commit/u)
+  for (const [why, state] of [
+    ['a release set on a cut that is not known good', {plans: {12: {full: [], mode: 'release'}}, ok: {12: 'success'}}],
+    ['a full run whose ci-ok failed', {plans: {11: {full: ['the nightly run'], mode: 'change'}}, ok: {11: 'failure'}}],
+    ["a push's smoke set", {plans: {13: {full: [], mode: 'smoke'}}, ok: {13: 'success'}, goodCut: 'cut'}],
+  ]) {
+    const refused = await approve(state)
+    assert.equal(refused.code, 1, `${why}: ${refused.output}`)
+    assert.match(refused.output, /No CI run passed on the release's commit.*Nothing was published/u, why)
+  }
 })
 
 test("dist's checksum files are rewritten in sha256sum's format in their artifacts before they are attested", async t => {
@@ -1754,7 +1849,7 @@ test("dist's checksum files are rewritten in sha256sum's format in their artifac
 })
 
 /** Runs the release approval's draft step with a fake gh, the release being `state` (none, draft or published). */
-async function draftRelease(t, state, body, prerelease = false) {
+async function draftRelease(t, state, body, prerelease = false, title = 'v1.0.0') {
   const directory = await mkdtemp(path.join(tmpdir(), 'projections-release-draft-'))
   t.after(() => rm(directory, {recursive: true, force: true}))
   const files = {
@@ -1762,7 +1857,7 @@ async function draftRelease(t, state, body, prerelease = false) {
     'CHANGELOG.md': '# Changelog\n\n## v1.0.0\n\n### Fixes\n\n- **A fix** (#1).\n',
     'manifest/dist-manifest.json': JSON.stringify({
       announcement_tag: 'v1.0.0',
-      announcement_title: 'v1.0.0',
+      announcement_title: title,
       announcement_is_prerelease: prerelease,
       announcement_github_body: body,
     }),
@@ -1783,10 +1878,11 @@ if (args[1] === 'view') {
   }
   await chmod(path.join(directory, 'bin/gh'), 0o755)
   await mkdir(path.join(directory, 'temp'))
-  const step = (await workflow('release-approval.yml')).jobs.draft.steps.find(
-    candidate => candidate.name === 'Draft the release with its notes',
-  )
-  const result = spawnSync('bash', ['-c', step.run], {
+  // The notes job writes the notes where the draft job downloads them ($RUNNER_TEMP/release), then the draft job runs.
+  const {jobs} = await workflow('release-approval.yml')
+  const write = jobs.notes.steps.find(candidate => candidate.name === 'Write the notes')
+  const step = jobs.draft.steps.find(candidate => candidate.name === 'Draft the release with its notes')
+  const result = spawnSync('bash', ['-c', `${write.run}\n${step.run}`], {
     cwd: directory,
     encoding: 'utf8',
     env: {
@@ -1807,15 +1903,23 @@ if (args[1] === 'view') {
 }
 
 test('once approved, the release is drafted with notes read from dist-manifest.json, shortened to fit, for announce to publish', async t => {
-  const {draft} = (await workflow('release-approval.yml')).jobs
-  assert.equal(draft.needs, 'approve', 'nothing is drafted before a person approves')
+  const {notes, draft} = (await workflow('release-approval.yml')).jobs
+  assert.equal(notes.needs, 'approve', 'nothing is written or drafted before a person approves')
+  assert.equal(draft.needs, 'notes')
+  // The release's notes script runs without write access; the job that drafts the release runs only gh.
+  assert.deepEqual(notes.permissions, {contents: 'read'})
   assert.deepEqual(draft.permissions, {contents: 'write'})
-  for (const step of draft.steps) {
+  assert.ok(!draft.steps.some(step => step.uses?.startsWith('actions/checkout@')), 'the draft job checks out nothing')
+  assert.ok(!draft.steps.some(step => step.run && /\bnode\b/u.test(step.run)), 'the draft job runs no Node')
+  for (const step of [...notes.steps, ...draft.steps]) {
     if (step.uses) assertLocked('release-approval.yml', step.uses)
     if (step.run) assert.equal(step.run.includes('${{'), false, 'Expressions must enter through environment, not shell text')
     if (step.uses?.startsWith('actions/checkout@')) assert.equal(step.with['persist-credentials'], false)
   }
-  assert.ok(draft.steps.some(step => step.with?.name === 'artifacts-dist-manifest' && step.with.path === 'manifest'))
+  assert.ok(notes.steps.some(step => step.with?.name === 'artifacts-dist-manifest' && step.with.path === 'manifest'))
+  // Not artifacts-*, which announce attaches to the release.
+  assert.ok(notes.steps.some(step => step.uses?.startsWith('actions/upload-artifact@') && step.with.name === 'release-notes'))
+  assert.ok(draft.steps.some(step => step.uses?.startsWith('actions/download-artifact@') && step.with.name === 'release-notes'))
 
   // Longer than GitHub allows a release, and than Linux allows one environment variable or argument (v0.3.5's were).
   const body = `## Release Notes\n\nAn intro.\n\n### Fixes\n\n${'- **A fix** (#1).\n'.repeat(8000)}\n## Install projections-cli 1.0.0\n\nThe installers.\n`
@@ -1863,4 +1967,9 @@ test('once approved, the release is drafted with notes read from dist-manifest.j
   assert.equal(published.code, 1)
   assert.match(published.output, /v1\.0\.0 is already published/u)
   assert.equal(published.calls.length, 1, 'only looked')
+  // A title of more than one line, even without a final newline, drafts nothing and deletes no earlier draft.
+  const split = await draftRelease(t, 'draft', '## Release Notes\n\nShort.\n', false, 'v1.0.0\nsecond line')
+  assert.equal(split.code, 1, split.output)
+  assert.match(split.output, /title isn't one line/u)
+  assert.deepEqual(split.calls, [])
 })

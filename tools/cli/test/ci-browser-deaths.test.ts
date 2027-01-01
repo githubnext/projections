@@ -21,6 +21,11 @@ const segfault =
 const trap =
   '[Wed Dec 16 00:33:34 2026] traps: WPEWebProcess[4243] trap int3 ip:7f3c1b2a5e3d sp:7ffd5c3f9a40 error:0 in libWPEWebKit-2.0.so.1'
 const balloon = '[Wed Dec 16 01:05:09 2026] hv_balloon: Max. dynamic memory size: 16384 MB'
+// As `log show --style compact` prints macOS's kernel: memorystatus killing a process under memory pressure, and a
+// memorystatus line that kills nothing.
+const jetsam =
+  '2026-12-31 17:33:10.123 Df kernel[0:1a2b] memorystatus: killing_top_process pid 48213 [Google Chrome for Testing] (vm-compressor-space-shortage 0) 1843200KB - memorystatus_available_pages: 2481'
+const pressure = '2026-12-31 17:33:09.001 Df kernel[0:1a2b] memorystatus: memorystatus_available_pages: 3100 pressure level: warning'
 
 // As `journalctl -o short-precise` prints WebKit's release log: two lines that say a web process ended, one that
 // doesn't, and another program's line that only reads like one.
@@ -37,8 +42,9 @@ const elsewhere = 'Dec 16 00:33:31.000001 runnervm node[1234]: requestTerminatio
 const sample = (at: string, availableMb: number) =>
   JSON.stringify({at, availableMb, totalMb: 15983, largest: [{pid: 92568, name: 'WPEWebProcess', rssMb: 2861}]})
 
-test('kernelDeaths keeps the OOM killer, segmentation faults and traps, and nothing else', () => {
+test("kernelDeaths keeps the OOM killer, segmentation faults, traps and macOS's memorystatus kills, and nothing else", () => {
   assert.deepEqual(kernelDeaths([balloon, oom, oomSummary, segfault, trap].join('\n')), [oom, oomSummary, segfault, trap])
+  assert.deepEqual(kernelDeaths([pressure, jetsam].join('\n')), [jetsam])
 })
 
 test("webkitTerminations keeps WebKit's own lines that say a process ended, and not one that stopped responding", () => {

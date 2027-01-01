@@ -17,7 +17,7 @@ import {resolveTarget, rowTargets, type ProjectionSelection, type ProjectionTarg
 import {themeStyle} from '../theme.js'
 import {resolveSummaryFilter, rowViolations, verificationAnnotations, verificationView} from '../verification.js'
 import {type RequestChange, type ValueOf, speedRange, unit} from './controllable.js'
-import {createHostEnvironment, locale, mediumOf, noMedia, viewSelectable, type Media} from './environment.js'
+import {createHostEnvironment, mediumOf, noMedia, viewLocale, viewSelectable, type Media} from './environment.js'
 import {bothPanesDrawn, createRowFilter, filterActions, filterState} from './filtering.js'
 import {initialInteraction, type Interaction, type InteractionEvent} from './interaction.js'
 import {createMemos} from './memo.js'
@@ -266,7 +266,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
     const summaryItems = reporting.find(pane => pane.summary)?.summary
     // The figures as the renderer words them, which the host's filters and scope notices read, and as the bar says them.
     const counted = summaryOf(subject, summaryItemsOf(summaryItems))
-    const summary = localizedOf(counted, options.definitionCatalogs, locale())
+    const summary = localizedOf(counted, options.definitionCatalogs, viewLocale(options))
     // What the renderer draws beyond the host's Changes scope, to place its changes: none of it is hidden.
     // Each pane's own, together: a pane may draw context the other doesn't.
     const drawnContext = drawnOf(reporting[0]?.scopeContext, reporting[1]?.scopeContext)
@@ -365,6 +365,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
       connector: value('connector'),
       selectable,
       medium: mediumOf(options),
+      locale: viewLocale(options),
       search: filters.search,
       selectedId,
       selection,

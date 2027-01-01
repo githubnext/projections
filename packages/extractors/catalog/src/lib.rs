@@ -552,11 +552,13 @@ pub fn scope_paths(id: &str, inputs: &Value) -> Option<Vec<Named>> {
             Value::Array(items) => items.iter().map(|item| item.as_str().map(str::to_owned)).collect::<Option<_>>()?,
             _ => return None,
         };
+        // One that names the project itself (`./`, `././`) is `.`, so a file input that does names no file.
         let paths: Vec<String> = paths
             .into_iter()
             .map(|path| path.trim_start_matches("./").trim_end_matches('/').to_owned())
+            .map(|path| if path.is_empty() { ".".to_owned() } else { path })
             .collect();
-        (!paths.is_empty() && paths.iter().all(|path| !path.is_empty())).then_some(paths)
+        (!paths.is_empty()).then_some(paths)
     };
     let files = |value: &Value| named(paths(value)?, true);
     let files_or_folders = |value: &Value| named(paths(value)?, false);

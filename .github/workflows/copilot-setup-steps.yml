@@ -45,11 +45,14 @@ jobs:
           echo CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 >> "$GITHUB_ENV"
           nohup sudo rm -rf /usr/local/lib/android /usr/local/.ghcup /opt/ghc /usr/share/swift \
             /usr/local/julia* /opt/hostedtoolcache/PyPy /opt/hostedtoolcache/CodeQL >/dev/null 2>&1 &
+      # npm's cache, saved by every run but a pull request's, as .github/actions/node does: this file is the Copilot
+      # cloud agent's own setup, so it keeps its steps to public actions.
       - uses: actions/setup-node@v6.5.0
         with:
           node-version-file: .node-version
-          cache: npm
+          cache: ${{ github.event_name != 'pull_request' && 'npm' || '' }}
           cache-dependency-path: package-lock.json
+          package-manager-cache: false
       # Ruby 3.3, the Ruby SDK's floor, which its tests and the Rails built-ins' Ruby programs run on.
       - uses: ruby/setup-ruby@v1.349.0
         with:

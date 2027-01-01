@@ -63,6 +63,7 @@ const RULES: GraphRules = GraphRules {
         "dev",
     ],
     drawn_ids: &["project:", "package:"],
+    drawn_kinds: &[],
     owns: &[],
 };
 

@@ -404,8 +404,7 @@ A few special cases to know about:
 - dist generates `release.yml`'s action pins from `[dist.github-action-commits]`
   in `dist-workspace.toml` (exact tags despite the table name) and the download
   step from `.github/release-build-setup.yml`. Update tags there, run
-  `node tools/scripts/dist.mjs`, and then re-run `gh actions-lock`. A wider
-  token for dist's jobs fails `packages/cli/test/release.test.mjs`.
+  `node tools/scripts/dist.mjs`, and then re-run `gh actions-lock`.
 
 ### Vulnerabilities in dependencies
 

@@ -52,6 +52,9 @@ fn the_files_stage_rejects_what_the_inputs_reject() {
         (None, Some(" "), json!({"lockfile": " "})),
         (None, Some("../x.lock"), json!({"lockfile": "../x.lock"})),
         (Some("a.gemspec"), Some(""), json!({"gemspec": "a.gemspec", "lockfile": ""})),
+        // A declared path separates its folders with `/` alone, on every system.
+        (Some("my\\gem.gemspec"), None, json!({"gemspec": "my\\gem.gemspec"})),
+        (None, Some("app\\Gemfile.lock"), json!({"lockfile": "app\\Gemfile.lock"})),
     ] {
         let failure = run(directory.path(), by_hand(gemspec, lockfile)).expect_err(&inputs.to_string());
         let input = options(&json!({"inputs": inputs})).unwrap_err();

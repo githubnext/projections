@@ -355,6 +355,14 @@ fn alternative_discovery_globs_anchor_those_the_revision_uses_or_every_one_when_
     // A glob anchor resolves its steps as the glob a built-in selects with does.
     let cx = checkout(root.path());
     assert!(cx.subject_matches(".//src/*.json", &files).unwrap());
+    assert!(cx.subject_matches_any(&[".//src/*.json"], &files).unwrap());
+    // A trailing `/` is trimmed from both, so the anchor and the selection agree.
+    assert!(cx.subject_matches("src/*.json/", &files).unwrap());
+    assert!(
+        projections_extractor_sdk::glob("src/*.json/")
+            .unwrap()
+            .is_match(&files.iter().find(|file| file.ends_with(".json")).unwrap())
+    );
     assert!(
         projections_extractor_sdk::glob(".//src/*.json")
             .unwrap()

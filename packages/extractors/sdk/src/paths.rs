@@ -76,6 +76,18 @@ pub fn declared(declared: &str) -> Result<()> {
     Ok(())
 }
 
+/// `pattern`, a glob, as [`glob`] matches it and a glob anchor names it: without a trailing `/`, and with its `.` and
+/// `..` steps resolved by their text ([`lexical`]), as a declared path's are, so it matches what it names. An absolute
+/// one stays absolute, matching nothing of the revision.
+pub(crate) fn glob_pattern(pattern: &str) -> String {
+    let trimmed = pattern.trim_end_matches('/');
+    if has_dot_steps(trimmed) && !trimmed.starts_with('/') {
+        lexical(trimmed)
+    } else {
+        trimmed.to_owned()
+    }
+}
+
 /// Whether `pattern` has a `.` or `..` step, which [`glob`] and a glob anchor resolve by its text ([`lexical`]).
 pub(crate) fn has_dot_steps(pattern: &str) -> bool {
     pattern.split('/').any(|step| step == "." || step == "..")
@@ -275,12 +287,7 @@ pub fn without_bom(text: &str) -> &str {
 
 // These globs intentionally match the original extractor grammar, not shell braces/classes.
 pub fn glob(pattern: &str) -> Result<Regex> {
-    // Its `.` and `..` steps are resolved by their text, as a declared path's are, so it matches what it names.
-    let resolved = if has_dot_steps(pattern) {
-        lexical(pattern)
-    } else {
-        pattern.to_owned()
-    };
+    let resolved = glob_pattern(pattern);
     let mut source = String::from("^");
     let mut chars = resolved.chars().peekable();
     while let Some(c) = chars.next() {
@@ -313,6 +320,11 @@ pub fn globs(value: Option<&Value>, label: &str) -> Result<Vec<Regex>> {
             .iter()
             .map(|s| {
                 declared(s).map_err(|error| anyhow::anyhow!("{label}: {error}"))?;
+                ensure!(
+                    !s.starts_with('/'),
+                    "{label}: {}",
+                    crate::say::say(crate::contract::messages::PATH_OUTSIDE_REPOSITORY, &[("path", s)])
+                );
                 glob(s)
             })
             .collect(),
@@ -437,6 +449,13 @@ mod separator_tests {
             error.to_string(),
             "inputs.exclude: Use / to separate the folders of a declared path, not \\: schema\\*.graphql"
         );
+        // An absolute one is refused before its steps are resolved, which would make it relative.
+        let error = globs(Some(&serde_json::json!(["/./schema/*.graphql"])), "inputs.paths").unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "inputs.paths: Path must stay within the repository: /./schema/*.graphql"
+        );
+        assert!(!glob("/./schema/*.graphql").unwrap().is_match("schema/a.graphql"));
     }
 
     #[test]

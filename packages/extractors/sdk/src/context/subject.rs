@@ -83,11 +83,8 @@ impl Context {
     /// wildcard outside a declared scope isn't one this extractor can check, so
     /// it is left out, and it is an error only when every one is.
     pub fn subject_matches_any(&self, patterns: &[&str], files: &[String]) -> Result<bool> {
-        // As subject_matches normalizes them, so an alternative is matched as it is anchored.
-        let patterns: Vec<&str> = patterns
-            .iter()
-            .map(|pattern| pattern.trim_start_matches("./").trim_end_matches('/'))
-            .collect();
+        // Each as written: subject_matches normalizes it as the glob a built-in selects with does ([`Self::glob_anchor`]).
+        let patterns: Vec<&str> = patterns.to_vec();
         // Only an alternative outside the scope is left out: one that isn't a valid anchor is still an error.
         let mut reachable = vec![];
         for pattern in &patterns {
@@ -120,7 +117,7 @@ impl Context {
         if !crate::paths::has_dot_steps(pattern) {
             return Ok(name);
         }
-        let resolved = crate::paths::lexical(pattern);
+        let resolved = crate::paths::glob_pattern(pattern);
         self.anchor_path(pattern, &resolved)?;
         ensure!(
             !resolved.is_empty(),

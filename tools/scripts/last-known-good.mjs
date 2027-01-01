@@ -11,7 +11,9 @@ import {appendFileSync} from 'node:fs'
 import {branchMove, commitVerdict} from '../cli/src/lib/last-known-good.ts'
 import {ghCommitRuns} from '../cli/src/lib/last-known-good-github.ts'
 
-const {GITHUB_REPOSITORY: repo, HEAD_SHA: sha, GITHUB_STEP_SUMMARY: summary, MOVE: moveIt} = process.env
+const {GITHUB_REPOSITORY: repo, HEAD_SHA: sha, GITHUB_STEP_SUMMARY: summary, MOVE: moveFlag} = process.env
+// Only MOVE=1 writes: any other value, MOVE=0 included, only reports.
+const moveIt = moveFlag === '1'
 const branch = 'last-known-good'
 if (!repo || !sha) throw new Error('GITHUB_REPOSITORY and HEAD_SHA are required')
 

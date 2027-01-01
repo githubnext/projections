@@ -106,4 +106,9 @@ test('the branch stays put for a commit off main, behind or beside it, and the n
   assert.match(result.stdout, /\x60last-known-good\x60 can fast-forward at c{12}/u)
   assert.ok(result.stdout.includes(`MOVE=1 GITHUB_REPOSITORY=${repo} HEAD_SHA=${commit} node tools/scripts/last-known-good.mjs`))
   assert.deepEqual(nightly.writes(), [])
+  // Only MOVE=1 writes.
+  const zero = fakeGh({onMain: 'identical'})
+  t.after(zero.cleanup)
+  assert.equal(zero.run({MOVE: '0'}).status, 0)
+  assert.deepEqual(zero.writes(), [])
 })

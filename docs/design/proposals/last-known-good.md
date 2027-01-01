@@ -151,8 +151,9 @@ never on a fork's pull request, so no fork code runs in its context, and it
 reads nothing a pull request author writes.
 
 The branch's ruleset blocks deletion and non-fast-forward updates for everyone,
-with no bypass actors. A ref update starts no CI of its own: the commit's runs
-already happened on `main`.
+with no bypass actors. A move is a push, but it starts no CI: every workflow's
+`push` trigger names its branches (`main`, `release/*`) or tags, never
+`last-known-good`, and the commit's runs already happened on `main`.
 
 ### Cost
 

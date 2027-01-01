@@ -1,5 +1,5 @@
 // The concept table of the extractor SDK contract (sdk.ts): each concept every SDK shares, and each SDK's names for
-// it, which tools/sdkgen writes into docs/contracts/extractors.md and extractor-sdks.test.mjs checks the SDKs declare.
+// it, which tools/sdkgen writes into docs/contracts/extractor-sdks.md and extractor-sdks.test.mjs checks the SDKs declare.
 import type {SdkConcept} from './sdk.js'
 import {libraryConcepts} from './sdk-concepts-libraries.js'
 

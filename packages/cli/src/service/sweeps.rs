@@ -329,6 +329,7 @@ pub(super) async fn sweep_thumbnail(state: &Arc<ServiceState>, query: Option<&st
     let (repo, trust, cancel) = (state.repo.clone(), state.trust, state.rendering_cancel.clone());
     let stopped = cancel.clone();
     let request = move |mode| crate::snapshot::Request {
+        locale: None,
         document: comparison.as_ref().clone(),
         repo: repo.clone(),
         trust,

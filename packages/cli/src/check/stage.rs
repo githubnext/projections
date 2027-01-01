@@ -100,6 +100,7 @@ pub(super) async fn renderer_checks(
             executable: &executable,
             transport: browser::Transport::default(),
             sandbox,
+            locale: None,
             width: 1280,
             height: 800,
             scale: 1.0,

@@ -89,8 +89,12 @@ const messages$1 = {
     'The extraction is {bytes} bytes, more than the {maxBytes} the runner reads; raise execution.maxOutputBytes or extract less',
   /** Said when a subject anchor is empty or not a path. */
   anchorInvalid: 'An anchor of the subject is a nonempty project-relative path or glob, not {anchor}',
-  /** Said when a subject anchor leaves the project. */
-  anchorOutsideProject: "The anchor {anchor} isn't within the project; name it relative to the project",
+  /** Said when a subject anchor leaves the repository. */
+  anchorOutsideProject: "The anchor {anchor} isn't within the repository; name it relative to the project",
+  /** Said when a path an extractor reads leaves the repository: it is absolute, holds a NUL, or climbs above the root with `..`. */
+  pathOutsideRepository: 'Path must stay within the repository: {path}',
+  /** Said when a path the definition declares (an input, a subject anchor or a scope) holds a `\`, which no declared path may, on any system. */
+  pathBackslash: 'Use / to separate the folders of a declared path, not \\: {path}',
   /** Said when a subject anchor is outside the definition's declared scope. */
   anchorOutsideScope: "The anchor {anchor} is outside the declared scope ({scope}); declare it in the definition's scope",
   /** Said when no subject anchor exists, and the extraction has items. */

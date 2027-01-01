@@ -134,10 +134,10 @@ variances:
     reason: "The Projections workflow's jobs: GitHub Actions resolves a job's `needs` only within its own workflow, so every job ci-ok aggregates, its plan output and its ci-ok and ci-miss entries live here. Each job's steps live in a composite action under .github/actions/, except windows-node's suites, each a line that adds its failure to the job's, and the toolchain they need that no composite action installs (Swift's)."
     metrics:
       scc.code_lines:
-        max: 517
-  docs/contracts/extractors.md:
+        max: 530
+  docs/contracts/extractor-sdks.md:
     kind: declarative
-    reason: "The extractor contract, with the SDK concept table tools/sdkgen writes from packages/schemas/src/sdk-concepts.ts: a row names a concept in every SDK, one column each, and a Markdown table row can't wrap."
+    reason: "The extractor SDKs' page, with the SDK concept table tools/sdkgen writes from packages/schemas/src/sdk-concepts.ts: a row names a concept in every SDK, one column each, and a Markdown table row can't wrap."
     metrics:
       filesystem.longest_line:
         max: 467

@@ -79,7 +79,7 @@ function workspaceCommands(context: GateContext, script: string): Plan {
  */
 function leftOverMessage(release: VersionChange, mergingBack: boolean): string {
   if (mergingBack) {
-    return `This merge brings back a fragment the release ${release.to}'s version commit folded, likely kept while resolving a merge of main into the release branch. Delete it there (git rm), keeping the fragments merged after the cut, and don't fold again: ${TOOLS} version ${release.to} would pull those into this release`
+    return `This merge keeps a fragment from the release ${release.to}'s cut, which its version commit folds: likely one kept while resolving a merge of main into the release branch, or one the fold missed. Delete it there (git rm), with its note in CHANGELOG.md, keeping the fragments merged after the cut, and don't fold again: ${TOOLS} version ${release.to} would pull those into this release`
   } else {
     return `This change releases ${release.to} (from ${release.from}), but this fragment is still in ${fragmentDirectory}/: it merged after the release's bump, so its change would ship in ${release.to} without its note. Run ${TOOLS} version ${release.to} again on the release branch to fold it into CHANGELOG.md`
   }
@@ -89,15 +89,15 @@ function releaseFragmentsPlan(context: GateContext): Plan {
   if (!context.base) return {skip: 'no base commit to compare the release version with'}
   const release = releaseSince(context.root, context.base)
   if (!release) return {skip: 'not a release: the release version is unchanged'}
-  // A merge whose side folded fragments is a release branch coming back: fragments merged after its cut stay for the
-  // next release, and only one at a path it folded is left over. Otherwise every fragment still here is, and so is
+  // A merge with a version commit on one side is a release branch coming back: fragments merged after its cut stay for
+  // the next release, and only one at a path it folded is left over. Otherwise every fragment still here is, and so is
   // every one under a bump not committed yet, which the merge at HEAD says nothing about.
   const committed = cargoVersion(git(context.root, ['show', 'HEAD:./Cargo.toml']) ?? '') === release.to
   if (committed && mergedSideOutOfReach(context.root)) {
     return {skip: "a merge whose release side this shallow checkout doesn't hold: the release-fragments job reads it"}
   }
   const folded = committed ? foldedOnMergedSide(context.root) : undefined
-  const mergingBack = folded !== undefined && folded.size > 0
+  const mergingBack = folded !== undefined
   const leftOver = (file: string) => !mergingBack || folded.has(file)
   return {
     internal: () =>

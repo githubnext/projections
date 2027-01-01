@@ -4,7 +4,10 @@ To show reviewers what a pull request changes on the pull request itself, add a
 second workflow that runs when the one with the Projections step completes. It
 calls the pull request workflow,
 `githubnext/projections/.github/workflows/pull-request.yml`, pinned at the same
-version as the step:
+version as the step. `@v0` below follows each v0 release: to run only a release
+you've reviewed, call it by that release's full commit SHA
+([Pin the Action](pinning.md#the-pull-request-workflows-a-commit-sha)), since a
+lockfile doesn't pin a reusable workflow.
 
 ```yaml
 # .github/workflows/projections-pull-request.yml
@@ -298,6 +301,9 @@ jobs:
       contents: write # the images, on projections-snapshots
       pull-requests: write # the comment
 ```
+
+Call both workflows at the same version: pinned, at the same release's commit
+SHA ([Pin the Action](pinning.md#the-pull-request-workflows-a-commit-sha)).
 
 Its `branch` input names another branch. The comment goes out first, linking the
 artifact, and gains its images when the images step finishes, shortly after. For

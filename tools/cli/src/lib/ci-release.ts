@@ -1,8 +1,9 @@
 // Whether a commit is a release's version commit: its change from its parent is what `tools version <version>` writes
 // and nothing else (release-bump.ts, changelog-notes.ts). Such a push to a release branch runs the release set
 // (.github/ci-rules.json `release`) instead of everything: no code changed since the cut, whose own full run passed.
-// The CI planner reads this before any install, so it imports nothing beyond Node and repo.ts; the `release-commit`
+// The CI planner reads this before any install, so it imports nothing beyond Node, repo.ts and fragment-path.ts; the `release-commit`
 // gate, which `quick` runs, then checks the change is exactly what the bump writes (release-commit.ts).
+import {isFragmentPath} from './fragment-path.ts'
 import {git} from './repo.ts'
 
 /** The manifests whose version lines the bump sets, by file name. */
@@ -49,6 +50,7 @@ export function notVersionBump(root: string, parent: string): string | undefined
   const to = workspaceVersion(git(root, ['show', 'HEAD:./Cargo.toml']) ?? '')
   if (!from || !to) return "the release version can't be read on both sides"
   if (from === to) return `the release version is ${to} on both sides`
+  if (git(root, ['rev-parse', '--verify', '--quiet', 'HEAD^2']) !== undefined) return 'it is a merge, not a version commit'
   const listed = git(root, ['diff', '--name-status', '--no-renames', parent, 'HEAD'])
   if (listed === undefined) return `Git can't compare it with ${parent}`
   for (const line of listed.split('\n').filter(Boolean)) {
@@ -62,7 +64,8 @@ export function notVersionBump(root: string, parent: string): string | undefined
 /** Why one changed file isn't part of the bump, or undefined when it is. */
 function fileReason(root: string, parent: string, status: string, path: string, from: string, to: string): string | undefined {
   if (path === 'CHANGELOG.md') return status === 'M' ? undefined : `CHANGELOG.md is ${status}, not edited`
-  if (path.startsWith(fragments)) return status === 'D' ? undefined : `${path} is ${status}: the bump only deletes fragments`
+  if (isFragmentPath(path)) return status === 'D' ? undefined : `${path} is ${status}: the bump only deletes fragments`
+  if (path.startsWith(fragments)) return `${path} (${status}) isn't a fragment the bump folds`
   if (status !== 'M' || !versionLinesOnly(path)) return `${path} (${status}) isn't a file the bump edits`
   const diff = git(root, ['diff', '--unified=0', '--no-color', parent, 'HEAD', '--', path])
   if (diff === undefined) return `Git can't compare ${path}`

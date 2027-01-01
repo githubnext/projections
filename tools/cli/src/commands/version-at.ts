@@ -2,6 +2,7 @@
 // the commit's own CI runs (lib/last-known-good.ts), switches to a new `release/<version>` branch there, and undoes
 // that when the bump stops before changing anything.
 import {shortCommitLength} from '../constants.ts'
+import {workspaceVersion} from '../lib/ci-release.ts'
 import {commitVerdict, type CommitRun} from '../lib/last-known-good.ts'
 import {ghCommitRuns} from '../lib/last-known-good-github.ts'
 import {git} from '../lib/repo.ts'
@@ -59,6 +60,12 @@ export function prepareAt(root: string, at: string, version: string, options: At
     throw new UsageError(
       `${at} (${short}) isn't on origin/main`,
       'A release is prepared at a commit on main: git fetch origin main, then pick one',
+    )
+  }
+  if (workspaceVersion(git(root, ['show', `${commit}:./Cargo.toml`]) ?? '') === version) {
+    throw new UsageError(
+      `${at} (${short}) is already at ${version}`,
+      'A release is cut at a commit before its bump: name the next version, or an earlier commit. Nothing was changed',
     )
   }
   if (git(root, ['status', '--porcelain']) !== '') {

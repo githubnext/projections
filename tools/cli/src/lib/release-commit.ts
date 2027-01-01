@@ -6,13 +6,14 @@ import {mkdtempSync, readFileSync, rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {notVersionBump, workspaceVersion} from './ci-release.ts'
+import {isFragmentPath} from './fragment-path.ts'
 import type {Plan} from './gates.ts'
 import type {Problem} from './problems.ts'
 import {setReleaseVersion} from './release-bump.ts'
 import {git} from './repo.ts'
 
 /** Files the bump's fold writes, whose content the maintainer may edit (CHANGELOG.md), or deletes (fragments). */
-const folded = (path: string) => path === 'CHANGELOG.md' || path.startsWith('changelog.d/')
+const folded = (path: string) => path === 'CHANGELOG.md' || isFragmentPath(path)
 
 /**
  * The files where HEAD differs from what the bump writes at `base`: a file the commit changes that the bump doesn't,

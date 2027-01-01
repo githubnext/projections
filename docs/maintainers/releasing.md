@@ -285,12 +285,13 @@ squash-merges ([merging](merging.md)).
    `CHANGELOG.md`, commit the result as one commit, the version commit, and push
    the branch: `git push -u origin release/0.2.0`.
 2. **Prove the version commit.** A push to a `release/*` branch whose commit is
-   the bump alone runs the release set (`release` in `.github/ci-rules.json`):
-   the builds, lockfiles, documentation, packages and dist's plan the bump could
-   break. Anything else there runs everything. Wait for its `ci-ok`, re-running
-   a flaky job if one fails; the release approval needs it and a known good cut.
-   An older cut's push runs nothing, and `tools version --at` says to start it.
-   A real failure is fixed on `main`, then cut again.
+   the bump alone, on a `main` commit, runs the release set (`release` in
+   `.github/ci-rules.json`): the builds, lockfiles, documentation, packages and
+   dist's plan the bump could break. Anything else there runs everything. Wait
+   for its `ci-ok`, re-running a flaky job if one fails; the release approval
+   needs it and a known good cut. An older cut's push runs nothing, and
+   `tools version --at` says to start it. A real failure is fixed on `main`,
+   then cut again.
 3. **Merge back.** Open a pull request from `release/0.2.0` into `main`, with
    the `no changelog` label, and have its notes approved. Merge it with **Create
    a merge commit**, not squash: only a release branch merging back uses a merge
@@ -486,63 +487,8 @@ leave `v0` untouched.
 
 ## Recovering a failed release
 
-Release tags are immutable, and a release runs the workflows at its tag, so a
-fixed workflow can't rerun a release whose tag already exists. Rerunning the
-run's failed jobs (`gh run rerun <run> --failed`) only helps when the failure
-was transient. Otherwise, if the run got past **Release approval / Approve and
-attest** (the assets are built, proved, approved and attested), finish the
-release by hand from that run's artifacts. Don't do this for a run that failed
-before approval: the approval is the release's human review, so cut a new
-version instead.
-
-1. Download the assets that announce would attach: every `artifacts-*` artifact
-   except the granular manifests.
-
-   ```sh
-   tag=v0.2.0
-   run=<the Release run's ID>
-   gh run download "$run" --pattern 'artifacts-*' --dir downloaded
-   mkdir release
-   find downloaded -type f ! -name '*-dist-manifest.json' -exec cp {} release/ \;
-   ```
-
-2. Write the notes from `dist-manifest.json`, fitted to GitHub's limit as the
-   workflow would. Run the script from an up-to-date checkout of the default
-   branch, since an older tag may not have it, with the tag's `CHANGELOG.md`,
-   which the Fixes link points into:
-
-   ```sh
-   git fetch origin tag "$tag"
-   git show "$tag:CHANGELOG.md" > changelog-at-tag.md
-   node tools/scripts/release-notes.mjs draft --manifest release/dist-manifest.json \
-     --tag "$tag" --changelog changelog-at-tag.md --out notes
-   ```
-
-3. Create the release with every asset (add `--prerelease` for a prerelease). If
-   the run already drafted it, upload the assets to that draft and publish it
-   instead: `--clobber` replaces any a failed announce job uploaded, which is
-   also why rerunning announce alone fails after a partial upload:
-
-   ```sh
-   gh release create "$tag" --verify-tag --title "$(cat notes/title)" --notes-file notes/notes.md release/*
-   # or, with a draft (already a prerelease if it should be): gh release upload "$tag" release/* --clobber && gh release edit "$tag" --draft=false
-   ```
-
-4. Start the post-announce workflows the run never reached:
-
-   ```sh
-   gh workflow run publish-schemas.yml --ref "$tag" -f tag="$tag"
-   gh workflow run schemas-pages.yml --ref main
-   gh workflow run publish-npm.yml --ref "$tag" -f tag="$tag"
-   gh workflow run move-major-tag.yml --ref "$tag" -f tag="$tag"
-   ```
-
-   Schemas on GitHub Pages builds from every published release on the default
-   branch, so it takes no tag. Each is safe to run again. Schemas on GitHub
-   Pages and the major version tag never go backwards. But if a newer stable
-   release is already published, skip Publish schemas and Publish npm package:
-   they'd replace that release's current schemas with this tag's, and move npm's
-   `latest` tag back to this version.
+If a release run fails, follow
+[recovering a failed release](release-recovery.md).
 
 ## Trying a release locally
 

@@ -48,6 +48,10 @@
             "type": "boolean",
             "description": "A draft pull request"
           },
+          "release": {
+            "type": "boolean",
+            "description": "A push to a release branch whose commit is the version bump alone"
+          },
           "events": {
             "type": "array",
             "items": {

@@ -44,8 +44,8 @@
     "projects": ["webkit-desktop", "webkit-mobile"]
   },
   "draft": {
-    "description": "A draft pull request runs its cheap checks alone: format, lint, cargo check, a typecheck and the repository rules over what changed, documentation's checks and the workflow lockfile. Marking it ready for review runs its plan",
-    "jobs": ["docs", "quick", "actions-lock"],
+    "description": "A draft pull request runs its cheap checks alone: format, lint, cargo check, a typecheck and the repository rules over what changed, documentation's checks, the workflow lockfile and the workflow lint. Marking it ready for review runs its plan",
+    "jobs": ["docs", "quick", "actions-lock", "workflow-lint"],
     "only": ["quick"]
   },
   "files": [
@@ -97,6 +97,8 @@
         "rustfmt.toml",
         ".github/actionlint.yaml",
         ".github/dependabot.yml",
+        ".github/zizmor.yml",
+        ".github/requirements-zizmor.txt",
         ".dollarlint.toml",
         ".github/projections/**",
         ".projections-bookmarks.json",
@@ -456,6 +458,19 @@
     "actions-lock": {
       "description": "The workflow dependency lockfile verifies upstream: a change to a workflow or an action, and full runs",
       "when": {"changes": [".github/workflows/**", ".github/actions/**", "**/action.yml"]}
+    },
+    "workflow-lint": {
+      "description": "zizmor audits the workflows, the actions and Dependabot's configuration: a change to any of them or to zizmor's configuration or pin, and full runs",
+      "when": {
+        "changes": [
+          ".github/workflows/**",
+          ".github/actions/**",
+          "**/action.yml",
+          ".github/dependabot.yml",
+          ".github/zizmor.yml",
+          ".github/requirements-zizmor.txt"
+        ]
+      }
     }
   },
   "browser": {

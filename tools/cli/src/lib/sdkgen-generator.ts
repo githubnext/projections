@@ -58,7 +58,7 @@ export const sdkgenGenerator: Generator = {
     'packages/extractors/sdk-ruby/lib/githubnext/projections/schema.rb',
     'packages/extractors/sdk-ruby/lib/githubnext/projections/domains.rb',
     'packages/extractors/sdk-ruby/lib/githubnext/projections/domains/*.rb',
-    'docs/contracts/extractors.md',
+    'docs/contracts/extractor-sdks.md',
   ],
   // The contract's and the schemas' sources too: `tools fix --affected` plans once, before the schemas generator
   // rewrites what sdkgen reads.

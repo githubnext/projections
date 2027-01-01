@@ -12,6 +12,7 @@ export const CiPlanCase = Type.Object(
     each: Type.Optional(Type.Boolean({description: 'Plan each file as a change of its own, rather than all as one change'})),
     labels: Type.Optional(Type.Array(Type.String({minLength: 1}), {description: "The pull request's labels"})),
     draft: Type.Optional(Type.Boolean({description: 'A draft pull request'})),
+    release: Type.Optional(Type.Boolean({description: 'A push to a release branch whose commit is the version bump alone'})),
     events: Type.Optional(
       Type.Array(Type.String({minLength: 1}), {description: 'Plan for each of these GitHub Actions events (default pull_request)'}),
     ),

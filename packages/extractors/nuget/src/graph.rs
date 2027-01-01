@@ -180,6 +180,9 @@ impl Dependencies<'_> {
                 );
             }
         }
+        // What the lockfile says is drawn as it says it, never as a number: its data in the form the writer reads.
+        projections_extractor_sdk::numbers::mark_data(&mut entities);
+        projections_extractor_sdk::numbers::mark_data(&mut relationships);
         self.entities.extend(entities);
         self.relationships.extend(relationships);
         Ok(())

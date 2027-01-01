@@ -878,6 +878,26 @@ pub fn big_integer(value: &Value) -> Option<&str>
 
 The digits of an integer past 64 bits, which `parse` keeps as a marked string; `None` for any other value.
 
+### `numbers::literal`
+
+```rust
+pub fn literal(value: &Value) -> Value
+```
+
+`value`, in the form `parse` reads (a document parsed with `parse_yaml`, say), as literal JSON: each string as its
+document wrote it, and an integer past 64 bits as the nearest number JSON holds, which for one past any float's
+range is the largest float of its sign. Each value is converted alone, so one such integer leaves the rest literal.
+
+### `numbers::mark_data`
+
+```rust
+pub fn mark_data(entities: &mut [Value])
+```
+
+Each of `entities`' `data`, built of literal strings (names and versions a lockfile parser of its own read), in the
+form `parse` reads, which the extraction's writer writes: a string that starts with the integer mark gains a second
+one, so it's written as it was read, never as a number.
+
 ### `numbers::parse`
 
 ```rust
@@ -1140,6 +1160,27 @@ pub fn in_checkout(here: &Path) -> bool
 ```
 
 Whether a `.git` of any kind is at or above `here`: whether it is in a checkout, as excluding too much is safe.
+
+### `programs::interpreter`
+
+```rust
+pub fn interpreter(program: &str, path: &OsStr, windows: bool, excluded: &[&Path]) -> Result<PathBuf, NoInterpreter>
+```
+
+The interpreter `program`, a name without a directory, is on `path`: the first file named as
+`interpreter_file_name` says in an absolute directory of `path`, in order, that `super::admissible` approves
+outside `excluded`. A relative directory, which names a different directory from each place a program runs, is passed
+over. When there is none, the same files that may run, with nothing excluded, say why (`NoInterpreter`).
+
+### `programs::interpreter_file_name`
+
+```rust
+pub fn interpreter_file_name(program: &str, windows: bool) -> String
+```
+
+The file an interpreter `program` names in each directory of a search path: on `windows` `program.exe`, unless it
+already ends in `.exe`, as an interpreter there is an executable, never the batch file or extensionless shell script
+a version manager's shim directory holds under its name; elsewhere `program` itself.
 
 ### `programs::is_bare`
 
@@ -2164,6 +2205,8 @@ document says (a YAML manifest's `maximum: 9223372036854775807`) as it is.
 | Member | Signature | Description |
 |---|---|---|
 | `big_integer` | `pub fn big_integer(value: &Value) -> Option<&str>` | The digits of an integer past 64 bits, which `parse` keeps as a marked string; `None` for any other value. |
+| `literal` | `pub fn literal(value: &Value) -> Value` | `value`, in the form `parse` reads (a document parsed with `parse_yaml`, say), as literal JSON: each string as its document wrote it, and an integer past 64 bits as the nearest number JSON holds, which for one past any float's range is the largest float of its sign. Each value is converted alone, so one such integer leaves the rest literal. |
+| `mark_data` | `pub fn mark_data(entities: &mut [Value])` | Each of `entities`' `data`, built of literal strings (names and versions a lockfile parser of its own read), in the form `parse` reads, which the extraction's writer writes: a string that starts with the integer mark gains a second one, so it's written as it was read, never as a number. |
 | `parse` | `pub fn parse(source: &str) -> Result<Value>` | `source` as JSON, every integer exact: past 64 bits, its digits as a marked string (`big_integer`). A string value that starts with the mark gains a second one, which `string`, `text` and the extraction's writer remove. |
 | `read_written` | `pub fn read_written(extraction: &mut Value)` | An extraction another SDK's writer wrote, as an extractor holds it: what a program in another language that an extractor runs writes (a Python, Go or .NET built-in's), read back before the extractor's own writer, `crate::Context::finish`, writes it again. Each value of its items' `data` and its `metadata` is read as a replayed generated value is: each exact number as the number it is, each escaped key with one `~` less, and each string that starts with the mark given a second one. So the extraction is written as that writer wrote it, its exact numbers never escaped as real objects. Anything but an object is left as it is. |
 | `read_written_value` | `pub fn read_written_value(value: Value) -> Value` | A value a writer wrote, whole, as an extractor holds it (`read_written` for one value rather than an extraction's free-form data): for a document a writer wrote that an extractor puts inside its own data, such as a saved extraction or comparison it embeds, which `crate::Context::finish` then writes again as that writer wrote it. |
@@ -2254,6 +2297,8 @@ without trust only outside the same directories, by the absolute path checked (`
 | `has_directory` | `pub fn has_directory(program: &str) -> bool` | Whether `program` names a path with a directory in it, by this platform's separators (`.venv/bin/python`, or `.venv\Scripts\python.exe` on Windows): one found from where it runs, not on `PATH`. |
 | `Held` | `pub enum Held` | Why a path is the repository's, as `super::links_into` reports it. |
 | `in_checkout` | `pub fn in_checkout(here: &Path) -> bool` | Whether a `.git` of any kind is at or above `here`: whether it is in a checkout, as excluding too much is safe. |
+| `interpreter` | `pub fn interpreter(program: &str, path: &OsStr, windows: bool, excluded: &[&Path]) -> Result<PathBuf, NoInterpreter>` | The interpreter `program`, a name without a directory, is on `path`: the first file named as `interpreter_file_name` says in an absolute directory of `path`, in order, that `super::admissible` approves outside `excluded`. A relative directory, which names a different directory from each place a program runs, is passed over. When there is none, the same files that may run, with nothing excluded, say why (`NoInterpreter`). |
+| `interpreter_file_name` | `pub fn interpreter_file_name(program: &str, windows: bool) -> String` | The file an interpreter `program` names in each directory of a search path: on `windows` `program.exe`, unless it already ends in `.exe`, as an interpreter there is an executable, never the batch file or extensionless shell script a version manager's shim directory holds under its name; elsewhere `program` itself. |
 | `is_bare` | `pub fn is_bare(program: &str) -> bool` | Whether `program` is a bare name: one file name, with neither a directory, a drive (`C:tool`, drive-relative on Windows) nor an extension (`elixir`, `npm`), which a search path finds, on Windows with one of `WINDOWS_EXTENSIONS`. As Rust's own lookup reads it, any dot gives a name its extension, so `.cmd` has one. |
 | `is_batch` | `pub fn is_batch(program: &str) -> bool` | Whether `program` is a batch file as Rust's spawning reads its name: ending in `.bat` or `.cmd`, in any case, a file named only that (`.cmd`) too, with the trailing dots and spaces Windows drops from a file name (`tool.cmd.`) dropped first. |
 | `kept_directories` | `pub fn kept_directories(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<PathBuf>` | The directories of the search path `path` a program started without trust may search: the absolute ones outside every one of `excluded` and every checkout of their repositories, as named and with their links resolved, on `windows` without regard to case; none when one of `excluded` can't be resolved. Only directories are kept out: a kept directory may still hold a link into the repository that the user made, such as `npm link`'s, and a program run by that name runs it (`projections doctor` lists them: `links_into`). |
@@ -2262,6 +2307,7 @@ without trust only outside the same directories, by the absolute path checked (`
 | `NO_CURRENT_DIRECTORY` | `pub const NO_CURRENT_DIRECTORY: &str = "NoDefaultCurrentDirectoryInExePath"` | The variable whose presence stops Windows' own lookup of a bare name (`CreateProcessW`, and libuv's from 1.48) searching the working directory first: set for whatever else a bridge's program runs by name. |
 | `NO_GIT` | `pub const NO_GIT: &str = "-"` | `GIT_VARIABLE`'s value when no Git was found outside the repository: a value no path is, and never empty, which Windows may drop from an environment. |
 | `NO_SEARCH_PATH` | `pub const NO_SEARCH_PATH: &str = _` | The search path a child is given when no directory is left to search: on Unix `/dev/null`, an absolute path that is never a directory, so each lookup by name fails and moves on, where an empty `PATH` would search the directory the child runs in; on Windows empty, which searches no directory once `NoDefaultCurrentDirectoryInExePath` keeps the working directory out. |
+| `NoInterpreter` | `pub enum NoInterpreter` | Why `interpreter` found nothing. |
 | `or_no_search_path` | `pub fn or_no_search_path(joined: String) -> String` | `joined`, a search path for a child, or `NO_SEARCH_PATH` when it names no directory. |
 | `path_of` | `pub fn path_of(environment: &BTreeMap<String, String>, windows: bool) -> Option<OsString>` | The search path `environment` gives a child process: on `windows`, whose variable names ignore case, the last of its spellings (`PATH`, `Path`) in the map's order, which is the one the child sees, since a later one replaces an earlier; elsewhere `PATH` alone, as `Path` is another variable there. |
 | `Refused` | `pub enum Refused` | Why a process without trust doesn't start a program named by a path (`named_path`). |
@@ -3073,6 +3119,19 @@ Why a path is the repository's, as `super::links_into` reports it.
 |---|---|---|
 | `Inside` | `Inside` | It is in the repository, or a checkout of it: one excluded, one its Git directory records, or one whose `.git` leads into its Git directory. |
 | `Unplaced` | `Unplaced` | It can't be shown to be outside: a `.git` above it names a Git directory that can't be placed (links that go round, a `..` after what doesn't exist), so it is kept out as though it were the repository's. |
+
+### `programs::NoInterpreter`
+
+```rust
+pub enum NoInterpreter
+```
+
+Why `interpreter` found nothing.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Missing` | `Missing` | No file of the name that may run is in an absolute directory of the search path. |
+| `OnlyExcluded` | `OnlyExcluded(PathBuf)` | Every file of the name that may run is in a directory kept out, the first of them here, so the message can say where it is. |
 
 ### `programs::Refused`
 

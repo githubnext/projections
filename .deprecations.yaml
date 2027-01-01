@@ -154,12 +154,44 @@ deprecations:
     locations:
       - {path: packages/comparators/runtime/js/src/abi.ts, contains: "'cancelled'"}
 
+  - id: neighbor-group-id-prefix
+    kind: value
+    what: "`pk-fold:neighbours:`, the prefix a neighbor group card's ID had, which the kit still reads in a host's selection or focus (`--entity`)."
+    replacement: '`pk-fold:neighbors:`, the prefix the kit writes.'
+    deprecated: 0.16.0
+    remove: 0.17.0
+    note: No tracking issue yet.
+    locations:
+      - {path: packages/renderers/kit/src/scope-neighbor-ids.ts, contains: earlierNeighborGroupPrefix}
+      - {path: packages/renderers/kit/src/react/shell/kit-renderer.tsx, contains: currentRowId}
+
+  - id: renderer-testing-uk-names
+    kind: api
+    what: "The renderer testing library's UK-spelled names: the `OffCentreLabel` type, and the check IDs `label-centring` and `centred-pixels` as a caller names them in `checks`."
+    replacement: '`OffCenterLabel`, and the check IDs `label-centering` and `centered-pixels`, which the results always carry.'
+    deprecated: 0.16.0
+    remove: 0.17.0
+    note: No tracking issue yet.
+    locations:
+      - {path: packages/renderers/testing/src/types.ts, contains: OffCentreLabel}
+      - {path: packages/renderers/testing/src/types/check-id.ts, contains: EarlierCheckId}
+
+  - id: tetragon-unmodelled-field
+    kind: value
+    what: "`tetragon-policies`' `data.unmodelled`, the fields it doesn't model, under their earlier spelling."
+    replacement: '`data.unmodeled`, which holds the same fields.'
+    deprecated: 0.16.0
+    remove: 0.17.0
+    note: No tracking issue yet. Removing it changes the extraction of every item with fields it doesn't model.
+    locations:
+      - {path: packages/extractors/tetragon/src/policy/values.rs, contains: 'data["unmodelled"]'}
+
   - id: host-revision-label-parsing
     kind: api
     what: The host's `parseRevisionLabel` and `revisionLabelName`, and VS Code UI's `shortRevisionLabel`, which read a revision label's parts back from its text.
     replacement: "A choice's parts as data, `ExtractionChoice.revision` (a `RevisionFacts`), and the views' `beforeRevision` and `afterRevision`; `revisionName` for a revision's name."
-    deprecated: 0.16.0
-    remove: 0.17.0
+    deprecated: 0.17.0
+    remove: 0.18.0
     issue: 1903
     locations:
       - {path: packages/host/core/src/revision-label.ts, contains: 'export function parseRevisionLabel('}

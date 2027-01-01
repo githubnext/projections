@@ -10,7 +10,8 @@ rust-version.workspace = true
 anyhow = "1"
 projections-extractor-kubernetes-rendering = { path = "../kubernetes-rendering" }
 projections-extractor-sdk = { path = "../sdk" }
-projections-extractor-tetragon = { path = "../tetragon" }
+# `scripts`: a definition may compose the built-in with a Starlark script (experimental).
+projections-extractor-tetragon = { path = "../tetragon", features = ["scripts"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [dev-dependencies]

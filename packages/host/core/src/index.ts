@@ -43,7 +43,7 @@ export type {
   ScopeHidden,
   StageBinding,
 } from './projection.js'
-export {paintState, paintedAtFrameSize} from './projection/paint.js'
+export {paintState, paintedAtFrameSize, unpaintedPane, type UnpaintedPane} from './projection/paint.js'
 export type {PaintState, Painted} from './projection/paint.js'
 export {ProjectionStage} from './stage.js'
 // eslint-disable-next-line @typescript-eslint/no-deprecated -- The English title stays exported until it is removed.

@@ -103,9 +103,10 @@ enum Resolved {
     Workspace(String),
 }
 
-/// Parses one YAML document into JSON values, rejecting duplicate and non-string keys.
+/// Parses one YAML document into JSON values, rejecting duplicate and non-string keys: literal, each string as the
+/// document wrote it, as the lockfiles the other package managers write are read.
 pub fn yaml(text: &str, label: &str) -> Result<Value> {
-    projections_extractor_sdk::parse_yaml(text, label)
+    projections_extractor_sdk::parse_yaml(text, label).map(|value| projections_extractor_sdk::numbers::literal(&value))
 }
 
 fn version_text(value: &Value) -> Option<String> {

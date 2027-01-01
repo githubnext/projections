@@ -70,13 +70,14 @@ enforces is what would let them run without `--trust`
 Otherwise the CLI treats a scripted definition as its built-in:
 `projections doctor` checks the programs the built-in runs with the definition's
 inputs, and the network it reaches with them is declared and gated (`--offline`,
-`--remote`) as the built-in's is. One difference: the files the built-in's
-inputs name don't limit what a script's stages read, so the built-in's inferred
-scope doesn't apply: the definition's own `execution.scope` scopes it, else, in
-a nested project, the project's directory, as for any definition; sweeps don't
-take the built-in's relevance hints for it (give it `relevance` of its own); and
-`projections doctor` doesn't check the version of a lockfile the inputs name,
-since the script may read another.
+`--remote`) as the built-in's is, and it reads what the built-in reads: the
+scope its inputs imply, so a script that changes nothing can't rename an item
+([0127](../../.decisions/0127-a-scripted-built-in-reads-what-the-built-in-reads.md)).
+A script whose stages read other files lists them in `execution.scope`, which
+replaces that scope. Two differences: sweeps don't take the built-in's relevance
+hints for it (give it `relevance` of its own), and `projections doctor` doesn't
+check the version of a lockfile the inputs name, since the script may read
+another.
 
 ## What a script has
 
@@ -342,6 +343,99 @@ def pipeline(options, inputs):
 `terraform-modules`'
 [`tests/script.rs`](../../packages/extractors/terraform-modules/tests/script.rs)
 checks that it gives exactly the extraction the README's Rust stage does.
+
+## Terraform plans
+
+`terraform-infrastructure` offers the same, as `@projections/plan`:
+`"extractor": {"builtin": "terraform-infrastructure", "script": "<path>.star"}`.
+Its `options` are `planJsonPath`, or `terraformPath` with `planPath`, or
+`terraformPath` with `directory` and `planArguments`, as the built-in read them.
+
+- **`load("@projections/plan", "plan")`** gives `plan.defaults(options)`; the
+  stage names `plan.PLAN` and `plan.GRAPH`; a factory for each
+  (`plan.plan(path = None, saved = None, terraform = None, directory = None, arguments = None)`,
+  `plan.graph()`); and `plan.VERSION`.
+- **The context** is the graph context the lockfile readers share (below), over
+  the resources, data sources and modules the plan changes, after `plan.GRAPH`.
+  A value Terraform marks sensitive already reads `(sensitive value)`, so a
+  script can't copy it; what the plan says stays as it says it.
+
+```python
+load("@projections/plan", "plan")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return plan.defaults(options).after(plan.GRAPH, stage("acme/owners", owners))
+
+def owners(context):
+    for resource in context.entities(kind = "resource"):
+        if resource["data"]["type"].startswith("aws_db_"):
+            context.value(resource["id"], "owner", "data-platform")
+```
+
+## Azure what-if results
+
+`azure-what-if` offers the same, as `@projections/azure`:
+`"extractor": {"builtin": "azure-what-if", "script": "<path>.star"}`. Its
+`options` are its inputs, as the built-in read them.
+
+- **`load("@projections/azure", "azure")`** gives `azure.defaults(options)`; the
+  stage names `azure.WHAT_IF`, `azure.RESOURCES`, `azure.CONTAINMENT`,
+  `azure.REFERENCES` and `azure.DEPENDENCIES`; a factory for each
+  (`azure.what_if(path = None, template = None, az = None, template_file = None, scope = None, resource_group = None, mode = None, location = None, management_group_id = None, subscription = None, parameters = None)`,
+  `azure.resources(secret_words = [], identifiers = [], back_references = [])`,
+  `azure.containment()`, `azure.references(back_references = [])`,
+  `azure.dependencies()`); and `azure.VERSION`.
+- **Secrets are data.** `azure.resources` takes the words that, anywhere in a
+  property's name, say it holds a secret (`secret_words`, besides the
+  built-in's), and the name endings that say a property only identifies one
+  (`identifiers`, such as `id`). Both are case-insensitive, and nothing of the
+  script runs while the payloads are read.
+- **The context** is the graph context the lockfile readers share (below), over
+  the resources and resource groups, after `azure.CONTAINMENT`. A property that
+  holds a secret already reads `(sensitive value)`, so a script can't copy it;
+  what the what-if result says stays as it says it. `relationships()` includes
+  the references drawn so far. A resource a script removes is left out of the
+  later stages too, so the references and dependencies after it draw nothing to
+  it.
+
+```python
+load("@projections/azure", "azure")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    peppers = azure.resources(secret_words = ["pepper"])
+    return azure.defaults(options).replace(azure.RESOURCES, peppers).after(azure.DEPENDENCIES, stage("acme/owners", owners))
+
+def owners(context):
+    for vault in context.entities(type = "Microsoft.KeyVault/vaults"):
+        context.value(vault["id"], "owner", "security")
+```
+
+## Tetragon policies
+
+`tetragon-policies` offers the same, as `@projections/tetragon`:
+`"extractor": {"builtin": "tetragon-policies", "script": "<path>.star"}`. Its
+`options` are its inputs, as the built-in read them.
+
+- **`load("@projections/tetragon", "tetragon")`** gives
+  `tetragon.defaults(options)`; the stage names `tetragon.SOURCES`,
+  `tetragon.CRDS`, `tetragon.POLICIES`, `tetragon.AGENT`, `tetragon.KERNELS` and
+  `tetragon.WORKLOADS`; a factory for each
+  (`tetragon.sources(rendered = None, helm = None, kustomize = None, paths = None, exclude = None)`,
+  `tetragon.crds(paths = None)`, `tetragon.policies(namespace = None)`,
+  `tetragon.agent(path = None)`, `tetragon.kernels(path = None)`,
+  `tetragon.workloads(paths = None, namespace = None)`); and `tetragon.VERSION`.
+  `helm` and `kustomize` are dicts as `inputs.helm` and `inputs.kustomize`, and
+  run only as the definition's own inputs say.
+- **The context** is the graph context the lockfile readers share (below), over
+  the policies, probes, selectors, hooks and subjects, after
+  `tetragon.POLICIES`, and what the deployment stages after it add (the agent,
+  kernels and workloads, and their findings). What the policies say stays as
+  they say it. A policy a script removes takes its probes and selectors with it,
+  and no workload is related to it. Its
+  [README](../../packages/extractors/tetragon-policies/README.md) has an
+  example.
 
 ## Dependency lockfiles
 

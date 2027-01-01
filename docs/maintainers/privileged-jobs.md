@@ -18,6 +18,12 @@ their mirror repository (Packagist clones it) to replace its files with the
 verified archive's and push. tag-go-module's `tag` job creates the tag through
 the API and checks out nothing.
 
+A privileged job also restores no cache. A cache is shared by the repository's
+runs, pull requests' included, so a job that restored one would run what another
+run saved with its credentials. So no cache step runs in it, and each setup
+action in it sets its caching off explicitly, as `npm run check:workflow-caches`
+checks ([linting](linting.md#workflows)).
+
 Each workflow that acts on a release tag first runs a `provenance` job
 (`.github/actions/release-provenance`), which its privileged job needs: every
 publish workflow, the Swift mirror, move-major-tag and tag-go-module. It has

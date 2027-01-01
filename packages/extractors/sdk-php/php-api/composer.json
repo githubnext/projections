@@ -1,6 +1,6 @@
 {
   "name": "githubnext/projections-php-api",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "The php-public-api built-in's library for the Projections PHP extractor SDK: a Composer package's public API, read statically, as stages a team composes its own conventions with",
   "type": "library",
   "license": "MIT",

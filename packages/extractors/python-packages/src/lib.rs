@@ -188,8 +188,8 @@ impl<'c> Database<'c> {
                 .find(|file| present.contains(file.as_str()))
                 .unwrap_or_else(|| manifest_path.clone())
         };
-        // One the revision lists is its subject as listed, its name a `\` may be part of where the system allows one;
-        // the manifest it lacks is checked as the declared path it's derived from.
+        // A file the revision lists is recorded as the subject by its listed name, which may hold a `\` where the
+        // system allows one. A manifest the revision lacks is checked as the declared path it's derived from.
         let exists = if present.contains(anchor.as_str()) {
             cx.subject_found(&anchor, true);
             true

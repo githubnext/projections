@@ -627,6 +627,19 @@ test('npm publishing, once configured, needs a protected npm environment', async
   await assertEnvironmentCheck(t, protection.run, 'npm')
 })
 
+test('schema publishing, once configured, needs a protected schemas environment before anything is staged', async t => {
+  const {configured, stage} = (await workflow('publish-schemas.yml')).jobs
+  // GitHub would create a missing environment unprotected, and the Azure federated credential trusts the environment.
+  assert.deepEqual(configured.permissions, {actions: 'read'})
+  const protection = configured.steps[1]
+  assert.equal(protection.if, "steps.check.outputs.ready == 'true'")
+  assert.deepEqual(protection.env, {GH_TOKEN: '${{ github.token }}', ENVIRONMENT: 'schemas', TAGS: 'v*.*.*'})
+  await assertEnvironmentCheck(t, protection.run, 'schemas')
+  // A failed check fails the configured job, so the job that stages the files to publish never runs.
+  assert.equal(stage.needs, 'configured')
+  assert.equal(stage.if, "needs.configured.outputs.ready == 'true'")
+})
+
 test('npm publishing packs every npm package the release attaches, each after those it requires, and publishes the tarballs', async () => {
   const {pack, publish} = (await workflow('publish-npm.yml')).jobs
   const packing = pack.steps.find(step => step.name === 'Pack the packages')

@@ -2482,6 +2482,11 @@ fn html_pages_hold_custom_renderers_under_the_trust_rule() {
         !custom.contains("data:font/woff2"),
         "the custom renderer holds no second copy of the page script's fonts"
     );
+    assert_eq!(
+        export_data(&output.path().join("merged-trusted.html"))["customFontsShared"],
+        true,
+        "the page puts the fonts back in it"
+    );
     let ((custom, builtins), notes) = export("withheld.html", &["show", &changed, "-p", "files"]);
     assert!(notes.contains("needs --trust"), "{notes}");
     assert!(custom.is_none(), "a changed renderer is left out without --trust");

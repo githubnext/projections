@@ -90,15 +90,15 @@ export function exportAssets(data: ExportData, nonce: string): InspectorAssets {
 }
 
 /**
- * `data` with the bundled fonts its renderer documents, built-in and custom, name by placeholder put back
- * (`withBundledFonts`).
+ * `data` with the bundled fonts its renderer documents name by placeholder put back (`withBundledFonts`): every
+ * built-in one's, and the custom renderer's when the CLI named them in it (`customFontsShared`).
  */
 function withRendererFonts(data: ExportData): ExportData {
   const documents = Object.fromEntries(Object.entries(data.renderers.documents).map(([name, source]) => [name, withBundledFonts(source)]))
   return {
     ...data,
     renderers: {...data.renderers, documents},
-    ...(data.custom === undefined ? {} : {custom: withBundledFonts(data.custom)}),
+    ...(data.custom !== undefined && data.customFontsShared ? {custom: withBundledFonts(data.custom)} : {}),
   }
 }
 

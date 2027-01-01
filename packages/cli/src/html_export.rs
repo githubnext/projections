@@ -357,7 +357,12 @@ pub fn export(request: &Request) -> Result<Exported> {
         if artifact.is_some() && request.renderer_bundle.is_some() {
             data["origin"] = json!(custom.merged_origin(&request.document));
         }
-        data["custom"] = json!(packed(fonts::shared(&custom.html, &fonts).as_bytes())?);
+        if let Some(html) = fonts::shared_custom(&custom.html, &fonts) {
+            data["custom"] = json!(packed(html.as_bytes())?);
+            data["customFontsShared"] = json!(true);
+        } else {
+            data["custom"] = json!(packed(custom.html.as_bytes())?);
+        }
     } else if let Some(reason) = &withheld
         && document_renderer::bundle(&request.document).is_some()
     {

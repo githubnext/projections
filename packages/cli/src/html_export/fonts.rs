@@ -32,6 +32,17 @@ pub(super) fn shared(document: &str, fonts: &HashMap<usize, String>) -> String {
     out
 }
 
+/// A custom renderer's `document` with each of `fonts` it holds named by its placeholder, when it holds any and nothing
+/// of its own reads as a placeholder: the page puts fonts back only in a custom document the CLI rewrote (the export's
+/// `customFontsShared`), and a token already in it would be read as one.
+pub(super) fn shared_custom(document: &str, fonts: &HashMap<usize, String>) -> Option<String> {
+    if document.contains(PLACEHOLDER) {
+        return None;
+    }
+    let shared = shared(document, fonts);
+    (shared != document).then_some(shared)
+}
+
 /// Every font `data:` URL in `text`, in order.
 fn urls(text: &str) -> Vec<&str> {
     let base64 = |character: char| character.is_ascii_alphanumeric() || matches!(character, '+' | '/' | '=');
@@ -64,6 +75,21 @@ mod tests {
                 length("BBBBBB==")
             )
         );
+    }
+
+    #[test]
+    fn a_custom_renderer_document_is_rewritten_only_when_it_holds_a_font_and_no_placeholder_of_its_own() {
+        let script = format!(r#"const a="{FONT_URL}AAAA";"#);
+        let fonts = of_script(&script);
+        let placeholder = format!("{PLACEHOLDER}{}", FONT_URL.len() + 4);
+        let document = format!("@font-face{{src:url({FONT_URL}AAAA)}}");
+        assert_eq!(
+            shared_custom(&document, &fonts),
+            Some(format!("@font-face{{src:url({placeholder})}}"))
+        );
+        // Its own text that reads as a placeholder would be taken for one, so the document keeps its fonts.
+        assert_eq!(shared_custom(&format!("{document}<p>{placeholder}</p>"), &fonts), None);
+        assert_eq!(shared_custom(&format!("@font-face{{src:url({FONT_URL}CC)}}"), &fonts), None);
     }
 
     #[test]

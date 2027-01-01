@@ -31,6 +31,11 @@ export interface ExportFile {
   /** The document's custom renderer's document, when it draws with one the CLI could serve. */
   custom?: Packed
   /**
+   * The custom renderer's document names the page script's fonts by placeholder (`withBundledFonts`): only then does
+   * the page put them back, so text of its own that reads as a placeholder stays as it is.
+   */
+  customFontsShared?: true
+  /**
    * Why the page draws with the built-in renderer for its schema though its definition names a custom renderer (left
    * out of a pull request artifact page too large with it, say), in the CLI's words.
    */
@@ -64,6 +69,7 @@ export interface ExportData {
   engine: {worker: string; wasm: Uint8Array<ArrayBuffer>; comparator: Uint8Array<ArrayBuffer>} | {saved: SavedAnswers}
   renderers: {catalog: unknown; documents: Record<string, string>}
   custom?: string
+  customFontsShared?: true
   withheld?: string
   origin?: string
   theme?: ThemeChoice
@@ -117,6 +123,7 @@ function isExport(value: unknown): value is ExportFile {
     isRecord(value.renderers) &&
     strings(value.renderers.documents) &&
     (value.custom === undefined || typeof value.custom === 'string') &&
+    absentOr(value.customFontsShared, true) &&
     (value.withheld === undefined || typeof value.withheld === 'string') &&
     (value.origin === undefined || typeof value.origin === 'string') &&
     (value.theme === undefined || isThemeChoice(value.theme)) &&
@@ -187,6 +194,7 @@ export async function unpackExport(file: ExportFile): Promise<ExportData> {
     engine: unpackedEngine,
     renderers: {catalog: file.renderers.catalog, documents: Object.fromEntries(documents)},
     ...(custom === undefined ? {} : {custom}),
+    ...(file.customFontsShared ? {customFontsShared: true as const} : {}),
     ...(file.withheld === undefined ? {} : {withheld: file.withheld}),
     ...(file.origin === undefined ? {} : {origin: file.origin}),
     ...(file.theme === undefined ? {} : {theme: file.theme}),

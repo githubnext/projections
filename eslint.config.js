@@ -299,6 +299,8 @@ export default defineConfig(
       'packages/host/core/**',
       // Re-exports `loadRendererCatalog` alongside `rendererCatalog` for hosts wrapping a custom request.
       'packages/host/inspector/src/mount.tsx',
+      // Reads the catalog written into the exported page; `startInspector` reports its failure and retries it.
+      'packages/host/inspector/src/export/page.ts',
       '**/test/**',
       '**/browser/**',
       '**/*.{test,spec}.*',

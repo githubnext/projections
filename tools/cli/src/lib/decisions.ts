@@ -113,10 +113,22 @@ const citation = /\.decisions\/(\d{4})|\b[Dd]ecisions? (?:record )?(\d{4})(?![\d
 
 /**
  * A record's ID written on its own: `(NNNN)`, `NNNN's`, `as NNNN allows`, the second ID of `decisions NNNN and NNNN`,
- * or the ID that starts a line after a wrapped `(decision`. Never one inside a word, a path, a version, a date, a hex
- * value, a quoted string or code: `0x`, `v0.`, `2026-`, `#` or a quote, bracket or backtick before it.
+ * or the ID that starts a line after a wrapped `(decision`. Never one inside a word, a path, a file name, a version, a
+ * date or a hex value: `0x`, `v0.`, `2026-`, `#`, a slash or a quote before it, or a slash, `.py` or `-` after it.
+ * Nor one inside a quoted string, a code span or braces ({@link outsideQuotes}).
  */
-const bareId = /(?<![\w.#:/\\'"\x60{-])(0\d{3})(?![\w:"\x60}-]|'(?!s\b)|\.\d)/gu
+const bareId = /(?<![\w.#:/\\'"\x60{-])(0\d{3})(?![\w:"\x60}/\\-]|'(?!s\b)|\.\w)/gu
+
+/**
+ * Spans a bare ID inside isn't a citation: a code span, a double-quoted string, a single-quoted one (its quote not
+ * part of a word, so an apostrophe never opens one), and braces, each closed on the same line.
+ */
+const quoted = /\x60[^\x60]*\x60|"[^"]*"|\B'[^']*'\B|\{[^{}]*\}/gu
+
+/** A line with its quoted strings, code spans and braces blanked out, so the columns of what's left don't move. */
+export function outsideQuotes(text: string): string {
+  return text.replaceAll(quoted, span => ' '.repeat(span.length))
+}
 
 /** The lines git finds for an extended regular expression in the tracked text files, less the exempt ones. */
 function grep(root: string, pattern: string): {file: string; line: number; text: string}[] {
@@ -141,6 +153,7 @@ export function citationProblems(root: string, ids: ReadonlySet<string>): Proble
   )
   const bare = grep(root, String.raw`(^|[^0-9A-Za-z.#:/_-])0[0-9]{3}([^0-9A-Za-z_:-]|$)`).flatMap(found =>
     [...found.text.matchAll(bareId)]
+      .filter(match => outsideQuotes(found.text).startsWith(match[0], match.index))
       .map(match => ({...found, id: match[1] ?? ''}))
       .filter(cited => /[1-9]/u.test(cited.id) && cited.id <= last),
   )

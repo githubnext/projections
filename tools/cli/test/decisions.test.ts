@@ -301,13 +301,16 @@ test('a bare ID of a record that does not exist is a citation; dates, versions, 
     const not = [
       '// 2026-12-08, v0.0048, 1.0049, 0x0050, #0051ff, item-0052, 0053_initial.py, 0054:00',
       'const a = [\'0055\', "0056", `0057`], mode = 0644, zero = 0000, {0058}',
+      '// Load 0059/file.ts and 0061.py, 0062\\x, 0063-rc, const message = "error 0064 occurred"',
+      "// `value = 0065 + 1`, { 0066 }, 'item 0067 here', but it's (0068) and it's done",
+      'const weights = """{"classes":[["0069","009F"]]}"""',
     ]
     writeFileSync(join(root, 'src/a.ts'), `${[...cited, ...not].join('\n')}\n`)
     execFileSync('git', ['init', '-q'], {cwd: root})
     execFileSync('git', ['add', '.'], {cwd: root})
     assert.deepEqual(
       decisionProblems(root, {}).problems.map(problem => `${problem.line}: ${/decision (\d{4})/u.exec(problem.message)?.[1] ?? ''}`),
-      ['1: 0048', '1: 0027', '1: 0099', '2: 0098', '4: 0072'],
+      ['1: 0048', '1: 0027', '1: 0099', '2: 0098', '4: 0072', '8: 0068'],
     )
   })
 })

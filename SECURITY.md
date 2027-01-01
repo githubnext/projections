@@ -64,13 +64,14 @@ credentials to extractors.
 
 ## Dependency vulnerabilities
 
-Every pull request runs GitHub's dependency review, which fails on a new or
-upgraded dependency with a known high or critical advisory. Dependabot alerts
-and security update pull requests cover npm and Cargo dependencies that are
-already locked, and an OSV scan of the locked npm, Cargo, NuGet, Go and Python
-dependencies, nightly and on pull requests that change them, catches advisories
-published since and ones dependency review misses. See
-[Vulnerabilities in dependencies](CONTRIBUTING.md#vulnerabilities-in-dependencies).
+A pull request fails when it adds a dependency, or moves one to a version, with
+a known advisory: GitHub's dependency review and an OSV check of the npm, Cargo,
+NuGet, Go and Python lockfiles read what it changes. Dependabot alerts and
+security update pull requests cover npm and Cargo dependencies that are already
+locked, and a nightly OSV scan of every locked npm, Cargo, NuGet, Go and Python
+dependency reports advisories published since, each fixed by a version bump or
+accepted with a reason and the release by which it's revisited. See
+[Vulnerabilities in dependencies](docs/maintainers/dependencies.md#vulnerabilities-in-dependencies).
 Report a vulnerability in Projections itself by email, as above.
 
 Dependency and toolchain updates need the applicable native, browser and packed

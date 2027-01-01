@@ -2,34 +2,26 @@
 // the card's unchanged neighbours, with the neighbours nothing else needs grouped into one card.
 import {isContainment, isScopeChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {ComparisonModel} from './model.js'
-import {foldPrefix, holdsDrawn, partsOf, sides} from './scope-parts.js'
+import {holdsDrawn, partsOf, sides} from './scope-parts.js'
 import type {ScopedParts} from './scope.js'
-import {neighbourSets} from './scope-neighbour-sets.js'
+import {neighborSets} from './scope-neighbor-sets.js'
+import {isNeighborGroup, neighborGroupPrefix} from './scope-neighbor-ids.js'
+
+export {currentFocus, currentRowId, isNeighborGroup, neighborGroupPrefix} from './scope-neighbor-ids.js'
 
 /**
  * The fewest of a card's unchanged neighbours, by direction and relationship kind, that `connectingContext` draws as one
- * group card (`NeighbourGroup`): a group of one takes as much room as its neighbour, and says less.
+ * group card (`NeighborGroup`): a group of one takes as much room as its neighbour, and says less.
  */
-export const neighbourGroupMinimum = 2
-
-/** The ID prefix of a neighbour group's card: a fold (`isFold`), so `ScopeView.expand` opens it. */
-export const neighbourGroupPrefix = `${foldPrefix}neighbours:`
-
-/**
- * Whether `id` is a neighbour group's card (`NeighbourGroup.id`) or its link (the card's ID and `:link`), whatever the
- * scope: a canvas still draws a group card as one while it fades out of a view that no longer has it.
- */
-export function isNeighbourGroup(id: string): boolean {
-  return id.startsWith(neighbourGroupPrefix)
-}
+export const neighborGroupMinimum = 2
 
 /**
  * Unchanged neighbours of one card, by direction and relationship kind, drawn as one card that counts them (`3 unchanged
  * packages`) and opens in place (`ScopeView.expand`): what the card links to (`out`) or what links to it (`in`) that no
  * other drawn card needs (`connectingContext`).
  */
-export interface NeighbourGroup {
-  /** Its card's row ID: `neighbourGroupPrefix` and the anchor, direction and kind as a JSON array. */
+export interface NeighborGroup {
+  /** Its card's row ID: `neighborGroupPrefix` and the anchor, direction and kind as a JSON array. */
   id: string
   /** The card whose neighbours it groups. */
   anchor: string
@@ -43,12 +35,40 @@ export interface NeighbourGroup {
   links: readonly string[]
 }
 
+/**
+ * `neighborGroupMinimum` under its earlier, UK spelling.
+ *
+ * @deprecated Use `neighborGroupMinimum` (deprecations: renderer-uk-names).
+ */
+export const neighbourGroupMinimum = neighborGroupMinimum
+
+/**
+ * `neighborGroupPrefix` under its earlier, UK spelling.
+ *
+ * @deprecated Use `neighborGroupPrefix` (deprecations: renderer-uk-names).
+ */
+export const neighbourGroupPrefix = neighborGroupPrefix
+
+/**
+ * `isNeighborGroup` under its earlier, UK spelling.
+ *
+ * @deprecated Use `isNeighborGroup` (deprecations: renderer-uk-names).
+ */
+export const isNeighbourGroup = isNeighborGroup
+
+/**
+ * `NeighborGroup` under its earlier, UK spelling.
+ *
+ * @deprecated Use `NeighborGroup` (deprecations: renderer-uk-names).
+ */
+export type NeighbourGroup = NeighborGroup
+
 /** What the connection rule adds to a scope (`connectingContext`). */
 export interface ConnectingContext {
   /** Rows drawn on their own, entities and relationships, none of which the scope shows. */
   ids: string[]
   /** Groups of neighbours drawn as one card each, by the group's ID; empty without `group`. */
-  groups: Map<string, NeighbourGroup>
+  groups: Map<string, NeighborGroup>
 }
 
 /** A line of a card: a relationship, not containment, from one of its rows to another card's. */
@@ -164,8 +184,8 @@ export function unconnectedCards(model: ComparisonModel, shown: ReadonlySet<stri
  *
  * A neighbour another drawn card needs (shared: another unconnected card's neighbour too, or linked to a card the scope
  * draws) is drawn on its own, as it says how the changes relate. The rest, a card's neighbours nothing else needs, are
- * grouped by direction and relationship kind (`group`): `neighbourGroupMinimum` or more of them are drawn as one card,
- * a `NeighbourGroup` (`3 unchanged packages`), which opens in place; fewer are drawn on their own. A neighbour linked to
+ * grouped by direction and relationship kind (`group`): `neighborGroupMinimum` or more of them are drawn as one card,
+ * a `NeighborGroup` (`3 unchanged packages`), which opens in place; fewer are drawn on their own. A neighbour linked to
  * its card more than one way (two directions or kinds) is drawn on its own too, so it is drawn or counted once, never
  * both. Without `group` (a canvas that draws no group cards), every neighbour is drawn on its own.
  *
@@ -205,20 +225,20 @@ export function connectingContext(
   const add = (line: Line) => {
     for (const id of [line.row, line.end, line.other]) if (!shown.has(id)) ids.add(id)
   }
-  const groups = new Map<string, NeighbourGroup>()
+  const groups = new Map<string, NeighborGroup>()
   const order = new Map(model.entities.map((row, index) => [row.id, index]))
   for (const anchor of anchors) {
-    const {alone, sets} = neighbourSets(anchor, offered.get(anchor) ?? [], line => !group || shared(line.otherCard, anchor))
+    const {alone, sets} = neighborSets(anchor, offered.get(anchor) ?? [], line => !group || shared(line.otherCard, anchor))
     for (const line of alone) add(line)
     for (const [key, set] of sets) {
       const members = [...new Set(set.map(line => line.other))].toSorted((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0))
-      if (members.length < neighbourGroupMinimum) {
+      if (members.length < neighborGroupMinimum) {
         for (const line of set) add(line)
         continue
       }
       const [first] = set
       if (!first) continue
-      const id = `${neighbourGroupPrefix}${key}`
+      const id = `${neighborGroupPrefix}${key}`
       groups.set(id, {id, anchor, direction: first.direction, kind: first.kind, members, links: [...new Set(set.map(line => line.row))]})
       // The group's link starts at the anchor's own row (a part, where parts are drawn in their card).
       for (const line of set) if (!shown.has(line.end)) ids.add(line.end)

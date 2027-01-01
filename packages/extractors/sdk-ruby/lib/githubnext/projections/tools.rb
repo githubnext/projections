@@ -8,7 +8,8 @@ module GitHubNext
 
     # A tool `Request#run` ran that couldn't run to a usable result: it didn't start (`ToolNotStartedError`), failed
     # (`ToolFailedError`), wrote more than the extraction may read (`ToolOutputTooLargeError`), or wrote stdout that
-    # isn't UTF-8. A failure's summary says only which tool and how, led by its `purpose`.
+    # isn't UTF-8. A failure's summary says only which tool and how, led by its `purpose`; for one the SDK raised, its
+    # words say the same as the SDKs' messages (`Words`).
     class ToolError < Error
       # The tool, as it was named to `Request#run`.
       attr_reader :tool
@@ -32,6 +33,8 @@ module GitHubNext
     class ToolNotStartedError < ToolError
       def initialize(tool, purpose = nil)
         super("Could not start #{tool}", tool, "Could not start #{tool}", purpose)
+        # What a failure's summary says of it, as the SDKs' message.
+        @worded = Words.message(Words::TOOL_NOT_STARTED, tool:)
       end
     end
 
@@ -61,6 +64,11 @@ module GitHubNext
         @stderr = stderr
         @said = Tools.said(stdout, stderr)
         super(@said.empty? ? words : "#{words}: #{@said}", tool, words, purpose)
+        @worded = if @signal
+                    Words.message(Words::TOOL_STOPPED, tool:, **Words.stopped(@signal))
+                  else
+                    Words.message(Words::TOOL_EXITED, tool:, code: @exit_status)
+                  end
       end
     end
 
@@ -82,6 +90,7 @@ module GitHubNext
         @extraction_limit = extraction_limit
         words = Tools.over_words(tool, limit, written, extraction_limit)
         super(words, tool, words, purpose)
+        @worded = Words.too_large(tool, limit, written, extraction_limit)
       end
     end
 
@@ -106,6 +115,8 @@ module GitHubNext
       # A kibibyte and a mebibyte, for sizes said to people.
       KIBIBYTE = 1024
       MEBIBYTE = 1024 * 1024
+      # Tenths in one, for a size said in tenths of a mebibyte.
+      TENTHS = 10
       # What Windows tries after a name without an extension when `PATHEXT` doesn't say.
       WINDOWS_EXTENSIONS = ".COM;.EXE;.BAT;.CMD"
 
@@ -177,13 +188,17 @@ module GitHubNext
         words.empty? ? nil : words.join(" ")
       end
 
-      # What stopped a process, said after `was stopped by`: the signal `number`'s name when the platform knows it
-      # (`SIGKILL`), else its POSIX-standard name, else `signal` and its number.
-      def stopped_by(number)
+      # The signal `number`'s name when the platform knows it (`SIGKILL`), else its POSIX-standard name; nil when it has
+      # neither.
+      def signal_name(number)
         name = Signal.signame(number)
-        return "SIG#{name}" if name
+        name ? "SIG#{name}" : STANDARD_SIGNALS[number]
+      end
 
-        STANDARD_SIGNALS.fetch(number, "signal #{number}")
+      # What stopped a process, said after `was stopped by`: the signal `number`'s name (`signal_name`), else `signal`
+      # and its number.
+      def stopped_by(number)
+        signal_name(number) || "signal #{number}"
       end
 
       # `count` bytes for people: `64 MiB`, `1.5 MiB`, `812 KiB`, `96 bytes`.
@@ -191,7 +206,10 @@ module GitHubNext
         if count >= MEBIBYTE && (count % MEBIBYTE).zero?
           "#{count / MEBIBYTE} MiB"
         elsif count >= MEBIBYTE
-          format("%.1f MiB", count.fdiv(MEBIBYTE))
+          # In whole tenths, a half rounded up, as the SDKs' catalog's `:kit:bytes` rounds it: never a float's
+          # approximation, nor `format`'s half to even.
+          tenths = (count / MEBIBYTE * TENTHS) + (((count % MEBIBYTE * TENTHS) + (MEBIBYTE / 2)) / MEBIBYTE)
+          "#{tenths / TENTHS}.#{tenths % TENTHS} MiB"
         elsif count >= KIBIBYTE
           "#{count / KIBIBYTE} KiB"
         else
@@ -326,7 +344,9 @@ module GitHubNext
 
         stdout = output[:kept].force_encoding(Encoding::UTF_8)
         unless stdout.valid_encoding?
-          raise ToolError.new("Extractor tool stdout is not UTF-8", tool, "Extractor tool stdout is not UTF-8", purpose)
+          unreadable = ToolError.new("Extractor tool stdout is not UTF-8", tool, "Extractor tool stdout is not UTF-8", purpose)
+          unreadable.instance_variable_set(:@worded, Words.message(Words::TOOL_STDOUT_NOT_UTF8))
+          raise unreadable
         end
 
         ToolOutput.new(stdout:, stderr:)

@@ -342,6 +342,39 @@ The [`node-workspace` README](../node-workspace/README.md) describes the core
 (`Dependencies`, its `Workspace` and `Package`s, and `package`), the stages, and
 the example its extension conformance test runs.
 
+**Without Rust (experimental):** a convention can be a
+[Starlark script](../../../docs/guides/starlark-modules.md#dependency-lockfiles)
+the CLI runs itself, with no toolchain or build. Its stage goes after the graph
+stage and gets the shared graph context: it reads the workspace's packages and
+what they install, sets values of its own, removes an entity with every
+relationship to it, and reports warnings. What the lockfile says stays as it
+says it. The definition names the built-in and the script, and runs with
+`--trust`:
+
+```python
+load("@projections/workspace", "workspace")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return workspace.defaults(options).after(workspace.GRAPH, stage("acme/owners", owners))
+
+def owners(context):
+    for package in context.entities(kind = "package"):
+        if package["label"].startswith("@acme/"):
+            context.value(package["id"], "owner", "platform")
+```
+
+```json
+{
+  "id": "dependencies",
+  "extractor": { "builtin": "workspace-dependencies", "script": ".github/projections/dependencies/extract.star" },
+  "renderer": "dependencies"
+}
+```
+
+[`tests/script.rs`](tests/script.rs) checks that a script's convention gives
+exactly the extraction the same stage in Rust does.
+
 ## Tests
 
 `tests/fixtures/{npm,pnpm,yarn-classic,yarn-berry}` hold one workspace — a

@@ -52,6 +52,7 @@ func protocolCase(_ testCase: JSONObject) throws -> JSONValue {
         switch parts.first {
         case "subjectExists": checked.append(.bool(try request.subjectExists(parts[1])))
         case "subjectMatches": checked.append(.bool(try request.subjectMatches(parts[1])))
+        case "readText": checked.append(.string(try request.readText(parts[1])))
         default: throw DriverError("no check \(parts.first ?? "")")
         }
     }
@@ -62,7 +63,7 @@ func protocolCase(_ testCase: JSONObject) throws -> JSONValue {
     guard let result = testCase.object("result") else {
         return .array(checked)
     }
-    return try JSONValue.parse(request.encode(request.finish(result)))
+    return try JSONValue.parse(request.encode(request.finish(native(request, result))))
 }
 
 /// A case's accessor, by its TypeScript name.
@@ -122,6 +123,7 @@ func contract(_ testCase: JSONObject) throws -> JSONValue {
 let families: [String: (JSONObject) throws -> JSONValue] = [
     "protocol": protocolCase,
     "scope-globs": protocolCase,
+    "declared-paths": protocolCase,
     "round-trip": roundTrip,
     "contract": contract,
     "failures": failures,

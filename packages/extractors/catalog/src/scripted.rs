@@ -75,6 +75,41 @@ const SCRIPTED: &[Scripted] = &[
         module: projections_extractor_cargo_dependencies::SCRIPT_MODULE,
         collect: projections_extractor_cargo_dependencies::collect_script,
     },
+    Scripted {
+        id: projections_extractor_workspace_dependencies::ID,
+        module: projections_extractor_workspace_dependencies::SCRIPT_MODULE,
+        collect: projections_extractor_workspace_dependencies::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_swift_package_dependencies::ID,
+        module: projections_extractor_swift_package_dependencies::SCRIPT_MODULE,
+        collect: projections_extractor_swift_package_dependencies::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_nuget_dependencies::ID,
+        module: projections_extractor_nuget_dependencies::SCRIPT_MODULE,
+        collect: projections_extractor_nuget_dependencies::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_terraform_infrastructure::ID,
+        module: projections_extractor_terraform_infrastructure::SCRIPT_MODULE,
+        collect: projections_extractor_terraform_infrastructure::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_azure_what_if::ID,
+        module: projections_extractor_azure_what_if::SCRIPT_MODULE,
+        collect: projections_extractor_azure_what_if::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_tetragon_policies::ID,
+        module: projections_extractor_tetragon_policies::SCRIPT_MODULE,
+        collect: projections_extractor_tetragon_policies::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_github_agentic_workflows::ID,
+        module: projections_extractor_github_agentic_workflows::SCRIPT_MODULE,
+        collect: projections_extractor_github_agentic_workflows::collect_script,
+    },
 ];
 
 /// The IDs of the built-in extractors that offer scripts.

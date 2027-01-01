@@ -7,7 +7,8 @@ import {decisionProblems} from './decisions.ts'
 import {ecosystemGates} from './ecosystem-gates.ts'
 import {affectedCrates, serdeJsonGate} from './rust-gates.ts'
 import {inDependencyOrder, npmName, readmeProblems, type Unit, unitsAt} from './packages.ts'
-import {parseConsidered, parseFormatCheck, parseProblems, parseStalePages, tail, type Problem} from './problems.ts'
+import {parseConsidered, parseFormatCheck, parseProblems, parseStalePages, plain, tail, type Problem} from './problems.ts'
+import {crashBacktrace} from './swift-problems.ts'
 import {display, run, type Command} from './repo.ts'
 import {fastTypecheck, lintPlan, npm} from './typed-gates.ts'
 import {versionProblems} from './release-check.ts'
@@ -435,6 +436,21 @@ export function abbreviate(command: Command, keep = filesShownPerCommand): strin
   return `${display({...command, argv})} … (+${files.length - keep} files)`
 }
 
+/**
+ * What a failed gate shows of its output besides its problems: a crash's backtrace, which its reason alone (a problem)
+ * can't locate, as `tools test` shows it, or, when no problem was found, the output's last lines.
+ */
+function failedTail(problems: readonly Problem[], output: string): {tail?: string[]} {
+  const crashed = crashBacktrace(plain(output))
+  if (crashed) {
+    return {tail: crashed}
+  } else if (!problems.length) {
+    return {tail: tail(output)}
+  } else {
+    return {}
+  }
+}
+
 export async function runGate(
   gate: Gate,
   context: GateContext,
@@ -473,7 +489,7 @@ export async function runGate(
         durationMs: Date.now() - started,
         commands,
         ...bound(problems, options.limit ?? gateProblemLimit),
-        ...(problems.length ? {} : {tail: tail(ran.output)}),
+        ...failedTail(problems, ran.output),
         ...(gate.fix ? {fix: gate.fix} : {}),
         ...(plan.note ? {reason: plan.note} : {}),
         ...waiting,

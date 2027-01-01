@@ -3199,11 +3199,14 @@ dependencies = [
 name = "projections-extractor-scip"
 version = "0.15.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "protobuf",
  "scip",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 
@@ -3212,6 +3215,7 @@ name = "projections-extractor-scip-file-references"
 version = "0.15.0"
 dependencies = [
  "anyhow",
+ "projections-engine",
  "projections-extractor-scip",
  "projections-extractor-sdk",
  "protobuf",

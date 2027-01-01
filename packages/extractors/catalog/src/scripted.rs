@@ -126,6 +126,11 @@ const SCRIPTED: &[Scripted] = &[
         collect: projections_extractor_xcode_modules::collect_script,
     },
     Scripted {
+        id: projections_extractor_scip_file_references::ID,
+        module: projections_extractor_scip_file_references::SCRIPT_MODULE,
+        collect: projections_extractor_scip_file_references::collect_script,
+    },
+    Scripted {
         id: projections_extractor_code_statistics::ID,
         module: projections_extractor_code_statistics::SCRIPT_MODULE,
         collect: projections_extractor_code_statistics::collect_script,

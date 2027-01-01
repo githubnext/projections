@@ -188,6 +188,27 @@ test('a label that travels with its arrow moves; one that leaps along it in one 
   assert.deepEqual(hoppingLabels(leaping), [{label: 'pill', px: 104, ms: 144}])
 })
 
+test('a label its own arrow carries as fast moves, though the rest of the picture goes slower', () => {
+  // A move a busy machine started late: this arrow's first frames cover 100 px at once, the other cards 5 px a frame.
+  const xs = [0, 0, 0, 0, 0, 5, 10, 110, 115, 120]
+  const frame = (x, index, items) => ({
+    ms: index * 16,
+    items: {...items, slow: [index * 5, 300, 100, 40], slower: [index * 5, 400, 100, 40], slowest: [index * 5, 500, 100, 40]},
+    labels: {'references:a:b': [x + 40, 100, 60, 20]},
+  })
+  const withRoute = xs.map((x, index) => frame(x, index, {'references:a:b': [x, 80, 140, 40]}))
+  assert.deepEqual(hoppingLabels(withRoute), [])
+  // Its route drawn with another's, as one item: listed with a space between.
+  const shared = xs.map((x, index) => frame(x, index, {'waits-for:a:b references:a:b': [x, 80, 140, 40]}))
+  assert.deepEqual(hoppingLabels(shared), [])
+  // Without its route, its two cards carry it.
+  const byCards = xs.map((x, index) => frame(x, index, {a: [x, 0, 100, 40], b: [x, 200, 100, 40]}))
+  assert.deepEqual(hoppingLabels(byCards), [])
+  // The same leap while its arrow keeps the others' pace: it hops.
+  const leapingAlone = xs.map((x, index) => frame(x, index, {'references:a:b': [index * 5, 80, 140, 40]}))
+  assert.deepEqual(hoppingLabels(leapingAlone), [{label: 'references:a:b', px: 100, ms: 7 * 16}])
+})
+
 test('only items in view at either end that move at least a few pixels are read', () => {
   assert.deepEqual(moved(path([100, 104])), [], 'a nudge is no move')
   assert.deepEqual(moved(path([900, 1400])), [], 'out of view at both ends')

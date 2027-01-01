@@ -118,11 +118,55 @@ function framePace(frames: readonly MotionFrame[]): number[] {
   })
 }
 
+/** The center of a box (`[x, y, width, height]`). */
+const center = (box: readonly number[]): [number, number] => [(box[0] ?? 0) + (box[2] ?? 0) / 2, (box[1] ?? 0) + (box[3] ?? 0) / 2]
+
+/** How far the center of the box `get` reads moves into frame `index`, as [x, y]; undefined where either frame lacks it. */
+function shift(
+  frames: readonly MotionFrame[],
+  index: number,
+  get: (frame: MotionFrame) => readonly number[] | undefined,
+): [number, number] | undefined {
+  const [before, after] = [frames[index - 1], frames[index]]
+  const [a, b] = [before && get(before), after && get(after)]
+  if (!a || !b) return undefined
+  const [[ax, ay], [bx, by]] = [center(a), center(b)]
+  return [bx - ax, by - ay]
+}
+
+/**
+ * How far `label`'s arrow moves into frame `index`, as [x, y]: its route, the item whose key lists the label's
+ * (`kind:from:to`, the routes of links drawn as one listed with spaces between), or else the middle of the two cards it
+ * joins, named in the key by their encoded ids. Undefined where the recording draws neither.
+ */
+function arrowShift(frames: readonly MotionFrame[], label: string, index: number): [number, number] | undefined {
+  const route = Object.keys(frames[index]?.items ?? {}).find(item => item.split(' ').includes(label))
+  if (route) return shift(frames, index, frame => frame.items[route])
+  const [, from, to] = label.split(':')
+  const endShift = (end: string | undefined) =>
+    end === undefined ? undefined : shift(frames, index, frame => frame.items[decodeURIComponent(end)])
+  const [a, b] = [endShift(from), endShift(to)]
+  if (!a || !b) return undefined
+  return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+}
+
+/**
+ * Whether `label` moves into frame `index` with its arrow (`arrowShift`): where it lands, against where the arrow
+ * carries it, is less than `motionLabelHopPx` away. A busy machine can start a move late and draw its first frames
+ * quickly, so a label carried by an arrow that moves faster than the rest of the picture isn't read as a hop.
+ */
+function carried(frames: readonly MotionFrame[], label: string, index: number): boolean {
+  const moved = shift(frames, index, frame => frame.labels?.[label])
+  const arrow = arrowShift(frames, label, index)
+  if (!moved || !arrow) return false
+  return Math.hypot(moved[0] - arrow[0], moved[1] - arrow[1]) < motionLabelHopPx
+}
+
 /**
  * The labels a recorded view change (`frames`) moves by a hop rather than with their arrows (`MotionFrame.labels`): in
  * one frame, within `motionJumpMs` of the last, at least `motionLabelHopPx` and `motionHopRatio` times as fast as in the
- * steps either side (`labelSteps`), and as much more than the picture around it moves then (`framePace`). The first
- * hop of each, farthest first.
+ * steps either side (`labelSteps`), as much more than the picture around it moves then (`framePace`), and away from
+ * where its own arrow carries it (`carried`). The first hop of each, farthest first.
  */
 export function hoppingLabels(frames: readonly MotionFrame[]): Hop[] {
   const keys = new Set(frames.flatMap(frame => Object.keys(frame.labels ?? {})))
@@ -133,7 +177,12 @@ export function hoppingLabels(frames: readonly MotionFrame[]): Hop[] {
     const hop = steps.find((step, index) => {
       const around = Math.max(steps[index - 1]?.speed ?? 0, steps[index + 1]?.speed ?? 0, motionHopFloor)
       const picture = Math.max(pace[step.frame] ?? 1, 1)
-      return step.ms <= motionJumpMs && step.px >= motionLabelHopPx && step.speed >= motionHopRatio * around * picture
+      return (
+        step.ms <= motionJumpMs &&
+        step.px >= motionLabelHopPx &&
+        step.speed >= motionHopRatio * around * picture &&
+        !carried(frames, label, step.frame)
+      )
     })
     if (hop) hops.push({label, px: Math.round(hop.px), ms: Math.round(hop.at)})
   }

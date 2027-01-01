@@ -3134,10 +3134,13 @@ dependencies = [
 name = "projections-extractor-repository-layout"
 version = "0.16.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "regex",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 
@@ -3146,6 +3149,7 @@ name = "projections-extractor-repository-map"
 version = "0.16.0"
 dependencies = [
  "anyhow",
+ "projections-engine",
  "projections-extractor-repository-layout",
  "projections-extractor-sdk",
  "serde_json",

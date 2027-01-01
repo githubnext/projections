@@ -3,7 +3,7 @@
 //!
 //! The module exports `mix`: the stage names (`mix.GRAPH` is [`STAGE_GRAPH`], and so on), a factory for each
 //! stage (`mix.projects(root = "apps/api")`) and `mix.defaults(options)`, the built-in's pipeline. A script's
-//! stage goes after the graph stage and gets the shared graph context ([`GraphContext`]) over the projects and their
+//! stage goes after the graph stage and gets the shared graph context ([`GraphContext`](projections_extractor_starlark::GraphContext)) over the projects and their
 //! packages: it reads them, sets values of its own, removes a package with every relationship to it, adds entities and
 //! relationships, and reports warnings. What the lockfile says about a package stays as the lockfile says it.
 
@@ -12,7 +12,7 @@ use crate::{Options, extract, options};
 use anyhow::{Result, anyhow, bail};
 use projections_extractor_sdk::Context;
 use projections_extractor_starlark::{
-    Binding, Composed, DrawnValues, GraphContext, GraphHost, GraphRules, Runtime, builtin_stage, compose, new_pipeline, to_json,
+    Binding, Composed, DrawnValues, GraphHost, GraphRules, Runtime, builtin_stage, compose, new_pipeline, to_json,
 };
 use serde_json::{Value as Json, json};
 use starlark::environment::GlobalsBuilder;
@@ -108,7 +108,7 @@ fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool, recorded: &Drawn
                 if drawn {
                     recorded.record(&database.entities);
                 }
-                let mut host = GraphHost {
+                let host = GraphHost {
                     entities: &mut database.entities,
                     relationships: &mut database.relationships,
                     runtime: &runtime,
@@ -116,8 +116,9 @@ fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool, recorded: &Drawn
                     drawn,
                     rules: &RULES,
                     recorded: Some(&recorded),
+                    lookup: &projections_extractor_starlark::Lookup::default(),
                 };
-                runtime.run_stage(&stage, &run, GraphContext, &mut host)
+                host.run(&run)
             }))
         }
     }

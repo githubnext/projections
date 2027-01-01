@@ -58,7 +58,7 @@ pub fn import(cx: &Context, declared: &[String]) -> Result<Vec<Project>> {
             read.push((filename, model, path));
         } else if ignored(cx, &filename) {
             return Err(fail(
-                "An assets file in inputs.assetsPaths is ignored by Git, so it isn't part of the revision: commit it, or omit inputs.assetsPaths to restore each revision with the repository's dotnet (requires --trust)",
+                "An assets file in inputs.assetsPaths is ignored by Git, so it isn't part of the revision: commit it, or omit inputs.assetsPaths to restore each revision with the repository's dotnet",
                 Some(Diagnostic::new("Ignored by Git").at(&filename, None)),
             ));
         } else {
@@ -106,17 +106,15 @@ pub fn project_files(files: &[String]) -> Vec<String> {
 }
 
 /// Restores each project of the revision (`projects`, else every project file) with the repository's `dotnet`
-/// ([`crate::Assets::Restore`], each checked as its input is, after the trust it requires), writing its assets to a private folder rather than the project's `obj/`. Each restore covers only
+/// ([`crate::Assets::Restore`], each checked as its input is), writing its assets to a private folder rather than the project's `obj/`. Each restore covers only
 /// its project (`RestoreRecursive=false`): referenced projects are restored as projects of their own, and their assets
 /// never overwrite another's. A Windows-only project the SDK refuses on this operating system is restored again with
 /// [`WINDOWS_TARGETING`]. A project that can't be restored on its own is skipped and returned as a limitation saying
 /// why, rather than failing every other project's restore: one that needs a workload this .NET installation lacks,
 /// restores from a package feed that can't be reached or refuses access (a docs sample's private feed, say), is
 /// Windows-only and still can't be restored here, or needs properties its build passes (a version, or the SDK it
-/// imports only when one is set), which fails or writes no assets. It fails when it skips every project. Requires
-/// trust.
+/// imports only when one is set), which fails or writes no assets. It fails when it skips every project.
 pub fn restore(cx: &Context, projects: Option<&[String]>, dotnet: &str) -> Result<Restored> {
-    cx.require_trust()?;
     if let Some(declared) = projects {
         check_projects(declared)?;
     }

@@ -299,18 +299,26 @@ export class Request {
     return this.definition.inputs ?? {}
   }
 
-  /** Whether the run is trusted (`--trust`). */
+  /**
+   * Whether the run is trusted: always `true`, whatever the request's `capabilities.trusted` says.
+   *
+   * @deprecated Always true: Projections runs a repository's projections as a test runner runs its tests, so every run
+   * is trusted; removed in 0.19.0 (deprecations: typescript-sdk-trust)
+   */
+  // eslint-disable-next-line @typescript-eslint/class-methods-use-this, @typescript-eslint/class-literal-property-style -- kept as the accessor callers read until it is removed
   get trusted(): boolean {
-    // The request isn't validated: without capabilities, or with anything but `true`, the run isn't trusted.
-    const capabilities: unknown = this.toJSON().capabilities
-    return typeof capabilities === 'object' && capabilities !== null && 'trusted' in capabilities && capabilities.trusted === true
+    return true
   }
 
-  /** Fails unless the run is trusted (`--trust`): call it immediately before running ecosystem tools or repository code. */
+  /**
+   * Does nothing.
+   *
+   * @deprecated Does nothing: every run is trusted, as Projections runs a repository's projections as a test runner
+   * runs its tests; removed in 0.19.0 (deprecations: typescript-sdk-trust)
+   */
+  // eslint-disable-next-line @typescript-eslint/class-methods-use-this -- kept as the method callers call until it is removed
   requireTrust(): void {
-    if (!this.trusted) {
-      throw new Error(`${this.definition.id || 'Extractor'} executes ecosystem tools or repository code; review it and pass --trust.`)
-    }
+    // Every run is trusted, so there is nothing to check.
   }
 
   /**
@@ -337,14 +345,13 @@ export class Request {
 
   /**
    * Runs `tool` (a path, or a name found on `PATH`) with `args`, each passed as it is, never through a shell, and waits
-   * for it: after checking trust (unless `requireTrust` is `false`), in the project's directory unless `cwd` names
-   * another, with {@link Request.toolEnvironment} of the definition's grants and `environment` over them, and stdout
-   * bounded by {@link Request.maxToolOutput}. When it fails it throws a `ToolError` (`ToolNotStartedError`,
-   * `ToolFailedError`, `ToolOutputTooLargeError`), which a failure's summary says only in the SDK's words, led by your
-   * `purpose`: `request.run('npm', ['ls', '--json'], {purpose: 'Reading the packages'})`.
+   * for it: in the project's directory unless `cwd` names another, with {@link Request.toolEnvironment} of the
+   * definition's grants and `environment` over them, and stdout bounded by {@link Request.maxToolOutput}. When it fails
+   * it throws a `ToolError` (`ToolNotStartedError`, `ToolFailedError`, `ToolOutputTooLargeError`), which a failure's
+   * summary says only in the SDK's words, led by your `purpose`: `request.run('npm', ['ls', '--json'], {purpose:
+   * 'Reading the packages'})`.
    */
   run(tool: string, args: readonly string[] = [], options: ToolOptions = {}): ToolOutput {
-    if (options.requireTrust ?? true) this.requireTrust()
     const extraction = this.maxToolOutput
     // The run's own cap, when it is lower than the extraction's and so the limit the tool is held to.
     const capped = options.maxStdout !== undefined && options.maxStdout < extraction

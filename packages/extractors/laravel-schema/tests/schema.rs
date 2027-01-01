@@ -5,7 +5,7 @@
 
 mod common;
 
-use projections_extractor_laravel_schema::{ID, collect, programs, relevance, requires_trust};
+use projections_extractor_laravel_schema::{ID, collect, programs, relevance, runs_tools};
 use projections_extractor_php_runtime::Program;
 use projections_extractor_sdk::testing::{self, golden};
 use projections_extractor_sdk::{Diagnostic, Failed, Summaries, normalize_extraction};
@@ -410,7 +410,7 @@ fn the_database_renderer_scenario_is_this_extractor_s_output() {
 fn it_runs_the_machines_php_and_needs_no_trust() {
     let named: Vec<String> = programs(&json!({})).into_iter().map(|program| program.program).collect();
     assert_eq!(named, ["php"]);
-    assert!(!requires_trust(&json!({"application": "apps/helpdesk"})));
+    assert!(!runs_tools(&json!({"application": "apps/helpdesk"})));
 }
 
 /// A revision whose only migrations are a test fixture's application, which the library's discovery leaves out, is

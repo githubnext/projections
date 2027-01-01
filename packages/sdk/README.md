@@ -109,6 +109,13 @@ the revision's files with no links in it, `repository.linkFree.root`, and the
 SDK reads there by path, where a link the revision holds reads as absent
 ([a copy with no links in it](../../docs/runner/link-free.md)).
 
+`request.trusted`, `request.requireTrust()`, `run()`'s `requireTrust` option and
+the `nestjs-di` library's `requireTrust(context)` are deprecated and go in
+0.19.0: Projections runs a repository's projections as a test runner runs its
+tests, and whether to run them is the host's choice, so every run is trusted.
+`trusted` is always `true`, the `requireTrust` functions do nothing and `run()`
+ignores the option.
+
 ## Composing extractor libraries
 
 [Write an extractor in TypeScript](https://github.com/githubnext/projections/blob/main/docs/guides/write-an-extractor.md)

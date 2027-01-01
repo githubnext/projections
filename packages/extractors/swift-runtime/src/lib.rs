@@ -82,7 +82,6 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
             .dir(&package)
             .env_clear()
             .envs(build.clone())
-            .skip_trust_check()
             .purpose(purpose)
             .run_reporting()
     };
@@ -106,7 +105,6 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
         .stdin(serde_json::to_string(&request)?)
         .env_clear()
         .envs(program_environment(cx.environment(&cx.granted()?), &swift, cfg!(windows))?)
-        .skip_trust_check()
         .run_reporting()
         .map_err(|error| program_failure(program.id, "program", error))?;
     let mut value: Value =
@@ -266,7 +264,6 @@ fn machine_swift(cx: &Context, id: &str, package: &Path, environment: &mut BTree
         .dir(package)
         .env_clear()
         .envs(environment.clone())
-        .skip_trust_check()
         .run_reporting()
         .map_err(|_| Unusable::DidntRun(swift.clone()).failure(id))?;
     let said = format!("{}\n{}", said.stdout, said.stderr);

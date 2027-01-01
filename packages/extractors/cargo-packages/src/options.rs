@@ -95,7 +95,7 @@ pub(crate) fn invalid(name: &str, error: &anyhow::Error) -> anyhow::Error {
 
 /// Whether a definition with `inputs` requires `--trust`: importing metadata reads a file; resolving runs Cargo, which
 /// reads the repository's configuration and build scripts' manifests.
-pub fn requires_trust(inputs: &Value) -> bool {
+pub fn runs_tools(inputs: &Value) -> bool {
     inputs.get("metadataPath").is_none()
 }
 

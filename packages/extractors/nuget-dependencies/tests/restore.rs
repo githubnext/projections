@@ -1,7 +1,7 @@
 //! Importing a revision's assets, and restoring each revision when they aren't part of it.
 
 use projections_extractor_dotnet_support::FIRST_RUN;
-use projections_extractor_nuget_dependencies::{collect, requires_trust};
+use projections_extractor_nuget_dependencies::{collect, runs_tools};
 use projections_extractor_sdk::{Context, Diagnostic, Failed, Failure, Output, Summaries, canonical, testing};
 use serde_json::{Value, json};
 use std::fs;
@@ -116,7 +116,7 @@ fn explicit_assets_git_ignores_are_named_not_treated_as_missing() {
     let failed = Failed::summarized(&collect(&cx).unwrap_err(), Summaries::Sdk);
     assert_eq!(
         failed.summary,
-        "An assets file in inputs.assetsPaths is ignored by Git, so it isn't part of the revision: commit it, or omit inputs.assetsPaths to restore each revision with the repository's dotnet (requires --trust)"
+        "An assets file in inputs.assetsPaths is ignored by Git, so it isn't part of the revision: commit it, or omit inputs.assetsPaths to restore each revision with the repository's dotnet"
     );
     assert_eq!(
         failed.first,
@@ -551,8 +551,8 @@ fn without_assets_paths_each_project_is_restored_into_a_private_folder() {
     let fixture = Fixture::new("restore");
     fixture.put("src/App/App.csproj", "<Project />");
     fixture.put("README.md", "");
-    assert!(requires_trust(&json!({})));
-    assert!(!requires_trust(&json!({"assetsPaths":[]})));
+    assert!(runs_tools(&json!({})));
+    assert!(!runs_tools(&json!({"assetsPaths":[]})));
     let runs = Arc::default();
     let extraction = collect(&restoring(&fixture.0, json!({}), Arc::clone(&runs))).unwrap();
     assert!(labels(&extraction).contains(&"Example.Client"), "{extraction}");
@@ -584,13 +584,7 @@ fn without_assets_paths_each_project_is_restored_into_a_private_folder() {
 }
 
 #[test]
-fn restoring_needs_trust_and_a_revision_without_projects_has_no_packages() {
-    let fixture = Fixture::new("untrusted");
-    fixture.put("App.csproj", "<Project />");
-    let error = collect(&testing::context(&fixture.0, definition(json!({}))))
-        .unwrap_err()
-        .to_string();
-    assert!(error.contains("trust"), "{error}");
+fn a_revision_without_projects_has_no_packages() {
     let empty = Fixture::new("empty");
     empty.put("README.md", "");
     let runs = Arc::default();

@@ -97,8 +97,10 @@ example with tests.
   - `cache_directory()`: a custom extractor's own cache directory for its
     projection, kept across runs and revisions for what it builds and downloads,
     never its extractions (absent for built-ins and under container isolation);
-  - `trusted()` and `require_trust()`: call `require_trust` immediately before
-    running ecosystem tools or repository code;
+  - `trusted()` and `require_trust()`, deprecated and removed in 0.19.0: every
+    run is trusted, as Projections runs a repository's projections as a test
+    runner runs its tests, so `trusted()` is always true and `require_trust()`
+    does nothing (deprecations: rust-sdk-trust);
   - `environment(names)`: the base tool environment plus the named variables
     this process received, which are exactly the ones the definition grants
     through `execution.environment`;
@@ -112,20 +114,20 @@ example with tests.
     extractors; elsewhere `compare` fails, saying so. Extractors that don't call
     it are unaffected.
 - `cx.tool(program)` starts a `ToolCommand`, which runs a tool from an argument
-  list, never through a shell, after checking trust, with the base environment
-  and the granted variables:
+  list, never through a shell, with the base environment and the granted
+  variables:
   `cx.tool("npm").args(["ls", "--json"]).purpose("Reading the project's packages").run()?`.
   Its builder sets the working directory (`dir`), `stdin`, extra variables
   (`env`, `envs`, or exactly those with `env_clear`), a lower stdout bound
-  (`max_stdout`) and `skip_trust_check`, which does nothing now that every run
-  is trusted; `run_reporting` leaves out the generic installation advice and
-  `run_json` parses its stdout. A failure's summary leads with the `purpose`,
-  which you keep free of tool output and secrets; use `fail()` to share a reason
-  of your own. A program named without a directory is found on the `PATH` it
-  runs with, as the runner finds the programs it starts and as your shell finds
-  them, and starts by its absolute path: never in a relative directory, and on
-  Windows with a pinned extension order. On Windows, a batch file (`npm.cmd`)
-  runs as the runner starts one.
+  (`max_stdout`) and the deprecated `skip_trust_check`, which does nothing now
+  that every run is trusted; `run_reporting` leaves out the generic installation
+  advice and `run_json` parses its stdout. A failure's summary leads with the
+  `purpose`, which you keep free of tool output and secrets; use `fail()` to
+  share a reason of your own. A program named without a directory is found on
+  the `PATH` it runs with, as the runner finds the programs it starts and as
+  your shell finds them, and starts by its absolute path: never in a relative
+  directory, and on Windows with a pinned extension order. On Windows, a batch
+  file (`npm.cmd`) runs as the runner starts one.
 - `path`, `read_source`, `read_json` and `read_file`: repository-contained paths
   that never traverse symlinks, and bounded reads. JSON is parsed by the
   Engine's strict parser, which rejects duplicate keys and unsafe numbers;
@@ -201,8 +203,10 @@ example with tests.
   `Context::with_tools`, `with_environment` and `with_files` substitute tools,
   variables and files.
 
-`Descriptor`, `Trust`, `Access` and `Determinism` describe a built-in extractor
-in the `projections catalog`; other extractors don't need them.
+`Descriptor`, `Access` and `Determinism` describe a built-in extractor in the
+`projections catalog`; other extractors don't need them. `Descriptor::trust` and
+`Trust` are deprecated, nothing reads them, and a descriptor leaves them out
+with `..Descriptor::default()` (deprecations: rust-sdk-trust).
 
 ## Correct in place
 

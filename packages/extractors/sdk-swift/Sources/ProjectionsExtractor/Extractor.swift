@@ -22,7 +22,7 @@ import Foundation
 /// It reads the request on stdin, runs the extractor, and writes its extraction (finished: items checked and in order,
 /// the subject's presence filled in, the warnings beside it) on stdout, or to the result file the request names. Every
 /// error is a failure report, with the warnings so far: an ``ExtractorFailure`` (``fail(_:first:)``) as it says, any
-/// other in the SDK's words alone (which stage failed, how a tool ``Request/run(_:requireTrust:)`` ran ended, or the
+/// other in the SDK's words alone (which stage failed, how a tool ``Request/run(_:)`` ran ended, or the
 /// error's type), never its message, which can hold a tool's output or a secret. The whole error goes to stderr, the
 /// run's log, and the extractor exits with status 1. **To share why, throw ``fail(_:first:)`` with a reason in your
 /// own words**, keeping tool output and secrets out of it.

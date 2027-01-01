@@ -3,9 +3,9 @@ use serde_json::json;
 
 #[test]
 fn only_dump_package_needs_trust() {
-    assert!(!requires_trust(&json!({})));
-    assert!(!requires_trust(&json!({"manifestJsonPath": "dump.json"})));
-    assert!(requires_trust(&json!({"manifest": "dump-package"})));
+    assert!(!runs_tools(&json!({})));
+    assert!(!runs_tools(&json!({"manifestJsonPath": "dump.json"})));
+    assert!(runs_tools(&json!({"manifest": "dump-package"})));
     let invalid = json!({"inputs": {"manifest": "evaluate"}});
     assert!(format!("{:#}", mode(&invalid).unwrap_err()).contains("\"static\" or \"dump-package\""));
 }

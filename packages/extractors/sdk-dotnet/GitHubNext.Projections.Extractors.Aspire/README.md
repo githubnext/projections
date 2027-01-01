@@ -9,7 +9,7 @@ It reads the source itself, with no .NET SDK, compiler or network: a lexer, a
 reader and an evaluator for the C# an AppHost is written in, and a reader of its
 MSBuild project files. The
 [`aspire-app-model` README](../../aspire-app-model/README.md#how-the-source-is-read)
-describes how. It only reads the revision's files, so it needs no `--trust`.
+describes how. It only reads the revision's files.
 
 ## The core
 

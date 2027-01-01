@@ -10,7 +10,6 @@
 //! renderer's Terraform scenario.
 
 use projections_extractor_sdk::testing::{self, Process, golden};
-use projections_extractor_sdk::{Failed, Summaries};
 use projections_extractor_terraform_infrastructure::collect;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -218,22 +217,7 @@ fn terraform_masks_hide_sensitive_values_and_mark_unknown_ones() {
 }
 
 #[test]
-fn plans_and_tools_are_not_run_without_trust() {
-    let root = fixtures();
-    for inputs in [
-        json!({"planPath":"opentofu-plan.json","terraformPath":"/bin/sh"}),
-        json!({"terraformPath":"/bin/sh"}),
-    ] {
-        let definition = json!({"id":"infrastructure","extractor":"terraform-infrastructure","inputs":inputs});
-        let error = collect(&Process::new(&root).context(&root, Value::clone(&definition)).with_files(vec![])).unwrap_err();
-        let failed = Failed::summarized(&error, Summaries::Sdk);
-        assert_eq!(
-            failed.summary,
-            "Running Terraform needs trust: review the projection, then pass --trust"
-        );
-    }
+fn a_plan_json_runs_no_tool() {
     let definition = json!({"id":"infrastructure","extractor":"terraform-infrastructure","inputs":{"planJsonPath":"aws/base.plan.json"}});
-    assert!(!projections_extractor_terraform_infrastructure::requires_trust(
-        &definition["inputs"]
-    ));
+    assert!(!projections_extractor_terraform_infrastructure::runs_tools(&definition["inputs"]));
 }

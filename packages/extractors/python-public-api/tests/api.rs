@@ -1,7 +1,7 @@
 //! python-public-api's behaviour on its fixtures and on small packages, parsed with this machine's Python 3.
 
 use anyhow::Result;
-use projections_extractor_python_public_api::{ID, collect, programs, relevance, requires_trust};
+use projections_extractor_python_public_api::{ID, collect, programs, relevance, runs_tools};
 use projections_extractor_sdk::Context;
 use projections_extractor_sdk::testing::{self, golden};
 use projections_extractor_sdk::{Failed, Summaries, normalize_extraction, repository_files, spawn_bounded};
@@ -440,7 +440,7 @@ fn a_change_to_all_the_extractor_doesnt_read_makes_it_unknown() {
 
 #[test]
 fn an_interpreter_named_by_a_relative_path_is_refused() {
-    assert!(!requires_trust(&json!({"python": ".venv/bin/python"})));
+    assert!(!runs_tools(&json!({"python": ".venv/bin/python"})));
     let root = scratch();
     fs::write(root.join(PYPROJECT), "[project]\nname = \"acme\"\n").unwrap();
     fs::write(root.join("acme.py"), "X = 1\n").unwrap();

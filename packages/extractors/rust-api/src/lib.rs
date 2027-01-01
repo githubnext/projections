@@ -290,10 +290,8 @@ fn package_name(manifest: &str) -> Option<String> {
 /// workspace crate, read from. The base is the
 /// workspace root's directory relative to the root: Cargo runs rustdoc there,
 /// so its span paths are relative to it, even when `manifestPath` is a
-/// member's manifest. It runs as `build` says ([`Options::build`], checked as its inputs are), after the trust it
-/// requires.
+/// member's manifest. It runs as `build` says ([`Options::build`], checked as its inputs are).
 pub fn rustdoc(cx: &Context, build: &Build) -> Result<Documentation> {
-    cx.require_trust()?;
     options::check_build(build)?;
     let root = cx.root();
     let manifest_input = build.manifest_path.as_str();

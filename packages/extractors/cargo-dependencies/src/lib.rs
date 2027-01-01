@@ -8,12 +8,14 @@
 
 use anyhow::Result;
 use projections_extractor_cargo_packages::{defaults, extract};
-use projections_extractor_sdk::{Context, Descriptor, Trust};
+use projections_extractor_sdk::{Context, Descriptor};
 use serde_json::{Value, json};
 
-pub use projections_extractor_cargo_packages::requires_trust;
+pub use projections_extractor_cargo_packages::runs_tools;
 
 pub const ID: &str = "cargo-dependencies";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = true;
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -22,13 +24,13 @@ pub fn descriptor() -> Descriptor {
         description: "Resolved Cargo metadata",
         schema: "graph/v0",
         renderer: "dependencies",
-        trust: Trust::WhenExecutingTools,
         access: projections_extractor_sdk::Access::Checkout,
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({"metadataPath":"Pre-exported cargo metadata JSON; otherwise runs Cargo","manifestPath":"Cargo.toml path; default Cargo.toml","cargoPath":"Cargo executable"}),
         template_inputs: None,
         template_execution: Some(json!({"environment": ["HOME", "USERPROFILE", "RUSTUP_HOME", "CARGO_HOME"]})),
         detects: &["Cargo.toml", "**/Cargo.toml"],
+        ..Descriptor::default()
     }
 }
 

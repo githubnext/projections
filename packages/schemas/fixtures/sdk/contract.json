@@ -81,7 +81,7 @@
     {
       "name": "noRequest",
       "when": "stdin is a terminal, so no runner sent a request",
-      "template": "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id> --trust); to run it by hand, pipe a request in",
+      "template": "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id>); to run it by hand, pipe a request in",
       "placeholders": {}
     },
     {
@@ -535,21 +535,6 @@
         "elixir": ["Request.cache_directory()"],
         "php": ["Request::cacheDirectory()"],
         "ruby": ["Request#cache_directory"]
-      }
-    },
-    {
-      "concept": "Trust",
-      "cells": {
-        "typescript": ["Request.trusted"],
-        "python": ["Request.trusted"],
-        "rust": ["Context::trusted"],
-        "go": ["Request.Trusted"],
-        "dotnet": ["Request.Trusted"],
-        "java": ["Request.trusted()"],
-        "swift": ["Request.trusted"],
-        "elixir": ["Request.trusted?()"],
-        "php": ["Request::trusted()"],
-        "ruby": ["Request#trusted?"]
       }
     },
     {

@@ -1,6 +1,5 @@
 import {
   extraction,
-  requireTrust,
   type Entity,
   type Extraction,
   type ExtractorContext,
@@ -126,15 +125,12 @@ export async function build(analysis: Analysis, pipeline: Pipeline<Analysis>): P
 
 /**
  * Analyze and run while the application is loaded, as the built-in does: the definition's inputs are read once
- * (`options`), after the trust loading needs, and `compose` gets them and returns the composition, the default one
- * unless given.
+ * (`options`), and `compose` gets them and returns the composition, the default one unless given.
  */
 export async function extract(
   context: ExtractorContext,
   compose: (options: Options) => Pipeline<Analysis> = defaults,
 ): Promise<Extraction> {
-  // Loading runs the application's code, so an untrusted run stops before anything else, its inputs included.
-  requireTrust(context)
   const given = options(context.input.projection.definition)
   return withAnalysis(context, given, analysis => build(analysis, compose(given)))
 }

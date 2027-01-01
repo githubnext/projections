@@ -150,10 +150,6 @@ test('a duplicate index points to schema validation and keeps the index name in 
   expectFailure(result, /check.*schema.*Drizzle Kit/iu, /private_idx/u)
 })
 
-test('an untrusted schema command explains how to grant trust', () => {
-  expectFailure(run('run-schema', join(fixtures, 'schemas'), {inputs: {schema: 'pg-1.ts'}}), /--trust/u)
-})
-
 test('each command names its accepted inputs without echoing an unknown option', () => {
   const inputs = {privateOption: 'value'}
   expectFailure(run('run', fixtures, {inputs}), /inputs\.out.*inputs\.config/u, /privateOption/u)

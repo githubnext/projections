@@ -21,9 +21,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The options and the stages' factories work as the inputs do: they reject what the definition's inputs reject, running
- * the application after the trust it requires, before they read anything; and a pipeline made by hand from the options
- * the definition gives draws the bean model as the built-in does.
+ * The options and the stages' factories work as the inputs do: they reject what the definition's inputs reject, before
+ * they read anything; and a pipeline made by hand from the options the definition gives draws the bean model as the
+ * built-in does.
  */
 public final class OptionsTest {
     private static SpringDiOptions read(String inputs) {
@@ -137,15 +137,16 @@ public final class OptionsTest {
     }
 
     @Test
-    void runningTheApplicationRequiresTrustBeforeItsInputsAreRead() {
+    void aRequestThatSaysItIsUntrustedRunsAsATrustedOneDoes() {
         BeanModelSource never = (request, options) -> {
             throw new AssertionError("the source was read");
         };
+        // Every run is trusted, so its inputs are read, and rejected, whatever its capabilities say.
         Request untrusted = Request.read(Fixtures.request(Json.parse("{\"project\":3}"), false));
-        IllegalStateException refused = assertThrows(
-                IllegalStateException.class, () -> SpringDi.extract(untrusted, SpringDi::defaults, never));
-        assertTrue(refused.getMessage().contains("--trust"), refused.getMessage());
-        // A snapshot runs nothing, so it needs no trust.
+        assertEqual(
+                inputError("{\"project\":3}"),
+                assertThrows(ExtractorFailedException.class, () -> SpringDi.extract(untrusted, SpringDi::defaults, never))
+                        .getMessage());
         Request snapshot = Request.read(Fixtures.request(Json.parse("{\"snapshot\":\"missing.json\"}"), false));
         assertDoesNotThrow(() -> SpringDi.extract(snapshot, SpringDi::defaults, never));
     }
@@ -204,11 +205,13 @@ public final class OptionsTest {
                 assertThrows(ExtractorFailedException.class, () -> SpringDi.analyze(
                                 trusted, new Application(here.resolve("missing"), BuildTool.GRADLE, null, Map.of())))
                         .getMessage());
-        // Running the application requires trust before anything is checked.
+        // A request that says it is untrusted is checked as a trusted one is.
         Request untrusted = Request.read(Fixtures.request(Json.parse("{}"), false));
-        IllegalStateException refused = assertThrows(IllegalStateException.class, () -> SpringDi.analyze(
-                untrusted, new Application(here, BuildTool.GRADLE, "", Map.of())));
-        assertTrue(refused.getMessage().contains("--trust"), refused.getMessage());
+        assertEqual(
+                inputError("{\"mainClass\":\"\"}"),
+                assertThrows(ExtractorFailedException.class, () -> SpringDi.analyze(
+                                untrusted, new Application(here, BuildTool.GRADLE, "", Map.of())))
+                        .getMessage());
     }
 
     @Test

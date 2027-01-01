@@ -10,12 +10,10 @@ import com.githubnext.projections.extractor.json.Json;
 import com.githubnext.projections.extractor.json.JsonArray;
 import com.githubnext.projections.extractor.json.JsonBoolean;
 import com.githubnext.projections.extractor.json.JsonObject;
-import com.githubnext.projections.extractor.json.JsonString;
 import com.githubnext.projections.extractor.json.JsonValue;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 
 /**
  * The library writes what the Rust {@code spring-di} wrote, byte for byte, for each case in {@code fixtures/cases.json}:
@@ -24,17 +22,6 @@ import java.util.Map;
  * canonical JSON the Engine hashes (RFC 8785), which the golden already is.
  */
 public final class GoldenTest {
-    /**
-     * The one accepted difference in a failure's words, by case: where the Rust SDK's summary of an error no extractor
-     * authored is "The extractor failed", the Java SDK's names the exception's type. The runner never sends spring-di an
-     * untrusted request (it requires trust), so no user sees either.
-     */
-    private static final Map<String, String> JAVA_SUMMARY =
-            Map.of("untrusted", "The extractor failed with java.lang.IllegalStateException");
-
-    /** The words of each summary {@link #JAVA_SUMMARY} gives, the SDKs' messages that say it. */
-    private static final String JAVA_WORDS = "[{\"id\":\"sdk.extractor-failed-with-type\",\"args\":{\"type\":\"java.lang.IllegalStateException\"}}]";
-
     /**
      * The one accepted difference in an extraction, by case: a snapshot that lists its items out of order. The Rust SDK
      * writes them as the snapshot lists them, the Java SDK's finish in order of ID; the Engine sorts them as it reads
@@ -75,16 +62,11 @@ public final class GoldenTest {
 
     /**
      * What the library must write for the case {@code name} whose Rust golden is {@code golden}: the golden, with the
-     * accepted difference applied to it for the cases {@link #JAVA_SUMMARY} and {@link #SORTED_BY_THE_JAVA_SDK} name,
-     * after checking the golden says what that difference replaces.
+     * accepted difference applied to it for the cases {@link #SORTED_BY_THE_JAVA_SDK} names, after checking the golden
+     * says what that difference replaces.
      */
     private static String expected(String name, JsonObject golden) {
-        String summary = JAVA_SUMMARY.get(name);
-        if (summary != null) {
-            assertEqual("The extractor failed", golden.object("failure").string("summary"));
-            golden.object("failure").put("summary", JsonString.of(summary));
-            golden.object("failure").put("words", Json.parse(JAVA_WORDS));
-        } else if (SORTED_BY_THE_JAVA_SDK.contains(name)) {
+        if (SORTED_BY_THE_JAVA_SDK.contains(name)) {
             JsonObject sorted = inOrderOfId(golden.deepCopy());
             assertTrue(!CanonicalJson.write(sorted).equals(CanonicalJson.write(golden)), name + "'s golden lists its items out of order");
             golden = sorted;

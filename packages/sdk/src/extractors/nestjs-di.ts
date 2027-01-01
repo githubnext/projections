@@ -41,8 +41,8 @@ async function exitWritten(): Promise<never> {
 /**
  * Run a composition of nestjs-di's stages as a custom extractor: read the request on stdin, extract, and write the
  * extraction to stdout, or the failure report. `compose` gets the definition's options and returns the stages; by
- * default, the built-in's. Like the built-in, it needs a trusted run, and a declared bootstrap file, root module or
- * tsconfig absent from the revision returns an empty extraction with absent presence, without loading the application.
+ * default, the built-in's. Like the built-in, a declared bootstrap file, root module or tsconfig absent from the
+ * revision returns an empty extraction with absent presence, without loading the application.
  * The process exits once the extraction or the failure report is written; use `extract` to run a composition in a
  * process that goes on.
  */

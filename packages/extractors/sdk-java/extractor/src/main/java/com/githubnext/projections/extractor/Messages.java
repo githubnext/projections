@@ -4,7 +4,7 @@ package com.githubnext.projections.extractor;
 /** The shared protocol messages, each with <code>{placeholder}</code>s that <code>Words.say</code> fills. */
 final class Messages {
     /** Said when stdin is a terminal, so no runner sent a request. */
-    static final String NO_REQUEST = "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id> --trust); to run it by hand, pipe a request in";
+    static final String NO_REQUEST = "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id>); to run it by hand, pipe a request in";
 
     /** Said when the request is not JSON. */
     static final String REQUEST_NOT_JSON = "The extractor request on stdin is not JSON: {error}";

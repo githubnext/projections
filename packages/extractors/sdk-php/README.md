@@ -90,11 +90,17 @@ ID) as `ExactNumber::integer('18446744073709551615')`. `Generations` reads a
 replayed value's exact numbers back as an `int`, a `float` or an `ExactNumber`
 (for a double's text no `float` holds, such as `1e+400`).
 
-A tool runs from an argument list, never through a shell, after `--trust`, with
-the base environment and the variables the definition grants:
+A tool runs from an argument list, never through a shell, with the base
+environment and the variables the definition grants:
 `$request->run('composer', ['show', '--format=json'], purpose: 'Listing the packages')`.
 Its stdout is bounded by the definition's `execution.maxOutputBytes` and the end
 of its stderr is kept; a failure is a `ToolException`.
+
+`Request::trusted()`, `Request::requireTrust()` and `run`'s `requireTrust`
+parameter are deprecated and go in 0.19.0: Projections runs a repository's
+projections as a test runner runs its tests, and whether to run them is the
+host's choice, so every run is trusted. `trusted()` is always true,
+`requireTrust()` does nothing and `requireTrust` is ignored.
 
 ## Reading the revision
 
@@ -116,10 +122,10 @@ every platform. A revision the runner gives as Git objects reads everywhere.
 
 To list a checkout or read a commit from Git objects, the SDK runs Git: the one
 the `PROJECTIONS_GIT` variable names, by its absolute path, when it is set, else
-`git` on `PATH`. The runner sets it, for a built-in it runs without `--trust`,
-to the Git it found on `PATH` outside the examined repository, or to `-` when it
-found none: then whatever needs Git fails ("git is needed on PATH, outside the
-repository: install Git") and never runs one by name. You don't set it.
+`git` on `PATH`. The runner sets it, for a built-in it runs, to the Git it found
+on `PATH` outside the examined repository, or to `-` when it found none: then
+whatever needs Git fails ("git is needed on PATH, outside the repository:
+install Git") and never runs one by name. You don't set it.
 
 ```json
 "extractor": {"command": ["php", "extract.php"], "access": "files", "linkFree": ["macos", "windows"]}

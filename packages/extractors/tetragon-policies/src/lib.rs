@@ -8,13 +8,15 @@
 
 use anyhow::Result;
 use projections_extractor_kubernetes_rendering::{helm_program, kustomize_program};
-use projections_extractor_sdk::{Context, Descriptor, Trust};
+use projections_extractor_sdk::{Context, Descriptor};
 use projections_extractor_tetragon::{defaults, extract};
 use serde_json::{Value, json};
 
 pub use projections_extractor_tetragon::{SCHEMA, VOCABULARY};
 
 pub const ID: &str = "tetragon-policies";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = true;
 pub fn descriptor() -> Descriptor {
     Descriptor {
         id: ID,
@@ -22,7 +24,6 @@ pub fn descriptor() -> Descriptor {
         description: "Kernel and user-space hooks that Tetragon tracing policies observe or enforce, with their conditions and the workloads they apply to",
         schema: SCHEMA,
         renderer: "runtime-policy",
-        trust: Trust::WhenExecutingTools,
         access: projections_extractor_sdk::Access::Checkout,
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({
@@ -41,10 +42,11 @@ pub fn descriptor() -> Descriptor {
         template_execution: None,
         // Explore keeps only the files with a policy document.
         detects: &["**/*.yaml", "**/*.yml"],
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(inputs: &Value) -> bool {
+pub fn runs_tools(inputs: &Value) -> bool {
     ["helm", "kustomize"]
         .iter()
         .any(|tool| inputs.get(*tool).is_some_and(|value| !value.is_null()))

@@ -45,7 +45,6 @@ def run_helper(request: Any, given: dict[str, Any], python: str | None) -> dict[
             purpose=purpose,
             cwd=directory,
             stdin=stdin,
-            require_trust=False,
         )
         return output.stdout
 

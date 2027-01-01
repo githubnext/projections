@@ -117,7 +117,7 @@ by a complete-mode deployment are omitted from the graph and listed in
 | `resourceGroup` | Resource group (scope group). |
 | `scope` | Deployment scope for templateFile: group (default), sub, mg or tenant. |
 | `subscription` | Subscription name or ID; default the CLI's current subscription. |
-| `templateFile` | Bicep or ARM template to run what-if for, which asks Azure Resource Manager, a live service (requires --trust, execution.network: true and an Azure CLI login). |
+| `templateFile` | Bicep or ARM template to run what-if for, which asks Azure Resource Manager, a live service (requires execution.network: true and an Azure CLI login). |
 | `templateJsonPath` | Optional compiled ARM template (`bicep build` output) whose dependsOn adds dependencies. |
 | `whatIfJsonPath` | Pre-exported `az deployment … what-if --no-pretty-print` result; read without running Azure CLI. |
 

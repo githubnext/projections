@@ -162,7 +162,6 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
         .stdin(serde_json::to_string(&request)?)
         .env_clear()
         .envs(environment)
-        .skip_trust_check()
         .run_reporting()
         .map_err(|error| program_failure(program.id, error))?;
     let mut value: Value =
@@ -252,7 +251,6 @@ fn machine_elixir(cx: &Context, id: &str, directory: &Path, environment: &BTreeM
         .dir(directory)
         .env_clear()
         .envs(environment.clone())
-        .skip_trust_check()
         .run_reporting();
     match probed.map(|output| version(&output.stdout)) {
         Ok(Some((found, otp))) if found >= MINIMUM_ELIXIR && otp >= MINIMUM_OTP => Ok(file),

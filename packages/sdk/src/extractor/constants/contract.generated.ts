@@ -24,7 +24,7 @@ export const MAX_ERROR_BYTES = 16 * 1024
 /** The shared protocol messages, by name, each with `{placeholder}`s that `fill()` fills. */
 export const messages = {
   /** Said when stdin is a terminal, so no runner sent a request. */
-  noRequest: "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id> --trust); to run it by hand, pipe a request in",
+  noRequest: "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id>); to run it by hand, pipe a request in",
   /** Said when the request is not JSON. */
   requestNotJson: "The extractor request on stdin is not JSON: {error}",
   /** Said when the request is JSON but not an object. */

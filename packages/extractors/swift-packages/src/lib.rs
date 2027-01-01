@@ -40,7 +40,7 @@ pub use constants::{
     STAGE_LIMITATIONS, STAGE_PACKAGES, STAGE_PINS, TARGET, VARIANT_EXTENSION, VARIANT_PREFIX,
 };
 pub use graph::{product_id, target_id};
-pub use options::{Options, mode, options, requires_trust};
+pub use options::{Options, mode, options, runs_tools};
 pub use packages::{Mode, Package, Read, dumped, join, limitations, local_dir, read, statically};
 pub use pipeline::{DependenciesFamily, Pipeline, Stage, defaults, graph, limitations_stage, packages, pins};
 pub use projections_extractor_swift_support::Pin;

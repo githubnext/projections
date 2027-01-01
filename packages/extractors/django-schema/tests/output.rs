@@ -321,7 +321,6 @@ fn django_schema_output_is_pinned() {
 
     let bookshop = project("");
     suite.check("bookshop", bookshop.path(), settings.clone());
-    suite.check_with("bookshop-untrusted", bookshop.path(), settings.clone(), false);
     suite.check("no-settings", bookshop.path(), json!({}));
     suite.check("absent", bookshop.path(), json!({"settings": "not_real_settings"}));
     suite.check(

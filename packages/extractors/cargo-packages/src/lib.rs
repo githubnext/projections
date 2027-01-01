@@ -38,7 +38,7 @@ pub use constants::{
     PREFIX, RESOLVE, SCHEMA, SOURCE, STAGE_GRAPH, STAGE_METADATA, STAGE_PACKAGES, UNLOCKED,
 };
 pub use model::{Dependency, Kind, Model, Package, compatible_line, model, package_ids, source_identity, workspace_relative};
-pub use options::{Metadata, Options, options, requires_trust};
+pub use options::{Metadata, Options, options, runs_tools};
 pub use pipeline::{DependenciesFamily, Pipeline, Stage, defaults, graph, metadata, packages};
 pub use resolve::{resolve, revision_lockfile};
 

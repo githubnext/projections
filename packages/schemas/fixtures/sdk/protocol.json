@@ -17,7 +17,7 @@
         "capabilities": {"trusted":true,"network":false},
         "cache": {"directory":"/cache/flags"}
       },
-      "accessors": ["project","repositoryRoot","root","checkout","cacheDirectory","id","definition","inputs","trusted"],
+      "accessors": ["project","repositoryRoot","root","checkout","cacheDirectory","id","definition","inputs"],
       "expected": {
         "project": "",
         "repositoryRoot": "/repo",
@@ -26,8 +26,7 @@
         "cacheDirectory": "/cache/flags",
         "id": "flags",
         "definition": {"id":"flags","inputs":{"file":"flags.yaml"}},
-        "inputs": {"file":"flags.yaml"},
-        "trusted": true
+        "inputs": {"file":"flags.yaml"}
       }
     },
     {
@@ -44,7 +43,7 @@
         },
         "capabilities": {"trusted":true,"network":false}
       },
-      "accessors": ["project","repositoryRoot","root","checkout","cacheDirectory","id","definition","inputs","trusted"],
+      "accessors": ["project","repositoryRoot","root","checkout","cacheDirectory","id","definition","inputs"],
       "expected": {
         "project": "packages/app",
         "repositoryRoot": "/tmp/revision",
@@ -53,8 +52,7 @@
         "cacheDirectory": null,
         "id": "flags",
         "definition": {"id":"flags","inputs":{"file":"flags.yaml"}},
-        "inputs": {"file":"flags.yaml"},
-        "trusted": true
+        "inputs": {"file":"flags.yaml"}
       }
     },
     {
@@ -69,7 +67,7 @@
         },
         "capabilities": {"trusted":false,"network":false}
       },
-      "accessors": ["project","repositoryRoot","root","checkout","cacheDirectory","id","definition","inputs","trusted"],
+      "accessors": ["project","repositoryRoot","root","checkout","cacheDirectory","id","definition","inputs"],
       "expected": {
         "project": "",
         "repositoryRoot": "/repo",
@@ -78,8 +76,7 @@
         "cacheDirectory": null,
         "id": "flags",
         "definition": {"id":"flags"},
-        "inputs": {},
-        "trusted": false
+        "inputs": {}
       }
     },
     {

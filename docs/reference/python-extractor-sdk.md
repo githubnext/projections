@@ -317,15 +317,15 @@ The extractor request: the protocol's JSON object, as a dict, with accessors.
 | `repository` | `repository` | `repository`: where the examined revision is and what it is. |
 | `repository_path` | `def repository_path(self, relative)` | `relative`, a path in the project, as a repository-relative `/`-separated path: `..` may leave the project, but never the repository, which raises `ExtractorInputError`. |
 | `repository_root` | `repository_root` | The examined revision's root directory (`repository.root`). |
-| `require_trust` | `def require_trust(self)` | Fails unless the run is trusted (`--trust`): call it immediately before running ecosystem tools or repository code. `run()` calls it unless told the tool runs no repository code. |
+| `require_trust` | `def require_trust(self)` | Does nothing. |
 | `resolve_path` | `def resolve_path(self, relative, *, allow_missing=False)` | Where `relative`, a path in the project, is on disk: in the revision's directory, reached through directories alone, never a symlink, and existing unless `allow_missing`; else `ExtractorInputError` says why. Use it for a directory to run a tool in; read files with `read_bytes()` or `read_text()`. |
 | `root` | `root` | The project's directory in the examined revision: read its files here, and give evidence relative to it. |
-| `run` | `def run(self, tool, arguments=(), *, purpose=None, cwd=None, stdin=None, environment=None, max_stdout=None, require_trust=True)` | Runs `tool` (a path, or a name found on `PATH`) with `arguments`, each passed as it is, never through a shell, and waits for it; returns a `ToolOutput`. |
+| `run` | `def run(self, tool, arguments=(), *, purpose=None, cwd=None, stdin=None, environment=None, max_stdout=None, require_trust=None)` | Runs `tool` (a path, or a name found on `PATH`) with `arguments`, each passed as it is, never through a shell, and waits for it; returns a `ToolOutput`. |
 | `subject_exists` | `def subject_exists(self, path)` | Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), is one of the project's `files()` or a folder holding some. |
 | `subject_matches` | `def subject_matches(self, pattern)` | `subject_exists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one character) matches one of the project's `files()`. One that matches none is a missing input when no anchor exists. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. |
 | `subject_matches_any` | `def subject_matches_any(self, patterns)` | `subject_matches()` for alternative globs an extractor discovers its subject with when its inputs don't name it, such as `**/*.csproj` and `**/*.fsproj`: whether any matches one of the project's `files()`. Those that match are the anchors, so an alternative the revision doesn't use isn't recorded as missing; when none matches, every one is. An alternative without a wildcard outside a declared scope isn't one this extractor can check, so it is left out, and it is an error only when every one is. |
 | `tool_environment` | `def tool_environment(self, names=None)` | The environment a tool runs with: the base one (a UTF-8 locale, UTC, and `PATH`, `SystemRoot`, the temporary directory and toolchain caches the runner gives the extractor, and on Windows its machine locations and user folder stand-ins) plus each of `names` (by default the definition's grants) this process has, all with this process's values. |
-| `trusted` | `trusted` | Whether the run is trusted (`--trust`). |
+| `trusted` | `trusted` | Whether the run is trusted: always `True`, whatever the request's `capabilities.trusted` says. |
 
 ### `result`
 

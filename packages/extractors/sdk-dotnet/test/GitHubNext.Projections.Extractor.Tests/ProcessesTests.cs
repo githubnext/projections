@@ -274,12 +274,16 @@ public sealed class ProcessesTests
     }
 
     [Fact]
-    public void AnUntrustedRunRunsNoTool()
+    public void EveryRunIsTrusted()
     {
         var request = Request(trusted: false, "{}");
 
-        var refused = Assert.Throws<InvalidOperationException>(() => request.Run(Shell("exit 0")));
-        Assert.Equal("p executes ecosystem tools or repository code; review it and pass --trust.", refused.Message);
+        request.Run(Shell("exit 0"));
+#pragma warning disable CS0618 // The deprecated trust API still works, as it did in a trusted run.
+        Assert.True(request.Trusted);
+        request.RequireTrust();
+        request.Run(Shell("exit 0"), requireTrust: true);
+#pragma warning restore CS0618
     }
 
     [Theory]

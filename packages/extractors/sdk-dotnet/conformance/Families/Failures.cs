@@ -55,7 +55,7 @@ internal static class FailuresFamily
         throw raised!;
     }
 
-    /// <summary>The exception a failures case's tool ends with, run as an extractor runs one (<see cref="Request.Run(ToolCommand, bool)"/>), for its purpose.</summary>
+    /// <summary>The exception a failures case's tool ends with, run as an extractor runs one (<see cref="Request.Run(ToolCommand)"/>), for its purpose.</summary>
     private static ToolException ToolError(Request request, JsonNode tool)
     {
         List<string> command = tool["command"] is JsonArray argv

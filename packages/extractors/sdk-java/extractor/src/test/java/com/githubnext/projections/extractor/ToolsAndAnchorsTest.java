@@ -50,6 +50,16 @@ final class ToolsAndAnchorsTest {
     }
 
     @Test
+    @SuppressWarnings("removal") // The deprecated trust API still works, as it did in a trusted run.
+    void everyRunIsTrusted() {
+        Request request = Request.read(
+                String.format(ExtractorTest.REQUEST, ".").replace("\"trusted\":true", "\"trusted\":false"));
+        assertTrue(request.trusted(), "trusted");
+        request.requireTrust();
+        assertEqual("ok", request.run(ToolFixture.command("print", "ok"), true).stdout());
+    }
+
+    @Test
     void writesWarningsToTheRunsStderr() {
         ByteArrayOutputStream stderr = new ByteArrayOutputStream();
         byte[] request = String.format(ExtractorTest.REQUEST, ".").getBytes(StandardCharsets.UTF_8);

@@ -19,13 +19,11 @@ pub fn native(root: &Path, terraform: &str, run: &Run, cx: &Context) -> Result<O
             if !cx.subject_exists(relative)? {
                 return Ok(None);
             }
-            trusted(cx)?;
             let plan = path(root, relative, false, false).map_err(|error| invalid("inputs.planPath", &error))?;
             return show(root, cx, terraform, &plan).map(Some);
         }
         Run::Planned { directory, arguments } => (directory, arguments.clone()),
     };
-    trusted(cx)?;
     let relative = directory.as_str();
     if !cx.subject_exists(relative)? {
         return Ok(None);
@@ -78,17 +76,6 @@ pub fn native(root: &Path, terraform: &str, run: &Run, cx: &Context) -> Result<O
 
 /// What a Terraform that couldn't start fails with.
 const MISSING: &str = "Terraform couldn't start: install it, or set inputs.terraformPath to its executable";
-
-/// Fails unless the invocation trusts the repository, as running Terraform needs.
-fn trusted(cx: &Context) -> Result<()> {
-    cx.require_trust().map_err(|error| {
-        failing(
-            "Running Terraform needs trust: review the projection, then pass --trust",
-            None,
-            error,
-        )
-    })
-}
 
 fn show(root: &Path, cx: &Context, terraform: &str, plan: &Path) -> Result<Value> {
     cx.tool(terraform)

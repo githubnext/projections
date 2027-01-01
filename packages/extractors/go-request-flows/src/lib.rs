@@ -9,10 +9,12 @@
 
 use anyhow::Result;
 use projections_extractor_go_support::{invalid_module, module, package_sources, run_program};
-use projections_extractor_sdk::{Context, Descriptor, Trust, exported, extraction, numbers, path};
+use projections_extractor_sdk::{Context, Descriptor, exported, extraction, numbers, path};
 use serde_json::{Value, json};
 
 pub const ID: &str = "go-request-flows";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = true;
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -21,7 +23,6 @@ pub fn descriptor() -> Descriptor {
         description: "The HTTP routes a Go module registers (net/http, chi, gorilla/mux, gin, echo, fiber), the module functions they call and the databases, caches, queues, outside services and feature flags those read, write, call or check",
         schema: "architecture/v0",
         renderer: "architecture",
-        trust: Trust::WhenExecutingTools,
         access: projections_extractor_sdk::Access::Checkout,
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({
@@ -40,10 +41,11 @@ pub fn descriptor() -> Descriptor {
         ),
         // Explore proposes it only for a module whose Go sources serve HTTP (see `serves_http`).
         detects: &["go.mod", "**/go.mod"],
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     true
 }
 

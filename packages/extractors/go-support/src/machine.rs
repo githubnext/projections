@@ -75,7 +75,6 @@ pub fn run_machine_program(cx: &Context, package: &str) -> Result<Value> {
         .stdin(serde_json::to_string(&request)?)
         .env_clear()
         .envs(environment)
-        .skip_trust_check()
         .run_reporting()
         .map_err(|error| program_failure(extractor, error))?;
     let mut value: Value =
@@ -130,7 +129,6 @@ fn machine_go(cx: &Context, extractor: &str, helper: &Path, environment: &BTreeM
         .dir(helper)
         .env_clear()
         .envs(environment.clone())
-        .skip_trust_check()
         .run_reporting()
         .map_err(|_| missing(format!("{} didn't run", go.display())))?;
     match go_version(&output.stdout) {

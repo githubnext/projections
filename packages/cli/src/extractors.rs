@@ -7,9 +7,9 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 pub use projections_extractor_catalog::{
-    Ecosystem, IDS, Packages, Program, RevisionFiles, builtin, builtin_requires_trust, catalog, configuration, default_definitions,
+    Ecosystem, IDS, Packages, Program, RevisionFiles, builtin, builtin_runs_tools, catalog, configuration, default_definitions,
     default_timeout_ms, determinism, field_phrases, link_free, machine_variables, network, noun, nuget_project_files, packages,
-    per_file_input, programs, reads_beyond_project, reads_files_only, reads_node_packages, relevance, requires_trust, runs_no_tool, scope,
+    per_file_input, programs, reads_beyond_project, reads_files_only, reads_node_packages, relevance, runs_no_tool, runs_tools, scope,
     script_module, scripted, unsupported_lockfile,
 };
 
@@ -29,7 +29,7 @@ pub fn trust_requirement(descriptor: &Value) -> &'static str {
 pub fn template_trust(descriptor: &Value) -> Option<&'static str> {
     if descriptor["trust"] == "none" {
         None
-    } else if requires_trust(&descriptor["template"]) {
+    } else if runs_tools(&descriptor["template"]) {
         Some("does")
     } else {
         Some("doesn't")

@@ -18,13 +18,6 @@ function version(value: string): [number, number] {
   return [major ?? 0, minor ?? 0]
 }
 
-/** Loading the application runs its code: only a trusted run may. */
-export function requireTrust(context: ExtractorContext): void {
-  if (!context.input.capabilities.trusted) {
-    throw new Error("nestjs-di loads the application's modules and runs their decorators and module factories; review it and pass --trust.")
-  }
-}
-
 /**
  * Load and compose the application the definition's inputs name, and give `read` its container while it is loaded:
  * the repository's sources are compiled as Node loads them, the working directory is the project's and what the

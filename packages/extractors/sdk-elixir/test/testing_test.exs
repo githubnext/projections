@@ -14,7 +14,7 @@ defmodule Projections.TestingTest do
     assert Projections.Request.read_text!(request, Projections.Request.inputs(request)["file"]) ==
              "project"
 
-    refute Projections.Request.trusted?(request)
+    refute request.json["capabilities"]["trusted"]
   end
 
   test "a golden file is compared, or written when asked", %{tmp_dir: root} do

@@ -4,7 +4,7 @@
 //! bridge, and writes the goldens byte for byte.
 
 use projections_extractor_sdk::{Context, repository_files, testing};
-use projections_extractor_swift_public_api::{collect, programs, requires_trust};
+use projections_extractor_swift_public_api::{collect, programs, runs_tools};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
@@ -60,8 +60,8 @@ fn a_revision_without_the_graphs_or_the_package_needs_no_swift() {
 
 #[test]
 fn importing_symbol_graphs_needs_no_trust_and_the_machines_swift() {
-    assert!(!requires_trust(&json!({"symbolGraphPath": "graphs"})));
-    assert!(requires_trust(&json!({})));
+    assert!(!runs_tools(&json!({"symbolGraphPath": "graphs"})));
+    assert!(runs_tools(&json!({})));
     let names = |inputs: Value| -> Vec<String> { programs(&inputs).into_iter().map(|program| program.program).collect() };
     assert_eq!(names(json!({"symbolGraphPath": "graphs"})), ["swift"]);
     assert_eq!(names(json!({})), ["swift"]);

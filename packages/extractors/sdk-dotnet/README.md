@@ -76,7 +76,12 @@ double `"1e+16"`. To keep such a double one, put it in the data as a value
   warnings and failures; paths read inside the revision and tools run with
   bounded output (`Request.ReadText`, `Request.Run`); canonical JSON, generated
   values and token estimates; pipelines of stages (`Pipeline<TContext>`,
-  `Stage<TContext>`, `Graph`).
+  `Stage<TContext>`, `Graph`). `Request.Trusted`, `Request.RequireTrust()` and
+  `Request.Run(command, requireTrust)` are obsolete and go in 0.19.0:
+  Projections runs a repository's projections as a test runner runs its tests,
+  and whether to run them is the host's choice, so every run is trusted.
+  `Trusted` is always true, `RequireTrust()` does nothing, and
+  `Run(command, requireTrust)` ignores `requireTrust`: call `Run(command)`.
 - `GitHubNext.Projections.Extractor.Testing`: the extension conformance harness
   (`Preservation.Compose`).
 - `GitHubNext.Projections.Extractors.DotnetServices`, `.EfCore` and

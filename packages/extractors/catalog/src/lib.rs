@@ -5,9 +5,9 @@ use projections_extractor_sdk::{Context, Descriptor};
 use serde_json::{Value, json};
 
 pub use inputs::{Problems, check_inputs};
-pub use named::{builtin, builtin_requires_trust, scripted_definition};
+pub use named::{builtin, builtin_runs_tools, scripted_definition};
 pub use projections_extractor_nuget_dependencies::project_files as nuget_project_files;
-pub use projections_extractor_sdk::{Program, Trust};
+pub use projections_extractor_sdk::Program;
 pub use projections_extractor_starlark::Script;
 /// The Swift built-ins' build directories in the per-user cache, which `projections cache prune` trims.
 pub use projections_extractor_swift_runtime::{Pruned as SwiftBuildsPruned, prune as prune_swift_builds};
@@ -86,14 +86,17 @@ pub struct Extractor {
     /// How long it may run when its definition sets no `execution.timeoutMs`.
     pub timeout_ms: u64,
     pub descriptor: fn() -> Descriptor,
-    pub requires_trust: fn(&Value) -> bool,
+    /// Whether it may run ecosystem tools or repository code with some inputs: its `trust` in the catalog.
+    pub may_run_tools: bool,
+    /// Whether it runs ecosystem tools or repository code with these inputs.
+    pub runs_tools: fn(&Value) -> bool,
     /// Its default relevance hints, given its inputs.
     pub relevance: fn(&Value) -> Vec<String>,
     pub collect: Collect,
 }
 
 /// Declares the registry once: each extractor crate supplies its `ID`,
-/// `descriptor`, `requires_trust`, `relevance` and `collect`, and the registry
+/// `descriptor`, `MAY_RUN_TOOLS`, `runs_tools`, `relevance` and `collect`, and the registry
 /// its default timeout.
 macro_rules! registry {
     ($($module:ident => $timeout:expr),+ $(,)?) => {
@@ -102,7 +105,8 @@ macro_rules! registry {
             id: $module::ID,
             timeout_ms: $timeout,
             descriptor: $module::descriptor,
-            requires_trust: $module::requires_trust,
+            may_run_tools: $module::MAY_RUN_TOOLS,
+            runs_tools: $module::runs_tools,
             relevance: $module::relevance,
             collect: $module::collect,
         }),+];
@@ -312,7 +316,7 @@ pub fn catalog() -> Value {
             let configuration = configuration_of(extractor.id, &template["inputs"]);
             json!({
                 "id":descriptor.id,"title":descriptor.title,"description":descriptor.description,
-                "schema":descriptor.schema,"renderer":descriptor.renderer,"trust":descriptor.trust.as_str(),
+                "schema":descriptor.schema,"renderer":descriptor.renderer,"trust":trust(extractor),
                 "access":descriptor.access.as_str(),"determinism":descriptor.determinism.as_str(),
                 "inputs":descriptor.inputs,"template":template,"detects":descriptor.detects,
                 "relevance":relevance,"configuration":configuration,"timeoutMs":extractor.timeout_ms
@@ -320,6 +324,11 @@ pub fn catalog() -> Value {
         })
         .collect();
     json!({"extractors":extractors})
+}
+
+/// The catalog's `trust` for `extractor`: `when-executing-tools` when it may run tools with some inputs, else `none`.
+fn trust(extractor: &Extractor) -> &'static str {
+    if extractor.may_run_tools { "when-executing-tools" } else { "none" }
 }
 
 pub fn default_definitions() -> Vec<Value> {
@@ -369,11 +378,11 @@ fn hints(extractor: &Extractor, inputs: &Value) -> Vec<String> {
 
 /// Read-only eligibility; extractors still enforce trust immediately before executing tools.
 /// A script is repository code, so a scripted definition always needs it, as a custom extractor does.
-pub fn requires_trust(definition: &Value) -> bool {
+pub fn runs_tools(definition: &Value) -> bool {
     let Some(id) = builtin(definition).filter(|_| !scripted_definition(definition)) else {
         return true;
     };
-    find(id).is_some_and(|extractor| (extractor.requires_trust)(&definition["inputs"]))
+    find(id).is_some_and(|extractor| (extractor.runs_tools)(&definition["inputs"]))
 }
 
 /// Whether the built-in extractor `id`, given `inputs`, only reads files
@@ -383,7 +392,7 @@ pub fn requires_trust(definition: &Value) -> bool {
 /// needs the revision on disk.
 pub fn reads_files_only(id: &str, inputs: &Value) -> bool {
     find(id).is_some_and(|extractor| {
-        (extractor.descriptor)().access == projections_extractor_sdk::Access::Files && !(extractor.requires_trust)(inputs)
+        (extractor.descriptor)().access == projections_extractor_sdk::Access::Files && !(extractor.runs_tools)(inputs)
     })
 }
 
@@ -393,7 +402,7 @@ pub fn reads_files_only(id: &str, inputs: &Value) -> bool {
 /// workspace for them as for any checkout.
 pub fn runs_no_tool(id: &str, inputs: &Value) -> bool {
     reads_files_only(id, inputs)
-        || CHECKOUT_ONLY_WITH_TRUST.contains(&id) && find(id).is_some_and(|extractor| !(extractor.requires_trust)(inputs))
+        || CHECKOUT_ONLY_WITH_TRUST.contains(&id) && find(id).is_some_and(|extractor| !(extractor.runs_tools)(inputs))
 }
 
 /// Built-ins that run a tool only with inputs that need trust (NuGet's `dotnet restore`): with inputs that need none
@@ -516,7 +525,7 @@ pub fn machine_variables(id: &str) -> &'static [&'static str] {
 pub fn determinism(id: &str, inputs: &Value) -> Option<projections_extractor_sdk::Determinism> {
     use projections_extractor_sdk::Determinism;
     find(id).map(|extractor| match (extractor.descriptor)().determinism {
-        Determinism::Pure if (extractor.requires_trust)(inputs) => Determinism::Environmental,
+        Determinism::Pure if (extractor.runs_tools)(inputs) => Determinism::Environmental,
         declared => declared,
     })
 }

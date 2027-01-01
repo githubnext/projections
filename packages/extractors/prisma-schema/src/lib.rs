@@ -12,10 +12,12 @@ use anyhow::Result;
 use projections_extractor_conventions::constants::FIELDS;
 use projections_extractor_conventions::fields::{self, Kind, Spec};
 use projections_extractor_conventions::{Problems, Unread, pointer, root};
-use projections_extractor_sdk::{Context, Descriptor, Diagnostic, Program, Trust, extraction, fail, pre_exported_snapshot, strings, text};
+use projections_extractor_sdk::{Context, Descriptor, Diagnostic, Program, extraction, fail, pre_exported_snapshot, strings, text};
 use serde_json::{Value, json};
 
 pub const ID: &str = "prisma-schema";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = false;
 
 /// The extraction's schema.
 const SCHEMA: &str = "database/v0";
@@ -30,7 +32,6 @@ pub fn descriptor() -> Descriptor {
         description: "Prisma data model: tables, columns, keys, indexes, relations and enums",
         schema: SCHEMA,
         renderer: "database",
-        trust: Trust::None,
         access: projections_extractor_sdk::Access::Checkout,
         // A Prisma 5–7 schema is read through the project's installed Prisma.
         determinism: projections_extractor_sdk::Determinism::Environmental,
@@ -38,12 +39,13 @@ pub fn descriptor() -> Descriptor {
         template_inputs: None,
         template_execution: None,
         detects: &["*.prisma", "**/*.prisma"],
+        ..Descriptor::default()
     }
 }
 
 /// It reads the project's files and loads the project's own Prisma schema engine, which reaches nothing: no input
 /// needs trust.
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     false
 }
 

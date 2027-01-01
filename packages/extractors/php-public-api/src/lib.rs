@@ -9,10 +9,12 @@
 
 use anyhow::Result;
 use projections_extractor_php_runtime::{PHP, Program};
-use projections_extractor_sdk::{Context, Descriptor, Trust, extraction, repository_path, text};
+use projections_extractor_sdk::{Context, Descriptor, extraction, repository_path, text};
 use serde_json::{Value, json};
 
 pub const ID: &str = "php-public-api";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = false;
 
 /// The extraction schema.
 const SCHEMA: &str = "api/v0";
@@ -39,7 +41,6 @@ pub fn descriptor() -> Descriptor {
         description: "A Composer package's public namespaces, classes, interfaces, traits, enums, functions and constants, parsed without running its code",
         schema: SCHEMA,
         renderer: "api",
-        trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({
@@ -49,11 +50,12 @@ pub fn descriptor() -> Descriptor {
         template_inputs: None,
         template_execution: None,
         detects: &["composer.json", "**/composer.json"],
+        ..Descriptor::default()
     }
 }
 
 /// Parsing runs nothing of the repository's: PHP runs only the built-in's own program, which reads the source as text.
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     false
 }
 

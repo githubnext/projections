@@ -261,7 +261,6 @@ fn native_dotnet_public_api_output_is_pinned() {
     run.check("single-framework", &single, json!({"project": "Single.csproj"}), true);
     // A revision without the project describes nothing; without trust or a project, nothing runs.
     run.check("absent-project", &application, json!({"project": "Missing/Missing.csproj"}), true);
-    run.check("untrusted", &application, json!({"project": "Fixture.csproj"}), false);
     run.check("no-project", &application, json!({}), true);
     // A snapshot is read as it is.
     let snapshot = scratch.0.join("snapshot");

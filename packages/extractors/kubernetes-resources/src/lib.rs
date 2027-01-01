@@ -9,7 +9,7 @@
 use anyhow::Result;
 use projections_extractor_kubernetes::{DEFAULT_PATHS, collect as compose, defaults};
 use projections_extractor_kubernetes_rendering::{helm_network, helm_program};
-use projections_extractor_sdk::{Access, Context, Descriptor, Determinism, Network, Program, Trust};
+use projections_extractor_sdk::{Access, Context, Descriptor, Determinism, Network, Program};
 use serde_json::{Value, json};
 
 pub use projections_extractor_kubernetes::declares_object;
@@ -21,6 +21,8 @@ pub use projections_extractor_kubernetes_rendering::{
 };
 
 pub const ID: &str = "kubernetes-resources";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = true;
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -29,7 +31,6 @@ pub fn descriptor() -> Descriptor {
         description: "The objects a repository's Kubernetes manifests declare, by namespace, and the references between them (Ingresses, Services, workloads, configuration, autoscalers and role bindings), read from plain manifests, rendered ones or a Helm chart",
         schema: "architecture/v0",
         renderer: "infrastructure",
-        trust: Trust::WhenExecutingTools,
         access: Access::Files,
         determinism: Determinism::Pure,
         inputs: json!({
@@ -43,11 +44,12 @@ pub fn descriptor() -> Descriptor {
         template_execution: None,
         // Explore keeps the files that declare an object.
         detects: &["**/*.yaml", "**/*.yml"],
+        ..Descriptor::default()
     }
 }
 
 /// Reading files needs no trust; running Helm does.
-pub fn requires_trust(inputs: &Value) -> bool {
+pub fn runs_tools(inputs: &Value) -> bool {
     inputs.get("helm").is_some_and(|value| !value.is_null())
 }
 

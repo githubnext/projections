@@ -702,10 +702,10 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
-| `directory` | Terraform working directory to plan when neither file is given, which asks the providers' cloud APIs and the state backend, a live service (requires --trust and execution.network: true; default: the repository root). |
+| `directory` | Terraform working directory to plan when neither file is given, which asks the providers' cloud APIs and the state backend, a live service (requires execution.network: true; default: the repository root). |
 | `planArguments` | Extra `terraform plan` arguments, for example ["-var-file=prod.tfvars"]. |
 | `planJsonPath` | Pre-exported `terraform show -json` of a saved plan (or of the state); read without running Terraform. |
-| `planPath` | Saved binary plan, read with `terraform show -json` (requires --trust). |
+| `planPath` | Saved binary plan, read with `terraform show -json`. |
 | `terraformPath` | Terraform (or OpenTofu) executable; default `terraform`. |
 
 A definition to start from:
@@ -766,7 +766,7 @@ A definition to start from:
 | `resourceGroup` | Resource group (scope group). |
 | `scope` | Deployment scope for templateFile: group (default), sub, mg or tenant. |
 | `subscription` | Subscription name or ID; default the CLI's current subscription. |
-| `templateFile` | Bicep or ARM template to run what-if for, which asks Azure Resource Manager, a live service (requires --trust, execution.network: true and an Azure CLI login). |
+| `templateFile` | Bicep or ARM template to run what-if for, which asks Azure Resource Manager, a live service (requires execution.network: true and an Azure CLI login). |
 | `templateJsonPath` | Optional compiled ARM template (`bicep build` output) whose dependsOn adds dependencies. |
 | `whatIfJsonPath` | Pre-exported `az deployment … what-if --no-pretty-print` result; read without running Azure CLI. |
 
@@ -1711,7 +1711,7 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
-| `commands` | Array of {id, label, command} with stable ID and executable argv; each command runs in both revisions (requires --trust). |
+| `commands` | Array of {id, label, command} with stable ID and executable argv; each command runs in both revisions. |
 
 A definition to start from:
 
@@ -1735,8 +1735,8 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
-| `command` | Instead of a configuration, the server's argv, run without a shell (requires --trust). |
-| `configuration` | The stdio server an MCP client configuration in the project starts, as {file, server}: .vscode/mcp.json, .mcp.json or .cursor/mcp.json and the server's name there (requires --trust). |
+| `command` | Instead of a configuration, the server's argv, run without a shell. |
+| `configuration` | The stdio server an MCP client configuration in the project starts, as {file, server}: .vscode/mcp.json, .mcp.json or .cursor/mcp.json and the server's name there. |
 | `directory` | Where inputs.command runs, relative to the project; default the project's root. |
 
 A definition to start from:

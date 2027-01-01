@@ -134,7 +134,7 @@ pub(crate) fn check_mode(mode: &Mode) -> Result<()> {
 
 /// Whether a definition with `inputs` requires `--trust`: only `swift package dump-package` runs anything, as it
 /// compiles and runs the manifest.
-pub fn requires_trust(inputs: &Value) -> bool {
+pub fn runs_tools(inputs: &Value) -> bool {
     inputs.get("manifest").and_then(Value::as_str) == Some("dump-package")
 }
 

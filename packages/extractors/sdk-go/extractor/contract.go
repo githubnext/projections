@@ -33,7 +33,7 @@ const MaxStderr = 64 * 1024
 const MaxErrorBytes = 16 * 1024
 
 // messageNoRequest is said when stdin is a terminal, so no runner sent a request.
-const messageNoRequest = "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id> --trust); to run it by hand, pipe a request in"
+const messageNoRequest = "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id>); to run it by hand, pipe a request in"
 
 // messageRequestNotJson is said when the request is not JSON.
 const messageRequestNotJson = "The extractor request on stdin is not JSON: {error}"

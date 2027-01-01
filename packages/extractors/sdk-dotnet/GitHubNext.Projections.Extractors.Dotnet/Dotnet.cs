@@ -194,7 +194,7 @@ internal sealed class Dotnet
     }
 
     /// <summary>
-    /// Runs <c>dotnet</c> with <paramref name="arguments" /> in <paramref name="directory" /> (it requires trust),
+    /// Runs <c>dotnet</c> with <paramref name="arguments" /> in <paramref name="directory" />,
     /// reporting a missing <c>dotnet</c> or SDK as the requirement it is, a failed build or restore by its errors
     /// first, and no failed command with the credentials of a URL it wrote.
     /// </summary>

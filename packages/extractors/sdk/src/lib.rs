@@ -40,7 +40,9 @@ mod yaml;
 pub use beneath::{Link, LinkIdentity, link_beneath, open_beneath, read_link_beneath};
 pub use context::{ComparisonRequest, Context, EXTRACTOR_CACHE, Invocation, MAX_REQUEST_BYTES, TOOLCHAIN_CACHES};
 pub use contract::{DEFAULT_SCHEMA, PROTOCOL_VERSION};
-pub use descriptor::{Access, Descriptor, Determinism, Program, Trust};
+#[expect(deprecated, reason = "Still exported until 0.19.0 (deprecations: rust-sdk-trust)")]
+pub use descriptor::Trust;
+pub use descriptor::{Access, Descriptor, Determinism, Program};
 pub use entry::{run, run_with, serve, serve_with};
 pub use generation::{Basis, Generations, MAX_BASIS_PART_BYTES, MAX_BASIS_PARTS, basis_digest, canonical_json, sha256};
 pub use lines::{KeyLines, json_pointer};

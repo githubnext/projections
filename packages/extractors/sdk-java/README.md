@@ -137,7 +137,13 @@ attaches it (`scripts/check-maven.mjs`).
   that declares `access: files`), is listed from its tree and read with `git`,
   as the Rust SDK reads it: a symbolic link is listed but never read, a
   submodule isn't a file, and `Request.root` and `Request.resolvePath` say the
-  request has no `repository.root`.
+  request has no `repository.root`. `Request.trusted()`,
+  `Request.requireTrust()` and `Request.run(command, requireTrust)` are
+  deprecated and go in 0.19.0: Projections runs a repository's projections as a
+  test runner runs its tests, and whether to run them is the host's choice, so
+  every run is trusted. `trusted()` is always true, `requireTrust()` does
+  nothing, and `run(command, requireTrust)` ignores `requireTrust`: call
+  `run(command)`.
 - `com.githubnext.projections.extractor.json`: JSON values (`JsonValue`,
   `JsonObject`, `JsonArray`, `JsonString`, `JsonNumber`, `JsonBoolean`,
   `JsonNull`), and `Json`, which reads them strictly and writes them as
@@ -250,8 +256,8 @@ the CLI embeds; `npm run build` runs it, and omits the programs with a warning
 without a JDK 17 or newer, unless `PROJECTIONS_REQUIRE_HELPERS=1`, which
 releases and CI set. The built-in's Rust crate describes it and runs its jar
 ([`java-support`](../java-support/README.md)): `spring-di`'s with the
-repository's own JDK, once it has required trust, and `jpa-schema`'s, which only
-reads files, with the machine's Java, untrusted.
+repository's own JDK, and `jpa-schema`'s, which only reads files, with the
+machine's Java.
 
 ## Why it is built this way
 

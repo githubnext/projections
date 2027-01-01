@@ -6,7 +6,7 @@ defmodule Projections.Messages do
   @templates %{
     # Said when stdin is a terminal, so no runner sent a request.
     no_request:
-      "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id> --trust); to run it by hand, pipe a request in",
+      "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id>); to run it by hand, pipe a request in",
     # Said when the request is not JSON.
     request_not_json: "The extractor request on stdin is not JSON: {error}",
     # Said when the request is JSON but not an object.

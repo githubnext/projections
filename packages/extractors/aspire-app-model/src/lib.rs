@@ -13,10 +13,12 @@ pub use projections_extractor_dotnet_support::aspire::{declares_app_host, scope}
 
 use anyhow::Result;
 use projections_extractor_dotnet_support::Contract;
-use projections_extractor_sdk::{Access, Context, Descriptor, Determinism, Trust, extraction};
+use projections_extractor_sdk::{Access, Context, Descriptor, Determinism, extraction};
 use serde_json::{Value, json};
 
 pub const ID: &str = "aspire-app-model";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = false;
 
 /// The schema of its extraction.
 const SCHEMA: &str = "architecture/v0";
@@ -58,7 +60,6 @@ pub fn descriptor() -> Descriptor {
         description: "The resources an Aspire AppHost declares (projects, containers, executables, databases, caches, brokers and parameters) with their references and waits, read from its C# source",
         schema: SCHEMA,
         renderer: "architecture",
-        trust: Trust::None,
         access: Access::Files,
         determinism: Determinism::Pure,
         inputs: json!({
@@ -70,12 +71,13 @@ pub fn descriptor() -> Descriptor {
         template_execution: None,
         // Explore proposes it only for a file that calls DistributedApplication.CreateBuilder.
         detects: &["**/AppHost.cs", "**/apphost.cs", "**/Program.cs"],
+        ..Descriptor::default()
     }
 }
 
 /// Reading the source starts nothing of the repository's: the .NET runtime runs the built-in itself, so it needs no
 /// trust (`.decisions/0098-programs-need-trust-per-input.md`).
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     false
 }
 

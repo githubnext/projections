@@ -13,7 +13,7 @@
 
 use anyhow::{Context as _, Result, anyhow};
 use projections_extractor_java_support::Program;
-use projections_extractor_sdk::{Context, Descriptor, Diagnostic, Failed, Trust, fail, input, object, read_json, strings, text};
+use projections_extractor_sdk::{Context, Descriptor, Diagnostic, Failed, fail, input, object, read_json, strings, text};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -28,6 +28,8 @@ pub const SCHEMA: &str = "architecture/v0";
 pub const VOCABULARY: &str = "dependency-injection/v0";
 
 pub const ID: &str = "spring-di";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = true;
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -36,7 +38,6 @@ pub fn descriptor() -> Descriptor {
         description: "Spring Boot beans and the dependencies the application's own bean factory resolves",
         schema: SCHEMA,
         renderer: "dependency-injection",
-        trust: Trust::WhenExecutingTools,
         access: projections_extractor_sdk::Access::Checkout,
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({
@@ -51,11 +52,12 @@ pub fn descriptor() -> Descriptor {
         template_inputs: None,
         template_execution: Some(json!({"environment": ["HOME", "USERPROFILE", "JAVA_HOME", "GRADLE_USER_HOME"]})),
         detects: &["**/*Application.java", "**/*Application.kt"],
+        ..Descriptor::default()
     }
 }
 
 /// Whether a definition with `inputs` requires `--trust`: a snapshot is read; anything else runs the application.
-pub fn requires_trust(inputs: &Value) -> bool {
+pub fn runs_tools(inputs: &Value) -> bool {
     inputs.get("snapshot").is_none()
 }
 
@@ -167,10 +169,6 @@ enum Inputs {
 fn read(cx: &Context) -> Result<Inputs> {
     let definition = cx.definition();
     let inputs = &definition["inputs"];
-    // The main method, the build and every bean's construction are repository code.
-    if requires_trust(inputs) {
-        cx.require_trust()?;
-    }
     if inputs.get("snapshot").is_some() {
         let snapshot = input(definition, "snapshot", None).map_err(|error| failing(SNAPSHOT, None, error))?;
         return Ok(Inputs::Snapshot(snapshot.to_owned()));

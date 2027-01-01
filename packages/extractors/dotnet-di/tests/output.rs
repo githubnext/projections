@@ -363,7 +363,6 @@ fn native_dotnet_di_output_is_pinned() {
         &application,
         json!({"project": "Fixture.csproj", "appConfiguration": ["IdentityUrl"]}),
     );
-    run.check_with("untrusted", &application, factory("Services", "baseline"), false, &BTreeMap::new());
     run.check("project-absent", &application, json!({"project": "Missing/Missing.csproj"}));
     run.check("assembly-absent", &application, json!({"assembly": "bin/Missing.dll"}));
     run.check(

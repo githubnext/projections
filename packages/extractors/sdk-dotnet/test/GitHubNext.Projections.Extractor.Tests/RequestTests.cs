@@ -346,7 +346,6 @@ public class RequestTests
 
         Assert.Equal(("packages/app", Path.Combine("/repo", "packages", "app")), (request.Project, request.Root));
         Assert.Equal("flags.yaml", request.Inputs["file"]!.GetValue<string>());
-        Assert.True(request.Trusted);
         Assert.Null(request.Checkout);
     }
 

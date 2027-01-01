@@ -57,7 +57,7 @@ fn check(name: &str, cx: &Context) {
     }
 }
 
-/// An untrusted context importing `inputs` from `root`, with its files.
+/// A context importing `inputs` from `root`, with its files.
 fn imported(root: &Path, inputs: Value) -> Context {
     testing::context(root, definition(inputs)).with_files(repository_files(root).unwrap())
 }
@@ -282,7 +282,6 @@ fn nuget_dependencies_output_is_pinned() {
         ),
     );
     check("restored-empty", &restoring(&root, json!({"projects": []}), restore));
-    check("untrusted", &testing::context(&root, definition(json!({}))));
     let (_kept, empty) = scratch();
     write(&empty, "README.md", "");
     check("restored-without-projects", &restoring(&empty, json!({}), restore));

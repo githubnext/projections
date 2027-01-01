@@ -117,9 +117,6 @@ internal static class DotnetHelper
     /// </summary>
     internal static readonly string[] Composition = ["-t:Build", "-getProperty:TargetPath", "-getProperty:MSBuildProjectDirectory"];
 
-    /// <summary>Whether a definition with <paramref name="inputs" /> runs tools (and so needs trust): unless it reads a snapshot.</summary>
-    internal static bool RequiresTrust(JsonNode? inputs) => inputs is not JsonObject named || !named.ContainsKey("snapshot");
-
     /// <summary>
     /// What the helper reads for <paramref name="contract" />'s built-in from the project the request's definition names:
     /// an extraction to emit as it is (a pre-exported snapshot, the empty one of a revision without the declared snapshot,
@@ -160,7 +157,6 @@ internal static class DotnetHelper
                 : Absent();
         }
 
-        request.RequireTrust();
         // Validates inputs.dotnet before anything else runs.
         Dotnet.ExecutableOf(request);
         var configuration = DotnetValues.Input(request, "configuration", "Release");

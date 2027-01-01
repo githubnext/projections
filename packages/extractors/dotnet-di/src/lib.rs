@@ -10,10 +10,12 @@
 
 use anyhow::Result;
 use projections_extractor_dotnet_support::Contract;
-use projections_extractor_sdk::{Context, Descriptor, Diagnostic, Trust, fail};
+use projections_extractor_sdk::{Context, Descriptor, Diagnostic, fail};
 use serde_json::{Value, json};
 
 pub const ID: &str = "dotnet-di";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = true;
 
 /// The schema of its extraction.
 const SCHEMA: &str = "architecture/v0";
@@ -100,7 +102,6 @@ pub fn descriptor() -> Descriptor {
         description: "Executed .NET service registrations and the constructor graph they compose",
         schema: SCHEMA,
         renderer: "dependency-injection",
-        trust: Trust::WhenExecutingTools,
         access: projections_extractor_sdk::Access::Checkout,
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({
@@ -116,18 +117,19 @@ pub fn descriptor() -> Descriptor {
         template_inputs: Some(json!({"project":"src/App/App.csproj"})),
         template_execution: Some(json!({"environment": ["HOME", "USERPROFILE", "DOTNET_ROOT", "NUGET_PACKAGES"]})),
         detects: &["**/Program.cs", "**/Startup.cs"],
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(inputs: &Value) -> bool {
-    projections_extractor_dotnet_support::requires_trust(inputs)
+pub fn runs_tools(inputs: &Value) -> bool {
+    projections_extractor_dotnet_support::runs_tools(inputs)
 }
 
 /// What its tools reach over the network with `inputs`: NuGet feeds, and whatever services building the application's
 /// host reaches (its startup code runs); a snapshot reaches nothing.
 pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
     use projections_extractor_sdk::{Network, NetworkKind, Offline};
-    requires_trust(inputs).then_some(Network {
+    runs_tools(inputs).then_some(Network {
         reaches: "NuGet feeds, and the services the application's startup names (it builds the application's host)",
         kind: NetworkKind::Application,
         offline: Offline::Unavailable(Some(projections_extractor_sdk::OFFLINE_FROM_SNAPSHOT)),

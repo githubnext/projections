@@ -66,11 +66,6 @@ fn fixtures_are_pinned() {
         json!({"whatIfJsonPath": "head/what-if.json", "templateJsonPath": "missing.json"}),
     );
     check("what-if-missing", &root, json!({"whatIfJsonPath": "missing.json"}));
-    check(
-        "untrusted",
-        &root,
-        json!({"templateFile": "head/main.bicep", "resourceGroup": "rg-shop-prod"}),
-    );
 }
 
 #[test]

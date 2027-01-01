@@ -1,6 +1,6 @@
 import Foundation
 
-/// A tool to run in the runner's supervision, without a shell: ``Request/run(_:requireTrust:)`` runs it.
+/// A tool to run in the runner's supervision, without a shell: ``Request/run(_:)`` runs it.
 ///
 /// ```swift
 /// let output = try request.run(ToolCommand("swift", ["package", "dump-package"], purpose: "Reading the package"))

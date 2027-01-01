@@ -8,13 +8,15 @@
 //! describes it.
 
 use anyhow::Result;
-use projections_extractor_sdk::{Context, Descriptor, Trust};
+use projections_extractor_sdk::{Context, Descriptor};
 use projections_extractor_swift_packages::{defaults, extract};
 use serde_json::{Value, json};
 
-pub use projections_extractor_swift_packages::requires_trust;
+pub use projections_extractor_swift_packages::runs_tools;
 
 pub const ID: &str = "swift-package-dependencies";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = true;
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -23,7 +25,6 @@ pub fn descriptor() -> Descriptor {
         description: "Swift package products, targets, target dependencies and package dependencies with Package.resolved versions",
         schema: "graph/v0",
         renderer: "dependencies",
-        trust: Trust::WhenExecutingTools,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({
@@ -35,6 +36,7 @@ pub fn descriptor() -> Descriptor {
         template_inputs: None,
         template_execution: None,
         detects: &["Package.swift"],
+        ..Descriptor::default()
     }
 }
 
@@ -50,7 +52,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
 
 /// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
 pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
-    if !requires_trust(inputs) {
+    if !runs_tools(inputs) {
         return Vec::new();
     }
     // A relative swiftPath is from the root package, for it and each local package it dumps.
@@ -63,7 +65,7 @@ pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
 /// What its tools reach over the network with `inputs`: evaluating a manifest with `dump-package` may resolve package
 /// dependencies from their remotes; the static parser reaches nothing.
 pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
-    requires_trust(inputs).then_some(
+    runs_tools(inputs).then_some(
         projections_extractor_sdk::Network::registry("package dependencies' remotes (swift package dump-package)")
             .without_offline_mode(Some("read manifests with the static parser (no manifest input)")),
     )

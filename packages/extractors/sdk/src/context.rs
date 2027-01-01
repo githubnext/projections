@@ -522,9 +522,12 @@ impl Context {
             .unwrap_or_default()
     }
 
-    /// Whether the invocation explicitly trusts repository code and ecosystem tools.
+    /// Always true: every run is trusted, whatever the request's `capabilities.trusted` says.
+    #[deprecated(
+        note = "Always true: every run is trusted, as Projections runs a repository's projections as a test runner runs its tests; removed in 0.19.0 (deprecations: rust-sdk-trust)"
+    )]
     pub fn trusted(&self) -> bool {
-        self.request["capabilities"]["trusted"] == true
+        true
     }
 
     /// Whether the extractor may use the network (`capabilities.network`): when it declares a need and the run isn't
@@ -533,14 +536,11 @@ impl Context {
         self.request["capabilities"]["network"] == true
     }
 
-    /// Fails unless the invocation is trusted; call it immediately before running
-    /// ecosystem tools or repository code.
+    /// Succeeds: every run is trusted.
+    #[deprecated(
+        note = "Does nothing: every run is trusted, as Projections runs a repository's projections as a test runner runs its tests; removed in 0.19.0 (deprecations: rust-sdk-trust)"
+    )]
     pub fn require_trust(&self) -> Result<()> {
-        ensure!(
-            self.trusted(),
-            "{} executes ecosystem tools or repository code; review it and pass --trust.",
-            self.definition()["id"].as_str().unwrap_or("Extractor")
-        );
         Ok(())
     }
 

@@ -90,12 +90,6 @@ fn a_teams_conventions_compose_on_the_built_in() {
 }
 
 #[test]
-fn the_server_starts_only_when_trusted() {
-    let error = format!("{:#}", collect_with(defaults, false).unwrap_err());
-    assert!(error.contains("pass --trust"), "{error}");
-}
-
-#[test]
 fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
     // Before any stage runs: untrusted, listing would fail first.
     let error = format!(

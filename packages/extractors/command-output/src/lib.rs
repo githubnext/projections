@@ -3,10 +3,12 @@
 
 use anyhow::Result;
 use projections_extractor_command_results::{defaults, extract};
-use projections_extractor_sdk::{Context, Descriptor, Trust};
+use projections_extractor_sdk::{Context, Descriptor};
 use serde_json::{Value, json};
 
 pub const ID: &str = "command-output";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = true;
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -15,17 +17,17 @@ pub fn descriptor() -> Descriptor {
         description: "Captured stdout from named CLI commands",
         schema: "graph/v0",
         renderer: "text-diff",
-        trust: Trust::WhenExecutingTools,
         access: projections_extractor_sdk::Access::Checkout,
         determinism: projections_extractor_sdk::Determinism::Environmental,
-        inputs: json!({"commands":"Array of {id, label, command} with stable ID and executable argv; each command runs in both revisions (requires --trust)"}),
+        inputs: json!({"commands":"Array of {id, label, command} with stable ID and executable argv; each command runs in both revisions"}),
         template_inputs: None,
         template_execution: None,
         detects: &[],
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     true
 }
 

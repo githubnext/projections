@@ -56,7 +56,7 @@ pub struct Contract {
     pub validate: fn(&Value) -> Result<()>,
 }
 
-pub fn requires_trust(inputs: &Value) -> bool {
+pub fn runs_tools(inputs: &Value) -> bool {
     inputs.get("snapshot").is_none()
 }
 
@@ -103,12 +103,11 @@ fn absent_subject(cx: &Context, contract: &Contract) -> Result<bool> {
     Ok(false)
 }
 
-/// The checks before anything is built or run, as the C# orchestration makes them: trust, `inputs.dotnet` and
+/// The checks before anything is built or run, as the C# orchestration makes them: `inputs.dotnet` and
 /// `inputs.configuration`, then whether the revision has what the inputs name (`false` when it doesn't: it describes
 /// nothing), then the rest of the inputs.
 fn preflight(cx: &Context, contract: &Contract) -> Result<bool> {
     let (root, d) = (cx.root(), cx.definition());
-    cx.require_trust()?;
     // Validates inputs.dotnet before anything else runs.
     Dotnet::executable(cx)?;
     input(d, "configuration", Some("Release")).map_err(|error| invalid_input("configuration", error))?;
@@ -267,7 +266,6 @@ pub fn reading_program(cx: &Context, contract: &Contract, assembly: &str) -> Res
         .stdin(serde_json::to_string(&request)?)
         .env_clear()
         .envs(environment)
-        .skip_trust_check()
         .run_reporting()
         .map_err(|error| reading_failure(cx, contract.id, &executable, error))?;
     let mut value = parse_json(&output.stdout).with_context(|| format!("The {} program did not write an extraction", contract.id))?;
@@ -335,7 +333,6 @@ fn run_assembly(cx: &Context, id: &str, executable: &str, helper: &Path, assembl
         .stdin(request)
         .env_clear()
         .envs(environment)
-        .skip_trust_check()
         .run_reporting()
         .map_err(|error| program_failure(cx, id, executable, error))?;
     Ok(output.stdout)

@@ -142,7 +142,6 @@ public final class Driver {
             case "id" -> string(request.id());
             case "definition" -> request.definition().deepCopy();
             case "inputs" -> request.inputs().deepCopy();
-            case "trusted" -> JsonBoolean.of(request.trusted());
             default -> throw new IllegalStateException("no accessor " + name);
         };
     }

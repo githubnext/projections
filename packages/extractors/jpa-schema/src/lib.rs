@@ -11,12 +11,14 @@
 
 use anyhow::Result;
 use projections_extractor_java_support::{JAVA, Program, run_machine_program};
-use projections_extractor_sdk::{Context, Descriptor, Diagnostic, Failed, Trust, database_extraction, fail, globs, input, strings, text};
+use projections_extractor_sdk::{Context, Descriptor, Diagnostic, Failed, database_extraction, fail, globs, input, strings, text};
 use serde_json::{Value, json};
 
 pub use projections_extractor_java_support::entities::{declares_entity, discovers};
 
 pub const ID: &str = "jpa-schema";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = false;
 
 /// The schema every extraction has.
 pub const SCHEMA: &str = "database/v0";
@@ -34,7 +36,6 @@ pub fn descriptor() -> Descriptor {
         description: "JPA and Hibernate entities in Java and Kotlin sources: tables, columns, keys, indexes, foreign keys and join tables",
         schema: SCHEMA,
         renderer: "database",
-        trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({
@@ -46,12 +47,13 @@ pub fn descriptor() -> Descriptor {
         template_inputs: None,
         template_execution: None,
         detects: &["**/*.java", "**/*.kt"],
+        ..Descriptor::default()
     }
 }
 
 /// Its program runs with the machine's Java and reads the sources as text, never running the repository's code, and a
 /// snapshot is read: none needs trust.
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     false
 }
 

@@ -21,7 +21,6 @@ export interface PrismaRun {
   readonly files: readonly string[]
   readonly inputs: Readonly<Record<string, unknown>>
   readonly checkout?: string | undefined
-  readonly trusted: boolean
   /** The repository checkout, above which the project's Prisma is never resolved. */
   readonly checkoutRoot?: string | undefined
   /** Reads a file of the revision, as the SDK request reads it (`revisionReader`). */
@@ -84,7 +83,6 @@ export async function collectPrismaRequest(
     inputs: read.inputs,
     checkout,
     checkoutRoot,
-    trusted: read.trusted,
     read: revisionReader(read),
     exists: relative => read.exists(relative),
   })

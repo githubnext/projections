@@ -11,10 +11,12 @@
 use anyhow::{Result, ensure};
 use projections_extractor_elixir_support::paths;
 use projections_extractor_elixir_support::program::{ELIXIR, Program};
-use projections_extractor_sdk::{Context, Descriptor, Diagnostic, Trust, exported, fail, strings, text};
+use projections_extractor_sdk::{Context, Descriptor, Diagnostic, exported, fail, strings, text};
 use serde_json::{Value, json};
 
 pub const ID: &str = "phoenix-routes";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = false;
 
 /// The extraction schema.
 const SCHEMA: &str = "api/v0";
@@ -62,7 +64,6 @@ pub fn descriptor() -> Descriptor {
         description: "A Phoenix router: each route's verb, path, controller or LiveView action and pipelines",
         schema: SCHEMA,
         renderer: "api",
-        trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({
@@ -71,11 +72,12 @@ pub fn descriptor() -> Descriptor {
         template_inputs: None,
         template_execution: None,
         detects: &["lib/*_web/router.ex", "**/lib/*_web/router.ex"],
+        ..Descriptor::default()
     }
 }
 
 /// Reading a router runs only the machine's Elixir and the program, never the repository's code.
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     false
 }
 

@@ -9,10 +9,12 @@
 
 use anyhow::Result;
 use projections_extractor_mix::{defaults, extract};
-use projections_extractor_sdk::{Context, Descriptor, Trust};
+use projections_extractor_sdk::{Context, Descriptor};
 use serde_json::{Value, json};
 
 pub const ID: &str = "mix-dependencies";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = false;
 
 /// The application a project's `mix.exs` names (`app: :notifier`, or a quoted `app: :"acme-client"`), as the extractor
 /// reads it: `None` for an umbrella's, which names none. `projections explore` ranks a nested project whose manifest
@@ -28,17 +30,17 @@ pub fn descriptor() -> Descriptor {
         description: "The Hex and Git packages a mix.lock locks, what each depends on and which each mix.exs declares",
         schema: "graph/v0",
         renderer: "dependencies",
-        trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({"root": "Repository-relative project or umbrella directory holding mix.exs and mix.lock; default \".\""}),
         template_inputs: None,
         template_execution: None,
         detects: &["mix.lock", "**/mix.lock"],
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     false
 }
 

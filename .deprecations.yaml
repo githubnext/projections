@@ -209,3 +209,136 @@ deprecations:
       - {path: packages/extractors/sdk/src/programs/links.rs, contains: 'deprecations: rust-sdk-program-exclusions'}
       - {path: packages/extractors/sdk/src/programs/roots.rs, contains: 'deprecations: rust-sdk-program-exclusions'}
       - {path: packages/extractors/sdk/src/programs/worktrees.rs, contains: 'deprecations: rust-sdk-program-exclusions'}
+
+  - id: rust-sdk-trust
+    kind: api
+    what: "The Rust extractor SDK's trust APIs: `Context::trusted`, always true, `Context::require_trust`, which does nothing, `ToolCommand::skip_trust_check`, and `Descriptor::trust` with its `Trust` enum, which nothing reads."
+    replacement: "Nothing: every run is trusted, as Projections runs a repository's projections as a test runner runs its tests. Drop the calls, and end a `Descriptor` with `..Descriptor::default()` instead of setting `trust`."
+    deprecated: 0.17.0
+    remove: 0.19.0
+    note: No tracking issue yet. Built-ins declare whether they may run tools with `MAY_RUN_TOOLS` and `runs_tools(inputs)`, which the catalog publishes as its `trust`.
+    locations:
+      - {path: packages/extractors/sdk/src/context.rs, contains: 'deprecations: rust-sdk-trust'}
+      - {path: packages/extractors/sdk/src/tools.rs, contains: 'deprecations: rust-sdk-trust'}
+      - {path: packages/extractors/sdk/src/descriptor.rs, contains: 'deprecations: rust-sdk-trust'}
+      - {path: packages/extractors/sdk/src/lib.rs, contains: 'deprecations: rust-sdk-trust'}
+
+  - id: typescript-sdk-trust
+    kind: api
+    what: "The TypeScript extractor SDK's `Request.trusted`, always true, `Request.requireTrust()`, which does nothing, the tool runner's `requireTrust` option, which it ignores, and `requireTrust(context)` from `@githubnext/projections-sdk/extractors/nestjs-di`."
+    replacement: Nothing. Every run is trusted, as Projections runs a repository's projections as a test runner runs its tests; drop the calls and the option.
+    deprecated: 0.17.0
+    remove: 0.19.0
+    note: No tracking issue yet.
+    locations:
+      - {path: packages/sdk/src/extractor/request.ts, contains: 'deprecations: typescript-sdk-trust'}
+      - {path: packages/sdk/src/extractor/tool-runner.ts, contains: 'deprecations: typescript-sdk-trust'}
+      - {path: packages/sdk/src/extractors/nestjs-di/analysis.ts, contains: 'deprecations: typescript-sdk-trust'}
+
+  - id: python-sdk-trust
+    kind: api
+    what: "The Python extractor SDK's `Request.trusted`, always true, `Request.require_trust()`, which does nothing, and `Request.run()`'s `require_trust`, which it ignores. Each warns with a `DeprecationWarning`."
+    replacement: Nothing. Every run is trusted, as Projections runs a repository's projections as a test runner runs its tests; drop the calls and the argument.
+    deprecated: 0.17.0
+    remove: 0.19.0
+    note: No tracking issue yet.
+    locations:
+      - {path: packages/cli/python/projections/__init__.py, contains: 'deprecations: python-sdk-trust'}
+
+  - id: go-sdk-trust
+    kind: api
+    what: "The Go extractor SDK's `Request.Trusted()`, always true, `Request.RequireTrust()`, which does nothing, and `ToolCommand.SkipTrustCheck`, which `Run` ignores."
+    replacement: Nothing. Every run is trusted, as Projections runs a repository's projections as a test runner runs its tests; drop the calls and the field.
+    deprecated: 0.17.0
+    remove: 0.19.0
+    note: No tracking issue yet.
+    locations:
+      - {path: packages/extractors/sdk-go/extractor/request.go, contains: 'deprecations: go-sdk-trust'}
+      - {path: packages/extractors/sdk-go/extractor/tool.go, contains: 'deprecations: go-sdk-trust'}
+
+  - id: java-sdk-trust
+    kind: api
+    what: "The Java extractor SDK's `Request.trusted()`, always true, `Request.requireTrust()`, which does nothing, and `Request.run(ToolCommand, boolean)`, whose `requireTrust` it ignores."
+    replacement: Nothing. Every run is trusted, as Projections runs a repository's projections as a test runner runs its tests; drop the calls and use `Request.run(ToolCommand)`.
+    deprecated: 0.17.0
+    remove: 0.19.0
+    note: No tracking issue yet.
+    locations:
+      - {
+          path: packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/Request.java,
+          contains: 'deprecations: java-sdk-trust',
+        }
+
+  - id: dotnet-sdk-trust
+    kind: api
+    what: "The .NET extractor SDK's `Request.Trusted`, always true, `Request.RequireTrust()`, which does nothing, and `Request.Run(ToolCommand, bool requireTrust)`, which ignores it."
+    replacement: Nothing. Every run is trusted, as Projections runs a repository's projections as a test runner runs its tests; drop the calls and use `Request.Run(ToolCommand)`.
+    deprecated: 0.17.0
+    remove: 0.19.0
+    note: No tracking issue yet.
+    locations:
+      - {
+          path: packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Protocol/Request.Accessors.cs,
+          contains: 'deprecations: dotnet-sdk-trust',
+        }
+      - {
+          path: packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Processes/Request.Processes.cs,
+          contains: 'deprecations: dotnet-sdk-trust',
+        }
+
+  - id: ruby-sdk-trust
+    kind: api
+    what: "The Ruby extractor SDK's `Request#trusted?`, always true, `Request#require_trust`, which does nothing, `Request#run`'s `require_trust:`, which it ignores, and `TrustRequiredError`, which nothing raises."
+    replacement: Nothing. Every run is trusted, as Projections runs a repository's projections as a test runner runs its tests; drop the calls and the keyword.
+    deprecated: 0.17.0
+    remove: 0.19.0
+    note: No tracking issue yet.
+    locations:
+      - {path: packages/extractors/sdk-ruby/lib/githubnext/projections/request.rb, contains: 'deprecations: ruby-sdk-trust'}
+      - {path: packages/extractors/sdk-ruby/lib/githubnext/projections/errors.rb, contains: 'deprecations: ruby-sdk-trust'}
+
+  - id: php-sdk-trust
+    kind: api
+    what: "The PHP extractor SDK's `Request::trusted()`, always true, `Request::requireTrust()`, which does nothing, and `Request::run()`'s `$requireTrust`, which it ignores."
+    replacement: Nothing. Every run is trusted, as Projections runs a repository's projections as a test runner runs its tests; drop the calls and the argument.
+    deprecated: 0.17.0
+    remove: 0.19.0
+    note: No tracking issue yet.
+    locations:
+      - {path: packages/extractors/sdk-php/src/Request.php, contains: 'deprecations: php-sdk-trust'}
+
+  - id: elixir-sdk-trust
+    kind: api
+    what: "The Elixir extractor SDK's `Projections.Request.trusted?/1`, always true, `require_trust!/1`, which does nothing, `run/4`'s `require_trust:` option, which it ignores, and `Projections.TrustRequiredError`, which nothing raises."
+    replacement: Nothing. Every run is trusted, as Projections runs a repository's projections as a test runner runs its tests; drop the calls and the option.
+    deprecated: 0.17.0
+    remove: 0.19.0
+    note: No tracking issue yet.
+    locations:
+      - {path: packages/extractors/sdk-elixir/lib/projections/request.ex, contains: 'deprecations: elixir-sdk-trust'}
+      - {path: packages/extractors/sdk-elixir/lib/projections/errors.ex, contains: 'deprecations: elixir-sdk-trust'}
+
+  - id: swift-sdk-trust
+    kind: api
+    what: "The Swift extractor SDK's `Request.trusted`, always true, `Request.requireTrust()`, which does nothing, and `Request.run(_:requireTrust:)`, which ignores it."
+    replacement: Nothing. Every run is trusted, as Projections runs a repository's projections as a test runner runs its tests; drop the calls and use `Request.run(_:)`.
+    deprecated: 0.17.0
+    remove: 0.19.0
+    note: No tracking issue yet.
+    locations:
+      - {path: packages/extractors/sdk-swift/Sources/ProjectionsExtractor/Request.swift, contains: 'deprecations: swift-sdk-trust'}
+      - {
+          path: packages/extractors/sdk-swift/Sources/ProjectionsExtractor/Platform/RequestTools.swift,
+          contains: 'deprecations: swift-sdk-trust',
+        }
+
+  - id: prisma-library-trust
+    kind: api
+    what: "`trusted` in `@githubnext/projections-prisma`'s `ContractRequest` and `ProjectRequest`, which it ignores: `inputs.emit` no longer checks it."
+    replacement: Nothing. Every run is trusted, as Projections runs a repository's projections as a test runner runs its tests; leave it out.
+    deprecated: 0.17.0
+    remove: 0.19.0
+    note: No tracking issue yet.
+    locations:
+      - {path: packages/extractors/prisma-typescript/src/read.ts, contains: 'deprecations: prisma-library-trust'}
+      - {path: packages/extractors/prisma-typescript/src/schema/project.ts, contains: 'deprecations: prisma-library-trust'}

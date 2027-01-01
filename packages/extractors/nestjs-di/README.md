@@ -121,9 +121,9 @@ without forking or patching the built-in.
 - **Options.** `options(definition)` reads the definition's inputs once into
   `Options` (`entry`, `module`, `tsconfig`, `include`); `run` and `extract` give
   them to `compose`. `withAnalysis` and `analyze` check options they're given as
-  the inputs are (`checkOptions`), after the trust loading needs and before
-  anything is read, and load the application through a request with them in
-  place of the definition's (`withOptions`).
+  the inputs are (`checkOptions`), before anything is read, and load the
+  application through a request with them in place of the definition's
+  (`withOptions`).
 - **Facts.** `analyze(context)` loads the application and composes its container
   once, as described above: every module (`analysis.modules`), each provider and
   controller (`analysis.registrations`, with each one's service and registration

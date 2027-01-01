@@ -41,7 +41,10 @@ module GitHubNext
       end
     end
 
-    # A run that isn't trusted (`--trust`) asked to run ecosystem tools or repository code.
+    # Never raised, as every run is trusted. Deprecated, and removed in 0.19.0.
+    #
+    # @deprecated Never raised: every run is trusted, as Projections runs a repository's projections as a test runner
+    #   runs its tests; removed in 0.19.0 (deprecations: ruby-sdk-trust)
     class TrustRequiredError < Error; end
   end
 end

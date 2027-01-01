@@ -47,7 +47,7 @@ pub use constants::{
 };
 pub use graph::{library_id, project_id, target_id};
 pub use json::parse_assets;
-pub use options::{Assets, DEFAULT_DOTNET, Options, options, requires_trust};
+pub use options::{Assets, DEFAULT_DOTNET, Options, options, runs_tools};
 pub use pipeline::{DependenciesFamily, Pipeline, Stage, assets, defaults, graph, limitations};
 pub use restore::{Restored, import, project_files, restore};
 
@@ -138,9 +138,8 @@ impl<'c> Dependencies<'c> {
 }
 
 /// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into [`Options`]
-/// first, after the trust a restore requires: the built-in's, for [`defaults`].
+/// first: the built-in's, for [`defaults`].
 pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
-    options::require_trust(cx)?;
     let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut dependencies = Dependencies::new(cx);

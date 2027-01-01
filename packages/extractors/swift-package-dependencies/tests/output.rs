@@ -55,7 +55,7 @@ fn check(name: &str, cx: &Context) {
     }
 }
 
-/// An untrusted context reading the fixtures with `inputs`.
+/// A context reading the fixtures with `inputs`.
 fn fixture(inputs: Value) -> Context {
     let root = fixtures();
     let files = repository_files(&root).unwrap();
@@ -108,10 +108,6 @@ fn reads_the_fixtures_in_each_mode() {
 
 #[test]
 fn refuses_what_it_cant_read() {
-    check(
-        "untrusted-dump-package",
-        &fixture(json!({"root": "harbor", "manifest": "dump-package"})),
-    );
     check("unknown-manifest", &fixture(json!({"root": "harbor", "manifest": "evaluate"})));
     check(
         "dump-package-imported",

@@ -248,9 +248,9 @@ fn relevance_hints_are_the_go_sources_it_reads() {
 #[test]
 fn it_needs_no_trust_and_reads_files_only() {
     let descriptor = descriptor();
-    assert!(matches!(descriptor.trust, Trust::None));
+    const { assert!(!MAY_RUN_TOOLS) };
     assert!(matches!(descriptor.access, projections_extractor_sdk::Access::Files));
-    assert!(!requires_trust(&json!({})));
+    assert!(!runs_tools(&json!({})));
     // What doctor says to install names the oldest Go the module builds with.
     let (major, minor) = projections_extractor_go_support::MINIMUM_GO;
     assert!(INSTALL_GO.contains(&format!("Go {major}.{minor} or newer")), "{INSTALL_GO}");

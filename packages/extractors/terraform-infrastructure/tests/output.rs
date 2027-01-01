@@ -69,8 +69,6 @@ fn terraform_infrastructure_output_is_pinned() {
         check(name, root, json!({"planJsonPath": fixture}));
     }
     check("plan-missing", root, json!({"planJsonPath": "plans/missing.json"}));
-    check("untrusted", root, json!({}));
-    check("untrusted-plan", root, json!({"planPath": "app.tfplan"}));
 
     write(root, "bad/format.json", "{\"format_version\": \"2.0\"}");
     check("format-unsupported", root, json!({"planJsonPath": "bad/format.json"}));

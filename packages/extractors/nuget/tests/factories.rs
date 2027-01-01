@@ -57,17 +57,6 @@ fn the_stage_and_helpers_reject_what_the_inputs_reject_before_reading_anything()
     assert_eq!(format!("{:#}", import(&cx, &[]).err().unwrap()), input);
     let input = format!("{:#}", options(&json!({"inputs": {"dotnet": " "}})).unwrap_err());
     assert_eq!(format!("{:#}", restore(&cx, None, " ").err().unwrap()), input);
-    // A restore requires trust before it checks anything.
-    let untrusted = testing::context(empty.path(), definition).with_files(vec![]);
-    let failure = format!("{:#}", restore(&untrusted, Some(&[]), "").err().unwrap());
-    assert!(failure.contains("--trust"), "{failure}");
-}
-
-#[test]
-fn a_restore_requires_trust_before_its_inputs_are_read() {
-    let empty = tempfile::tempdir().unwrap();
-    let failure = run(empty.path(), json!({"projects": 3}), false, defaults).unwrap_err();
-    assert!(failure.contains("--trust"), "{failure}");
 }
 
 #[test]

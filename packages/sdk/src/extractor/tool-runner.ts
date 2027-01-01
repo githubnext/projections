@@ -36,7 +36,11 @@ export interface ToolOptions {
   readonly environment?: Readonly<Record<string, string>> | undefined
   /** The most it may write to stdout, in bytes: never more than the request's `maxToolOutput`. */
   readonly maxStdout?: number | undefined
-  /** Whether to check trust first (the default); `false` for a tool that runs no repository code. */
+  /**
+   * Ignored: no trust check happens.
+   *
+   * @deprecated Ignored: every run is trusted; removed in 0.19.0 (deprecations: typescript-sdk-trust)
+   */
   readonly requireTrust?: boolean | undefined
 }
 

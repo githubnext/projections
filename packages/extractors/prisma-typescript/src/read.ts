@@ -1,7 +1,7 @@
 // The reader: where @githubnext/projections-prisma gets a contract: the committed `contract.json` the definition names or the revision holds, or,
 // with `inputs.emit`, one the project's own Prisma 8 emits for this run. Prisma 8 projects commit the contract (its
 // docs check it in CI with `git diff --exit-code`), so reading it runs nothing. Emitting runs the project's
-// configuration and contract source, its own code, so it needs `--trust`. Neither installs or downloads anything.
+// configuration and contract source, its own code. Neither installs or downloads anything.
 import {spawnSync} from 'node:child_process'
 import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
@@ -24,8 +24,13 @@ export interface ContractRequest {
   readonly files: readonly string[]
   /** The definition's `inputs`. */
   readonly inputs: Readonly<Record<string, unknown>>
-  /** Whether the run is trusted (`--trust`), which `inputs.emit` needs. */
-  readonly trusted: boolean
+  /**
+   * Ignored: every run is trusted.
+   *
+   * @deprecated Ignored: every run is trusted, as Projections runs a repository's projections as a test runner runs its
+   * tests; removed in 0.19.0 (deprecations: prisma-library-trust)
+   */
+  readonly trusted?: boolean | undefined
   /** Where the project's packages are installed, when not in `root`. */
   readonly checkout?: string | undefined
   /** Reads a file of the revision: the SDK request's reader (`revisionReader`); absent, files are read under `root`. */
@@ -40,7 +45,6 @@ export function contractRequest(request: Request): ContractRequest {
     root: request.root,
     files: request.files(),
     inputs: request.inputs,
-    trusted: request.trusted,
     checkout: request.checkout,
     read: revisionReader(request),
     exists: relative => request.exists(relative),
@@ -126,11 +130,6 @@ function toolchain(request: ContractRequest): string {
 
 /** The contract the project's Prisma 8 emits for the revision, into a directory of its own, offline. */
 export function emitted(request: ContractRequest, options: Options): {source: string; text: string} {
-  if (!request.trusted) {
-    throw new Error(
-      "@githubnext/projections-prisma's inputs.emit runs the project's Prisma config and contract source, its own code: run with --trust, or commit contract.json and leave out inputs.emit",
-    )
-  }
   const cli = toolchain(request)
   const output = mkdtempSync(path.join(tmpdir(), 'projections-prisma-'))
   try {

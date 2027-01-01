@@ -1,8 +1,7 @@
 //! spring-di's output, pinned: the extraction (or failure) and the diagnostics it writes for each fixture and input,
 //! byte for byte, so a change to how it is built can prove its output unchanged.
 //!
-//! The cases this crate answers itself, before the built-in's program runs (a snapshot, the trust running the
-//! application requires, an invalid input, a revision without the project, a distribution without the program), always
+//! The cases this crate answers itself, before the built-in's program runs (a snapshot, an invalid input, a revision without the project, a distribution without the program), always
 //! run. The cases its program answers (the `projections-spring` Java library, run with the user's JDK) need the program
 //! built (`node packages/extractors/sdk-java/scripts/publish.mjs`) and a JDK, and those that build the fixture
 //! application with Gradle and Maven and run its context need them and the network for the application's dependencies,
@@ -120,17 +119,11 @@ fn scratch(name: &str) -> PathBuf {
 }
 
 #[test]
-fn snapshots_inputs_and_trust() {
+fn snapshots_and_inputs() {
     let root = fixtures();
     let pinned = |name: &str, inputs: Value| check(name, &testing::trusted(&root, definition(inputs)), &root, true);
     pinned("snapshot", json!({"snapshot": "spring.json"}));
     pinned("snapshot-absent", json!({"snapshot": "missing.json"}));
-    check(
-        "untrusted",
-        &testing::context(&root, definition(json!({"project": "app"}))),
-        &root,
-        true,
-    );
     pinned("project-absent", json!({"project": "missing"}));
     pinned("build-invalid", json!({"project": "app", "build": "ant"}));
     pinned("include-invalid", json!({"project": "app", "include": "some"}));

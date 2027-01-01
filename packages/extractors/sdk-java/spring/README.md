@@ -104,9 +104,8 @@ classpath: no Spring, or any other library, is bundled.
   project. `SpringDi.analyze(request, application)` builds and runs it, and
   returns its bean model. `BeanModelSource.LIVE` is both, the source of the
   built-in's model.
-- `SpringDi.extract(request, compose)` is the whole extractor: it checks the
-  run's trust when the definition runs the application, reads the options, and
-  draws the model the application gives with `compose(options)`.
+- `SpringDi.extract(request, compose)` is the whole extractor: it reads the
+  options, and draws the model the application gives with `compose(options)`.
   `SpringDi.extract(request, compose, source)` reads the model with a
   `BeanModelSource` of your own instead. A pre-exported snapshot
   (`inputs.snapshot`) is the extraction as it is, without the stages; a revision
@@ -118,12 +117,12 @@ classpath: no Spring, or any other library, is bundled.
 
 Every Spring extractor that runs the application reads it with the same stage,
 `SpringLaunch.run(request, application, helper)`, rather than a copy of it: it
-checks the run's trust and the application, builds it with its own Gradle or
-Maven, finds its runtime classpath and the repository's JDK, compiles the
-launch's sources (`SpringLaunch.SOURCES`) with the extractor's own helper
-against that classpath, runs the helper, and returns what it wrote on stdout. A
-failure is worded with the extractor's name. `spring-di` is that stage with its
-own helper, whose output is the bean model.
+checks the application, builds it with its own Gradle or Maven, finds its
+runtime classpath and the repository's JDK, compiles the launch's sources
+(`SpringLaunch.SOURCES`) with the extractor's own helper against that classpath,
+runs the helper, and returns what it wrote on stdout. A failure is worded with
+the extractor's name. `spring-di` is that stage with its own helper, whose
+output is the bean model.
 
 A second extractor brings three parts of its own:
 

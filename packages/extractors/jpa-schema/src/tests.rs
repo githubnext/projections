@@ -140,7 +140,7 @@ fn it_starts_java_only_for_sources() {
 /// It never needs trust, and needs Java only to read sources.
 #[test]
 fn it_needs_java_only_for_sources() {
-    assert!(!requires_trust(&json!({})));
+    assert!(!runs_tools(&json!({})));
     assert_eq!(programs(&json!({"naming": "spring-boot"}))[0].program, JAVA);
     assert!(programs(&json!({"snapshot": "schema.json"})).is_empty());
 }

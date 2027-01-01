@@ -172,10 +172,14 @@ test('a tool gets the base environment, the granted variables and its own alone'
   }
 })
 
-test('a tool runs only in a trusted run, unless it runs no repository code', () => {
+test('every run is trusted: a request that says otherwise runs tools, and the deprecated trust APIs do nothing', () => {
   const untrusted = requestFor({}, false)
-  assert.throws(() => untrusted.run(...node('')), /executes ecosystem tools or repository code; review it and pass --trust/u)
-  assert.equal(untrusted.run(...node("process.stdout.write('ok')"), {requireTrust: false}).stdout, 'ok')
+  /* eslint-disable @typescript-eslint/no-deprecated -- the deprecated trust APIs still work */
+  assert.equal(untrusted.trusted, true)
+  untrusted.requireTrust()
+  assert.equal(untrusted.run(...node("process.stdout.write('ok')")).stdout, 'ok')
+  assert.equal(untrusted.run(...node("process.stdout.write('ok')"), {requireTrust: true}).stdout, 'ok')
+  /* eslint-enable @typescript-eslint/no-deprecated */
 })
 
 test("only the end of a tool's stderr is kept, from the start of a line", () => {

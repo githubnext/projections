@@ -7,13 +7,15 @@
 //! describes it.
 
 use anyhow::Result;
-use projections_extractor_sdk::{Access, Context, Descriptor, Determinism, Trust};
+use projections_extractor_sdk::{Access, Context, Descriptor, Determinism};
 use projections_extractor_terraform_configuration::{defaults, extract};
 use serde_json::{Value, json};
 
 pub use projections_extractor_terraform_configuration::{VOCABULARY, configures_root};
 
 pub const ID: &str = "terraform-modules";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = false;
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -22,7 +24,6 @@ pub fn descriptor() -> Descriptor {
         description: "Resources, data sources, module calls, variables, outputs and locals that a repository's Terraform modules declare, and the references between them, read from .tf files without a plan",
         schema: "architecture/v0",
         renderer: "infrastructure",
-        trust: Trust::None,
         access: Access::Files,
         determinism: Determinism::Pure,
         inputs: json!({
@@ -33,10 +34,11 @@ pub fn descriptor() -> Descriptor {
         template_execution: None,
         // Explore proposes it only when no directory is a root configuration a plan can run in.
         detects: &["*.tf", "**/*.tf"],
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     false
 }
 

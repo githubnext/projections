@@ -3,10 +3,11 @@ import test from 'node:test'
 import {filesOnly, forbiddenDependency, forbiddenSource} from './check-extractor-isolation.mjs'
 
 test('descriptors must be statically identifiable', () => {
-  const descriptor = 'trust: Trust::None,\naccess: projections_extractor_sdk::Access::Files,'
+  const descriptor = 'pub const MAY_RUN_TOOLS: bool = false;\naccess: projections_extractor_sdk::Access::Files,'
   assert.equal(filesOnly(descriptor), true)
+  assert.equal(filesOnly(descriptor.replace('= false', '= true')), false)
   assert.equal(filesOnly(descriptor.replace('Access::Files', 'Access::Checkout')), false)
-  assert.throws(() => filesOnly(descriptor.replace('Trust::None', 'trust()')))
+  assert.throws(() => filesOnly(descriptor.replace('MAY_RUN_TOOLS: bool = false', 'MAY_RUN_TOOLS: bool = tools()')))
 })
 
 test('network and process dependencies and Tokio features are rejected', () => {
@@ -20,7 +21,7 @@ test('network and process dependencies and Tokio features are rejected', () => {
 })
 
 test('Rust source cannot use network or process APIs', () => {
-  assert.equal(forbiddenSource('cx.tool("curl").arg(url).skip_trust_check().run();'), true)
+  assert.equal(forbiddenSource('cx.tool("curl").arg(url).run();'), true)
   assert.equal(forbiddenSource('Context::tool(&cx, "curl").run();'), true)
   assert.equal(forbiddenSource('stage.run(&mut database)?;'), false)
   assert.equal(forbiddenSource('for stage in stages { stage.run(&mut model, (a, b))?; }'), false)

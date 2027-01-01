@@ -165,7 +165,6 @@ fn accessor(cx: &Context, name: &str) -> Result<Value> {
         "id" => cx.request()["projection"]["id"].clone(),
         "definition" => cx.definition().clone(),
         "inputs" => cx.definition().get("inputs").cloned().unwrap_or_else(|| json!({})),
-        "trusted" => Value::from(cx.trusted()),
         other => bail!("no accessor {other}"),
     })
 }
@@ -271,7 +270,7 @@ fn tool_error(cx: &Context, tool: &Value) -> Result<anyhow::Error> {
         ],
     };
     let (program, args) = argv.split_first().context("a tool has a program")?;
-    let mut command = cx.tool(program).args(args.iter().cloned()).dir(".").env_clear().skip_trust_check();
+    let mut command = cx.tool(program).args(args.iter().cloned()).dir(".").env_clear();
     if let Some(purpose) = tool["purpose"].as_str() {
         command = command.purpose(purpose);
     }

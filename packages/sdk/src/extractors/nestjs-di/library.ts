@@ -13,7 +13,6 @@ export {
   getMetadata,
   lookup,
   MINIMUM_NEST,
-  requireTrust,
 } from '@githubnext/projections-typescript-support/nestjs'
 export type {
   ClassOrigins,
@@ -33,6 +32,8 @@ export type {
   Wrapper,
 } from '@githubnext/projections-typescript-support/nestjs'
 export {analyze, withAnalysis} from './analysis.ts'
+// eslint-disable-next-line @typescript-eslint/no-deprecated -- Exported until 0.19.0 (deprecations: typescript-sdk-trust).
+export {requireTrust} from './analysis.ts'
 export type {Analysis, Kept} from './analysis.ts'
 export {checkOptions, options, withOptions} from './options.ts'
 export type {Definition, Include, Options} from './options.ts'

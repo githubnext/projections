@@ -219,7 +219,6 @@ pub fn helm_template(cx: &Context, inputs: &Value) -> Result<Option<Rendered>> {
     let Some(helm) = given(inputs, "helm") else {
         return Ok(None);
     };
-    Tool::Helm.trusted(cx)?;
     let chart =
         field(helm, "chart", "inputs.helm")?.ok_or_else(|| invalid("inputs.helm.chart", anyhow!("inputs.helm.chart is required")))?;
     let values = given(helm, "values")
@@ -265,7 +264,6 @@ pub(crate) enum Fetching {
 }
 
 fn render(cx: &Context, chart: &Chart<'_>, fetching: Fetching) -> Result<Option<Rendered>> {
-    Tool::Helm.trusted(cx)?;
     let present = cx
         .subject_exists(chart.chart)
         .map_err(|error| outside("inputs.helm.chart", error))?;
@@ -352,7 +350,6 @@ pub fn kustomize_build(cx: &Context, inputs: &Value) -> Result<Option<Rendered>>
     let Some(kustomize) = given(inputs, "kustomize") else {
         return Ok(None);
     };
-    Tool::Kustomize.trusted(cx)?;
     let directory = field(kustomize, "path", "inputs.kustomize")?
         .ok_or_else(|| invalid("inputs.kustomize.path", anyhow!("inputs.kustomize.path is required")))?;
     let program = field(kustomize, "kustomizePath", "inputs.kustomize")?;
@@ -362,7 +359,6 @@ pub fn kustomize_build(cx: &Context, inputs: &Value) -> Result<Option<Rendered>>
 /// `kustomize build` of `directory` with the `kustomize` at `program` (by default the one on the path); `None` when
 /// the revision has no such directory.
 pub fn render_kustomization(cx: &Context, directory: &str, program: Option<&str>) -> Result<Option<Rendered>> {
-    Tool::Kustomize.trusted(cx)?;
     if !cx
         .subject_exists(directory)
         .map_err(|error| outside("inputs.kustomize.path", error))?

@@ -9,12 +9,14 @@
 
 use anyhow::Result;
 use projections_extractor_openrewrite::{defaults, extract};
-use projections_extractor_sdk::{Context, Descriptor, Trust};
+use projections_extractor_sdk::{Context, Descriptor};
 use serde_json::{Value, json};
 
 pub use projections_extractor_openrewrite::SCHEMA;
 
 pub const ID: &str = "openrewrite-data-tables";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = false;
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -23,7 +25,6 @@ pub fn descriptor() -> Descriptor {
         description: "External packages used by each Java source file and each build project's dependencies, read from exported OpenRewrite or Moderne data tables",
         schema: SCHEMA,
         renderer: "architecture",
-        trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({
@@ -40,10 +41,11 @@ pub fn descriptor() -> Descriptor {
             "**/org.openrewrite.java.table.MethodCalls.csv",
             "**/org.openrewrite.maven.table.DependenciesInUse.csv",
         ],
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     false
 }
 

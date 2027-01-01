@@ -8,10 +8,12 @@
 
 use anyhow::Result;
 use projections_extractor_mcp::{defaults, extract};
-use projections_extractor_sdk::{Access, Context, Descriptor, Determinism, Program, Trust};
+use projections_extractor_sdk::{Access, Context, Descriptor, Determinism, Program};
 use serde_json::{Value, json};
 
 pub const ID: &str = "mcp-server";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = true;
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -20,12 +22,11 @@ pub fn descriptor() -> Descriptor {
         description: "The tools, resources, resource templates and prompts a Model Context Protocol server lists, with each definition's estimated tokens, read by starting the server over stdio as the repository configures it",
         schema: "api/v0",
         renderer: "api",
-        trust: Trust::WhenExecutingTools,
         access: Access::Checkout,
         determinism: Determinism::Environmental,
         inputs: json!({
-            "configuration": "The stdio server an MCP client configuration in the project starts, as {file, server}: .vscode/mcp.json, .mcp.json or .cursor/mcp.json and the server's name there (requires --trust)",
-            "command": "Instead of a configuration, the server's argv, run without a shell (requires --trust)",
+            "configuration": "The stdio server an MCP client configuration in the project starts, as {file, server}: .vscode/mcp.json, .mcp.json or .cursor/mcp.json and the server's name there",
+            "command": "Instead of a configuration, the server's argv, run without a shell",
             "directory": "Where inputs.command runs, relative to the project; default the project's root",
         }),
         template_inputs: Some(json!({"configuration": {"file": ".vscode/mcp.json", "server": "my-server"}})),
@@ -47,11 +48,12 @@ pub fn descriptor() -> Descriptor {
             "**/build.gradle.kts",
             "**/server.json",
         ],
+        ..Descriptor::default()
     }
 }
 
 /// It always starts the server, which is the repository's own code.
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     true
 }
 

@@ -1,10 +1,12 @@
 //! Static extraction of Effect's service Layers using the project's TypeScript compiler.
 
 use anyhow::Result;
-use projections_extractor_sdk::{Access, Context, Descriptor, Determinism, Program, Trust};
+use projections_extractor_sdk::{Access, Context, Descriptor, Determinism, Program};
 use serde_json::{Value, json};
 
 pub const ID: &str = "effect-di";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = true;
 const SCHEMA: &str = "architecture/v0";
 const VOCABULARY: &str = "dependency-injection/v0";
 
@@ -15,18 +17,18 @@ pub fn descriptor() -> Descriptor {
         description: "Effect services, Layer registrations and their typed dependencies",
         schema: SCHEMA,
         renderer: "dependency-injection",
-        trust: Trust::WhenExecutingTools,
         access: Access::Checkout,
         determinism: Determinism::Environmental,
         inputs: json!({"tsconfig":"TypeScript configuration path; defaults to the project's tsconfig.json"}),
         template_inputs: None,
         template_execution: None,
         detects: &["package.json", "**/package.json"],
+        ..Descriptor::default()
     }
 }
 
 /// Always: it loads the TypeScript compiler installed in the repository (`node_modules`), which is repository code.
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     true
 }
 

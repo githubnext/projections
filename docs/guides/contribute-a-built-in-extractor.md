@@ -61,9 +61,9 @@ In order of preference:
    project's own installed toolchain and dependencies. That may mean a helper in
    another language, such as the Go programs behind `go-public-api`, the .NET
    helper behind `efcore-schema` or the Python helper behind `django-schema`.
-   Running real project code is expected, not a cost to avoid: it runs only
-   after the user passes `--trust` (the [trust gate](#trust)), which exists for
-   exactly this.
+   Running real project code is expected, not a cost to avoid: Projections runs
+   a repository's projections as a test runner runs its tests (see
+   [tools it runs](#tools-it-runs)).
 3. **Your own reading of the source.** Parse files yourself, or replay what a
    tool would do, only when neither of the above is available or reliable.
    Record the reason in the extractor's README as a deliberate exception, and
@@ -298,19 +298,15 @@ whether a change reads as a modification or as a removal and an addition:
 Every rule in [keep an extractor safe](extractor-safety.md) applies to a
 built-in; this section adds what a built-in declares.
 
-### Trust
+### Tools it runs
 
-Built-ins that only read files run without `--trust`, because their code ships
-in the executable. A built-in that runs the project's toolchain runs repository
-code, so it requires `--trust`, like any custom extractor
-([security architecture](security.md#layer-2-repository-code-runs-only-with-explicit-trust)).
-Declare it honestly: `Trust::WhenExecutingTools`, with `requires_trust` true for
-every input combination that runs something. Any program a built-in starts needs
-`--trust`, even one that never runs repository code, and only the inputs that
-ask for it declare it
-([0098](../../.decisions/0098-programs-need-trust-per-input.md)). The runner
-starts those tools without a shell, and a tool sees only the environment
-variables the projection definition grants. Run each through the SDK's runner,
+Projections runs a repository's projections as a test runner runs its tests, so
+a built-in that runs the project's toolchain runs as any custom extractor does.
+Declare it honestly: `MAY_RUN_TOOLS` true, with `runs_tools(inputs)` true for
+every input combination that runs something, so `projections doctor`,
+`projections extractor list` and `explore` say so. The runner starts those tools
+without a shell, and a tool sees only the environment variables the projection
+definition grants. Run each through the SDK's runner,
 `cx.tool(program).args(args)`, with a `purpose` that says what the extractor was
 doing (`.purpose("Building the project with Maven")`): a failure's summary leads
 with it. It is shared beyond the run's log, so keep it a fixed phrase, never a

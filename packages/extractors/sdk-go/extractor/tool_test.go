@@ -233,11 +233,17 @@ func TestAToolGetsTheBaseEnvironmentTheGrantedVariablesAndItsOwnAlone(t *testing
 	}
 }
 
-func TestAToolRunsOnlyInATrustedRunUnlessItRunsNoRepositoryCode(t *testing.T) {
+func TestEveryRunIsTrusted(t *testing.T) {
 	needsShell(t)
 	untrusted := requestFor(t, nil, false)
-	if _, err := untrusted.Run(shell("true")); err == nil || !strings.Contains(err.Error(), "pass --trust") {
-		t.Fatalf("got %v", err)
+	if !untrusted.Trusted() {
+		t.Fatal("not trusted")
+	}
+	if err := untrusted.RequireTrust(); err != nil {
+		t.Fatal(err)
+	}
+	if output, err := untrusted.Run(shell("printf ok")); err != nil || output.Stdout != "ok" {
+		t.Fatalf("got %q, %v", output.Stdout, err)
 	}
 	command := shell("printf ok")
 	command.SkipTrustCheck = true

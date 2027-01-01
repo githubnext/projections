@@ -15,7 +15,7 @@ use GitHubNext\Projections\Extractor\ToolFailedException;
 use GitHubNext\Projections\Extractor\ToolNotStartedException;
 use GitHubNext\Projections\Extractor\ToolOutputTooLargeException;
 
-/** Tools `Request::run` runs: after trust, from an argument list, with the environment granted, their output bounded. */
+/** Tools `Request::run` runs: from an argument list, with the environment granted, their output bounded. */
 final class ToolsTest
 {
     private static function request(bool $trusted, array $execution = []): Request
@@ -38,10 +38,17 @@ final class ToolsTest
         return $request->run(PHP_BINARY, ['-n', '-r', $code], stdin: $stdin, maxStdout: $maxStdout)->stdout;
     }
 
-    public function testATrustedRunRunsTheToolWithItsArgumentsAndStdin(): void
+    public function testARunRunsTheToolWithItsArgumentsAndStdin(): void
     {
         Assert::same('<a b>', self::php(self::request(true), 'echo "<", stream_get_contents(STDIN), ">";', 'a b'));
-        Assert::throws(\RuntimeException::class, 'tools executes ecosystem tools or repository code; review it and pass --trust.', static fn () => self::php(self::request(false), 'echo 1;'));
+    }
+
+    public function testEveryRunIsTrusted(): void
+    {
+        $request = self::request(false);
+        Assert::same(true, $request->trusted());
+        $request->requireTrust();
+        Assert::same('1', $request->run(PHP_BINARY, ['-n', '-r', 'echo 1;'], requireTrust: true)->stdout);
     }
 
     public function testAToolHasTheBaseEnvironmentAndOnlyTheVariablesGrantedIt(): void

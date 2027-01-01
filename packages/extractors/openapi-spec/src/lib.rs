@@ -10,10 +10,12 @@
 use anyhow::Result;
 use projections_extractor_openapi::script::Script;
 use projections_extractor_openapi::{collect as compose, defaults};
-use projections_extractor_sdk::{Access, Context, Descriptor, Determinism, Trust};
+use projections_extractor_sdk::{Access, Context, Descriptor, Determinism};
 use serde_json::{Value, json};
 
 pub const ID: &str = "openapi-spec";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = false;
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -22,7 +24,6 @@ pub fn descriptor() -> Descriptor {
         description: "The operations, schemas, shared parameters and responses, and security schemes an OpenAPI 3.x or Swagger 2.0 document declares, read from the committed JSON or YAML",
         schema: "api/v0",
         renderer: "api",
-        trust: Trust::None,
         access: Access::Files,
         determinism: Determinism::Pure,
         inputs: json!({
@@ -43,10 +44,11 @@ pub fn descriptor() -> Descriptor {
             "**/*.yaml",
             "**/*.yml",
         ],
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     false
 }
 

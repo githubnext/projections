@@ -132,7 +132,6 @@ internal static class ProtocolFamily
         "id" => request.Id,
         "definition" => request.Definition.DeepClone(),
         "inputs" => request.Inputs.DeepClone(),
-        "trusted" => request.Trusted,
         _ => throw new InvalidOperationException($"no accessor {name}"),
     };
 

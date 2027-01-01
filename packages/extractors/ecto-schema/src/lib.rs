@@ -11,10 +11,12 @@
 use anyhow::{Result, ensure};
 use projections_extractor_elixir_support::paths;
 use projections_extractor_elixir_support::program::{ELIXIR, Program};
-use projections_extractor_sdk::{Context, Descriptor, Diagnostic, Trust, database_extraction, fail, strings, text};
+use projections_extractor_sdk::{Context, Descriptor, Diagnostic, database_extraction, fail, strings, text};
 use serde_json::{Value, json};
 
 pub const ID: &str = "ecto-schema";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = false;
 
 /// The extraction schema.
 const SCHEMA: &str = "database/v0";
@@ -63,7 +65,6 @@ pub fn descriptor() -> Descriptor {
         description: "Ecto schema modules: tables, fields, keys, associations and embeds, with the indexes and check constraints migrations add",
         schema: SCHEMA,
         renderer: "database",
-        trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({
@@ -73,11 +74,12 @@ pub fn descriptor() -> Descriptor {
         template_inputs: None,
         template_execution: None,
         detects: &["lib/**/*.ex", "**/lib/**/*.ex"],
+        ..Descriptor::default()
     }
 }
 
 /// Reading Elixir sources runs only the machine's Elixir and the program, never the repository's code.
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     false
 }
 

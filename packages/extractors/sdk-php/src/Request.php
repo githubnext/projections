@@ -169,10 +169,15 @@ final class Request
         return $inputs instanceof \stdClass ? $inputs : new \stdClass();
     }
 
-    /** Whether the run is trusted (`--trust`). */
+    /**
+     * Always true, as every run is trusted. Deprecated, and removed in 0.19.0.
+     *
+     * @deprecated Always true: Projections runs a repository's projections as a test runner runs its tests, so every
+     *     run is trusted; removed in 0.19.0 (deprecations: php-sdk-trust)
+     */
     public function trusted(): bool
     {
-        return $this->message->capabilities->trusted;
+        return true;
     }
 
     /** `project`'s directory under `directory`, with the platform's separator unless it ends with one. */
@@ -659,26 +664,21 @@ final class Request
     }
 
     /**
-     * Fails unless the run is trusted (`--trust`): call it immediately before running ecosystem tools or repository
-     * code. `run` calls it unless told the tool runs no repository code.
+     * Does nothing, as every run is trusted. Deprecated, and removed in 0.19.0.
      *
-     * @throws \RuntimeException the run isn't trusted
+     * @deprecated Does nothing: every run is trusted, as Projections runs a repository's projections as a test runner
+     *     runs its tests; removed in 0.19.0 (deprecations: php-sdk-trust)
      */
     public function requireTrust(): void
     {
-        if (!$this->trusted()) {
-            $id = $this->definition()->id ?? null;
-            throw new \RuntimeException((is_string($id) ? $id : 'Extractor') . ' executes ecosystem tools or repository code; review it and pass --trust.');
-        }
     }
 
     /**
      * Runs `tool` (a path, or a name found on `PATH`) with `arguments`, each passed as it is, never through a shell, and
      * waits for it, in the runner's supervision.
      *
-     * It checks trust first (unless `requireTrust` is false, for a tool that runs no repository code), and runs in the
-     * project's directory unless `directory` names another, with `toolEnvironment()` and `environment` over it, its
-     * stdout bounded by `maxToolOutput()` (and `maxStdout`, never more), reading `stdin`. When it fails it throws a
+     * It runs in the project's directory unless `directory` names another, with `toolEnvironment()` and `environment`
+     * over it, its stdout bounded by `maxToolOutput()` (and `maxStdout`, never more), reading `stdin`. When it fails it throws a
      * `ToolException`, which a failure's summary says only in the SDK's words, led by `purpose`: what the extractor was
      * doing, in your words (`purpose: 'Building the application'` gives `Building the application failed: composer
      * exited with exit code 1`), in either summaries mode. The summary is shared beyond the run's log: you are
@@ -686,8 +686,9 @@ final class Request
      *
      * @param list<string> $arguments
      * @param array<string, string> $environment
+     * @param bool $requireTrust Deprecated: ignored, as every run is trusted; removed in 0.19.0 (deprecations:
+     *     php-sdk-trust)
      *
-     * @throws \RuntimeException the run isn't trusted
      * @throws ToolException the tool didn't start, failed, wrote too much, or wrote stdout that isn't UTF-8
      */
     public function run(
@@ -700,9 +701,6 @@ final class Request
         ?int $maxStdout = null,
         bool $requireTrust = true,
     ): ToolOutput {
-        if ($requireTrust) {
-            $this->requireTrust();
-        }
         $extraction = $this->maxToolOutput();
         // The run's own cap, when it is lower than the extraction's and so the limit the tool is held to.
         $capped = $maxStdout !== null && $maxStdout < $extraction;

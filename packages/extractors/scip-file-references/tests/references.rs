@@ -1,7 +1,7 @@
 //! SCIP indexes built with the official bindings, read from a file or written by
 //! a stand-in indexer process.
 
-use projections_extractor_scip_file_references::{collect, document_root, requires_trust};
+use projections_extractor_scip_file_references::{collect, document_root, runs_tools};
 use projections_extractor_sdk::{Context, Diagnostic, Failed, Output, Summaries, testing};
 use protobuf::Message;
 use scip::types::{Document, Index, Metadata, Occurrence, SymbolRole, ToolInfo};
@@ -146,7 +146,7 @@ fn indexer_output_becomes_file_reference_graph() {
     let calls = Arc::new(Mutex::new(vec![]));
     let host = indexer(&repository.0, index("1.0.0"), calls.clone());
     let inputs = json!({"indexer":["scip-typescript","index","--output","{output}"]});
-    assert!(requires_trust(&inputs));
+    assert!(runs_tools(&inputs));
     let extraction = repository.collect(inputs.clone(), &host).unwrap();
     let argv = calls.lock().unwrap()[0].clone();
     assert_eq!(argv[..3], ["scip-typescript", "index", "--output"]);
@@ -202,20 +202,11 @@ fn indexer_default_output_is_read_then_removed_and_never_overwrites() {
 }
 
 #[test]
-fn running_an_indexer_requires_trust() {
-    let repository = Repository::new("trust");
-    let mut host = indexer(&repository.0, index("1.0.0"), Arc::default());
-    host.trusted = false;
-    let error = repository.collect(json!({"indexer":["scip-go"]}), &host).unwrap_err();
-    assert!(format!("{error:#}").contains("--trust"), "{error:#}");
-}
-
-#[test]
 fn an_existing_index_is_read_without_trust_and_must_match_the_revision() {
     let repository = Repository::new("existing");
     let host = Process::new(&repository.0);
     let inputs = json!({"index":"index.scip"});
-    assert!(!requires_trust(&inputs));
+    assert!(!runs_tools(&inputs));
     fs::write(repository.0.join("index.scip"), index("1.0.0")).unwrap();
     // Its summary is the built-in's own words; the stale document is its first error, at the index.
     let failed = Failed::summarized(&repository.collect(inputs.clone(), &host).unwrap_err(), Summaries::Sdk);

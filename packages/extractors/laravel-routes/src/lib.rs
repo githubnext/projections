@@ -10,10 +10,12 @@
 
 use anyhow::Result;
 use projections_extractor_php_runtime::{PHP, Program};
-use projections_extractor_sdk::{Context, Descriptor, Trust};
+use projections_extractor_sdk::{Context, Descriptor};
 use serde_json::{Value, json};
 
 pub const ID: &str = "laravel-routes";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = false;
 
 /// The extraction schema.
 const SCHEMA: &str = "api/v0";
@@ -57,7 +59,6 @@ pub fn descriptor() -> Descriptor {
         description: "A Laravel application's routes: each route's verbs, path, controller action, name and middleware",
         schema: SCHEMA,
         renderer: "api",
-        trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({
@@ -66,12 +67,13 @@ pub fn descriptor() -> Descriptor {
         template_inputs: None,
         template_execution: None,
         detects: &["routes/*.php", "**/routes/*.php"],
+        ..Descriptor::default()
     }
 }
 
 /// Reading route files runs nothing of the repository's: PHP runs only the built-in's own program, which reads them as
 /// text.
-pub fn requires_trust(_inputs: &Value) -> bool {
+pub fn runs_tools(_inputs: &Value) -> bool {
     false
 }
 

@@ -40,9 +40,10 @@ public sealed partial class Request
     [JsonIgnore]
     public JsonObject Inputs => Definition["inputs"] as JsonObject ?? [];
 
-    /// <summary>Whether the run is trusted (<c>--trust</c>).</summary>
+    /// <summary>Always <see langword="true" />, whatever the request's capabilities say.</summary>
     [JsonIgnore]
-    public bool Trusted => Capabilities.Trusted;
+    [Obsolete("Always true: Projections runs a repository's projections as a test runner runs its tests, so every run is trusted; removed in 0.19.0 (deprecations: dotnet-sdk-trust)")]
+    public bool Trusted => true;
 
     /// <summary>
     /// <paramref name="project"/>'s directory under <paramref name="directory"/>, joined as the other SDKs join it: with

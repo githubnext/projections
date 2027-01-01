@@ -29,7 +29,7 @@ public interface BeanModelSource {
      * the revision doesn't have its project (before it was added), which it records with
      * {@link Request#subjectExists}: the extraction then has no beans.
      *
-     * @param request the request, whose trust was checked before its inputs were read
+     * @param request the request
      * @param options the definition's inputs
      * @return the model, or null
      * @throws Exception the model couldn't be read

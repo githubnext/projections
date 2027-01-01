@@ -3,12 +3,14 @@
 
 use anyhow::Result;
 use projections_extractor_rust_api::{defaults, extract};
-use projections_extractor_sdk::{Context, Descriptor, Trust};
+use projections_extractor_sdk::{Context, Descriptor};
 use serde_json::{Value, json};
 
 pub use projections_extractor_rust_api::{Dependency, FORMAT_VERSIONS, api};
 
 pub const ID: &str = "rust-public-api";
+/// Whether it may run ecosystem tools or repository code with some inputs, which the catalog publishes as its `trust`.
+pub const MAY_RUN_TOOLS: bool = true;
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -17,7 +19,6 @@ pub fn descriptor() -> Descriptor {
         description: "rustdoc JSON public items",
         schema: "api/v0",
         renderer: "api",
-        trust: Trust::WhenExecutingTools,
         access: projections_extractor_sdk::Access::Checkout,
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({
@@ -35,10 +36,11 @@ pub fn descriptor() -> Descriptor {
         template_inputs: Some(json!({"toolchain": "nightly"})),
         template_execution: Some(json!({"environment": ["HOME", "USERPROFILE", "RUSTUP_HOME", "CARGO_HOME"]})),
         detects: &["Cargo.toml", "**/Cargo.toml"],
+        ..Descriptor::default()
     }
 }
 
-pub fn requires_trust(inputs: &Value) -> bool {
+pub fn runs_tools(inputs: &Value) -> bool {
     inputs.get("rustdocJson").is_none()
 }
 

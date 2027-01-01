@@ -31,7 +31,6 @@ const run = (root: string, files: readonly string[], inputs: Record<string, unkn
   files,
   inputs,
   checkout,
-  trusted: false,
 })
 
 /** Items by ID, as JSON text with sorted keys. */
@@ -253,7 +252,7 @@ test('a Prisma 8 schema is read from the contract it commits, with no Prisma ins
     await mkdir(path.join(root, 'prisma'), {recursive: true})
     await writeFile(path.join(root, 'prisma/contract.prisma'), '// use prisma-8\n')
     await writeFile(path.join(root, 'prisma/contract.json'), contract)
-    const built = await collectPrisma({root, files: ['prisma/contract.json', 'prisma/contract.prisma'], inputs: {}, trusted: false})
+    const built = await collectPrisma({root, files: ['prisma/contract.json', 'prisma/contract.prisma'], inputs: {}})
     assert.deepEqual(built.metadata?.sources, ['prisma/contract.json'])
     assert.ok(built.entities.length > 0)
   } finally {

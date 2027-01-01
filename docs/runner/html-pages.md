@@ -51,10 +51,11 @@ top says what it bundles and holds Projections' MIT license, and the
 `#projections-notices` element holds every license and third-party notice (those
 of the page's script, the fonts and the built-in renderers, the Wasm Engine on
 an `--html` page, which runs it, and a custom renderer's own
-`THIRD_PARTY_NOTICES.txt`), gzipped in base64. Each distinct license text
-appears once, after every package it covers, each named with its version and
-license and with its own copyright notices. `projections licenses` prints more:
-everything the executable embeds, the native CLI's crates included.
+`THIRD_PARTY_NOTICES.txt`), gzipped in base64. In Projections' own part, each
+distinct license text appears once, after every package it covers, each named
+with its version and license and with its own copyright notices. A custom
+renderer's notices follow as its build wrote them. `projections licenses` prints
+more: everything the executable embeds, the native CLI's crates included.
 
 **Isolation.** The page carries a content security policy that admits only its
 own scripts and allows no connections: nothing is fetched, from the network or

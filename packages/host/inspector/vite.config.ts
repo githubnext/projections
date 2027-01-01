@@ -219,7 +219,7 @@ export default defineConfig({
         }
         const page = modules.get('page') ?? []
         // An `--html` page runs the Engine in its Worker; a pull request artifact page has neither.
-        const notices = [
+        const notices: [file: string, text: string][] = [
           ['THIRD_PARTY_NOTICES.txt', await pageNotices([...page, ...(modules.get('engine-worker') ?? [])], true)],
           ['THIRD_PARTY_NOTICES.pr-artifact.txt', await pageNotices(page, false)],
         ]

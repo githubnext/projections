@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {createWasmEngine, EngineTransportError} from '@githubnext/projections-engine/browser'
 import {loadArtifact} from '@githubnext/projections-engine/artifacts'
+import {targetDigests} from '@githubnext/projections-host'
 import {savedEngine} from '../dist/ui/export/saved-engine.js'
 
 const fixture = new URL('../../../../examples/mermaid/test/fixtures/services.comparison.json', import.meta.url)
@@ -15,6 +16,10 @@ const answers = {
   pairing: await engine.pair(document.before, document.after),
   attribution: await engine.attribute(document.before, document.after),
   review: await engine.review(document.comparison),
+  canonical: [
+    (await engine.canonicalize(document.before.extraction)).canonical,
+    (await engine.canonicalize(document.after.extraction)).canonical,
+  ],
 }
 
 test('a page with its Engine’s answers loads its comparison as the Engine does', async () => {
@@ -37,4 +42,20 @@ test('a page with its Engine’s answers refuses anything about another document
     saved.compare(document.before.extraction, document.after.extraction),
   ]
   for (const refusal of refusals) await assert.rejects(refusal, EngineTransportError)
+})
+
+test('a framing page’s item digests are taken over the canonical text the CLI’s Engine wrote, and none without it', async () => {
+  const entity = document.after.extraction.entities[0]
+  const targets = [
+    {kind: 'entity', id: entity.id, side: 'after'},
+    {kind: 'entity', id: entity.id, side: 'after', path: `/${Object.keys(entity.data)[0]}`},
+  ]
+  const expected = await targetDigests(engine, document.after.extraction, targets)
+  assert.ok(
+    expected.every(digest => /^sha256:[0-9a-f]{64}$/u.test(digest ?? '')),
+    String(expected),
+  )
+  assert.deepEqual(await targetDigests(savedEngine(document, answers), document.after.extraction, targets), expected)
+  const {canonical: _, ...withoutCanonical} = answers
+  await assert.rejects(targetDigests(savedEngine(document, withoutCanonical), document.after.extraction, targets), EngineTransportError)
 })

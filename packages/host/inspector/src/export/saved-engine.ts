@@ -17,8 +17,13 @@ import type {
 } from '@githubnext/projections-schemas'
 import {EngineTransportError} from '@githubnext/projections-engine/browser'
 
-/** What the CLI's Engine answered about a comparison that the comparison doesn't hold: its pairing, attribution and review. */
+/**
+ * What the CLI's Engine answered about the document that the document doesn't hold: each side's canonical text, in the
+ * document's order (`before`, `after`), which a framing page's item digests are taken over (`targetDigests`), and a
+ * comparison's pairing, attribution and review.
+ */
 export interface SavedAnswers {
+  canonical?: readonly string[]
   pairing?: DefinitionPairing
   attribution?: ComparisonAttribution
   review?: ComparisonReview
@@ -82,9 +87,14 @@ export function savedEngine(document: ExtractionDocument | ComparisonDocument, a
         answers.review,
         'review another comparison',
       ),
+    canonicalize(extraction) {
+      const index = sides.findIndex(item => sameJson(item.extraction, extraction))
+      const side = sides[index]
+      const canonical = answers.canonical?.[index]
+      return side && canonical !== undefined ? Promise.resolve({canonical, digest: side.digest}) : refuse('canonicalize this extraction')
+    },
     normalize: () => refuse('normalize an extraction'),
     decode: () => refuse('decode an extraction'),
-    canonicalize: () => refuse('canonicalize an extraction'),
     vary: () => refuse('compare extractions of one revision'),
     presence: () => refuse('compare what extractions describe'),
     compare: () => refuse('compare extractions'),

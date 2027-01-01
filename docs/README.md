@@ -159,6 +159,7 @@ single renderer and comparator can work for all of them:
   [the `last-known-good` branch](maintainers/last-known-good.md),
   [releasing](maintainers/releasing.md),
   [recovering a failed release](maintainers/release-recovery.md),
+  [what privileged jobs run](maintainers/privileged-jobs.md),
   [scheduled removals](maintainers/scheduled-removals.md),
   [npm publishing](maintainers/npm-publishing.md),
   [NuGet publishing](maintainers/nuget-publishing.md),

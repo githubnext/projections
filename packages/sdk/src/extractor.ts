@@ -25,6 +25,18 @@ export {ToolError, ToolFailedError, ToolNotStartedError, ToolOutputTooLargeError
 export type {ToolEnding} from './extractor/tool-error.ts'
 export type {ToolOptions, ToolOutput} from './extractor/tool-runner.ts'
 export {log} from './extractor/log.ts'
+export {
+  REPORT_STARTED,
+  Start,
+  WORKER_LAUNCH,
+  launchFileSync,
+  launchSync,
+  recordStart,
+  reportingStarted,
+  started,
+  withStarted,
+} from './extractor/launch.ts'
+export type {Launching, Started} from './extractor/launch.ts'
 export {MAX_WARNINGS, fail, setSummaries, warn} from './extractor/report.ts'
 export type {Diagnostic, Summaries} from './extractor/report.ts'
 export {TOKEN_ESTIMATORS, estimateTokens} from './extractor/tokens.ts'

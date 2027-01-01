@@ -15,6 +15,7 @@ from ._failed_tools import _next, _stored, _tool_purpose, _tool_said
 from ._messages import _described, _quoted, _say
 from ._own_words import _WHITE_SPACE, _own_words, _without_tool
 from ._pipeline import _stage_said
+from ._launch import _with_started
 from ._publish import _publish_report
 from ._tools import ToolError
 from ._words import EXTRACTOR_FAILED, PURPOSE_FAILED, _message, _with_type
@@ -89,6 +90,7 @@ def fail(summary, first=None):
     report = {"protocolVersion": PROTOCOL_VERSION, "failure": failure}
     if _warnings:
         report["warnings"] = _warnings
+    report = _with_started(report)
     with _stdout_lock:
         # Unless stdout already holds its one document, as when an exception's report came first.
         if not _extracted:
@@ -288,6 +290,7 @@ def _report_uncaught(error):
             report = {"protocolVersion": PROTOCOL_VERSION, "failure": failure}
             if _warnings:
                 report["warnings"] = _warnings
+            report = _with_started(report)
             _publish_report(json.dumps(_well_formed(report), ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
             _extracted.append(True)
     sys.stderr.write(f"error: {summary}\n")

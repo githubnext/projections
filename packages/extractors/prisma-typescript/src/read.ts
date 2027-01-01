@@ -2,7 +2,6 @@
 // with `inputs.emit`, one the project's own Prisma 8 emits for this run. Prisma 8 projects commit the contract (its
 // docs check it in CI with `git diff --exit-code`), so reading it runs nothing. Emitting runs the project's
 // configuration and contract source, its own code, so it needs `--trust`. Neither installs or downloads anything.
-import {spawnSync} from 'node:child_process'
 import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import {tmpdir} from 'node:os'
@@ -10,7 +9,7 @@ import path from 'node:path'
 import {pathToFileURL} from 'node:url'
 import type {Analysis} from './items.ts'
 import {EMIT_TIMEOUT_MS, MAX_CONTRACT_BYTES, MAX_EMIT_OUTPUT_BYTES} from './constants.ts'
-import type {Request} from '@githubnext/projections-sdk/extractor'
+import {launchSync, type Request} from '@githubnext/projections-sdk/extractor'
 import {parseContract} from './contract.ts'
 import {isAbsolutePath, leavesProject, resolvedPath, revisionReader, revisionText, type ReadRevision, type RevisionHas} from './revision.ts'
 import {nameEveryNamespace} from './ids.ts'
@@ -137,7 +136,8 @@ export function emitted(request: ContractRequest, options: Options): {source: st
     const script = path.join(output, 'prisma.mjs')
     writeFileSync(script, `import {runOrmBin} from ${JSON.stringify(pathToFileURL(cli).href)}\nawait runOrmBin()\n`)
     const config = options.config === undefined ? [] : ['--config', inside(options.config)]
-    const run = spawnSync(process.execPath, [script, 'contract', 'emit', '--output-path', path.join(output, 'contract'), ...config], {
+    const run = launchSync(process.execPath, [script, 'contract', 'emit', '--output-path', path.join(output, 'contract'), ...config], {
+      purpose: "Emitting the contract with the project's Prisma",
       cwd: request.root,
       // Prisma's CLI reports usage unless told not to; extraction reaches no network.
       env: {...process.env, DO_NOT_TRACK: '1', PRISMA_DISABLE_TELEMETRY: '1'},

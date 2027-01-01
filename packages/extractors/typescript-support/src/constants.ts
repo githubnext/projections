@@ -81,3 +81,7 @@ export const MAX_TYPE_DEPTH = 24
 export const EXPANSION_BUDGET = 320
 /** The largest code point one UTF-16 code unit holds; a larger one takes two, a surrogate pair. */
 export const MAX_SINGLE_UNIT_CODE_POINT = 0xffff
+/** The most programs the helper reports it started (`started`): the latest, as the SDKs keep them. */
+export const MAX_STARTED = 100
+/** The most characters of a started program's path, purpose or directory reported, as the SDKs cut them. */
+export const MAX_STARTED_FIELD_CHARS = 512

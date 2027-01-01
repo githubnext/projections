@@ -2,6 +2,7 @@
 // (docs/contracts/extractors.md#failures-and-warnings): every failure, as a failure report on stdout, and
 // warnings beside the extraction. The helper is bundled with nothing beside it, so it writes them itself, as the SDKs'
 // `fail` and `warn` do; the Rust extractor that runs it passes both on.
+import {withStarted} from './launch.ts'
 import {MAX_FAILURE_SUMMARY_CHARS} from './constants.ts'
 
 function failureSummary(message: string): string {
@@ -35,9 +36,9 @@ export class ExtractorError extends Error {
     this.first = first
   }
 
-  /** The failure report the helper writes to stdout before it exits. */
+  /** The failure report the helper writes to stdout before it exits, with the programs it started when asked. */
   report(): string {
-    return JSON.stringify({protocolVersion: 0, failure: {summary: this.summary, ...(this.first ? {first: this.first} : {})}})
+    return JSON.stringify(withStarted({protocolVersion: 0, failure: {summary: this.summary, ...(this.first ? {first: this.first} : {})}}))
   }
 }
 

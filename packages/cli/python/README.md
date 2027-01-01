@@ -125,6 +125,16 @@ failure report as `words`, messages of the SDKs' catalog
 (`packages/extractors/sdk/messages/en.json`), so a viewer can say it in their
 language; one from `fail()`, or with `set_summaries("messages")`, has none.
 
+The TypeScript and Python SDKs (and the Node and Python helpers) start programs
+through one recorded place each, so a run lists what that code started. In this
+SDK that place is `projections/_launch.py`, which the tool runner,
+`request.run()`, and the SDK's own Git start through: each start is recorded
+(program, purpose, directory, how it ended), and the extractor reports them as
+`started` beside its extraction or failure report when the runner asks
+([the programs an extractor started](../../../docs/contracts/extractor-started.md)).
+It is an audit trail of that code, not a guarantee: what those programs start,
+and what third-party libraries start internally, isn't in it.
+
 To list a checkout or read a commit from Git objects, the SDK runs Git: the one
 the `PROJECTIONS_GIT` variable names, by its absolute path, when it is set, else
 `git` on `PATH`. The runner sets it, for a built-in it runs without `--trust`,

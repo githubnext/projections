@@ -22,5 +22,12 @@ them. The list is an audit trail of that code, not a guarantee: what those
 programs start in turn, and what third-party libraries start internally, is
 invisible to it. The Rust SDK starts every program through `launch`, which
 `Context::tool` runs its tools with, and reports them
-([`launch`](../reference/extractor-sdk.md)). The failure report they travel
-beside is in [failures and warnings](extractors.md#failures-and-warnings).
+([`launch`](../reference/extractor-sdk.md)). The TypeScript SDK starts them
+through `launchSync` and `launchFileSync`
+(`@githubnext/projections-sdk/extractor`), which `request.run` and its own Git
+use, and the Python SDK through its `_launch` module, which `request.run` and
+its own Git use. A helper a built-in runs and reads the output of itself (the
+Node and Python programs the Rust built-ins run) reports its starts beside its
+own output, and the built-in adds them to its record (`launch::adopt_reported`).
+The failure report they travel beside is in
+[failures and warnings](extractors.md#failures-and-warnings).

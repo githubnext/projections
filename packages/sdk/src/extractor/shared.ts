@@ -21,6 +21,24 @@ export interface Shared {
   summaries: Summaries
   /** Where the runner asked for the document (its request's `result`), when it named a file. */
   result?: {file: string; maxBytes: number}
+  /** The programs this process started through `launch.ts`, oldest first: made by the first copy that starts one. */
+  started?: Started[]
+}
+
+/** One program started, as the extractor protocol's `started` carries it (docs/contracts/extractor-started.md). */
+export interface Started {
+  /** The program as started: the path given for it, or the name the system looked up. */
+  program: string
+  /** Why it started, in the words of the code that started it. */
+  purpose?: string
+  /** The directory it ran in, absolute. */
+  directory?: string
+  /** How it went, as far as the code that started it saw. */
+  outcome: 'running' | 'exited' | 'ended' | 'stopped' | 'not-started'
+  /** The code it exited with, when it `exited`. */
+  exitCode?: number
+  /** Why it `ended` without an exit code, or was `not-started`. */
+  reason?: string
 }
 
 /** Whether `value` is the shared state, as another copy of the SDK made it. */

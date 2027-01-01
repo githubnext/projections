@@ -22,9 +22,9 @@ import {
 } from 'node:fs'
 import {isNativeError} from 'node:util/types'
 import {constants as constants$1, tmpdir} from 'node:os'
-import {isAbsolute, join, sep} from 'node:path'
-import {isatty} from 'node:tty'
 import {execFileSync, spawnSync} from 'node:child_process'
+import {isAbsolute, join, resolve, sep} from 'node:path'
+import {isatty} from 'node:tty'
 import {MessageChannel, Worker, receiveMessageOnPort} from 'node:worker_threads'
 // src/extractor/constants/contract.generated.ts
 /** The extractor protocol's version, of requests and extractions. */
@@ -1626,6 +1626,150 @@ function failureSaid(error, chosen = shared.summaries) {
     words: wordsFitting(text, wordsOf([...staged, withType(last, type)])),
   }
 }
+// src/extractor/launch.ts
+/**
+ * The variable the runner sets, to `1`, when it reads `started` beside the extraction or failure report: without it, an
+ * extractor reports nothing, as a runner that doesn't read the name would reject it.
+ */
+const REPORT_STARTED = 'PROJECTIONS_REPORT_STARTED'
+/** `text`, cut to `MAX_STARTED_FIELD_CHARS` characters with an ellipsis. */
+function cut(text) {
+  const characters = Array.from(text)
+  return characters.length > 512 ? `${characters.slice(0, 512).join('')}\u2026` : text
+}
+/** The process's record of its starts, which every copy of the SDK shares. */
+function record() {
+  return (shared.started ??= [])
+}
+/** A start the code that made it may say the end of. */
+var Start = class {
+  #entry
+  constructor(entry) {
+    this.#entry = entry
+  }
+  /** It exited with `code`, or a signal (`signal`) ended it. */
+  ended(code, signal) {
+    this.#set(endingOf(code, signal))
+  }
+  /** The code that started it stopped it (it wrote too much, ran too long or wasn't needed any more). */
+  stopped() {
+    this.#set({outcome: 'stopped'})
+  }
+  /** It couldn't start, for `reason`. */
+  notStarted(reason) {
+    this.#set({
+      outcome: 'not-started',
+      reason: cut(reason),
+    })
+  }
+  /** Whether it is still recorded as running: nothing has said how it ended. */
+  get running() {
+    return this.#entry.outcome === 'running'
+  }
+  #set(ending) {
+    delete this.#entry.exitCode
+    delete this.#entry.reason
+    Object.assign(this.#entry, ending)
+  }
+}
+/** How a process ended with exit `code`, or by `signal` when it has none. */
+function endingOf(code, signal) {
+  if (code !== null)
+    return {
+      outcome: 'exited',
+      exitCode: code,
+    }
+  else
+    return {
+      outcome: 'ended',
+      reason: `ended by ${signal ?? 'a signal'}`,
+    }
+}
+/**
+ * Records a start of `program` for `purpose` in `directory` (this process's when absent, and relative to it when
+ * relative), running until its handle says otherwise. For a program a worker started with `WORKER_LAUNCH`, which can't
+ * reach this process's record; everything else starts with `launchSync` or `launchFileSync`, which record it.
+ */
+function recordStart(program, purpose, directory) {
+  const spoken = purpose?.trim()
+  const entry = {
+    program: cut(program),
+    ...(spoken ? {purpose: cut(spoken)} : {}),
+    directory: cut(resolve(directory === void 0 ? '.' : directory.toString())),
+    outcome: 'running',
+  }
+  const starts = record()
+  starts.push(entry)
+  if (starts.length > 100) starts.splice(0, starts.length - 100)
+  return new Start(entry)
+}
+/** What `ran`, a finished `spawnSync` or the error of a failed `execFileSync`, says of how the start went. */
+function settle(start, ran) {
+  if (ran.error && (ran.pid === void 0 || ran.pid === 0)) start.notStarted(ran.error.message)
+  else if (typeof ran.status === 'number') start.ended(ran.status)
+  else if (ran.error) start.stopped()
+  else start.ended(null, ran.signal)
+}
+/** The error `thrown` by a failed `execFileSync`, as `settle` reads it: not-started when it isn't one. */
+function failedRun(thrown) {
+  if (typeof thrown !== 'object' || thrown === null) return {error: new Error(String(thrown))}
+  const {pid, status, signal} = thrown
+  return {
+    error: thrown instanceof Error ? thrown : /* @__PURE__ */ new Error('The program failed without an error'),
+    ...(typeof pid === 'number' ? {pid} : {}),
+    status: typeof status === 'number' ? status : null,
+    signal: typeof signal === 'string' ? signal : null,
+  }
+}
+/** `options` without what only a launch reads. */
+function nodeOptions(options) {
+  const {purpose: _purpose, ...rest} = options
+  return rest
+}
+function launchSync(program, args, options = {}) {
+  const start = recordStart(program, options.purpose, options.cwd)
+  const ran = spawnSync(program, args, nodeOptions(options))
+  settle(start, ran)
+  return ran
+}
+function launchFileSync(program, args, options = {}) {
+  const start = recordStart(program, options.purpose, options.cwd)
+  try {
+    const output = execFileSync(program, args, nodeOptions(options))
+    start.ended(0)
+    return output
+  } catch (error) {
+    settle(start, failedRun(error))
+    throw error
+  }
+}
+/**
+ * The source of `launchInWorker(program, args, options)`, for a worker evaluated from text, which can't import this
+ * module: it starts `program` as `spawn` does. The thread that made the worker records the start (`recordStart`) and
+ * says how it ended, from what the worker tells it.
+ */
+const WORKER_LAUNCH = String.raw`const launchInWorker = (program, args, options) => require('node:child_process').spawn(program, args, options)`
+/** The programs this process started, oldest first: at most `MAX_STARTED`, the latest. */
+function started() {
+  return record().map(entry => ({...entry}))
+}
+/** Whether the runner asked for `started`: `PROJECTIONS_REPORT_STARTED` is `1`. */
+function reportingStarted() {
+  return process.env[REPORT_STARTED] === '1'
+}
+/**
+ * `document` (an extraction or a failure report) with `started`, the programs this process started, when the runner
+ * asks for them; without it, as it is, as a runner that doesn't ask would reject the name.
+ */
+function withStarted(document) {
+  const starts = started()
+  if (!reportingStarted() || starts.length === 0) return document
+  else
+    return {
+      ...document,
+      started: starts,
+    }
+}
 // src/extractor/publish.ts
 /** Where the runner asked for the document: its request's `result`, when it is one the SDK can publish to. */
 function publishTo(result) {
@@ -1775,14 +1919,14 @@ function fail(summary, first) {
       }),
     )
   const located = first === void 0 ? void 0 : diagnostic(first, 'The first error')
-  const report = {
+  const report = withStarted({
     protocolVersion: 0,
     failure: {
       summary,
       ...(located ? {first: located} : {}),
     },
     ...(reported.length ? {warnings: reported} : {}),
-  }
+  })
   if (shared.stdout === void 0) {
     publishReport(reportJson(report))
     shared.stdout = 'failure'
@@ -1829,7 +1973,7 @@ function wroteExtraction() {
 }
 let reporting = false
 /** Whether an uncaught error is ending the run: the first one's report stands. */
-let ending = false
+let ending$1 = false
 /** Exits with status 1 at once, without the exit listeners: one of them threw, or the exit they belong to has. */
 function exitNow() {
   process.removeAllListeners('exit')
@@ -1840,14 +1984,16 @@ function reportUncaught(error) {
   const {summary, words} = failureSaid(error)
   if (shared.stdout === void 0) {
     publishReport(
-      reportJson({
-        protocolVersion: 0,
-        failure: {
-          summary,
-          ...(words ? {words} : {}),
-        },
-        ...(reported.length ? {warnings: reported} : {}),
-      }),
+      reportJson(
+        withStarted({
+          protocolVersion: 0,
+          failure: {
+            summary,
+            ...(words ? {words} : {}),
+          },
+          ...(reported.length ? {warnings: reported} : {}),
+        }),
+      ),
     )
     shared.stdout = 'failure'
   }
@@ -1863,10 +2009,10 @@ function reportFailures() {
   if (reporting) return
   reporting = true
   const end = error => {
-    if (ending && !exiting) return
+    if (ending$1 && !exiting) return
     process.exitCode = 1
-    const first = !ending
-    ending = true
+    const first = !ending$1
+    ending$1 = true
     if (first) reportUncaught(error)
     else writeAll(2, `${shown(error)}\n`)
     if (exiting) exitNow()
@@ -2066,12 +2212,14 @@ function result(fields = {}) {
   const document = written$1(extraction(fields))
   const lists = /* @__PURE__ */ new Set([document.entities, document.relationships])
   const warned = warnings()
-  const output = warned.length
-    ? {
-        ...document,
-        warnings: warned,
-      }
-    : document
+  const output = withStarted(
+    warned.length
+      ? {
+          ...document,
+          warnings: warned,
+        }
+      : document,
+  )
   let item
   const text = JSON.stringify(output, function (_key, value) {
     if (this === output) item = void 0
@@ -2252,6 +2400,30 @@ function readBeneath(root, normalized, given, limit) {
     closeSync(descriptor)
   }
 }
+// src/extractor/worker-starts.ts
+/** The events `message`, an answer of the worker's, carries: none when it carries none. */
+function eventsOf(message) {
+  if (typeof message !== 'object' || message === null || !('events' in message) || !Array.isArray(message.events)) return []
+  else return message.events.filter(event => typeof event === 'object' && event !== null)
+}
+/** How a program a worker saw end (`[code, signal]`) ended: its exit code or none, and the signal or none. */
+function ending(ended) {
+  const [code, signal] = ended
+  return [typeof code === 'number' ? code : null, typeof signal === 'string' ? signal : null]
+}
+/**
+ * Records what `message`, an answer of a worker's, says became of the `program` it starts for `purpose`, from `start`
+ * on: the latest start.
+ */
+function followed(message, program, purpose, start) {
+  let latest = start
+  for (const event of eventsOf(message))
+    if (event.launched === true) latest = recordStart(program, purpose, void 0)
+    else if (typeof event.notStarted === 'string') latest?.notStarted(event.notStarted)
+    else if (Array.isArray(event.ended)) latest?.ended(...ending(event.ended))
+    else if (event.stopped === true) latest?.stopped()
+  return latest
+}
 // src/extractor/objects-reader.ts
 /** The file Git reads as an empty configuration on this platform. */
 const noConfiguration = () => (process.platform === 'win32' ? 'NUL' : '/dev/null')
@@ -2259,6 +2431,8 @@ const noConfiguration = () => (process.platform === 'win32' ? 'NUL' : '/dev/null
 const GIT_VARIABLE = 'PROJECTIONS_GIT'
 /** What a step that needs Git fails with when the bridge found none. */
 const GIT_NEEDED = 'git is needed on PATH, outside the repository: install Git'
+/** Why the SDK starts Git, as the record of the programs it started says it (launch.ts). */
+const GIT_PURPOSE = 'Reading the revision with Git'
 /**
  * The Git to start: the one `PROJECTIONS_GIT` names when it is set, as the runner sets it for a built-in, so no lookup by
  * name (Windows' searches the working directory first) chooses it; else `git` on `PATH`. When it is `-`, the runner
@@ -2292,12 +2466,13 @@ function git(directory, args) {
 }
 /**
  * The worker that keeps `git cat-file --batch` running: it reads `{blob, limit}` requests, and answers each on `port`
- * with the blob's bytes (`data`) or why it can't (`error`), then wakes the reader waiting on `signal`. CommonJS, as an
- * evaluated worker runs.
+ * with the blob's bytes (`data`) or why it can't (`error`), then wakes the reader waiting on `signal`. Each answer also
+ * carries what became of the Git it starts (`events`: started, not started, ended or stopped), which the reader records
+ * (launch.ts), as the worker can't. CommonJS, as an evaluated worker runs.
  */
 const READER = String.raw`
 const {parentPort, workerData} = require('node:worker_threads')
-const {spawn} = require('node:child_process')
+${WORKER_LAUNCH}
 const {program, argv, env, signal, port, tree} = workerData
 const flag = new Int32Array(signal)
 // An error that ends the worker is posted where a read takes its answer, which it can do while it waits: the worker's
@@ -2315,9 +2490,12 @@ let stopped
 // What git wrote past the read in hand (none, as one read waits for the next), or a header not yet whole.
 let leftover = Buffer.alloc(0)
 let pending
+// What became of the Git started since the last answer, which the next one carries.
+let events = []
 const answer = message => {
   pending = undefined
-  port.postMessage(message, message.data ? [message.data.buffer] : [])
+  port.postMessage({...message, events}, message.data ? [message.data.buffer] : [])
+  events = []
   Atomics.store(flag, 0, 1)
   Atomics.notify(flag, 0)
 }
@@ -2357,6 +2535,7 @@ const restart = () => {
   batch.on('error', () => {})
   batch.stdout.removeAllListeners('data')
   batch.kill()
+  events.push({stopped: true})
   batch = undefined
   leftover = Buffer.alloc(0)
 }
@@ -2385,9 +2564,17 @@ const end = why => {
 parentPort.on('message', request => {
   if (stopped) return answer({error: stopped})
   if (!batch) {
-    batch = spawn(program, argv, {env, stdio: ['pipe', 'pipe', 'ignore']})
-    batch.on('error', () => end('Could not start git, which reading the revision needs'))
-    batch.on('exit', code => end('git exited with exit code ' + code))
+    const started = launchInWorker(program, argv, {env, stdio: ['pipe', 'pipe', 'ignore']})
+    batch = started
+    events.push({launched: true})
+    batch.on('error', error => {
+      if (started.pid === undefined) events.push({notStarted: error.message})
+      end('Could not start git, which reading the revision needs')
+    })
+    batch.on('exit', (code, how) => {
+      events.push({ended: [code, how]})
+      end('git exited with exit code ' + code)
+    })
     batch.stdin.on('error', () => {})
     batch.stdout.on('data', chunk => {
       leftover = leftover.length ? Buffer.concat([leftover, chunk]) : chunk
@@ -2444,12 +2631,16 @@ var Batch = class {
   #worker
   #port
   #flag
+  #program
+  /** The latest Git the worker started, as the record of the programs started holds it. */
+  #start
   /** Why the reader ended, once it has: every read after says so. */
   #stopped
   constructor(directory, tree) {
     const signal = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)
     const {port1, port2} = new MessageChannel()
     const {program, argv, env} = git(directory, ['cat-file', '--batch'])
+    this.#program = program
     this.#worker = new Worker(READER, {
       eval: true,
       execArgv: [],
@@ -2484,6 +2675,7 @@ var Batch = class {
     })
     const outcome = awaitAnswer(this.#flag, READER_WAIT_MS)
     const message = receiveMessageOnPort(this.#port)?.message
+    this.#start = followed(message, this.#program, GIT_PURPOSE, this.#start)
     if (message === void 0 || failed(message) !== void 0) this.#fail(outcome, message)
     const answer = answered(message)
     if (answer instanceof Uint8Array) return answer
@@ -2504,12 +2696,14 @@ var Batch = class {
     while (reason === void 0) {
       const next = receiveMessageOnPort(this.#port)
       if (next === void 0) break
-      else reason = failed(next.message)
+      this.#start = followed(next.message, this.#program, GIT_PURPOSE, this.#start)
+      reason = failed(next.message)
     }
     return reason === void 0 ? void 0 : failure(reason)
   }
   /** Stops the reader: its worker, and with it the `git cat-file --batch` it runs, whose input then ends. */
   close() {
+    if (this.#start?.running) this.#start.stopped()
     this.#port.close()
     this.#worker.terminate()
   }
@@ -2567,22 +2761,18 @@ var GitObjects = class {
   /** Each file of the tree, by its repository-relative path. */
   #listed() {
     const {program, argv, env} = git(this.directory, ['ls-tree', '-r', '-z', '--full-tree', this.tree])
-    let listing
-    try {
-      listing = execFileSync(program, argv, {
-        env,
-        maxBuffer: MAX_GIT_LISTING_BYTES,
-        stdio: ['ignore', 'pipe', 'pipe'],
-      })
-    } catch (error) {
-      const failed = typeof error === 'object' && error !== null ? error : {}
-      const status = 'status' in failed ? failed.status : void 0
-      if (typeof status === 'number') {
-        if ('stderr' in failed && failed.stderr instanceof Uint8Array) process.stderr.write(failed.stderr)
-        throw new Error(`git exited with exit code ${status}`, {cause: error})
-      }
-      throw new Error('Could not start git, which reading the revision needs', {cause: error})
+    const ran = launchSync(program, argv, {
+      purpose: GIT_PURPOSE,
+      env,
+      maxBuffer: MAX_GIT_LISTING_BYTES,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    if (ran.error || ran.status === null) throw new Error('Could not start git, which reading the revision needs', {cause: ran.error})
+    if (ran.status !== 0) {
+      process.stderr.write(ran.stderr)
+      throw new Error(`git exited with exit code ${ran.status}`)
     }
+    const listing = ran.stdout
     let text
     try {
       text = new TextDecoder('utf-8', {fatal: true}).decode(listing)
@@ -2648,7 +2838,8 @@ function walk(directory, prefix = '') {
 }
 /** What Git lists in the checkout directory `directory`, relative to it: tracked files and untracked ones it doesn't ignore. */
 function listed(directory) {
-  return execFileSync(gitProgram(), ['-c', 'core.fsmonitor=false', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
+  return launchFileSync(gitProgram(), ['-c', 'core.fsmonitor=false', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
+    purpose: GIT_PURPOSE,
     cwd: directory,
     encoding: 'utf8',
     maxBuffer: MAX_GIT_LISTING_BYTES,
@@ -4251,7 +4442,8 @@ function runTool(tool, args, run) {
   const purpose = oneLine(run.purpose)
   const limit = Math.min(Math.max(run.limit, 0), MAX_STDOUT)
   const [ran, ending] = withStderrFile(descriptor =>
-    spawnSync(tool, args, {
+    launchSync(tool, args, {
+      purpose,
       cwd: run.cwd,
       env: run.environment,
       input: run.stdin ?? '',
@@ -5089,12 +5281,15 @@ export {
   Namespace,
   PROTOCOL_VERSION,
   Pipeline,
+  REPORT_STARTED,
   Request,
+  Start,
   TOKEN_ESTIMATORS,
   ToolError,
   ToolFailedError,
   ToolNotStartedError,
   ToolOutputTooLargeError,
+  WORKER_LAUNCH,
   Written,
   basis,
   basisDigest,
@@ -5103,14 +5298,20 @@ export {
   extraction,
   fail,
   generations,
+  launchFileSync,
+  launchSync,
   log,
   readRequest,
+  recordStart,
   relationshipId,
+  reportingStarted,
   request,
   result,
   setSummaries,
   sha256,
   stageNames,
+  started,
   warn,
+  withStarted,
   writtenText,
 }

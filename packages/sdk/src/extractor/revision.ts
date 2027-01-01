@@ -1,14 +1,14 @@
 // The examined revision's own files: listed as the runner listed them, as Git lists a checkout, as a copy holds them, or
 // from a commit's tree in Git objects; and each read, never through a symlink, only within the declared scope and only
 // when it is one of those files, as every SDK reads one.
-import {execFileSync} from 'node:child_process'
 import {lstatSync, readFileSync, readdirSync} from 'node:fs'
 import {isAbsolute, join} from 'node:path'
 import type {ExtractorRequest} from '@githubnext/projections-schemas'
 import {MAX_GIT_LISTING_BYTES} from './constants.ts'
 import {say} from './messages.ts'
 import {GIT_OBJECTS, GitObjects} from './objects.ts'
-import {gitProgram} from './objects-reader.ts'
+import {launchFileSync} from './launch.ts'
+import {GIT_PURPOSE, gitProgram} from './objects-reader.ts'
 import {beneath, inDeclaredScope, readBeneath, repositoryPath} from './paths.ts'
 import {withinDeclared} from './scope-glob.ts'
 
@@ -26,10 +26,11 @@ function walk(directory: string, prefix = ''): string[] {
 
 /** What Git lists in the checkout directory `directory`, relative to it: tracked files and untracked ones it doesn't ignore. */
 function listed(directory: string): string[] {
-  const output = execFileSync(
+  const output = launchFileSync(
     gitProgram(),
     ['-c', 'core.fsmonitor=false', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
     {
+      purpose: GIT_PURPOSE,
       cwd: directory,
       encoding: 'utf8',
       maxBuffer: MAX_GIT_LISTING_BYTES,

@@ -6,6 +6,7 @@ import {article, described, isObject, quoted, say} from './messages.ts'
 import {withSubject} from './subject.ts'
 import {extractionWritten, publishExtraction, stdoutTaken, warnings, wroteExtraction} from './report.ts'
 import {written} from './exact-numbers.ts'
+import {withStarted} from './launch.ts'
 
 export {DEFAULT_SCHEMA, PROTOCOL_VERSION} from './constants/contract.generated.ts'
 
@@ -184,9 +185,10 @@ export function result(fields: ExtractionFields = {}): Extraction {
   if (resultWritten || extractionWritten()) throw new Error(say('resultWrittenTwice', {function: 'result()'}))
   const document = written(extraction(fields))
   const lists = new Set<unknown>([document.entities, document.relationships])
-  // The warnings `warn()` reported travel beside the extraction; the runner takes them off before reading it.
+  // The warnings `warn()` reported travel beside the extraction, as do the programs started when the runner asks for
+  // them; the runner takes both off before reading it.
   const warned = warnings()
-  const output = warned.length ? {...document, warnings: warned} : document
+  const output = withStarted(warned.length ? {...document, warnings: warned} : document)
   let item: unknown
   const text = JSON.stringify(output, function (this: unknown, _key: string, value: unknown) {
     if (this === output) item = undefined

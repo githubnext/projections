@@ -346,6 +346,30 @@ export default defineConfig(
     },
   },
   {
+    // The TypeScript SDK and the Node helper start programs through one recorded place each, so a run lists what that
+    // code started: the SDK's launch.ts and the helper's, an audit trail rather than a guarantee (npm run
+    // check:processes reads these sources too).
+    files: ['packages/sdk/src/**/*.{ts,tsx,js,mjs}', 'packages/extractors/*/src/**/*.{ts,tsx,js,mjs}'],
+    // The SDK's place, and the Node helper's, a program of its own that can't import the SDK.
+    ignores: [
+      'packages/sdk/src/extractor/launch.ts',
+      'packages/extractors/typescript-support/src/launch.ts',
+      '**/test/**',
+      '**/*.{test,spec}.*',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        rendererCatalogImport,
+        ...['node:child_process', 'child_process', 'execa', 'cross-spawn', 'nano-spawn', 'tinyexec', 'zx'].map(name => ({
+          name,
+          message:
+            "Start a process with request.run, or the SDK's launchSync or launchFileSync (packages/sdk/src/extractor/launch.ts), which record it for --verbose and the run's log (docs/maintainers/linting.md#rules-of-our-own).",
+        })),
+      ],
+    },
+  },
+  {
     // A local host fetches nothing but its own local resources: the CLI answers for the network.
     files: localHosts,
     ignores: fetchesLocalResources,

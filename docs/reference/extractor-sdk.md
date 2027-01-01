@@ -867,6 +867,16 @@ returns it: the label is the runs joined. Empty runs are dropped and
 neighbors in one format joined; a label of one format is declared whole
 (`labelFormat`) instead, and an empty one not at all.
 
+### `launch::adopt_reported`
+
+```rust
+pub fn adopt_reported(document: &mut Map<String, Value>)
+```
+
+Takes `started` off `document`, the extraction a helper this process ran wrote (a program speaking the protocol, whose
+output the extractor reads itself), adding its starts to this process's record after the helper's own. Run the helper
+with `REPORT_STARTED` set when `reporting`, so it reports them.
+
 ### `launch::launch`
 
 ```rust
@@ -2188,6 +2198,7 @@ Use `launch` itself only for what that can't run, such as a program the extracto
 
 | Member | Signature | Description |
 |---|---|---|
+| `adopt_reported` | `pub fn adopt_reported(document: &mut Map<String, Value>)` | Takes `started` off `document`, the extraction a helper this process ran wrote (a program speaking the protocol, whose output the extractor reads itself), adding its starts to this process's record after the helper's own. Run the helper with `REPORT_STARTED` set when `reporting`, so it reports them. |
 | `launch` | `pub fn launch(program: impl AsRef<OsStr>, purpose: Option<&str>) -> Launch` | `program`, to start for `purpose` (a few words, as `crate::ToolCommand::purpose` takes them; `None` for none), started as `Command::new` starts it: find the program first where it must be found some way of your own. |
 | `Launch` | `pub struct Launch { .. }` | A program about to start, for a purpose: configured as a `Command` is, and started only by `Launch::spawn`, `Launch::output` or `Launch::status`, which record the start and, when they see it, how it ended. |
 | `MAX_STARTED` | `pub const MAX_STARTED: usize = 100` | The most starts one extraction reports: the latest, as a run's log keeps the latest. |

@@ -2,6 +2,8 @@
 // each read waits for the worker's answer on a shared signal (./objects.ts lists the tree and reads through it).
 import {MessageChannel, type MessagePort, Worker, receiveMessageOnPort} from 'node:worker_threads'
 import {MILLISECONDS_PER_SECOND, READER_WAIT_MS} from './constants.ts'
+import {type Start, WORKER_LAUNCH} from './launch.ts'
+import {followed} from './worker-starts.ts'
 
 /** The file Git reads as an empty configuration on this platform. */
 const noConfiguration = () => (process.platform === 'win32' ? 'NUL' : '/dev/null')
@@ -14,6 +16,9 @@ export const NO_GIT = '-'
 
 /** What a step that needs Git fails with when the bridge found none. */
 export const GIT_NEEDED = 'git is needed on PATH, outside the repository: install Git'
+
+/** Why the SDK starts Git, as the record of the programs it started says it (launch.ts). */
+export const GIT_PURPOSE = 'Reading the revision with Git'
 
 /**
  * The Git to start: the one `PROJECTIONS_GIT` names when it is set, as the runner sets it for a built-in, so no lookup by
@@ -50,12 +55,13 @@ export function git(directory: string, args: readonly string[]): {program: strin
 
 /**
  * The worker that keeps `git cat-file --batch` running: it reads `{blob, limit}` requests, and answers each on `port`
- * with the blob's bytes (`data`) or why it can't (`error`), then wakes the reader waiting on `signal`. CommonJS, as an
- * evaluated worker runs.
+ * with the blob's bytes (`data`) or why it can't (`error`), then wakes the reader waiting on `signal`. Each answer also
+ * carries what became of the Git it starts (`events`: started, not started, ended or stopped), which the reader records
+ * (launch.ts), as the worker can't. CommonJS, as an evaluated worker runs.
  */
 const READER = String.raw`
 const {parentPort, workerData} = require('node:worker_threads')
-const {spawn} = require('node:child_process')
+${WORKER_LAUNCH}
 const {program, argv, env, signal, port, tree} = workerData
 const flag = new Int32Array(signal)
 // An error that ends the worker is posted where a read takes its answer, which it can do while it waits: the worker's
@@ -73,9 +79,12 @@ let stopped
 // What git wrote past the read in hand (none, as one read waits for the next), or a header not yet whole.
 let leftover = Buffer.alloc(0)
 let pending
+// What became of the Git started since the last answer, which the next one carries.
+let events = []
 const answer = message => {
   pending = undefined
-  port.postMessage(message, message.data ? [message.data.buffer] : [])
+  port.postMessage({...message, events}, message.data ? [message.data.buffer] : [])
+  events = []
   Atomics.store(flag, 0, 1)
   Atomics.notify(flag, 0)
 }
@@ -115,6 +124,7 @@ const restart = () => {
   batch.on('error', () => {})
   batch.stdout.removeAllListeners('data')
   batch.kill()
+  events.push({stopped: true})
   batch = undefined
   leftover = Buffer.alloc(0)
 }
@@ -143,9 +153,17 @@ const end = why => {
 parentPort.on('message', request => {
   if (stopped) return answer({error: stopped})
   if (!batch) {
-    batch = spawn(program, argv, {env, stdio: ['pipe', 'pipe', 'ignore']})
-    batch.on('error', () => end('Could not start git, which reading the revision needs'))
-    batch.on('exit', code => end('git exited with exit code ' + code))
+    const started = launchInWorker(program, argv, {env, stdio: ['pipe', 'pipe', 'ignore']})
+    batch = started
+    events.push({launched: true})
+    batch.on('error', error => {
+      if (started.pid === undefined) events.push({notStarted: error.message})
+      end('Could not start git, which reading the revision needs')
+    })
+    batch.on('exit', (code, how) => {
+      events.push({ended: [code, how]})
+      end('git exited with exit code ' + code)
+    })
     batch.stdin.on('error', () => {})
     batch.stdout.on('data', chunk => {
       leftover = leftover.length ? Buffer.concat([leftover, chunk]) : chunk
@@ -210,6 +228,9 @@ export class Batch {
   readonly #worker: Worker
   readonly #port: MessagePort
   readonly #flag: Int32Array
+  readonly #program: string
+  /** The latest Git the worker started, as the record of the programs started holds it. */
+  #start: Start | undefined
   /** Why the reader ended, once it has: every read after says so. */
   #stopped: string | undefined
 
@@ -217,6 +238,7 @@ export class Batch {
     const signal = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)
     const {port1, port2} = new MessageChannel()
     const {program, argv, env} = git(directory, ['cat-file', '--batch'])
+    this.#program = program
     this.#worker = new Worker(READER, {
       eval: true,
       // The reader is CommonJS, whatever flags the extractor runs with (`--input-type=module`, a loader).
@@ -248,6 +270,7 @@ export class Batch {
     const outcome = awaitAnswer(this.#flag, READER_WAIT_MS)
     // An answer posted just before the reader stopped is still the answer.
     const message: unknown = receiveMessageOnPort(this.#port)?.message
+    this.#start = followed(message, this.#program, GIT_PURPOSE, this.#start)
     if (message === undefined || failed(message) !== undefined) this.#fail(outcome, message)
     const answer = answered(message)
     if (answer instanceof Uint8Array) return answer
@@ -270,13 +293,15 @@ export class Batch {
     while (reason === undefined) {
       const next = receiveMessageOnPort(this.#port)
       if (next === undefined) break
-      else reason = failed(next.message)
+      this.#start = followed(next.message, this.#program, GIT_PURPOSE, this.#start)
+      reason = failed(next.message)
     }
     return reason === undefined ? undefined : failure(reason)
   }
 
   /** Stops the reader: its worker, and with it the `git cat-file --batch` it runs, whose input then ends. */
   close(): void {
+    if (this.#start?.running) this.#start.stopped()
     this.#port.close()
     void this.#worker.terminate()
   }

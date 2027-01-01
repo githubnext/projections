@@ -11,7 +11,7 @@ import * as contract from '../src/extractor/constants/contract.generated.ts'
 import {Context, Pipeline} from '../src/extractor/pipeline.ts'
 import {compose} from '../src/extractor/testing.ts'
 import {estimateTokens, tokenPieces} from '../src/extractor/tokens.ts'
-import {fail, generations, readRequest, request, result, setSummaries, warn} from '../src/extractor.ts'
+import {REPORT_STARTED, fail, generations, readRequest, request, result, setSummaries, warn} from '../src/extractor.ts'
 import {native} from './native.mjs'
 
 /** How many characters of what a failed tool wrote a failures case's `quote` keeps. */
@@ -190,6 +190,30 @@ function publishing(testCase) {
   if (testCase.print?.after) console.log(testCase.print.after)
 }
 
+/**
+ * A started case, run as an extractor runs, with the runner's `PROJECTIONS_REPORT_STARTED` when the case reports: its
+ * exit status and the document it wrote.
+ */
+function startedCase(testCase) {
+  const {[REPORT_STARTED]: _reported, ...environment} = process.env
+  const run = spawnSync(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), '--started'], {
+    input: JSON.stringify(testCase.stdin),
+    encoding: 'utf8',
+    env: {...environment, PROJECTIONS_CONFORMANCE_CASE: JSON.stringify(testCase), ...(testCase.report ? {[REPORT_STARTED]: '1'} : {})},
+  })
+  return {value: {exit: run.status, document: JSON.parse(run.stdout)}}
+}
+
+/**
+ * A started case's extractor: it runs each tool with the tool runner, in the project's directory, with no trust check,
+ * given its purpose when it has one, then writes an extraction with no items; the first tool that fails fails it,
+ * uncaught.
+ */
+async function starting(testCase) {
+  testCase.tools.forEach(tool => request.run(tool.command[0], tool.command.slice(1), {purpose: tool.purpose, requireTrust: false}))
+  result({})
+}
+
 /** A failures case's extractor: it reads the request, warns, then fails as it says or throws its error, uncaught. */
 async function failing(testCase) {
   if (testCase.summaries) setSummaries(testCase.summaries)
@@ -213,6 +237,7 @@ const families = {
   'well-formed': wellFormed,
   failures,
   result: published,
+  started: startedCase,
   contract: testCase => ({value: contract[screaming(testCase.name)] ?? null}),
   tokens: testCase => {
     const settings = {estimator: testCase.estimator, ...(testCase.family ? {family: testCase.family} : {})}
@@ -222,6 +247,9 @@ const families = {
 
 if (process.argv.includes('--result')) {
   publishing(JSON.parse(process.env.PROJECTIONS_CONFORMANCE_CASE))
+} else if (process.argv.includes('--started')) {
+  // Uncaught, its rejection is the extractor's failure.
+  void starting(JSON.parse(process.env.PROJECTIONS_CONFORMANCE_CASE))
 } else if (process.argv.includes('--failure')) {
   // Uncaught, its rejection is the extractor's failure.
   void failing(JSON.parse(process.env.PROJECTIONS_CONFORMANCE_CASE))

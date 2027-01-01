@@ -304,6 +304,36 @@ type Json = ReadonlyArray<Json> | boolean | null | number | string | { readonly 
 
 JSON values, as an extraction holds them.
 
+### `launchFileSync`
+
+```ts
+launchFileSync(program: string, args: ReadonlyArray<string>, options: Launching & ExecFileSyncOptionsWithStringEncoding): string; launchFileSync(program: string, args: ReadonlyArray<string>, options?: Launching & ExecFileSyncOptionsWithBufferEncoding): Buffer
+```
+
+Runs `program` with `args` as `execFileSync` does, returning its stdout and throwing its error when it fails, recorded
+with its purpose, the directory it ran in and how it ended.
+
+### `Launching`
+
+```ts
+interface Launching
+```
+
+What a launch takes besides Node's own options: why it starts the program, in a few words.
+
+| Member | Signature | Description |
+|---|---|---|
+| `purpose` | `readonly purpose?: string \| undefined` | What the code is doing by starting it (`'Reading the revision with Git'`), which the record keeps. |
+
+### `launchSync`
+
+```ts
+launchSync(program: string, args: ReadonlyArray<string>, options: Launching & SpawnSyncOptionsWithStringEncoding): SpawnSyncReturns<string>; launchSync(program: string, args: ReadonlyArray<string>, options?: Launching & SpawnSyncOptionsWithBufferEncoding): SpawnSyncReturns<Buffer>
+```
+
+Runs `program` with `args` as `spawnSync` does, recorded with its purpose, the directory it ran in and how it ended.
+Run a tool with `request.run` instead: it checks trust, gives it its environment and bounds its output.
+
 ### `log`
 
 ```ts
@@ -432,6 +462,16 @@ readRequest(fd?: number): Request
 Reads the extractor request from the file descriptor `fd` (default: stdin) and returns it as a `Request`, failing
 with a clear message when there is none, it isn't JSON or it speaks another protocol version.
 
+### `recordStart`
+
+```ts
+recordStart(program: string, purpose: string | undefined, directory: URL | string | undefined): Start
+```
+
+Records a start of `program` for `purpose` in `directory` (this process's when absent, and relative to it when
+relative), running until its handle says otherwise. For a program a worker started with `WORKER_LAUNCH`, which can't
+reach this process's record; everything else starts with `launchSync` or `launchFileSync`, which record it.
+
 ### `Relationship`
 
 ```ts
@@ -459,6 +499,23 @@ relationshipId(kind: string, from: string, to: string): string
 ```
 
 The same relationship ID convention as the Go pilot.
+
+### `REPORT_STARTED`
+
+```ts
+REPORT_STARTED: "PROJECTIONS_REPORT_STARTED"
+```
+
+The variable the runner sets, to `1`, when it reads `started` beside the extraction or failure report: without it, an
+extractor reports nothing, as a runner that doesn't read the name would reject it.
+
+### `reportingStarted`
+
+```ts
+reportingStarted(): boolean
+```
+
+Whether the runner asked for `started`: `PROJECTIONS_REPORT_STARTED` is `1`.
 
 ### `request`
 
@@ -583,6 +640,47 @@ type StageNames<Prefix extends string, Keys extends Readonly<Record<string, stri
 ```
 
 Stage names, each its namespace and key as written: `stageNames('shop', {AUDIT: 'audit'}).AUDIT` is `'shop/audit'`.
+
+### `Start`
+
+```ts
+class Start
+```
+
+A start the code that made it may say the end of.
+
+| Member | Signature | Description |
+|---|---|---|
+| `constructor` | `new (entry: Started): Start` |  |
+| `ended` | `ended(code: null \| number, signal?: null \| string): void` | It exited with `code`, or a signal (`signal`) ended it. |
+| `notStarted` | `notStarted(reason: string): void` | It couldn't start, for `reason`. |
+| `running` | `readonly running: boolean` | Whether it is still recorded as running: nothing has said how it ended. |
+| `stopped` | `stopped(): void` | The code that started it stopped it (it wrote too much, ran too long or wasn't needed any more). |
+
+### `started`
+
+```ts
+started(): ReadonlyArray<Started>
+```
+
+The programs this process started, oldest first: at most `MAX_STARTED`, the latest.
+
+### `Started`
+
+```ts
+interface Started
+```
+
+One program started, as the extractor protocol's `started` carries it (docs/contracts/extractor-started.md).
+
+| Member | Signature | Description |
+|---|---|---|
+| `directory` | `directory?: string` | The directory it ran in, absolute. |
+| `exitCode` | `exitCode?: number` | The code it exited with, when it `exited`. |
+| `outcome` | `outcome: "ended" \| "exited" \| "not-started" \| "running" \| "stopped"` | How it went, as far as the code that started it saw. |
+| `program` | `program: string` | The program as started: the path given for it, or the name the system looked up. |
+| `purpose` | `purpose?: string` | Why it started, in the words of the code that started it. |
+| `reason` | `reason?: string` | Why it `ended` without an exit code, or was `not-started`. |
 
 ### `Summaries`
 
@@ -785,6 +883,25 @@ warn(warning: Diagnostic | string): void
 Reports `warning` about the examined revision without failing: `result()` writes it beside the extraction, among
 its `warnings`, which the runner records with the saved extraction's limitations; it is also written to stderr. A
 string is a message without a location. At most {@link MAX_WARNINGS} are kept.
+
+### `withStarted`
+
+```ts
+withStarted<T extends object>(document: T): T | T & { started: ReadonlyArray<Started> }
+```
+
+`document` (an extraction or a failure report) with `started`, the programs this process started, when the runner
+asks for them; without it, as it is, as a runner that doesn't ask would reject the name.
+
+### `WORKER_LAUNCH`
+
+```ts
+WORKER_LAUNCH: string
+```
+
+The source of `launchInWorker(program, args, options)`, for a worker evaluated from text, which can't import this
+module: it starts `program` as `spawn` does. The thread that made the worker records the start (`recordStart`) and
+says how it ended, from what the worker tells it.
 
 ### `Written`
 

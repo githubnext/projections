@@ -1,4 +1,4 @@
-import {execFileSync} from 'node:child_process'
+import {launchFileSync} from './launch.ts'
 import {lstat, readdir, realpath} from 'node:fs/promises'
 import path from 'node:path'
 import {MAX_INPUT_FILES, MAX_LISTING_BYTES} from './constants.js'
@@ -8,6 +8,9 @@ const NO_GIT = '-'
 
 /** What listing a checkout fails with when the bridge found no Git. */
 const GIT_NEEDED = 'git is needed on PATH, outside the repository: install Git'
+
+/** Why the helper starts Git, as the record of the programs it started says it. */
+const GIT_PURPOSE = 'Listing the revision with Git'
 
 /** Orders paths by their UTF-16 code units, whatever the locale. */
 function byCodeUnits(a: string, b: string): number {
@@ -34,9 +37,13 @@ export function gitProgram(): string {
   else return named
 }
 
-/** Runs Git in `cwd` without hooks, prompts, locks or a file-system monitor; `stderr` says where its errors go. */
+/**
+ * Runs Git in `cwd` without hooks, prompts, locks or a file-system monitor; `stderr` says where its errors go. It starts
+ * through the SDK's `launchFileSync`, which records it.
+ */
 function git(cwd: string, args: string[], stderr: 'inherit' | 'ignore' = 'inherit'): Buffer {
-  return execFileSync(gitProgram(), ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', ...args], {
+  return launchFileSync(gitProgram(), ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', ...args], {
+    purpose: GIT_PURPOSE,
     cwd,
     maxBuffer: MAX_LISTING_BYTES,
     stdio: ['ignore', 'pipe', stderr],

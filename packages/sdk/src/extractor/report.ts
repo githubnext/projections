@@ -6,6 +6,7 @@ import {LONE_SURROGATE, MAX_WARNINGS} from './constants.ts'
 import {shown} from './log.ts'
 import {PROTOCOL_VERSION} from './constants/contract.generated.ts'
 import {failureSaid} from './failure.ts'
+import {withStarted} from './launch.ts'
 import {shared} from './shared.ts'
 import {overBound, publish} from './publish.ts'
 import {writeAll} from './stdout.ts'
@@ -103,11 +104,11 @@ export function fail(summary: string, first?: Diagnostic | string): never {
     throw new TypeError(say('failNeedsSummary', {function: 'fail()', summary: quoted(summary)}))
   }
   const located = first === undefined ? undefined : diagnostic(first, 'The first error')
-  const report = {
+  const report = withStarted({
     protocolVersion: PROTOCOL_VERSION,
     failure: {summary, ...(located ? {first: located} : {})},
     ...(reported.length ? {warnings: reported} : {}),
-  }
+  })
   // Written at once, unless stdout already holds its one document: the process exits next.
   if (shared.stdout === undefined) {
     publishReport(reportJson(report))
@@ -179,7 +180,7 @@ function reportUncaught(error: unknown): void {
   if (shared.stdout === undefined) {
     // Its words, when it is all in the SDK's own (decision 0119), beside its summary.
     const failure = {summary, ...(words ? {words} : {})}
-    const written = {protocolVersion: PROTOCOL_VERSION, failure, ...(reported.length ? {warnings: reported} : {})}
+    const written = withStarted({protocolVersion: PROTOCOL_VERSION, failure, ...(reported.length ? {warnings: reported} : {})})
     publishReport(reportJson(written))
     shared.stdout = 'failure'
   }

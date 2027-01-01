@@ -8,6 +8,7 @@ import {table, tagVersion} from '../src/lib/release.ts'
 import {setReleaseVersion} from '../src/lib/release-bump.ts'
 import {versionProblems} from '../src/lib/release-check.ts'
 import {versionReport} from '../src/commands/version.ts'
+import {pushesReleaseBranches} from '../src/commands/version-at.ts'
 import {UsageError} from '../src/commands/work/change-set.ts'
 import {CreditError} from '../src/lib/changelog-credit.ts'
 import {distAllowance, releaseBodyLimit} from '../src/lib/release-notes.ts'
@@ -650,6 +651,15 @@ test('--at prepares the release on a new branch at a known good commit, folding 
   } finally {
     rmSync(root, {recursive: true, force: true})
   }
+})
+
+test("--at reads whether the cut's CI runs on a release branch push from its workflow's push trigger", () => {
+  assert.equal(pushesReleaseBranches('on:\n  push:\n    branches: [main, release/*]\n'), true)
+  assert.equal(pushesReleaseBranches('on:\n  push:\n    branches:\n      - main\n      - release/*\n'), true)
+  // A comment, another trigger's branches, or a workflow that isn't YAML doesn't count.
+  assert.equal(pushesReleaseBranches('on:\n  push:\n    # branches: [release/*]\n    branches: [main]\n'), false)
+  assert.equal(pushesReleaseBranches('on:\n  pull_request:\n    branches: [release/*]\n  push:\n    branches: [main]\n'), false)
+  assert.equal(pushesReleaseBranches('on: [push'), false)
 })
 
 test('--at refuses a commit with a failed run, or none that passed, and changes nothing', () => {

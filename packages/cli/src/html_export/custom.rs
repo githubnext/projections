@@ -5,13 +5,9 @@
 use anyhow::{Context, Result};
 use serde_json::Value;
 
-use super::{MAX_PR_ARTIFACT_BYTES, Request};
+use super::{Request, mebibytes, pr_artifact_limit};
 use crate::{document_renderer, runtime::Runner};
 use crate::{document_renderer::definition, snapshot::definition_revision};
-
-/// The size a renderer's build keeps under to fit a pull request artifact page with room to spare, for the notice that
-/// says what to do when it doesn't (`maxArtifactRendererBuildBytes`).
-const RENDERER_BUILD_BYTES: usize = 4 * 1024 * 1024;
 
 /// A custom renderer the page draws with: its document, the license notices its build wrote beside it, and the
 /// built-in renderers its manifest declares it nests.
@@ -123,14 +119,12 @@ pub fn oversize_notice(request: &Request, page: usize) -> Result<String> {
     let (Some(custom), _) = custom_renderer(request)? else {
         return Ok(String::new());
     };
-    let mebibytes = |bytes: usize| format!("{:.1} MiB", bytes as f64 / (1024.0 * 1024.0));
     Ok(format!(
-        "The custom renderer {} ({}) would make this page {}, over GitHub's {} limit for an artifact. Keep the renderer's build under {}, or view this comparison locally with projections compare --trust.",
+        "The custom renderer {} ({}) would make this page {}, over GitHub's {} limit for an artifact. View this comparison with it locally with projections compare --trust.",
         custom.title,
         mebibytes(custom.html.len()),
         mebibytes(page),
-        mebibytes(MAX_PR_ARTIFACT_BYTES).replace(".0", ""),
-        mebibytes(RENDERER_BUILD_BYTES).replace(".0", ""),
+        pr_artifact_limit(),
     ))
 }
 
@@ -171,8 +165,8 @@ mod tests {
             "a document that names a built-in renderer draws with it"
         );
         assert_eq!(
-            oversize_notice(&request(&document, None), 17_930_000).unwrap(),
-            "The custom renderer Service map (3.0 MiB) would make this page 17.1 MiB, over GitHub's 16 MiB limit for an artifact. Keep the renderer's build under 4 MiB, or view this comparison locally with projections compare --trust."
+            oversize_notice(&request(&document, None), 3_300_000).unwrap(),
+            "The custom renderer Service map (3.0 MiB) would make this page 3.1 MiB, over GitHub's 1 MiB limit for an artifact. View this comparison with it locally with projections compare --trust."
         );
     }
 

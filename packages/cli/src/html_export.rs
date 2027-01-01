@@ -19,21 +19,22 @@ use sha2::{Digest, Sha256};
 
 mod custom;
 mod fonts;
+mod limit;
 mod pr_artifact;
 
 use custom::custom_renderer;
 #[cfg(test)]
 use custom::declared_nests;
 pub use custom::{carries_custom, oversize_notice};
+use limit::mebibytes;
+pub use limit::{fits_pr_artifact, pr_artifact_limit, pr_artifact_page, pr_artifact_warning};
 pub use pr_artifact::PrArtifact;
 
 use crate::{artifact, assets, document_renderer, runtime::DefinitionSource};
 
 /// Larger than this, `--html` still writes the file, with a warning: a browser opens it slowly.
 pub const LARGE_BYTES: usize = 32 * 1024 * 1024;
-/// The largest page GitHub takes as a pull request artifact (an `embedded_html` artifact's body): 16 MiB. A page that
-/// would be larger with its custom renderer is written without it, saying so.
-pub const MAX_PR_ARTIFACT_BYTES: usize = 16 * 1024 * 1024;
+
 /// What to export.
 pub struct Request {
     /// A `projections.extraction` or `projections.comparison` document.

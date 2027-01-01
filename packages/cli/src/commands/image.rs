@@ -341,17 +341,12 @@ pub(super) async fn draw_with(
                 !png.no_pr_artifact_art,
             )))
         };
-        // The page carries its custom renderer unless that would make it larger than GitHub takes: then it draws with
-        // the built-in renderer, and says why.
-        let mut request = page(None);
-        if html_export::carries_custom(&export(html_export::Target::File))? {
-            let size = html_export::export(&request)?.html.len();
-            if size > html_export::MAX_PR_ARTIFACT_BYTES {
-                let reason = html_export::oversize_notice(&request, size)?;
-                request = page(Some(reason));
-            }
+        let carries = html_export::carries_custom(&export(html_export::Target::File))?;
+        let (request, without_custom) = html_export::pr_artifact_page(page, carries)?;
+        let bytes = export_html(path, request)?;
+        if let Some(warning) = html_export::pr_artifact_warning(path, bytes, without_custom) {
+            eprintln!("projections: warning: {warning}");
         }
-        export_html(path, request)?;
     }
     if png.png.is_none() && !png.plays() {
         return Ok(Drawn::Complete);
@@ -444,8 +439,8 @@ pub(super) async fn draw_with(
     Ok(drawn)
 }
 
-/// Writes the HTML export of `request` to the new file `path`, saying how large it is.
-fn export_html(path: &Path, request: html_export::Request) -> Result<()> {
+/// Writes the HTML export of `request` to the new file `path`, saying how large it is; returns its size.
+fn export_html(path: &Path, request: html_export::Request) -> Result<usize> {
     let (notices, bytes) = html_export::write(path, &request)?;
     for notice in &notices {
         eprintln!("projections: note: {}", crate::render::printable_lines(notice));
@@ -458,7 +453,7 @@ fn export_html(path: &Path, request: html_export::Request) -> Result<()> {
         );
     }
     eprintln!("Wrote {} ({})", path.display(), html_export::size(bytes));
-    Ok(())
+    Ok(bytes)
 }
 
 /// Writes recorded frames into the new `directory`: `000.png`, `001.png` … and `frames.json`.

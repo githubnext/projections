@@ -327,6 +327,12 @@ export const maxArtifactProjections = 60
  * renderer, whose output is one self-contained document, or a module and a stylesheet, with its notices.
  */
 export const artifactDocumentsPerProjection = 6
+/**
+ * The largest `embedded_html` pull request artifact body GitHub accepts, in bytes: 1 MiB, measured on 2026-12-31
+ * (1,048,576 bytes are taken, one more gets a 422). GitHub lowered it from at least 16 MiB on 2026-12-30, between 18:54
+ * and 21:57 UTC. The CLI writes a `--pr-artifact` page under it when it can, and the Action publishes none over it.
+ */
+export const maxPullRequestArtifactBytes = mebibyte
 /** The comparator contract's per-file ceiling. */
 export const maxArtifactComparatorBytes = mebibyte
 /**

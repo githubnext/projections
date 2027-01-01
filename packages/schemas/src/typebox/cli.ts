@@ -59,8 +59,16 @@ export const CliListSchema = define(
           id: Identifier,
           title: Type.String(),
           renderer: RendererReference,
-          requiresTrust: Type.Boolean({description: 'Whether its extractor runs repository code.'}),
-          rendererRequiresTrust: Type.Boolean({description: 'Whether its custom renderer needs explicit trust.'}),
+          requiresTrust: Type.Boolean({
+            deprecated: true,
+            description:
+              "Deprecated, and always false: every command but `projections pr` runs projections' code, as a test runner runs tests, so none needs `--trust`.",
+          }),
+          rendererRequiresTrust: Type.Boolean({
+            deprecated: true,
+            description:
+              "Deprecated, and always false: every command but `projections pr` runs projections' code, as a test runner runs tests, so none needs `--trust`.",
+          }),
           source: Type.Union([Type.Literal('defined'), Type.Literal('default')], {
             description:
               'Where it comes from: `defined`, a definition file in the repository, or `default`, a built-in default that stands in while the listed revision has no definition files.',

@@ -31,8 +31,8 @@ pub(in crate::tools) async fn explore(service: &Service) -> Answer {
         if let Some(adopted) = candidate["adopted"].as_str() {
             notes.push(format!("adopted as {adopted}"));
         }
-        if candidate["requiresTrust"] == true {
-            notes.push("runs repository code: needs trust".to_owned());
+        if crate::extractors::requires_trust(&candidate["definition"]) {
+            notes.push("runs repository code".to_owned());
         }
         let reason = crate::explore::basis_text(candidate);
         let _ = writeln!(

@@ -860,7 +860,7 @@ fn wait_for<T>(what: &str, mut ready: impl FnMut() -> Option<T>) -> T {
 }
 
 #[test]
-fn a_stale_record_is_replaced_and_a_viewer_stops_or_is_replaced_with_trust() {
+fn a_stale_record_is_replaced_and_a_viewer_stops_or_is_replaced_in_place() {
     let root = std::env::current_dir()
         .unwrap()
         .join("target")
@@ -951,7 +951,8 @@ fn a_stale_record_is_replaced_and_a_viewer_stops_or_is_replaced_with_trust() {
         record().filter(|(_, pid, _)| *pid == first.id())
     });
     assert_ne!(url, stale);
-    assert!(!trusted);
+    // Every viewer this version starts runs projections' code, as a test runner runs tests.
+    assert!(trusted);
     // Recorded only once it shows its first pair: a process that starts it (`view show --choice now`) and shows
     // something else through it is never undone by that first show.
     let state = runtime
@@ -977,15 +978,15 @@ fn a_stale_record_is_replaced_and_a_viewer_stops_or_is_replaced_with_trust() {
     );
 
     // A replacement that fails as it starts leaves the viewer as it was, and doesn't keep the next from replacing it.
-    let failed = projections(&["view", "--trust"])
+    let failed = projections(&["--offline", "view"])
         .env("PROJECTIONS_INSPECTOR_ASSETS", root.join("missing"))
         .output()
         .unwrap();
     assert!(!failed.status.success());
 
-    // Asked for trust, the untrusted viewer is replaced at its URL, so its open pages reconnect, and load afresh. It
-    // hands over its listening socket, so its port is never free for another process to take meanwhile.
-    let untrusted = instance(&url);
+    // Started with other switches (--offline), the viewer is replaced at its URL, so its open pages reconnect, and load
+    // afresh. It hands over its listening socket, so its port is never free for another process to take meanwhile.
+    let earlier = instance(&url);
     let port = url
         .trim_start_matches("http://127.0.0.1:")
         .split('/')
@@ -1005,18 +1006,18 @@ fn a_stale_record_is_replaced_and_a_viewer_stops_or_is_replaced_with_trust() {
             free
         }
     });
-    let mut trusting = projections(&["view", "--trust"]).spawn().unwrap();
+    let mut replacing = projections(&["--offline", "view"]).spawn().unwrap();
     exits(&mut first);
-    let (replacement, _, trusted) = wait_for("the trusted viewer", || record().filter(|(_, pid, _)| *pid == trusting.id()));
+    let (replacement, _, trusted) = wait_for("the replacement", || record().filter(|(_, pid, _)| *pid == replacing.id()));
     replaced.store(true, std::sync::atomic::Ordering::SeqCst);
     assert_eq!(squatter.join().unwrap(), 0, "the port was free during the replacement");
     assert_eq!((replacement.as_str(), trusted), (url.as_str(), true));
-    assert_ne!(instance(&url), untrusted);
+    assert_ne!(instance(&url), earlier);
 
     let stopped = projections(&["view", "stop"]).output().unwrap();
     assert!(stopped.status.success(), "{}", String::from_utf8_lossy(&stopped.stderr));
     assert!(String::from_utf8_lossy(&stopped.stdout).contains(&format!("Stopped the viewer at {url}")));
-    exits(&mut trusting);
+    exits(&mut replacing);
     assert!(record().is_none(), "a stopped viewer's record is removed");
     let none = projections(&["view", "stop"]).output().unwrap();
     assert!(String::from_utf8_lossy(&none.stdout).contains("No viewer is running"));
@@ -1557,7 +1558,7 @@ fn listing_definitions_runs_no_git_per_custom_renderer() {
             assert_eq!(response["status"], 200, "{response}");
             let policies = response["body"]["policies"].as_array().unwrap();
             assert_eq!(policies.len(), renderers, "{response}");
-            assert!(policies.iter().all(|policy| policy["rendererRequiresTrust"] == true), "{response}");
+            assert!(policies.iter().all(|policy| policy["rendererRequiresTrust"] == false), "{response}");
         };
         // Whatever the first read starts once, before the watcher is parked.
         list(2);

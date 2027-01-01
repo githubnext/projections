@@ -85,7 +85,7 @@ pub(super) async fn start(state: &Arc<ServiceState>, request: Request) -> Result
     if !state.trust {
         return Err(HttpError::new(
             StatusCode::FORBIDDEN,
-            "Preparing runs the repository's prepare steps, which are repository code: trust the workspace (serve --stdio --trust)",
+            "Preparing runs the repository's prepare steps, which this server never runs",
         ));
     }
     let body = request_body(request).await?;

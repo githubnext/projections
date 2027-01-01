@@ -497,12 +497,12 @@ pub fn agent_prompt(id: Option<&str>) -> String {
 pub fn project_prompt(id: Option<&str>, scaffold: Option<&str>, definition: &str) -> String {
     match (id, scaffold) {
         (Some(id), Some(scaffold)) => format!(
-            "Build the \"{id}\" projection in this repository so it shows <what this projection should show>. Start from the scaffold in {scaffold}/, follow the projections skill, and verify it with `projections check -p {id} --trust` before you finish."
+            "Build the \"{id}\" projection in this repository so it shows <what this projection should show>. Start from the scaffold in {scaffold}/, follow the projections skill, and verify it with `projections check -p {id}` before you finish."
         ),
         (Some(id), None) => format!(
             "Tune the \"{id}\" projection in this repository so it shows <what this projection should show>. Its definition is {definition}: adjust its inputs and execution.scope, follow the projections skill, and verify it with `projections check -p {id}` before you finish."
         ),
-        (None, _) => "Use Projections to show <the system in this codebase you want to see> without showing code. Follow the projections skill: scaffold with `projections init <id>`, write the extractor, and verify it with `projections check --trust` before you finish.".to_owned(),
+        (None, _) => "Use Projections to show <the system in this codebase you want to see> without showing code. Follow the projections skill: scaffold with `projections init <id>`, write the extractor, and verify it with `projections check` before you finish.".to_owned(),
     }
 }
 
@@ -524,7 +524,7 @@ pub fn parts_prompt(id: &str, renderer: Option<&str>, comparator: bool) -> Strin
         return agent_prompt(Some(id));
     }
     format!(
-        "For the \"{id}\" projection in this repository, {}. Follow the projections skill, and verify it with `projections check -p {id} --trust` before you finish.",
+        "For the \"{id}\" projection in this repository, {}. Follow the projections skill, and verify it with `projections check -p {id}` before you finish.",
         parts.join(", and ")
     )
 }

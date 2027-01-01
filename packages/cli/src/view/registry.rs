@@ -23,6 +23,8 @@ pub struct Record {
     /// wrote, whose viewer needs none.
     pub control: Option<String>,
     pub pid: u32,
+    /// It runs projections' code: every viewer this version starts does, and one an earlier version started without
+    /// `--trust` doesn't, so a new one replaces it.
     pub trust: bool,
     /// It holds the extractor fixed (`--hold-extractor`, [`crate::runtime::hold`]).
     pub hold_extractor: bool,

@@ -3,7 +3,6 @@ Examples:
   projections view --open                          the suggested change, in the default browser
   projections view -p service-map --choice branch  this branch's changes
   projections view -p api --before v1 --after HEAD --mode side-by-side
-  projections view --trust                         run the projections' own code; replaces an untrusted viewer
   projections view show --viewer api -p api        a second page beside the first, showing another projection
   projections view show --port 47470 -p api        start it on a fixed port (refused while it runs on another)
   projections view show --theme '{"light": {"background": "#f7f6f3", "border": "#e4e2dd"}}'

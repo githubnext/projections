@@ -115,11 +115,11 @@ fn defined_text(value: &Value, defaults: bool, invalid: &[Value]) -> String {
         if projection["source"] == "default" {
             notes.push("built-in default".to_owned());
         }
-        if projection["requiresTrust"] == true {
-            notes.push("runs repository code, requires --trust".to_owned());
+        if crate::extractors::requires_trust(&projection["definition"]) {
+            notes.push("runs repository code".to_owned());
         }
-        if projection["rendererRequiresTrust"] == true {
-            notes.push("its custom renderer is repository code and requires --trust".to_owned());
+        if Runner::renderer_requires_trust(&projection["definition"]) {
+            notes.push("its custom renderer is repository code".to_owned());
         }
         text.push_str(&format!(
             "  {}: {} ({})\n",
@@ -182,8 +182,8 @@ fn built_ins_text(built_ins: Option<&[Value]>, defaults: bool, nothing_listed: b
             format!("renderer {}", candidate["renderer"].as_str().unwrap_or_default()),
             crate::explore::basis_text(candidate),
         ];
-        if candidate["requiresTrust"] == true {
-            notes.push("runs repository code, requires --trust".to_owned());
+        if crate::extractors::requires_trust(&candidate["definition"]) {
+            notes.push("runs repository code".to_owned());
         }
         if candidate["needs"].as_array().is_some_and(|needs| !needs.is_empty()) {
             notes.push("needs setup first".to_owned());

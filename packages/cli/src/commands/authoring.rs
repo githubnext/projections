@@ -238,8 +238,6 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
     section(&mut text, "Kept existing:", &report.kept);
     text.push_str(&crate::skill::install::text(report.skill.as_ref()));
     if let Some(id) = &id {
-        let trust = report.definition.as_ref().is_some_and(crate::extractors::requires_trust);
-        let trust = if trust { " --trust" } else { "" };
         let mut steps = Vec::new();
         if let Some(package) = &report.renderer {
             steps.push((
@@ -269,19 +267,19 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
                 format!("{{\"id\": \"{id}\", \"extractor\": …, \"execution\": {{\"scope\": [\"src/api\", \"package.json\"]}}}}"),
             ));
         }
-        steps.push(("Extract the working tree and print it", format!("projections show -p {id}{trust}")));
+        steps.push(("Extract the working tree and print it", format!("projections show -p {id}")));
         steps.push((
             "Check without opening a browser while editing",
-            format!("projections check -p {id}{trust} --no-render"),
+            format!("projections check -p {id} --no-render"),
         ));
         steps.push((
             "Check the working-tree renderer scenario while iterating on the renderer",
-            format!("projections check -p {id}{trust} --scenario working-tree"),
+            format!("projections check -p {id} --scenario working-tree"),
         ));
-        steps.push(("Run the full check before committing", format!("projections check -p {id}{trust}")));
+        steps.push(("Run the full check before committing", format!("projections check -p {id}")));
         steps.push((
             "Open it in the Projections viewer (in your agent's browser, or a standalone browser with --open)",
-            format!("projections view show -p {id}{trust} --open"),
+            format!("projections view show -p {id} --open"),
         ));
         text.push_str("\nNext:\n");
         for (purpose, command) in steps {
@@ -380,7 +378,7 @@ pub fn extractor(command: Extractor) -> Result<()> {
                     if descriptor["trust"] == "none" {
                         String::new()
                     } else {
-                        format!(" (needs --trust {})", crate::extractors::trust_requirement(descriptor))
+                        " (may run ecosystem tools or repository code)".to_owned()
                     },
                 ));
             }
@@ -402,7 +400,7 @@ pub fn extractor(command: Extractor) -> Result<()> {
                 return output(&document, None, 1024 * 1024);
             }
             let mut text = format!(
-                "{} [{id}]\n{}\n\nSchema: {}\nRenderer: {}\nNeeds --trust: {}{}\nNeeds: {}\n",
+                "{} [{id}]\n{}\n\nSchema: {}\nRenderer: {}\nRuns ecosystem tools or repository code: {}{}\nNeeds: {}\n",
                 descriptor["title"].as_str().unwrap_or_default(),
                 descriptor["description"].as_str().unwrap_or_default(),
                 descriptor["schema"].as_str().unwrap_or_default(),

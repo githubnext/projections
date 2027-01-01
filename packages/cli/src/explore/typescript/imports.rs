@@ -268,7 +268,7 @@ fn build_needs(needed: Vec<Need>, tsconfig: Option<&str>) -> Vec<Value> {
                         .map(|tsconfig| format!(", or map {name} to its sources with compilerOptions.paths in {tsconfig}"))
                         .unwrap_or_default();
                     format!(
-                        "its sources import {name}, a package of this repository whose entry point isn't committed ({target} is build output{built}{native}): every revision a sweep or comparison reads needs {package} built first, so declare a prepare step that builds it in {}, which runs in each revision's workspace (with --trust){mapped}",
+                        "its sources import {name}, a package of this repository whose entry point isn't committed ({target} is build output{built}{native}): every revision a sweep or comparison reads needs {package} built first, so declare a prepare step that builds it in {}, which runs in each revision's workspace{mapped}",
                         environment_file()
                     )
                 }

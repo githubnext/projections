@@ -77,8 +77,7 @@ projections explore [OPTIONS]
 | `--concurrency <N>` | Extractor processes to run at once. Default: `2`. |
 | `--json` | With --list or --sweep, print JSON. |
 | `--json-lines` | With --sweep, print JSON Lines as the sweep goes: a line per candidate and per change as each finishes, each flushed at once, then the --json document as the last line. |
-| `--trust` | With --sweep, let candidates and projections that run repository code run. |
-| `--remote` | With --sweep and --trust, let a commit whose lockfiles differ from the working tree's install its own Node packages, which may download from your registry. Default: the configuration's remote. |
+| `--remote` | With --sweep, let a commit whose lockfiles differ from the working tree's install its own Node packages, which may download from your registry. Default: the configuration's remote. |
 
 ## `projections adopt`
 
@@ -95,8 +94,7 @@ projections adopt [OPTIONS] <ID>...
 | `--last <N>` | The recent changes to look for them in (1-100). Default: as many as the latest `explore --sweep` swept, else 20. |
 | `--since <DATE\|DURATION>` | Spread those changes evenly across every change since this date or duration, as `explore --sweep --since` does; the latest sweep's own, while HEAD hasn't moved, means the very changes it swept. Default: the latest sweep's. |
 | `--dry-run` | Print what would be written, writing nothing. |
-| `--trust` | Let candidates that run repository code extract, to find their bookmarks. |
-| `--remote` | With --trust, let a commit whose lockfiles differ from the working tree's install its own Node packages, which may download from your registry. Default: the configuration's remote. |
+| `--remote` | Let a commit whose lockfiles differ from the working tree's install its own Node packages, which may download from your registry. Default: the configuration's remote. |
 | `--json` | Print the result as JSON. |
 
 ## `projections init`
@@ -146,11 +144,10 @@ projections check [OPTIONS]
 | `--parity <REVISION>` | Also extract this commit here and compare it with CI's artifact for it (with --remote or --artifact), to find environment drift. |
 | `--strict-determinism` | Fail, rather than warn, when a rerun of the working tree gives a different extraction (CI uses it for built-in extractors). |
 | `--json` | Print the projections.check document. |
-| `--trust` | Run repository code: the projection's extractor, on every selected revision, and its custom renderer. Review it first. |
 | `--container-image <IMAGE>` | Run extractors in this locally prepared container image@sha256; never pulled. |
 | `--container-engine <CONTAINER_ENGINE>` | One of `docker`, `podman`. |
 | `--no-cache` | Don't read or write the persistent extraction cache. |
-| `--remote <WHEN>` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh, never a fork's) and, with --trust, install a commit's own Node packages when its lockfiles differ; auto: when gh is signed in. Default: the configuration's remote, else auto for serve, view and mcp, off otherwise. One of: `on` — Always; `off` — Never, whatever the configuration says; `auto` — When the GitHub CLI is signed in to the checkout's GitHub host. |
+| `--remote <WHEN>` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh, never a fork's) and install a commit's own Node packages when its lockfiles differ; auto: when gh is signed in. Default: the configuration's remote, else auto for serve, view and mcp, off otherwise. One of: `on` — Always; `off` — Never, whatever the configuration says; `auto` — When the GitHub CLI is signed in to the checkout's GitHub host. |
 | `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --remote; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
 | `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labeled imported unless --remote verifies its attestation; repeatable. Repeatable. |
 | `--in-place` | Extract a commit that is this checkout's HEAD in place even when untracked files (such as CI's build output) are present; tracked files must be unmodified. |
@@ -176,11 +173,10 @@ projections enforce [OPTIONS] [REVISION]
 | `--sarif <FILE>` | Also write the result to a new FILE as SARIF 2.1.0, for GitHub code scanning and other SARIF viewers: each unexcepted violation at the code its evidence cites. |
 | `--json` | Print the JSON document instead of text. |
 | `--output <FILE>` | Write the JSON document to a new FILE instead of printing it. |
-| `--trust` | Run repository code: the projection's extractor, on every selected revision, and its custom renderer. Review it first. |
 | `--container-image <IMAGE>` | Run extractors in this locally prepared container image@sha256; never pulled. |
 | `--container-engine <CONTAINER_ENGINE>` | One of `docker`, `podman`. |
 | `--no-cache` | Don't read or write the persistent extraction cache. |
-| `--remote <WHEN>` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh, never a fork's) and, with --trust, install a commit's own Node packages when its lockfiles differ; auto: when gh is signed in. Default: the configuration's remote, else auto for serve, view and mcp, off otherwise. One of: `on` — Always; `off` — Never, whatever the configuration says; `auto` — When the GitHub CLI is signed in to the checkout's GitHub host. |
+| `--remote <WHEN>` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh, never a fork's) and install a commit's own Node packages when its lockfiles differ; auto: when gh is signed in. Default: the configuration's remote, else auto for serve, view and mcp, off otherwise. One of: `on` — Always; `off` — Never, whatever the configuration says; `auto` — When the GitHub CLI is signed in to the checkout's GitHub host. |
 | `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --remote; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
 | `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labeled imported unless --remote verifies its attestation; repeatable. Repeatable. |
 | `--in-place` | Extract a commit that is this checkout's HEAD in place even when untracked files (such as CI's build output) are present; tracked files must be unmodified. |
@@ -227,11 +223,10 @@ projections prepare [OPTIONS]
 | `--step <ID>` | Only this step (repeatable). Repeatable. |
 | `--force` | Run the steps even when their key files are unchanged. |
 | `--json` | Print the projections.prepare document. |
-| `--trust` | Run repository code: the projection's extractor, on every selected revision, and its custom renderer. Review it first. |
 | `--container-image <IMAGE>` | Run extractors in this locally prepared container image@sha256; never pulled. |
 | `--container-engine <CONTAINER_ENGINE>` | One of `docker`, `podman`. |
 | `--no-cache` | Don't read or write the persistent extraction cache. |
-| `--remote <WHEN>` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh, never a fork's) and, with --trust, install a commit's own Node packages when its lockfiles differ; auto: when gh is signed in. Default: the configuration's remote, else auto for serve, view and mcp, off otherwise. One of: `on` — Always; `off` — Never, whatever the configuration says; `auto` — When the GitHub CLI is signed in to the checkout's GitHub host. |
+| `--remote <WHEN>` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh, never a fork's) and install a commit's own Node packages when its lockfiles differ; auto: when gh is signed in. Default: the configuration's remote, else auto for serve, view and mcp, off otherwise. One of: `on` — Always; `off` — Never, whatever the configuration says; `auto` — When the GitHub CLI is signed in to the checkout's GitHub host. |
 | `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --remote; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
 | `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labeled imported unless --remote verifies its attestation; repeatable. Repeatable. |
 | `--in-place` | Extract a commit that is this checkout's HEAD in place even when untracked files (such as CI's build output) are present; tracked files must be unmodified. |
@@ -341,11 +336,10 @@ projections show [OPTIONS] [REVISION]
 | `--browser <PATH>` | Chrome, Chromium or Edge executable. Default: PROJECTIONS_BROWSER, else found on PATH or in its usual install location. |
 | `--browser-no-sandbox` | Run the browser without its sandbox, which Chrome needs to start as root (in a container, say). Custom renderers from the repository then run without the browser's process isolation. Default: off, unless PROJECTIONS_BROWSER_NO_SANDBOX is 1. |
 | `--timeout <SECONDS>` | Seconds the renderer may take to finish painting; a PNG out of time is still saved, showing what it had drawn by then, and the command warns that it does and fails. Default: 60, and more for large extractions. |
-| `--trust` | Run repository code: the projection's extractor, on every selected revision, and its custom renderer. Review it first. |
 | `--container-image <IMAGE>` | Run extractors in this locally prepared container image@sha256; never pulled. |
 | `--container-engine <CONTAINER_ENGINE>` | One of `docker`, `podman`. |
 | `--no-cache` | Don't read or write the persistent extraction cache. |
-| `--remote <WHEN>` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh, never a fork's) and, with --trust, install a commit's own Node packages when its lockfiles differ; auto: when gh is signed in. Default: the configuration's remote, else auto for serve, view and mcp, off otherwise. One of: `on` — Always; `off` — Never, whatever the configuration says; `auto` — When the GitHub CLI is signed in to the checkout's GitHub host. |
+| `--remote <WHEN>` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh, never a fork's) and install a commit's own Node packages when its lockfiles differ; auto: when gh is signed in. Default: the configuration's remote, else auto for serve, view and mcp, off otherwise. One of: `on` — Always; `off` — Never, whatever the configuration says; `auto` — When the GitHub CLI is signed in to the checkout's GitHub host. |
 | `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --remote; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
 | `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labeled imported unless --remote verifies its attestation; repeatable. Repeatable. |
 | `--in-place` | Extract a commit that is this checkout's HEAD in place even when untracked files (such as CI's build output) are present; tracked files must be unmodified. |
@@ -363,12 +357,11 @@ projections serve [OPTIONS]
 | Argument | Description |
 |---|---|
 | `--stdio` | Speak JSON-RPC 2.0 over standard input and output, one message per line (required: the only transport). |
-| `--trust` | Let it run repository code (custom extractors and renderers) and write repository files; with --fixtures, the renderer bundles the scenarios name. |
 | `--document <FILE>` | Present a saved extraction, comparison or pull request review instead of the repository, running nothing. |
 | `--fixtures <PATH>` | Serve projections.scenarios documents (or directories holding scenarios.json) for developing a renderer or comparator, instead of a repository; runs no extractors. Repeatable. |
 | `--renderer <DIR>` | With --fixtures, renderer bundle directories (index.html and renderer.json), or packages whose package.json names one in projections.renderer. Repeatable. |
 | `--no-cache` | Don't read or write the persistent extraction cache. |
-| `--remote <WHEN>` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh, never a fork's) and, with --trust, install a commit's own Node packages when its lockfiles differ; auto: when gh is signed in. Default: the configuration's remote, else auto for serve, view and mcp, off otherwise. One of: `on` — Always; `off` — Never, whatever the configuration says; `auto` — When the GitHub CLI is signed in to the checkout's GitHub host. |
+| `--remote <WHEN>` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh, never a fork's) and install a commit's own Node packages when its lockfiles differ; auto: when gh is signed in. Default: the configuration's remote, else auto for serve, view and mcp, off otherwise. One of: `on` — Always; `off` — Never, whatever the configuration says; `auto` — When the GitHub CLI is signed in to the checkout's GitHub host. |
 | `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --remote; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
 | `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labeled imported unless --remote verifies its attestation; repeatable. Repeatable. |
 | `--in-place` | Extract a commit that is this checkout's HEAD in place even when untracked files (such as CI's build output) are present; tracked files must be unmodified. |
@@ -385,9 +378,8 @@ projections mcp [OPTIONS]
 
 | Argument | Description |
 |---|---|
-| `--trust` | Let the tools run repository code (custom extractors) and write repository files outside an explore session. Review the projections' code first. |
 | `--no-cache` | Don't read or write the persistent extraction cache. |
-| `--remote <WHEN>` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh, never a fork's) and, with --trust, install a commit's own Node packages when its lockfiles differ; auto: when gh is signed in. Default: the configuration's remote, else auto for serve, view and mcp, off otherwise. One of: `on` — Always; `off` — Never, whatever the configuration says; `auto` — When the GitHub CLI is signed in to the checkout's GitHub host. |
+| `--remote <WHEN>` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh, never a fork's) and install a commit's own Node packages when its lockfiles differ; auto: when gh is signed in. Default: the configuration's remote, else auto for serve, view and mcp, off otherwise. One of: `on` — Always; `off` — Never, whatever the configuration says; `auto` — When the GitHub CLI is signed in to the checkout's GitHub host. |
 | `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --remote; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
 | `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labeled imported unless --remote verifies its attestation; repeatable. Repeatable. |
 | `--in-place` | Extract a commit that is this checkout's HEAD in place even when untracked files (such as CI's build output) are present; tracked files must be unmodified. |
@@ -418,10 +410,9 @@ projections view [OPTIONS]
 | `--theme <THEME>` | The theme to show the page in, as the app that shows it, for a harness whose surfaces the default theme doesn't match: a built-in theme's name (`projector`, Projections' own; `github`, GitHub's; `claude`, Claude Code's Preview pane; `chatgpt`, the ChatGPT and Codex apps; `t3code`, T3 Code's in-app browser), or a theme seed, inline JSON or a JSON file, `{"light": {"background": …, "border": …}, "dark": {…}}`. It goes in the printed link (`?theme=`), so only a page opened from that link takes it, over a theme the page detects from the app. Default: the page's own theme. |
 | `--port <PORT>` | The port to listen on; 0 for any free one. Default: the port this project's viewer last listened on, else any free one. |
 | `--open` | Also open the page in the default browser. |
-| `--trust` | Let it run repository code (custom extractors and renderers). Review the projections' code first. A viewer already running without trust is replaced, at the same URL. |
 | `--definition-revision <REVISION>` | The revision whose definition and projection code extract both sides, as compare --definition-revision. Default: working-tree. |
 | `--no-cache` | Don't read or write the persistent extraction cache. |
-| `--remote <WHEN>` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh, never a fork's) and, with --trust, install a commit's own Node packages when its lockfiles differ; auto: when gh is signed in. Default: the configuration's remote, else auto for serve, view and mcp, off otherwise. One of: `on` — Always; `off` — Never, whatever the configuration says; `auto` — When the GitHub CLI is signed in to the checkout's GitHub host. |
+| `--remote <WHEN>` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh, never a fork's) and install a commit's own Node packages when its lockfiles differ; auto: when gh is signed in. Default: the configuration's remote, else auto for serve, view and mcp, off otherwise. One of: `on` — Always; `off` — Never, whatever the configuration says; `auto` — When the GitHub CLI is signed in to the checkout's GitHub host. |
 | `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --remote; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
 | `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labeled imported unless --remote verifies its attestation; repeatable. Repeatable. |
 | `--in-place` | Extract a commit that is this checkout's HEAD in place even when untracked files (such as CI's build output) are present; tracked files must be unmodified. |
@@ -452,7 +443,6 @@ projections view show [OPTIONS]
 | `--viewer <NAME>` | Show it in a named viewer, its own page and URL beside the others, to show several projections side by side. Default: the default viewer. |
 | `--theme <THEME>` | The theme to show the page in, as the app that shows it, for a harness whose surfaces the default theme doesn't match: a built-in theme's name (`projector`, Projections' own; `github`, GitHub's; `claude`, Claude Code's Preview pane; `chatgpt`, the ChatGPT and Codex apps; `t3code`, T3 Code's in-app browser), or a theme seed, inline JSON or a JSON file, `{"light": {"background": …, "border": …}, "dark": {…}}`. It goes in the printed link (`?theme=`), so only a page opened from that link takes it, over a theme the page detects from the app. Default: the page's own theme. |
 | `--open` | Also open the page in the default browser. |
-| `--trust` | Let the viewer run repository code: one is started with trust, or replaces one running without it. |
 | `--port <PORT>` | The port a viewer this starts listens on; 0 for any free one. Refused when a viewer already runs on another. Default: the port this project's viewer last listened on, else any free one. |
 | `--json` | Print the result as JSON. |
 
@@ -606,11 +596,10 @@ projections compare [OPTIONS] <BASE>[..<HEAD>]
 | `--browser <PATH>` | Chrome, Chromium or Edge executable. Default: PROJECTIONS_BROWSER, else found on PATH or in its usual install location. |
 | `--browser-no-sandbox` | Run the browser without its sandbox, which Chrome needs to start as root (in a container, say). Custom renderers from the repository then run without the browser's process isolation. Default: off, unless PROJECTIONS_BROWSER_NO_SANDBOX is 1. |
 | `--timeout <SECONDS>` | Seconds the renderer may take to finish painting; a PNG out of time is still saved, showing what it had drawn by then, and the command warns that it does and fails. Default: 60, and more for large extractions. |
-| `--trust` | Run repository code: the projection's extractor, on every selected revision, and its custom renderer. Review it first. |
 | `--container-image <IMAGE>` | Run extractors in this locally prepared container image@sha256; never pulled. |
 | `--container-engine <CONTAINER_ENGINE>` | One of `docker`, `podman`. |
 | `--no-cache` | Don't read or write the persistent extraction cache. |
-| `--remote <WHEN>` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh, never a fork's) and, with --trust, install a commit's own Node packages when its lockfiles differ; auto: when gh is signed in. Default: the configuration's remote, else auto for serve, view and mcp, off otherwise. One of: `on` — Always; `off` — Never, whatever the configuration says; `auto` — When the GitHub CLI is signed in to the checkout's GitHub host. |
+| `--remote <WHEN>` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh, never a fork's) and install a commit's own Node packages when its lockfiles differ; auto: when gh is signed in. Default: the configuration's remote, else auto for serve, view and mcp, off otherwise. One of: `on` — Always; `off` — Never, whatever the configuration says; `auto` — When the GitHub CLI is signed in to the checkout's GitHub host. |
 | `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --remote; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
 | `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labeled imported unless --remote verifies its attestation; repeatable. Repeatable. |
 | `--in-place` | Extract a commit that is this checkout's HEAD in place even when untracked files (such as CI's build output) are present; tracked files must be unmodified. |
@@ -655,11 +644,10 @@ projections bookmark run [OPTIONS] [IDS]...
 | `--definition-revision <REVISION>` | Apply this revision's definition and component code to both instead, for example working-tree to try uncommitted projection code on the saved comparisons. |
 | `--json` | Print the JSON document instead of text. |
 | `--output <FILE>` | Write the JSON document to a new FILE instead of printing it. |
-| `--trust` | Run repository code: the projection's extractor, on every selected revision, and its custom renderer. Review it first. |
 | `--container-image <IMAGE>` | Run extractors in this locally prepared container image@sha256; never pulled. |
 | `--container-engine <CONTAINER_ENGINE>` | One of `docker`, `podman`. |
 | `--no-cache` | Don't read or write the persistent extraction cache. |
-| `--remote <WHEN>` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh, never a fork's) and, with --trust, install a commit's own Node packages when its lockfiles differ; auto: when gh is signed in. Default: the configuration's remote, else auto for serve, view and mcp, off otherwise. One of: `on` — Always; `off` — Never, whatever the configuration says; `auto` — When the GitHub CLI is signed in to the checkout's GitHub host. |
+| `--remote <WHEN>` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh, never a fork's) and install a commit's own Node packages when its lockfiles differ; auto: when gh is signed in. Default: the configuration's remote, else auto for serve, view and mcp, off otherwise. One of: `on` — Always; `off` — Never, whatever the configuration says; `auto` — When the GitHub CLI is signed in to the checkout's GitHub host. |
 | `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --remote; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
 | `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labeled imported unless --remote verifies its attestation; repeatable. Repeatable. |
 | `--in-place` | Extract a commit that is this checkout's HEAD in place even when untracked files (such as CI's build output) are present; tracked files must be unmodified. |

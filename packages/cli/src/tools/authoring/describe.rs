@@ -34,7 +34,7 @@ fn describe_extractor(id: Option<&str>) -> Answer {
                 if extractor["trust"] == "none" {
                     String::new()
                 } else {
-                    format!("; needs trust {}", crate::extractors::trust_requirement(extractor))
+                    "; may run ecosystem tools or repository code".to_owned()
                 }
             );
         }
@@ -48,7 +48,7 @@ fn describe_extractor(id: Option<&str>) -> Answer {
     })?;
     let _ = writeln!(
         out,
-        "{} [{id}]\n{}\nSchema: {}. Default renderer: {}. Needs trust: {}{}.",
+        "{} [{id}]\n{}\nSchema: {}. Default renderer: {}. Runs ecosystem tools or repository code: {}{}.",
         text(&extractor["title"]),
         text(&extractor["description"]),
         text(&extractor["schema"]),

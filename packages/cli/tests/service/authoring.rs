@@ -254,10 +254,14 @@ async fn comparator_tests_are_listed_and_run_sandboxed() {
     assert!(coverage["summary"]["branches"]["total"].as_u64().unwrap() > 0, "{coverage}");
     assert!(coverage["uncovered"].is_array());
 
-    // Writing snapshots writes repository files.
+    // Writing snapshots writes repository files, which a service without trust never does.
     let update = run(json!({"update": true})).await;
     assert_eq!(update.status, 403, "{}", update.text());
-    assert!(update.text().contains("--trust"));
+    assert!(
+        update.text().contains("writes repository files, which this server never does"),
+        "{}",
+        update.text()
+    );
     assert!(!repo.join("tools/snapshots/order.json").exists());
     for invalid in [
         json!({"path": "tools/order.comparator.yaml"}),

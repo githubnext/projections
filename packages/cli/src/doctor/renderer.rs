@@ -90,7 +90,7 @@ pub(super) fn package(root: &Path, definition: &Value) -> Value {
     let state = if present {
         format!("its output {output} is there")
     } else {
-        "it isn't built yet: with --trust, the viewer, images and check build it".to_owned()
+        "it isn't built yet: the viewer, images and check build it".to_owned()
     };
     item(
         "pass",

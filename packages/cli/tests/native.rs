@@ -408,11 +408,11 @@ fn bookmarks_normalize_defaults_and_batches_retain_unknown_ids() {
     assert_eq!(bookmark["failed"], 0);
 }
 
-/// Bookmarks of a projection that runs repository code, run without --trust,
-/// fail with one message naming them and --trust, not one error per bookmark.
+/// Bookmarks of a projection that runs repository code run without a flag, as a test runner runs tests; `--trust` is
+/// accepted and ignored, saying so once.
 #[test]
 #[cfg(unix)]
-fn bookmarks_needing_trust_say_so_once() {
+fn bookmarks_of_a_projection_that_runs_repository_code_run_without_a_flag() {
     let root = fixture();
     let path = no_node_path();
     let repo = root.path();
@@ -436,16 +436,11 @@ fn bookmarks_needing_trust_say_so_once() {
     .unwrap();
     commit(repo);
     let (ok, stdout, stderr) = run(repo, path.path(), &["bookmark", "run"]);
-    assert!(!ok);
-    assert!(!stdout.contains("Error:"), "{stdout}");
-    assert!(
-        stderr.contains(
-            "2 bookmarks (first, second) compare projections that run repository code (tool): review them, then run again with --trust"
-        ),
-        "{stderr}"
-    );
+    assert!(ok, "{stdout}\n{stderr}");
+    assert!(!stderr.contains("--trust"), "{stderr}");
     let (ok, stdout, stderr) = run(repo, path.path(), &["bookmark", "run", "--trust"]);
     assert!(ok, "{stdout}\n{stderr}");
+    assert_eq!(stderr.matches("--trust is deprecated and ignored").count(), 1, "{stderr}");
 }
 
 #[test]
@@ -627,7 +622,8 @@ fn custom_native_workflow_exports_and_validates_without_node() {
         vec!["/bin/sh".into(), "-c".into(), format!("printf '%s' '{raw}'")],
     );
     let revision = commit(root.path());
-    assert!(!cli(root.path(), path.path(), &["show", "-p", "custom"]).status.success());
+    // Repository code runs without a flag, as a test runner runs tests.
+    assert!(cli(root.path(), path.path(), &["show", "-p", "custom"]).status.success());
     let output = cli(
         root.path(),
         path.path(),
@@ -1299,17 +1295,11 @@ fn v2_show_compare_definition_source_and_comparators() {
         &["compare", &range, "-p", "svc", "--definition", "head", "--json", "--trust"],
     );
     assert!(ok, "{stderr}");
-    // Without --trust, each says how many revisions it would have run the extractor on.
+    // Without --trust, the extractor runs all the same, as a test runner runs tests.
     let (ok, _, stderr) = run(repo, path.path(), &["compare", &range, "-p", "svc"]);
-    assert!(
-        !ok && stderr.contains("--trust is required to run this projection's extractor on both selected revisions"),
-        "{stderr}"
-    );
+    assert!(ok, "{stderr}");
     let (ok, _, stderr) = run(repo, path.path(), &["show", &b, "-p", "svc"]);
-    assert!(
-        !ok && stderr.contains("--trust is required to run this projection's extractor on the selected revision"),
-        "{stderr}"
-    );
+    assert!(ok, "{stderr}");
 
     let (ok, text, stderr) = run(repo, path.path(), &["show", &b, "-p", "svc", "--trust"]);
     assert!(ok, "{stderr}");
@@ -1337,8 +1327,7 @@ fn v2_show_compare_definition_source_and_comparators() {
         &["compare", &late, "-p", "late", "--definition", "head", "--json"],
     );
     assert!(ok, "{stderr}");
-    let (ok, stdout, _) = run(repo, path.path(), &["compare", &late, "--all", "--json"]);
-    assert!(!ok);
+    let (_, stdout, _) = run(repo, path.path(), &["compare", &late, "--all", "--json"]);
     let batch = first_document(&stdout);
     let late_result = batch["results"]
         .as_array()
@@ -1354,9 +1343,7 @@ fn v2_show_compare_definition_source_and_comparators() {
         .iter()
         .find(|item| item["id"] == "svc")
         .unwrap();
-    assert_eq!(svc["status"], "error");
-    assert_eq!(svc["diagnostics"][0]["code"], "TRUST_REQUIRED");
-    assert_eq!(svc["definition"]["id"], "svc");
+    assert_ne!(svc["status"], "error", "{svc}");
 
     let (ok, stdout, stderr) = run(repo, path.path(), &["list", "--json"]);
     assert!(ok, "{stderr}");
@@ -1367,7 +1354,8 @@ fn v2_show_compare_definition_source_and_comparators() {
         .iter()
         .map(|item| (item["id"].as_str().unwrap().to_owned(), item["requiresTrust"].as_bool().unwrap()))
         .collect();
-    assert_eq!(trust, vec![("late".to_owned(), false), ("svc".to_owned(), true)]);
+    // Deprecated, and always false.
+    assert_eq!(trust, vec![("late".to_owned(), false), ("svc".to_owned(), false)]);
 
     // Saved extractions compare with the comparator file supplied explicitly.
     let (ok, _, stderr) = run(repo, path.path(), &["show", &a, "-p", "svc", "--trust", "--output", "a.json"]);
@@ -1677,7 +1665,7 @@ fn renderer_trust_and_comparison_notices() {
     tampered["notices"] = json!("note");
     assert!(artifact::validate_comparison(&tampered).is_err());
 
-    // A custom renderer is repository code, so it needs trust on every revision, the default branch's included.
+    // A custom renderer is repository code, which runs without a flag: the deprecated fields are false on every revision.
     git(repo, &["checkout", "--quiet", "-b", "side", &a]);
     renderer(repo, "<!doctype html><p>side</p>");
     let side = commit(repo);
@@ -1700,14 +1688,17 @@ fn renderer_trust_and_comparison_notices() {
     };
     git(repo, &["update-ref", "refs/remotes/origin/main", &a]);
     git(repo, &["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"]);
-    assert_eq!(policies(&a), vec![("ui".into(), false, true)]);
-    assert_eq!(policies("working-tree")[1], ("ui".into(), false, true));
-    assert_eq!(policies(&b)[1], ("ui".into(), false, true));
-    assert_eq!(policies(&side), vec![("ui".into(), false, true)]);
+    assert_eq!(policies(&a), vec![("ui".into(), false, false)]);
+    assert_eq!(policies("working-tree")[1], ("ui".into(), false, false));
+    assert_eq!(policies(&b)[1], ("ui".into(), false, false));
+    assert_eq!(policies(&side), vec![("ui".into(), false, false)]);
     let (ok, text, _) = run(repo, path.path(), &["list", "--revision", &side]);
-    assert!(ok && text.contains("requires --trust"), "{text}");
+    assert!(
+        ok && text.contains("its custom renderer is repository code") && !text.contains("--trust"),
+        "{text}"
+    );
 
-    // `check` runs the working tree's renderer checks only with --trust; the browser is never started without it.
+    // `check` runs the working tree's renderer checks without a flag, and `--trust` changes nothing.
     let missing = repo.join("no-browser");
     let check = |trust: bool| -> Value {
         let mut args = vec!["check", "-p", "ui", "--json", "--browser", missing.to_str().unwrap()];
@@ -1724,12 +1715,11 @@ fn renderer_trust_and_comparison_notices() {
             .cloned()
             .unwrap()
     };
-    let untrusted = check(false);
-    assert_eq!(untrusted["status"], "fail", "{untrusted}");
-    assert!(untrusted["message"].as_str().unwrap().contains("--trust"), "{untrusted}");
-    let granted = check(true);
-    assert_eq!(granted["status"], "skip", "{granted}");
-    assert!(granted["message"].as_str().unwrap().contains("no-browser"), "{granted}");
+    for trust in [false, true] {
+        let render = check(trust);
+        assert_eq!(render["status"], "skip", "{render}");
+        assert!(render["message"].as_str().unwrap().contains("no-browser"), "{render}");
+    }
 }
 
 #[test]

@@ -200,8 +200,8 @@ pub enum Port {
 /// How [`start_kept`] starts a viewer.
 pub struct Start {
     pub port: Port,
-    /// The listening socket and token of a viewer this one replaces in place (one started with --trust replacing one
-    /// without), handed over so its port was never free ([`handover`]).
+    /// The listening socket and token of a viewer this one replaces in place, handed over so its port was never free
+    /// ([`handover`]).
     pub replacing: Option<handover::Handover>,
     pub idle: Option<Duration>,
     pub definition_revision: Option<String>,
@@ -275,8 +275,8 @@ struct Shared {
     /// A second descriptor of its listening socket, to hand to a viewer replacing it in place ([`handover`]). Dropped
     /// as it stops, so its port is free once its server ends.
     listener: Mutex<handover::Spare>,
-    /// This server's own random name: a page that reconnects to another server at the same URL (one started with
-    /// --trust replacing it) loads afresh, rather than keep what it learned from the last one.
+    /// This server's own random name: a page that reconnects to another server at the same URL (one that replaced it in
+    /// place) loads afresh, rather than keep what it learned from the last one.
     instance: String,
     /// Its viewers, by name: the default one, and those an agent named.
     views: NamedViews,

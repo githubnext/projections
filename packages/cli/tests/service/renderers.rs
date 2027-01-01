@@ -139,17 +139,18 @@ async fn custom_renderers_need_trust_on_every_revision() {
     let policy = |definitions: &Value| definitions["policies"][0].clone();
     let definitions = fixture.get("/api/definitions").await.json();
     assert_eq!(definitions["executionAuthorized"], false);
+    // The policies' fields are deprecated, and always false: only a service without trust withholds the renderer.
     assert_eq!(
         definitions["policies"],
         json!([
-            {"id": "custom", "requiresTrust": false, "rendererRequiresTrust": true},
-            {"id": "example", "requiresTrust": true, "rendererRequiresTrust": false},
+            {"id": "custom", "requiresTrust": false, "rendererRequiresTrust": false},
+            {"id": "example", "requiresTrust": false, "rendererRequiresTrust": false},
         ])
     );
     let definitions = fixture.get(&format!("/api/definitions?ref={side}")).await.json();
     assert_eq!(
         policy(&definitions),
-        json!({"id": "custom", "requiresTrust": false, "rendererRequiresTrust": true})
+        json!({"id": "custom", "requiresTrust": false, "rendererRequiresTrust": false})
     );
     let revisions = ["working-tree", base.as_str(), side.as_str()];
     assert_eq!(renderer_statuses(&fixture, &revisions).await, [403, 403, 403]);
@@ -189,7 +190,7 @@ async fn trusted_services_run_every_custom_renderer() {
     // The pull request head checked out, with no default branch at all.
     let definitions = fixture.get("/api/definitions").await.json();
     assert_eq!(definitions["executionAuthorized"], true);
-    assert_eq!(definitions["policies"][0]["rendererRequiresTrust"], true);
+    assert_eq!(definitions["policies"][0]["rendererRequiresTrust"], false);
     let statuses = renderer_statuses(&fixture, &["working-tree", base.as_str(), side.as_str()]).await;
     assert_eq!(statuses, [200, 200, 200]);
     fixture.close().await;
@@ -254,7 +255,7 @@ async fn renderer_development_servers_need_trust() {
             }
             tokio::time::sleep(std::time::Duration::from_millis(200)).await;
         }
-        assert_eq!(policy["rendererRequiresTrust"], true, "a custom renderer is repository code");
+        assert_eq!(policy["rendererRequiresTrust"], false, "deprecated, and always false");
         assert_eq!(policy.get("rendererDevServer").is_some(), trust, "{trust}: {policy}");
         fixture.close().await;
     }

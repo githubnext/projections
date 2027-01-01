@@ -83,13 +83,13 @@ pub(super) fn find(root: &Path, files: &[String], candidates: &mut [Value]) {
     }
 }
 
-/// Why a candidate needs `--trust`, for the list: the prepare steps it runs, or its extractor's running repository code.
-pub(super) fn trust_note(candidate: &Value) -> Option<String> {
+/// What repository code a candidate runs, for the list: the prepare steps it runs, or its extractor's.
+pub(super) fn code_note(candidate: &Value) -> Option<String> {
     match candidate["prepares"].as_array() {
         Some(steps) => Some(format!(
-            "runs the environment's prepare steps ({}), which run repository code: --trust",
+            "runs the environment's prepare steps ({}), which run repository code",
             steps.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", ")
         )),
-        None => (candidate["requiresTrust"] == true).then(|| "runs repository code: --trust".to_owned()),
+        None => crate::extractors::requires_trust(&candidate["definition"]).then(|| "runs repository code".to_owned()),
     }
 }

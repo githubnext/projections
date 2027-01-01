@@ -202,6 +202,11 @@ pub fn environment_name(name: &str) -> bool {
 /// as the definition and environment schemas write it.
 pub const ENVIRONMENT_NAME: &str = r"^[A-Za-z_][A-Za-z0-9_]*(\([A-Za-z0-9_]+\))?$";
 
+/// The trust the runner of every command but `projections pr` has: Projections runs a repository's projections as a
+/// test runner runs its tests, so their code runs, and whether to run them at all is the host's choice. `pr`'s runner
+/// has none.
+pub const TRUSTED: bool = true;
+
 /// Receives progress events, such as prepare steps starting and finishing.
 pub type Listener = Arc<dyn Fn(&Value) + Send + Sync>;
 

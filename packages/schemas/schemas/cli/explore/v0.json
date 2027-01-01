@@ -52,11 +52,12 @@
         "schema": {"description": "The domain schema its extractions use, such as `graph/v0`.", "type": "string"},
         "renderer": {"type": "string"},
         "requiresTrust": {
-          "description": "Whether it runs repository code, its extractor's or the environment's prepare steps (`prepares`), so only with `--trust`.",
-          "type": "boolean"
+          "description": "Deprecated, and always false: every command but `projections pr` runs projections' code, as a test runner runs tests, so none needs `--trust`.",
+          "type": "boolean",
+          "deprecated": true
         },
         "prepares": {
-          "description": "The environment's prepare steps it runs, in a workspace, before reading another revision: they run repository code, so it needs `--trust`, and without it extracts without what they prepare.",
+          "description": "The environment's prepare steps it runs, in a workspace, before reading another revision: they run repository code.",
           "type": "array",
           "items": {"type": "string"}
         },

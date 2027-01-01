@@ -230,7 +230,7 @@ fn installed_name(root: &str, entry: &str) -> Option<String> {
 pub(super) fn message(entry: &TypesEntry, name: &str, target: &str, about: &str, package: &str) -> String {
     let TypesEntry { tsconfig, entry } = entry;
     format!(
-        "compilerOptions.types in {tsconfig} names {entry}, of {name}, a package of this repository whose type definitions aren't committed ({target} is build output{about}): every revision a sweep or comparison reads needs {package} built first, so declare a prepare step that builds it in {}, which runs in each revision's workspace (with --trust); compilerOptions.paths doesn't map a types entry",
+        "compilerOptions.types in {tsconfig} names {entry}, of {name}, a package of this repository whose type definitions aren't committed ({target} is build output{about}): every revision a sweep or comparison reads needs {package} built first, so declare a prepare step that builds it in {}, which runs in each revision's workspace; compilerOptions.paths doesn't map a types entry",
         super::imports::environment_file()
     )
 }

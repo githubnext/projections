@@ -153,3 +153,31 @@ deprecations:
     note: No tracking issue yet.
     locations:
       - {path: packages/comparators/runtime/js/src/abi.ts, contains: "'cancelled'"}
+
+  - id: cli-trust-flag
+    kind: flag
+    what: The `--trust` flag of `check`, `compare`, `show`, `enforce`, `prepare`, `bookmark run`, `explore`, `adopt`, `serve`, `mcp`, `view` and `view show`, which they accept and ignore, saying so once on stderr.
+    replacement: Nothing. Projections runs a repository's projections as a test runner runs its tests, so every command but `projections pr` runs their code; whether to run them at all is the host's choice.
+    deprecated: 0.17.0
+    remove: 0.19.0
+    note: No tracking issue yet. Removing it makes `--trust` an unknown argument, as `--ci` became.
+    locations:
+      - {path: packages/cli/src/commands/mod.rs, contains: 'deprecations: cli-trust-flag'}
+      - {path: packages/cli/src/commands/serve.rs, contains: 'deprecations: cli-trust-flag'}
+      - {path: packages/cli/src/commands/view.rs, contains: 'deprecations: cli-trust-flag'}
+      - {path: packages/cli/src/commands/explore.rs, contains: 'deprecations: cli-trust-flag'}
+      - {path: packages/cli/src/main.rs, contains: 'deprecations: cli-trust-flag'}
+
+  - id: list-requires-trust
+    kind: schema
+    what: "`requiresTrust` and `rendererRequiresTrust` in `projections list --json`, `requiresTrust` in explore candidates (`cli/explore`) and swept projections (`cli/sweep`, `cli/sweep-line`), and in the Inspector's definition policies, candidates and sweeps, always false."
+    replacement: Nothing. Every command but `projections pr` runs projections' code, so none needs `--trust`.
+    deprecated: 0.17.0
+    remove: 0.19.0
+    note: No tracking issue yet. The published v0 schemas keep the fields until v1 (packages/schemas/removed-in-v1.json); removing them here stops the CLI writing them once readers no longer require them.
+    locations:
+      - {path: packages/cli/src/runtime/definitions.rs, contains: 'deprecations: list-requires-trust'}
+      - {path: packages/cli/src/explore.rs, contains: 'deprecations: list-requires-trust'}
+      - {path: packages/cli/src/sweep/run.rs, contains: 'deprecations: list-requires-trust'}
+      - {path: packages/cli/src/sweep/stops.rs, contains: 'deprecations: list-requires-trust'}
+      - {path: packages/schemas/src/runner/api.ts, contains: 'deprecations: list-requires-trust'}

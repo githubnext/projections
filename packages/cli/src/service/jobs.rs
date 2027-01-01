@@ -220,8 +220,7 @@ pub(super) async fn start(state: &Arc<ServiceState>, request: Request) -> Result
     })
 }
 
-/// `POST /api/enforce`: a job that extracts the working tree as trust allows (a repository extractor runs only with
-/// `--trust`) and enforces the selected projections' rules on it, its result the job's `enforcement`. As a job, it
+/// `POST /api/enforce`: a job that extracts the working tree as the service's trust allows and enforces the selected projections' rules on it, its result the job's `enforcement`. As a job, it
 /// takes as long as the extractions do and can be cancelled.
 pub(super) async fn enforce(state: &Arc<ServiceState>, request: Request) -> Result<Response, HttpError> {
     if state.document.is_some() {

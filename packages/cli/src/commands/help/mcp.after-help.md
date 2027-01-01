@@ -1,7 +1,7 @@
 ```text
 Examples:
   projections mcp                              in the current repository
-  projections mcp -C ~/src/shop --trust        another repository, running its extractors
+  projections mcp -C ~/src/shop                another repository
   copilot mcp add projections -- projections mcp   (or your agent's way to add a stdio server)
 ```
 

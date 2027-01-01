@@ -129,10 +129,11 @@ fn init_scaffolds_an_extractor_with_a_built_in_renderer_that_runs_from_a_subdire
         report.contains("read by GitHub Copilot, OpenAI Codex, Cursor and Gemini CLI"),
         "{report}"
     );
-    assert!(report.contains("projections show -p service-map --trust"));
-    assert!(report.contains("projections check -p service-map --trust --no-render"));
-    assert!(report.contains("projections check -p service-map --trust --scenario working-tree"));
-    assert!(report.contains("Run the full check before committing:\n    projections check -p service-map --trust\n"));
+    assert!(report.contains("projections show -p service-map\n"), "{report}");
+    assert!(report.contains("projections check -p service-map --no-render"));
+    assert!(report.contains("projections check -p service-map --scenario working-tree"));
+    assert!(report.contains("Run the full check before committing:\n    projections check -p service-map\n"));
+    assert!(!report.contains("--trust"), "{report}");
     // The scope hint shows execution as a top-level field, beside extractor.
     assert!(
         report.contains("a top-level field of the definition beside \"extractor\""),
@@ -183,23 +184,20 @@ fn an_extractor_that_runs_tools_only_with_some_inputs_reads_as_needing_trust_onl
     // The view says so in the reference docs' words, and that the definition it prints doesn't need --trust.
     let view = succeed(cli(root, &["extractor", "view", "kubernetes-resources"]));
     assert!(
-        view.contains("\nNeeds --trust: when it runs ecosystem tools or repository code (the definition below doesn't)\n"),
+        view.contains("\nRuns ecosystem tools or repository code: when its inputs ask for them (the definition below doesn't)\n"),
         "{view}"
     );
     // One whose definition always runs a command says that it does.
     let view = succeed(cli(root, &["extractor", "view", "command-output"]));
     assert!(
-        view.contains("\nNeeds --trust: when it runs ecosystem tools or repository code (the definition below does)\n"),
+        view.contains("\nRuns ecosystem tools or repository code: when its inputs ask for them (the definition below does)\n"),
         "{view}"
     );
     let view = succeed(cli(root, &["extractor", "view", "repository-map"]));
-    assert!(view.contains("\nNeeds --trust: no\n"), "{view}");
+    assert!(view.contains("\nRuns ecosystem tools or repository code: no\n"), "{view}");
     let list = succeed(cli(root, &["extractor", "list"]));
     let line = list.lines().find(|line| line.starts_with("kubernetes-resources ")).unwrap();
-    assert!(
-        line.ends_with(" (needs --trust when it runs ecosystem tools or repository code)"),
-        "{line}"
-    );
+    assert!(line.ends_with(" (may run ecosystem tools or repository code)"), "{line}");
 }
 
 #[test]
@@ -1331,7 +1329,8 @@ fn explore_proposes_an_mcp_server_its_configuration_starts_and_lists_its_surface
         .collect();
     assert_eq!(proposed.len(), 1, "{listed:#}");
     let definition = &proposed[0]["definition"];
-    assert_eq!(proposed[0]["requiresTrust"], true);
+    // Deprecated, and always false: its configuration's server is repository code, which runs without a flag.
+    assert_eq!(proposed[0]["requiresTrust"], false);
     assert_eq!(
         definition["inputs"],
         json!({"configuration": {"file": ".vscode/mcp.json", "server": "notes"}})
@@ -2232,7 +2231,7 @@ fn explore_sweeps_recent_merges_with_each_projection() {
         "{text}"
     );
 
-    // A projection that runs repository code is skipped without --trust; the others still sweep.
+    // A projection that runs repository code sweeps too, as a test runner runs tests, without a flag.
     succeed(cli(root, &["init", "tool", "--language", "node"]));
     let swept: Value = serde_json::from_str(&succeed(cli(
         root,
@@ -2241,13 +2240,14 @@ fn explore_sweeps_recent_merges_with_each_projection() {
     .unwrap();
     let rows = swept["projections"].as_array().unwrap();
     let tool = rows.iter().find(|row| row["projection"] == "tool").unwrap();
-    assert_eq!(tool["status"], "trust");
+    assert_eq!(
+        (&tool["status"], &tool["requiresTrust"]),
+        (&json!("ready"), &json!(false)),
+        "{tool}"
+    );
     assert!(
-        swept["cells"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|cell| cell["projection"] == "prisma-schema")
+        swept["cells"].as_array().unwrap().iter().any(|cell| cell["projection"] == "tool"),
+        "{swept}"
     );
     assert_eq!(swept["changes"].as_array().unwrap().len(), 1);
 
@@ -2292,17 +2292,21 @@ fn explore_sweep_counts_only_the_changes_its_projections_sampled_not_those_of_on
     git(root, &["add", "-A"]);
     let renovate = "--author=renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>";
     git(root, &["commit", "--quiet", "-m", "Bump b to 2.1.0 (#10)", renovate]);
-    // A projection that may read any file samples every change, but without --trust it is skipped.
-    succeed(cli(root, &["init", "tool", "--language", "node"]));
+    // A projection whose definition is invalid fails to prepare, so it is finished at once and samples nothing.
+    crate::support::write(
+        root.join(".github/projections/broken/projection.json"),
+        r#"{"id": "broken", "extractor": "repository-map", "renderer": 5}"#,
+    )
+    .unwrap();
 
     let swept: Value = serde_json::from_str(&succeed(cli(
         root,
-        &["explore", "--sweep", "--json", "-p", "tool", "-p", "prisma-schema"],
+        &["explore", "--sweep", "--json", "-p", "broken", "-p", "prisma-schema"],
     )))
     .unwrap();
     let rows = swept["projections"].as_array().unwrap();
-    let tool = rows.iter().find(|row| row["projection"] == "tool").unwrap();
-    assert_eq!(tool["status"], "trust", "{tool}");
+    let tool = rows.iter().find(|row| row["projection"] == "broken").unwrap();
+    assert_eq!(tool["status"], "failed", "{tool}");
     assert!(tool.get("sampled").is_none() && tool.get("touching").is_none(), "{tool}");
     // prisma-schema sampled #7, which touched its schema, and one of the people's changes outside its hints: those are
     // the changes swept, every one with its cell, and none of them a bot's.
@@ -2323,13 +2327,13 @@ fn explore_sweep_counts_only_the_changes_its_projections_sampled_not_those_of_on
     assert_eq!(swept["botChanges"], 0, "{swept}");
     let text = succeed(cli(
         root,
-        &["explore", "--sweep", "--last", "4", "-p", "tool", "-p", "prisma-schema"],
+        &["explore", "--sweep", "--last", "4", "-p", "broken", "-p", "prisma-schema"],
     ));
     assert!(text.contains("Swept 2 recent changes:\n"), "{text}");
     assert!(!text.contains("bot updates"), "{text}");
 
     // A sweep that ran no projection records no range, so adopt still reads the one before it.
-    succeed(cli(root, &["explore", "--sweep", "--json", "--last", "1", "-p", "tool"]));
+    succeed(cli(root, &["explore", "--sweep", "--json", "--last", "1", "-p", "broken"]));
     let adopted: Value = serde_json::from_str(&succeed(cli(root, &["adopt", "prisma-schema", "--dry-run", "--json"]))).unwrap();
     let notes = adopted["notes"].to_string();
     assert!(
@@ -2704,14 +2708,19 @@ fn adopt_after_a_sweep_extracts_an_environmental_projection_from_the_cache() {
 fn a_json_lines_sweep_writes_a_line_per_candidate_and_change_then_the_summary() {
     let repo = swept_repository();
     let root = repo.path();
-    succeed(cli(root, &["init", "tool", "--language", "node"]));
+    // A projection whose definition is invalid fails to prepare, so it is finished at once and samples nothing.
+    crate::support::write(
+        root.join(".github/projections/broken/projection.json"),
+        r#"{"id": "broken", "extractor": "repository-map", "renderer": 5}"#,
+    )
+    .unwrap();
     let streamed = succeed(cli(
         root,
-        &["explore", "--sweep", "--json-lines", "-p", "tool", "-p", "prisma-schema"],
+        &["explore", "--sweep", "--json-lines", "-p", "broken", "-p", "prisma-schema"],
     ));
     let lines: Vec<Value> = streamed.lines().map(|line| serde_json::from_str(line).unwrap()).collect();
     let kinds: Vec<&str> = lines.iter().map(|line| line["type"].as_str().unwrap()).collect();
-    // The candidate that needs --trust is finished at once; the other once both its changes are swept.
+    // The one that fails to prepare is finished at once; the other once both its changes are swept.
     assert_eq!(
         kinds,
         ["start", "projection", "cell", "cell", "projection", "summary"],
@@ -2720,7 +2729,7 @@ fn a_json_lines_sweep_writes_a_line_per_candidate_and_change_then_the_summary() 
     assert_eq!(lines[0]["changes"].as_array().unwrap().len(), 2, "{streamed}");
     assert_eq!(
         (lines[1]["projection"].as_str(), lines[1]["status"].as_str()),
-        (Some("tool"), Some("trust"))
+        (Some("broken"), Some("failed"))
     );
     assert!(lines[2..4].iter().all(|cell| cell["projection"] == "prisma-schema"), "{streamed}");
     let finished = &lines[4];
@@ -2737,7 +2746,7 @@ fn a_json_lines_sweep_writes_a_line_per_candidate_and_change_then_the_summary() 
     assert!(summary["projections"].as_array().unwrap().contains(&row), "{summary}");
 
     // --json is still the one document, unchanged.
-    let document = succeed(cli(root, &["explore", "--sweep", "--json", "-p", "tool", "-p", "prisma-schema"]));
+    let document = succeed(cli(root, &["explore", "--sweep", "--json", "-p", "broken", "-p", "prisma-schema"]));
     assert_eq!(document.lines().count(), 1, "{document}");
     let mut document: Value = serde_json::from_str(&document).unwrap();
     assert!(document.get("type").is_none(), "{document}");
@@ -3102,10 +3111,9 @@ fn a_sweep_of_an_unknown_projection_fails_and_suggests_the_nearest() {
     .unwrap();
     assert_eq!(swept["projections"][0]["projection"], "github-actions-jobs-ci", "{swept}");
     assert_eq!(swept["projections"][0]["status"], "ready", "{swept}");
-    // A defined projection that needs --trust is skipped, extracting nothing, and the sweep still succeeds.
-    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json", "-p", "custom"]))).unwrap();
-    assert_eq!(swept["projections"][0]["status"], "trust", "{swept}");
-    assert_eq!(swept["cells"], json!([]), "{swept}");
+    // A defined projection whose extractor is repository code runs too, as a test runner runs tests: this one fails.
+    let stderr = fail(cli(root, &["explore", "--sweep", "--json", "-p", "custom"]));
+    assert!(stderr.contains("custom: sh exited with exit status: 3"), "{stderr}");
 }
 
 /// A projection whose subject a change adds, and whose extractor fails once it is there, ran only on nothing at the

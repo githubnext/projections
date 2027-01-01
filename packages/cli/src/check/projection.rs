@@ -99,12 +99,6 @@ impl Checker<'_> {
             (_, _) if renderer_failed => {
                 steps.push(skipped("The renderer bundle isn't available".into()));
             }
-            (_, _) if custom && !self.runner.trust => steps.push(step(
-                "render",
-                "Renderer checks",
-                "fail",
-                "The custom renderer is repository code, so it runs only with --trust: pass --trust (in VS Code, trust the workspace), or --no-render to skip its checks",
-            )),
             (_, _) if custom && bundle.is_none() => {
                 steps.push(skipped("The renderer bundle isn't available".into()));
             }

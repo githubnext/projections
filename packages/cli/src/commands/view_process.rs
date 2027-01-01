@@ -44,7 +44,7 @@ pub(super) async fn stop_viewer(root: &Path, record: &registry::Record) -> Resul
     bail!("The viewer at {} didn't stop", record.url)
 }
 
-/// A viewer this process replaces in place (`view --trust` replacing one running without trust), and its listening
+/// A viewer this process replaces in place ([`replaces`]), and its listening
 /// socket, when it handed it over.
 pub(super) struct Replaced {
     record: registry::Record,
@@ -60,14 +60,14 @@ pub(super) async fn take_socket(record: Option<registry::Record>) -> Result<Opti
     let Some(record) = record else {
         return Ok(None);
     };
-    eprintln!("Replacing the viewer running without trust.");
+    eprintln!("Replacing the running viewer.");
     let handover = match handover::take(&record).await {
         Ok(handover) => Some(handover),
-        Err(error) if error.is::<handover::HandedOver>() => bail!(
-            "Another projections view --trust is already replacing the viewer running without trust: use the one it starts (projections view current)"
-        ),
+        Err(error) if error.is::<handover::HandedOver>() => {
+            bail!("Another projections view is already replacing the running viewer: use the one it starts (projections view current)")
+        }
         Err(error) => {
-            eprintln!("projections: the viewer running without trust didn't hand over its port, so the new one has a new link: {error:#}");
+            eprintln!("projections: the running viewer didn't hand over its port, so the new one has a new link: {error:#}");
             None
         }
     };
@@ -89,7 +89,7 @@ pub(super) async fn stop_replaced(root: &Path, replaced: Option<Replaced>) -> Re
             return Ok(Some(handover));
         }
         // Dropped, the handed-over socket leaves the port to the viewer, as it was.
-        eprintln!("projections: the viewer running without trust didn't stop as it handed over its port");
+        eprintln!("projections: the replaced viewer didn't stop as it handed over its port");
     }
     // It may have stopped meanwhile (its idle exit).
     if let Some(running) = running_viewer(root).await?.filter(|running| running.pid == record.pid) {
@@ -98,12 +98,12 @@ pub(super) async fn stop_replaced(root: &Path, replaced: Option<Replaced>) -> Re
     Ok(None)
 }
 
-/// Whether a viewer this command starts, with `trust` or not, replaces the running one `record` names: one without
-/// trust when it has it, one whose `--hold-extractor` or `--offline` differs from this command's ([`mismatch`]), and,
-/// when the command's link names a built-in theme (`named`), one an earlier version started, whose page can't resolve
-/// it.
-pub(super) fn replaces(record: &registry::Record, trust: bool, named: bool) -> bool {
-    (trust && !record.trust) || mismatch(record).is_some() || (named && !record.theme_names)
+/// Whether a viewer this command starts replaces the running one `record` names: one an earlier version started
+/// without running projections' code, one whose `--hold-extractor` or `--offline` differs from this command's
+/// ([`mismatch`]), and, when the command's link names a built-in theme (`named`), one an earlier version started, whose
+/// page can't resolve it.
+pub(super) fn replaces(record: &registry::Record, named: bool) -> bool {
+    !record.trust || mismatch(record).is_some() || (named && !record.theme_names)
 }
 
 /// Why the running viewer `record` names can't run this command's extractions ([`registry::Record::mismatch`]).
@@ -115,12 +115,6 @@ fn mismatch(record: &registry::Record) -> Option<String> {
 /// mustn't differ on them: every one but `current_view`, which only says what the viewer shows.
 fn extracts(tool: &str) -> bool {
     tool != "current_view"
-}
-
-/// The trust a viewer starts with that replaces `replaced`: asked for, or the replaced one's, so one replaced for a
-/// switch alone (`--offline`) keeps the trust it was started with.
-pub(super) fn kept_trust(trust: bool, replaced: Option<&registry::Record>) -> bool {
-    trust || replaced.is_some_and(|record| record.trust)
 }
 
 /// The running viewer `record` for its tool `tool`: as it is, unless the tool extracts ([`extracts`]) with switches this
@@ -157,10 +151,9 @@ pub(super) fn for_viewer(record: &registry::Record, tool: &str, input: &mut serd
 
 /// Starts `projections view` in the background for this project of `root`,
 /// stopping itself when idle, and returns its URL once it is recorded and
-/// answers, with the record that says how to reach it. With `trust`, it replaces a viewer running without trust. It
-/// listens on `port`, else the project's kept one. Given the built-in theme the command's link names (`named`), it
+/// answers, with the record that says how to reach it. It listens on `port`, else the project's kept one. Given the built-in theme the command's link names (`named`), it
 /// replaces a viewer an earlier version started, whose page can't resolve it, as the command did.
-pub(super) async fn start_viewer(root: &Path, trust: bool, port: Option<u16>, named: Option<&str>) -> Result<registry::Record> {
+pub(super) async fn start_viewer(root: &Path, port: Option<u16>, named: Option<&str>) -> Result<registry::Record> {
     // Said here, since the viewer's own output goes nowhere.
     crate::view::frame_ancestors_from_environment()?;
     let mut command = std::process::Command::new(std::env::current_exe()?);
@@ -175,9 +168,6 @@ pub(super) async fn start_viewer(root: &Path, trust: bool, port: Option<u16>, na
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
-    if trust {
-        command.arg("--trust");
-    }
     if let Some(name) = named {
         command.arg("--theme").arg(name);
     }
@@ -280,24 +270,30 @@ mod tests {
             screenshot_color_mode: true,
         };
         assert!(mismatch(&record(false, false)).is_none());
-        assert!(!replaces(&record(false, false), true, true));
+        assert!(!replaces(&record(false, false), true));
         assert!(matching(record(false, false)).is_ok());
         let held = format!("{:#}", matching(record(true, false)).unwrap_err());
         assert!(
             held.contains("started with --hold-extractor") && held.contains("without it"),
             "{held}"
         );
-        assert!(replaces(&record(true, false), false, false));
+        assert!(replaces(&record(true, false), false));
         let offline = mismatch(&record(false, true)).unwrap();
         assert!(offline.contains("started with --offline"), "{offline}");
-        assert!(replaces(&record(false, true), false, false));
+        assert!(replaces(&record(false, true), false));
         // A link naming a built-in theme replaces a viewer whose page takes only a seed's JSON, as an earlier version's.
         let earlier = registry::Record {
             theme_names: false,
             screenshot_color_mode: false,
             ..record(false, false)
         };
-        assert!(replaces(&earlier, false, true) && !replaces(&earlier, false, false));
+        assert!(replaces(&earlier, true) && !replaces(&earlier, false));
+        // A viewer an earlier version started without running projections' code is replaced.
+        let untrusted = registry::Record {
+            trust: false,
+            ..record(false, false)
+        };
+        assert!(replaces(&untrusted, false));
         // A screenshot for it names its color mode `theme`, and one asking for a theme fails; this version's takes both.
         let mut input = serde_json::json!({"viewer": "v", "colorMode": "dark"});
         for_viewer(&earlier, "screenshot", &mut input).unwrap();
@@ -307,9 +303,7 @@ mod tests {
         assert!(refused.contains("projections view stop"), "{refused}");
         for_viewer(&record(false, false), "screenshot", &mut themed).unwrap();
         assert_eq!(themed, serde_json::json!({"colorMode": "dark", "theme": "github"}));
-        // Asking what it shows extracts nothing, so its switches needn't match; replacing it keeps its trust.
+        // Asking what it shows extracts nothing, so its switches needn't match.
         assert!(!extracts("current_view") && extracts("refresh") && extracts("screenshot"));
-        assert!(kept_trust(false, Some(&record(true, false))));
-        assert!(!kept_trust(false, None));
     }
 }

@@ -368,7 +368,7 @@ fn a_nested_project_s_comparator_tests_and_coverage_resolve_within_it() {
 }
 
 #[test]
-fn revision_cases_extract_with_the_working_tree_definition_or_are_skipped() {
+fn revision_cases_extract_with_the_working_tree_definition() {
     let directory = repository();
     let root = directory.path();
     fs::write(
@@ -376,15 +376,15 @@ fn revision_cases_extract_with_the_working_tree_definition_or_are_skipped() {
         "format: projections.comparator-tests\nversion: 0\ncases:\n  - name: since HEAD\n    before: {revision: HEAD}\n    after: {revision: working-tree}\n    expect: {count: {changes: 0}}\n  - name: fixtures\n    before: fixtures/before.json\n    after: fixtures/before.json\n    expect: {count: {changes: 0}}\n",
     )
     .unwrap();
-    // The extractor is repository code, which runs only with --trust.
-    let (untrusted, _) = step(root, "deps", &[]);
-    assert_eq!(untrusted["status"], "pass", "{untrusted}");
-    assert_eq!(untrusted["cases"][0]["status"], "skip");
+    // The extractor is repository code, which runs without a flag, as a test runner runs tests: one that can't
+    // extract HEAD fails the case, saying why.
+    let (failing, _) = step(root, "deps", &[]);
+    assert_eq!(failing["cases"][0]["status"], "fail", "{failing}");
     assert!(
-        untrusted["message"].as_str().unwrap().starts_with(
-            "1 case passes; 1 skipped: Extracting HEAD runs repository code (deps's extractor); trust the repository (--trust)"
-        ),
-        "{untrusted}"
+        failing
+            .to_string()
+            .contains("Cannot extract HEAD with the working tree's definition of deps"),
+        "{failing}"
     );
     #[cfg(unix)]
     {
@@ -403,9 +403,9 @@ fn revision_cases_extract_with_the_working_tree_definition_or_are_skipped() {
         .unwrap();
         git(root, &["add", "."]);
         git(root, &["commit", "--quiet", "-m", "Extractor"]);
-        let (with_trust, _) = step(root, "deps", &["--trust"]);
-        assert_eq!(with_trust["status"], "pass", "{with_trust}");
-        assert_eq!(with_trust["message"], "2 cases pass");
+        let (extracted, _) = step(root, "deps", &[]);
+        assert_eq!(extracted["status"], "pass", "{extracted}");
+        assert_eq!(extracted["message"], "2 cases pass");
     }
 }
 

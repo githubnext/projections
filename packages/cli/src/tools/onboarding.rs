@@ -78,7 +78,7 @@ pub(super) async fn onboarding(service: &Service, host: Host, tool: &str, input:
                         "Not written: the files changed since the preview. Call {tool} again without confirm to preview the new difference."
                     )));
                 }
-                (status, body) => return Err(refusal(status, &body)),
+                (_, body) => return Err(refusal(&body)),
             };
             let mut text = crate::onboard::text(&written, false);
             text.push_str(&crate::onboard::skipped_text(&written));

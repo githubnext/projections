@@ -10,10 +10,22 @@ use std::path::Path;
 /// project at `project`, in the checkout at `root`, doesn't have on `PATH`, or under the directory its granted home variable names. `variable`
 /// reads this process's environment.
 pub(crate) fn missing(root: &Path, project: &Path, definition: &Value, variable: impl Fn(&str) -> Option<String> + Copy) -> Vec<String> {
+    // Found as the extractor's own run finds it: every command's but `projections pr`'s runs projections' code, so it
+    // searches as a trusted run does.
+    missing_as(root, project, definition, variable, crate::runtime::TRUSTED)
+}
+
+/// [`missing`], each program looked for as a `trusted` run finds it, or as a run without trust (`projections pr`'s)
+/// does.
+fn missing_as(
+    root: &Path,
+    project: &Path,
+    definition: &Value,
+    variable: impl Fn(&str) -> Option<String> + Copy,
+    trusted: bool,
+) -> Vec<String> {
     let extractor = crate::extractors::builtin(definition).unwrap_or_default();
     let mut seen = std::collections::BTreeSet::new();
-    // Found as the extractor's own run finds it: under --trust, which runs repository code anyway, the plain search.
-    let trusted = crate::extractors::requires_trust(definition);
     crate::extractors::programs(definition)
         .into_iter()
         .filter(|program| seen.insert(program.program.clone()))
@@ -36,7 +48,7 @@ pub(crate) fn missing(root: &Path, project: &Path, definition: &Value, variable:
         .collect()
 }
 
-/// Whether `extractor` always starts `program` as the first outside the checkout, even under --trust: swift-public-api's
+/// Whether `extractor` always starts `program` as the first outside the checkout, even when trusted: swift-public-api's
 /// machine `swift`, which builds and runs its program, never the repository's (one entry when it dumps with `swift` too).
 fn outside_checkout(extractor: &str, program: &Program) -> bool {
     extractor == "swift-public-api" && program.program == "swift"
@@ -192,6 +204,18 @@ mod tests {
     }
 
     #[test]
+    fn a_program_named_by_a_path_inside_the_repository_is_found_as_a_trusted_run_finds_it() {
+        let project = tempfile::tempdir().unwrap();
+        let venv = project.path().join(".venv").join("bin");
+        std::fs::create_dir_all(&venv).unwrap();
+        std::fs::write(venv.join("python"), "").unwrap();
+        executable(&venv.join("python"));
+        let definition = json!({"extractor": "python-public-api", "inputs": {"python": "./.venv/bin/python"}});
+        let found = super::missing(project.path(), project.path(), &definition, |_: &str| None);
+        assert!(!found.iter().any(|found| found.starts_with("./.venv/bin/python")), "{found:?}");
+    }
+
+    #[test]
     fn without_trust_a_program_named_by_a_path_inside_the_repository_is_missing_saying_why() {
         let (project, machine) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
         let none = |_: &str| None;
@@ -203,10 +227,10 @@ mod tests {
             std::fs::write(file, "").unwrap();
             executable(file);
         }
-        // python-public-api runs inputs.python without trust: one in the repository, however it's named, isn't run.
+        // Without trust (as `projections pr` runs), one in the repository, however it's named, isn't run.
         let named = |python: &str| {
             let definition = json!({"extractor": "python-public-api", "inputs": {"python": python}});
-            super::missing(project.path(), project.path(), &definition, none)
+            super::missing_as(project.path(), project.path(), &definition, none, false)
                 .into_iter()
                 .filter(|found| found.starts_with(python))
                 .collect::<Vec<_>>()
@@ -238,7 +262,7 @@ mod tests {
         std::os::unix::fs::symlink(tools.join("versions").join("bin"), tools.join("link")).unwrap();
         let missing = |named: &str| {
             let definition = json!({"extractor": "python-public-api", "inputs": {"python": named}});
-            super::missing(project.path(), project.path(), &definition, |_: &str| None)
+            super::missing_as(project.path(), project.path(), &definition, |_: &str| None, false)
                 .into_iter()
                 .filter(|found| found.starts_with(named))
                 .collect::<Vec<_>>()
@@ -267,7 +291,7 @@ mod tests {
         let project = tempfile::tempdir().unwrap();
         let python = r"C:dir\python.exe";
         let definition = json!({"extractor": "python-public-api", "inputs": {"python": python}});
-        let found = super::missing(project.path(), project.path(), &definition, |_: &str| None);
+        let found = super::missing_as(project.path(), project.path(), &definition, |_: &str| None, false);
         assert!(
             found
                 .iter()
@@ -293,7 +317,7 @@ mod tests {
         let programs = |inputs| crate::extractors::programs(&json!({"extractor": "swift-public-api", "inputs": inputs}));
         let swift = Program::fixed("swift", "");
         assert!(super::outside_checkout("swift-public-api", &swift));
-        // The repository's own `project-swift` dumps under --trust, found as a trusted run finds it; the machine's
+        // The repository's own `project-swift` dumps, found as a trusted run finds it; the machine's
         // `swift` beside it is still looked for outside the checkout.
         let named = programs(json!({"swiftPath": "project-swift"}));
         let outside: Vec<_> = named

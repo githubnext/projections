@@ -3,7 +3,7 @@
 //! last one did when it is free. The token isn't: every viewer that starts has a new one, so a link stops working when
 //! its viewer stops. A page reloaded, restored or opened from a bookmark sends the token before any script of the
 //! viewer's can check who answers, so whoever took the freed port meanwhile (another user on the machine) would catch
-//! a reused one. The one exception is a viewer started with `--trust` replacing a running one in place: that viewer
+//! a reused one. The one exception is a viewer replacing a running one in place: that viewer
 //! hands it its listening socket ([`super::handover`]), so the port is never free, and it keeps that viewer's token, so
 //! the pages open on it carry on. It lives beside
 //! the record in the per-user cache (`views/<key>.address.json`, owner-only in an owner-only directory), never in the

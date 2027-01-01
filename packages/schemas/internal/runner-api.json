@@ -172,11 +172,14 @@
               "extractor": {"type": "string"},
               "schema": {"type": "string"},
               "renderer": {"type": "string"},
-              "requiresTrust": {"type": "boolean"},
+              "requiresTrust": {
+                "type": "boolean",
+                "description": "Always false: every command but `projections pr` runs projections' code (deprecations: list-requires-trust)."
+              },
               "prepares": {
                 "type": "array",
                 "items": {"type": "string"},
-                "description": "The environment's prepare steps it runs, which need `--trust`."
+                "description": "The environment's prepare steps it runs, which run repository code."
               },
               "timeoutMs": {
                 "type": "integer",
@@ -292,7 +295,10 @@
                     "properties": {
                       "projection": {"type": "string"},
                       "status": {"enum": ["ready", "trust", "failed", "blocked"]},
-                      "requiresTrust": {"type": "boolean"},
+                      "requiresTrust": {
+                        "type": "boolean",
+                        "description": "Always false: every command but `projections pr` runs projections' code (deprecations: list-requires-trust)."
+                      },
                       "error": {"type": "string"},
                       "needs": {
                         "type": "array",
@@ -864,11 +870,17 @@
             "required": ["id", "requiresTrust", "rendererRequiresTrust"],
             "properties": {
               "id": {"type": "string"},
-              "requiresTrust": {"type": "boolean", "description": "Whether its extractor runs repository code."},
-              "rendererRequiresTrust": {"type": "boolean", "description": "Whether its custom renderer needs explicit trust."},
+              "requiresTrust": {
+                "type": "boolean",
+                "description": "Always false: every command but `projections pr` runs projections' code (deprecations: list-requires-trust)."
+              },
+              "rendererRequiresTrust": {
+                "type": "boolean",
+                "description": "Always false: every command but `projections pr` runs projections' code (deprecations: list-requires-trust)."
+              },
               "rendererDevServer": {
                 "type": "string",
-                "description": "The working tree's custom renderer's development server, offered only with `--trust`."
+                "description": "The working tree's custom renderer's development server."
               },
               "scenarios": {
                 "type": "string",

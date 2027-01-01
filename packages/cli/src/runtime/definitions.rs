@@ -295,15 +295,13 @@ impl Runner {
         Ok(format!("sha256:{:x}", hasher.finalize()))
     }
 
-    /// What using a definition requires, shared by `list` and the Inspector:
-    /// `requiresTrust` when its extractor runs repository code,
-    /// `rendererRequiresTrust` when it has a custom renderer, which is
-    /// repository code too. Both read only the definition, so listing runs no
-    /// Git per definition.
-    pub fn policy(definition: &Value) -> Value {
+    /// What using a definition requires, shared by `list` and the Inspector: `requiresTrust` and
+    /// `rendererRequiresTrust`, deprecated and always false, as every command but `projections pr` runs projections'
+    /// code (deprecations: list-requires-trust).
+    pub fn policy(_definition: &Value) -> Value {
         json!({
-            "requiresTrust": extractors::requires_trust(definition),
-            "rendererRequiresTrust": Self::renderer_requires_trust(definition),
+            "requiresTrust": false,
+            "rendererRequiresTrust": false,
         })
     }
 }

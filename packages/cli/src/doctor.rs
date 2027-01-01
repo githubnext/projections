@@ -118,7 +118,7 @@ fn timeout(definition: &Value) -> Value {
     item("pass", "Timeout", format!("The extractor may run {text}, {source}"))
 }
 
-/// Whether the built-in extractor exists, and whether it needs trust.
+/// Whether the built-in extractor exists, and whether it runs repository code.
 fn builtin_extractor(builtin: &str, catalog: &Value) -> Value {
     let descriptor = catalog["extractors"]
         .as_array()
@@ -139,7 +139,7 @@ fn builtin_extractor(builtin: &str, catalog: &Value) -> Value {
                 if descriptor["trust"] == "none" {
                     ""
                 } else {
-                    " (runs repository code, so it needs --trust)"
+                    " (runs repository code)"
                 }
             ),
         ),
@@ -171,11 +171,7 @@ fn command_extractor(runner: &Runner, root: &Path, project: &Path, definition: &
                 missing.iter().map(|file| **file).collect::<Vec<_>>().join(", ")
             ),
         ),
-        (Ok(path), true) => item(
-            "pass",
-            "Extractor",
-            format!("{} (runs repository code, so it needs --trust)", path.display()),
-        ),
+        (Ok(path), true) => item("pass", "Extractor", format!("{} (runs repository code)", path.display())),
     }
 }
 
@@ -201,7 +197,7 @@ fn extractor_program(
     path: &std::ffi::OsStr,
 ) -> Result<PathBuf, String> {
     if crate::python::launches_python(program) {
-        // The command runs under --trust: its interpreter is the trusted run's, one in the checkout reported unverified.
+        // The command runs trusted: its interpreter is the trusted run's, one in the checkout reported unverified.
         return crate::python::find_trusted_on(program, path, environment, root)
             .map(|prefix| PathBuf::from(prefix.join(" ")))
             .ok_or_else(|| {
@@ -360,24 +356,24 @@ fn environment_items(report: &Value, toolchains: bool) -> Vec<Value> {
                         "warn",
                         &title,
                         format!(
-                            "{earlier}, before it, is due, and what that writes may undo what this step did, so it runs again after it; run projections prepare --trust"
+                            "{earlier}, before it, is due, and what that writes may undo what this step did, so it runs again after it; run projections prepare"
                         ),
                     ),
                     None => item(
                         "warn",
                         &title,
-                        "its key files changed since it last ran in the working tree; run projections prepare --trust",
+                        "its key files changed since it last ran in the working tree; run projections prepare",
                     ),
                 },
                 Some("failed") => item(
                     "warn",
                     &title,
-                    format!("its last run in the working tree failed (log: {log}); run projections prepare --trust"),
+                    format!("its last run in the working tree failed (log: {log}); run projections prepare"),
                 ),
                 _ => item(
                     "warn",
                     &title,
-                    "never run in the working tree (nothing runs there automatically); run projections prepare --trust",
+                    "never run in the working tree (nothing runs there automatically); run projections prepare",
                 ),
             });
         }
@@ -399,7 +395,7 @@ fn environment_items(report: &Value, toolchains: bool) -> Vec<Value> {
         items.push(item(
             "warn",
             "Environment",
-            "None declared: toolchain extractors of other commits borrow the working tree's installed dependencies, and are labeled approximate when the lockfiles differ; with --trust, those that read Node packages install a commit's own (scripts disabled) when its JavaScript lockfile differs. Declare prepare steps in .github/projections/environment.json",
+            "None declared: toolchain extractors of other commits borrow the working tree's installed dependencies, and are labeled approximate when the lockfiles differ; those that read Node packages install a commit's own (scripts disabled) when its JavaScript lockfile differs. Declare prepare steps in .github/projections/environment.json",
         ));
     } else {
         items.push(item("pass", "Environment", "None declared; no projection runs a toolchain"));

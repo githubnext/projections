@@ -57,13 +57,8 @@ impl ToolHost for Agent {
             Writes (adopt, set_part, update_snapshots) preview first and write only when called again with the preview's confirm token: show the person the preview, and confirm only when they agree. \
             Never adopt on your own; a request to set projections up is the go-ahead to adopt the few worth having so you can show them. \
             Adding them to CI is the person's decision: when they ask, read the repository's workflows and propose where the Projections step goes, as `projections help agents ci` explains (usually a step in the job that already installs and builds), show the diff, and write it only once they agree. \
-            Repository code {}.",
+            Projections runs the repository's projections as a test runner runs its tests: their code runs.",
             self.service.repository().display(),
-            if self.service.trusted() {
-                "runs (started with --trust)"
-            } else {
-                "doesn't run: projections whose extractor is repository code, and writes outside an explore session, need projections mcp --trust"
-            }
         )
     }
 

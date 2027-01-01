@@ -2,7 +2,7 @@ use anyhow::{Context, Result};
 use clap::{CommandFactory, Parser, Subcommand, error::ErrorKind};
 use projections_cli::commands::{
     self, Adopt, Bookmark, Cache, Canvas, Check, Compare, Doctor, Enforce, Explore, Extractor, Init, List, Mcp, Migrate, Prepare,
-    PullRequest, Reported, Serve, Show, Tokens, Validate, View, Workspace, output,
+    PullRequest, Reported, Serve, Show, Tokens, Validate, View, ViewCommand, Workspace, output,
 };
 use projections_cli::{assets, diagnostics, help_text, scaffold};
 use std::{
@@ -209,6 +209,24 @@ fn help(topic: &[String], all: bool) -> Result<()> {
     }
 }
 
+/// Whether the command was given `--trust`, which every command that takes it ignores (deprecations: cli-trust-flag).
+fn gave_trust(command: &Commands) -> bool {
+    match command {
+        Commands::Check(Check { execution, .. })
+        | Commands::Enforce(Enforce { execution, .. })
+        | Commands::Prepare(Prepare { execution, .. })
+        | Commands::Show(Show { execution, .. })
+        | Commands::Compare(Compare { execution, .. })
+        | Commands::Bookmark(Bookmark::Run { execution, .. }) => execution.trust,
+        Commands::Serve(Serve { trust, .. })
+        | Commands::Mcp(Mcp { trust, .. })
+        | Commands::Explore(Explore { trust, .. })
+        | Commands::Adopt(Adopt { trust, .. }) => *trust,
+        Commands::View(View { trust, command, .. }) => *trust || matches!(command, Some(ViewCommand::Show { trust: true, .. })),
+        _ => false,
+    }
+}
+
 /// Whether the command asked for JSON, so a failure is reported as JSON too.
 fn wants_json(command: &Commands) -> bool {
     match command {
@@ -272,6 +290,9 @@ fn main() -> std::process::ExitCode {
             },
             script,
         );
+    }
+    if gave_trust(&cli.command) {
+        eprintln!("{}", commands::TRUST_FLAG_NOTE);
     }
     projections_cli::network::set_offline(cli.offline);
     projections_cli::runtime::hold::set(cli.hold_extractor);

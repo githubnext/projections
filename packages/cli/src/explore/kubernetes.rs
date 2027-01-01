@@ -429,7 +429,7 @@ mod tests {
                 "charts/rollouts/ci/enable-notifications-values.yaml"
             ]}})
         );
-        assert_eq!(rollouts["requiresTrust"], true);
+        assert!(crate::extractors::requires_trust(&rollouts["definition"]));
         assert_eq!(rollouts["basis"]["project"], "charts/rollouts");
         assert!(
             rollouts["title"].as_str().unwrap().ends_with("rollouts chart, CI values (2 files)"),

@@ -43,7 +43,7 @@ use crate::service::Service;
 pub const MAX_TEXT: usize = 24_000;
 const POLL: Duration = Duration::from_millis(150);
 const MAX_RESPONSE_BYTES: usize = crate::artifact::MAX_RESPONSE_BYTES;
-const TRUST_HINT: &str = "It needs trust: in VS Code, trust the workspace; for `projections mcp`, start it with --trust once the person has reviewed the repository's projection code";
+const UNTRUSTED: &str = "This server runs no repository code and writes no repository files";
 
 /// Who presents the results: an editor confirms writes itself and offers
 /// editor actions; an agent (MCP) confirms writes with a second call.
@@ -350,30 +350,27 @@ async fn api(service: &Service, method: Method, path: &str, body: Option<&Value>
     Ok((status, serde_json::from_slice(&bytes).unwrap_or(Value::Null)))
 }
 
-/// Why the service refused: its first diagnostic, with what trust would grant.
-fn refusal(status: u16, body: &Value) -> Failure {
-    let message = body["diagnostics"][0]["message"]
-        .as_str()
-        .map(str::to_owned)
-        .unwrap_or_else(|| body.to_string());
-    Failure(if status == 403 && message.contains("--trust") {
-        format!("{message}. {TRUST_HINT}.")
-    } else {
-        message
-    })
+/// Why the service refused: its first diagnostic.
+fn refusal(body: &Value) -> Failure {
+    Failure(
+        body["diagnostics"][0]["message"]
+            .as_str()
+            .map(str::to_owned)
+            .unwrap_or_else(|| body.to_string()),
+    )
 }
 
 async fn get(service: &Service, path: &str) -> Result<Value, Failure> {
     match api(service, Method::GET, path, None).await? {
         (200..=299, body) => Ok(body),
-        (status, body) => Err(refusal(status, &body)),
+        (_, body) => Err(refusal(&body)),
     }
 }
 
 async fn post(service: &Service, path: &str, body: &Value) -> Result<Value, Failure> {
     match api(service, Method::POST, path, Some(body)).await? {
         (200..=299, body) => Ok(body),
-        (status, body) => Err(refusal(status, &body)),
+        (_, body) => Err(refusal(&body)),
     }
 }
 

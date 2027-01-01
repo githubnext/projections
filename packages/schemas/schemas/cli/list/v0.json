@@ -23,8 +23,16 @@
           "id": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"},
           "title": {"type": "string"},
           "renderer": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/renderer"},
-          "requiresTrust": {"description": "Whether its extractor runs repository code.", "type": "boolean"},
-          "rendererRequiresTrust": {"description": "Whether its custom renderer needs explicit trust.", "type": "boolean"},
+          "requiresTrust": {
+            "description": "Deprecated, and always false: every command but `projections pr` runs projections' code, as a test runner runs tests, so none needs `--trust`.",
+            "type": "boolean",
+            "deprecated": true
+          },
+          "rendererRequiresTrust": {
+            "description": "Deprecated, and always false: every command but `projections pr` runs projections' code, as a test runner runs tests, so none needs `--trust`.",
+            "type": "boolean",
+            "deprecated": true
+          },
           "source": {
             "description": "Where it comes from: `defined`, a definition file in the repository, or `default`, a built-in default that stands in while the listed revision has no definition files.",
             "anyOf": [

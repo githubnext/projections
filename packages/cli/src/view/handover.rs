@@ -1,5 +1,5 @@
-//! Handing a viewer's listening socket to the one that replaces it in place (`projections view --trust` replacing a
-//! viewer running without trust), so its port is never free. The replacement asks the running viewer for it
+//! Handing a viewer's listening socket to the one that replaces it in place (one an earlier version started without
+//! running projections' code, or with other switches), so its port is never free. The replacement asks the running viewer for it
 //! (`POST TOKEN/control/handover`, with the control key); the viewer passes it a descriptor of its listening socket and
 //! carries on serving until it is told to stop. The socket is then held by both, and the port stays bound throughout:
 //! nothing else can take it and catch the token a reloading or restored page sends, so the replacement keeps the token

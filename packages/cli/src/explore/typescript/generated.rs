@@ -329,7 +329,7 @@ fn need(project: &Path, directory: &str, manifest: &Value, path: &str, file: &st
     };
     let package = if directory.is_empty() { "the package" } else { directory };
     json!({"kind": "build", "message": format!(
-        "its public API imports {path} (from {file}), which Git doesn't list{generated}: no revision a sweep or comparison reads has it, so {package} gets its own proposal, and needs a prepare step that generates it{step} in {}, which runs in each revision's workspace (with --trust)",
+        "its public API imports {path} (from {file}), which Git doesn't list{generated}: no revision a sweep or comparison reads has it, so {package} gets its own proposal, and needs a prepare step that generates it{step} in {}, which runs in each revision's workspace",
         environment_file())})
 }
 

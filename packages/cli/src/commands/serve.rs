@@ -18,8 +18,8 @@ pub struct Serve {
     /// Speak JSON-RPC 2.0 over standard input and output, one message per line (required: the only transport)
     #[arg(long)]
     pub stdio: bool,
-    /// Let it run repository code (custom extractors and renderers) and write repository files; with --fixtures, the renderer bundles the scenarios name
-    #[arg(long, conflicts_with = "document")]
+    /// Deprecated and ignored: projections' code runs without it (deprecations: cli-trust-flag)
+    #[arg(long, hide = true)]
     pub trust: bool,
     /// Present a saved extraction, comparison or pull request review instead of the repository, running nothing
     #[arg(long, value_name = "FILE", conflicts_with = "fixtures")]
@@ -40,8 +40,8 @@ pub struct Serve {
     after_help = help_text::from_markdown(include_str!("help/mcp.after-help.md"))
 )]
 pub struct Mcp {
-    /// Let the tools run repository code (custom extractors) and write repository files outside an explore session. Review the projections' code first
-    #[arg(long)]
+    /// Deprecated and ignored: projections' code runs without it (deprecations: cli-trust-flag)
+    #[arg(long, hide = true)]
     pub trust: bool,
     #[command(flatten)]
     pub sources: Sources,
@@ -69,7 +69,7 @@ pub async fn serve(directory: &Path, args: Serve) -> Result<()> {
             fixtures: (!args.fixtures.is_empty()).then_some(service::FixturesOptions {
                 sources: args.fixtures,
                 renderers: args.renderer,
-                trust: args.trust,
+                trust: crate::runtime::TRUSTED,
             }),
             executable: None,
             explore: None,
@@ -78,11 +78,11 @@ pub async fn serve(directory: &Path, args: Serve) -> Result<()> {
         };
         return crate::stdio::serve(options).await;
     }
-    crate::stdio::serve(repository_options(directory, args.trust, &client.path, &args.sources)?).await
+    crate::stdio::serve(repository_options(directory, &client.path, &args.sources)?).await
 }
 
 /// The service for the repository at `directory`, as `serve --stdio` and `mcp` present it.
-pub(super) fn repository_options(directory: &Path, trust: bool, assets: &Path, sources: &Sources) -> Result<service::InspectorOptions> {
+pub(super) fn repository_options(directory: &Path, assets: &Path, sources: &Sources) -> Result<service::InspectorOptions> {
     let runner = Runner::at_checkout(directory.to_path_buf(), false);
     let root = runner.repository_root()?;
     // Explore's candidates, which the Explore view sweeps, opens and adopts.
@@ -92,7 +92,7 @@ pub(super) fn repository_options(directory: &Path, trust: bool, assets: &Path, s
     });
     // While the working tree defines no projections of its own, it is an
     // explore session: the candidates `projections explore` lists are trial
-    // definitions it lists, and adopting writes without --trust. Otherwise the Inspector lists only the repository's own
+    // definitions it lists. Otherwise the Inspector lists only the repository's own
     // projections, and a candidate only when the Explore view opens it.
     let explore = (!crate::workspace::authored(&root)).then(|| candidates.clone());
     // A host goes online when gh is signed in, unless --remote or the configuration says otherwise: resolved once, here,
@@ -108,7 +108,7 @@ pub(super) fn repository_options(directory: &Path, trust: bool, assets: &Path, s
     };
     Ok(service::InspectorOptions {
         repo: root,
-        trust,
+        trust: crate::runtime::TRUSTED,
         document: None,
         custom_renderers: false,
         renderer_bundle: None,
@@ -124,5 +124,5 @@ pub(super) fn repository_options(directory: &Path, trust: bool, assets: &Path, s
 /// `mcp`: the agent tools for a coding agent, as an MCP server over standard input and output.
 pub async fn mcp(directory: &Path, args: Mcp) -> Result<()> {
     let client = assets::inspector_assets()?;
-    crate::mcp::serve(repository_options(directory, args.trust, &client.path, &args.sources)?).await
+    crate::mcp::serve(repository_options(directory, &client.path, &args.sources)?).await
 }

@@ -44,7 +44,7 @@ pub fn catalog() -> Vec<Tool> {
         Tool {
             name: "list_projections",
             title: "List projections",
-            description: "List the projections this repository defines (in .github/projections or .projections): each one's ID, title, extractor, renderer and comparator, whether it runs repository code (and so needs trust), and definition files that are invalid, with their errors; then the built-in projections that apply here but aren't adopted (explore describes them). Call it first to learn the projection IDs the other tools take. Runs nothing.",
+            description: "List the projections this repository defines (in .github/projections or .projections): each one's ID, title, extractor, renderer and comparator, whether it runs repository code, and definition files that are invalid, with their errors; then the built-in projections that apply here but aren't adopted (explore describes them). Call it first to learn the projection IDs the other tools take. Runs nothing.",
             input_schema: object(
                 json!({"ref": revision("The revision whose definitions to list: a branch, tag or commit; default working-tree (the files on disk)")}),
                 &[],
@@ -57,7 +57,7 @@ pub fn catalog() -> Vec<Tool> {
         Tool {
             name: "compare",
             title: "Compare revisions",
-            description: "Compare two revisions through one projection and summarize how the change reshapes that system: the steps in the order the change is told, each change (added, removed, modified, renamed, split or merged) with its label and summary, counts by status, and the comparator's classification, such as API compatibility levels (breaking, additive, compatible, unknown). Without before and after it compares the pair Projections suggests (a bookmark, the branch since the default branch, the last tag, the last commit, or uncommitted changes). Extracting runs the projection's extractor; one that is repository code needs trust. An omitted projection, before and after default to what the current view shows (current_view), and the result says which revisions it compared and where they came from: never present another comparison as the one on screen.",
+            description: "Compare two revisions through one projection and summarize how the change reshapes that system: the steps in the order the change is told, each change (added, removed, modified, renamed, split or merged) with its label and summary, counts by status, and the comparator's classification, such as API compatibility levels (breaking, additive, compatible, unknown). Without before and after it compares the pair Projections suggests (a bookmark, the branch since the default branch, the last tag, the last commit, or uncommitted changes). Extracting runs the projection's extractor. An omitted projection, before and after default to what the current view shows (current_view), and the result says which revisions it compared and where they came from: never present another comparison as the one on screen.",
             input_schema: object(
                 json!({
                     "projection": projection_id("The projection ID (list_projections lists them); default the current view's (current_view)"),
@@ -87,7 +87,7 @@ pub fn catalog() -> Vec<Tool> {
         Tool {
             name: "sweep",
             title: "Find recent changes",
-            description: "Try projections on the repository's recent changes (this branch's last first-parent commits, each merge or squash one change) and summarize, per projection, how many changes it showed something on (changed in N of M), the median size of those changes, and the changes it showed most on, plus the changes where several projections changed. Use it to tell signal from noise before adopting or tuning. Defaults to every explore candidate and defined projection over the last 20 changes. Projections that run repository code are skipped without trust. It can take a minute.",
+            description: "Try projections on the repository's recent changes (this branch's last first-parent commits, each merge or squash one change) and summarize, per projection, how many changes it showed something on (changed in N of M), the median size of those changes, and the changes it showed most on, plus the changes where several projections changed. Use it to tell signal from noise before adopting or tuning. Defaults to every explore candidate and defined projection over the last 20 changes. It can take a minute.",
             input_schema: object(
                 json!({
                     "projections": projection_ids("The projections to sweep; default every explore candidate and defined projection"),
@@ -218,7 +218,7 @@ pub fn catalog() -> Vec<Tool> {
         Tool {
             name: "screenshot",
             title: "Screenshot a projection",
-            description: "Render a projection as a PNG image with its real renderer in a headless browser, as projections compare --png does, and return the image: to see what the person sees, or to check a renderer's output. Without arguments it renders what the current view shows (its projection, revisions or scenario, comparison mode, playback position, color mode and size), whether or not you can see the person's screen. Extracting runs the projection's extractor; one that is repository code needs trust. Needs Chrome, Chromium or Edge.",
+            description: "Render a projection as a PNG image with its real renderer in a headless browser, as projections compare --png does, and return the image: to see what the person sees, or to check a renderer's output. Without arguments it renders what the current view shows (its projection, revisions or scenario, comparison mode, playback position, color mode and size), whether or not you can see the person's screen. Extracting runs the projection's extractor. Needs Chrome, Chromium or Edge.",
             input_schema: object(
                 json!({
                     "projection": projection_id("The projection ID; default the current view's (current_view)"),
@@ -249,7 +249,7 @@ pub fn catalog() -> Vec<Tool> {
         Tool {
             name: "adopt",
             title: "Adopt projections",
-            description: "Adopt explore candidates the person chose: write each one's definition to .github/projections/<id>/projection.json (never over a file) and bookmark the recent changes it showed most on when recent changes were last checked. Never adopt on your own. The first call previews the files; nothing is written until the write is confirmed. Writing needs trust once the repository defines projections of its own.",
+            description: "Adopt explore candidates the person chose: write each one's definition to .github/projections/<id>/projection.json (never over a file) and bookmark the recent changes it showed most on when recent changes were last checked. Never adopt on your own. The first call previews the files; nothing is written until the write is confirmed.",
             input_schema: object(
                 json!({
                     "projections": projection_ids("The candidates to adopt (explore lists them), or built-in extractor IDs the person named"),
@@ -266,7 +266,7 @@ pub fn catalog() -> Vec<Tool> {
         Tool {
             name: "set_part",
             title: "Set a definition's part",
-            description: "Change parts of a projection's definition file, keeping its other fields and their order: the extractor (a built-in ID, or {command, sources?}), the comparator ({options: {order: {by, direction?}}} for the default one, or a comparator file: \".github/projections/<id>/comparator.yaml\" or {file, sources?, options?}) or the renderer (a built-in name, or {bundle, sources?}); null removes an optional part. The first call validates the new definition and previews the diff; writing needs trust. An omitted projection defaults to the one the current view shows (current_view).",
+            description: "Change parts of a projection's definition file, keeping its other fields and their order: the extractor (a built-in ID, or {command, sources?}), the comparator ({options: {order: {by, direction?}}} for the default one, or a comparator file: \".github/projections/<id>/comparator.yaml\" or {file, sources?, options?}) or the renderer (a built-in name, or {bundle, sources?}); null removes an optional part. The first call validates the new definition and previews the diff. An omitted projection defaults to the one the current view shows (current_view).",
             input_schema: object(
                 json!({
                     "projection": projection_id("The projection ID; default the current view's (current_view)"),
@@ -285,7 +285,7 @@ pub fn catalog() -> Vec<Tool> {
         Tool {
             name: "update_snapshots",
             title: "Update comparator test snapshots",
-            description: "Rewrite comparator tests' snapshots (never their expectations) to what the comparator produces now. The first call previews which snapshots differ and how; confirm only once the new output is right, since it becomes what the tests expect. Writing needs trust.",
+            description: "Rewrite comparator tests' snapshots (never their expectations) to what the comparator produces now. The first call previews which snapshots differ and how; confirm only once the new output is right, since it becomes what the tests expect.",
             input_schema: object(
                 json!({
                     "path": {"type": "string", "minLength": 1, "maxLength": 1024, "description": "One test file, repository-relative; default every test file"},

@@ -90,7 +90,6 @@ impl Checker<'_> {
         }
         let rerun = Rerun {
             projection: target.id,
-            trust: self.runner.trust,
             from: self.options.from.as_deref(),
             ids: &ids,
             shared: &shared,
@@ -228,11 +227,10 @@ fn scenario_title(scenario: &Value, supplied: bool) -> String {
     }
 }
 
-/// What a failed scenario's rerun command needs: the projection, whether it ran with trust, the extraction it was
+/// What a failed scenario's rerun command needs: the projection, the extraction it was
 /// given (`--from`), each key's scenario ID and the scenarios.json IDs that are also the check's own.
 struct Rerun<'a> {
     projection: &'a str,
-    trust: bool,
     from: Option<&'a Path>,
     ids: &'a Ids,
     shared: &'a [&'a str],
@@ -250,9 +248,6 @@ impl Rerun<'_> {
         }
         for check in failed {
             command.push_str(&format!(" --only {check}"));
-        }
-        if self.trust {
-            command.push_str(" --trust");
         }
         command
     }
@@ -366,7 +361,6 @@ mod tests {
         ]);
         let rerun = Rerun {
             projection: "access-map",
-            trust: true,
             from: None,
             ids: &ids,
             shared: &["head"],
@@ -385,7 +379,7 @@ mod tests {
         let step = checks_step(&HashMap::new(), &rerun, finished(checks));
         assert_eq!(
             step["rerun"],
-            "projections check -p access-map --scenario head --only opens-fitted --only spacing --trust"
+            "projections check -p access-map --scenario head --only opens-fitted --only spacing"
         );
         let passed = checks_step(&HashMap::new(), &rerun, finished(json!([{"id": "palette", "status": "pass"}])));
         assert!(passed.get("rerun").is_none());
@@ -419,7 +413,7 @@ mod tests {
         );
         assert_eq!(
             unanswered["rerun"],
-            "projections check -p access-map --scenario head --only stage-overflow --trust"
+            "projections check -p access-map --scenario head --only stage-overflow"
         );
         // A scenario whose budget ran out keeps what finished, fails the running check, and reruns just it.
         let ran_out = checks_step(
@@ -450,12 +444,12 @@ mod tests {
         );
         assert_eq!(
             ran_out["rerun"],
-            "projections check -p access-map --scenario head --only relationships --trust"
+            "projections check -p access-map --scenario head --only relationships"
         );
         // A scenarios.json scenario --scenario can't name apart reruns every scenario.
         assert_eq!(
             rerun.command("cards/head", &["palette"]),
-            "projections check -p access-map --only palette --trust"
+            "projections check -p access-map --only palette"
         );
         // A supplied extraction is checked again, not the working tree.
         let supplied = Rerun {
@@ -464,7 +458,7 @@ mod tests {
         };
         assert_eq!(
             supplied.command("check/working-tree", &["palette"]),
-            "projections check -p access-map --from edited.json --only palette --trust"
+            "projections check -p access-map --from edited.json --only palette"
         );
         assert_eq!(shell_word("fixtures/edited extraction.json"), "'fixtures/edited extraction.json'");
         assert_eq!(shell_word("it's.json"), r"'it'\''s.json'");

@@ -31,9 +31,7 @@ impl NotInstalled<'_> {
             Self::Untrusted => {
                 "Pass --trust and --remote to install this commit's own Node packages with scripts disabled, or declare prepare steps in"
             }
-            Self::Held => {
-                "Run without --hold-extractor, with --trust and --remote, to install this commit's own, or declare prepare steps in"
-            }
+            Self::Held => "Run without --hold-extractor, with --remote, to install this commit's own, or declare prepare steps in",
             Self::Failed(_) | Self::Undeclared => "Declare prepare steps in",
         }
     }

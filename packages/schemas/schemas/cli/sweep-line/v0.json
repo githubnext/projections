@@ -141,7 +141,11 @@
         "status": {
           "$ref": "https://schemas.projections.githubnext.com/cli/sweep/v0.json#/$defs/projectionStatus"
         },
-        "requiresTrust": {"type": "boolean"},
+        "requiresTrust": {
+          "description": "Deprecated, and always false: every command but `projections pr` runs projections' code, as a test runner runs tests, so none needs `--trust`.",
+          "type": "boolean",
+          "deprecated": true
+        },
         "error": {
           "description": "Why it was skipped or failed; for a `blocked` projection, the first error of its extractions, or, when it has `needs`, what it needs before it can run.",
           "type": "string"

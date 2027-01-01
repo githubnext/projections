@@ -209,9 +209,8 @@ pub fn prepare(runner: &Runner, projections: &[String], on_row: &(dyn Fn(Value) 
                 "prepares": steps,
             })),
             Ok((_, definition)) => {
-                on_row(
-                    json!({"projection": id, "status": "ready", "requiresTrust": crate::extractors::requires_trust(&definition.definition)}),
-                );
+                // `requiresTrust` is deprecated and always false (deprecations: list-requires-trust).
+                on_row(json!({"projection": id, "status": "ready", "requiresTrust": false}));
                 prepared.push((id.clone(), definition));
             }
             Err(error) if error.chain().any(|cause| cause.is::<TrustRequired>()) => on_row(json!({

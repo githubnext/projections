@@ -266,7 +266,7 @@ fn missing_need(script: &str, missing: &MissingImport) -> Value {
     let built = if *local { ", built only in this working tree" } else { "" };
     let package = if directory.is_empty() { "the project" } else { directory };
     json!({"kind": "build", "message": format!(
-        "{imports}, which isn't committed (build output{built}): every revision a sweep or comparison reads needs {package} built first, so declare a prepare step that builds it in {}, which runs in each revision's workspace (with --trust)",
+        "{imports}, which isn't committed (build output{built}): every revision a sweep or comparison reads needs {package} built first, so declare a prepare step that builds it in {}, which runs in each revision's workspace",
         environment_file()
     )})
 }
@@ -325,7 +325,7 @@ mod tests {
         assert_eq!(found.len(), 3, "{found:#?}");
         assert_eq!(
             found[0],
-            "its entry point packages/mcp/bin/mcp.js imports packages/mcp/dist/stdio.js, which isn't committed (build output): every revision a sweep or comparison reads needs packages/mcp built first, so declare a prepare step that builds it in .github/projections/environment.json, which runs in each revision's workspace (with --trust)"
+            "its entry point packages/mcp/bin/mcp.js imports packages/mcp/dist/stdio.js, which isn't committed (build output): every revision a sweep or comparison reads needs packages/mcp built first, so declare a prepare step that builds it in .github/projections/environment.json, which runs in each revision's workspace"
         );
         assert!(found[1].starts_with("its sources import @acme/docs, a package of this repository whose entry point isn't committed (packages/docs/dist/index.js is build output)"), "{}", found[1]);
         assert!(found[2].starts_with("its sources import @acme/react, a package of this repository whose entry point isn't committed (packages/react/generated/components.json is build output)"), "{}", found[2]);

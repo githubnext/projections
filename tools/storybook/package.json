@@ -49,13 +49,13 @@
     "@githubnext/projections-renderer-text-diff": "0.15.0",
     "@githubnext/projections-schemas": "0.15.0",
     "@playwright/test": "^1.55.0",
-    "@storybook/react-vite": "^10.6.10",
+    "@storybook/react-vite": "^10.6.11",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-is": "^19.1.0",
-    "storybook": "^10.6.10",
+    "storybook": "^10.6.11",
     "vite": "^7.1.0"
   },
   "scripts": {

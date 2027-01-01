@@ -1,3 +1,5 @@
 static/
 storybook-static/
 screenshots/
+# Storybook writes its first-seen version, a timestamp and a checksum here on every command; it tells a reviewer nothing.
+.storybook/storybook.lock

@@ -126,3 +126,14 @@ fn a_file_a_built_ins_input_names_grants_nothing_under_a_directory_of_its_name()
     assert_eq!(scope, [Entry::Path("drizzle".to_owned())]);
     assert!(super::super::scope::within(&scope, "drizzle/0001_init.sql"));
 }
+
+#[test]
+fn a_file_input_that_names_the_repositorys_root_reads_nothing() {
+    let definition = json!({"id": "api", "extractor": "openapi-spec", "inputs": {"document": "."}});
+    let scope = effective_scope(&definition).expect("a scope");
+    assert_eq!(scope, [Entry::File(String::new())]);
+    let files = vec!["openapi.yaml".to_owned(), "src/a.ts".to_owned()];
+    let held = super::super::scope::expand(&scope, &files);
+    assert!(files.iter().all(|file| !super::super::scope::holds(&held, file)), "{held:?}");
+    assert!(files.iter().all(|file| !super::super::scope::within(&scope, file)));
+}

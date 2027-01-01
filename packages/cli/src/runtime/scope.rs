@@ -52,6 +52,12 @@ impl Entry {
         }
     }
 
+    /// Whether it names the whole revision: a path or folder that resolves to the repository's root. A file that does
+    /// names none.
+    pub fn is_root(&self) -> bool {
+        !matches!(self, Self::File(_)) && self.as_str().is_empty()
+    }
+
     /// Whether it is a glob: a declared path that reads as one.
     pub fn is_glob(&self) -> bool {
         matches!(self, Self::Declared(path) if is_glob(path))
@@ -189,7 +195,7 @@ pub fn expand_on(scope: &[Entry], files: &[String], directory: &dyn Fn(&str) -> 
     for entry in scope {
         let path = entry.as_str();
         if let Entry::File(file) = entry {
-            if !files.iter().any(|listed| under(file, listed)) && !directory(file) {
+            if !file.is_empty() && !files.iter().any(|listed| under(file, listed)) && !directory(file) {
                 paths.push(file.clone());
             }
             continue;

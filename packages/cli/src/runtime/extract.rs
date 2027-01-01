@@ -571,7 +571,7 @@ pub fn effective_scope(definition: &Value) -> Option<Vec<Entry>> {
     let Ok(mut resolved) = resolved else {
         return Some(Vec::new());
     };
-    if resolved.iter().any(|entry| entry.as_str().is_empty()) {
+    if resolved.iter().any(Entry::is_root) {
         return None;
     }
     resolved.sort_by(|left, right| left.as_str().cmp(right.as_str()));

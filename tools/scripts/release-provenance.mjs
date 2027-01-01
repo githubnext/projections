@@ -66,7 +66,8 @@ export function approvalPending(facts) {
   )
 }
 
-async function api(path) {
+/** Reads `path` under the repository from GitHub's API with GH_TOKEN, as JSON; an HTTP failure throws. */
+async function githubApi(path) {
   const base = process.env.GITHUB_API_URL ?? 'https://api.github.com'
   const response = await fetch(`${base}/repos/${process.env.GITHUB_REPOSITORY}${path && `/${path}`}`, {
     headers: {
@@ -79,7 +80,8 @@ async function api(path) {
   return response.json()
 }
 
-async function readFacts(tag) {
+/** The facts provenanceProblems judges, read through `api` (a path under the repository, answered as parsed JSON). */
+export async function readFacts(tag, api) {
   const commit = (await api(`commits/${encodeURIComponent(tag)}`)).sha
   const {default_branch: defaultBranch} = await api('')
   const releaseBranches = (await api(`git/matching-refs/heads/${releaseBranchPrefix}`)).map(ref => ref.ref.replace(/^refs\/heads\//u, ''))
@@ -90,25 +92,35 @@ async function readFacts(tag) {
   const listed = await api(`deployments?environment=${approvalEnvironment}&sha=${commit}&per_page=${pageSize}`)
   const deployments = []
   for (const deployment of listed) {
+    // Statuses come newest first.
     const [newest] = await api(`deployments/${deployment.id}/statuses?per_page=1`)
     deployments.push({ref: deployment.ref, sha: deployment.sha, state: newest?.state})
   }
   return {tag, commit, branches, deployments}
 }
 
+/**
+ * Reads the facts for `tag`, reading them again while its approval is still going (at most `pendingReads` times, `wait`
+ * between reads), and returns the final facts and their problems. `api` and `wait` are GitHub's API and a timer in
+ * the script, and fakes in tests; `log` reports each wait.
+ */
+export async function checkProvenance(tag, {api, wait, log}) {
+  let facts = await readFacts(tag, api)
+  for (let attempt = 1; attempt < pendingReads && approvalPending(facts); attempt++) {
+    log(`The ${approvalEnvironment} deployment of ${tag} hasn't finished; reading it again shortly.`)
+    await wait(pendingWaitMilliseconds)
+    facts = await readFacts(tag, api)
+  }
+  return {facts, problems: provenanceProblems(facts)}
+}
+
 // Run as a script, not imported.
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [tag] = process.argv.slice(2)
   if (!tag) throw new Error('Usage: release-provenance.mjs TAG')
-  let read = await readFacts(tag)
-  for (let attempt = 1; attempt < pendingReads && approvalPending(read); attempt++) {
-    console.log(`The ${approvalEnvironment} deployment of ${tag} hasn't finished; reading it again shortly.`)
-    await sleep(pendingWaitMilliseconds)
-    read = await readFacts(tag)
-  }
-  const problems = provenanceProblems(read)
+  const {facts, problems} = await checkProvenance(tag, {api: githubApi, wait: sleep, log: console.log})
   for (const problem of problems) console.log(`::error title=Not a released commit::${problem}`)
   if (problems.length > 0) process.exit(1)
-  const on = containingBranches(read.branches).join(', ')
-  console.log(`${tag} (${read.commit}) is on ${on}, and the ${approvalEnvironment} environment approved it.`)
+  const on = containingBranches(facts.branches).join(', ')
+  console.log(`${tag} (${facts.commit}) is on ${on}, and the ${approvalEnvironment} environment approved it.`)
 }

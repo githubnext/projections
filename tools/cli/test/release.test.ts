@@ -13,7 +13,7 @@ import {CreditError} from '../src/lib/changelog-credit.ts'
 import {distAllowance, releaseBodyLimit} from '../src/lib/release-notes.ts'
 import {isRecord, isString, optional, parseJson, recordOf, shape} from '../src/lib/guards.ts'
 import {listReleaseAdvisories} from '../src/lib/release-advisories.ts'
-import {approvalPending, provenanceProblems} from '../../scripts/release-provenance.mjs'
+import {approvalPending, checkProvenance, provenanceProblems} from '../../scripts/release-provenance.mjs'
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 
@@ -630,4 +630,87 @@ test("a release deployment of the tag that hasn't finished, or has no status yet
   assert.equal(approvalPending({...provenance, deployments: [{ref: 'v0.3.9', sha: 'a'.repeat(40), state: 'in_progress'}]}), false)
   assert.equal(approvalPending(provenance), false)
   assert.equal(approvalPending({...provenance, deployments: [{ref: 'v0.4.0', sha: 'a'.repeat(40), state: 'failure'}]}), false)
+})
+
+/**
+ * A fake of the GitHub API paths release-provenance.mjs reads for v0.4.0 at `commit`: main holds it, release/0.4 doesn't,
+ * and deployment 7's newest status is each of `states` in turn, one per read (the last one repeating).
+ */
+function provenanceApi(states: (string | undefined)[], {failing}: {failing?: string} = {}) {
+  const commit = 'a'.repeat(40)
+  const paths: string[] = []
+  let statusReads = 0
+  const answer = (path: string): unknown => {
+    if (path === failing) throw new Error(`GET ${path} failed with HTTP 502`)
+    if (path === 'commits/v0.4.0') return {sha: commit}
+    if (path === '') return {default_branch: 'main'}
+    if (path === 'git/matching-refs/heads/release/') return [{ref: 'refs/heads/release/0.4'}]
+    if (path === `compare/${commit}...main`) return {status: 'ahead'}
+    if (path === `compare/${commit}...release%2F0.4`) return {status: 'diverged'}
+    if (path === `deployments?environment=release&sha=${commit}&per_page=100`) return [{id: 7, ref: 'v0.4.0', sha: commit}]
+    if (path === 'deployments/7/statuses?per_page=1') {
+      const state = states[Math.min(statusReads++, states.length - 1)]
+      return state === undefined ? [] : [{state}]
+    }
+    throw new Error(`Unexpected path ${path}`)
+  }
+  const api = (path: string): Promise<unknown> => {
+    paths.push(path)
+    try {
+      return Promise.resolve(answer(path))
+    } catch (error) {
+      return Promise.reject(error instanceof Error ? error : new Error(String(error)))
+    }
+  }
+  return {api, paths}
+}
+
+/** A wait that records how long it was asked to wait, and a log that records each line. */
+function provenanceRecorder() {
+  const waits: number[] = []
+  const logged: string[] = []
+  const wait = (milliseconds: number) => {
+    waits.push(milliseconds)
+    return Promise.resolve()
+  }
+  const log = (line: string) => {
+    logged.push(line)
+  }
+  return {waits, logged, wait, log}
+}
+
+test("the provenance check reads the tag's commit, its branches and its release deployment's newest status", async () => {
+  const {api, paths} = provenanceApi(['success'])
+  const {waits, wait, log} = provenanceRecorder()
+  const {facts, problems} = await checkProvenance('v0.4.0', {api, wait, log})
+  assert.deepEqual(problems, [])
+  assert.deepEqual(facts.branches, [
+    {name: 'main', status: 'ahead'},
+    {name: 'release/0.4', status: 'diverged'},
+  ])
+  assert.deepEqual(facts.deployments, [{ref: 'v0.4.0', sha: 'a'.repeat(40), state: 'success'}])
+  assert.deepEqual(waits, [])
+  assert.equal(paths.filter(path => path.startsWith('deployments/7/statuses')).length, 1)
+})
+
+test('the provenance check reads an unfinished release deployment again until it succeeds, and gives up on one that never finishes', async () => {
+  const succeeding = provenanceRecorder()
+  const done = await checkProvenance('v0.4.0', {
+    api: provenanceApi([undefined, 'in_progress', 'success']).api,
+    wait: succeeding.wait,
+    log: succeeding.log,
+  })
+  assert.deepEqual(done.problems, [])
+  assert.equal(succeeding.waits.length, 2)
+  assert.equal(succeeding.logged.length, 2)
+  const stuck = provenanceRecorder()
+  const never = await checkProvenance('v0.4.0', {api: provenanceApi(['in_progress']).api, wait: stuck.wait, log: stuck.log})
+  assert.match(never.problems.join('\n'), /never approved/u)
+  assert.ok(stuck.waits.length > 0)
+})
+
+test('the provenance check fails when the API does', async () => {
+  const {wait, log} = provenanceRecorder()
+  const {api} = provenanceApi(['success'], {failing: 'git/matching-refs/heads/release/'})
+  await assert.rejects(checkProvenance('v0.4.0', {api, wait, log}), /HTTP 502/u)
 })

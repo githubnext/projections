@@ -50,8 +50,24 @@ jobs:
             echo "::error title=Not a repository::SWIFT_MIRROR is '$MIRROR'; set it to the mirror's owner/name, such as githubnext/projections-swift (docs/maintainers/swift-mirror.md)."
             exit 1
           fi
-  sync:
+  # The tag's commit is on the default branch or a release/* branch, and the release environment approved it
+  # (.github/actions/release-provenance): a guard against release mistakes, such as a publish started by hand for the
+  # wrong tag. It isn't a security boundary: it runs from the workflow files at the tag's own commit, so the
+  # swift-mirror environment's protection rules are what guard the push.
+  provenance:
     needs: configured
+    if: needs.configured.outputs.mirror
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      deployments: read
+    steps:
+      - uses: $/.github/actions/release-provenance
+        with:
+          tag: ${{ inputs.tag || (inputs.plan && fromJson(inputs.plan).announcement_tag) || '' }}
+  sync:
+    needs: [configured, provenance]
     if: needs.configured.outputs.mirror
     runs-on: ubuntu-24.04
     timeout-minutes: 10

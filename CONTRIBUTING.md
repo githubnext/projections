@@ -190,10 +190,11 @@ restore dependency build outputs from a cache populated on pushes to `main`.
   [runner coverage](docs/maintainers/runner-coverage.md).
 - **Windows** splits work across three jobs: `windows` runs the Rust suites
   natively in two nextest slices (including Job Object supervision of extractor
-  process trees), `windows-node` runs every Node suite, the installed-package
-  proof, and file-system checks, and `windows-integration` runs the CLI browser
-  suite, a renderer smoke test and the GitHub Action end to end in one job and
-  the VS Code extension in VS Code in another.
+  process trees) and Clippy on the extractor SDK crates, `windows-node` runs
+  every Node suite, the installed-package proof, and file-system checks, and
+  `windows-integration` runs the CLI browser suite, a renderer smoke test and
+  the GitHub Action end to end in one job and the VS Code extension in VS Code
+  in another.
 - **macOS** runs the Rust suites in two nextest slices, the checks and the Node
   suites in a job each, and also runs the renderers in WebKit.
 

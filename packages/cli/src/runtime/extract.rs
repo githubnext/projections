@@ -551,16 +551,15 @@ pub fn determinism(definition: &Value) -> projections_extractor_sdk::Determinism
 /// than everything: an empty scope, which each revision names by a path it
 /// doesn't hold ([`super::scope::expand`]).
 pub fn effective_scope(definition: &Value) -> Option<Vec<String>> {
-    let builtin = extractors::builtin(definition);
-    if definition_scope(definition).is_none() && builtin.is_some_and(|id| extractors::reads_beyond_project(id, &definition["inputs"])) {
-        return None;
-    }
     let resolved: Result<Vec<String>> = match definition_scope(definition) {
         Some(paths) => paths.iter().map(|path| crate::project::resolve(path)).collect(),
-        // Else the nested project itself, or at the repository's root the whole revision.
-        None => {
-            crate::project::implied_scope(definition).map(|implied| implied.unwrap_or_else(|| vec![crate::project::prefix().to_owned()]))
-        }
+        None => match crate::project::implied_scope(definition) {
+            Ok(_) if extractors::builtin(definition).is_some_and(|id| extractors::reads_beyond_project(id, &definition["inputs"])) => {
+                return None;
+            }
+            // Else the nested project itself, or at the repository's root the whole revision.
+            implied => implied.map(|implied| implied.unwrap_or_else(|| vec![crate::project::prefix().to_owned()])),
+        },
     };
     let Ok(mut resolved) = resolved else {
         return Some(Vec::new());

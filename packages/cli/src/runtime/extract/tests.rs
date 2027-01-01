@@ -57,6 +57,12 @@ fn a_built_in_input_path_it_cant_be_scoped_to_fails_rather_than_widening_its_sco
             "/inputs/document",
             "inputs.document names /, which leaves the repository",
         ),
+        // So is a path that widens its scope rather than drawing it.
+        (
+            json!({"id": "deps", "extractor": "nuget-dependencies", "inputs": {"projects": ["../../outside.csproj"]}}),
+            "/inputs/projects",
+            "inputs.projects names ../../outside.csproj, which leaves the repository",
+        ),
         // A glob the built-in leaves out of its scope is checked all the same.
         (
             json!({"id": "db", "extractor": "jpa-schema", "inputs": {"sources": ["src\\*.java"]}}),

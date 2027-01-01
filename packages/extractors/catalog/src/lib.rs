@@ -559,14 +559,15 @@ pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
     }
 }
 
-/// The inputs of the built-in extractor `id` that [`scope`] draws its scope from: each a path, or a list of them, as
-/// the definition declares them, globs among them.
+/// The inputs of the built-in extractor `id` that decide its scope, [`scope`] drawing it from them or
+/// [`reads_beyond_project`] widening it: each a path, or a list of them, as the definition declares them, globs among
+/// them.
 pub fn scope_inputs(id: &str) -> &'static [&'static str] {
     match id {
         "github-actions-jobs" => &["workflowPath"],
         "prisma-schema" => &["snapshot"],
         "jpa-schema" => &["snapshot", "sources"],
-        "nuget-dependencies" => &["assetsPaths"],
+        "nuget-dependencies" => &["assetsPaths", "projects"],
         "openrewrite-data-tables" => &["tables"],
         "openapi-spec" => &["document"],
         "drizzle-schema" => &["out"],

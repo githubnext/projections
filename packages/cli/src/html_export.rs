@@ -21,6 +21,7 @@ use sha2::{Digest, Sha256};
 mod custom;
 mod fonts;
 mod pr_artifact;
+mod saved;
 
 use custom::custom_renderer;
 #[cfg(test)]
@@ -328,20 +329,26 @@ pub fn export(request: &Request) -> Result<Exported> {
     let fonts = fonts::of_script(&text_asset("export/page.js")?);
     let (catalog, documents) = builtin_renderers(&request.document, &nested, &fonts)?;
     let notices = packed(notices(custom.as_ref().and_then(|custom| custom.notices.as_deref()))?.as_bytes())?;
-    let engine = match artifact {
-        // No comparator, and no comparator's digest: the page presents the comparison as saved, and the only comparator
-        // it names is the one the comparison records, which made it.
-        Some(_) => json!({"script": packed(&asset("engine/engine.factory.js")?)?}),
-        None => json!({
-            "worker": packed(&asset("export/engine-worker.js")?)?,
-            "wasm": packed(&asset("engine/engine.wasm")?)?,
-            "comparator": packed(&asset("engine/default-comparator.wasm")?)?,
-        }),
+    let (document, engine) = match artifact {
+        // No Engine: the page presents the document as the CLI's Engine loads it, with its answers about it, and names
+        // no comparator but the one the comparison records, which made it.
+        Some(_) => {
+            let (document, answers) = saved::answers(&request.document)?;
+            (std::borrow::Cow::Owned(document), json!({"saved": answers}))
+        }
+        None => (
+            std::borrow::Cow::Borrowed(&request.document),
+            json!({
+                "worker": packed(&asset("export/engine-worker.js")?)?,
+                "wasm": packed(&asset("engine/engine.wasm")?)?,
+                "comparator": packed(&asset("engine/default-comparator.wasm")?)?,
+            }),
+        ),
     };
     let mut data = json!({
         "format": "projections.html-export",
         "version": 0,
-        "document": packed(&serde_json::to_vec(&request.document)?)?,
+        "document": packed(&serde_json::to_vec(&*document)?)?,
         "engine": engine,
         "renderers": {"catalog": catalog, "documents": documents},
     });

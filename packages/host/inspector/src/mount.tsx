@@ -68,7 +68,7 @@ export {
 export interface InspectorAssets {
   /**
    * The engine's Worker and modules, or, for a page that may start neither Workers nor WebAssembly (a pull request
-   * artifact's preview), an engine created in the document (`createJsEngine`).
+   * artifact's preview), an engine in the document (the export page's `savedEngine`).
    */
   engine: Pick<WorkerEngineOptions, 'workerUrl' | 'wasm' | 'comparator'> | {inDocument: () => Promise<ProjectionEngine>}
   comparator: {workerUrl: URL | string; rulesInterpreterUrl: URL | string}

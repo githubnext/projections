@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Extractor SDK protocol cases (internal)",
-  "description": "Generated from packages/schemas/src/repository; internal and unversioned, never published. Validates packages/schemas/fixtures/sdk/protocol.json (see .dollarlint.toml).",
+  "description": "Generated from packages/schemas/src/repository; internal and unversioned, never published. Validates packages/schemas/fixtures/sdk/{protocol,scope-globs,declared-paths}.json (see .dollarlint.toml).",
   "type": "object",
   "required": ["version", "description", "cases"],
   "properties": {
@@ -71,6 +71,16 @@
           {
             "type": "object",
             "properties": {
+              "contents": {"type": "object", "additionalProperties": {"type": "string"}},
+              "links": {"type": "object", "additionalProperties": {"type": "string", "minLength": 1}},
+              "outside": {"type": "object", "additionalProperties": {"type": "string"}},
+              "listed": {"type": "boolean", "const": true},
+              "posix": {"type": "boolean", "const": true}
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
               "generations": {
                 "type": "array",
                 "items": {
@@ -100,6 +110,11 @@
                 "type": "object",
                 "required": ["errorStartsWith"],
                 "properties": {"errorStartsWith": {"type": "string", "minLength": 1, "pattern": "\\S"}}
+              },
+              {
+                "type": "object",
+                "required": ["refused"],
+                "properties": {"refused": {"type": "boolean", "const": true}}
               }
             ]
           }

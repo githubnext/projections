@@ -536,7 +536,7 @@ test('a pull request artifact says its comparison was made with the page, and th
 test('a pull request artifact holds no comparator and names none but the one its comparison records', () => {
   const data = /<script type="application\/json" id="projections-export">([^<]+)<\/script>/u.exec(readFileSync(artifact, 'utf8'))?.[1]
   const {engine} = object(data ?? '{}')
-  expect(Object.keys(typeof engine === 'object' && engine !== null ? engine : {})).toEqual(['script'])
+  expect(Object.keys(typeof engine === 'object' && engine !== null ? engine : {})).toEqual(['saved'])
 })
 
 test('a pull request artifact of a comparison its definition never made is refused', async ({page: tab}) => {

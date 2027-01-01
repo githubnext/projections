@@ -6,6 +6,7 @@
 import {spawnSync} from 'node:child_process'
 import {appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
+import {legacyTrust} from './events.mjs'
 import {drawColorModes, sha256, snapshotIds, snapshotIndex, snapshotName, snapshotNotes, snapshotPlan} from './lib.mjs'
 import {maxWidthInput} from './max-width.mjs'
 
@@ -22,6 +23,8 @@ const artifact = path.dirname(manifestPath)
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
 const ids = snapshotIds(environment.INPUT_SNAPSHOTS)
 const maxWidth = maxWidthInput(environment.INPUT_MAX_WIDTH)
+// A CLI from before 0.17 draws a custom renderer only with --trust; collect.mjs already logged why.
+const {trust} = legacyTrust(environment.PROJECTIONS_CLI_VERSION?.trim() || spawnSync(cli, ['--version'], {encoding: 'utf8'}).stdout?.trim())
 
 const directory = path.join(temporary, 'projections-snapshots')
 rmSync(directory, {recursive: true, force: true})
@@ -34,6 +37,7 @@ const failed = []
 /** Runs the CLI's `show` on `document` with `drawing`, the options saying what to draw where. */
 function draw(document, drawing) {
   const args = ['-C', repo, 'show', '--from', document, ...drawing]
+  if (trust) args.push('--trust')
   // Chrome won't start as root with its sandbox; only an explicit opt-in turns it off.
   if (environment.INPUT_BROWSER_NO_SANDBOX === 'true') args.push('--browser-no-sandbox')
   console.log(`projections ${args.join(' ')}`)

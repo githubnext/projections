@@ -184,6 +184,8 @@ runs:
       shell: bash
       env:
         PROJECTIONS_CLI: ${{ steps.install.outputs.cli-path }}
+        # A CLI from before 0.17 gets --trust, so a pinned one runs what a current one does.
+        PROJECTIONS_CLI_VERSION: ${{ steps.install.outputs.cli-version }}
         # Deprecated and ignored: collect only warns when it's set (deprecations: action-trust-input).
         INPUT_TRUST: ${{ inputs.trust }}
         INPUT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
@@ -225,6 +227,7 @@ runs:
       env:
         PROJECTIONS_CLI: ${{ steps.install.outputs.cli-path }}
         PROJECTIONS_MANIFEST: ${{ steps.collect.outputs.manifest }}
+        PROJECTIONS_CLI_VERSION: ${{ steps.install.outputs.cli-version }}
         INPUT_SNAPSHOTS: ${{ inputs.snapshots }}
         INPUT_MAX_WIDTH: ${{ inputs.max-width }}
         INPUT_BROWSER: ${{ inputs.browser }}

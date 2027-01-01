@@ -10,7 +10,7 @@ import {spawnSync} from 'node:child_process'
 import {appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
 import {cliArguments} from './cli-arguments.mjs'
-import {baseRepositoryEvents, refusedEvent, trustInputSet, trustInputWarning} from './events.mjs'
+import {baseRepositoryEvents, legacyTrust, refusedEvent, trustInputSet, trustInputWarning} from './events.mjs'
 import {artifactManifest, eventSubject, readProfile, splitBatch, uploadsSarif} from './lib.mjs'
 import {failedVerifications, verificationAnnotations} from './verification.mjs'
 
@@ -49,7 +49,11 @@ const batchPath = path.join(work, 'batch.json')
 const sarifPath = uploadsSarif(environment.INPUT_SARIF === 'true', eventName, event, environment.GITHUB_REPOSITORY)
   ? path.join(work, 'projections.sarif')
   : undefined
-const args = ['-C', repo, ...cliArguments(subject, {output: batchPath, sarif: sarifPath})]
+// The CLI's version, as the install step read it (or once here): a CLI from before 0.17 gets --trust.
+const version = environment.PROJECTIONS_CLI_VERSION?.trim() || spawnSync(cli, ['--version'], {encoding: 'utf8'}).stdout?.trim() || 'unknown'
+const legacy = legacyTrust(version)
+if (legacy.note) console.log(legacy.note)
+const args = ['-C', repo, ...cliArguments(subject, {output: batchPath, sarif: sarifPath, trust: legacy.trust})]
 console.log(`projections ${args.join(' ')}`)
 const result = spawnSync(cli, args, {cwd: repo, stdio: 'inherit'})
 if (result.error) throw result.error
@@ -57,7 +61,6 @@ if (result.error) throw result.error
 if (!existsSync(batchPath)) throw new Error(`The Projections CLI failed with exit status ${result.status} before producing a result`)
 
 const [owner, name] = (environment.GITHUB_REPOSITORY ?? '').split('/')
-const version = spawnSync(cli, ['--version'], {encoding: 'utf8'}).stdout?.trim() || 'unknown'
 const {manifest, files} = splitBatch(JSON.parse(readFileSync(batchPath, 'utf8')), {
   subject,
   profile,

@@ -586,6 +586,9 @@ Reading the resulting artifact runs no extractor: the job summary,
 The `trust` input is deprecated and ignored, and goes in 0.19.0: remove it from
 the step. While it's set, the log warns.
 
+A CLI from before 0.17 that `version` or `cli-path` pins still gets `--trust`,
+and the log says so; a version the Action can't read counts as 0.17 or later.
+
 ## Migrating from `compare: true`
 
 Earlier versions of the Action could compare a pull request's merge base with

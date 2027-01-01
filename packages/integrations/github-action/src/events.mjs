@@ -38,3 +38,50 @@ export function refusedEvent(eventName) {
   }
   return `Projections runs on pull_request and push events, not ${eventName}.`
 }
+
+/** The first CLI release that runs projections' code without `--trust`, as the Action does since. */
+export const testRunnerRelease = '0.17.0'
+
+/** A CLI's `--version` line: `projections <major>.<minor>.<patch>`, with an optional pre-release and build. */
+const versionLine = /^projections (\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/u
+
+/**
+ * Whether the CLI whose `--version` printed `text` needs `--trust` to run projections' code, as every CLI before
+ * `testRunnerRelease` does: the Action passes it to such a CLI (one a `version` or `cli-path` pins) on the commands
+ * that took it, so a pinned CLI runs what a current one does. A pre-release of `testRunnerRelease` counts as that
+ * release, and a development build (`-dev.`, built from a checkout, such as `build-from-source`) as current. A version
+ * it can't read counts as current too: no flag. `note` says why, for the log, whenever it isn't a plain current release.
+ * @param {string | undefined} text
+ * @returns {{trust: boolean, note?: string}}
+ */
+export function legacyTrust(text) {
+  const line = (text ?? '').trim()
+  const match = versionLine.exec(line)
+  if (!match) {
+    return {
+      trust: false,
+      note: `Can't read the CLI's version from ${JSON.stringify(line)}, so the Action treats it as ${testRunnerRelease} or later and passes no --trust.`,
+    }
+  }
+  const [, ...threshold] = versionLine.exec(`projections ${testRunnerRelease}`) ?? []
+  const older = compareCores(match.slice(1, 4), threshold.slice(0, 3)) < 0
+  if (older && match[4]?.startsWith('dev.')) {
+    return {trust: false, note: `The CLI, ${line}, is a development build, so the Action treats it as current and passes no --trust.`}
+  } else if (older) {
+    return {
+      trust: true,
+      note: `The CLI, ${line}, predates ${testRunnerRelease}, which runs projections' code without --trust, so the Action passes --trust to it.`,
+    }
+  } else {
+    return {trust: false}
+  }
+}
+
+/** How two `[major, minor, patch]` version cores, as decimal strings, order: negative when `a` is older. */
+function compareCores(a, b) {
+  for (const [index, part] of a.entries()) {
+    const difference = Number(part) - Number(b[index])
+    if (difference !== 0) return difference
+  }
+  return 0
+}

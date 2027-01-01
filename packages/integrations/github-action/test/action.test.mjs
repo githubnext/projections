@@ -21,7 +21,7 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {Ajv2020} from 'ajv/dist/2020.js'
 import {cliArguments} from '../src/cli-arguments.mjs'
-import {baseRepositoryEvents, refusedEvent, trustInputSet} from '../src/events.mjs'
+import {baseRepositoryEvents, legacyTrust, refusedEvent, trustInputSet} from '../src/events.mjs'
 import {fakeGitHub} from './fake-github.mjs'
 import {
   artifactManifest,
@@ -321,6 +321,96 @@ test('on pull_request_target, workflow_run and issue_comment nothing is projecte
   // The deprecated trust input warns only when a workflow sets it.
   assert.deepEqual(['true', 'yes', 'false', '', undefined].map(trustInputSet), [true, true, false, false, false])
 })
+
+test('a CLI from before 0.17 gets --trust; 0.17 and later, a development build or an unreadable version get none', () => {
+  // Both sides of the line.
+  for (const version of ['projections 0.16.4', 'projections 0.9.0', 'projections 0.16.9-rc.1']) {
+    const {trust, note} = legacyTrust(version)
+    assert.equal(trust, true, version)
+    assert.match(note, /predates 0\.17\.0, .*passes --trust to it/u)
+  }
+  for (const version of ['projections 0.17.0', 'projections 0.17.0-rc.2', 'projections 0.18.3+build.5', 'projections 1.0.0\n']) {
+    assert.deepEqual(legacyTrust(version), {trust: false}, version)
+  }
+  // Built from a checkout (build-from-source, this repository's own CI): current, whatever its version says.
+  assert.equal(legacyTrust('projections 0.15.1-dev.615b45a').trust, false)
+  assert.match(legacyTrust('projections 0.15.1-dev.615b45a').note, /development build/u)
+  // Unreadable: treated as current, and the log says why.
+  for (const version of ['', undefined, 'unknown', 'projections v0.16.0', 'projections 0.16']) {
+    const {trust, note} = legacyTrust(version)
+    assert.equal(trust, false, String(version))
+    assert.match(note, /Can't read the CLI's version .*passes no --trust/u)
+  }
+  const subject = {kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('d')}
+  assert.deepEqual(cliArguments(subject, {output: 'o', trust: true}), [
+    'show',
+    '--all',
+    repeatedSha('d'),
+    '--json',
+    '--output',
+    'o',
+    '--trust',
+    '--in-place',
+  ])
+  assert.doesNotMatch(cliArguments(subject, {output: 'o'}).join(' '), /--trust/u)
+})
+
+test(
+  'the collect script passes --trust only to a CLI from before 0.17, by the version the install read or its own probe',
+  {skip: process.platform === 'win32' && 'Stands in for the CLI with a /bin/sh script'},
+  () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-action-'))
+    const batch = path.join(directory, 'stand-in-batch.json')
+    writeFileSync(batch, JSON.stringify({format: 'projections.batch', version: 0, operation: 'show', failed: 0, results: []}))
+    const eventPath = path.join(directory, 'event.json')
+    writeFileSync(eventPath, JSON.stringify({after: repeatedSha('d')}))
+    /** Runs collect.mjs with a stand-in CLI whose --version prints `probed`, returning its output and each call's arguments. */
+    const run = (probed, installVersion) => {
+      const calls = path.join(directory, 'calls.txt')
+      writeFileSync(calls, '')
+      const standIn = path.join(directory, 'projections')
+      writeFileSync(
+        standIn,
+        `#!/bin/sh\necho "$*" >> '${calls}'\nif [ "$1" = --version ]; then echo '${probed}'; exit 0; fi\n` +
+          `while [ $# -gt 0 ]; do if [ "$1" = --output ]; then cp '${batch}' "$2"; fi; shift; done\n`,
+      )
+      chmodSync(standIn, 0o755)
+      const result = spawnSync(process.execPath, [fileURLToPath(new URL('../src/collect.mjs', import.meta.url))], {
+        encoding: 'utf8',
+        env: {
+          PATH: process.env.PATH,
+          RUNNER_TEMP: directory,
+          PROJECTIONS_CLI: standIn,
+          ...(installVersion === undefined ? {} : {PROJECTIONS_CLI_VERSION: installVersion}),
+          INPUT_WORKING_DIRECTORY: directory,
+          GITHUB_EVENT_NAME: 'push',
+          GITHUB_EVENT_PATH: eventPath,
+          GITHUB_REF: 'refs/heads/main',
+          GITHUB_REPOSITORY: 'octo-org/delivery',
+        },
+      })
+      assert.equal(result.status, 0, result.stderr + result.stdout)
+      return {stdout: result.stdout, calls: readFileSync(calls, 'utf8').trim().split('\n')}
+    }
+    // The install step read the version (as it does for a version: or cli-path pin): no second probe.
+    const pinned = run('projections 9.9.9', 'projections 0.16.2')
+    assert.equal(pinned.calls.length, 1, pinned.calls.join('\n'))
+    assert.match(pinned.calls[0], /^-C \S+ show --all \S+ --json --output \S+ --trust --in-place$/u)
+    assert.match(pinned.stdout, /The CLI, projections 0\.16\.2, predates 0\.17\.0/u)
+    // Probed once, when the install step gave none.
+    const probed = run('projections 0.16.2')
+    assert.deepEqual(probed.calls.length, 2, probed.calls.join('\n'))
+    assert.equal(probed.calls[0], '--version')
+    assert.match(probed.calls[1], / --trust --in-place$/u)
+    const current = run('projections 0.17.0', 'projections 0.17.0')
+    assert.doesNotMatch(current.calls.join('\n'), /--trust/u)
+    assert.doesNotMatch(current.stdout, /--trust/u)
+    const unreadable = run('something else', 'something else')
+    assert.doesNotMatch(unreadable.calls.join('\n'), /--trust/u)
+    assert.match(unreadable.stdout, /Can't read the CLI's version from "something else", .*passes no --trust/u)
+    rmSync(directory, {recursive: true, force: true})
+  },
+)
 
 test(
   'the collect script refuses pull_request_target before running the CLI, whatever event a test stands in',
@@ -1004,7 +1094,7 @@ test('no Git command runs and no other run is looked up: collect projects GITHUB
 const fs = require('node:fs')
 const args = process.argv.slice(2)
 fs.appendFileSync(${JSON.stringify(log)}, 'projections ' + JSON.stringify(args) + '\\n')
-if (args[0] === '--version') console.log('projections 0.0.0')
+if (args[0] === '--version') console.log('projections 0.17.0')
 else fs.writeFileSync(args[args.indexOf('--output') + 1], JSON.stringify({format: 'projections.batch', version: 0, operation: 'show', failed: 0,
   results: [{id: 'files', status: 'extracted', extraction: {format: 'projections.extraction'}}]}))
 `,
@@ -1038,7 +1128,8 @@ else fs.writeFileSync(args[args.indexOf('--output') + 1], JSON.stringify({format
   }
 
   const {outputs} = collect(directory, checkout, 'pull_request', event, undefined, environment)
-  const [run, version] = commands()
+  // Its version first, once, to tell whether it predates 0.17; then the one run.
+  const [version, run] = commands()
   assert.equal(commands().length, 2, commands().join('\n'))
   assert.deepEqual(JSON.parse(run.slice('projections '.length)), [
     '-C',
@@ -2083,6 +2174,46 @@ test('snapshots: listed IDs, file names, what each projection renders, and where
   writeFileSync(path.join(directory, 'file'), bytes)
   assert.equal(gitBlobSha(bytes), git(directory, 'hash-object', 'file'))
 })
+
+test(
+  'the snapshot script passes --trust only to a CLI from before 0.17',
+  {skip: process.platform === 'win32' && 'Stands in for the CLI with a /bin/sh script'},
+  () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-action-'))
+    const manifestPath = path.join(directory, 'artifact', artifactManifest)
+    mkdirSync(path.dirname(manifestPath), {recursive: true})
+    writeFileSync(manifestPath, JSON.stringify({projections: [{id: 'files', status: 'extracted', path: 'projections/files.json'}]}))
+    // Draws nothing: each drawing fails, which the step reports as a warning, after logging the command.
+    const standIn = path.join(directory, 'projections')
+    writeFileSync(standIn, '#!/bin/sh\necho "projections: no browser" >&2\nexit 1\n')
+    chmodSync(standIn, 0o755)
+    const drawn = version => {
+      const result = spawnSync(process.execPath, [fileURLToPath(new URL('../src/snapshot.mjs', import.meta.url))], {
+        encoding: 'utf8',
+        env: {
+          PATH: process.env.PATH,
+          RUNNER_TEMP: directory,
+          PROJECTIONS_CLI: standIn,
+          PROJECTIONS_CLI_VERSION: version,
+          PROJECTIONS_MANIFEST: manifestPath,
+          INPUT_SNAPSHOTS: 'files',
+          INPUT_WORKING_DIRECTORY: directory,
+        },
+      })
+      assert.equal(result.status, 0, result.stderr + result.stdout)
+      return result.stdout.split('\n').filter(line => line.startsWith('projections -C '))
+    }
+    const old = drawn('projections 0.16.2')
+    assert.ok(old.length > 0)
+    for (const line of old) assert.match(line, / show --from .* --trust$/u)
+    for (const version of ['projections 0.17.0', 'unknown']) {
+      const lines = drawn(version)
+      assert.ok(lines.length > 0)
+      for (const line of lines) assert.doesNotMatch(line, /--trust/u)
+    }
+    rmSync(directory, {recursive: true, force: true})
+  },
+)
 
 test('the summary links the snapshots artifact, naming the projections it has snapshots of', () => {
   const manifest = {

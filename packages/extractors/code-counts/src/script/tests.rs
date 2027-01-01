@@ -8,8 +8,10 @@ use std::time::{Duration, Instant};
 /// The files of a large repository.
 const FILE_COUNT: usize = 50_000;
 
-/// The most that changing each of [`FILE_COUNT`] files may add to reading them.
-const MAX_ADDED: Duration = Duration::from_secs(3);
+/// How many times longer changing each of [`FILE_COUNT`] files may take than reading them: about 1.5 to 2.5 as each
+/// method finds a file at once, and about 50 if each scanned the files again. Against the read in the same run, it holds
+/// on a busy runner too.
+const MAX_SLOWER: u32 = 10;
 
 /// The time a stage that does `body` with each counted file (`file`, the `n`th) takes over [`FILE_COUNT`] files, and
 /// the statistics it leaves.
@@ -61,9 +63,6 @@ fn a_convention_over_every_file_of_a_large_repository_takes_time_in_proportion_t
     );
     assert_eq!(counted.len(), FILE_COUNT / 2);
     assert!(counted.iter().all(|counted| counted.test && counted.language == "Generated"));
-    // Classifying, grouping and leaving out every file adds about half a second to reading them in a debug build; if each
-    // scanned the files again, it would be billions of comparisons, tens of seconds. The bound leaves room for a slow
-    // runner.
-    let added = changing.saturating_sub(read);
-    assert!(added < MAX_ADDED, "{added:?} more than reading, {read:?}");
+    // Classifying, grouping and leaving out every file takes little longer than reading them.
+    assert!(changing < read * MAX_SLOWER, "{changing:?}, reading {read:?}");
 }

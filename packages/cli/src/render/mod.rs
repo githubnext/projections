@@ -80,10 +80,7 @@ pub fn extraction(document: &Value) -> String {
     let labels = Labels::new(extraction);
     let mut out = String::new();
     let _ = writeln!(out, "{}", heading(document));
-    match document["provenance"]["limitations"][0]
-        .as_str()
-        .filter(|limitation| limitation.starts_with("Supplied as extractor output"))
-    {
+    match crate::limitation::supplied_output_of(&document["provenance"]) {
         Some(limitation) => {
             let _ = writeln!(out, "{}", printable(limitation));
         }

@@ -7,6 +7,8 @@ use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
+use crate::limitation::{self, InPlace, Limitation};
+
 use super::{
     Runner,
     in_place::Check,
@@ -37,7 +39,7 @@ pub(super) struct Placement {
     pub(super) fidelity: &'static str,
     /// The examined Git tree.
     pub(super) tree: Option<String>,
-    pub(super) limitations: Vec<String>,
+    pub(super) limitations: Vec<Limitation>,
     pub(super) check: Option<Check>,
     /// The environment's prepare steps that applied: `{id, key}`.
     pub(super) prepared: Vec<Value>,
@@ -135,7 +137,7 @@ impl Runner {
                 strategy: None,
                 fidelity: "exact",
                 tree: examined.tree.clone(),
-                limitations: [examined.materialized_limitation().to_owned()].into_iter().chain(notes).collect(),
+                limitations: [examined.materialized_limitation()].into_iter().chain(notes).collect(),
                 check: None,
                 prepared: Vec::new(),
                 build_outputs: Vec::new(),
@@ -169,7 +171,7 @@ impl Runner {
                 strategy: None,
                 fidelity: "exact",
                 tree: examined.tree.clone(),
-                limitations: vec!["Read from immutable Git objects without checkout filters; nothing was materialized.".into()],
+                limitations: vec![limitation::git_objects()],
                 check: None,
                 prepared: Vec::new(),
                 build_outputs: Vec::new(),
@@ -187,7 +189,7 @@ impl Runner {
         let scripted = crate::extractors::script(definition).is_some();
         // The definition's program, from another revision: a copy of its own files, which nothing installs for, so the
         // extractor's imports resolve the working tree's installed packages, lent to it.
-        let program_directory = |held: &mut Vec<Revision>, lent: &mut Vec<Lent>, notes: &mut Vec<String>| -> Result<PathBuf> {
+        let program_directory = |held: &mut Vec<Revision>, lent: &mut Vec<Lent>, notes: &mut Vec<Limitation>| -> Result<PathBuf> {
             if program.repository == examined.repository {
                 return Ok(PathBuf::new());
             }
@@ -213,16 +215,10 @@ impl Runner {
                 Check::WorkingTree(tree) => Some(tree.clone()),
                 Check::Head { .. } => examined.tree.clone(),
             };
-            let limitation = match &check {
-                Check::WorkingTree(_) => {
-                    "Extracted in place in the working tree: its files are what Git lists (tracked, and untracked files it doesn't ignore), and tools may also read ignored files such as installed dependencies. The working tree's identity was checked before and after."
-                }
-                Check::Head { untracked: false } => {
-                    "Extracted in place in a clean checkout of this commit; tools may also read ignored files such as installed dependencies."
-                }
-                Check::Head { untracked: true } => {
-                    "Extracted in place (--in-place) in a checkout of this commit whose tracked files are unmodified; untracked and ignored files, such as build output, were present."
-                }
+            let checkout = match &check {
+                Check::WorkingTree(_) => InPlace::WorkingTree,
+                Check::Head { untracked: false } => InPlace::Clean,
+                Check::Head { untracked: true } => InPlace::Unmodified,
             };
             let files = Some(listing::files_list(&listing::on_disk(&repository, examined))?);
             return Ok(Placement {
@@ -235,7 +231,7 @@ impl Runner {
                 strategy: None,
                 fidelity: "exact",
                 tree,
-                limitations: [limitation.to_owned()].into_iter().chain(notes).collect(),
+                limitations: [limitation::in_place(checkout)].into_iter().chain(notes).collect(),
                 check: Some(check),
                 prepared: Vec::new(),
                 build_outputs: Vec::new(),
@@ -295,7 +291,7 @@ impl Runner {
                 let root = copy.root().to_path_buf();
                 let files = copy.files.clone();
                 held.push(copy);
-                limitations.push(examined.materialized_limitation().to_owned());
+                limitations.push(examined.materialized_limitation());
                 // A fresh copy's prepare runs are recorded beside it, so they always run.
                 let scratch = tempfile::Builder::new().prefix("projections-records-").tempdir()?;
                 // Its logs outlive it, so a failure's log can still be read: in the per-user cache, when there is one.
@@ -309,10 +305,7 @@ impl Runner {
             strategy => {
                 let lease = crate::workspaces::lease(self, commit, strategy, scope.as_deref())?;
                 limitations.extend(lease.notes.iter().cloned());
-                limitations.push(format!(
-                    "Extracted in a {} workspace Projections owns, checked out at this commit; ignored files from earlier uses (prepared dependencies, build caches) remain.",
-                    lease.strategy.as_str()
-                ));
+                limitations.push(limitation::workspace(lease.strategy.as_str()));
                 let files = listing::on_disk(&lease.root, examined);
                 (
                     "workspace",
@@ -333,7 +326,7 @@ impl Runner {
         // Declared, but they run repository code, which runs only with --trust.
         let selected = super::unprepared::selected(definition, environment.as_ref());
         let unprepared = super::unprepared::steps(&selected, environment.as_ref(), self.trust);
-        limitations.extend(unprepared.as_deref().map(super::unprepared::limitation));
+        limitations.extend(super::unprepared::limitation(&selected, environment.as_ref(), self.trust));
         let dependencies = match &environment {
             Some(environment) if !selected.is_empty() && self.trust => {
                 let keys = self.prepare_keys(examined, environment)?;
@@ -405,7 +398,7 @@ impl Runner {
         revision: &Revision,
         paths: Option<&[String]>,
         program: Option<&Value>,
-        notes: &mut Vec<String>,
+        notes: &mut Vec<Limitation>,
     ) -> Result<Revision> {
         let (copy, note) = self.materialize_within(revision, paths)?;
         notes.extend(note);

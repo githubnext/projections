@@ -621,8 +621,8 @@ fn rules_comparators_run_in_the_embedded_interpreter_and_are_validated() {
     );
     assert_eq!(validate_comparison_with(&overridden, Some(&rules)).unwrap(), overridden);
     assert_eq!(validate_comparison(&overridden).unwrap(), overridden);
-    // Its notices are recorded twice while decision 0093 replaces the string list: as English and as entries, in the
-    // CLI's words where it worded them. The note on what produced the sides is worded from `attribution`, which hosts
+    // Its notices are recorded twice while the string list is replaced in three steps (schema-publishing.md): as
+    // English and as entries, in the CLI's words where it worded them. The note on what produced the sides is worded from `attribution`, which hosts
     // word themselves, so it is English alone.
     let entries = overridden["noticeEntries"].as_array().unwrap();
     assert_eq!(

@@ -1,7 +1,8 @@
-//! What qualifies a comparison, or a projection a command shows (its notices), in the CLI's own words (decision 0119):
+//! What qualifies a comparison, or a projection a command shows (its notices), in the CLI's own words (decision 0222):
 //! each notice the CLI says is a message of its English catalog ([`crate::words`]), with its English formatted from
-//! that catalog. A comparison records each twice while 0093's three steps replace the string list: as its English in
-//! `notices`, and as `{message, words}` in `noticeEntries`, whose words hosts say in the viewer's language.
+//! that catalog. A comparison records each twice while the string list is replaced in three steps
+//! (docs/maintainers/schema-publishing.md#replacing-a-field): as its English in `notices`, and as `{message, words}` in
+//! `noticeEntries`, whose words hosts say in the viewer's language.
 //!
 //! A notice worded from a comparison's own data (what produced its sides, `attribution`, and the declared inputs a side
 //! lacks, `missingInputs`) is English alone ([`Notice::plain`]): its sentences join clauses that vary independently,

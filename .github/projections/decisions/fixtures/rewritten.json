@@ -4,7 +4,7 @@
   "entities": [
     {
       "id": "0001",
-      "kind": "invariant",
+      "kind": "decision",
       "label": "One engine serves every host",
       "data": {
         "file": ".decisions/0001-one-engine.md",
@@ -13,7 +13,6 @@
         "id": "0001",
         "title": "One engine serves every host",
         "status": "proposed",
-        "kind": "invariant",
         "date": "2026-12-01",
         "supersedes": [],
         "supersededBy": [],
@@ -53,7 +52,7 @@
     },
     {
       "id": "0003",
-      "kind": "principle",
+      "kind": "decision",
       "label": "Documentation is Markdown in the repository",
       "data": {
         "file": ".decisions/0003-docs-in-markdown.md",
@@ -62,7 +61,6 @@
         "id": "0003",
         "title": "Documentation is Markdown in the repository",
         "status": "proposed",
-        "kind": "principle",
         "date": "2026-12-03",
         "supersedes": [],
         "supersededBy": [],

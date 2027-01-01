@@ -1,4 +1,4 @@
-//! The CLI's own words (decision 0119): its English catalog, `messages/en.json`, which Rust embeds and formats each
+//! The CLI's own words (decision 0222): its English catalog, `messages/en.json`, which Rust embeds and formats each
 //! message's English from. A saved extraction's limitations ([`crate::limitation`]) and a comparison's notices
 //! ([`crate::notice`]) are its messages.
 

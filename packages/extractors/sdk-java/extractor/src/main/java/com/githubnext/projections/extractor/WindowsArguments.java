@@ -9,7 +9,7 @@ import java.util.Locale;
  * programs split it as Microsoft's C runtime does, so each argument is escaped for that, as Go's
  * {@code syscall.EscapeArg} escapes it, in the form the JDK's {@link ProcessBuilder} then passes on unchanged. An
  * argument the JDK would change, and one a batch file's {@code cmd.exe} would read as syntax, are refused: they couldn't
- * reach the tool as given (.decisions/0033-no-shell-string-parsing.md).
+ * reach the tool as given (.decisions/0217-shell-strings-are-never-parsed.md).
  */
 final class WindowsArguments {
     /** The characters {@code cmd.exe} reads as syntax in a batch file's arguments, wherever they are. */

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {formatMessage, messageArguments} from '../dist/presentation.js'
 
-// A producer's English catalog (decision 0119) is formatted by Rust for its fallback and here for viewers: the rules
+// A producer's English catalog (decision 0222) is formatted by Rust for its fallback and here for viewers: the rules
 // comparator's, the extractor SDK's and the CLI's tests format each sample below with the Engine's formatter, and this
 // test with `messageformat`.
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))

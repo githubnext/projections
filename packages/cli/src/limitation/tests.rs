@@ -107,7 +107,7 @@ fn a_saved_extraction_reads_with_its_limitations_as_entries_alone_but_not_with_n
         json!({"format": "projections.extraction", "version": 0, "projection": {"id": "services", "title": "Services", "renderer": "graph"},
             "extraction": extraction, "provenance": provenance, "digest": digest})
     };
-    // As writers will write it once they stop writing the strings (decision 0093): kept as it is.
+    // As writers will write it once they stop writing the strings (docs/maintainers/schema-publishing.md#replacing-a-field): kept as it is.
     let entries = json!({"limitationEntries": [{"message": "External toolchains are not installed or pinned automatically."}]});
     let read = crate::artifact::validate_extraction(&document(entries.clone())).unwrap();
     assert_eq!(read["provenance"]["limitationEntries"], entries["limitationEntries"]);

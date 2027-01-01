@@ -1,4 +1,4 @@
-// Texts as entries (decisions 0093 and 0119): a saved extraction's limitations and a comparison's notices, each its
+// Texts as entries (decision 0222): a saved extraction's limitations and a comparison's notices, each its
 // English and the CLI's words for it.
 import Type, {type TSchema} from 'typebox'
 import {maxMessageLength} from '../constants.js'
@@ -38,7 +38,7 @@ export const LimitationEntrySchema = entry('extraction-document', 'limitationEnt
   entry: 'One limitation of the extraction: what the run left out or relied on.',
 })
 
-/** A saved extraction's `provenance.limitations`, its limitations in English alone: deprecated for the entries (0093). */
+/** A saved extraction's `provenance.limitations`, its limitations in English alone: deprecated for the entries. */
 export const LimitationsField = Type.Optional(
   Type.Array(Type.String({minLength: 1}), {
     deprecated: true,

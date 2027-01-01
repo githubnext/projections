@@ -449,7 +449,8 @@ pub const MAX_NOTICES: usize = 20;
 pub const MAX_NOTICE_CHARS: usize = 4096;
 
 /// Records how the compared revisions define the projection differently on a
-/// comparison document, twice while decision 0093 replaces the string list:
+/// comparison document, twice while the string list is replaced in three steps
+/// (docs/maintainers/schema-publishing.md#replacing-a-field):
 /// their English (`notices`) and their entries (`noticeEntries`), in the same
 /// order. Notices are informational; an empty list is omitted.
 /// Its attribution notices ([`document_attribution_notices`]) are always among
@@ -503,9 +504,10 @@ fn comparison_notices(value: &Value) -> Result<Vec<Notice>> {
 }
 
 /// `validated`, a saved comparison validated again, with its notices in the forms `saved` holds them, as normalization
-/// keeps each form as written while decision 0093 replaces the string list: a comparison saved before entries keeps
-/// only `notices`, and one saved with entries alone keeps only `noticeEntries`. One saved with neither had no notices,
-/// so no form to keep: a notice added to it (`unreproduced`) is in both, as this CLI writes a comparison's.
+/// keeps each form as written while the string list is replaced
+/// (docs/maintainers/schema-publishing.md#replacing-a-field): a comparison saved before entries keeps only `notices`,
+/// and one saved with entries alone keeps only `noticeEntries`. One saved with neither had no notices, so no form to
+/// keep: a notice added to it (`unreproduced`) is in both, as this CLI writes a comparison's.
 fn in_saved_form(saved: &Value, mut validated: Value) -> Value {
     let dropped = match (saved.get("notices").is_some(), saved.get("noticeEntries").is_some()) {
         (true, false) => Some("noticeEntries"),

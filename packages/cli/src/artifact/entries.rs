@@ -1,4 +1,4 @@
-//! Entries that say a list of texts in a producer's words (decisions 0093 and 0119): a saved extraction's
+//! Entries that say a list of texts in a producer's words (decision 0222): a saved extraction's
 //! `provenance.limitationEntries` and a comparison's `noticeEntries`, each its English (`message`) and, where a producer
 //! said it in its catalog's words, those words (`words`), checked as the schema bounds them.
 

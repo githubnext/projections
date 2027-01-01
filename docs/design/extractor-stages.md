@@ -18,6 +18,12 @@ other families describe intended additions to their existing support libraries.
 - A shared renderer harness checks deterministic output for the same input and
   that an empty model renders without error. Visual and accessibility checks
   remain renderer-specific.
+- In every SDK and built-in library, the function that runs a composition as an
+  extractor process (reading the request on stdin, writing the result) is `run`
+  in the language's case; the one that returns the extraction without touching
+  stdin or stdout is `extract(request, compose)`; a lower-level function over an
+  analysis already loaded is `build`. A language's own entry point keeps the
+  name it requires (`fn main`, `func main`, `Main`).
 
 ## Common model
 

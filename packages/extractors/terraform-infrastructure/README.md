@@ -130,7 +130,7 @@ The [`terraform-plan` README](../terraform-plan/README.md) describes the core
 conformance test runs.
 
 **Without Rust (experimental):** a convention can be a
-[Starlark script](../../../docs/guides/starlark-scripts.md#terraform-plans) the
+[Starlark script](../../../docs/guides/starlark-modules.md#terraform-plans) the
 CLI runs itself, with no toolchain or build. Its stage goes after the graph
 stage and gets the shared graph context: it reads the resources and modules,
 their values with what Terraform marks sensitive already replaced, sets values

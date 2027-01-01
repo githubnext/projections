@@ -10,7 +10,8 @@
 # - Removing it deletes its entry, in the same pull request. A location that no longer matches fails `tools check`.
 # - Quote a value with characters YAML reads specially (`: `, `?`, `|`, `(`, or a leading backtick or quote).
 #
-# Fields a published v0 schema marks deprecated are also in packages/schemas/removed-in-v1.json (decision 0093).
+# Fields a published v0 schema marks deprecated are also in packages/schemas/removed-in-v1.json
+# (docs/maintainers/schema-publishing.md#replacing-a-field).
 deprecations:
   - id: kit-fold-label-locale
     kind: api
@@ -19,7 +20,7 @@ deprecations:
     deprecated: 0.15.0
     remove: 0.17.0
     issue: 1989
-    decision: '0099'
+    decision: '0222'
     locations:
       - {path: packages/renderers/kit/src/mass-fold/model.ts, contains: 'locale?'}
       - {path: packages/renderers/kit/src/change-groups/fold.ts, contains: 'locale?'}
@@ -32,7 +33,7 @@ deprecations:
     deprecated: 0.15.0
     remove: 0.17.0
     issue: 2006
-    decision: '0099'
+    decision: '0222'
     locations:
       - {path: packages/renderers/kit/src/react/messages.ts, contains: exportedUseKitMessage}
       - {path: packages/renderers/kit/src/react.ts, contains: useKitMessage}
@@ -52,11 +53,11 @@ deprecations:
   - id: definition-conventions-input
     kind: setting
     what: A definition's `inputs.conventions`, which `prisma-schema` and `go-orm-schema` read.
-    replacement: Ready-made stages a built-in's library exports, or a stage of the team's own (decision 0120).
+    replacement: Ready-made stages a built-in's library exports, or a stage of the team's own (decision 0210).
     deprecated: 0.15.0
     remove: 0.17.0
     issue: 2052
-    decision: '0120'
+    decision: '0210'
     note: Waits for registry publishing, as prisma-schema does. It goes with prisma-schema, and when go-orm-schema moves out as a Go module, whose goorm takes GORM's naming strategy as an option. `conventions/v0.json` stays additive within v0, in packages/schemas/removed-in-v1.json.
     locations:
       - packages/extractors/conventions
@@ -69,8 +70,7 @@ deprecations:
     deprecated: 0.15.0
     remove: 0.17.0
     issue: 2053
-    decision: '0116'
-    note: An interim registry bridge (decision 0102), so it stays until `@githubnext/projections-prisma` publishes to npm and covers what the built-in does. Pull request 2080 makes the built-in run the package and removes the Rust library.
+    note: An interim registry bridge (docs/builtins/README.md#interim-bundling), so it stays until `@githubnext/projections-prisma` publishes to npm and covers what the built-in does. Pull request 2080 makes the built-in run the package and removes the Rust library.
     locations:
       - packages/extractors/prisma-schema
       - .built-ins/extractors/prisma-schema.yaml
@@ -193,8 +193,8 @@ deprecations:
     deprecated: 0.17.0
     remove: 0.18.0
     issue: 1903
-    decision: '0093'
-    note: Writers stop writing it in 0.18.0 (decision 0093's second step); readers keep reading it, and the v0 schema keeps it, until extraction-document/v1, whose upgrade step builds entries from it (packages/schemas/removed-in-v1.json).
+    decision: '0222'
+    note: Writers stop writing it in 0.18.0 (the second step of docs/maintainers/schema-publishing.md#replacing-a-field); readers keep reading it, and the v0 schema keeps it, until extraction-document/v1, whose upgrade step builds entries from it (packages/schemas/removed-in-v1.json).
     locations:
       - {path: packages/schemas/src/typebox/entries.ts, contains: 'export const LimitationsField'}
       - {path: packages/cli/src/limitation/mod.rs, contains: 'pub(crate) fn recorded'}
@@ -211,8 +211,8 @@ deprecations:
     deprecated: 0.17.0
     remove: 0.18.0
     issue: 1903
-    decision: '0093'
-    note: Writers stop writing it in 0.18.0 (decision 0093's second step); readers keep reading it, and the v0 schemas keep it, until v1, whose upgrade step builds entries from it (packages/schemas/removed-in-v1.json).
+    decision: '0222'
+    note: Writers stop writing it in 0.18.0 (the second step of docs/maintainers/schema-publishing.md#replacing-a-field); readers keep reading it, and the v0 schemas keep it, until v1, whose upgrade step builds entries from it (packages/schemas/removed-in-v1.json).
     locations:
       - {path: packages/schemas/src/typebox/documents.ts, contains: 'noticeEntries: Type.Optional'}
       - {path: packages/schemas/src/typebox/cli.ts, contains: 'noticeEntries: Type.Optional'}

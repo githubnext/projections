@@ -1,7 +1,7 @@
 //! A copy of the files an extractor may read with no link in it, for an extractor whose runtime can't read without
 //! following links on this operating system (the Java SDK on Java 17 to 21, on Windows and macOS), as its definition's
 //! `extractor.linkFree` declares: `repository.linkFree` in its request
-//! ([0072](../../../../../.decisions/0072-runner-gives-a-link-free-copy.md)).
+//! ([0218](../../../../../.decisions/0218-declared-paths-stay-in-the-repository.md)).
 //!
 //! Each file is opened with the SDK's [`open_beneath`], which holds each directory on the way open and opens the next
 //! name relative to it, never following a link, so nothing swapped in while the copy is made can lead it out of the

@@ -140,7 +140,7 @@ pub(crate) const FIXED: [(&str, &str); 3] = [("LANG", "C.UTF-8"), ("LC_ALL", "C.
 /// Windows' machine-wide locations and settings, which every process the runner
 /// starts on Windows receives from this process, as it receives `SystemRoot`:
 /// each is the same for every user of the machine and says nothing about any of
-/// them (decision 0032, `.decisions/0032-extractors-get-the-machine.md`).
+/// them (decision 0215, `.decisions/0215-extractors-get-the-machine-not-the-user.md`).
 /// Windows toolchains read them from the environment rather than from the
 /// system, and fail without them:
 ///

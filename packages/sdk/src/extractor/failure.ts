@@ -1,5 +1,5 @@
 // A failure's summary (docs/contracts/extractors.md#failures-and-warnings): what an error the extractor didn't report
-// with `fail` says where others read it, only in the SDK's words (.decisions/0034-failure-summaries-are-the-sdks-words.md),
+// with `fail` says where others read it, only in the SDK's words (.decisions/0216-shared-summaries-hold-authored-words.md),
 // which report.ts writes as the failure report.
 import {toolFailure} from './child-process.ts'
 import {MAX_FAILURE_CAUSES, MAX_SUMMARY_CHARS} from './constants.ts'
@@ -60,7 +60,7 @@ function typeOf(thrown: unknown): string | undefined {
 
 /**
  * What a failure report's summary shares of an error the extractor didn't report with `fail()`
- * (.decisions/0034-failure-summaries-are-the-sdks-words.md): `'sdk'`, only the SDK's words (the default), or
+ * (.decisions/0216-shared-summaries-hold-authored-words.md): `'sdk'`, only the SDK's words (the default), or
  * `'messages'`, the error's messages, its causes' outermost first, a failed child process still said only in the SDK's
  * words. Choosing `'messages'` designates your errors' messages for output, shared beyond the run's log (a pull request
  * comment, a CI artifact): you are responsible for none of them holding a tool's output or a secret. Either way the
@@ -99,7 +99,7 @@ export function failureSummary(error: unknown, chosen: Summaries = shared.summar
 
 /**
  * A failure's summary ({@link failureSummary}) and, in the SDK's own words, those words as messages of the SDKs'
- * catalog, shown in order (decision 0119): none with messages shared, which are the extractor's own.
+ * catalog, shown in order (decision 0222): none with messages shared, which are the extractor's own.
  */
 export function failureSaid(error: unknown, chosen: Summaries = shared.summaries): FailureSaid {
   // What a failed tool wrote, in its whole message, which no other message may share.

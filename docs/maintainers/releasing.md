@@ -115,8 +115,8 @@ doesn't match the CLI's version.
 
 A major release (`1.0.0`, `2.0.0` and their prereleases) replaces the schema
 versions before it, so it requires the removal ledger for that major to have no
-entries ([0093](../../.decisions/0093-schema-field-replaced-in-three-steps.md)).
-For `1.0.0` that's
+entries ([replacing a field](schema-publishing.md#replacing-a-field)). For
+`1.0.0` that's
 [`packages/schemas/removed-in-v1.json`](../../packages/schemas/removed-in-v1.json):
 every field in its `removals` must already be left out of its schema's next
 major, and its entry moved by hand to `removed`.
@@ -284,18 +284,17 @@ first release:
    fragment for the next release.
 2. Wait for `main`'s own CI to pass at the release's commit: a release is tagged
    only from a commit whose own full run passed
-   ([decision 0051](../../.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md)).
-   A push to `main` usually runs only a smoke set, but the version bump changes
-   the root `Cargo.toml`, so its push runs everything, on every platform. The
-   release approval checks for that run and refuses to publish without one: if
-   the tagged commit has none (it isn't the bump's commit, or that run failed),
-   run the Projections workflow on the tag
-   (`gh workflow run ci.yml --ref v0.2.0`) and re-run the approval once it
-   passes. Before opening the version pull request, check
-   [the last known good commit](last-known-good.md#releasing): if `main` has
-   failed full runs since it, the bump's own run is likely to fail too. A
-   proposal to cut releases from that commit instead, so a release's code and
-   notes are pinned once approved, is in
+   ([decision 0226](../../.decisions/0226-merge-on-own-checks.md)). A push to
+   `main` usually runs only a smoke set, but the version bump changes the root
+   `Cargo.toml`, so its push runs everything, on every platform. The release
+   approval checks for that run and refuses to publish without one: if the
+   tagged commit has none (it isn't the bump's commit, or that run failed), run
+   the Projections workflow on the tag (`gh workflow run ci.yml --ref v0.2.0`)
+   and re-run the approval once it passes. Before opening the version pull
+   request, check [the last known good commit](last-known-good.md#releasing): if
+   `main` has failed full runs since it, the bump's own run is likely to fail
+   too. A proposal to cut releases from that commit instead, so a release's code
+   and notes are pinned once approved, is in
    [pinning a release](../design/proposals/last-known-good.md#pinning-a-release).
 3. Create and push the tag. Tag rulesets restrict `v*.*.*` creation to
    maintainers and prevent moving or deleting tags afterward:
@@ -484,63 +483,8 @@ leave `v0` untouched.
 
 ## Recovering a failed release
 
-Release tags are immutable, and a release runs the workflows at its tag, so a
-fixed workflow can't rerun a release whose tag already exists. Rerunning the
-run's failed jobs (`gh run rerun <run> --failed`) only helps when the failure
-was transient. Otherwise, if the run got past **Release approval / Approve and
-attest** (the assets are built, proved, approved and attested), finish the
-release by hand from that run's artifacts. Don't do this for a run that failed
-before approval: the approval is the release's human review, so cut a new
-version instead.
-
-1. Download the assets that announce would attach: every `artifacts-*` artifact
-   except the granular manifests.
-
-   ```sh
-   tag=v0.2.0
-   run=<the Release run's ID>
-   gh run download "$run" --pattern 'artifacts-*' --dir downloaded
-   mkdir release
-   find downloaded -type f ! -name '*-dist-manifest.json' -exec cp {} release/ \;
-   ```
-
-2. Write the notes from `dist-manifest.json`, fitted to GitHub's limit as the
-   workflow would. Run the script from an up-to-date checkout of the default
-   branch, since an older tag may not have it, with the tag's `CHANGELOG.md`,
-   which the Fixes link points into:
-
-   ```sh
-   git fetch origin tag "$tag"
-   git show "$tag:CHANGELOG.md" > changelog-at-tag.md
-   node tools/scripts/release-notes.mjs draft --manifest release/dist-manifest.json \
-     --tag "$tag" --changelog changelog-at-tag.md --out notes
-   ```
-
-3. Create the release with every asset (add `--prerelease` for a prerelease). If
-   the run already drafted it, upload the assets to that draft and publish it
-   instead: `--clobber` replaces any a failed announce job uploaded, which is
-   also why rerunning announce alone fails after a partial upload:
-
-   ```sh
-   gh release create "$tag" --verify-tag --title "$(cat notes/title)" --notes-file notes/notes.md release/*
-   # or, with a draft (already a prerelease if it should be): gh release upload "$tag" release/* --clobber && gh release edit "$tag" --draft=false
-   ```
-
-4. Start the post-announce workflows the run never reached:
-
-   ```sh
-   gh workflow run publish-schemas.yml --ref "$tag" -f tag="$tag"
-   gh workflow run schemas-pages.yml --ref main
-   gh workflow run publish-npm.yml --ref "$tag" -f tag="$tag"
-   gh workflow run move-major-tag.yml --ref "$tag" -f tag="$tag"
-   ```
-
-   Schemas on GitHub Pages builds from every published release on the default
-   branch, so it takes no tag. Each is safe to run again. Schemas on GitHub
-   Pages and the major version tag never go backwards. But if a newer stable
-   release is already published, skip Publish schemas and Publish npm package:
-   they'd replace that release's current schemas with this tag's, and move npm's
-   `latest` tag back to this version.
+If a release run fails, follow
+[recovering a failed release](release-recovery.md).
 
 ## Trying a release locally
 

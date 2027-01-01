@@ -154,7 +154,7 @@ exclude = [
   # reports.
   "packages/extractors/rails-schema/tests/fixtures/corpus/*.jsonl",
   "packages/extractors/sdk-ruby/rails/test/fixtures/snapshot/snapshot.json",
-  # A producer's English catalog (decision 0119): MessageFormat 2 sources by message ID, which its producer parses as
+  # A producer's English catalog (decision 0222): MessageFormat 2 sources by message ID, which its producer parses as
   # it embeds the catalog, its tests format, and the renderer SDK's tests format with `messageformat`; and the sample
   # arguments those tests format each message with, in a test-only format.
   "packages/cli/messages/en.json",
@@ -530,6 +530,11 @@ schema = "./packages/schemas/internal/sdk-protocol.json"
 # The scope-globs family's cases are protocol cases, generated (packages/cli/src/runtime/scope/corpus.rs).
 [[schemas.associations]]
 file = "packages/schemas/fixtures/sdk/scope-globs.json"
+schema = "./packages/schemas/internal/sdk-protocol.json"
+
+# The declared-paths family's cases are protocol cases too, with links and files beside the revision.
+[[schemas.associations]]
+file = "packages/schemas/fixtures/sdk/declared-paths.json"
 schema = "./packages/schemas/internal/sdk-protocol.json"
 
 [[schemas.associations]]

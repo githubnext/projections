@@ -435,16 +435,16 @@ a nonempty string of up to 4,096 characters) and, where the CLI wrote it, its
 words (`words`): a message of the CLI's catalog
 ([`packages/cli/messages/en.json`](../../packages/cli/messages/en.json)) with
 its arguments, which hosts word in the viewer's language
-([0119](../../.decisions/0119-producer-words-are-a-catalog-beside-it.md)). The
-notices worded from the comparison's own data, its [attribution](#attribution)'s
-lead and note and the declared inputs a side lacks (`missingInputs`), have no
-words: hosts word them from that data.
+([0222](../../.decisions/0222-words-chosen-at-the-edge.md)). The notices worded
+from the comparison's own data, its [attribution](#attribution)'s lead and note
+and the declared inputs a side lacks (`missingInputs`), have no words: hosts
+word them from that data.
 
 `notices` says the same notices in English alone, in the same order. It is
 deprecated for `noticeEntries`
-([0093](../../.decisions/0093-schema-field-replaced-in-three-steps.md)): the CLI
-writes both, and a reader prefers the entries, reading `notices` only in a
-comparison saved before Projections recorded them. When the CLI validates a
+([replacing a field](../maintainers/schema-publishing.md#replacing-a-field)):
+the CLI writes both, and a reader prefers the entries, reading `notices` only in
+a comparison saved before Projections recorded them. When the CLI validates a
 saved comparison, it keeps the forms it was saved with, and refuses entries
 whose English isn't its `notices`.
 

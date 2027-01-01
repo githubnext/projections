@@ -45,7 +45,7 @@ handshake by sending `ready`.
   `rendered`) and `extendedNouns` (`true` when the host reads a summary noun's
   `definition`; see the summary bar below).
 - `messages`, in `init` and `environment`, is words from catalogs above the
-  renderer's own (decision 0099): `definition`, a map from each BCP 47 locale of
+  renderer's own (decision 0222): `definition`, a map from each BCP 47 locale of
   the frame's chain (`localeChain(locale)`: `pt-BR`, `pt`, `en`) to the
   definition's catalog in it. A key that starts with `/` is a JSON Pointer to
   the definition's own text (`/title`, `/presentation/noun`,

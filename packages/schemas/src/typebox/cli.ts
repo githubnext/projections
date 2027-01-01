@@ -62,12 +62,12 @@ export const CliListSchema = define(
           requiresTrust: Type.Boolean({
             deprecated: true,
             description:
-              "Deprecated, and always false: every command but `projections pr` runs projections' code, as a test runner runs tests, so none needs `--trust`.",
+              "Deprecated, and always false: every command runs projections' code, as a test runner runs tests, so none needs `--trust`.",
           }),
           rendererRequiresTrust: Type.Boolean({
             deprecated: true,
             description:
-              "Deprecated, and always false: every command but `projections pr` runs projections' code, as a test runner runs tests, so none needs `--trust`.",
+              "Deprecated, and always false: every command runs projections' code, as a test runner runs tests, so none needs `--trust`.",
           }),
           source: Type.Union([Type.Literal('defined'), Type.Literal('default')], {
             description:
@@ -220,12 +220,18 @@ export const CliPullRequestSchema = define(
       head: Type.String(),
       mergeBase: Type.String(),
       fork: Type.Boolean(),
-      execution: Type.Literal('untrusted'),
+      execution: Type.Union([Type.Literal('trusted'), Type.Literal('untrusted')], {
+        description:
+          "How the comparison ran: `trusted` from 0.17, as every command runs projections' code, as a test runner runs tests; `untrusted` before.",
+      }),
       definition: Type.Literal('base'),
       changedProjections: Type.Array(Closed({id: Identifier, notices: Type.Array(Type.String())})),
       comparisons: CliBatchSchema,
     },
-    {description: "A pull request reviewed without running its code, with the base's definitions (`projections pr --json`)."},
+    {
+      description:
+        "A pull request's head compared with its merge base, as `projections compare` does, with the base's definitions (`projections pr --json`). Deprecated with `projections pr`, which is removed in 0.19.0 (deprecations: cli-pr-command).",
+    },
   ),
 )
 

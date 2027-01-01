@@ -75,7 +75,7 @@ export const CliErrorReportSchema = define(
         ],
         {
           description:
-            "What failed. `TRUST_REQUIRED` comes only from `projections pr`, which runs no repository code: every other command runs projections' code, as a test runner runs tests.",
+            "What failed. `TRUST_REQUIRED` is deprecated: no command reports it any more, as every command runs projections' code, as a test runner runs tests.",
         },
       ),
       message: Type.String(),

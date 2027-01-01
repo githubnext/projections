@@ -321,8 +321,12 @@ impl Runner {
         }
     }
 
-    /// The working tree's well-known lockfiles (tracked or untracked, not ignored).
+    /// The working tree's well-known lockfiles (tracked or untracked, not ignored): none in a bare repository, which has
+    /// no working tree (`projections pr`'s cache).
     pub(super) fn working_lockfiles(&self) -> Result<Vec<String>> {
+        if !self.has_working_tree()? {
+            return Ok(Vec::new());
+        }
         let root = self.repository_root()?;
         let mut arguments = vec![
             "ls-files".to_owned(),

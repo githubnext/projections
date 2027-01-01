@@ -41,7 +41,7 @@ export const SweepProjectionSchema = Type.Object({
   status: Type.Enum(['ready', 'trust', 'failed', 'blocked']),
   requiresTrust: Type.Optional(
     Type.Boolean({
-      description: "Always false: every command but `projections pr` runs projections' code (deprecations: list-requires-trust).",
+      description: "Always false: every command runs projections' code (deprecations: list-requires-trust).",
     }),
   ),
   error: Type.Optional(Type.String()),
@@ -128,7 +128,7 @@ export const ExploreCandidateSchema = Type.Object({
   schema: Type.String(),
   renderer: Type.String(),
   requiresTrust: Type.Boolean({
-    description: "Always false: every command but `projections pr` runs projections' code (deprecations: list-requires-trust).",
+    description: "Always false: every command runs projections' code (deprecations: list-requires-trust).",
   }),
   prepares: Type.Optional(Type.Array(Type.String(), {description: "The environment's prepare steps it runs, which run repository code."})),
   timeoutMs: Type.Optional(
@@ -390,10 +390,10 @@ export const PullPairResponseSchema = Type.Object({before: Type.String(), after:
 export const DefinitionPolicySchema = Type.Object({
   id: Type.String(),
   requiresTrust: Type.Boolean({
-    description: "Always false: every command but `projections pr` runs projections' code (deprecations: list-requires-trust).",
+    description: "Always false: every command runs projections' code (deprecations: list-requires-trust).",
   }),
   rendererRequiresTrust: Type.Boolean({
-    description: "Always false: every command but `projections pr` runs projections' code (deprecations: list-requires-trust).",
+    description: "Always false: every command runs projections' code (deprecations: list-requires-trust).",
   }),
   rendererDevServer: Type.Optional(Type.String({description: "The working tree's custom renderer's development server."})),
   scenarios: Type.Optional(Type.String({description: "Its renderer package's sample scenarios file, relative to the repository."})),

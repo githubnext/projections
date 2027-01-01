@@ -41,8 +41,8 @@ Each page below covers one part of the runner:
   isolation.
 - [Batch runs and saved documents](runner/batches.md) covers `--all` runs, saved
   scenarios, and saved extraction and comparison documents.
-- [Untrusted pull request review](runner/pull-requests.md) explains how to
-  review a pull request with `pr` without executing its code.
+- [Comparing a pull request](runner/pull-requests.md) explains how to fetch a
+  pull request's head and compare it, and the deprecated `pr`.
 - [How the runner finds a command's program](runner/program-search.md) covers a
   bare `python3` or `python`, the search with and without `--trust`, and
   Windows' extensions and batch files.

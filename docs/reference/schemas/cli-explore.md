@@ -43,7 +43,7 @@ A built-in projection that applies to the repository, as a trial definition.
 | `extractor` | [`identifier`](definition.md#identifier) | Yes |  |
 | `schema` | string | Yes | The domain schema its extractions use, such as `graph/v0`. |
 | `renderer` | string | Yes |  |
-| `requiresTrust` | boolean | Yes | Deprecated, and always false: every command but `projections pr` runs projections' code, as a test runner runs tests, so none needs `--trust`. |
+| `requiresTrust` | boolean | Yes | Deprecated, and always false: every command runs projections' code, as a test runner runs tests, so none needs `--trust`. |
 | `prepares` | array of string |  | The environment's prepare steps it runs, in a workspace, before reading another revision: they run repository code. |
 | `timeoutMs` | integer |  | How long its extractor may run, in milliseconds: an adopted candidate's definition's `execution.timeoutMs`, else the proposal's, else the extractor's default. At least 1. At most 3600000. |
 | `basis` | object | Yes | Why it was proposed: the detection pattern that matched, how many files and the first few. |

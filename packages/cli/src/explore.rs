@@ -341,7 +341,7 @@ fn candidate(descriptor: &Value, id: &str, basis: Value, adopted: Option<&str>, 
         "extractor": descriptor["id"],
         "schema": descriptor["schema"],
         "renderer": descriptor["renderer"],
-        // Deprecated and always false, as every command but `projections pr` runs projections' code
+        // Deprecated and always false, as every command runs projections' code
         // (deprecations: list-requires-trust).
         "requiresTrust": false,
         "basis": basis,

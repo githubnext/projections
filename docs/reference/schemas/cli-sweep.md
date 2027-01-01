@@ -51,7 +51,7 @@ One projection of the sweep, and its tally over the changes it sampled.
 |---|---|---|---|
 | `projection` | string | Yes | The projection, as given: a failed row keeps an ID that names no definition. |
 | `status` | [`projectionStatus`](#projectionstatus) | Yes |  |
-| `requiresTrust` | boolean |  | Deprecated, and always false: every command but `projections pr` runs projections' code, as a test runner runs tests, so none needs `--trust`. |
+| `requiresTrust` | boolean |  | Deprecated, and always false: every command runs projections' code, as a test runner runs tests, so none needs `--trust`. |
 | `error` | string |  | Why it was skipped or failed; for a `blocked` projection, the first error of its extractions, or, when it has `needs`, what it needs before it can run. |
 | `needs` | array of [`need`](cli-explore.md#need) |  | The needs explore reported for a candidate. For a `blocked` one not swept (it has no tally), all of them, at least one unmet, each message saying what meets it; its `error` names those that stop it, and name it with `-p` to sweep it anyway. For one swept, those a failure may come from: all of them offline, and online all but the `network` ones, which a sweep that can download meets. Its `error` names them when every extraction failed. |
 | `prepares` | array of string |  | For a projection an untrusted sweep skipped (`status` `trust`) because it runs the environment's prepare steps, which run repository code: those steps. |

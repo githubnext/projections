@@ -669,7 +669,7 @@ fn artifacts_reject_duplicate_keys_and_no_overwrite_outputs() {
 
 #[test]
 #[cfg_attr(windows, ignore = "Uses /bin/sh gh and git stand-ins")]
-fn native_pr_acquires_actual_immutable_git_objects_and_never_grants_trust() {
+fn native_pr_acquires_actual_immutable_git_objects_and_compares_them_as_compare_does() {
     acquires_pull_request("sha1");
 }
 
@@ -680,7 +680,7 @@ fn native_pr_acquires_a_sha256_repository_s_commits() {
 }
 
 /// `projections pr` on a repository of Git's `format` object format: it fetches the pull request's actual commits
-/// into its cache and compares them, running nothing it wasn't trusted to.
+/// into its cache and compares them as `compare` does, running projections' code, and says it is deprecated.
 fn acquires_pull_request(format: &str) {
     let root = fixture_in(format);
     let marker = root.path().join("must-not-execute");
@@ -690,23 +690,35 @@ fn acquires_pull_request(format: &str) {
         serde_json::to_vec(&json!({"id":"files","extractor":"repository-map","renderer":"file-packing"})).unwrap(),
     )
     .unwrap();
+    let raw = serde_json::to_string(&state("custom")).unwrap();
     definition(
         root.path(),
         "custom",
-        vec!["/bin/sh".into(), "-c".into(), format!("printf ran > '{}'", marker.display())],
+        vec![
+            "/bin/sh".into(),
+            "-c".into(),
+            format!("printf ran > '{}'; printf '%s' '{raw}'", marker.display()),
+        ],
     );
     let before = commit(root.path());
     fs::write(root.path().join("new.txt"), "actual PR change").unwrap();
     let after = commit(root.path());
     let (output, args) = review_pull_request(root.path(), &before, &after, &["--json", "--id", "files", "--id", "custom"]);
-    assert!(!output.status.success(), "Per-item trust failure must set unsuccessful exit");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    assert!(
+        stderr.contains("projections pr is deprecated")
+            && stderr.contains("git fetch origin pull/11/head, then projections compare main...FETCH_HEAD"),
+        "{stderr}"
+    );
     let review = first_document(&String::from_utf8_lossy(&output.stdout));
-    assert_eq!(review["execution"], "untrusted");
+    assert_eq!(review["execution"], "trusted");
     assert_eq!(review["mergeBase"], before);
     assert_eq!(review["head"], after);
     assert_eq!(review["fork"], true);
-    assert_eq!(review["comparisons"]["failed"], 1);
-    assert!(!marker.exists());
+    assert_eq!(review["comparisons"]["failed"], 0, "{review}");
+    // The custom extractor ran, as it does under compare.
+    assert!(marker.exists());
     assert!(
         review["comparisons"]["results"]
             .as_array()

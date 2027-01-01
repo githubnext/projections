@@ -60,35 +60,35 @@
     {
       "schema": "cli/list/v0",
       "pointer": "/properties/projections/items/properties/requiresTrust",
-      "replacement": "None: every command but `projections pr` runs projections' code, as a test runner runs tests, so none needs `--trust` and the field is always false.",
+      "replacement": "None: every command runs projections' code, as a test runner runs tests, so none needs `--trust` and the field is always false.",
       "upgrade": "Dropped.",
       "decision": "0016"
     },
     {
       "schema": "cli/list/v0",
       "pointer": "/properties/projections/items/properties/rendererRequiresTrust",
-      "replacement": "None: every command but `projections pr` runs projections' code, as a test runner runs tests, so none needs `--trust` and the field is always false.",
+      "replacement": "None: every command runs projections' code, as a test runner runs tests, so none needs `--trust` and the field is always false.",
       "upgrade": "Dropped.",
       "decision": "0016"
     },
     {
       "schema": "cli/explore/v0",
       "pointer": "/$defs/candidate/properties/requiresTrust",
-      "replacement": "None: every command but `projections pr` runs projections' code, as a test runner runs tests, so none needs `--trust` and the field is always false.",
+      "replacement": "None: every command runs projections' code, as a test runner runs tests, so none needs `--trust` and the field is always false.",
       "upgrade": "Dropped.",
       "decision": "0016"
     },
     {
       "schema": "cli/sweep/v0",
       "pointer": "/$defs/projection/properties/requiresTrust",
-      "replacement": "None: every command but `projections pr` runs projections' code, as a test runner runs tests, so none needs `--trust` and the field is always false.",
+      "replacement": "None: every command runs projections' code, as a test runner runs tests, so none needs `--trust` and the field is always false.",
       "upgrade": "Dropped.",
       "decision": "0016"
     },
     {
       "schema": "cli/sweep-line/v0",
       "pointer": "/$defs/projection/properties/requiresTrust",
-      "replacement": "None: every command but `projections pr` runs projections' code, as a test runner runs tests, so none needs `--trust` and the field is always false.",
+      "replacement": "None: every command runs projections' code, as a test runner runs tests, so none needs `--trust` and the field is always false.",
       "upgrade": "Dropped.",
       "decision": "0016"
     }

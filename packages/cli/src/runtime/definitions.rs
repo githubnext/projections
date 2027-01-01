@@ -296,7 +296,7 @@ impl Runner {
     }
 
     /// What using a definition requires, shared by `list` and the Inspector: `requiresTrust` and
-    /// `rendererRequiresTrust`, deprecated and always false, as every command but `projections pr` runs projections'
+    /// `rendererRequiresTrust`, deprecated and always false, as every command runs projections'
     /// code (deprecations: list-requires-trust).
     pub fn policy(_definition: &Value) -> Value {
         json!({

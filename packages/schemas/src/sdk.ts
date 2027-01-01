@@ -121,8 +121,7 @@ export const sdkConstants: readonly SdkConstant[] = [
 export const sdkCodes: readonly SdkCode[] = [
   {
     code: 'TRUST_REQUIRED',
-    description:
-      "The extractor runs repository code, and the run is not trusted: only `projections pr`'s runs aren't, as every other command runs projections' code.",
+    description: "Deprecated: no run is untrusted any more, as every command runs projections' code, so no extractor reports it.",
   },
   {code: 'INVALID_DEFINITION', description: "The projection's definition is not valid."},
   {code: 'BUILD_OUTPUTS_UNAVAILABLE', description: 'Build outputs the definition declares are not there.'},

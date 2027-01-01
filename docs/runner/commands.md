@@ -38,7 +38,7 @@ projections compare main..HEAD --all --json  # every projection, as a batch docu
 projections compare main..HEAD -p files --png change.png --mode side-by-side --color-mode dark --scale 2
 projections bookmark list
 projections bookmark run                     # every saved comparison
-projections pr https://github.com/acme/service/pull/42
+git fetch origin pull/42/head && projections compare main...FETCH_HEAD  # a pull request
 
 projections extractor list
 projections extractor view repository-map
@@ -260,8 +260,10 @@ projections validate /tmp/services.extraction.json
   with a bookmark created before the projection existed). Override with
   `--definition base|head` to insist on one side, or `--definition-revision REV`
   to apply a single revision's definition to every bookmark.
-- `pr NUMBER|URL` runs an untrusted review of an existing GitHub pull request;
-  see [Untrusted pull request review](pull-requests.md).
+- `pr NUMBER|URL` is deprecated, and removed in 0.19.0: it fetches a GitHub pull
+  request's head and compares it with its merge base, as
+  `git fetch origin pull/N/head` then `projections compare main...FETCH_HEAD`
+  do, which you run instead; see [Comparing a pull request](pull-requests.md).
 - `extractor list` and `extractor view ID` list built-in extractors and show
   each one's inputs, schema, renderer, execution policy, and definition
   template.
@@ -321,10 +323,11 @@ stdout so scripts and agents can handle them programmatically:
 }
 ```
 
-The `code` field is one of `TRUST_REQUIRED`, `INSTALL_NEEDS_NETWORK`,
-`EXTRACTOR_FAILED` (with `stderr`), `INVALID_EXTRACTION`, `INVALID_INPUT`,
-`INVALID_DEFINITION`, or `ERROR` (also a run the CLI stopped: Ctrl+C, SIGTERM or
-a bound it enforces). Failed processes are named by filename (or a built-in's
+The `code` field is one of `INSTALL_NEEDS_NETWORK`, `EXTRACTOR_FAILED` (with
+`stderr`), `INVALID_EXTRACTION`, `INVALID_INPUT`, `INVALID_DEFINITION`, or
+`ERROR` (also a run the CLI stopped: Ctrl+C, SIGTERM or a bound it enforces).
+`TRUST_REQUIRED` is deprecated: no command reports it any more, as every command
+runs projections' code. Failed processes are named by filename (or a built-in's
 extractor ID), never by absolute path. The Inspector and VS Code extension show
 the extractor's error once, as its key stderr line (an `Extractor <id>:`
 message, the first `Error:`-style line, a Python traceback's last line, or a

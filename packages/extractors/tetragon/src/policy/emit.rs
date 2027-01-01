@@ -2,7 +2,7 @@
 //! the binaries and workloads each selector matches.
 
 use super::fields::{MAX_SELECTORS, SELECTOR_FIELDS};
-use super::values::{evidence, list, locate, object, rest, unmodelled, yaml_value};
+use super::values::{evidence, keep_unmodeled, list, locate, object, rest, unmodeled, yaml_value};
 use super::{Model, Policy, Probe, Site, Summary};
 use anyhow::{Result, ensure};
 use projections_extractor_sdk::{LabelFormat, label_format, percent};
@@ -69,7 +69,7 @@ impl Policy<'_> {
                 (false, None) => format!("#{}", index + 1),
             };
             let id = format!("selector:{}/{}", rest(&probe_id), percent(&local));
-            let extra = unmodelled(selector, SELECTOR_FIELDS, &selector_path, &mut model.limitations);
+            let extra = unmodeled(selector, SELECTOR_FIELDS, &selector_path, &mut model.limitations);
             let selector = self.expand_macros(selector, &selector_path)?;
             let mut data = self.selector(&selector, &selector_path, args, data_args, item, &mut model.limitations)?;
             data["ordinal"] = json!(index + 1);
@@ -80,7 +80,7 @@ impl Policy<'_> {
                 data["label"] = json!(label);
             }
             if let Some(extra) = extra {
-                data["unmodelled"] = extra;
+                keep_unmodeled(&mut data, extra);
             }
             model.sites.push(Site {
                 selector: id.clone(),

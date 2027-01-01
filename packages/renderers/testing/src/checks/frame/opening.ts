@@ -57,7 +57,7 @@ function zoomedFinding(canvas: OpeningCanvas, where: string, text: string, openi
     return {
       failure:
         `${where}, ${canvas.element} opens at the ${openingFloorPx}px floor scrolled away from the start of its content: ${canvas.start ? `${canvas.start.element} at [${canvas.start.corner.join(', ')}] is outside the visible canvas [${canvas.area.join(', ')}]` : 'no entity is drawn'}; ` +
-        "open at its top left (or the top centre of a centred layout, the drawing's top left where the top row can't be in view without cutting a card, or the drawing's left at the top of what the view reaches across where the top row lies beyond the view's width).",
+        "open at its top left (or the top center of a centered layout, the drawing's top left where the top row can't be in view without cutting a card, or the drawing's left at the top of what the view reaches across where the top row lies beyond the view's width).",
     }
   }
   if (opening && canvas.cut.length) {
@@ -69,7 +69,7 @@ function zoomedFinding(canvas: OpeningCanvas, where: string, text: string, openi
     return {
       failure:
         `${where}, ${canvas.element} opens at the ${openingFloorPx}px floor with ${count} cut off at the left or top edge of the visible canvas [${canvas.area.join(', ')}], for example ${canvas.cut[0]}; ` +
-        "open at its top left (or the top centre of a centred layout whose top row fits) with the view's left and top edges between cards rather than through them, else at the drawing's top left (the kit's contentStart).",
+        "open at its top left (or the top center of a centered layout whose top row fits) with the view's left and top edges between cards rather than through them, else at the drawing's top left (the kit's contentStart).",
     }
   }
   return {

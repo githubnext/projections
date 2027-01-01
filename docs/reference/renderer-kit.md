@@ -3724,7 +3724,8 @@ isNeighborGroup(id: string): boolean
 ```
 
 Whether `id` is a neighbour group's card (`NeighborGroup.id`) or its link (the card's ID and `:link`), whatever the
-scope: a canvas still draws a group card as one while it fades out of a view that no longer has it.
+scope: a canvas still draws a group card as one while it fades out of a view that no longer has it. An ID under the
+prefix's earlier spelling counts too.
 
 ### `isNeighbourGroup`
 
@@ -4861,7 +4862,7 @@ group card (`NeighborGroup`): a group of one takes as much room as its neighbour
 ### `neighborGroupPrefix`
 
 ```ts
-neighborGroupPrefix: "pk-fold:neighbours:"
+neighborGroupPrefix: "pk-fold:neighbors:"
 ```
 
 The ID prefix of a neighbour group's card: a fold (`isFold`), so `ScopeView.expand` opens it.
@@ -4885,7 +4886,7 @@ neighbourGroupMinimum: 2
 ### `neighbourGroupPrefix`
 
 ```ts
-neighbourGroupPrefix: "pk-fold:neighbours:"
+neighbourGroupPrefix: "pk-fold:neighbors:"
 ```
 
 `neighborGroupPrefix` under its earlier, UK spelling.

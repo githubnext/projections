@@ -121,8 +121,8 @@ doesn't match the CLI's version.
 
 A major release (`1.0.0`, `2.0.0` and their prereleases) replaces the schema
 versions before it, so it requires the removal ledger for that major to have no
-entries ([0093](../../.decisions/0093-schema-field-replaced-in-three-steps.md)).
-For `1.0.0` that's
+entries ([replacing a field](schema-publishing.md#replacing-a-field)). For
+`1.0.0` that's
 [`packages/schemas/removed-in-v1.json`](../../packages/schemas/removed-in-v1.json):
 every field in its `removals` must already be left out of its schema's next
 major, and its entry moved by hand to `removed`.

@@ -87,8 +87,8 @@ export function Status({item, strength, inherited}: {item: Item; strength: numbe
 }
 
 /**
- * The diff's sign column: the change's icon (decision 0044: never a text glyph), and the change in words for assistive
- * technology while no status shows.
+ * The diff's sign column: the change's icon (packages/renderers/README.md#change-marks: never a text glyph), and the
+ * change in words for assistive technology while no status shows.
  */
 export function Sign({item, frame, strength}: {item: Item; frame: Frame; strength: number}) {
   if (frame.side !== 'diff') return null

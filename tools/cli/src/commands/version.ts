@@ -130,7 +130,7 @@ export function versionReport(root: string, options: VersionOptions): VersionRep
     if (pending.length) {
       throw new UsageError(
         `${options.set} is a major release, but ${pending.length} schema field(s) still await removal:\n${pending.map(problem => `${problem.file}${problem.line === undefined ? '' : `:${problem.line}`}: ${problem.message}`).join('\n')}`,
-        "Ship each schema's next major without them and empty the ledger (decision 0093), then bump again: nothing was changed",
+        "Ship each schema's next major without them and empty the ledger (docs/maintainers/schema-publishing.md#replacing-a-field), then bump again: nothing was changed",
       )
     }
     const overdue = options.set === undefined ? [] : overdueDeprecations(root, options.set)

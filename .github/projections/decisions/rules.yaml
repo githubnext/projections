@@ -9,8 +9,8 @@ version: 0
 selectors:
   entities:
     records:
-      description: Every decision record, of whatever kind it declares (`record` when it declares none it may).
-      kind: [decision, invariant, principle, record]
+      description: Every decision record.
+      kind: decision
     with-front-matter:
       description: Records whose front matter could be read.
       in: records
@@ -71,23 +71,31 @@ rules:
 
   - id: front-matter-is-complete
     description: >-
-      A record's front matter gives a title, a status (proposed, accepted or superseded), a kind (decision, invariant
-      or principle) and the keywords someone would search for.
+      A record's front matter gives a title, a status (proposed, accepted or superseded) and the keywords someone would
+      search for.
     enforcement: required
     must:
       select: with-front-matter
       expression: >-
         has(item.data.title)
         && item.data.?status.orValue('') in ['proposed', 'accepted', 'superseded']
-        && item.data.?kind.orValue('') in ['decision', 'invariant', 'principle']
         && size(item.data.?keywords.orValue([])) > 0
       message: >-
         prose.code(item.data.file) + ' has no ' + [
           has(item.data.title) ? '' : 'title',
           item.data.?status.orValue('') in ['proposed', 'accepted', 'superseded'] ? '' : 'known status',
-          item.data.?kind.orValue('') in ['decision', 'invariant', 'principle'] ? '' : 'known kind',
           size(item.data.?keywords.orValue([])) > 0 ? '' : 'keywords'
         ].filter(missing, missing != '').join(', ') + '.'
+
+  - id: has-no-kind
+    description: >-
+      A record has no `kind`: every record is a decision (.decisions/0200), so invariants and principles are no longer
+      a kind of their own.
+    enforcement: required
+    must:
+      select: with-front-matter
+      expression: '!has(item.data.kind)'
+      message: prose.code(item.data.file) + ' has a `kind`, which records no longer have; remove it.'
 
   - id: dated
     description: >-
@@ -107,19 +115,20 @@ rules:
 
   - id: has-required-sections
     description: >-
-      A record's body has the sections `## Decision`, `## Why` and `## Implications`, and its Decision section isn't
-      empty: its first paragraph is the statement `tools decisions` prints.
+      A record's body has the sections `## Decision` and `## Why`, and its Decision section isn't empty: its first
+      paragraph is the statement `tools decisions` prints. `## Implications` and `## Rejected alternatives` are
+      optional.
     enforcement: required
     must:
       select: records
       expression: >-
-        ['Decision', 'Why', 'Implications'].all(heading, heading in item.data.?sections.orValue([]))
+        ['Decision', 'Why'].all(heading, heading in item.data.?sections.orValue([]))
         && item.data.?decision.orValue('') != ''
       message: >-
-        prose.code(item.data.file) + ' has no ' + ['Decision', 'Why', 'Implications']
+        prose.code(item.data.file) + ' has no ' + ['Decision', 'Why']
           .filter(heading, !(heading in item.data.?sections.orValue([])))
           .map(heading, prose.code('## ' + heading)).join(', ')
-        + (['Decision', 'Why', 'Implications'].all(heading, heading in item.data.?sections.orValue([]))
+        + (['Decision', 'Why'].all(heading, heading in item.data.?sections.orValue([]))
           ? 'statement: its Decision section is empty.' : ' section.')
 
   - id: rejected-alternatives-give-reasons

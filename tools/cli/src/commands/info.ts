@@ -16,11 +16,11 @@ import {areaDescriptionLength, contextCommitLength, contextPackagesListed, purpo
 /** The kinds of unit whose tests `tools test <unit>` runs with the language's own runner. */
 const testedByTools: ReadonlySet<Kind> = new Set(['go', 'dotnet', 'java', 'swift', 'elixir', 'php', 'ruby'])
 
-/** The repository's invariants: its accepted `kind: invariant` decision records (.decisions/), never this CLI. */
-export function invariants(root: string): string[] {
+/** The repository's decisions: the titles of its accepted decision records (.decisions/), never this CLI. */
+export function decisions(root: string): string[] {
   return loadSource({root, directory: decisionsDirectory})
-    .decisions.filter(decision => decision.kind === 'invariant' && decision.status === 'accepted')
-    .map(decision => decision.title)
+    .decisions.filter(decision => decision.status === 'accepted')
+    .map(decision => `${decision.id} ${decision.title}`)
 }
 
 export interface Area {
@@ -51,7 +51,7 @@ export function contextReport(root: string) {
   const changes = changedFiles(root, base)
   const change = affected(units, changes)
   const tools = toolchains(root)
-  const rules = invariants(root)
+  const records = decisions(root)
   const failing = tools.filter(tool => tool.status !== 'ok')
   const next = [
     `${TOOLS} map  — every workspace and crate`,
@@ -82,8 +82,8 @@ export function contextReport(root: string) {
       dependants: change.dependants.length,
       other: change.unowned.length,
     },
-    invariants: rules.length ? rules : [`(no kind: invariant records in ${decisionsDirectory}/)`],
-    invariantsSource: `${decisionsDirectory}/ (kind: invariant); ${TOOLS} decisions --changed lists them with the decisions this change touches`,
+    decisions: records.length ? records : [`(no accepted records in ${decisionsDirectory}/)`],
+    decisionsSource: `${decisionsDirectory}/; ${TOOLS} decisions --changed says what each decides, those governing this change first`,
     next,
   }
 }

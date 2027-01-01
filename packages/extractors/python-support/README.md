@@ -6,9 +6,8 @@ description: "Interim: the bridge from a Rust built-in to its Python extractor, 
 
 `projections-extractor-python-support` is shared by the Python built-ins; it
 registers no extractor itself. It is interim
-([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)):
-it is deleted when the Python extractors publish to PyPI and move out of the
-CLI.
+([interim bundling](../../../docs/builtins/README.md#interim-bundling)): it is
+deleted when the Python extractors publish to PyPI and move out of the CLI.
 
 The Python built-ins are `django-schema` and `python-public-api`. Each is a
 program of its own, [`sdk-python/cmd/<id>/main.py`](../sdk-python/README.md),

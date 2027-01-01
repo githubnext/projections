@@ -18,30 +18,28 @@ the branch is and how to use it. This proposal designs two parts it leaves open:
 
 ## Settled decisions this touches
 
-- [0003](../../../.decisions/0003-ci-job-projects-own-commit.md), a CI job
+- [0203](../../../.decisions/0203-ci-job-projects-own-commit.md), a CI job
   projects only the commit it checked out: unchanged. The workflow that moves
   the branch reads CI runs and artifacts. It never extracts or projects a
   commit. The release cut's own full run checks out that commit.
-- [0014](../../../.decisions/0014-failing-check-is-evidence.md), a failing check
-  is evidence: a commit that any run failed on, full or not, never moves
-  `last-known-good`, whatever passes later, and a re-run that passes doesn't
-  count.
-- [0027](../../../.decisions/0027-no-merge-queue.md), no merge queue: the branch
-  leaves it unchanged. Pull requests still merge on their own checks with no
-  queue, `main` may be red, and a release is still tagged only on a `main`
-  commit whose own full run passed. The recommended release flow does make one
-  exception to 0027's squash merges: the version pull request merges with a
-  merge commit, so its version commit, and the tag on it, stay on `main`'s
-  history. And it changes when the release's full run happens: today a release
-  is tagged on a `main` commit whose full run passed after the commit landed
-  ([merging](../../maintainers/merging.md)), but here `V`'s full run passes on
-  the release branch before `V` reaches `main`, and the merge commit that lands
-  it isn't tagged. [Releasing](../../maintainers/releasing.md#cutting-a-release)
-  and [merging](../../maintainers/merging.md) hold that exception; the release
-  flow's principle will be its own short record.
-- [0051](../../../.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md),
-  CI scope: unchanged. Pull requests keep running Linux and Chromium plus what
-  their files reach.
+- [AGENTS.md](../../../AGENTS.md), a failing check is evidence: a commit that
+  any run failed on, full or not, never moves `last-known-good`, whatever passes
+  later, and a re-run that passes doesn't count.
+- [0226](../../../.decisions/0226-merge-on-own-checks.md), no merge queue: the
+  branch leaves it unchanged. Pull requests still merge on their own checks with
+  no queue, `main` may be red, and a release is still cut only from a commit
+  known to be good. The recommended release flow does make one exception to the
+  squash merges of [merging](../../maintainers/merging.md): the version pull
+  request merges with a merge commit, so its version commit, and the tag on it,
+  stay on `main`'s history. And it changes which run a release is tagged on:
+  today a release is tagged on a `main` commit whose full run passed after the
+  commit landed, but here the cut's full run passed before the cut, and `V`, the
+  bump alone, passes the release set on the release branch before it reaches
+  `main`; the merge commit that lands it isn't tagged.
+  [Releasing](../../maintainers/releasing.md#cutting-a-release) and
+  [merging](../../maintainers/merging.md) hold both. CI's scope is unchanged:
+  pull requests keep running Linux and Chromium plus what their files reach
+  ([what CI runs](../../../CONTRIBUTING.md#what-ci-runs)).
 
 ## The problem
 
@@ -163,8 +161,9 @@ covers it like any other.
   notes describe, and the notes don't change.
 - Nobody pauses merging. Other maintainers merge whenever they like.
 - If something new must go in, the approver reviews only what was added.
-- The tag stays on `main`'s history: a commit whose own full run passed (0027),
-  which a repository that pins this one to a release tag also needs.
+- The tag stays on `main`'s history: a commit whose own full run passed
+  ([merging](../../maintainers/merging.md)), which a repository that pins this
+  one to a release tag also needs.
 
 ### Recommendation: cut from a known-good commit, merge with a merge commit
 
@@ -178,7 +177,7 @@ covers it like any other.
    reviews and approves the notes at `V`. Merges to `main` carry on; they can't
    change `V`.
 3. **Prove `V`.** Push the branch: a version commit that is the bump alone runs
-   the release set, the checks that could catch what the bump changes ; anything
+   the release set, the checks that could catch what the bump changes; anything
    else on a release branch runs everything.
 4. **Merge with a merge commit.** Once `V`'s run passes, merge the version pull
    request into `main` with "Create a merge commit", not squash. `V` is then on
@@ -302,11 +301,12 @@ them) before approving again.
   the race, which is a freeze again. It also costs a full run per attempt.
 - **A release branch whose version commit is tagged off `main`, then
   squash-merged back** with a gate that knows the cut. It pins code and notes
-  the same way, but the tag is never on `main`'s history. That changes 0027's
-  rule that a release is tagged on a `main` commit, `last-known-good` would
-  never contain a release, and a repository that requires its pin of a release
-  to be on `main` would have to change its rule. The recommendation gets the
-  same pinning with a narrower exception to 0027: one merge commit per release.
+  the same way, but the tag is never on `main`'s history. That changes
+  [merging](../../maintainers/merging.md)'s rule that a release is tagged on a
+  `main` commit, `last-known-good` would never contain a release, and a
+  repository that requires its pin of a release to be on `main` would have to
+  change its rule. The recommendation gets the same pinning with a narrower
+  exception to squash merges: one merge commit per release.
 - **Today's flow, folding again whenever a fragment merges.** The notes change
   after the approval, the approver reviews them again, and in practice merges
   pause. That's the problem.
@@ -325,7 +325,7 @@ them) before approving again.
 - **A long-lived release branch per version line.** Every fix lands twice. The
   cut above is short-lived: it holds one version commit and merges back.
 - **A merge queue.** Rejected in
-  [0027](../../../.decisions/0027-no-merge-queue.md) for its cost.
+  [0226](../../../.decisions/0226-merge-on-own-checks.md) for its cost.
 
 ## Migration
 
@@ -361,8 +361,7 @@ them) before approving again.
 
 Delete `last-known-good.yml`, the `last-known-good` branch and its ruleset.
 Restore squash-only merges and the strict `release-fragments` rule, and
-supersede the record that made the version pull request's exception. Nothing
-else depends on them.
+[merging](../../maintainers/merging.md) with them. Nothing else depends on them.
 
 ## Settled questions
 

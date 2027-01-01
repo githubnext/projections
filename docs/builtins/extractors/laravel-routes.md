@@ -46,7 +46,7 @@ you depend on.
 - **PHP 8.3 or newer** on `PATH`, outside the repository: `projections doctor`
   checks it. Before this release it needed nothing; it moved to PHP so a team
   extends it in the language it writes
-  ([0092](../../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
+  ([0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md)).
 - **macOS and Windows** read the working tree from a copy with no links in it,
   which the runner makes in a private directory, because PHP there can't tell a
   file it opened from one a link led to. The copy holds the files in the

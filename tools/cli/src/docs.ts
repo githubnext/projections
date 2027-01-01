@@ -26,7 +26,7 @@ export function docsCommands(root: string) {
       maxLines: z.number().default(docsReadMaxLines).describe('Most lines to print; the rest is summarized by its headings'),
     }),
     examples: [
-      {args: {target: 'CONTRIBUTING.md'}, options: {section: 'Invariants'}, description: 'One section'},
+      {args: {target: 'CONTRIBUTING.md'}, options: {section: 'Decisions'}, description: 'One section'},
       {args: {target: 'contracts'}, description: 'By title'},
     ],
     output: z.object({

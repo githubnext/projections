@@ -43,7 +43,7 @@ const objectId = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u
 const releaseBranch = 'refs/heads/release/'
 
 /**
- * What a push is compared with (decision 0051): the commit the branch was at before it (`github.event.before`), however
+ * What a push is compared with (decision 0226): the commit the branch was at before it (`github.event.before`), however
  * many commits the push holds, or, when there's none to compare with (a new branch's all-zero ID, a force-push, a
  * commit Git doesn't have), a reason to run everything. A push to a release branch is compared with its commit's
  * parent when that parent, the cut, is on main (`cutOnMain`): the version commit's own change, which runs the release

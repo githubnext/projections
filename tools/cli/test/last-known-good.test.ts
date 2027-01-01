@@ -18,7 +18,7 @@ const run = (id: number, event: string, jobs: RunJob[], status = 'completed', fu
 
 test('a run is green when every job passed or was skipped, apart from the summaries and the report-only jobs', () => {
   assert.deepEqual(blockingJobs(green), [])
-  // advisories fails ci-ok, but says nothing about the commit's own code (decision 0123).
+  // advisories fails ci-ok, but says nothing about the commit's own code (decision 0227).
   assert.deepEqual(
     blockingJobs([
       ...green,
@@ -36,7 +36,7 @@ test('a run is green when every job passed or was skipped, apart from the summar
 
 test('a commit is known good once a full run passed and no run of it failed in any attempt', () => {
   assert.equal(commitVerdict([run(1, 'schedule', green)]).good, true)
-  // A job that failed and then passed on a re-run is still a failure (decision 0014).
+  // A job that failed and then passed on a re-run is still a failure (AGENTS.md: a failing check is evidence).
   const rerun = commitVerdict([
     run(1, 'schedule', [...green, {name: 'windows (0)', conclusion: 'failure'}, {name: 'windows (0)', conclusion: 'success'}]),
   ])

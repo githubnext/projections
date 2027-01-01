@@ -301,7 +301,7 @@ try {
   if (process.env.PROJECTIONS_REQUIRE_HELPERS === '1') assert.ok(javaPrograms, "The executable must embed the Java built-ins' programs")
   if (javaPrograms) assert.deepEqual((await readdir(javaPrograms)).toSorted(), javaProgramFiles)
   // The Java extractor SDK's jar, which the runner puts on a custom Java extractor's class path (interim,
-  // .decisions/0091-sdks-bundled-until-their-registry-publishes.md).
+  // docs/contracts/extractors.md).
   const javaSdk = (await readdir(helperSets))
     .filter(name => !name.startsWith('.'))
     .map(name => path.join(helperSets, name, 'helpers/java-sdk'))
@@ -309,7 +309,8 @@ try {
   if (process.env.PROJECTIONS_REQUIRE_HELPERS === '1') assert.ok(javaSdk, "The executable must embed the Java extractor SDK's jar")
   if (javaSdk) assert.deepEqual(await readdir(javaSdk), [javaSdkJar])
   // On Windows too: extractors get the machine's locations that dotnet and NuGet read (ProgramFiles, ProgramData and
-  // the like) and empty APPDATA and LOCALAPPDATA stand-ins (.decisions/0032-extractors-get-the-machine.md).
+  // the like) and empty APPDATA and LOCALAPPDATA stand-ins
+  // (.decisions/0215-extractors-get-the-machine-not-the-user.md).
   const dotnetRuns = dotnetPackaged
   let programsShipped = false
   if (dotnetPackaged) {

@@ -27,7 +27,7 @@ const NO_RUNTIME: &str = "Unable to locate a Java Runtime";
 /// The extraction `program` draws of the revision `cx` examines, run with the machine's Java (see the module's
 /// documentation), the request on stdin and the revision's files listed for it: its warnings reported to `cx` and its
 /// failure report read as its failure. Interim, until the Java extractors publish to Maven Central
-/// (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
+/// (`docs/builtins/README.md#interim-bundling`).
 pub fn run_machine_program(cx: &Context, program: &Program) -> Result<Value> {
     let jar = jar(cx, program)?;
     let scratch = Scratch::temporary("java")?;

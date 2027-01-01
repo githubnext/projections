@@ -242,9 +242,8 @@ export const gates: Gate[] = [
     name: 'decisions',
     fast: true,
     description:
-      'Decision records (.decisions/) have valid front matter, unique IDs and supersession named on both sides, and .decisions/README.md lists their invariants (npm run check:decisions); a paths glob that matches nothing is a warning',
+      'Decision records (.decisions/) have valid front matter, unique IDs, supersession named on both sides, a short Decision (at most 2 sentences and 60 words, 200 words in all), and no citation of a record that does not exist (npm run check:decisions); a paths glob that matches nothing is a warning',
     plan: context => ({internal: () => decisionProblems(context.root)}),
-    fix: 'node tools/scripts/decisions.mjs',
   },
   {
     name: 'links',

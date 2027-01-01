@@ -31,7 +31,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# What runs (CONTRIBUTING.md#what-ci-runs, decision 0051): a pull request runs the jobs its change reaches, on Linux and
+# What runs (CONTRIBUTING.md#what-ci-runs, decision 0226): a pull request runs the jobs its change reaches, on Linux and
 # in Chromium, which `changes` works out by applying the rules in .github/ci-rules.json to the workspace and crate graph
 # (tools/scripts/ci-plan.mjs). macOS, Windows and WebKit run for platform-dependent code and with the `ci:platforms`
 # label. A draft runs its cheap checks alone. A push to main runs a Linux smoke set. The nightly run, a manual run, the
@@ -224,7 +224,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 2
       - uses: $/.github/actions/release-fragments
-  # The vulnerability gate (decision 0123): a pull request may not add a dependency, or move one to a version, with a
+  # The vulnerability gate (decision 0227): a pull request may not add a dependency, or move one to a version, with a
   # known advisory. Dependency review reads the change through GitHub's dependency graph (npm, Cargo and the other
   # manifests it inspects), at any severity and in any scope. The OSV check reads the lockfiles the scheduled scan reads
   # (npm, Cargo, NuGet, Go and Python; advisories.yml) and checks only the packages whose locked version the merge

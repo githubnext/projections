@@ -1,5 +1,5 @@
 // The package's failures, as it reports them: a summary in its own words of what went wrong and what to do, and the
-// error itself as the first error, located where it is known (.decisions/0034-failure-summaries-are-the-sdks-words.md).
+// error itself as the first error, located where it is known (.decisions/0216-shared-summaries-hold-authored-words.md).
 import type {Diagnostic} from '@githubnext/projections-sdk/extractor'
 
 /** Where `first` is, as `path:line` (or `path` alone), or `undefined` when it names no file. */

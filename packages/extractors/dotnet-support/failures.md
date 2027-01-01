@@ -14,7 +14,7 @@ is kept.
 
 What a failure says where others read it (a pull request comment, a job summary)
 is the extractor's own words
-([decision 0034](../../../.decisions/0034-failure-summaries-are-the-sdks-words.md)):
+([decision 0216](../../../.decisions/0216-shared-summaries-hold-authored-words.md)):
 a failed helper by its exception's type
 (`The .NET helper failed with System.InvalidOperationException`), the
 exception's message being the first error, which only the run's log shows; a

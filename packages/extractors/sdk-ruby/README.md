@@ -151,12 +151,12 @@ The built-ins written in Ruby are here too: each one's program in [`cmd/`](cmd)
 `rails-schema` and `rails-routes`, public so a team composes its own conventions
 on top. Until they publish to RubyGems, the CLI bundles them with this SDK and
 runs each program with the machine's Ruby
-([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
+([interim bundling](../../../docs/builtins/README.md#interim-bundling)).
 
 ## Why it is built this way
 
 Every extractor SDK follows
-[decision 0111](../../../.decisions/0111-extractor-sdks-language-alone-and-idiomatic.md):
+[decision 0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md):
 it depends on its language alone, generates its types with `tools/sdkgen`, and
 follows its language's idioms. What that means here:
 
@@ -175,7 +175,7 @@ other SDKs':
   `githubnext/projections/<ecosystem>` (`GitHubNext::Projections::Rails`).
 - The process entry is `Projections.run`, given the extractor as a block, which
   answers the extraction
-  ([0075](../../../.decisions/0075-run-and-extract-entry-names.md));
+  ([extractor stages](../../../docs/design/extractor-stages.md));
   `Projections.fail` raises `ExtractorFailedError`, as `fail` raises in Ruby.
 - Members are the concept table's names in snake_case, a predicate ending in `?`
   (`Request#trusted?`, `Request#subject_exists?`), keyword arguments for what is
@@ -200,16 +200,16 @@ other SDKs':
   request is read as strictly as the Engine reads it on every Ruby it supports.
 - **Fiddle for reads.** A read of the revision opens each directory relative to
   the one before it
-  ([0073](../../../.decisions/0073-reads-open-relative-to-each-directory.md)),
+  ([0218](../../../.decisions/0218-declared-paths-stay-in-the-repository.md)),
   which Ruby's `File` can't: it follows every component but the last. Fiddle,
   which every Ruby from 3.3 installs (a default gem, a bundled one from 3.5),
   calls `openat` on Linux and macOS and `NtCreateFile` on Windows, as Python's
   `ctypes` does for its SDK. The gem declares it, so Bundler resolves the copy
   Ruby installed, and loads it only when an extractor reads a file.
 - **No Bundler in our build.** Our builds install packages only through the
-  committed registry ([0013](../../../.decisions/0013-committed-registry.md)),
-  which serves no RubyGems. The SDK and its tests need nothing outside Ruby's
-  own install.
+  committed registry
+  ([package sources](../../../CONTRIBUTING.md#package-sources)), which serves no
+  RubyGems. The SDK and its tests need nothing outside Ruby's own install.
 - **Records over JSON.** A record reads and writes the JSON it holds, so a
   request is read leniently and written back exactly, members this SDK doesn't
   know included, and normalization checks the JSON's shapes, so the SDK runs the
@@ -226,7 +226,7 @@ other SDKs':
   require path and its module agree, and `Projections` alone never collides with
   a team's own constant. A predicate ends in `?` and a block is how Ruby passes
   the code a method runs. The owner left the names to Ruby's idiom, as for Java
-  ([0058](../../../.decisions/0058-java-sdk-jdk-alone.md)).
+  ([0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md)).
 
 ### What follows
 

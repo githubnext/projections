@@ -1,4 +1,4 @@
-//! The `python-dependencies` built-in's Starlark scripts (**experimental**, decision 0100): the module a script loads,
+//! The `python-dependencies` built-in's Starlark scripts (**experimental**, decision 0210): the module a script loads,
 //! `@projections/python`, over the graph the graph stage draws. With the `scripts` feature.
 //!
 //! The module exports `python`: the stage names (`python.GRAPH` is [`STAGE_GRAPH`], and so on), a factory for each

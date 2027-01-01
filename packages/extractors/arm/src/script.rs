@@ -1,4 +1,4 @@
-//! The `azure-what-if` built-in's Starlark scripts (**experimental**, decision 0100): the module a script loads,
+//! The `azure-what-if` built-in's Starlark scripts (**experimental**, decision 0210): the module a script loads,
 //! `@projections/azure`, over the resources the containment stage draws. With the `scripts` feature.
 //!
 //! The module exports `azure`: the stage names (`azure.CONTAINMENT` is [`STAGE_CONTAINMENT`], and so on), a factory

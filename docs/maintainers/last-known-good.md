@@ -15,11 +15,10 @@ by hand.
 ## Why
 
 Pull requests run only part of CI
-([decision 0051](../../.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md)):
-Linux and Chromium, plus what their files reach. A break that only macOS,
-Windows or WebKit shows is found after it merges, by the next full run. Until
-someone fixes it, `main` is red, which
-[decision 0027](../../.decisions/0027-no-merge-queue.md) allows.
+([what CI runs](../../CONTRIBUTING.md#what-ci-runs)): Linux and Chromium, plus
+what their files reach. A break that only macOS, Windows or WebKit shows is
+found after it merges, by the next full run. Until someone fixes it, `main` is
+red, which [decision 0226](../../.decisions/0226-merge-on-own-checks.md) allows.
 
 In December 2026 the nightly run failed six days in a row, each time on
 something different, so no recent commit was known to be good everywhere, which
@@ -36,14 +35,13 @@ commit doesn't stop being good because an advisory appeared later). The runs of
 a commit are the Projections workflow's push, nightly and manual runs of it; a
 pull request's runs test its merge with `main`, not the commit itself, so they
 don't count. Full runs are the nightly run, manual runs and a version bump's
-push
-([0051](../../.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md)).
+push ([what CI runs](../../CONTRIBUTING.md#what-ci-runs)).
 
 - **Only a first pass counts.** Neither a re-run nor a second run does. A test
   that fails and then passes on the same commit, in the same run or another, is
-  a flaky test ([0014](../../.decisions/0014-failing-check-is-evidence.md),
-  [flaky tests](flaky-tests.md)), not a pass, and a commit that any run failed
-  on, a smoke run included, never becomes known good.
+  a flaky test ([AGENTS.md](../../AGENTS.md), [flaky tests](flaky-tests.md)),
+  not a pass, and a commit that any run failed on, a smoke run included, never
+  becomes known good.
 - **It's not a guarantee.** A later run can still fail on the commit the branch
   points at, and the branch can't move back. Before relying on its commit, check
   that no run of it has failed since.

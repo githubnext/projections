@@ -24,14 +24,14 @@ export interface CommitRun {
 /**
  * Jobs whose result doesn't decide whether a commit is good: `ci-ok` and `ci-miss` only summarize the other jobs,
  * `renderer-coverage` only reports, and `advisories` scans the whole lockfile against advisories published since, which
- * says nothing about the commit's own code (decision 0123).
+ * says nothing about the commit's own code (decision 0227).
  */
 export const ignoredJobs: ReadonlySet<string> = new Set(['ci-ok', 'ci-miss', 'renderer-coverage', 'advisories'])
 
 /** The job that plans a run: it must succeed, since every other job can be skipped when it doesn't. */
 const planJob = 'changes'
 
-/** Events whose runs are always full runs, everything on every platform (decision 0051). */
+/** Events whose runs are always full runs, everything on every platform (CONTRIBUTING.md#what-ci-runs). */
 export const fullRunEvents: ReadonlySet<string> = new Set(['schedule', 'workflow_dispatch'])
 
 /** Job conclusions that don't stop a commit from being good: a skipped job was left out by the run's plan. */
@@ -40,7 +40,7 @@ const passingConclusions: ReadonlySet<string> = new Set(['success', 'skipped'])
 /**
  * The jobs that keep a run from being green: the plan unless it succeeded, and every other job, in any attempt, that
  * neither passed nor was skipped. A job that failed and then passed on a re-run still counts: a failing check is
- * evidence (decision 0014).
+ * evidence (AGENTS.md).
  */
 export function blockingJobs(jobs: readonly RunJob[]): string[] {
   const blocking = new Set<string>()

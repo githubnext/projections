@@ -1,4 +1,4 @@
-// The built-ins check's stage rules, from decision 0019 (.decisions/0019-extractors-are-stage-pipelines.md): options
+// The built-ins check's stage rules, from decision 0209 (.decisions/0209-built-ins-from-public-parts.md): options
 // reach a stage when it's created, never through the context while it runs. For each extractor built-in's library:
 //
 //   (e) every exported stage name has an exported factory that builds it: a public function returning a stage whose
@@ -18,18 +18,18 @@
 import {adapterOfLibrary} from './languages/index.mjs'
 
 export const stagesFile = '.built-ins/stages-pending.json'
-export const stagesDecision = '.decisions/0019-extractors-are-stage-pipelines.md'
+export const stagesDecision = '.decisions/0209-built-ins-from-public-parts.md'
 
 /** The two rules, by their key in the pending file, and what each problem says. */
 export const stageRules = {
   factories: {
     label: '(e) a factory per stage',
-    problem: name => `${name} has no exported factory: add a public function that returns the stage (decision 0019)`,
+    problem: name => `${name} has no exported factory: add a public function that returns the stage (decision 0209)`,
   },
   options: {
     label: '(f) inputs read only by the options module',
     problem: read =>
-      `${read.file}:${read.line} reads the definition's inputs (\`${read.text}\`) outside the options module: parse them once in options, and pass each stage its typed part when it's created (decision 0019)`,
+      `${read.file}:${read.line} reads the definition's inputs (\`${read.text}\`) outside the options module: parse them once in options, and pass each stage its typed part when it's created (decision 0209)`,
   },
 }
 

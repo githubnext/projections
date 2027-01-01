@@ -1,4 +1,4 @@
-//! The `terraform-modules` built-in's Starlark scripts (**experimental**, decision 0100): the module a script loads,
+//! The `terraform-modules` built-in's Starlark scripts (**experimental**, decision 0210): the module a script loads,
 //! `@projections/terraform`, and the context its stages get over the entities the graph stage draws. With the `scripts`
 //! feature.
 //!

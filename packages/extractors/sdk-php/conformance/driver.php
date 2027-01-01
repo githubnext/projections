@@ -61,6 +61,7 @@ function protocol(stdClass $case): mixed
         $checked[] = match ($check) {
             'subjectExists' => $request->subjectExists($argument),
             'subjectMatches' => $request->subjectMatches($argument),
+            'readText' => $request->readText($argument),
         };
     }
     foreach ($case->warnings ?? [] as $warning) {
@@ -398,6 +399,7 @@ $given = Json::decode(stream_get_contents(STDIN));
 $families = [
     'protocol' => protocol(...),
     'scope-globs' => protocol(...),
+    'declared-paths' => protocol(...),
     'round-trip' => roundTrip(...),
     'contract' => contract(...),
     'failures' => failures(...),

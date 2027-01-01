@@ -1,4 +1,4 @@
-# Dependabot opens security updates only. Maintainers make routine upgrades by hand (CONTRIBUTING.md#dependency-updates).
+# Dependabot opens security updates only. Maintainers make routine upgrades by hand (docs/maintainers/dependencies.md#dependency-updates).
 #
 # open-pull-requests-limit: 0 turns version updates off for each ecosystem; it doesn't apply to security updates, which
 # have their own fixed limit. Security updates and alerts are turned on in the repository's settings (this file alone
@@ -8,7 +8,8 @@
 # until the proxy serves it. Their pull requests carry the `no changelog` label (changelog.d/README.md).
 version: 2
 updates:
-  - package-ecosystem: npm
+  # Version updates are off (open-pull-requests-limit: 0), and a cooldown doesn't apply to security updates.
+  - package-ecosystem: npm # zizmor: ignore[dependabot-cooldown]
     directory: /
     schedule:
       interval: weekly
@@ -18,7 +19,7 @@ updates:
       npm-security:
         applies-to: security-updates
         patterns: ['*']
-  - package-ecosystem: cargo
+  - package-ecosystem: cargo # zizmor: ignore[dependabot-cooldown]
     directory: /
     schedule:
       interval: weekly

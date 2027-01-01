@@ -18,7 +18,8 @@ to the next page you're likely to need.
    Action. To show reviewers what a pull request changes, add
    [pull request comments](setup/pull-request-comments.md), and
    [pull request artifacts](setup/pull-request-artifacts.md) for an interactive
-   viewer in the pull request's **Artifacts** tab.
+   viewer in the pull request's **Artifacts** tab. To run only the Projections
+   releases you've reviewed, [pin the Action](setup/pinning.md).
 3. [Run projections locally](runner.md) to learn every CLI workflow, including
    `explore`, `show`, `compare`, `check`, image export, and the GitHub CLI
    extension.
@@ -157,6 +158,7 @@ single renderer and comparator can work for all of them:
 - Maintainer guides cover [merging](maintainers/merging.md),
   [the `last-known-good` branch](maintainers/last-known-good.md),
   [releasing](maintainers/releasing.md),
+  [recovering a failed release](maintainers/release-recovery.md),
   [scheduled removals](maintainers/scheduled-removals.md),
   [npm publishing](maintainers/npm-publishing.md),
   [NuGet publishing](maintainers/nuget-publishing.md),
@@ -171,6 +173,7 @@ single renderer and comparator can work for all of them:
   [what CI runs for what](maintainers/ci-plan.md),
   [flaky tests](maintainers/flaky-tests.md),
   [test coverage](maintainers/test-coverage.md),
+  [dependencies](maintainers/dependencies.md),
   [dependency advisories](maintainers/dependency-advisories.md), and
   [developing the VS Code extension](maintainers/vscode-extension.md).
 

@@ -124,7 +124,8 @@ travels, so compare draws the comment's images, the `--html` viewers and the
 **The Artifacts tab page is a constrained document.** GitHub's preview runs an
 `embedded_html` artifact in a frame that allows inline scripts but no
 WebAssembly, Workers, network or `blob:` frames, and takes at most 16 MiB. So
-the page holds the engine as JavaScript and loads renderer frames as `srcdoc`
+the page holds the CLI's Engine's answers about its comparison instead of an
+Engine, and loads renderer frames as `srcdoc`
 (`packages/cli/src/html_export/pr_artifact.rs`; CHANGELOG 0.8.0). Custom
 renderers are left out.
 

@@ -218,15 +218,15 @@ intentional exception in `.portability.yaml` with its justification.
 What runs where
 ([decision 0051](.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md)):
 
-| Run                                                                    | What runs                                                                                                                                                                                                                     |
-| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Draft pull request                                                     | The cheap checks alone: `quick` (`tools check --fast` and the changelog check, no build), `docs` for documentation alone, `actions-lock` for a workflow change, and `dollarlint`, `release-fragments` and `dependency-review` |
-| Pull request, ready for review                                         | The jobs its change reaches, on Linux, with the browser suites in Chromium                                                                                                                                                    |
-| …with platform-dependent code or `ci:platforms`                        | Those jobs on macOS and Windows too, and the browser suites in WebKit too                                                                                                                                                     |
-| …with `ci:full`, or changing CI itself, a toolchain or a root manifest | Everything, on every platform                                                                                                                                                                                                 |
-| Push to `main`                                                         | The smoke set, on Linux: `public-product`'s Linux jobs, `actions-lock`, and the CLI's and minimal example's browser suites in Chromium; documentation alone runs `docs`                                                       |
-| Push that changes the root `Cargo.toml` (a release's version bump)     | Everything, on every platform: the release commit's own full run                                                                                                                                                              |
-| Nightly and manual runs                                                | Everything, on every platform                                                                                                                                                                                                 |
+| Run                                                                    | What runs                                                                                                                                                                                                                                         |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Draft pull request                                                     | The cheap checks alone: `quick` (`tools check --fast` and the changelog check, no build), `docs` for documentation alone, `actions-lock` and `workflow-lint` for a workflow change, and `dollarlint`, `release-fragments` and `dependency-review` |
+| Pull request, ready for review                                         | The jobs its change reaches, on Linux, with the browser suites in Chromium                                                                                                                                                                        |
+| …with platform-dependent code or `ci:platforms`                        | Those jobs on macOS and Windows too, and the browser suites in WebKit too                                                                                                                                                                         |
+| …with `ci:full`, or changing CI itself, a toolchain or a root manifest | Everything, on every platform                                                                                                                                                                                                                     |
+| Push to `main`                                                         | The smoke set, on Linux: `public-product`'s Linux jobs, `actions-lock`, and the CLI's and minimal example's browser suites in Chromium; documentation alone runs `docs`                                                                           |
+| Push that changes the root `Cargo.toml` (a release's version bump)     | Everything, on every platform: the release commit's own full run                                                                                                                                                                                  |
+| Nightly and manual runs                                                | Everything, on every platform                                                                                                                                                                                                                     |
 
 A break that shows only on macOS, Windows or WebKit is caught by the nightly
 run, and `main` may be red until it's fixed, as it may between releases
@@ -368,14 +368,8 @@ lockfile never pins a brand-new version that `npm ci` can't fetch yet.
 
 ### Dependency updates
 
-Dependabot only opens security updates (see
-[Vulnerabilities in dependencies](#vulnerabilities-in-dependencies)); routine
-dependency upgrades are done manually in dedicated pull requests. Upgrade
-through the proxy so the lockfile only pins versions it serves, then run the
-affected checks (`npm run check`, `npm run test:rust`, `npm run docs:check`, and
-the browser suites). Update vendored shadcn/ui components with
-`npm run tools -- update shadcn`. Leave fixture and example manifests untouched,
-as they pin versions their tests expect.
+Routine upgrades are done by hand: see
+[dependencies](docs/maintainers/dependencies.md#dependency-updates).
 
 ### Workflow dependency lockfile
 
@@ -387,7 +381,8 @@ action missing from that lockfile. Workflows invoke local composite actions as
 `$/.github/actions/<name>` at the running commit so their dependencies are
 locked too. Whenever you add a workflow or change a `uses:` line, run
 `gh actions-lock --ignore-local-actions` and commit the updated lockfile rather
-than editing it by hand. CI's `actions-lock` job enforces this.
+than editing it by hand. CI's `actions-lock` job enforces this. The workflows
+and actions are linted too ([zizmor](docs/maintainers/linting.md#workflows)).
 
 A few special cases to know about:
 
@@ -408,30 +403,9 @@ A few special cases to know about:
 
 ### Vulnerabilities in dependencies
 
-GitHub handles vulnerability gating here rather than `npm audit`—the package
-proxy doesn't reliably serve npm's audit endpoint, so `.npmrc` and CI set
-`audit=false` and no check calls it.
-
-- **Dependency review** (the `dependency-review` job, which `ci-ok` requires)
-  blocks a pull request that adds a dependency, or moves one to a version, with
-  a known advisory, and nothing else
-  ([decision 0123](.decisions/0123-dependency-advisories-block-only-their-change.md)).
-- **Dependabot** (`.github/dependabot.yml`) opens security updates only,
-  grouping fixes into one pull request per ecosystem when an advisory affects a
-  locked npm package or Rust crate, and alerting on what's already locked.
-  Routine version updates are disabled (`open-pull-requests-limit: 0`; see
-  [Dependency updates](#dependency-updates)). Because security updates have no
-  cooldown, CI may need to wait up to a week before the proxy serves a brand-new
-  fix.
-- **OSV** (`npm run check:advisories`, nightly in the **Advisories** workflow)
-  scans everything locked and blocks nothing. See
-  [dependency advisories](docs/maintainers/dependency-advisories.md) for both
-  checks, allowances and overrides.
-
-If the `dependency-review` job flags your change, move to a fixed version, or,
-if the advisory doesn't apply, allow it with its reason in
-`.github/advisory-allowances.json` in the same pull request—never dismiss it
-silently.
+See
+[dependencies](docs/maintainers/dependencies.md#vulnerabilities-in-dependencies)
+for how advisories are gated.
 
 ### Documentation
 

@@ -110,10 +110,10 @@ Said when a subject anchor is empty or not a path.
 ### `contract::messages::ANCHOR_OUTSIDE_PROJECT`
 
 ```rust
-pub const ANCHOR_OUTSIDE_PROJECT: &str = "The anchor {anchor} isn't within the project; name it relative to the project"
+pub const ANCHOR_OUTSIDE_PROJECT: &str = "The anchor {anchor} isn't within the repository; name it relative to the project"
 ```
 
-Said when a subject anchor leaves the project.
+Said when a subject anchor leaves the repository.
 
 ### `contract::messages::ANCHOR_OUTSIDE_SCOPE`
 
@@ -330,6 +330,22 @@ pub const NUMBER_NOT_FINITE: &str = "JSON numbers are finite, not {value}"
 ```
 
 Said when a value to write as JSON holds a number JSON cannot hold.
+
+### `contract::messages::PATH_BACKSLASH`
+
+```rust
+pub const PATH_BACKSLASH: &str = "Use / to separate the folders of a declared path, not \\: {path}"
+```
+
+Said when a path the definition declares (an input, a subject anchor or a scope) holds a `\`, which no declared path may, on any system.
+
+### `contract::messages::PATH_OUTSIDE_REPOSITORY`
+
+```rust
+pub const PATH_OUTSIDE_REPOSITORY: &str = "Path must stay within the repository: {path}"
+```
+
+Said when a path an extractor reads leaves the repository: it is absolute, holds a NUL, or climbs above the root with `..`.
 
 ### `contract::messages::REQUEST_NO_PROTOCOL_VERSION`
 
@@ -1161,6 +1177,27 @@ pub fn in_checkout(here: &Path) -> bool
 
 Whether a `.git` of any kind is at or above `here`: whether it is in a checkout, as excluding too much is safe.
 
+### `programs::interpreter`
+
+```rust
+pub fn interpreter(program: &str, path: &OsStr, windows: bool, excluded: &[&Path]) -> Result<PathBuf, NoInterpreter>
+```
+
+The interpreter `program`, a name without a directory, is on `path`: the first file named as
+`interpreter_file_name` says in an absolute directory of `path`, in order, that `super::admissible` approves
+outside `excluded`. A relative directory, which names a different directory from each place a program runs, is passed
+over. When there is none, the same files that may run, with nothing excluded, say why (`NoInterpreter`).
+
+### `programs::interpreter_file_name`
+
+```rust
+pub fn interpreter_file_name(program: &str, windows: bool) -> String
+```
+
+The file an interpreter `program` names in each directory of a search path: on `windows` `program.exe`, unless it
+already ends in `.exe`, as an interpreter there is an executable, never the batch file or extensionless shell script
+a version manager's shim directory holds under its name; elsewhere `program` itself.
+
 ### `programs::is_bare`
 
 ```rust
@@ -1965,7 +2002,7 @@ The shared protocol messages, each with `{placeholder}`s the SDK fills.
 | Member | Signature | Description |
 |---|---|---|
 | `ANCHOR_INVALID` | `pub const ANCHOR_INVALID: &str = "An anchor of the subject is a nonempty project-relative path or glob, not {anchor}"` | Said when a subject anchor is empty or not a path. |
-| `ANCHOR_OUTSIDE_PROJECT` | `pub const ANCHOR_OUTSIDE_PROJECT: &str = "The anchor {anchor} isn't within the project; name it relative to the project"` | Said when a subject anchor leaves the project. |
+| `ANCHOR_OUTSIDE_PROJECT` | `pub const ANCHOR_OUTSIDE_PROJECT: &str = "The anchor {anchor} isn't within the repository; name it relative to the project"` | Said when a subject anchor leaves the repository. |
 | `ANCHOR_OUTSIDE_SCOPE` | `pub const ANCHOR_OUTSIDE_SCOPE: &str = "The anchor {anchor} is outside the declared scope ({scope}); declare it in the definition's scope"` | Said when a subject anchor is outside the definition's declared scope. |
 | `BASIS_PART_COUNT` | `pub const BASIS_PART_COUNT: &str = "A basis has 1 to {maxBasisParts} parts, not {count}"` | Said when a basis has no parts, or too many. |
 | `BASIS_PART_NAME` | `pub const BASIS_PART_NAME: &str = "Basis part {name}: a letter, then up to 63 letters, digits, _ or -"` | Said when a basis part's name is not a letter, then up to 63 letters, digits, `_` or `-`. |
@@ -1993,6 +2030,8 @@ The shared protocol messages, each with `{placeholder}`s the SDK fills.
 | `NO_REQUEST` | `pub const NO_REQUEST: &str = "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id> --trust); to run it by hand, pipe a request in"` | Said when stdin is a terminal, so no runner sent a request. |
 | `NO_ROOT` | `pub const NO_ROOT: &str = "This request has no repository.root, so the extractor can't read the examined revision"` | Said when the request has no repository root to read files from. |
 | `NUMBER_NOT_FINITE` | `pub const NUMBER_NOT_FINITE: &str = "JSON numbers are finite, not {value}"` | Said when a value to write as JSON holds a number JSON cannot hold. |
+| `PATH_BACKSLASH` | `pub const PATH_BACKSLASH: &str = "Use / to separate the folders of a declared path, not \\: {path}"` | Said when a path the definition declares (an input, a subject anchor or a scope) holds a `\`, which no declared path may, on any system. |
+| `PATH_OUTSIDE_REPOSITORY` | `pub const PATH_OUTSIDE_REPOSITORY: &str = "Path must stay within the repository: {path}"` | Said when a path an extractor reads leaves the repository: it is absolute, holds a NUL, or climbs above the root with `..`. |
 | `REQUEST_NO_PROTOCOL_VERSION` | `pub const REQUEST_NO_PROTOCOL_VERSION: &str = "The extractor request has no protocolVersion; this module speaks {protocolVersion}. Use the module of the Projections that runs the extractor"` | Said when the request has no protocol version. |
 | `REQUEST_NOT_JSON` | `pub const REQUEST_NOT_JSON: &str = "The extractor request on stdin is not JSON: {error}"` | Said when the request is not JSON. |
 | `REQUEST_NOT_OBJECT` | `pub const REQUEST_NOT_OBJECT: &str = "The extractor request on stdin is not a JSON object"` | Said when the request is JSON but not an object. |
@@ -2276,6 +2315,8 @@ without trust only outside the same directories, by the absolute path checked (`
 | `has_directory` | `pub fn has_directory(program: &str) -> bool` | Whether `program` names a path with a directory in it, by this platform's separators (`.venv/bin/python`, or `.venv\Scripts\python.exe` on Windows): one found from where it runs, not on `PATH`. |
 | `Held` | `pub enum Held` | Why a path is the repository's, as `super::links_into` reports it. |
 | `in_checkout` | `pub fn in_checkout(here: &Path) -> bool` | Whether a `.git` of any kind is at or above `here`: whether it is in a checkout, as excluding too much is safe. |
+| `interpreter` | `pub fn interpreter(program: &str, path: &OsStr, windows: bool, excluded: &[&Path]) -> Result<PathBuf, NoInterpreter>` | The interpreter `program`, a name without a directory, is on `path`: the first file named as `interpreter_file_name` says in an absolute directory of `path`, in order, that `super::admissible` approves outside `excluded`. A relative directory, which names a different directory from each place a program runs, is passed over. When there is none, the same files that may run, with nothing excluded, say why (`NoInterpreter`). |
+| `interpreter_file_name` | `pub fn interpreter_file_name(program: &str, windows: bool) -> String` | The file an interpreter `program` names in each directory of a search path: on `windows` `program.exe`, unless it already ends in `.exe`, as an interpreter there is an executable, never the batch file or extensionless shell script a version manager's shim directory holds under its name; elsewhere `program` itself. |
 | `is_bare` | `pub fn is_bare(program: &str) -> bool` | Whether `program` is a bare name: one file name, with neither a directory, a drive (`C:tool`, drive-relative on Windows) nor an extension (`elixir`, `npm`), which a search path finds, on Windows with one of `WINDOWS_EXTENSIONS`. As Rust's own lookup reads it, any dot gives a name its extension, so `.cmd` has one. |
 | `is_batch` | `pub fn is_batch(program: &str) -> bool` | Whether `program` is a batch file as Rust's spawning reads its name: ending in `.bat` or `.cmd`, in any case, a file named only that (`.cmd`) too, with the trailing dots and spaces Windows drops from a file name (`tool.cmd.`) dropped first. |
 | `kept_directories` | `pub fn kept_directories(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<PathBuf>` | The directories of the search path `path` a program started without trust may search: the absolute ones outside every one of `excluded` and every checkout of their repositories, as named and with their links resolved, on `windows` without regard to case; none when one of `excluded` can't be resolved. Only directories are kept out: a kept directory may still hold a link into the repository that the user made, such as `npm link`'s, and a program run by that name runs it (`projections doctor` lists them: `links_into`). |
@@ -2284,6 +2325,7 @@ without trust only outside the same directories, by the absolute path checked (`
 | `NO_CURRENT_DIRECTORY` | `pub const NO_CURRENT_DIRECTORY: &str = "NoDefaultCurrentDirectoryInExePath"` | The variable whose presence stops Windows' own lookup of a bare name (`CreateProcessW`, and libuv's from 1.48) searching the working directory first: set for whatever else a bridge's program runs by name. |
 | `NO_GIT` | `pub const NO_GIT: &str = "-"` | `GIT_VARIABLE`'s value when no Git was found outside the repository: a value no path is, and never empty, which Windows may drop from an environment. |
 | `NO_SEARCH_PATH` | `pub const NO_SEARCH_PATH: &str = _` | The search path a child is given when no directory is left to search: on Unix `/dev/null`, an absolute path that is never a directory, so each lookup by name fails and moves on, where an empty `PATH` would search the directory the child runs in; on Windows empty, which searches no directory once `NoDefaultCurrentDirectoryInExePath` keeps the working directory out. |
+| `NoInterpreter` | `pub enum NoInterpreter` | Why `interpreter` found nothing. |
 | `or_no_search_path` | `pub fn or_no_search_path(joined: String) -> String` | `joined`, a search path for a child, or `NO_SEARCH_PATH` when it names no directory. |
 | `path_of` | `pub fn path_of(environment: &BTreeMap<String, String>, windows: bool) -> Option<OsString>` | The search path `environment` gives a child process: on `windows`, whose variable names ignore case, the last of its spellings (`PATH`, `Path`) in the map's order, which is the one the child sees, since a later one replaces an earlier; elsewhere `PATH` alone, as `Path` is another variable there. |
 | `Refused` | `pub enum Refused` | Why a process without trust doesn't start a program named by a path (`named_path`). |
@@ -3095,6 +3137,19 @@ Why a path is the repository's, as `super::links_into` reports it.
 |---|---|---|
 | `Inside` | `Inside` | It is in the repository, or a checkout of it: one excluded, one its Git directory records, or one whose `.git` leads into its Git directory. |
 | `Unplaced` | `Unplaced` | It can't be shown to be outside: a `.git` above it names a Git directory that can't be placed (links that go round, a `..` after what doesn't exist), so it is kept out as though it were the repository's. |
+
+### `programs::NoInterpreter`
+
+```rust
+pub enum NoInterpreter
+```
+
+Why `interpreter` found nothing.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Missing` | `Missing` | No file of the name that may run is in an absolute directory of the search path. |
+| `OnlyExcluded` | `OnlyExcluded(PathBuf)` | Every file of the name that may run is in a directory kept out, the first of them here, so the message can say where it is. |
 
 ### `programs::Refused`
 

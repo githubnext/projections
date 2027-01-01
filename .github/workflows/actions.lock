@@ -30,6 +30,7 @@ workflows:
         - 'swatinem/rust-cache@v2.9.3'
         - 'taiki-e/install-action@v2.91.8'
     '.github/workflows/copilot-setup-steps.yml':
+        - 'actions/cache@v6.1.0'
         - 'actions/checkout@v6.1.0'
         - 'actions/setup-node@v6.5.0'
         - 'ruby/setup-ruby@v1.349.0'

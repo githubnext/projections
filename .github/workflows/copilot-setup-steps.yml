@@ -4,7 +4,7 @@ name: Copilot setup steps
 # and render from its first step. It runs on its own when it changes, so a pull request shows whether it still works.
 on:
   workflow_dispatch:
-  # Weekly, so the Rust cache Copilot's sessions restore follows main's lockfile.
+  # Weekly, so a broken setup shows before a session needs it.
   schedule:
     - cron: '17 6 * * 1'
   push:
@@ -45,21 +45,36 @@ jobs:
           echo CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 >> "$GITHUB_ENV"
           nohup sudo rm -rf /usr/local/lib/android /usr/local/.ghcup /opt/ghc /usr/share/swift \
             /usr/local/julia* /opt/hostedtoolcache/PyPy /opt/hostedtoolcache/CodeQL >/dev/null 2>&1 &
-      # npm's cache, saved by every run but a pull request's, as .github/actions/node does: this file is the Copilot
-      # cloud agent's own setup, so it keeps its steps to public actions.
+      # npm's cache, saved only by runs on main and restored by the rest, as .github/actions/node does for pull requests:
+      # this file is the Copilot cloud agent's own setup, so it keeps its steps to public actions. Not by the event: a
+      # Copilot code review runs this as a `dynamic` event on a pull request's merge ref, and saved a cache there for each
+      # review.
       - uses: actions/setup-node@v6.5.0
         with:
           node-version-file: .node-version
-          cache: ${{ github.event_name != 'pull_request' && 'npm' || '' }}
+          cache: ${{ github.ref == 'refs/heads/main' && 'npm' || '' }}
           cache-dependency-path: package-lock.json
           package-manager-cache: false
+      # setup-node's key, so a run elsewhere finds main's entry: node-cache-<runner OS>-<Node's arch>-npm-<the lockfile's hash>.
+      - id: npm-cache
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "directory=$(npm config get cache)" >> "$GITHUB_OUTPUT"
+          echo "prefix=node-cache-$RUNNER_OS-$(node -p process.arch)-npm" >> "$GITHUB_OUTPUT"
+      - if: github.ref != 'refs/heads/main'
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: ${{ steps.npm-cache.outputs.directory }}
+          key: ${{ steps.npm-cache.outputs.prefix }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: ${{ steps.npm-cache.outputs.prefix }}-
       # Ruby 3.3, the Ruby SDK's floor, which its tests and the Rails built-ins' Ruby programs run on.
       - uses: ruby/setup-ruby@v1.349.0
         with:
           ruby-version: '3.3'
       # The toolchain rust-toolchain.toml pins (with clippy, rustfmt and the Wasm target), then the dependencies' build
-      # output, as in the check action. Only runs on main save it (pushes of this file, the weekly run and manual runs);
-      # Copilot's sessions run on their own branches and restore main's.
+      # output that public-product's Linux build saves on main (the check action's `build` key): the same toolchain,
+      # settings and lockfile, so the same environment hash, and this job keeps no cache of its own in the repository's
+      # cache limit.
       - name: Install Rust
         run: |
           rustup toolchain install
@@ -67,8 +82,8 @@ jobs:
           cargo --version
       - uses: Swatinem/rust-cache@v2.9.3
         with:
-          key: build
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          shared-key: build-public-product
+          save-if: false
       - name: Install npm dependencies
         run: npm ci --no-audit --no-fund
       # The pinned file-standards checker (checksum verified), which tools check --fast runs.

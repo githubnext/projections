@@ -132,6 +132,40 @@ test('an anchor sorting would put after its alias moves to its first use, the da
   assert.equal(layoutProblem(laidOut), undefined)
 })
 
+test('an anchored mapping moved to its first use keeps the anchors nested in it ahead of their aliases', () => {
+  const nested = `variances:
+  z.rs:
+    metrics: &entry
+      scc.complexity:
+        max: 60
+        reason: &proofs 'Proofs count as branches.'
+  b.rs:
+    metrics:
+      scc.complexity:
+        max: 70
+        reason: *proofs
+  a.rs:
+    metrics: *entry
+`
+  const laidOut = layout(nested)
+  assert.deepEqual(parse(laidOut), parse(nested))
+  assert.ok(laidOut.indexOf('&entry') < laidOut.indexOf('*entry'))
+  assert.ok(laidOut.indexOf('&proofs') < laidOut.indexOf('*proofs'))
+  assert.equal(layoutProblem(laidOut), undefined)
+})
+
+test('an anchor moved to its first use leaves each place its own comment', () => {
+  const commented = `variances:
+  b.rs:
+    reason: &proofs 'Proofs count as branches.' # where it was said
+  a.rs:
+    reason: *proofs # the same reason
+`
+  const laidOut = layout(commented)
+  assert.match(laidOut, /a\.rs:\n {4}reason: &proofs 'Proofs count as branches\.' # the same reason\n/u)
+  assert.match(laidOut, /b\.rs:\n {4}reason: \*proofs # where it was said\n/u)
+})
+
 test('laid out, a ceiling lowered on one side and the next variance renamed on the other merge without a conflict', () => {
   const base = layout(unsorted)
   const ours = base.replace('max: 600', 'max: 590')

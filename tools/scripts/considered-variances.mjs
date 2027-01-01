@@ -55,30 +55,51 @@ function layOut(document) {
   anchorFirst(variances)
 }
 
+/** The comments and spacing that belong to a node's place in the document rather than to the node. */
+const PLACE_PROPERTIES = ['comment', 'commentBefore', 'spaceBefore']
+
 /**
  * Moves each anchor in `collection` to its first use in document order, where sorting may have put one of its aliases
- * before it: YAML can only refer to an anchor after it. The anchored value takes the first alias's place, and an alias
- * takes its own.
+ * before it: YAML can only refer to an anchor after it. The anchored node takes the first alias's place, and an alias
+ * takes its own; each place keeps its own comments. Each move only brings an anchor (and any nested in it) earlier, so
+ * finding the first misplaced alias afresh after each one ends once none is left.
  */
 function anchorFirst(collection) {
-  const uses = []
-  visit(collection, {
-    Pair(_, pair) {
-      const value = pair.value
-      if (isAlias(value)) uses.push({pair, name: value.source})
-      else if (value && typeof value === 'object' && value.anchor) uses.push({pair, name: value.anchor, anchored: value})
-    },
-  })
-  const anchoredBy = new Map(uses.filter(use => use.anchored).map(use => [use.name, use]))
-  const seen = new Set()
-  for (const use of uses) {
-    if (seen.has(use.name)) continue
-    seen.add(use.name)
-    const anchor = anchoredBy.get(use.name)
-    if (use.anchored || !anchor) continue
-    use.pair.value = anchor.anchored
-    anchor.pair.value = new Alias(use.name)
+  for (let misplaced = firstMisplaced(collection); misplaced; misplaced = firstMisplaced(collection)) {
+    const {alias, anchored} = misplaced
+    const moved = new Alias(alias.node.source)
+    for (const property of PLACE_PROPERTIES) {
+      moved[property] = anchored.node[property]
+      anchored.node[property] = alias.node[property]
+    }
+    place(alias, anchored.node)
+    place(anchored, moved)
   }
+}
+
+/** The first alias in `collection`, in document order, that comes before its anchor, with where each of them is. */
+function firstMisplaced(collection) {
+  const defined = new Set()
+  const anchors = new Map()
+  let alias
+  visit(collection, (key, node, path) => {
+    const at = {node, key, parent: path.at(-1)}
+    if (isAlias(node)) {
+      if (!defined.has(node.source)) alias ??= at
+    } else if (node.anchor) {
+      defined.add(node.anchor)
+      if (!anchors.has(node.anchor)) anchors.set(node.anchor, at)
+    }
+  })
+  // An alias with no anchor anywhere is the file's own error, which parsing it reports.
+  if (!alias || !anchors.has(alias.node.source)) return undefined
+  return {alias, anchored: anchors.get(alias.node.source)}
+}
+
+/** Puts `node` where `at` was found: a pair's key or value, or an item of a collection. */
+function place(at, node) {
+  if (typeof at.key === 'number') at.parent.items[at.key] = node
+  else at.parent[at.key] = node
 }
 
 /** `text` (.considered.yaml) laid out: its variances sorted by path, a blank line before each, comments kept. */

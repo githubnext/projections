@@ -252,10 +252,10 @@ test('a Decision of more than two sentences or 60 words, or a record of more tha
   const front = (id: string) => `id: '${id}'\ntitle: T\nstatus: accepted\ndate: 2026-12-18\nkeywords: [k]`
   withRecords(
     {
-      '0001-a.md': record(front('0001'), decision('One, with `a.b` and 1.0 inside. Two! Three?')),
+      '0001-a.md': record(front('0001'), decision('One, with `a.b`, e.g. this, and 1.0 inside. Two! Three?')),
       '0002-b.md': record(front('0002'), decision(`${words(61)}.`)),
       '0003-c.md': record(front('0003'), decision(`${words(60)}.`, `${words(150)}.`)),
-      '0004-d.md': record(front('0004'), decision('One. "Two."', `${words(130)}.`)),
+      '0004-d.md': record(front('0004'), decision('One. "Two."', `- ${words(60)}.\n- ${words(60)}.\n\n| a | b |\n| - | - |\n| c | d |\n`)),
     },
     root => {
       assert.deepEqual(

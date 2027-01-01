@@ -35,16 +35,29 @@ export function statementOf(body: string): string {
   return firstParagraphOf(section(body, 'Decision') ?? '')
 }
 
-/** Words in Markdown, read as plain text: headings' marks and links' targets aren't words. */
-export function wordCount(markdown: string): number {
-  return plain(markdown.replaceAll(/^#+\s*/gmu, ''))
-    .split(/\s+/u)
-    .filter(Boolean).length
+/** Markdown as plain prose: no heading marks, list markers, table pipes or separator rows, and links' targets gone. */
+function prose(markdown: string): string {
+  return plain(
+    markdown
+      .replaceAll(/^#+\s*/gmu, '')
+      .replaceAll(/^\s*(?:[-*+]|\d+[.)])\s+/gmu, '')
+      .replaceAll(/^\s*\|?(?:\s*:?-+:?\s*\|)+\s*:?-*:?\s*$/gmu, '')
+      .replaceAll('|', ' '),
+  )
 }
 
-/** Sentences in Markdown, read as plain text: each ends at `.`, `!` or `?` (and any closing quote or bracket) before a space. */
+/** Words in Markdown, read as plain prose. */
+export function wordCount(markdown: string): number {
+  return prose(markdown).split(/\s+/u).filter(Boolean).length
+}
+
+/**
+ * Sentences in Markdown, read as plain prose: each ends at `.`, `!` or `?` (and any closing quote or bracket) before
+ * the end or a word that starts with a capital letter, so `e.g. src` and `1.0 a` don't end one.
+ */
 export function sentenceCount(markdown: string): number {
-  return plain(markdown).match(/[.!?]["')\]]*(?=\s|$)/gu)?.length ?? 0
+  const text = prose(markdown).replaceAll(/\b(?:e\.g|i\.e|etc|vs)\./gu, '')
+  return text.match(/[.!?]["')\]]*(?=\s+["'(\x60]?\p{Lu}|\s*$)/gu)?.length ?? 0
 }
 
 /**

@@ -559,6 +559,22 @@ pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
     }
 }
 
+/// The inputs of the built-in extractor `id` that decide its scope, [`scope`] drawing it from them or
+/// [`reads_beyond_project`] widening it: each a path, or a list of them, as the definition declares them, globs among
+/// them.
+pub fn scope_inputs(id: &str) -> &'static [&'static str] {
+    match id {
+        "github-actions-jobs" => &["workflowPath"],
+        "prisma-schema" => &["snapshot"],
+        "jpa-schema" => &["snapshot", "sources"],
+        "nuget-dependencies" => &["assetsPaths", "projects"],
+        "openrewrite-data-tables" => &["tables"],
+        "openapi-spec" => &["document"],
+        "drizzle-schema" => &["out"],
+        _ => &[],
+    }
+}
+
 /// Whether the built-in extractor `id`'s `inputs` name a file outside the projection it examines, so by default it
 /// reads the whole revision rather than the projection's directory: a NuGet restore of a project with a path that, with
 /// `.` and each `name/..` folded away (`sub/../../Shared/Shared.csproj` is `../Shared/Shared.csproj`), still starts with

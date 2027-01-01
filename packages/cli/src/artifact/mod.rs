@@ -44,4 +44,4 @@ pub(crate) use presentation::presentation_defaults;
 pub use presentation::recorded_definition;
 pub use relevance::{project_glob_fields, relevance_hints};
 pub use values::{FieldError, error_pointer, locate, parse};
-pub(crate) use values::{fields, identifier, object, plain_path, text};
+pub(crate) use values::{declared, fields, identifier, object, plain_path, text};

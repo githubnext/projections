@@ -283,14 +283,32 @@ pub(super) fn safe_positive_integer(value: &Value, maximum: f64, label: &str) ->
 
 /// A plain POSIX path relative to the definition's project, as the definition
 /// schema requires: it may start with `../` segments, to name something
-/// outside a nested project, but has no other `.` or `..` segments.
+/// outside a nested project, but has no other `.` or `..` segments. One with a
+/// `\` says to use `/` ([`declared`]).
 pub(super) fn repository_path<'a>(value: &'a Value, label: &str) -> Result<&'a str> {
     let path = text(value, label)?;
+    declared(path, label)?;
     ensure!(
         plain_path(path),
         "{label} must be a plain path relative to the project (it may start with `../`)"
     );
     Ok(path)
+}
+
+/// Fails, saying to use `/`, when `path`, the definition's `label`, holds a
+/// `\`: a declared path has `/` as its only separator on every system
+/// ([`projections_extractor_sdk::declared`]).
+pub(crate) fn declared(path: &str, label: &str) -> Result<()> {
+    projections_extractor_sdk::declared(path).map_err(|error| {
+        // `extractor.sources[0]` is at /extractor/sources/0, and `execution.scope[]` at /execution/scope.
+        let steps = label.replace('[', ".").replace(']', "");
+        let pointer = steps.split('.').filter(|step| !step.is_empty()).collect::<Vec<_>>().join("/");
+        FieldError {
+            pointer: format!("/{pointer}"),
+            message: format!("{label}: {error}"),
+        }
+        .into()
+    })
 }
 
 /// Whether `path` is a plain path relative to the project, as a definition declares one (`sources`, a bundle, a

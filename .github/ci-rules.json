@@ -416,7 +416,7 @@
       "when": {"any": [{"if": "rust"}, {"reaches": "npm-packages"}, {"reaches": "cli"}]}
     },
     "release-config": {
-      "description": "The release workflow matches dist-workspace.toml, dist plans the release, and an untagged release's notes fit a GitHub release: the release configuration and notes dist reads",
+      "description": "The release workflow matches dist-workspace.toml and gives dist's jobs no wider token than today, dist plans the release, and an untagged release's notes fit a GitHub release: the release configuration and notes dist reads",
       "when": {
         "changes": [
           "dist-workspace.toml",
@@ -424,7 +424,10 @@
           "**/Cargo.toml",
           "CHANGELOG.md",
           "tools/scripts/release-notes.mjs",
-          "tools/scripts/dist.mjs"
+          "tools/scripts/dist.mjs",
+          ".github/workflows/release.yml",
+          "tools/scripts/release-permissions.mjs",
+          "tools/scripts/release-permissions.test.mjs"
         ]
       }
     },

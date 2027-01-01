@@ -4,6 +4,9 @@
 //   node tools/scripts/dist.mjs           regenerate .github/workflows/release.yml
 //   node tools/scripts/dist.mjs --check   fail if it differs from what dist generates
 //
+// Either way it then fails if the workflow gives a job dist owns a wider token than it has today
+// (release-permissions.mjs).
+//
 // dist writes to the enclosing Git repository's .github. When this workspace is not
 // a repository root (it is nested in another repository), the workspace is
 // copied to a temporary repository and dist runs there instead.
@@ -12,6 +15,7 @@ import {cp, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {check as checkPermissions, workflow} from './release-permissions.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const check = process.argv.includes('--check')
@@ -53,10 +57,8 @@ try {
   process.stdout.write(result.stdout)
   process.stderr.write(result.stderr)
   if (result.status !== 0) process.exit(result.status ?? 1)
-  if (temporary && !check) {
-    const workflow = '.github/workflows/release.yml'
-    await writeFile(path.join(root, workflow), await readFile(path.join(cwd, workflow)))
-  }
+  if (temporary && !check) await writeFile(path.join(root, workflow), await readFile(path.join(cwd, workflow)))
+  if (!(await checkPermissions(root))) process.exitCode = 1
 } finally {
   if (temporary) await rm(temporary, {recursive: true, force: true})
 }

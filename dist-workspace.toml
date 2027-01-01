@@ -24,8 +24,13 @@ source-tarball = false
 installers = ["shell", "powershell"]
 install-path = ["$PROJECTIONS_INSTALL_DIR/", "~/.projections/bin"]
 install-updater = false
-# dist attests the CLI archives as it builds them, which also keeps its build jobs' token read-only; every
-# release asset, the archives again among them, is attested once a person approves the release (release-approval.yml).
+# dist attests the CLI archives as it builds them. That happens before anyone approves the release, so it isn't the
+# approval: every release asset, the archives again among them, is attested once a person approves the release
+# (release-approval.yml), and verification pins that workflow. Keep it on, with github-attestations-phase left at its
+# default (build-local-artifacts), for the token: it's what makes dist give build-local-artifacts its own
+# `contents: read` block. Without it the build jobs inherit release.yml's `contents: write` while they run cargo, build
+# scripts and npm builds with GH_TOKEN set, and dist ignores [dist.github-custom-job-permissions] for its own jobs.
+# tools/scripts/release-permissions.mjs, which dist.mjs runs, fails if the block goes.
 github-attestations = true
 # The release is created only after every native proof passes (see release-proof.yml).
 github-release = "announce"

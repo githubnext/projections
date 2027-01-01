@@ -334,12 +334,14 @@ first release:
    | `githubnext_projections*-<version>-py3-none-any.whl`, `.tar.gz` | the Python extractor SDK and the built-ins' libraries, which teams install with pip |
    | `githubnext-projections-<version>.gem`                          | the Ruby extractor SDK, which teams install from the release                        |
 
-   Every asset receives an attestation in the approved job, and dist also
-   attests its archives as they are built. Every asset except the installers
-   also gets a `.sha256` file (dist generates the installers in a separate job
-   without checksums, and each installer embeds its archives' SHA-256 hashes to
-   verify downloads). Each `.sha256` file, and `sha256.sum`, which lists them
-   all, is in `sha256sum`'s format, `<hex>  <file>` lines that
+   Every asset receives an attestation in the approved job. dist's build-time
+   attestations (by `release.yml`, before the approval) keep the build job's
+   token read-only but aren't the approval, so verification, as in the install
+   guide, pins `release-approval.yml@refs/tags/<tag>`. Every asset except the
+   installers also gets a `.sha256` file (dist generates the installers in a
+   separate job without checksums, and each installer embeds its archives'
+   SHA-256 hashes to verify downloads). Each `.sha256` file, and `sha256.sum`,
+   which lists them all, is in `sha256sum`'s format, `<hex>  <file>` lines that
    `shasum -a 256 --check` reads without warnings: dist marks its lines binary
    and leaves a blank line after the last, so before the approval attests the
    release's assets, release-approval's checksum jobs rewrite dist's files

@@ -520,3 +520,44 @@ def check(context):
         .with_files(repository_files(root.path()).unwrap());
     collect_script(&cx, &script).unwrap();
 }
+
+#[test]
+fn a_finding_s_kind_is_written_as_a_stage_gave_it() {
+    let root = tempfile::tempdir().unwrap();
+    let workflows = root.path().join(".github/workflows");
+    fs::create_dir_all(&workflows).unwrap();
+    fs::write(workflows.join("triage.md"), "---\non: issues\n---\nTriage.\n").unwrap();
+    // A team's stage, whose kinds start with the integer mark.
+    let audit = Stage::new("acme/audit", |agentic| {
+        for workflow in &mut agentic.workflows {
+            workflow
+                .findings
+                .push(projections_extractor_agentic_workflows::finding("\u{E000}1", "Audited.".to_owned()));
+            workflow.findings.push(projections_extractor_agentic_workflows::finding_with(
+                "\u{E000}2",
+                json!({}),
+                "Audited again.".to_owned(),
+            ));
+        }
+        Ok(())
+    });
+    let definition = json!({"id": "agentic", "extractor": "github-agentic-workflows", "inputs": {}});
+    let process = Process::new(root.path());
+    let cx = process
+        .context(root.path(), definition)
+        .with_files(repository_files(root.path()).unwrap());
+    let extraction = cx
+        .finish(extract(&cx, |options| defaults(options).before(STAGE_GRAPH, [audit])).unwrap())
+        .unwrap();
+    let workflow = items(&extraction, "entities", "workflow")[0];
+    let kinds: Vec<&Value> = workflow["data"]["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|finding| &finding["kind"])
+        .collect();
+    assert!(
+        kinds.contains(&&json!("\u{E000}1")) && kinds.contains(&&json!("\u{E000}2")),
+        "{workflow}"
+    );
+}

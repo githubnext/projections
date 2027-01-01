@@ -102,7 +102,8 @@ enum Nested {
     None,
     /// Every built-in renderer, as an `--html` page carries for a custom renderer, which may ask for any.
     All,
-    /// Only those the custom renderer's manifest declares (`nests`), by name or a name one handles: a pull request
+    /// Only those the custom renderer's manifest declares (`nests`), by name or a name one handles, and not the one for
+    /// the extraction's schema, which the page draws with only when it withholds the custom renderer: a pull request
     /// artifact page keeps within GitHub's size limit this way.
     Declared(Vec<String>),
 }
@@ -164,7 +165,9 @@ fn builtin_renderers(document: &Value, nested: &Nested) -> Result<(Value, serde_
 /// falls back to (named for its family, else handling it, else declaring it accepts the schema). A renderer can present
 /// other built-in renderers' documents in frames of its own (`requestDocument`), as the gallery does, and a custom
 /// renderer may name any of them, so either brings them all, unless the custom renderer declares the ones it nests
-/// ([`Nested::Declared`]).
+/// ([`Nested::Declared`]). A page that declares them holds the custom renderer, so the schema's renderer for a side it
+/// draws is left out: the reader can't switch to it there, and a custom renderer that stops leaves the host's table and
+/// text views, as it does everywhere.
 fn needed(manifests: &[Value], document: &Value, nested: &Nested) -> std::collections::BTreeSet<String> {
     let name = |manifest: &Value| manifest["name"].as_str().unwrap_or_default().to_owned();
     if *nested == Nested::All {
@@ -200,6 +203,10 @@ fn needed(manifests: &[Value], document: &Value, nested: &Nested) -> std::collec
                 .or_else(|| manifests.iter().find(|manifest| handles(manifest, requested)))
         {
             names.insert(name(found));
+        }
+        let drawn_by_custom = matches!(nested, Nested::Declared(_)) && !side["projection"]["renderer"].is_string();
+        if drawn_by_custom {
+            continue;
         }
         let Some(schema) = side["extraction"]["schema"].as_str() else {
             continue;
@@ -502,12 +509,34 @@ mod tests {
             let nested = Nested::Declared(declared.iter().map(|name| (*name).to_owned()).collect());
             needed(&manifests, &side, &nested).into_iter().collect::<Vec<_>>()
         };
-        // The schema's renderer, the host's fallback, always comes; the declared ones by name or a name one handles.
-        assert_eq!(names(&[]), ["graph"]);
-        assert_eq!(names(&["database"]), ["database", "graph"]);
+        // The declared ones by name or a name one handles; the page holds the custom renderer, so no fallback comes.
+        assert!(names(&[]).is_empty());
+        assert_eq!(names(&["database"]), ["database"]);
         assert_eq!(names(&["dag", "api"]), ["api", "graph"]);
         // A name no built-in renderer answers to brings nothing.
-        assert_eq!(names(&["unknown"]), ["graph"]);
+        assert!(names(&["unknown"]).is_empty());
+    }
+
+    #[test]
+    fn a_page_holding_its_custom_renderer_carries_no_fallback_but_one_withholding_it_does() {
+        let manifests = vec![
+            json!({"name": "graph", "handles": ["graph"], "accepts": [{"schema": "graph/v0"}]}),
+            json!({"name": "text-diff", "handles": ["text-diff"], "accepts": [{"schema": "graph/v0"}]}),
+        ];
+        let side = |renderer: Value| json!({"projection": {"renderer": renderer}, "extraction": {"schema": "graph/v0"}});
+        let comparison =
+            |before: Value, after: Value| json!({"format": "projections.comparison", "before": side(before), "after": side(after)});
+        let custom = json!({"bundle": "r/dist"});
+        let names = |document: &Value, nested: Nested| needed(&manifests, document, &nested).into_iter().collect::<Vec<_>>();
+        // A pull request artifact page with its custom renderer: nothing to fall back to.
+        assert!(names(&comparison(custom.clone(), custom.clone()), Nested::Declared(vec![])).is_empty());
+        // The same page with the custom renderer withheld draws with the schema's renderer.
+        assert_eq!(names(&comparison(custom.clone(), custom.clone()), Nested::None), ["graph"]);
+        // A side that names a built-in renderer keeps it, and the one it falls back to.
+        assert_eq!(
+            names(&comparison(custom, json!("text-diff")), Nested::Declared(vec![])),
+            ["graph", "text-diff"]
+        );
     }
 
     #[test]

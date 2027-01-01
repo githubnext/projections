@@ -246,10 +246,13 @@ nesting them introduces no new trust requirement.
 A custom renderer declares the built-in renderers it nests in its manifest's
 `nests` (by name, or a name one handles; `rendererConfig`'s `nests` writes it).
 A page that carries a custom renderer for a pull request's Artifacts tab, which
-GitHub limits to 16 MiB, carries only those built-in renderers besides the one
-for the extraction's schema, so a request for an undeclared one gets an `error`
-there. An `--html` page, and the CLI's own hosts, still carry and supply every
-built-in renderer.
+GitHub limits to 16 MiB, carries only those built-in renderers, so a request for
+an undeclared one gets an `error` there. It leaves out the built-in renderer for
+the extraction's schema too, unless the custom renderer nests it, so a reader
+can't switch that page to it; a custom renderer that stops there leaves the
+table and text views, as everywhere. A page that withholds its custom renderer
+still carries the one for the schema, which draws instead. An `--html` page, and
+the CLI's own hosts, still carry and supply every built-in renderer.
 
 **Summary bar.** Hosts render a compact summary bar across every projection
 view, whether showing a single revision (`12 workspaces · 18 dependencies`) or a

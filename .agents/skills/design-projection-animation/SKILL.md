@@ -52,9 +52,10 @@ guide. Read them, and the code they name in `packages/renderers/kit/src/`
 - Keep reduced motion, the host's playback settings and highlighting off
   working.
 - A switch between All and Changes is one coherent motion
-  ([0084](../../../.decisions/0084-scope-switch-one-motion.md)): stagger inside
-  it where that helps, but never play a second motion (a resize, a reflow) after
-  the first has settled, and never let anything jump in one frame.
+  ([one motion](../../../docs/guides/renderer-kit-scope-switches.md#one-motion)):
+  stagger inside it where that helps, but never play a second motion (a resize,
+  a reflow) after the first has settled, and never let anything jump in one
+  frame.
 
 ## 3. Scrub and inspect real frames
 

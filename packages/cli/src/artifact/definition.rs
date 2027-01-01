@@ -372,6 +372,7 @@ pub fn scope(value: &Value) -> Result<Value> {
     let mut normalized = std::collections::BTreeSet::new();
     for path in paths {
         let text = text(path, "execution.scope[]")?;
+        super::values::declared(text, "execution.scope[]")?;
         let path = if text == "." || text == "./" {
             "."
         } else {

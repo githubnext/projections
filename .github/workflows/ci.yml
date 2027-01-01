@@ -1,7 +1,9 @@
 name: Projections
 on:
   push:
-    branches: [main]
+    # A release branch (tools version --at): its version commit, the bump alone, runs the release set, and any other
+    # push there everything (docs/maintainers/releasing.md).
+    branches: [main, 'release/*']
   # ready_for_review: a draft runs its cheap checks alone, and marking it ready runs its plan.
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -29,7 +31,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# What runs (CONTRIBUTING.md#what-ci-runs, decision 0051): a pull request runs the jobs its change reaches, on Linux and
+# What runs (CONTRIBUTING.md#what-ci-runs, decision 0226): a pull request runs the jobs its change reaches, on Linux and
 # in Chromium, which `changes` works out by applying the rules in .github/ci-rules.json to the workspace and crate graph
 # (tools/scripts/ci-plan.mjs). macOS, Windows and WebKit run for platform-dependent code and with the `ci:platforms`
 # label. A draft runs its cheap checks alone. A push to main runs a Linux smoke set. The nightly run, a manual run, the
@@ -86,7 +88,7 @@ jobs:
           # to compare (a new branch's zeros, a force-push, a commit that can't be fetched), everything runs.
           if [ "$EVENT" = push ]; then
             git fetch -q --no-tags --depth=1 origin "$BEFORE" || true
-            args+=(--before "$BEFORE")
+            args+=(--before "$BEFORE" --ref "$GITHUB_REF")
             if [ "$FORCED" = true ]; then args+=(--forced); fi
           fi
           # Read now, not from the event, so that adding a label, or marking the draft ready, and re-running the
@@ -193,7 +195,7 @@ jobs:
       # Remote schemas (SchemaStore and the others .dollarlint.toml allows), fetched at most once a day.
       - id: day
         run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v6.1.0
+      - uses: actions/cache@v6.1.0 # zizmor: ignore[cache-poisoning] no job holding credentials restores a cache, and a release branch's caches are its own
         with:
           path: ~/.cache/dollarlint
           key: dollarlint-schemas-${{ steps.day.outputs.day }}
@@ -203,19 +205,24 @@ jobs:
           upload-sarif: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
   # A release leaves no changelog fragment behind (docs/maintainers/releasing.md#cutting-a-release): when the commit
   # changes the release version, the release-fragments gate fails for each fragment still in changelog.d/, one that
-  # merged after the release's bump. It runs on every event, outside the plan, so a fragment still there fails the
-  # release pull request (through ci-ok) or, if it merged after that pull request's run, main's push. Its checkout's two
-  # commits hold a pull request's base.
+  # merged after the release's bump. A release branch merging back keeps the fragments merged to main after its cut,
+  # for the next release, and fails only for one at a path it folded. It runs on every event, outside the plan, so a
+  # fragment still there fails the release pull request (through ci-ok) or, if it merged after that pull request's run,
+  # main's push. Its checkout's two commits hold a pull request's base. On main, it also fails a merge commit that
+  # isn't a release branch's.
   release-fragments:
     timeout-minutes: 10
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read # the pull request a merge commit on main came from
     steps:
       - uses: actions/checkout@v6.1.0
         with:
           persist-credentials: false
           fetch-depth: 2
       - uses: $/.github/actions/release-fragments
-  # The vulnerability gate (decision 0123): a pull request may not add a dependency, or move one to a version, with a
+  # The vulnerability gate (decision 0227): a pull request may not add a dependency, or move one to a version, with a
   # known advisory. Dependency review reads the change through GitHub's dependency graph (npm, Cargo and the other
   # manifests it inspects), at any severity and in any scope. The OSV check reads the lockfiles the scheduled scan reads
   # (npm, Cargo, NuGet, Go and Python; advisories.yml) and checks only the packages whose locked version the merge
@@ -404,8 +411,8 @@ jobs:
       - uses: $/.github/actions/windows-build
         with: {cache-key: windows-test, build: 'build:rust-suites'}
       - uses: $/.github/actions/rust-suites
-        with:
-          shard: ${{ matrix.shard }}/2
+        # Clippy on the extractor SDK crates with the second slice, as the doctests run with the first.
+        with: {shard: '${{ matrix.shard }}/2', sdk-clippy: '${{ matrix.shard == 1 }}'}
   # Native Windows, Node: every workspace's Node suites, the CLI's own (its Rust suites run in `windows`), the installed
   # CLI proof, and the checks whose result can depend on the platform (paths, file names, line endings, processes). The
   # checks that read only text (format, lint, types, considered, generated docs) give the same result everywhere and run

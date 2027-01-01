@@ -46,8 +46,8 @@ pub use generation::{Basis, Generations, MAX_BASIS_PART_BYTES, MAX_BASIS_PARTS, 
 pub use lines::{KeyLines, json_pointer};
 pub use network::{Network, NetworkKind, OFFLINE_FROM_SNAPSHOT, OFFLINE_VARIABLES, Offline};
 pub use paths::{
-    Scratch, basename, canonical, exported_path, glob, globs, parent, path, project_path, read_beneath, read_file, read_json, read_source,
-    relative_path, repository_files, repository_path, slashed, windows_reason, without_bom,
+    Scratch, basename, canonical, declared, exported_path, glob, globs, parent, path, project_path, read_beneath, read_file, read_json,
+    read_source, relative_path, repository_files, repository_path, slashed, windows_reason, without_bom,
 };
 pub use process::{DEFAULT_STDOUT, Failure, MAX_STDERR, MAX_STDOUT, Output, TooMuchOutput, spawn, spawn_bounded, tool_failure};
 pub use projections_engine::messages::Arg as MessageArg;

@@ -115,7 +115,7 @@ describes the core (`read`, `mode`, the IDs), the stages, and the example its
 extension conformance test runs.
 
 **Without Rust (experimental):** a convention can be a
-[Starlark script](../../../docs/guides/starlark-scripts.md#dependency-lockfiles)
+[Starlark script](../../../docs/guides/starlark-modules.md#dependency-lockfiles)
 the CLI runs itself, with no toolchain or build. Its stage goes after the graph
 stage and gets the shared graph context: it reads the targets, products and
 external packages, sets values of its own, removes an entity with every

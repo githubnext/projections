@@ -26,7 +26,7 @@ const VOCABULARY: &str = "aspire/v0";
 
 /// The built-in's program (`packages/extractors/sdk-dotnet/cmd/aspire-app-model`), which composes
 /// `GitHubNext.Projections.Extractors.Aspire`'s `AspireAppModel.Defaults`. Interim, as the bridge that runs it is
-/// (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
+/// (`docs/builtins/README.md#interim-bundling`).
 const PROGRAM: &str = "Projections.AspireAppModel.dll";
 
 const CONTRACT: Contract = Contract {
@@ -74,7 +74,7 @@ pub fn descriptor() -> Descriptor {
 }
 
 /// Reading the source starts nothing of the repository's: the .NET runtime runs the built-in itself, so it needs no
-/// trust (`.decisions/0098-programs-need-trust-per-input.md`).
+/// trust (`.decisions/0204-projections-run-like-a-test-runner.md`).
 pub fn requires_trust(_inputs: &Value) -> bool {
     false
 }

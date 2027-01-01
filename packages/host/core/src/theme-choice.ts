@@ -1,5 +1,5 @@
-// A theme as a link (`?theme=`) or a command (`--theme`) gives one (decision 0079): a built-in theme's name, or a theme
-// seed that describes one. Both resolve to renderer theme token overrides for the color modes they cover.
+// A theme as a link (`?theme=`) or a command (`--theme`) gives one (docs/concepts/themes.md): a built-in theme's name,
+// or a theme seed that describes one. Both resolve to renderer theme token overrides for the color modes they cover.
 
 import type {ColorMode, ThemeTokenName} from '@githubnext/projections-renderer-sdk/protocol'
 import {builtInThemeNames, builtInThemes, isBuiltInThemeName, type BuiltInTheme, type BuiltInThemeName} from './built-in-themes.js'

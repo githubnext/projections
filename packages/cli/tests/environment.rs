@@ -233,6 +233,17 @@ fn without_trust_a_workspace_extracts_without_its_prepare_steps_and_says_so() {
         limitations.iter().any(|limitation| limitation.as_str().unwrap().contains(skipped)),
         "{limitations:?}"
     );
+    // Each is an entry too, in the CLI's words: the steps that didn't run, and where they are declared.
+    let entries = document["provenance"]["limitationEntries"].as_array().unwrap();
+    assert_eq!(
+        entries.iter().map(|entry| &entry["message"]).collect::<Vec<_>>(),
+        limitations.iter().collect::<Vec<_>>()
+    );
+    let unprepared = entries.iter().find(|entry| entry["words"][0]["id"] == "cli.unprepared").unwrap();
+    assert_eq!(
+        unprepared["words"][0]["args"],
+        json!({"count": 1, "steps": ["metadata"], "environment": ".projections/environment.json"})
+    );
     let error = format!("{:#}", runner(false).show("cargo", &placeholder, None).unwrap_err());
     assert!(error.contains(skipped) && error.contains("Rerun with --trust"), "{error}");
     // One that runs none skips none: its result is exact, saying nothing of them.

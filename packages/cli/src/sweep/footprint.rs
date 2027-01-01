@@ -21,7 +21,7 @@ impl Footprint {
     /// Whether a change of `files` touches it.
     pub fn touched(&self, files: &[String]) -> bool {
         match self {
-            Self::Scope(paths) => files.iter().any(|file| crate::runtime::scope::within(paths, file)),
+            Self::Scope(paths) => within(paths, files),
             // A hint naming a directory holds everything in it.
             Self::Hints(hints, _) => files
                 .iter()
@@ -34,10 +34,16 @@ impl Footprint {
     /// the changes outside its hints only from these.
     pub fn reachable(&self, files: &[String]) -> bool {
         match self {
-            Self::Scope(paths) | Self::Hints(_, Some(paths)) => files.iter().any(|file| crate::runtime::scope::within(paths, file)),
+            Self::Scope(paths) | Self::Hints(_, Some(paths)) => within(paths, files),
             Self::Hints(_, None) | Self::Anywhere => true,
         }
     }
+}
+
+/// Whether any of `files` is within `paths`, a scope as `execution.scope` declares it.
+fn within(paths: &[String], files: &[String]) -> bool {
+    let scope = crate::runtime::scope::declared(paths);
+    files.iter().any(|file| crate::runtime::scope::within(&scope, file))
 }
 
 /// What a projection of `definition` reads ([`Footprint`]), in this order:

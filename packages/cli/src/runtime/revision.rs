@@ -11,12 +11,13 @@ use anyhow::{Context, Result, bail};
 use serde_json::Value;
 use tempfile::TempDir;
 
-use super::MAX_BYTES;
 pub use super::entries::read_regular;
 pub(super) use super::entries::{
     listed_entry, listed_path, mode, read_bounded, read_regular_beneath, safe_path, windows_symlink, working_entry, write_entry,
 };
 pub(super) use super::entries::{unsafe_reason, unwritable_reason};
+use super::{MAX_BYTES, scope::Entry};
+use crate::limitation::{self, Limitation};
 
 /// Where a revision's bytes are.
 pub(super) enum Storage {
@@ -50,7 +51,7 @@ pub(super) struct Revision {
 }
 
 /// At most this many skipped paths are named in a limitation or notice.
-const MAX_NAMED_SKIPPED: usize = 10;
+pub(super) const MAX_NAMED_SKIPPED: usize = 10;
 
 /// Names skipped paths, capped at [`MAX_NAMED_SKIPPED`].
 pub(super) fn named_paths(paths: &[String]) -> String {
@@ -62,26 +63,19 @@ pub(super) fn named_paths(paths: &[String]) -> String {
 }
 
 /// Whether a projection reading `scope` (everything, when `None`) could read `skipped`.
-fn within(scope: Option<&[String]>, skipped: &str) -> bool {
+fn within(scope: Option<&[Entry]>, skipped: &str) -> bool {
     scope.is_none_or(|scope| {
         super::scope::within(scope, skipped)
             || scope.iter().any(|path| {
-                let path = path.trim_end_matches('/');
+                let path = path.as_str().trim_end_matches('/');
                 path.starts_with(&format!("{skipped}/"))
             })
     })
 }
 
 /// The limitation or notice naming `unwritable` paths, each with why.
-pub(super) fn unwritable_limitation(unwritable: &[String]) -> String {
-    format!(
-        "{} {} can't be written on this platform, so {} skipped and extractors did not see {}: {}.",
-        unwritable.len(),
-        if unwritable.len() == 1 { "path's name" } else { "paths' names" },
-        if unwritable.len() == 1 { "it was" } else { "they were" },
-        if unwritable.len() == 1 { "it" } else { "them" },
-        named_paths(unwritable)
-    )
+pub(super) fn unwritable_limitation(unwritable: &[String]) -> Limitation {
+    limitation::unwritable_paths(unwritable, MAX_NAMED_SKIPPED)
 }
 
 impl Revision {
@@ -124,23 +118,19 @@ impl Revision {
     }
 
     /// The limitation a materialization of this revision records.
-    pub(super) fn materialized_limitation(&self) -> &'static str {
-        if self.is_commit() {
-            "Historical input is materialized from immutable raw Git blobs without checkout filters."
-        } else {
-            "Working-tree capture excludes ignored/generated inputs and is not an atomic filesystem transaction."
-        }
+    pub(super) fn materialized_limitation(&self) -> Limitation {
+        limitation::materialized(self.is_commit())
     }
 
     /// The skipped submodules and special entries a projection reading
     /// `scope` (everything, when `None`) could have read.
-    pub(super) fn skipped_within(&self, scope: Option<&[String]>) -> Vec<String> {
+    pub(super) fn skipped_within(&self, scope: Option<&[Entry]>) -> Vec<String> {
         self.skipped.iter().filter(|skipped| within(scope, skipped)).cloned().collect()
     }
 
     /// The paths this platform can't write that a projection reading `scope`
     /// (everything, when `None`) could have read, each with why.
-    pub(super) fn unwritable_within(&self, scope: Option<&[String]>) -> Vec<String> {
+    pub(super) fn unwritable_within(&self, scope: Option<&[Entry]>) -> Vec<String> {
         self.unwritable
             .iter()
             .filter(|(path, _)| within(scope, path))
@@ -149,18 +139,12 @@ impl Revision {
     }
 
     /// The limitations recorded when entries within `scope` were skipped.
-    pub(super) fn skipped_limitations(&self, scope: Option<&[String]>) -> Vec<String> {
+    pub(super) fn skipped_limitations(&self, scope: Option<&[Entry]>) -> Vec<Limitation> {
         let skipped = self.skipped_within(scope);
         let unwritable = self.unwritable_within(scope);
         let mut limitations = Vec::new();
         if !skipped.is_empty() {
-            limitations.push(format!(
-                "{} submodule or special {} not materialized, as git archive omits them, so extractors did not see {}: {}.",
-                skipped.len(),
-                if skipped.len() == 1 { "entry was" } else { "entries were" },
-                if skipped.len() == 1 { "it" } else { "them" },
-                named_paths(&skipped)
-            ));
+            limitations.push(limitation::skipped_entries(&skipped, MAX_NAMED_SKIPPED));
         }
         if !unwritable.is_empty() {
             limitations.push(unwritable_limitation(&unwritable));

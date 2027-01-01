@@ -19,22 +19,14 @@ pub(super) enum NotInstalled<'a> {
 }
 
 impl NotInstalled<'_> {
-    /// What to do so a workspace installs the commit's own, leading into where to declare prepare steps.
+    /// What to do so a workspace installs the commit's own: the variant of `cli.dependencies-borrowed` that says it.
     pub(super) fn remedy(self) -> &'static str {
         match self {
-            Self::Refused(crate::network::Refusal::Offline) => {
-                "Installing this commit's own Node packages needs the network, which --offline turns off. Run without it, with --remote, or declare prepare steps in"
-            }
-            Self::Refused(crate::network::Refusal::NotRemote) => {
-                "Pass --remote to install this commit's own Node packages with scripts disabled (they may download from your registry), or declare prepare steps in"
-            }
-            Self::Untrusted => {
-                "Pass --trust and --remote to install this commit's own Node packages with scripts disabled, or declare prepare steps in"
-            }
-            Self::Held => {
-                "Run without --hold-extractor, with --trust and --remote, to install this commit's own, or declare prepare steps in"
-            }
-            Self::Failed(_) | Self::Undeclared => "Declare prepare steps in",
+            Self::Refused(crate::network::Refusal::Offline) => "offline",
+            Self::Refused(crate::network::Refusal::NotRemote) => "not-remote",
+            Self::Untrusted => "untrusted",
+            Self::Held => "held",
+            Self::Failed(_) | Self::Undeclared => "declare",
         }
     }
 }
@@ -73,7 +65,7 @@ pub enum Blocked {
 
 /// A commit whose lockfiles differ from the working tree's, whose own Node packages a trusted run installs, couldn't
 /// install them without the network the run doesn't allow. It fails rather than borrow the working tree's packages
-/// ([decision 0040](../../../../.decisions/0040-no-surprise-network-use.md), docs/runner/network.md):
+/// ([decision 0214](../../../../.decisions/0214-network-never-a-surprise.md), docs/runner/network.md):
 /// `--hold-extractor` borrows them instead, and says so.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InstallNeedsNetwork {

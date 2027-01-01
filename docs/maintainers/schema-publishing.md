@@ -15,6 +15,20 @@ There are two ways to host them, with the same URLs:
   Moving to it is a DNS change: point the name at Front Door instead of GitHub
   Pages.
 
+## Replacing a field
+
+Schemas evolve additively within a major version
+([0212](../../.decisions/0212-schemas-evolve-additively.md)), so a field in a
+published schema is replaced in three steps:
+
+1. **Readers first.** Readers accept both the old and the new form, while
+   writers keep writing the old one.
+2. **Writers switch.** In a later release, writers write only the new form.
+   Readers still accept the old one, which the schema marks `deprecated` and
+   `packages/schemas/removed-in-v1.json` lists with its replacement and upgrade.
+3. **The next major leaves it out.** Code for that version reads older documents
+   through one upgrade step at its edge.
+
 ## GitHub Pages
 
 ### How a release publishes

@@ -1,9 +1,10 @@
 # Customize a built-in with a Starlark script
 
 > **Experimental.** Starlark scripts are an experiment
-> ([decision 0120](../../.decisions/0120-every-built-in-can-be-customized.md)),
-> offered by the built-ins whose sections follow. What a script can call may
-> change in any release; the changelog says when it does.
+> ([decision 0210](../../.decisions/0210-conventions-are-code.md)), offered by
+> the built-ins whose sections follow and those
+> [built-in modules for Starlark scripts](starlark-modules.md) lists. What a
+> script can call may change in any release; the changelog says when it does.
 
 Some built-in extractors read formats that belong to no programming language:
 OpenAPI documents, Kubernetes manifests, SQL DDL, GraphQL SDL, Terraform
@@ -19,7 +20,7 @@ files. A script composes the built-in's pipeline exactly as a custom extractor
 in Rust or TypeScript does: it starts from the built-in's `defaults(options)`
 and puts stages of its own `before` or `after` one of the built-in's, `replace`s
 one or leaves one out (`without`), by the built-in's stage names
-([named stages](../../.decisions/0019-extractors-are-stage-pipelines.md)).
+([named stages](../../.decisions/0209-built-ins-from-public-parts.md)).
 
 ## A script
 
@@ -64,16 +65,14 @@ A script runs only with **`--trust`**, like any custom extractor. It's code from
 the repository, and the evaluator isn't a security boundary: its maintainers say
 it shouldn't be considered secure against malicious code, and its memory
 management uses `unsafe` Rust. Running scripts in a sandbox the operating system
-enforces is what would let them run without `--trust`
-([0053](../../.decisions/0053-a-definition-names-its-script-and-built-in.md)).
+enforces is what would let them run without `--trust`.
 
 Otherwise the CLI treats a scripted definition as its built-in:
 `projections doctor` checks the programs the built-in runs with the definition's
 inputs, and the network it reaches with them is declared and gated (`--offline`,
 `--remote`) as the built-in's is, and it reads what the built-in reads: the
-scope its inputs imply, so a script that changes nothing can't rename an item
-([0127](../../.decisions/0127-a-scripted-built-in-reads-what-the-built-in-reads.md)).
-A script whose stages read other files lists them in `execution.scope`, which
+scope its inputs imply, so a script that changes nothing can't rename an item. A
+script whose stages read other files lists them in `execution.scope`, which
 replaces that scope. Two differences: sweeps don't take the built-in's relevance
 hints for it (give it `relevance` of its own), and `projections doctor` doesn't
 check the version of a lockfile the inputs name, since the script may read
@@ -344,155 +343,6 @@ def pipeline(options, inputs):
 [`tests/script.rs`](../../packages/extractors/terraform-modules/tests/script.rs)
 checks that it gives exactly the extraction the README's Rust stage does.
 
-## Terraform plans
-
-`terraform-infrastructure` offers the same, as `@projections/plan`:
-`"extractor": {"builtin": "terraform-infrastructure", "script": "<path>.star"}`.
-Its `options` are `planJsonPath`, or `terraformPath` with `planPath`, or
-`terraformPath` with `directory` and `planArguments`, as the built-in read them.
-
-- **`load("@projections/plan", "plan")`** gives `plan.defaults(options)`; the
-  stage names `plan.PLAN` and `plan.GRAPH`; a factory for each
-  (`plan.plan(path = None, saved = None, terraform = None, directory = None, arguments = None)`,
-  `plan.graph()`); and `plan.VERSION`.
-- **The context** is the graph context the lockfile readers share (below), over
-  the resources, data sources and modules the plan changes, after `plan.GRAPH`.
-  A value Terraform marks sensitive already reads `(sensitive value)`, so a
-  script can't copy it; what the plan says stays as it says it.
-
-```python
-load("@projections/plan", "plan")
-load("@projections/sdk/extractor", "stage")
-
-def pipeline(options, inputs):
-    return plan.defaults(options).after(plan.GRAPH, stage("acme/owners", owners))
-
-def owners(context):
-    for resource in context.entities(kind = "resource"):
-        if resource["data"]["type"].startswith("aws_db_"):
-            context.value(resource["id"], "owner", "data-platform")
-```
-
-## Azure what-if results
-
-`azure-what-if` offers the same, as `@projections/azure`:
-`"extractor": {"builtin": "azure-what-if", "script": "<path>.star"}`. Its
-`options` are its inputs, as the built-in read them.
-
-- **`load("@projections/azure", "azure")`** gives `azure.defaults(options)`; the
-  stage names `azure.WHAT_IF`, `azure.RESOURCES`, `azure.CONTAINMENT`,
-  `azure.REFERENCES` and `azure.DEPENDENCIES`; a factory for each
-  (`azure.what_if(path = None, template = None, az = None, template_file = None, scope = None, resource_group = None, mode = None, location = None, management_group_id = None, subscription = None, parameters = None)`,
-  `azure.resources(secret_words = [], identifiers = [], back_references = [])`,
-  `azure.containment()`, `azure.references(back_references = [])`,
-  `azure.dependencies()`); and `azure.VERSION`.
-- **Secrets are data.** `azure.resources` takes the words that, anywhere in a
-  property's name, say it holds a secret (`secret_words`, besides the
-  built-in's), and the name endings that say a property only identifies one
-  (`identifiers`, such as `id`). Both are case-insensitive, and nothing of the
-  script runs while the payloads are read.
-- **The context** is the graph context the lockfile readers share (below), over
-  the resources and resource groups, after `azure.CONTAINMENT`. A property that
-  holds a secret already reads `(sensitive value)`, so a script can't copy it;
-  what the what-if result says stays as it says it. `relationships()` includes
-  the references drawn so far. A resource a script removes is left out of the
-  later stages too, so the references and dependencies after it draw nothing to
-  it.
-
-```python
-load("@projections/azure", "azure")
-load("@projections/sdk/extractor", "stage")
-
-def pipeline(options, inputs):
-    peppers = azure.resources(secret_words = ["pepper"])
-    return azure.defaults(options).replace(azure.RESOURCES, peppers).after(azure.DEPENDENCIES, stage("acme/owners", owners))
-
-def owners(context):
-    for vault in context.entities(type = "Microsoft.KeyVault/vaults"):
-        context.value(vault["id"], "owner", "security")
-```
-
-## Tetragon policies
-
-`tetragon-policies` offers the same, as `@projections/tetragon`:
-`"extractor": {"builtin": "tetragon-policies", "script": "<path>.star"}`. Its
-`options` are its inputs, as the built-in read them.
-
-- **`load("@projections/tetragon", "tetragon")`** gives
-  `tetragon.defaults(options)`; the stage names `tetragon.SOURCES`,
-  `tetragon.CRDS`, `tetragon.POLICIES`, `tetragon.AGENT`, `tetragon.KERNELS` and
-  `tetragon.WORKLOADS`; a factory for each
-  (`tetragon.sources(rendered = None, helm = None, kustomize = None, paths = None, exclude = None)`,
-  `tetragon.crds(paths = None)`, `tetragon.policies(namespace = None)`,
-  `tetragon.agent(path = None)`, `tetragon.kernels(path = None)`,
-  `tetragon.workloads(paths = None, namespace = None)`); and `tetragon.VERSION`.
-  `helm` and `kustomize` are dicts as `inputs.helm` and `inputs.kustomize`, and
-  run only as the definition's own inputs say.
-- **The context** is the graph context the lockfile readers share (below), over
-  the policies, probes, selectors, hooks and subjects, after
-  `tetragon.POLICIES`, and what the deployment stages after it add (the agent,
-  kernels and workloads, and their findings). What the policies say stays as
-  they say it. A policy a script removes takes its probes and selectors with it,
-  and no workload is related to it. Its
-  [README](../../packages/extractors/tetragon-policies/README.md) has an
-  example.
-
-## Dependency lockfiles
-
-The lockfile readers offer the same, each as its own module, with the stage
-names and a factory for each stage that takes its inputs as named arguments,
-checked as the definition's are:
-
-| Built-in                     | Module                   | Stages                                     | Factories                                                                                                                               |
-| ---------------------------- | ------------------------ | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `bundler-dependencies`       | `@projections/bundler`   | `FILES`, `READ`, `GRAPH`                   | `files(gemspec = None, lockfile = None)`, `read()`, `graph()`                                                                           |
-| `composer-dependencies`      | `@projections/composer`  | `PROJECTS`, `LOCKFILES`, `GRAPH`           | `projects(root = None, exclude = [])`, `lockfiles()`, `graph()`                                                                         |
-| `mix-dependencies`           | `@projections/mix`       | `PROJECTS`, `LOCKFILE`, `GRAPH`            | `projects(root = None)`, `lockfile()`, `graph()`                                                                                        |
-| `cargo-dependencies`         | `@projections/cargo`     | `METADATA`, `PACKAGES`, `GRAPH`            | `metadata(path = None, manifest = None, cargo = None)`, `packages()`, `graph()`                                                         |
-| `go-dependencies`            | `@projections/go`        | `MANIFEST`, `REQUIREMENTS`, `GRAPH`        | `manifest(module = None)`, `requirements()`, `graph()`                                                                                  |
-| `python-dependencies`        | `@projections/python`    | `PROJECTS`, `LOCKFILE`, `GRAPH`            | `projects(root = None, manager = None, requirements = None)`, `lockfile()`, `graph()`                                                   |
-| `nuget-dependencies`         | `@projections/nuget`     | `ASSETS`, `GRAPH`, `LIMITATIONS`           | `assets(paths = None, projects = None, dotnet = None)`, `graph()`, `limitations()`                                                      |
-| `swift-package-dependencies` | `@projections/swift`     | `PACKAGES`, `PINS`, `GRAPH`, `LIMITATIONS` | `packages(root = None, manifest = None, manifest_json_path = None, swift_path = None)`, `pins(root = None)`, `graph()`, `limitations()` |
-| `workspace-dependencies`     | `@projections/workspace` | `WORKSPACE`, `LOCKFILE`, `GRAPH`           | `workspace(root = None, package_manager = None)`, `lockfile()`, `graph()`                                                               |
-
-A team's stage goes after the graph stage, and its context is the graph context
-those built-ins share. Before the graph stage, the context fails.
-
-| Method                               | What it does                                                                                                                                                                                                                                            |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `entities(kind = None, type = None)` | The project and its packages, each a `graph/v0` entity (`id`, `kind`, `label`, `data`, `evidence`). `kind` is `project` or `package` for most; each built-in's README names its kinds (`external-package`, `target`, `product`, `target-framework`, …). |
-| `entity(id)`                         | One entity, or `None`.                                                                                                                                                                                                                                  |
-| `relationships(kind = None)`         | The relationships drawn: what depends on what.                                                                                                                                                                                                          |
-| `remove(id)`                         | Removes an entity, what it contains, and every relationship to them.                                                                                                                                                                                    |
-| `value(id, name, value)`             | Sets one of an entity's values (`data[name]`): a string, number, bool or `None`. A value the graph stage drew from the lockfile, such as a package's `version`, isn't a script's to change; its own are.                                                |
-| `add(entity, evidence_from = [])`    | Adds an entity: a dict with at least `id`, `kind` and `label`.                                                                                                                                                                                          |
-| `relate(kind, source, target)`       | Relates two entities with a relationship of `kind`.                                                                                                                                                                                                     |
-| `warn(message, at = None)`           | Reports a warning, at the file the entity `at` names is drawn from, else (or when its evidence names none) at the script's line.                                                                                                                        |
-
-A team's convention, which names the owner of its own packages:
-
-```python
-load("@projections/bundler", "bundler")
-load("@projections/sdk/extractor", "stage")
-
-def pipeline(options, inputs):
-    return bundler.defaults(options).after(bundler.GRAPH, stage("acme/owners", owners))
-
-def owners(context):
-    for package in context.entities(kind = "package"):
-        if package["label"].startswith("acme"):
-            context.value(package["id"], "owner", "platform")
-```
-
-A factory reads only its own stage's inputs, so a script that moves
-`swift-package-dependencies` to another root replaces both
-`swift.packages(root = ...)` and `swift.pins(root = ...)`. Only a static read or
-an import (`manifest_json_path`) can move: `dump-package` runs only in the
-definition's own `inputs.root`.
-
-Each built-in's `tests/script.rs` checks that a script's convention gives
-exactly the extraction the same stage in Rust does.
-
 ## GitHub Actions workflows
 
 `github-actions-jobs` offers the same, as `@projections/github-actions`:
@@ -541,6 +391,25 @@ def deploys(context):
 `github-actions-jobs`'
 [`tests/script.rs`](../../packages/extractors/github-actions-jobs/tests/script.rs)
 checks that it gives exactly the extraction the same stage in Rust does.
+
+## More built-ins
+
+The lockfile readers (`bundler-dependencies`, `cargo-dependencies` and the
+rest), `terraform-infrastructure`, `azure-what-if`, `tetragon-policies`,
+`github-agentic-workflows`, `mcp-server`, `openrewrite-data-tables` and
+`xcode-modules` offer modules too:
+[built-in modules for Starlark scripts](starlark-modules.md) lists each one's
+stages and factories, and what its context reads.
+
+### Dependency lockfiles
+
+Moved to
+[built-in modules for Starlark scripts](starlark-modules.md#dependency-lockfiles).
+
+### Terraform plans
+
+Moved to
+[built-in modules for Starlark scripts](starlark-modules.md#terraform-plans).
 
 ## What a script can't do
 
@@ -596,6 +465,6 @@ projection's extraction, so it shows either before CI does.
 
 A single expression in an option (a predicate, a value) is CEL's job where an
 extractor offers it; anything that needs a stage is code
-([0039](../../.decisions/0039-cel-and-starlark-boundary.md)). The
+([0210](../../.decisions/0210-conventions-are-code.md)). The
 [proposal](../design/proposals/embedded-transform-language.md) explains why
 Starlark, and what's still open.

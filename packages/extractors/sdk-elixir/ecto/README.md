@@ -30,8 +30,8 @@ It needs Elixir 1.16 or newer on Erlang/OTP 25 or newer, and uses the
 of Elixir source the Elixir built-ins share,
 [`githubnext_projections_elixir`](../elixir/README.md). None of them is on Hex
 yet: until they are, the CLI bundles all three to run the built-in
-([0102](../../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)),
-and an extension adds them from this repository, at the tag of the Projections
+([interim bundling](../../../../docs/builtins/README.md#interim-bundling)), and
+an extension adds them from this repository, at the tag of the Projections
 release that runs it. The extension is one script that the machine's `elixir`
 runs from the project root. `Mix.install` gives it the library as a path
 dependency on a sparse checkout of that tag, so it needs no Mix project, and the

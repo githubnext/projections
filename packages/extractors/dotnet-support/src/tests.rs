@@ -872,7 +872,7 @@ fn a_programs_failure_report_is_its_failure_with_its_first_error_and_its_stderr_
     let cx = fake.context(&fixture.0.join("repository"), definition);
     let error = program(&cx, &CONTRACT, "Projections.Program.dll").unwrap_err();
     // Reported, it reaches the runner as its summary and first error, which the shared reason ends with where the
-    // whole error is (`.decisions/0034`), and the whole error is in the run's log.
+    // whole error is (`.decisions/0216`), and the whole error is in the run's log.
     let failed = error
         .downcast_ref::<projections_extractor_sdk::Failed>()
         .expect("the program's failure report");

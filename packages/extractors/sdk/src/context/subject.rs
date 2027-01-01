@@ -67,16 +67,7 @@ impl Context {
     /// climbs above the repository is an error.
     pub fn subject_matches(&self, pattern: &str, files: &[String]) -> Result<bool> {
         let original = pattern;
-        let mut pattern = anchor_name(pattern, true)?;
-        if pattern.split('/').any(|step| step == "." || step == "..") {
-            self.anchor_path(original, &pattern)?;
-            pattern = crate::paths::lexical(&pattern);
-            ensure!(
-                !pattern.is_empty(),
-                say(messages::ANCHOR_INVALID, &[("anchor", &quoted(&Value::from(original)))])
-            );
-        }
-        let pattern = &pattern;
+        let pattern = &self.glob_anchor(pattern)?;
         self.require_in_scope(original, pattern, true)?;
         let glob = crate::glob(pattern)?;
         let matches = files.iter().any(|file| glob.is_match(file));
@@ -100,7 +91,7 @@ impl Context {
         // Only an alternative outside the scope is left out: one that isn't a valid anchor is still an error.
         let mut reachable = vec![];
         for pattern in &patterns {
-            let name = anchor_name(pattern, true)?;
+            let name = self.glob_anchor(pattern)?;
             if self.outside_scope(pattern, &name, true)?.is_none() {
                 reachable.push(*pattern);
             }
@@ -108,7 +99,7 @@ impl Context {
         let patterns = if reachable.is_empty() { patterns } else { reachable };
         let mut matching = vec![];
         for pattern in &patterns {
-            let glob = crate::glob(pattern)?;
+            let glob = crate::glob(&self.glob_anchor(pattern)?)?;
             if files.iter().any(|file| glob.is_match(file)) {
                 matching.push(*pattern);
             }
@@ -118,6 +109,23 @@ impl Context {
             self.subject_matches(pattern, files)?;
         }
         Ok(!matching.is_empty())
+    }
+
+    /// The glob anchor `pattern` as the extraction names it ([`anchor_name`]),
+    /// with its `.` and `..` steps resolved by their text: an error when it
+    /// climbs above the repository, or resolves to nothing.
+    fn glob_anchor(&self, pattern: &str) -> Result<String> {
+        let name = anchor_name(pattern, true)?;
+        if !name.split('/').any(|step| step == "." || step == "..") {
+            return Ok(name);
+        }
+        self.anchor_path(pattern, &name)?;
+        let resolved = crate::paths::lexical(&name);
+        ensure!(
+            !resolved.is_empty(),
+            say(messages::ANCHOR_INVALID, &[("anchor", &quoted(&Value::from(pattern)))])
+        );
+        Ok(resolved)
     }
 
     /// The anchor `name`, as `relative` gave it, as a repository path: an

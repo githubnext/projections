@@ -16,11 +16,13 @@ use anyhow::{Context, Result, anyhow, ensure};
 
 use super::{ProcessOutput, Runner};
 use crate::supervision::Group;
+use pipes::joined;
 use program::found_from;
 
 mod failure;
 mod paths;
 mod permitted;
+mod pipes;
 pub use failure::ProcessFailure;
 pub(super) use failure::SHOWN_BYTES;
 pub(super) use program::has_directory;
@@ -279,8 +281,9 @@ impl Runner {
             child.1 = true;
         }
         child.2.drain()?;
-        let mut read = stdout.join().map_err(|_| anyhow!("Output reader panicked"))?;
-        let diagnostic = stderr.join().map_err(|_| anyhow!("Diagnostic reader panicked"))?;
+        let ended = Instant::now() + super::constants::READER_BOUND;
+        let mut read = joined(stdout, ended, &shown, ("stdout", "Output reader panicked"))?;
+        let diagnostic = joined(stderr, ended, &shown, ("stderr", "Diagnostic reader panicked"))?;
         // Once the process and every one it started have ended, nothing writes its result any more.
         let succeeded = status.success() && failure.is_none();
         let (printed, unpublished) =
@@ -293,7 +296,7 @@ impl Runner {
         if let Some(message) = read.failure {
             failure.get_or_insert(anyhow!(message));
         }
-        if let Err(error) = writer.join().map_err(|_| anyhow!("Input writer panicked"))?
+        if let Err(error) = joined(writer, ended, &shown, ("stdin", "Input writer panicked"))?
             && error.kind() != std::io::ErrorKind::BrokenPipe
         {
             failure.get_or_insert(anyhow!(error));
@@ -417,8 +420,10 @@ impl Runner {
             child.1 = true;
         }
         child.2.drain()?;
-        let _ = stdout.join();
-        let _ = stderr.join();
+        let ended = Instant::now() + super::constants::READER_BOUND;
+        let shown = program_name(argv);
+        joined(stdout, ended, &shown, ("stdout", "Log writer panicked"))?;
+        joined(stderr, ended, &shown, ("stderr", "Log writer panicked"))?;
         match failure {
             Some(error) => Err(error),
             None => Ok(status),

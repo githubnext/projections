@@ -152,3 +152,78 @@ fn a_failure_names_a_bare_program_as_written_not_as_the_file_found_for_it() {
     let message = format!("{error:#}");
     assert!(message.starts_with("tool exited with "), "{message}");
 }
+
+/// What tells [`leaves_a_holder`] to start [`holds_its_output`] outside its process group, and that one to hold on.
+#[cfg(unix)]
+const LEAVE_HOLDER: &str = "PROJECTIONS_TEST_LEAVE_HOLDER";
+
+/// The child: it starts [`holds_its_output`] in a process group of its own, which inherits its stdout and stderr, as a
+/// daemon or a credential helper would, and ends at once.
+#[cfg(unix)]
+#[test]
+#[ignore = "the child the held-output test starts"]
+#[expect(clippy::zombie_processes, reason = "it leaves the holder running: that is what the test needs")]
+fn leaves_a_holder() {
+    use std::os::unix::process::CommandExt;
+    if std::env::var_os(LEAVE_HOLDER).is_none() {
+        return;
+    }
+    std::process::Command::new(std::env::current_exe().unwrap())
+        .args([
+            "runtime::process::tests::holds_its_output",
+            "--exact",
+            "--ignored",
+            "--test-threads=1",
+        ])
+        .process_group(0)
+        .spawn()
+        .unwrap();
+}
+
+/// The process [`leaves_a_holder`] leaves behind: it holds the pipes it inherited for longer than the test waits.
+#[cfg(unix)]
+#[test]
+#[ignore = "the process the held-output test's child leaves behind"]
+fn holds_its_output() {
+    if std::env::var_os(LEAVE_HOLDER).is_some() {
+        std::thread::sleep(Duration::from_secs(20));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_process_that_leaves_another_holding_its_output_fails_saying_so_rather_than_waiting() {
+    let directory = tempfile::tempdir().unwrap();
+    let runner = Runner::new(directory.path().into(), false);
+    let program = std::env::current_exe().unwrap().to_string_lossy().into_owned();
+    let argv: Vec<String> = [
+        program.as_str(),
+        "runtime::process::tests::leaves_a_holder",
+        "--exact",
+        "--ignored",
+        "--test-threads=1",
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    let environment = BTreeMap::from([(LEAVE_HOLDER.to_owned(), "1".to_owned())]);
+    let bounds = Bounds {
+        stdout: MIB as usize,
+        drain: MIB as usize,
+        log: None,
+        memory: None,
+        running: None,
+        result: None,
+        workspace: None,
+        own: false,
+        builtin: true,
+    };
+    let start = Instant::now();
+    let error = runner
+        .run_within(&argv, directory.path(), None, 120_000, &environment, &bounds)
+        .unwrap_err();
+    let message = format!("{error:#}");
+    assert!(message.contains("ended, but its stdout stayed open"), "{message}");
+    assert!(message.contains("outside its process group"), "{message}");
+    // Within the bound of the child's end, not when the holder lets go.
+    assert!(start.elapsed() < Duration::from_secs(15), "{:?}", start.elapsed());
+}

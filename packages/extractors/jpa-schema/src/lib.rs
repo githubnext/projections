@@ -227,7 +227,7 @@ fn read(definition: &Value) -> Result<Read> {
         return Err(fail(
             INVALID_SOURCES,
             Some(Diagnostic::new(format!(
-                "The anchor {} isn't within the project; name it relative to the project",
+                "The anchor {} isn't within the repository; name it relative to the project",
                 json!(named)
             ))),
         ));

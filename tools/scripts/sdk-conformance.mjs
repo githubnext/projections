@@ -9,13 +9,13 @@ import {mkdtempSync, readdirSync, readFileSync, rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {isDeepStrictEqual, parseArgs} from 'node:util'
+import {parseArgs} from 'node:util'
 import {parse} from 'yaml'
 import {cargoTargetDirectory} from './cargo-target-directory.mjs'
 import {prepared} from './sdk-conformance/prepare.mjs'
 import {ratchet} from './sdk-conformance/ratchet.mjs'
-import {resultVerdict} from './sdk-conformance/result-cases.mjs'
-import {failuresVerdict, unrunNote, unrunnable} from './sdk-conformance/tool-cases.mjs'
+import {unrunNote, unrunnable} from './sdk-conformance/tool-cases.mjs'
+import {verdict} from './sdk-conformance/verdict.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const readJson = path => JSON.parse(readFileSync(path, 'utf8'))
@@ -77,61 +77,6 @@ export function gapProblems({contract, sdks, gaps}, repository = root) {
   return problems
 }
 
-/** The families whose answers hold the paths of the case's files, which Windows writes with `\\`. */
-const pathFamilies = new Set(['protocol'])
-
-/** `value` with Windows separators written as `/`, as the cases are, in a family whose answers hold paths. */
-const portable = (family, value) => (pathFamilies.has(family) ? JSON.parse(JSON.stringify(value).replaceAll('\\\\', '/')) : value)
-
-/** `value`'s fields that `wanted` has. */
-const pick = (value, wanted) => Object.fromEntries(Object.keys(wanted).map(key => [key, value?.[key]]))
-
-/** The families whose cases are judged their own way, beyond comparing a successful answer with what is expected. */
-const ownVerdicts = {
-  failures: (family, testCase, answer) => failuresVerdict(testCase, answer, (logged, judged) => matched(family, judged, logged)),
-  result: (_family, testCase, answer) => resultVerdict(testCase, answer),
-}
-
-/** Whether a driver's answer is what the case expects, and if not, why. */
-export function verdict(family, testCase, answer) {
-  if (testCase.error !== undefined) {
-    return answer.error === testCase.error
-      ? undefined
-      : `expected the error ${JSON.stringify(testCase.error)}, got ${JSON.stringify(answer)}`
-  }
-  if (testCase.errorStartsWith !== undefined) {
-    return answer.error?.startsWith(testCase.errorStartsWith)
-      ? undefined
-      : `expected an error starting ${JSON.stringify(testCase.errorStartsWith)}, got ${JSON.stringify(answer)}`
-  }
-  if (answer.error !== undefined) return `failed: ${answer.error}`
-  return (ownVerdicts[family] ?? matched)(family, testCase, answer)
-}
-
-/** Whether a successful `answer` is what `testCase` expects. */
-function matched(family, testCase, answer) {
-  const expected = portable(family, expectation(family, testCase))
-  const value = family === 'tokens' && !testCase.pieces ? {expected: answer.value?.expected} : portable(family, answer.value)
-  const wanted = family === 'tokens' && answer.value?.pieces === undefined ? {expected: expected.expected} : expected
-  return isDeepStrictEqual(family === 'tokens' ? pick(value, wanted) : value, wanted)
-    ? undefined
-    : `expected ${JSON.stringify(wanted)}, got ${JSON.stringify(value)}`
-}
-
-/** What a successful answer's value must be. */
-function expectation(family, testCase) {
-  switch (family) {
-    case 'protocol':
-      return testCase.expected ?? testCase.report
-    case 'round-trip':
-      return testCase.value
-    case 'tokens':
-      return {expected: testCase.expected, ...(testCase.pieces ? {pieces: testCase.pieces} : {})}
-    default:
-      return testCase.expected
-  }
-}
-
 /** The first of `python3` and `python` (Windows has only the second) that is Python 3.9 or later. */
 function python() {
   const launchers = ['python3', 'python']
@@ -188,7 +133,7 @@ function runSdk(sdk, selected) {
   const failures = []
   let ran = 0
   const runnable = selected.cases.filter(({given}) => !unrunnable(given))
-  const unrun = selected.cases.length - runnable.length
+  let unrun = selected.cases.length - runnable.length
   try {
     if (sdk.driver.build) {
       const build = command(sdk.driver.build, places)
@@ -199,7 +144,12 @@ function runSdk(sdk, selected) {
     }
     const run = command(sdk.driver.run, places)
     for (const {family, given} of runnable) {
-      const {testCase, cleanup} = prepared(family.name, given)
+      const {testCase, cleanup} = prepared(family.name, given, sdk)
+      // A case this system can't make ready, such as a file link where Windows grants no privilege to make one.
+      if (!testCase) {
+        unrun++
+        continue
+      }
       try {
         const answered = spawnSync(run.argv[0], run.argv.slice(1), {
           cwd: run.cwd,

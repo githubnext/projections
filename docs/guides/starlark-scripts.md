@@ -412,6 +412,31 @@ def owners(context):
         context.value(vault["id"], "owner", "security")
 ```
 
+## Tetragon policies
+
+`tetragon-policies` offers the same, as `@projections/tetragon`:
+`"extractor": {"builtin": "tetragon-policies", "script": "<path>.star"}`. Its
+`options` are its inputs, as the built-in read them.
+
+- **`load("@projections/tetragon", "tetragon")`** gives
+  `tetragon.defaults(options)`; the stage names `tetragon.SOURCES`,
+  `tetragon.CRDS`, `tetragon.POLICIES`, `tetragon.AGENT`, `tetragon.KERNELS` and
+  `tetragon.WORKLOADS`; a factory for each
+  (`tetragon.sources(rendered = None, helm = None, kustomize = None, paths = None, exclude = None)`,
+  `tetragon.crds(paths = None)`, `tetragon.policies(namespace = None)`,
+  `tetragon.agent(path = None)`, `tetragon.kernels(path = None)`,
+  `tetragon.workloads(paths = None, namespace = None)`); and `tetragon.VERSION`.
+  `helm` and `kustomize` are dicts as `inputs.helm` and `inputs.kustomize`, and
+  run only as the definition's own inputs say.
+- **The context** is the graph context the lockfile readers share (below), over
+  the policies, probes, selectors, hooks and subjects, after
+  `tetragon.POLICIES`, and what the deployment stages after it add (the agent,
+  kernels and workloads, and their findings). What the policies say stays as
+  they say it. A policy a script removes takes its probes and selectors with it,
+  and no workload is related to it. Its
+  [README](../../packages/extractors/tetragon-policies/README.md) has an
+  example.
+
 ## Dependency lockfiles
 
 The lockfile readers offer the same, each as its own module, with the stage

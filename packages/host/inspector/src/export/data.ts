@@ -5,9 +5,13 @@
 import type {ComparisonDocument, ExtractionDocument} from '@githubnext/projections-schemas'
 import {isBuiltInThemeName, parseThemeSeed, type ThemeChoice} from '@githubnext/projections-host'
 import {bytesFromBase64} from '../base64.js'
+import type {SavedAnswers} from './saved-engine.js'
 
 /** Bytes gzipped, in base64. */
 type Packed = string
+
+/** The CLI's Engine's answers as the file holds them: each side's canonical text packed. */
+type SavedFile = Omit<SavedAnswers, 'canonical'> & {canonical?: Packed[]}
 
 /** The page's data as the file holds it. */
 export interface ExportFile {
@@ -16,11 +20,12 @@ export interface ExportFile {
   /** The extraction or comparison the page presents, as JSON. */
   document: Packed
   /**
-   * The engine's Worker as one module's source, and its Wasm modules; or, for a page that may run neither (`script`),
-   * the engine's JavaScript build (`artifacts/engine.factory.js`) alone: such a page presents its comparison as saved
-   * and computes none, so it holds no comparator and names none but the one its comparison records.
+   * The engine's Worker as one module's source, and its Wasm modules; or, for a page that may run neither (`saved`, a
+   * pull request artifact), what the CLI's Engine answered about the document (`savedEngine`), each side's canonical
+   * text packed: such a page presents its document as saved and computes nothing, so it holds no comparator and names
+   * none but the one its comparison records.
    */
-  engine: {worker: Packed; wasm: Packed; comparator: Packed} | {script: Packed}
+  engine: {worker: Packed; wasm: Packed; comparator: Packed} | {saved: SavedFile}
   /** The built-in renderers the page offers: their catalog (`renderers/index.json`) and each one's document, by name. */
   renderers: {catalog: unknown; documents: Record<string, Packed>}
   /** The document's custom renderer's document, when it draws with one the CLI could serve. */
@@ -56,7 +61,7 @@ export interface ExportFile {
 /** The page's data, inflated. */
 export interface ExportData {
   document: ExtractionDocument | ComparisonDocument
-  engine: {worker: string; wasm: Uint8Array<ArrayBuffer>; comparator: Uint8Array<ArrayBuffer>} | {script: string}
+  engine: {worker: string; wasm: Uint8Array<ArrayBuffer>; comparator: Uint8Array<ArrayBuffer>} | {saved: SavedAnswers}
   renderers: {catalog: unknown; documents: Record<string, string>}
   custom?: string
   withheld?: string
@@ -75,13 +80,22 @@ const strings = (record: unknown) => isRecord(record) && Object.values(record).e
 const absentOr = (value: unknown, ...allowed: readonly unknown[]) => value === undefined || allowed.includes(value)
 
 const workerEngine = ['worker', 'wasm', 'comparator']
-const scriptEngine = ['script']
+const savedAnswers = new Set(['pairing', 'attribution', 'review'])
 
-/** Whether `value` is one of the engines a page holds: its Worker and modules, or its JavaScript build. */
-const isEngine = (value: unknown) =>
-  isRecord(value) &&
-  strings(value) &&
-  [workerEngine, scriptEngine].some(keys => keys.length === Object.keys(value).length && keys.every(key => key in value))
+/** Whether `value` is a list of packed texts. */
+const isPackedList = (value: unknown) => Array.isArray(value) && value.every(item => typeof item === 'string')
+
+/** Whether `value` is one of the engines a page holds: its Worker and modules, or its Engine's answers. */
+function isEngine(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  const keys = Object.keys(value)
+  if (keys.length === 1 && isRecord(value.saved)) {
+    const saved = value.saved
+    return Object.keys(saved).every(key => (key === 'canonical' ? isPackedList(saved[key]) : savedAnswers.has(key) && isRecord(saved[key])))
+  } else {
+    return strings(value) && keys.length === workerEngine.length && workerEngine.every(key => key in value)
+  }
+}
 
 /** A written theme: a built-in theme's name or a seed the page accepts, and nothing else. */
 function isThemeChoice(value: unknown): value is ThemeChoice {
@@ -144,12 +158,17 @@ async function inflate(packed: Packed): Promise<Uint8Array<ArrayBuffer>> {
 
 const text = async (packed: Packed) => new TextDecoder().decode(await inflate(packed))
 
+/** The CLI's Engine's answers, each side's canonical text inflated. */
+async function unpackSaved({canonical, ...answers}: SavedFile): Promise<SavedAnswers> {
+  return canonical === undefined ? answers : {...answers, canonical: await Promise.all(canonical.map(text))}
+}
+
 /** The file's data, inflated. */
 export async function unpackExport(file: ExportFile): Promise<ExportData> {
   const held = file.engine
   const engine: Promise<ExportData['engine']> =
-    'script' in held
-      ? text(held.script).then(script => ({script}))
+    'saved' in held
+      ? unpackSaved(held.saved).then(saved => ({saved}))
       : Promise.all([text(held.worker), inflate(held.wasm), inflate(held.comparator)]).then(([worker, wasm, comparator]) => ({
           worker,
           wasm,

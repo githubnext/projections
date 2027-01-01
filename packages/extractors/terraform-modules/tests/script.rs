@@ -1,4 +1,4 @@
-//! Starlark scripts that compose the built-in (experimental, decision 0100): the conformance test (the names a script
+//! Starlark scripts that compose the built-in (experimental, decision 0210): the conformance test (the names a script
 //! gives the configuration stage hold a secret exactly as a Rust stage's rule says they do), a team's conventions over
 //! the graph, and where a script's failures point.
 

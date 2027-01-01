@@ -6,10 +6,11 @@ namespace GitHubNext\Projections\Extractor;
 
 /**
  * The SDK's tool runner: a program run from an argument list, never through a shell
- * (.decisions/0033-no-shell-string-parsing.md), with exactly the environment it's given, its stdout bounded and the end
- * of its stderr kept, as every SDK runs a tool. A failed run is a `ToolException`, which a failure's summary says in the
- * SDK's words, led by the run's purpose. The runner supervises the extractor's whole process tree and bounds it by the
- * definition's `execution.timeoutMs`; a tool stays in that tree, so the runner's timeout stops it with the extractor.
+ * (.decisions/0217-shell-strings-are-never-parsed.md), with exactly the environment it's given, its stdout bounded and
+ * the end of its stderr kept, as every SDK runs a tool. A failed run is a `ToolException`, which a failure's summary
+ * says in the SDK's words, led by the run's purpose. The runner supervises the extractor's whole process tree and
+ * bounds it by the definition's `execution.timeoutMs`; a tool stays in that tree, so the runner's timeout stops it with
+ * the extractor.
  *
  * @internal
  */

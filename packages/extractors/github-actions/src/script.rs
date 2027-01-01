@@ -1,4 +1,4 @@
-//! The `github-actions-jobs` built-in's Starlark scripts (**experimental**, decision 0100): the module a script loads,
+//! The `github-actions-jobs` built-in's Starlark scripts (**experimental**, decision 0210): the module a script loads,
 //! `@projections/github-actions`, and the context its stages get over the [`crate::Workflow`]. With the `scripts` feature.
 //!
 //! The module exports `actions`: the stage names (`actions.JOBS` is [`STAGE_JOBS`], and so on), a factory for each

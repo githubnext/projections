@@ -176,7 +176,7 @@ fn the_sdk_publishes_its_result_beside_what_the_extractor_prints_and_within_its_
     if !node_on_path() {
         return;
     }
-    // Printed to stdout around publishing, it is only log (`.decisions/0070-extractor-result-file.md`): the SDK
+    // Printed to stdout around publishing, it is only log (`docs/contracts/extractor-result.md`): the SDK
     // publishes to the file the request names once it has read the request.
     let printing = r#"import {request, result} from '@githubnext/projections-sdk/extractor'
 console.log('Loading the schema from', request.root)

@@ -84,6 +84,13 @@ mod tests {
     }
 
     #[test]
+    fn a_page_in_a_locale_says_so_and_marks_what_it_says_in_english() {
+        let document = json!({"format": "projections.extraction", "projection": {"id": "deps", "title": "Dependencies"}});
+        assert!(super::super::file_html(&document, "{}", "", "", "", "en").contains(r#"<html lang="en">"#));
+        assert!(super::super::file_html(&document, "{}", "", "", "", "pt-BR").contains(r#"<html lang="pt-BR">"#));
+    }
+
+    #[test]
     fn what_a_page_says_in_english_is_marked_so_unless_the_page_is_english() {
         assert_eq!(english_within("en-GB"), "");
         assert_eq!(english_within("de"), r#" lang="en""#);

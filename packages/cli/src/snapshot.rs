@@ -89,8 +89,8 @@ pub struct Request {
     pub focus: Focus,
     /// The color mode it is drawn in.
     pub color_mode: ColorMode,
-    /// The theme it is drawn in (decision 0079), as the page's `?theme=` takes it (`view::theme::read`): a built-in
-    /// theme's name or a seed's compact JSON; none for Projections' own, `projector`.
+    /// The theme it is drawn in (docs/concepts/themes.md), as the page's `?theme=` takes it (`view::theme::read`): a
+    /// built-in theme's name or a seed's compact JSON; none for Projections' own, `projector`.
     pub page_theme: Option<String>,
     /// The BCP 47 locale it is drawn in (`--locale`): the browser's, the page's and its renderers'; none for English.
     pub locale: Option<String>,

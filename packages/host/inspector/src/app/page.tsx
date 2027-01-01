@@ -297,7 +297,12 @@ export function PresentedView({
         {...(pair.definitionCatalogs ? {definitionCatalogs: pair.definitionCatalogs} : {})}
         {...(locale ? {locale} : {})}
         {...(subject.mode === 'comparison'
-          ? {beforeLabel: pair.subjectLabels.before ?? 'A', afterLabel: pair.subjectLabels.after ?? 'B'}
+          ? {
+              beforeLabel: pair.subjectLabels.before ?? 'A',
+              afterLabel: pair.subjectLabels.after ?? 'B',
+              ...(pair.subjectRevisions?.before ? {beforeRevision: pair.subjectRevisions.before} : {}),
+              ...(pair.subjectRevisions?.after ? {afterRevision: pair.subjectRevisions.after} : {}),
+            }
           : {})}
         colorMode={colorMode}
         {...(themeTokens ? {themeTokens} : {})}

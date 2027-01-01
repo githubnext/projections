@@ -8,7 +8,7 @@
 //! started from `data:` URLs and renderer frames made from Blob documents, which run sandboxed under the renderer
 //! policy; nothing may connect anywhere. Building the file runs no browser.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use std::io::Write;
 
@@ -19,6 +19,7 @@ use sha2::{Digest, Sha256};
 
 mod custom;
 mod fonts;
+mod limit;
 mod locale;
 mod pr_artifact;
 mod saved;
@@ -26,7 +27,9 @@ mod saved;
 use custom::custom_renderer;
 #[cfg(test)]
 use custom::declared_nests;
-pub use custom::{carries_custom, oversize_notice};
+pub use custom::oversize_notice;
+use limit::mebibytes;
+pub use limit::{fits_pr_artifact, pr_artifact_limit, pr_artifact_page, pr_artifact_warning};
 use locale::{ENGLISH, catalogs_read_in, english_within};
 pub use pr_artifact::PrArtifact;
 
@@ -34,9 +37,7 @@ use crate::{artifact, assets, document_renderer, runtime::DefinitionSource};
 
 /// Larger than this, `--html` still writes the file, with a warning: a browser opens it slowly.
 pub const LARGE_BYTES: usize = 32 * 1024 * 1024;
-/// The largest page GitHub takes as a pull request artifact (an `embedded_html` artifact's body): 16 MiB. A page that
-/// would be larger with its custom renderer is written without it, saying so.
-pub const MAX_PR_ARTIFACT_BYTES: usize = 16 * 1024 * 1024;
+
 /// What to export.
 pub struct Request {
     /// A `projections.extraction` or `projections.comparison` document.
@@ -79,6 +80,15 @@ pub struct Exported {
     pub html: Vec<u8>,
     /// For example that a custom renderer was withheld.
     pub notices: Vec<String>,
+    /// The custom renderer the page carries, if it carries one.
+    pub custom: Option<Carried>,
+}
+
+/// What a page records of the custom renderer it carries: its title and its document's size, for what the page says
+/// when it is too large with it.
+pub struct Carried {
+    pub title: String,
+    pub bytes: usize,
 }
 
 /// The page's policy. Renderer frames are Blob documents, which inherit it as well as their own renderer policy, so
@@ -113,11 +123,17 @@ enum Nested {
     Declared(Vec<String>),
 }
 
-/// The licenses of everything the page bundles: Projections' own (MIT), the Inspector build's third-party notices
-/// (the page script, the Engine, the fonts and the built-in renderers), and a custom renderer's, when its build wrote
-/// them.
-fn notices(custom: Option<&[u8]>) -> Result<String> {
-    let mut text = format!("{LICENSE}\n{}", text_asset("THIRD_PARTY_NOTICES.txt")?);
+/// The licenses of everything the page bundles: Projections' own (MIT), the third-party notices the Inspector build
+/// wrote for the page (its script, the fonts and the built-in renderers, each license text once, and the Wasm Engine
+/// for an `--html` page, which runs it; a pull request artifact page doesn't), and a custom renderer's, when its build
+/// wrote them.
+fn notices(custom: Option<&[u8]>, pr_artifact: bool) -> Result<String> {
+    let file = if pr_artifact {
+        "export/THIRD_PARTY_NOTICES.pr-artifact.txt"
+    } else {
+        "export/THIRD_PARTY_NOTICES.txt"
+    };
+    let mut text = format!("{LICENSE}\n{}", text_asset(file)?);
     if let Some(custom) = custom {
         text.push_str("\n\n===== The custom renderer's own notices =====\n\n");
         text.push_str(&String::from_utf8_lossy(custom));
@@ -331,7 +347,7 @@ pub fn export(request: &Request) -> Result<Exported> {
         (Some(_), None) => Nested::All,
     };
     let (catalog, documents) = builtin_renderers(&request.document, &nested)?;
-    let notices = packed(notices(custom.as_ref().and_then(|custom| custom.notices.as_deref()))?.as_bytes())?;
+    let notices = packed(notices(custom.as_ref().and_then(|custom| custom.notices.as_deref()), artifact.is_some())?.as_bytes())?;
     let (document, engine) = match artifact {
         // No Engine: the page presents the document as the CLI's Engine loads it, with its answers about it, and names
         // no comparator but the one the comparison records, which made it.
@@ -360,6 +376,7 @@ pub fn export(request: &Request) -> Result<Exported> {
         "engine": engine,
         "renderers": {"catalog": catalog, "documents": documents},
     });
+    let carried = custom.as_ref().map(custom::Custom::carried);
     if let Some(custom) = custom {
         // A pull request artifact's supplied bundle is the base branch's renderer, which the page's About says.
         if artifact.is_some() && request.renderer_bundle.is_some() {
@@ -405,6 +422,7 @@ pub fn export(request: &Request) -> Result<Exported> {
     Ok(Exported {
         html: html.into_bytes(),
         notices,
+        custom: carried,
     })
 }
 
@@ -455,23 +473,9 @@ pub fn size(bytes: usize) -> String {
     }
 }
 
-/// Writes the page for `request` to the new file `path`; returns its notices and size.
-pub fn write(path: &Path, request: &Request) -> Result<(Vec<String>, usize)> {
-    let exported = export(request)?;
-    crate::create_file(path, &exported.html)?;
-    Ok((exported.notices, exported.html.len()))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_page_in_a_locale_says_so_and_marks_what_it_says_in_english() {
-        let document = json!({"format": "projections.extraction", "projection": {"id": "deps", "title": "Dependencies"}});
-        assert!(file_html(&document, "{}", "", "", "", "en").contains(r#"<html lang="en">"#));
-        assert!(file_html(&document, "{}", "", "", "", "pt-BR").contains(r#"<html lang="pt-BR">"#));
-    }
 
     #[test]
     fn raw_text_never_ends_its_element() {

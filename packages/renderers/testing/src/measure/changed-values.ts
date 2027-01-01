@@ -23,7 +23,7 @@ const changeIcons = ['added', 'removed', 'modified', 'renamed'].map(name => `[da
 
 /**
  * Whether `part` shows something: visible text of its own, not only what it says to assistive technology or in a title,
- * or a change icon, which stands where a text sign did (decision 0044).
+ * or a change icon, which stands where a text sign did (packages/renderers/README.md#change-marks).
  */
 const shows = (part: Element) => paintOf(part).text.trim() !== '' || [...part.querySelectorAll(changeIcons)].some(icon => visible(icon))
 

@@ -12,7 +12,7 @@ Cargo unifies a crate's features across everything built with it, so that one
 dependency would change how the native Engine in the CLI parses, compares and
 prints numbers, while the Wasm Engine, built without starlark, kept the default:
 one Engine with two behaviors, against
-[decision 0004](../../../.decisions/0004-one-engine.md).
+[decision 0207](../../../.decisions/0207-one-engine.md).
 `npm run check:serde-json` fails the build when any crate turns the feature on.
 
 Upstream's `main` no longer turns it on, but no release has that yet:

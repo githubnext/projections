@@ -26,7 +26,7 @@ test('a record reads as the facts it writes, an ID YAML reads as a number padded
   const record = readRecord(
     '.decisions/0007-short.md',
     recordText(
-      'id: 0007\ntitle: Short\nstatus: accepted\ndate: 2026-12-18\nkind: invariant\nsupersedes: 3\nkeywords: [a, b]\npaths: [src/**]\nlinks: [.decisions/0003-older.md, "https://example.com"]',
+      'id: 0007\ntitle: Short\nstatus: accepted\ndate: 2026-12-18\nsupersedes: 3\nkeywords: [a, b]\npaths: [src/**]\nlinks: [.decisions/0003-older.md, "https://example.com"]',
       `${sections}\n## Rejected alternatives\n\n- Long: it's long.\n- Medium\n  sized: wrapped: still one entry.\n- No reason given\n\nSee [0003](0003-older.md#why) and [the README](README.md).\n`,
     ),
     parseYaml,
@@ -74,16 +74,13 @@ test('globs match as the records write them', () => {
 })
 
 const revision = {
-  '.decisions/0001-old.md': recordText(
-    "id: '0001'\ntitle: Old\nstatus: superseded\nkind: decision\nsuperseded_by: ['0002']\npaths: [src/**]",
-    sections,
-  ),
+  '.decisions/0001-old.md': recordText("id: '0001'\ntitle: Old\nstatus: superseded\nsuperseded_by: ['0002']\npaths: [src/**]", sections),
   '.decisions/0002-new.md': recordText(
-    "id: '0002'\ntitle: New\nstatus: accepted\nkind: principle\nsupersedes: ['0001', '0009']\npaths: [src/**, gone/**]",
+    "id: '0002'\ntitle: New\nstatus: accepted\nsupersedes: ['0001', '0009']\npaths: [src/**, gone/**]",
     `${sections}\nLike [0001](0001-old.md) and [0008](0008-missing.md).\n`,
   ),
   '.decisions/0002-twin.md': recordText(
-    "id: '0002'\ntitle: Twin\nkind: unknown\nlinks: [docs/guide.md#start, docs, docs/gone.md, 'https://example.com']",
+    "id: '0002'\ntitle: Twin\nlinks: [docs/guide.md#start, docs, docs/gone.md, 'https://example.com']",
     sections,
   ),
   '.decisions/README.md': '# Decisions\n',
@@ -98,8 +95,8 @@ test('records are keyed by the IDs they declare, a second claim on one by its fi
     entities.map(entity => [entity.id, entity.kind, entity.label]),
     [
       ['0001', 'decision', 'Old'],
-      ['0002', 'principle', 'New'],
-      ['0002-twin', 'record', 'Twin'],
+      ['0002', 'decision', 'New'],
+      ['0002-twin', 'decision', 'Twin'],
       ['path:gone/**', 'path', 'gone/**'],
       ['path:src/**', 'path', 'src/**'],
     ],

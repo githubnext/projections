@@ -591,7 +591,7 @@ type Summaries = "messages" | "sdk"
 ```
 
 What a failure report's summary shares of an error the extractor didn't report with `fail()`
-(.decisions/0034-failure-summaries-are-the-sdks-words.md): `'sdk'`, only the SDK's words (the default), or
+(.decisions/0216-shared-summaries-hold-authored-words.md): `'sdk'`, only the SDK's words (the default), or
 `'messages'`, the error's messages, its causes' outermost first, a failed child process still said only in the SDK's
 words. Choosing `'messages'` designates your errors' messages for output, shared beyond the run's log (a pull request
 comment, a CI artifact): you are responsible for none of them holding a tool's output or a secret. Either way the
@@ -865,7 +865,7 @@ One thing wrong with the inputs: where (`inputs.tasks[0]`) and what.
 ### `parseOptions`
 
 ```ts
-parseOptions<Schema extends TSchema>(schema: Schema, inputs: unknown): StaticType<[], "Encode", {}, {}, Schema>
+parseOptions<Schema extends TSchema>(schema: Schema, inputs: unknown): Static<Schema>
 ```
 
 The definition's `inputs` (`request.inputs`) as `schema`'s typed value: each property's `default` filled in, then

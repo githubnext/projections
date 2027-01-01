@@ -2,6 +2,7 @@ import {useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObj
 import type {Side} from '../modes.js'
 import {ChipText, trimmed} from './chip-text.js'
 import {drawnScale} from './whole-pixels.js'
+import type {RevisionFacts} from '../revision-label.js'
 
 /** Text only assistive technology reads. */
 export const srOnly: CSSProperties = {
@@ -73,16 +74,20 @@ function useWholeWidth(ref: RefObject<HTMLElement | null>): void {
  * header's own, `tone`), centred by its capitals as the revision is, and its box is a whole number of pixels wide so the rule after it lands on a whole pixel. A label that
  * only names the side (`Before` on the before pane) shows the side alone. Assistive technology reads the whole label
  * once, as `Before revision: <label>`, age included; what is drawn is hidden from it. A label that starts with its own
- * side (`Before · 2749e6e7`) has it left out (`paneRevisionLabel`).
+ * side (`Before · 2749e6e7`) has it left out (`paneRevisionLabel`). Given the revision's facts (`revision`), it draws
+ * their parts rather than reading the label back, and still says the label.
  */
 export function PaneHeading({
   side,
   label: given,
+  revision,
   rule,
   tone = 'inherit',
 }: {
   side: Side
   label: ReactNode
+  /** The revision's parts as data: drawn as they are (`ChipText`), never read back from `label`, which is still what is said. */
+  revision?: RevisionFacts | undefined
   rule: string
   /** `chip`: the side in the text colour and the revision in the chip's muted ones; `inherit`: all in the header's colour. */
   tone?: 'chip' | 'inherit'
@@ -91,7 +96,7 @@ export function PaneHeading({
   useWholeWidth(word)
   const label = paneRevisionLabel(side, given)
   const text = typeof label === 'string' ? label.trim() : undefined
-  const detailed = text !== sideWord(side)
+  const detailed = revision !== undefined || text !== sideWord(side)
   return (
     <>
       {/* What assistive technology reads, the whole label once: what's drawn is hidden from it. */}
@@ -116,7 +121,7 @@ export function PaneHeading({
             data-pane-revision=""
             style={{display: 'flex', alignItems: 'center', gap: 'inherit', flex: '0 1 auto', minWidth: 0}}
           >
-            <ChipText label={label} words={text !== undefined && genericLabels.has(text)} tone={tone} />
+            <ChipText label={label} revision={revision} words={text !== undefined && genericLabels.has(text)} tone={tone} />
           </span>
         </>
       )}

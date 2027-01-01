@@ -986,7 +986,7 @@ sandbox on the largest legal input is a trade-off we gladly make for safety.
 | | Choice | Licence | WebAssembly |
 |---|---|---|---|
 | CEL | [`cel`](https://crates.io/crates/cel) 0.15 (cel-rust), without its `chrono`, `regex` and encoder features, so `matches()` is an error when a file loads (`regex` would add about a quarter to `rules.wasm`) | MIT | Builds for `wasm32-unknown-unknown` with zero imports; its dependencies (`antlr4rust`, `nom`, `lazy_static`, `thiserror`, `serde`) are pure Rust |
-| YAML | [`granit-parser`](https://crates.io/crates/granit-parser) 3.1.1, pinned exactly ([decision 0052](../../.decisions/0052-yaml-with-granit-parser.md)), its event parser only, without its `comments` feature | MIT or Apache-2.0 | Pure Rust that forbids `unsafe`, zero imports; with its one dependency (`smallvec`) it adds about 67 KB (26 KB compressed) to `rules.wasm` over `yaml-rust2` 0.13, which it replaced |
+| YAML | [`granit-parser`](https://crates.io/crates/granit-parser) 3.1.1, pinned exactly ([the pin](../../packages/comparators/rules/yaml/Cargo.toml)), its event parser only, without its `comments` feature | MIT or Apache-2.0 | Pure Rust that forbids `unsafe`, zero imports; with its one dependency (`smallvec`) it adds about 67 KB (26 KB compressed) to `rules.wasm` over `yaml-rust2` 0.13, which it replaced |
 
 `cel` doesn't bundle its license file, so [`notices`](../../notices) stores the
 upstream text; `granit-parser` ships its own, with the texts of the code it

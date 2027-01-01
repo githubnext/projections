@@ -3,10 +3,7 @@
 Status: **approved**, 2026-12-23. Every question it raised is
 [decided](#decisions): a tagged `{"exactNumber": "…"}`, canonical text in RFC
 8785's form, and collisions escaped with `~`, which is the general rule for
-every reserved form
-([0064](../../../.decisions/0064-reserved-forms-only-in-written-data.md), which
-supersedes
-[0059](../../../.decisions/0059-reserved-forms-escape-with-tilde.md)).
+every reserved form ([extractions](../../contracts/extractions.md)).
 Implementation follows the [work breakdown](#work-breakdown).
 
 An extraction fails whenever a document holds a number past JavaScript's
@@ -45,34 +42,30 @@ remembered.
 
 ## Settled decisions this touches
 
-- [0004](../../../.decisions/0004-one-engine.md) one Engine, and
-  [0005](../../../.decisions/0005-separate-layers.md) separate layers: the
-  Engine stays strict, interprets no reserved form and doesn't escape or
+- [0207](../../../.decisions/0207-one-engine.md) one Engine, and
+  [boundaries](../../../CONTRIBUTING.md#boundaries-and-changes) separate layers:
+  the Engine stays strict, interprets no reserved form and doesn't escape or
   unescape. Conversion is collection's job.
-- [0012](../../../.decisions/0012-additive-schemas.md) additive schemas: the
-  tagged form is already valid under `$defs/json`. Naming it narrows nothing.
-- [0043](../../../.decisions/0043-public-api-fidelity.md) a change is never
-  silently invisible. This is why plain strings are rejected below. Its "readers
-  first" order is reused in the [work breakdown](#work-breakdown).
-- [0009](../../../.decisions/0009-public-sdks-for-first-party.md),
-  [0021](../../../.decisions/0021-built-ins-from-public-parts.md) and
-  [0035](../../../.decisions/0035-sdk-functions-for-built-ins.md): the fix lives
+- [0212](../../../.decisions/0212-schemas-evolve-additively.md) additive
+  schemas: the tagged form is already valid under `$defs/json`. Naming it
+  narrows nothing.
+- [0205](../../../.decisions/0205-correctness-first.md) correctness comes first:
+  a change is never silently invisible, and exactness wins over convenience.
+  This is why plain strings are rejected below.
+- [0209](../../../.decisions/0209-built-ins-from-public-parts.md): the fix lives
   in the five public SDKs, and built-ins get it the same way any extractor does.
-  A new SDK concept needs the owner's sign-off (0035), which this one has.
-- [0048](../../../.decisions/0048-deprecation-optional-before-1-0.md): bundled
-  extractors are versioned, and their changed output is attributed to the
-  version ([migration](#migration)).
-- [0011](../../../.decisions/0011-debt-only-steps-down.md): the shared fixture's
-  gaps can only shrink.
-- [0017](../../../.decisions/0017-correctness-over-zero-setup.md): exactness
-  over convenience.
-- [0064](../../../.decisions/0064-reserved-forms-only-in-written-data.md):
-  reserved forms appear only in written free-form data (`data` and `metadata`)
-  as single-key objects, a real object that collides with one is escaped with
-  `~`, and `inputs` and options are read literally. It supersedes
-  [0059](../../../.decisions/0059-reserved-forms-escape-with-tilde.md), decided
-  for this proposal, which also put forms in `inputs` and options. Binding on
-  every later reserved form.
+  The owner has signed off on the new SDK concept.
+- [0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md):
+  language-neutral formats are read by extractors bundled in the CLI. Each is
+  versioned, and its changed output is attributed to the version
+  ([migration](#migration)).
+- [AGENTS.md](../../../AGENTS.md): the shared fixture's gaps can only shrink.
+- [extractions](../../contracts/extractions.md): reserved forms appear only in
+  written free-form data (`data` and `metadata`) as single-key objects, a real
+  object that collides with one is escaped with `~`, and `inputs` and options
+  are read literally. It supersedes an earlier decision, made for this proposal,
+  which also put forms in `inputs` and options. Binding on every later reserved
+  form.
 
 ## Prior art
 
@@ -92,7 +85,7 @@ remembered.
 
 **(a) Fail with an authored error.** Each extractor detects the value and fails
 in its own words
-([0034](../../../.decisions/0034-failure-summaries-are-the-sdks-words.md)). The
+([0216](../../../.decisions/0216-shared-summaries-hold-authored-words.md)). The
 message gets better, but the extraction still fails on every revision. It is
 what we have today.
 
@@ -100,7 +93,7 @@ what we have today.
 ambiguous. The number `9223372036854775807` and the string
 `"9223372036854775807"` are written identically, so a default that changes from
 one to the other compares as unchanged, and renderers can't tell a number from
-text. That's the silent, invisible change 0043 rules out. It also changes the
+text. That's the silent, invisible change 0206 rules out. It also changes the
 field's type only for some values, unlike protobuf's mapping.
 
 **(c) A tagged object, only for out-of-range numbers.**
@@ -137,7 +130,7 @@ still gets `unsafe-integer`, with a message that names the tagged form.
 - **Schema.** Add `$defs/exactNumber`
   (`{"type":"object","required":["exactNumber"],"additionalProperties":false,"properties":{"exactNumber":{"type":"string","pattern":"^-?(0|[1-9][0-9]*)$|^-?[1-9](\\.[0-9]*[1-9])?e[+-][0-9]+$"}}}`)
   and list it in `$defs/json`'s `anyOf`. The object is already valid there, so
-  this documents and types it without accepting anything new (0012).
+  this documents and types it without accepting anything new (0212).
   TypeScript's `Json` (`packages/schemas/src/constants.ts`) gains `ExactNumber`.
 - **Contract.** A short section in
   [extractions](../../contracts/extractions.md), after the paragraph with the
@@ -145,7 +138,7 @@ still gets `unsafe-integer`, with a message that names the tagged form.
   writers produce it so extractors never do.
 - **Reserved forms.** A new "Reserved forms" section of the extractions contract
   is the one list of reserved names, each with its value, starting with
-  `exactNumber`. It states 0064's rule: a reserved form is a single-key object
+  `exactNumber`. It states the rule: a reserved form is a single-key object
   whose key is a listed name, it may appear anywhere in written free-form data
   (an item's `data` and an extraction's `metadata`), and a real single-key
   object whose key is `~*` plus a listed name is escaped by one more `~`,
@@ -234,16 +227,15 @@ path in an old one, fails CI.
 
 ## Collisions
 
-Decided
-([0064](../../../.decisions/0064-reserved-forms-only-in-written-data.md)). A
-document can hold a real `{"exactNumber": "12"}`: Django's `value()` writes a
-dict default as an object with the same keys, and YAML values pass through
-untouched. Before it writes its own tags, the writer escapes any object whose
-only key matches `^~*exactNumber$`, whatever its value, by adding one `~` to the
-key. Readers (the SDK helpers below) strip exactly one. It's reversible, it
-touches nothing else, and it never fails. The escape ignores the value so that
-one rule serves every reserved form, whatever value each one takes. Failing on
-such an object and accepting the ambiguity were both rejected.
+Decided ([extractions](../../contracts/extractions.md)). A document can hold a
+real `{"exactNumber": "12"}`: Django's `value()` writes a dict default as an
+object with the same keys, and YAML values pass through untouched. Before it
+writes its own tags, the writer escapes any object whose only key matches
+`^~*exactNumber$`, whatever its value, by adding one `~` to the key. Readers
+(the SDK helpers below) strip exactly one. It's reversible, it touches nothing
+else, and it never fails. The escape ignores the value so that one rule serves
+every reserved form, whatever value each one takes. Failing on such an object
+and accepting the ambiguity were both rejected.
 
 ## Comparison
 
@@ -295,7 +287,7 @@ database renderer). Counts, sizes and scales never come close.
   known. Digests and comparisons of saved extractions don't change.
 - **Versions.** Built-ins whose output changes are the ones that used to fail on
   such input: `kubernetes-resources`, `github-actions-jobs` and
-  `django-migrations`. Each takes a minor bump, recorded in provenance (0048).
+  `django-migrations`. Each takes a minor bump, recorded in provenance.
   `openapi-spec` writes its bounds into text, so its goldens shouldn't move. If
   they do, it gets a bump too.
 - **#1727 and #499.** Rework #1727 rather than merge it as is. Merged first, it
@@ -307,7 +299,8 @@ database renderer). Counts, sizes and scales never come close.
 
 ## Work breakdown
 
-Readers first, as in 0043. Each PR leaves `main` releasable.
+Readers first, as the public API fidelity rollout was. Each PR leaves `main`
+releasable.
 
 1. **Contract and schema.** `$defs/exactNumber`, the `ExactNumber` type, the
    contract section with its "Reserved forms" list, and the `unsafe-integer`
@@ -338,13 +331,12 @@ Each question this proposal left open is settled:
    and CRD data), `number` (short, but a likely real field name), and `bigint`
    (wrong for `1e308`).
 3. **Collisions.** Escaped with `~`, as the general rule for every reserved form
-   in written free-form data
-   ([0064](../../../.decisions/0064-reserved-forms-only-in-written-data.md)).
+   in written free-form data ([extractions](../../contracts/extractions.md)).
 4. **Canonical text for doubles.** RFC 8785's form, `"1e+308"` rather than
    `"1e308"`. It is what JavaScript's `String(1e308)` writes, so JavaScript
    readers round-trip it with `Number()`, and #1727 already writes it. Always in
    exponent form (`toExponential()`, the same text for `1e308`), so a double
    never shares a text with an integer ([canonical text](#canonical-text)).
 5. **An Engine check of a tag's text.** No. The Engine interprets no reserved
-   form (0064), and the shared fixture holds every SDK writer to the canonical
-   text.
+   form ([extractions](../../contracts/extractions.md)), and the shared fixture
+   holds every SDK writer to the canonical text.

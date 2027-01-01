@@ -58,6 +58,8 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
     steps:
       - id: release
         shell: bash
@@ -105,7 +107,9 @@ jobs:
     concurrency:
       group: publish-schemas
       cancel-in-progress: false
+    # contents: read lists the releases; the job checks out nothing.
     permissions:
+      contents: read
       id-token: write
     env:
       ACCOUNT: ${{ vars.SCHEMAS_STORAGE_ACCOUNT }}
@@ -148,10 +152,23 @@ jobs:
       - name: Replace the schemas at their IDs
         shell: bash
         working-directory: ${{ runner.temp }}/schemas
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          TAG: ${{ needs.stage.outputs.tag }}
         run: |
           set -euo pipefail
           if [ ! -d current ]; then
             echo "A prerelease: the schemas at their IDs are unchanged."
+            exit 0
+          fi
+          # Only the newest stable release of its major version replaces them: an older release published again, or
+          # one whose run finished after a newer release's, leaves the newer release's schemas at their IDs.
+          major=${TAG%%.*}
+          newest=$(gh release list --repo "$REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1000 \
+            --json tagName --jq '.[].tagName' | { grep -E "^${major}\.[0-9]+\.[0-9]+$" || true; } | sort -V | tail -n 1)
+          if [ "$newest" != "$TAG" ]; then
+            echo "::notice title=Schemas at their IDs unchanged::${newest:-No stable release} is the newest stable $major release, not $TAG, so the schemas at their IDs stay as they are."
             exit 0
           fi
           az storage blob upload-batch --auth-mode login --account-name "$ACCOUNT" --destination "$CONTAINER" \

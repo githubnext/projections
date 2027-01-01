@@ -129,8 +129,11 @@ that artifact, signs in to Azure and uploads the files.
    content, the job fails.
 3. **Update the rolling major-version files.** For stable releases (any version
    without a prerelease suffix, such as `0.2.0`), it updates each
-   `<name>/v<major>.json` with a five-minute cache header. Prereleases like
-   `0.3.0-beta.1` only write snapshots.
+   `<name>/v<major>.json` with a five-minute cache header, but only when the
+   release is the newest stable release of its major version. An older release
+   published again, or one whose run finishes after a newer release's, leaves
+   the newer release's files in place. Prereleases like `0.3.0-beta.1` only
+   write snapshots.
 
 The workflow never deletes blobs. Until the repository variables below are
 configured, it simply logs a notice and exits cleanly.

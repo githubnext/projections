@@ -3128,7 +3128,7 @@ fn definition_file(path: std::path::PathBuf) -> std::path::PathBuf {
 /// every such page carries before its document (the graph renderer's document, the page script, the notices and the
 /// stylesheet), with about 1% to spare. GitHub takes at most 1 MiB per pull request artifact. Lower it whenever a change
 /// shrinks the page; raising it needs the owner's agreement.
-const EMPTY_PR_ARTIFACT_BUDGET: u64 = 2_150_000;
+const EMPTY_PR_ARTIFACT_BUDGET: u64 = 1_740_000;
 
 /// Each part of a pull request artifact page, by the bytes it takes in the file, largest first.
 fn pr_artifact_parts(page: &Path) -> Vec<(String, usize)> {

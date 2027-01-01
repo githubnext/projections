@@ -561,3 +561,39 @@ fn a_finding_s_kind_is_written_as_a_stage_gave_it() {
         "{workflow}"
     );
 }
+
+#[test]
+fn a_secret_named_with_the_integer_mark_is_a_string_to_a_later_stage() {
+    let root = tempfile::tempdir().unwrap();
+    let workflows = root.path().join(".github/workflows");
+    fs::create_dir_all(&workflows).unwrap();
+    fs::write(
+        workflows.join("triage.md"),
+        "---\non: issues\nenv:\n  TOKEN: ${{ secrets['\u{E000}1'] }}\n---\nTriage.\n",
+    )
+    .unwrap();
+    let script = Script {
+        path: "extract.star".to_owned(),
+        source: r#"load("@projections/agentic", "agentic")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return agentic.defaults(options).after(agentic.GRAPH, stage("acme/check", check))
+
+def check(context):
+    for workflow in context.entities(kind = "workflow"):
+        if workflow["data"]["secrets"] != ["\uE0001"]:
+            fail("secrets are %r" % workflow["data"]["secrets"])
+"#
+        .to_owned(),
+    };
+    let definition = json!({"id": "agentic", "extractor": "github-agentic-workflows", "inputs": {}});
+    let process = Process {
+        trusted: true,
+        ..Process::new(root.path())
+    };
+    let cx = process
+        .context(root.path(), definition)
+        .with_files(repository_files(root.path()).unwrap());
+    collect_script(&cx, &script).unwrap();
+}

@@ -1,6 +1,6 @@
 // How a row that changes place is drawn between two stages: a row that changes order fades out at one place and in at
 // the other, rather than sliding through its neighbors (`interpolate.ts`). Rows inside a card aren't cards, so decision
-// 0114's glide on top doesn't apply to them.
+// The glide on top doesn't apply to them.
 import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 import {lerp, smooth} from './fading.js'
 import {schemaMetrics} from './schema.js'

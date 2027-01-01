@@ -1,4 +1,4 @@
-// Decision 0114 for the database's frames: the kit's `stackingFailures`, with each frame's visible cards in the order
+// Moving cards on top, for the database's frames: the kit's `stackingFailures`, with each frame's visible cards in the order
 // the view paints them (`paintOrder`).
 import {paintOrder} from '../node_modules/.cache/test/stacking.js'
 

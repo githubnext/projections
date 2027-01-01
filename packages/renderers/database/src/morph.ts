@@ -67,7 +67,7 @@ function movesOverlap(a: [SchemaBox, SchemaBox], b: [SchemaBox, SchemaBox]): boo
 /**
  * Cards both frames draw whose moves would cross another's: a narrower scope can order a namespace's cards otherwise (its
  * keys aren't all there), and two cards swapping places would pass through each other. Each such card glides over the
- * other drawn on top, with its links (decision 0114), so every crossing has a card in transit on top. Of two that would
+ * other drawn on top, with its links, so every crossing has a card in transit on top. Of two that would
  * cross, the one that crosses most others is raised, else the one that moves farther, else the later ID. A card the frame
  * it starts from draws on top (a move taken back mid-way) stays on top, so taking a move back never changes which of two
  * cards covers the other: only crossings none of those covers raise another.

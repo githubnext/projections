@@ -50,7 +50,7 @@ export interface FrameTable {
   opacity: number
   columns: FrameColumn[]
   /**
-   * Drawn on top of the cards that stay, with its links, while it moves (decision 0114): a card that changes namespace,
+   * Drawn on top of the cards that stay, with its links, while it moves: a card that changes namespace,
    * or one a view change carries across another's path. In `paintOrder`, after them, in a stacking order that holds for
    * the whole move.
    */

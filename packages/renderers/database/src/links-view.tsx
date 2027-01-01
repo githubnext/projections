@@ -118,7 +118,7 @@ export function LinkHeads({
   props: RendererProps
   width: number
   height: number
-  /** The heads of links in transit, over the cards in transit (decision 0114). */
+  /** The heads of links in transit, over the cards in transit. */
   transit?: boolean
 }) {
   return (

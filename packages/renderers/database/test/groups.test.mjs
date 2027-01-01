@@ -193,8 +193,7 @@ for (const to of ['reference', 'catalog', 'fulfillment']) {
           // Wholly present all the way: it travels, never fading out and back in.
           const card = visible.find(table => table.change.id === mover)
           assert.equal(card?.opacity, 1, `drawn whole at ${where(progress)}`)
-          // At rest (either end, or held there), in its box; moving, in transit over the others with its links (decision
-          // 0114).
+          // At rest (either end, or held there), in its box; moving, in transit over the others with its links.
           const {from: start, to: next, mix} = frame.stage
           if (mix <= 0 || mix >= 1 || start === next) {
             const name = progress < 0.5 ? source : destination
@@ -574,7 +573,7 @@ test('switching scope to hide or reveal a whole namespace never draws a box over
           const frame = morphSchemaFrame(from, to, index / 400)
           const where = `hiding ${hidden} at ${available}px, ${from === whole ? 'All to scope' : 'scope to All'}, ${index / 400}`
           frames.push([where, frame])
-          // A card in transit passes over boxes and cards drawn on top (decision 0114); the cards that stay keep clear.
+          // A card in transit passes over boxes and cards drawn on top; the cards that stay keep clear.
           const cards = frame.tables.filter(table => table.opacity > 0 && table.raised !== true)
           const boxes = frame.groups.filter(group => group.opacity > 0)
           for (const [i, one] of boxes.entries()) {

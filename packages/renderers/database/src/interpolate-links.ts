@@ -38,7 +38,7 @@ function morphBetween(staged: Staged, key: string, from: number, to: number, sel
     const morph = a && b ? linkMorph(a, b) : undefined
     const link = staged.models[from]?.links.find(item => item.key === key)
     const ends = link ? [link.dependent, link.principal] : []
-    // A card that changes namespace passes over the others drawn on top, its links with it (decision 0114), so a morph
+    // A card that changes namespace passes over the others drawn on top, its links with it, so a morph
     // of another link need not keep clear of it: the card covers the link where they meet.
     const [before, after] = [staged.models[from], staged.models[to]]
     const settled = (layout: SchemaLayout) => ({

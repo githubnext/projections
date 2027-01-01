@@ -1,4 +1,4 @@
-// The order a frame paints its cards in (decision 0114): the cards that stay first, then those in transit (`raised`),
+// The order a frame paints its cards in: the cards that stay first, then those in transit (`raised`),
 // each group in the frame's own order, which holds for the whole move. A link to a card in transit is drawn with it.
 import type {FrameLink, FrameTable} from './frame.js'
 

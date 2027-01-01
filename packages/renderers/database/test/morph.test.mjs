@@ -144,7 +144,7 @@ test('a card whose move would pass through another glides over it on top, howeve
       assert.equal(fast?.opacity, 1, `fast drawn whole at ${index / 4000}`)
       if (index < 4000) assert.equal(fast.raised, true, `fast on top at ${index / 4000}`)
     }
-    // Sampled finely enough to see it cross `still` (decision 0114): over it only on top, while it moves.
+    // Sampled finely enough to see it cross `still`: over it only on top, while it moves.
     assert.ok(
       frames.some(([, drawn]) => {
         const [one, other] = drawn.tables

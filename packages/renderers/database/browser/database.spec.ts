@@ -14,7 +14,7 @@ interface Box {
   width: number
   height: number
   opacity: number
-  /** Its z-index: a card in transit is raised over the cards that stay (decision 0114). */
+  /** Its z-index: a card in transit is raised over the cards that stay. */
   z?: number
 }
 
@@ -98,7 +98,7 @@ const stackedFrame = (tables: readonly Box[], progress: number): StackedFrame =>
   }
 }
 /**
- * Decision 0114 over a scrub: no two cards overlap at either end or at a step the host holds (`steps`), and between them
+ * Moving cards on top, over a scrub: no two cards overlap at either end or at a step the host holds (`steps`), and between them
  * a card is drawn over another only while it moves, on top, in an order fixed for the move. A progress draws one frame
  * whichever way it is reached, so the frames in progress order are one pass.
  */
@@ -961,7 +961,7 @@ for (const width of [1440, 390]) {
 interface SwitchFrame {
   moved: number | undefined
   cards: Record<string, {x: number; y: number; width: number}>
-  /** Each card drawn at all, in paint order, with its box on screen (decision 0114's `stackingFailures`). */
+  /** Each card drawn at all, in paint order, with its box on screen (the kit's `stackingFailures`). */
   stack: StackedFrame['cards']
   /** How the frame was framed, for a failure to say: the stage's and the document's scroll, heights and the canvas's offset. */
   framing: string
@@ -1113,7 +1113,7 @@ for (const width of [1440, 390]) {
     // A pixel and a half: rounding of the card's box and of the offset to device pixels, and the move's share as
     // rendered; a re-framing of the picture is tens to thousands of pixels.
     const jumps = framingJumps(frames, 1.5)
-    // Cards keep apart at rest, and pass over one another only on top while they move (decision 0114).
+    // Cards keep apart at rest, and pass over one another only on top while they move.
     const stacking = stackingFailures(
       frames.map((frame, index) => ({
         progress: frame.moved ?? 0,

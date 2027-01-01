@@ -227,7 +227,9 @@ A release tagged with notes that are too long still publishes. Once it's
 approved, `release-approval.yml` drafts the release with notes it reads from
 `dist-manifest.json` (never through an environment variable or argument, which
 Linux limits to 128 KiB each), replacing the Fixes section with a link to the
-tag's `CHANGELOG.md`, or all the notes if that isn't enough. dist's announce job
+tag's `CHANGELOG.md`, or all the notes if that isn't enough. A job with only
+read access writes those notes, and the job that drafts the release (with
+`contents: write`) checks out nothing and runs only `gh`. dist's announce job
 then uploads the assets to that draft and publishes it (`create-release = false`
 in `dist-workspace.toml`).
 

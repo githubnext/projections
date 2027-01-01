@@ -1,5 +1,5 @@
 import type {Diagnostic, ExtractionDocument, Verification} from '@githubnext/projections-schemas'
-import {formatRevisionLabel, revisionAge, type ExtractionChoice} from '@githubnext/projections-host'
+import {revisionAge, revisionLabelText, type ExtractionChoice, type RevisionFacts} from '@githubnext/projections-host'
 import type {InspectorResultIdentity} from '../control.js'
 import type {InspectorRevision} from '../types.js'
 import {shortCommit} from '../constants.js'
@@ -22,27 +22,38 @@ const namesCommit = (ref: string, commit: string) =>
   shaPattern.test(ref) || ref === commit || (/^[0-9a-f]{7,39}$/iu.test(ref) && commit.toLowerCase().startsWith(ref.toLowerCase()))
 /** How long ago an ISO date was (`revisionAge`): `just now`, `5 minutes ago`, `2 days ago`. */
 export const age = revisionAge
+/** The revisions a choice's facts are looked up in: the runner's list, or just a commit and its subject. */
+type KnownRevisions = readonly (Pick<InspectorRevision, 'commit' | 'title' | 'date'> & Partial<Pick<InspectorRevision, 'ref' | 'kind'>>)[]
+
 /**
- * A revision named for people, never a bare commit: its ref (or `Working tree`, or the short commit when the ref is
- * one), the commit's subject and its age when the runner listed it, for example `main · "Add auth" · 2 days ago`.
+ * A revision's parts as data (`RevisionFacts`), for a choice's `revision`: the working tree (and whether it has
+ * uncommitted changes), or the commit by its ref (the short commit when the ref is one), with the commit's subject and
+ * date when the runner listed it. The Inspector only tells the working tree from a commit, so any ref is a `commit`.
  */
-export function choiceLabel(
-  ref: string,
-  document: ExtractionDocument,
-  revisions: readonly (Pick<InspectorRevision, 'commit' | 'title' | 'date'> & Partial<Pick<InspectorRevision, 'ref' | 'kind'>>)[] = [],
-  now?: number,
-): string {
+export function choiceRevision(ref: string, document: ExtractionDocument, revisions: KnownRevisions = []): RevisionFacts {
   const revision = document.provenance.revision
-  if (ref === workingTree || revision.kind === 'working-tree') return `Working tree${revision.dirty ? ' · uncommitted changes' : ''}`
+  if (ref === workingTree || revision.kind === 'working-tree') {
+    return {kind: 'working-tree', name: workingTree, uncommitted: revision.dirty}
+  }
   // The working tree's entry carries HEAD's commit too, but not its subject.
   const known = revisions.find(item => item.commit === revision.commit && item.ref !== workingTree && item.kind !== 'working-tree')
-  const commit = revision.commit.slice(0, shortCommit)
-  const name = namesCommit(ref, revision.commit) ? commit : ref
-  const when = age(known?.date, now)
-  // Without the commit's subject, a named ref keeps its commit beside it.
-  const beside = name === commit ? undefined : commit
-  const detail = known?.title ? `"${known.title}"` : beside
-  return formatRevisionLabel({name, detail, when})
+  const name = namesCommit(ref, revision.commit) ? revision.commit.slice(0, shortCommit) : ref
+  return {
+    kind: 'commit',
+    name,
+    commit: revision.commit,
+    ...(known?.title ? {subject: known.title} : {}),
+    ...(known?.date ? {date: known.date} : {}),
+  }
+}
+
+/**
+ * A revision named for people, never a bare commit: its ref (or `Working tree`, or the short commit when the ref is
+ * one), the commit's subject and its age when the runner listed it, for example `main · "Add auth" · 2 days ago`
+ * (`revisionLabelText` of its facts, `choiceRevision`, in English).
+ */
+export function choiceLabel(ref: string, document: ExtractionDocument, revisions: KnownRevisions = [], now?: number): string {
+  return revisionLabelText(choiceRevision(ref, document, revisions), undefined, now)
 }
 const suppliedPrefix = 'Supplied as extractor output in '
 /**

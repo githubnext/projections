@@ -6,7 +6,16 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {build, loadConfigFromFile} from 'vite'
-import {bundleNotices, bundledFontFiles, bundledPackages, mergeNotices, noticeSections, packageNotice} from '../build/notices.mjs'
+import {
+  bundleNotices,
+  bundledFontFiles,
+  bundledPackages,
+  groupNotices,
+  licenseTerms,
+  mergeNotices,
+  noticeSections,
+  packageNotice,
+} from '../build/notices.mjs'
 import {rendererConfig} from '../dist/vite.js'
 
 const workspace = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -141,6 +150,69 @@ test('merged notices list each package version once', () => {
   assert.equal(merged.match(/===== react /gu).length, 1)
   assert.deepEqual(headings(merged), ['elkjs 0.12.1', 'react 19.0.0'])
   assert.deepEqual(headings(mergeNotices('Renderers', [a, b], new Set(['react']))), ['elkjs 0.12.1'])
+})
+
+const mit = owner => `MIT License\n\nCopyright (c) ${owner}\n\nPermission is hereby granted, free of charge.\n`
+const apache = '                Apache License\n          Version 2.0, January 2004\n\n   TERMS AND CONDITIONS\n'
+
+test('grouped notices print each license text once, after every package under it with its own copyright', () => {
+  const crates = [
+    'Third-party crates.\n',
+    `===== serde 1.0.0 (MIT OR Apache-2.0) =====\n\n--- LICENSE-APACHE ---\n${apache}\n--- LICENSE-MIT ---\n${mit('Serde authors')}`,
+    `===== ryu 1.0.0 (Apache-2.0) =====\n\n--- LICENSE ---\n${apache.replaceAll('  ', ' ')}`,
+  ].join('')
+  const bundle = [
+    'A bundle.\n\n',
+    `===== elkjs 0.12.1 (EPL-2.0) =====\nDistributed under EPL-2.0. Source: https://example.com/elk/tree/0.12.1, unmodified.\nCopyright (c) Kiel University\n--- LICENSE.md ---\nEPL text\n`,
+    `===== react 19.0.0 (MIT) =====\nCopyright (c) Meta Platforms, Inc. and affiliates.\n--- LICENSE ---\n${mit('Meta Platforms, Inc. and affiliates.')}`,
+  ].join('\n')
+  const grouped = groupNotices('This page.', [crates, bundle, bundle], new Set(['ryu']))
+  assert.equal(grouped.match(/Permission is hereby granted/gu).length, 1)
+  assert.equal(grouped.match(/TERMS AND CONDITIONS/gu).length, 1)
+  assert.doesNotMatch(grouped, /ryu/u)
+  // Every package is named with its license, its license file and its own copyright notices, and the text follows.
+  assert.match(
+    grouped,
+    /for 2 packages =====\n- react 19\.0\.0 \(MIT\): LICENSE\n {2}Copyright \(c\) Meta Platforms, Inc\. and affiliates\.\n- serde 1\.0\.0 \(MIT OR Apache-2\.0\): LICENSE-MIT\n {2}Copyright \(c\) Serde authors\n\nMIT License\n\nPermission is hereby granted/u,
+  )
+  assert.match(grouped, /- serde 1\.0\.0 \(MIT OR Apache-2\.0\): LICENSE-APACHE\n\n {16}Apache License/u)
+  assert.match(
+    grouped,
+    /- elkjs 0\.12\.1 \(EPL-2\.0\): LICENSE\.md\n {2}Distributed under EPL-2\.0\. Source: \S+, unmodified\.\n {2}Copyright \(c\) Kiel University\n\nEPL text/u,
+  )
+})
+
+test('license texts that differ only in whitespace, indentation included, are printed once', () => {
+  const crates = ['ryu 1.0.0', 'itoa 1.0.0']
+    .map((crate, index) => `===== ${crate} (Apache-2.0) =====\n\n--- LICENSE ---\n${index ? apache.trimStart() : apache}`)
+    .join('')
+  const grouped = groupNotices('Crates.', [crates])
+  assert.equal(grouped.match(/Apache License/gu).length, 1)
+  assert.match(grouped, /for 2 packages =====\n- itoa 1\.0\.0 \(Apache-2\.0\): LICENSE\n- ryu 1\.0\.0 \(Apache-2\.0\): LICENSE\n/u)
+})
+
+test('a package version two bundles list keeps the copyright notices and license files of both', () => {
+  const bundle = (copyright, file) => `A bundle.\n\n===== lib 1.0.0 (MIT) =====\n${copyright}\n--- ${file} ---\n${mit('Lib authors')}`
+  const grouped = groupNotices('Page.', [bundle('Copyright (c) 2020 A', 'LICENSE'), bundle('Copyright (c) 2021 B', 'LICENSE.md')])
+  assert.equal(grouped.match(/^- lib /gmu).length, 1)
+  assert.match(
+    grouped,
+    /^- lib 1\.0\.0 \(MIT\): LICENSE, LICENSE\.md\n {2}Copyright \(c\) 2020 A\n {2}Copyright \(c\) 2021 B\n {2}Copyright \(c\) Lib authors$/mu,
+  )
+})
+
+test('a license text keeps copyright lines that are not its opening notices', () => {
+  assert.deepEqual(licenseTerms(mit('Someone')), {
+    copyrights: ['Copyright (c) Someone'],
+    terms: 'MIT License\n\nPermission is hereby granted, free of charge.',
+  })
+  assert.deepEqual(licenseTerms('Copyright 2020 A\nAll rights reserved.\n\nRedistribution and use.').copyrights, [
+    'Copyright 2020 A All rights reserved.',
+  ])
+  // A copyright notice that runs on to a second line, or one in the middle of the text, stays where it is.
+  for (const text of ['Copyright (c) 2015 A,\n  B and C\nPermission is granted.', 'Terms.\n\nCopyright (c) A\n\nMore terms.']) {
+    assert.deepEqual(licenseTerms(text), {copyrights: [], terms: text})
+  }
 })
 
 test('vendored data is attributed inside an installed package too, and @githubnext packages are not', async () => {

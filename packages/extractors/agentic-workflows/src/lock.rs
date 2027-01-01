@@ -61,7 +61,7 @@ fn version(text: &str) -> Option<(u64, u64, u64)> {
 
 /// A finding about a workflow: `{kind, message}`, the message prose with inline code.
 pub fn finding(kind: &str, message: String) -> Value {
-    json!({"kind": kind, "message": literal(json!(message))})
+    json!({"kind": literal(json!(kind)), "message": literal(json!(message))})
 }
 
 /// `value`, literal text (a file's name, a field's), in the form the extraction's writer reads, so a string that starts
@@ -84,7 +84,7 @@ pub fn literal_text(text: &str) -> String {
 /// values, so a newer release reads as that value changing. A kind of a team's own is still read, and identified, by its
 /// `message`: the renderer can't word it, so a reworded one reads as resolved and new.
 pub fn finding_with(kind: &str, facts: Value, message: String) -> Value {
-    let mut finding = json!({"kind": kind});
+    let mut finding = json!({"kind": literal(json!(kind))});
     if let Value::Object(facts) = facts {
         for (name, fact) in facts.into_iter().filter(|(name, _)| name != "kind" && name != "message") {
             finding[name] = fact;

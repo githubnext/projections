@@ -141,6 +141,15 @@ private struct KeyedNodes<Key: CodingKey>: KeyedEncodingContainerProtocol {
         try ProjectionsExtractor.encode(value, into: node.member(key.stringValue), codingPath + [key])
     }
 
+    // The 128-bit integers' requirements have defaults that throw, which the generic one doesn't replace.
+    mutating func encode(_ value: Int128, forKey key: Key) throws {
+        try ProjectionsExtractor.encode(value, into: node.member(key.stringValue), codingPath + [key])
+    }
+
+    mutating func encode(_ value: UInt128, forKey key: Key) throws {
+        try ProjectionsExtractor.encode(value, into: node.member(key.stringValue), codingPath + [key])
+    }
+
     mutating func nestedContainer<NestedKey: CodingKey>(keyedBy keyType: NestedKey.Type, forKey key: Key)
         -> KeyedEncodingContainer<NestedKey>
     {
@@ -183,6 +192,16 @@ private struct UnkeyedNodes: UnkeyedEncodingContainer {
         try ProjectionsExtractor.encode(value, into: node.appended(), at)
     }
 
+    mutating func encode(_ value: Int128) throws {
+        let at = path
+        try ProjectionsExtractor.encode(value, into: node.appended(), at)
+    }
+
+    mutating func encode(_ value: UInt128) throws {
+        let at = path
+        try ProjectionsExtractor.encode(value, into: node.appended(), at)
+    }
+
     mutating func nestedContainer<NestedKey: CodingKey>(keyedBy keyType: NestedKey.Type)
         -> KeyedEncodingContainer<NestedKey>
     {
@@ -214,6 +233,14 @@ private struct SingleNode: SingleValueEncodingContainer {
     }
 
     mutating func encode<T: Encodable>(_ value: T) throws {
+        try ProjectionsExtractor.encode(value, into: node, codingPath)
+    }
+
+    mutating func encode(_ value: Int128) throws {
+        try ProjectionsExtractor.encode(value, into: node, codingPath)
+    }
+
+    mutating func encode(_ value: UInt128) throws {
         try ProjectionsExtractor.encode(value, into: node, codingPath)
     }
 }

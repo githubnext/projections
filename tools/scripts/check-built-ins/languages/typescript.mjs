@@ -5,18 +5,32 @@ import {normalize, parent, scriptImports} from '../sources.mjs'
 import {firstPartyScope, npmSdk, scriptFile} from '../names.mjs'
 import {scriptStages} from '../stages-script.mjs'
 
+/** Whether `specifier` is an export of one of `packages` (a first-party package's name and its manifest's `exports`). */
+function packageExport(specifier, packages) {
+  return Object.entries(packages).some(([name, exports]) => {
+    if (specifier !== name && !specifier.startsWith(`${name}/`)) return false
+    const entry = specifier === name ? '.' : `./${specifier.slice(name.length + 1)}`
+    // A `null` target blocks the subpath, as Node reads it: no export.
+    return typeof exports === 'object' && exports !== null && entry in exports && exports[entry] !== null
+  })
+}
+
 export const typescript = {
   kind: 'npm',
 
   /** An npm specifier. */
   libraryKind: (repo, library) => library.startsWith('@'),
 
-  /** (a): an export of the published TypeScript SDK. */
+  /**
+   * (a): an export of the published TypeScript SDK, or of a first-party extractor package of its own
+   * (`@githubnext/projections-drizzle`), which the built-in's ecosystem installs as the SDK is installed.
+   */
   libraryProblems(repo, library, context) {
-    if (!library.startsWith(`${npmSdk}/`) || !(`./${library.slice(npmSdk.length + 1)}` in context.sdkExports)) {
-      return [`${library} is not an export of ${npmSdk} (packages/sdk/package.json), the published TypeScript SDK`]
-    }
-    return []
+    if (library.startsWith(`${npmSdk}/`) && `./${library.slice(npmSdk.length + 1)}` in context.sdkExports) return []
+    if (packageExport(library, context.packageExports ?? {})) return []
+    return [
+      `${library} is not an export of ${npmSdk} (packages/sdk/package.json), the published TypeScript SDK, or of a first-party extractor package`,
+    ]
   },
 
   ownsFile: file => scriptFile.test(file),
@@ -32,8 +46,11 @@ export const typescript = {
         )
         if (!inside) problems.push(`${file} imports ${specifier}, private code beside the entry rather than its library`)
       } else if (specifier.startsWith(firstPartyScope) || specifier === npmSdk) {
-        // The whole specifier: a workspace the SDK bundles publishes only the entries the SDK re-exports.
-        if (!context.sdkBundled.has(specifier)) problems.push(`${file} imports ${specifier}, which ${npmSdk} doesn't publish`)
+        // The whole specifier: a workspace the SDK bundles publishes only the entries the SDK re-exports, and an entry may
+        // import its own library.
+        if (!context.sdkBundled.has(specifier) && !declaration.library.includes(specifier)) {
+          problems.push(`${file} imports ${specifier}, which ${npmSdk} doesn't publish`)
+        }
       }
     }
     return problems

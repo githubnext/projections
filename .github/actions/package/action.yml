@@ -1,5 +1,5 @@
 name: Check the npm package
-description: Build @githubnext/projections-sdk and check it as it would be published, including a scaffolded custom renderer
+description: Build the npm packages and check them as they would be published, including a custom renderer scaffolded on the SDK
 inputs:
   workspace:
     description: Workspace path relative to the repository checkout
@@ -23,3 +23,6 @@ runs:
         # npm pack; the tarball's contents; every entry and its types under moduleResolution bundler and node16;
         # and `projections init --renderer custom` installing the tarball, building and passing its renderer checks.
         npm run check:pack --workspace packages/sdk
+        # The Prisma extractor's tarball: its contents, every entry and its types, and its default extractor extracting
+        # a contract, installed beside the SDK's tarball.
+        npm run check:pack --workspace packages/extractors/prisma-typescript

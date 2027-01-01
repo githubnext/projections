@@ -53,6 +53,14 @@ struct SchemaError: Error, CustomStringConvertible {
         #expect(
             report?.object("failure")?.string("summary")
                 == "The extractor failed with ProjectionsExtractorTests.SchemaError")
+        #expect(
+            report?.object("failure")?["words"]
+                == [
+                    [
+                        "id": "sdk.extractor-failed-with-type",
+                        "args": ["type": "ProjectionsExtractorTests.SchemaError"],
+                    ]
+                ])
         #expect(run.standardError.contains("token s3cr3t rejected"))
     }
 
@@ -62,6 +70,7 @@ struct SchemaError: Error, CustomStringConvertible {
         }
         let report = try JSONValue.parse(run.standardOutput).objectValue
         #expect(report?.object("failure")?.string("summary") == "The stage `read` failed: no tables")
+        #expect(report?.object("failure")?["words"] == nil)
     }
 
     @Test func reportsTheFailureItSaid() throws {
@@ -144,12 +153,29 @@ struct SchemaError: Error, CustomStringConvertible {
         let summary = Failures.bounded(String(repeating: "a", count: 998) + " https://user:s3cr3t@host")
         #expect(summary == String(repeating: "a", count: 998) + "\u{2026}")
     }
+
+    @Test func saysNoWordsForASummaryCutToItsBound() {
+        let long = String(repeating: "a", count: Limits.maxSummaryCharacters)
+        #expect(Failures.summarized(StageError(stage: long, error: SchemaError(description: "")), .sdk).words == nil)
+        var tool = ToolError(tool: "sh", reason: .exited(code: 1))
+        tool.purpose = long
+        #expect(Failures.summarized(tool, .sdk).words == nil)
+        tool.purpose = "Reading"
+        #expect(Failures.summarized(tool, .sdk).words?.map(\.id) == ["sdk.purpose-failed", "sdk.tool-exited"])
+    }
+
+    @Test func saysSizesAsTheCatalogDoesWithAHalfTenthRoundedUp() {
+        let sizes = [1_310_720: "1.3 MiB", 1_153_433: "1.1 MiB", 2_097_151: "2.0 MiB", 3 * Limits.mebibyte: "3 MiB"]
+        for (bytes, said) in sizes {
+            #expect(ToolRunner.size(bytes) == said)
+        }
+    }
 }
 
 @Suite(.watched) struct PipelineTests {
-    @Test func runsItsStagesInOrderAndNamesTheOneThatFailed() {
+    @Test func runsItsStagesInOrderAndNamesTheOneThatFailed() throws {
         var ran: [String] = []
-        let pipeline = Pipeline<[String]>([
+        let pipeline = try Pipeline<[String]>([
             Stage("read") { $0.append("read") },
             Stage("draw") { _ in throw SchemaError(description: "broken") },
             Stage("never") { $0.append("never") },
@@ -160,8 +186,16 @@ struct SchemaError: Error, CustomStringConvertible {
             (error as? StageError)?.stage == "draw"
         }
         #expect(ran == ["read"])
+        let failed = StageError(stage: "draw", error: SchemaError(description: ""))
         #expect(
-            Failures.summary(of: StageError(stage: "draw", error: SchemaError(description: "")), .sdk)
-                == "The stage `draw` failed with ProjectionsExtractorTests.SchemaError")
+            Failures.summary(of: failed, .sdk) == "The stage `draw` failed with ProjectionsExtractorTests.SchemaError")
+        #expect(
+            Failures.summarized(failed, .sdk).words?.map(\.json)
+                == [
+                    [
+                        "id": "sdk.composition-stage-failed-with-type",
+                        "args": ["stage": "`draw`", "type": "ProjectionsExtractorTests.SchemaError"],
+                    ]
+                ])
     }
 }

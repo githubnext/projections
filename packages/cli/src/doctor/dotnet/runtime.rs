@@ -43,7 +43,7 @@ pub(crate) fn checks_its_own_dotnet(extractor: &str) -> bool {
 /// Whether `definition` is `aspire-app-model`'s on a checkout whose `files` hold no C# file: then it is absent without
 /// starting .NET, as its bridge returns it, so it needs neither `dotnet` nor its runtime.
 pub(crate) fn reads_no_csharp(definition: &Value, files: &[String]) -> bool {
-    definition["extractor"].as_str() == Some(READING) && !files.iter().any(|file| file.ends_with(".cs"))
+    crate::extractors::builtin(definition) == Some(READING) && !files.iter().any(|file| file.ends_with(".cs"))
 }
 
 /// What `dotnet` lacks to run `aspire-app-model`'s program, as [`reading_need`] says it, asked away from the checkout at
@@ -103,11 +103,11 @@ fn program_runtime_missing(installed: &[(String, String)]) -> Option<String> {
 /// restores or reads a snapshot or assembly, or when telling would mean running the checkout's own `dotnet` (or there
 /// is none, which [`super::need`] reports).
 pub(crate) fn runtime_need(root: &Path, project: &Path, definition: &Value) -> Option<String> {
-    let id = definition["extractor"].as_str()?;
+    let id = crate::extractors::builtin(definition)?;
     if id == READING {
         return reading_need(root, project);
     }
-    if !BUILTINS.contains(&id) || id == "nuget-dependencies" || !crate::extractors::requires_trust(definition) {
+    if !BUILTINS.contains(&id) || id == "nuget-dependencies" || !crate::extractors::builtin_requires_trust(definition) {
         return None;
     }
     let inputs = &definition["inputs"];
@@ -125,7 +125,7 @@ pub(crate) fn runtime_need(root: &Path, project: &Path, definition: &Value) -> O
     }
     let checkout = root.canonicalize().ok()?;
     let base = project.canonicalize().ok()?;
-    built(id, inputs)?.into_iter().find_map(|file| {
+    built(id, inputs, &[])?.into_iter().find_map(|file| {
         let start = project.join(&file).canonicalize().ok()?;
         // The project built, then each project it references, nearest first: its build builds them too, for the target
         // frameworks of the referencing project's build they are nearest to.

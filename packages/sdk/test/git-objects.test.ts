@@ -79,6 +79,60 @@ test('a commit given as Git objects is listed from its tree and its files read f
   assert.throws(() => request.root, /no repository\.root/u)
 })
 
+test('the Git PROJECTIONS_GIT names is the one started, whatever PATH holds', () => {
+  const machine = execFileSync(process.platform === 'win32' ? 'where' : 'which', ['git'], {encoding: 'utf8'}).split(/\r?\n/u)[0] ?? ''
+  const saved = {path: process.env.PATH, named: process.env.PROJECTIONS_GIT}
+  try {
+    // The runner names the machine's Git by its path, so an empty PATH still finds it, for the listing and the reads.
+    process.env.PROJECTIONS_GIT = machine
+    process.env.PATH = ''
+    const request = objects(revision.directory, revision.tree)
+    assert.equal(request.readText('src/b.ts'), 'export const b = 1\n')
+    // One it names that isn't there is never passed over for another on PATH.
+    process.env.PATH = saved.path
+    process.env.PROJECTIONS_GIT = join(temporary(), 'no-such-git')
+    assert.throws(() => objects(revision.directory, revision.tree).files(), /Could not start git/u)
+  } finally {
+    process.env.PATH = saved.path
+    if (saved.named === undefined) delete process.env.PROJECTIONS_GIT
+    else process.env.PROJECTIONS_GIT = saved.named
+  }
+})
+
+test(
+  'the Git PROJECTIONS_GIT names runs, never the one on PATH',
+  {skip: process.platform === 'win32' && 'the stand-in Git is a shell script'},
+  () => {
+    // A stand-in at a path nowhere on PATH, which still holds the machine's Git.
+    const stub = join(temporary(), 'stand-in-git')
+    const marker = `${stub}.ran`
+    writeFileSync(stub, `#!/bin/sh\ntouch '${marker}'\nexit 1\n`, {mode: 0o755})
+    const saved = process.env.PROJECTIONS_GIT
+    try {
+      process.env.PROJECTIONS_GIT = stub
+      assert.throws(() => objects(revision.directory, revision.tree).files())
+      assert.ok(fs.existsSync(marker), 'the named Git ran')
+    } finally {
+      if (saved === undefined) delete process.env.PROJECTIONS_GIT
+      else process.env.PROJECTIONS_GIT = saved
+    }
+  },
+)
+
+test('with no Git found, reading refuses rather than run one by name', () => {
+  const saved = process.env.PROJECTIONS_GIT
+  try {
+    // The runner says it found no Git outside the repository: one on PATH never runs in its place.
+    process.env.PROJECTIONS_GIT = '-'
+    assert.throws(() => objects(revision.directory, revision.tree).files(), {
+      message: 'git is needed on PATH, outside the repository: install Git',
+    })
+  } finally {
+    if (saved === undefined) delete process.env.PROJECTIONS_GIT
+    else process.env.PROJECTIONS_GIT = saved
+  }
+})
+
 test("an entry naming an object that isn't a file's is refused, and the next read stays in step", () => {
   const directory = temporary()
   git(directory, ['init', '-q'])
@@ -374,6 +428,18 @@ console.log('alive')`,
   )
   assert.equal(run.status, 0, run.stderr)
   assert.equal(run.stdout, 'alpha\nCannot read extractor input a.txt: The Git object reader failed: boom\nalive\n')
+})
+
+test('a reader that throws while a read waits on it fails that read with its error', () => {
+  const run = withPreload(
+    // It throws as the second read arrives, while the extractor's thread waits and its event loop can't run.
+    "const threads = require('node:worker_threads')\nif (!threads.isMainThread) {\n  const on = threads.parentPort.on\n  let reads = 0\n  threads.parentPort.on = function (event, listener) {\n    return on.call(this, event, (...request) => {\n      if (++reads === 2) throw new Error('boom')\n      return listener(...request)\n    })\n  }\n}\n",
+    `console.log(read())
+console.log(read())
+console.log(read())`,
+  )
+  assert.equal(run.status, 0, run.stderr)
+  assert.equal(run.stdout, `alpha\n${'Cannot read extractor input a.txt: The Git object reader failed: boom\n'.repeat(2)}`)
 })
 
 test("a wake-up that finds no answer yet waits on, within the read's deadline", async () => {

@@ -102,8 +102,8 @@ export const maxImageBytes = 10 * 1024 * 1024
  * after it, so the comparison finishes with its stills well within the pull request workflow's 30-minute compare job.
  */
 export const maxAnimationSeconds = 15 * 60
-/** The themes each changed projection is drawn in, the comment showing the reader's. */
-export const themes = ['light', 'dark']
+/** The color modes each changed projection is drawn in, the comment showing the reader's. */
+export const colorModes = ['light', 'dark']
 
 const artifactVersions = new Set(artifactContract.versions)
 
@@ -188,12 +188,15 @@ export function mergeParents(commit, head) {
  * What to do with a projection given its entries in the base and head manifests (either may be missing): `compare`
  * both extractions, draw the head alone (`draw: 'head'`), or only report it. `notable` projections keep the comment.
  * `withheld`, in a stack, says its base extraction came from the pull request below's run and a push run might not
- * have matched it: it would be compared, but isn't.
+ * have matched it: it would be compared, but isn't. `not-produced` and `unavailable` say one side has no extraction to
+ * compare; `absent`, that neither side has one.
  */
 export function projectionPlan(base, head, withheld = false) {
   if (!head) return {status: 'removed', notable: true}
   // A failure is news unless the base failed too: a projection new in this pull request that fails is shown.
   if (head.status === 'error') return {status: 'failed', notable: base?.status !== 'error'}
+  // Neither side has an extraction of it, so nothing went uncompared.
+  if (head.status === 'not-produced' && base?.status !== 'extracted') return {status: 'absent', notable: false}
   if (head.status === 'not-produced') return {status: 'not-produced', notable: false}
   if (!base) return {status: 'added', notable: true, draw: 'head'}
   if (base.status !== 'extracted') return {status: 'unavailable', notable: false}
@@ -263,10 +266,15 @@ export function comparisonNotices(comparison) {
 /** Whether a comparison failed because the two sides were extracted with different definitions. */
 export const redefined = message => /different projection definitions/u.test(message ?? '')
 
+/**
+ * Whether a projection lacks a comparable extraction on one side.
+ * @param {{status: string}} projection
+ */
+export const incompleteProjection = ({status}) => status === 'not-produced' || status === 'unavailable' || status === 'withheld'
+
 /** Whether the comparison has anything to show: else the sticky comment is deleted. */
 export function notable(index) {
-  // A projection the pull request below's run supplied no comparable base for may have changed: the comment says so.
-  return Boolean(index.base?.missing) || index.projections.some(projection => projection.notable || projection.status === 'withheld')
+  return Boolean(index.base?.missing) || index.projections.some(projection => projection.notable || incompleteProjection(projection))
 }
 
 /** A projection's interactive viewer, with html: `<id>.html`. */
@@ -275,8 +283,13 @@ export const htmlName = id => `${id}.html`
 export const prArtifactDirectory = 'pr-artifacts'
 /** A projection's pull request artifact page, in `prArtifactDirectory`. */
 export const prArtifactPath = id => `${prArtifactDirectory}/${id}.html`
-/** The largest artifact body GitHub accepts: 16 MiB (`422 body exceeds the size limit` above it). */
-export const maxPrArtifactBytes = 16 * 1024 * 1024
+/**
+ * The largest `embedded_html` artifact body GitHub accepts: 1 MiB, measured on 2026-12-31 (1,048,576 bytes are taken,
+ * one more gets a 422). GitHub lowered it from at least 16 MiB on 2026-12-30, between 18:54 and 21:57 UTC.
+ */
+export const maxPrArtifactBytes = 1024 * 1024
+/** The most characters of why a projection's pull request artifact wasn't published the comment shows. */
+export const maxUnpublishedText = 300
 
 /** A projection's image in the artifact and on the snapshots branch: a snapshot's own name. */
 export {snapshotName as imageName} from '../lib.mjs'
@@ -286,10 +299,11 @@ export {animationName} from '../lib.mjs'
 
 /**
  * Whether `files` (a projection's images, or its animations with apng) are absent, or a list whose every entry names a
- * theme, its file at `name` and a SHA-256.
+ * color mode, its file at `name` and a SHA-256.
  */
 export function listsImages(id, files, name) {
-  const valid = file => themes.includes(file?.theme) && file.path === name(id, file.theme) && /^[0-9a-f]{64}$/u.test(file.sha256 ?? '')
+  const valid = file =>
+    colorModes.includes(file?.colorMode) && file.path === name(id, file.colorMode) && /^[0-9a-f]{64}$/u.test(file.sha256 ?? '')
   return files === undefined || (Array.isArray(files) && files.every(valid))
 }
 

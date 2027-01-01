@@ -16,6 +16,7 @@ use super::view_process::{
     for_viewer, kept_trust, open_browser, replaces, running_viewer, same_port, start_viewer, stop_replaced, stop_viewer, take_socket,
     usable,
 };
+use super::view_result::{screenshot_result, tool_document};
 use super::{ColorMode, FocusOn, ImageMode, Sources};
 use crate::{
     assets, help_text,
@@ -109,9 +110,11 @@ pub enum ViewCommand {
         /// The color mode to draw in, light or dark [default: the page's]
         #[arg(long, value_enum, value_name = "MODE")]
         color_mode: Option<ColorMode>,
-        /// Deprecated: --color-mode replaces it
-        #[arg(long, value_enum, hide = true, conflicts_with = "color_mode")]
-        theme: Option<ColorMode>,
+        /// The theme to draw in, as show --theme takes one: a built-in theme's name (`projector`, Projections' own; `github`;
+        /// `claude`; `chatgpt`; `t3code`) or a theme seed, inline JSON or a JSON file. Not with --page, which captures the
+        /// page as it is [default: projector]
+        #[arg(long, value_name = "THEME", value_parser = super::image::theme_argument)]
+        theme: Option<String>,
         /// The image's width in CSS pixels, exactly, wider content scaled down to fit; with --page, the viewport's [default: the page's, else as wide as the content]
         #[arg(long)]
         width: Option<u32>,
@@ -127,7 +130,7 @@ pub enum ViewCommand {
         /// Open the image on a comparison's changes or on everything [default: the renderer's choice]
         #[arg(long, value_enum, value_name = "WHAT")]
         focus: Option<FocusOn>,
-        /// Open the image on one item, by its ID, centred with what it connects to (an unchanged item the Changes scope
+        /// Open the image on one item, by its ID, centered with what it connects to (an unchanged item the Changes scope
         /// leaves out opens on every item, as `--focus all`)
         #[arg(long, value_name = "ID")]
         entity: Option<String>,
@@ -277,7 +280,7 @@ fn named(viewer: &Option<String>) -> Value {
 }
 
 /// `view show|current|screenshot|refresh`: calls the tool on the running viewer and prints its result.
-async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
+async fn view_tool(root: &Path, directory: &Path, command: ViewCommand) -> Result<()> {
     if let ViewCommand::Stop { rotate } = command {
         match running_viewer(root).await? {
             Some(record) => {
@@ -334,9 +337,9 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
                 "{} already exists; images never overwrite files",
                 out.display()
             );
-            let color_mode = super::image::chosen_color_mode(*color_mode, *theme);
+            let chosen_theme = super::image::screenshot_theme(theme.as_deref(), *page, directory)?;
             if *page {
-                return super::view_page::screenshot(root, out, viewer.as_deref(), (color_mode, *width, *height), *json).await;
+                return super::view_page::screenshot(root, out, viewer.as_deref(), (*color_mode, *width, *height), *json).await;
             }
             let mut input = named(viewer);
             for (key, value) in [
@@ -366,10 +369,9 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
             if *fit {
                 input["fit"] = json!(true);
             }
-            if let Some(color_mode) = color_mode {
-                input["colorMode"] = json!(color_mode.name());
-            }
             for (key, value) in [
+                ("colorMode", color_mode.map(|mode| json!(mode.name()))),
+                ("theme", chosen_theme.map(|theme| json!(theme))),
                 ("progress", progress.map(|value| json!(value))),
                 ("width", width.map(|value| json!(value))),
                 ("maxWidth", max_width.map(|value| json!(value))),
@@ -403,7 +405,7 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
         ),
     };
     let url = record.url.clone();
-    for_viewer(&record, name, &mut input);
+    for_viewer(&record, name, &mut input)?;
     let response = client::request(
         record.endpoint(),
         "POST",
@@ -414,6 +416,7 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
     .await?;
     ensure!(response.status == 200, "The viewer refused ({})", response.status);
     let mut outcome = crate::tools::Outcome::from_json(&response.json()?);
+    screenshot_result(name, outcome.error, &mut outcome.structured);
     // The shown page's link, wherever it is given, carries the theme seed.
     if let (Some(seed), Some(shown)) = (&seed, outcome.structured["url"].as_str().map(str::to_owned)) {
         outcome.text = crate::view::theme::relink(&outcome.text, &shown, seed);
@@ -430,12 +433,8 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
         let structured = if outcome.error {
             outcome.structured.clone()
         } else {
-            let format = if name == "screenshot" {
-                "projections.screenshot"
-            } else {
-                "projections.view"
-            };
-            let mut document = json!({"format": format, "version": 0});
+            let (format, version) = tool_document(name);
+            let mut document = json!({"format": format, "version": version});
             document
                 .as_object_mut()
                 .unwrap()
@@ -469,7 +468,7 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
         Err(_) => projections_extractor_sdk::canonical(directory).context("The viewer's directory is unavailable")?,
     };
     if let Some(command) = args.command {
-        return view_tool(&root, command).await;
+        return view_tool(&root, directory, command).await;
     }
     let input = args.show.input();
     let asked = input.as_object().is_some_and(|input| !input.is_empty());

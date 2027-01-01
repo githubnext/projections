@@ -94,8 +94,8 @@ fn custom_renderer(repo: &Path, html: &str) {
     )
     .unwrap();
     fs::write(repo.join("ui/index.html"), html).unwrap();
-    fs::write(
-        repo.join(".projections/custom.json"),
+    crate::support::write(
+        repo.join(".projections/custom/projection.json"),
         serde_json::to_vec(&json!({"id": "custom", "extractor": "repository-map", "renderer": {"bundle": "ui"}})).unwrap(),
     )
     .unwrap();
@@ -231,8 +231,8 @@ async fn renderer_development_servers_need_trust() {
         fs::create_dir_all(repo.join("ui")).unwrap();
         fs::rename(repo.join("dist"), repo.join("ui/dist")).unwrap();
         fs::write(repo.join("ui/package.json"), r#"{"name":"flags","private":true}"#).unwrap();
-        fs::write(
-            repo.join(".projections/custom.json"),
+        crate::support::write(
+            repo.join(".projections/custom/projection.json"),
             serde_json::to_vec(&json!({"id": "custom", "extractor": "repository-map", "renderer": {"bundle": "ui/dist"}})).unwrap(),
         )
         .unwrap();
@@ -273,8 +273,8 @@ async fn renderer_packages_serve_their_output() {
         serde_json::to_vec(&source).unwrap()
     };
     let define = |id: &str, package: &str| {
-        fs::write(
-            repo.join(format!(".projections/{id}.json")),
+        crate::support::write(
+            repo.join(format!(".projections/{id}/projection.json")),
             serde_json::to_vec(&json!({"id": id, "extractor": "repository-map", "renderer": {"source": package}})).unwrap(),
         )
         .unwrap();

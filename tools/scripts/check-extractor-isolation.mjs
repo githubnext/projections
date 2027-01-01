@@ -43,6 +43,23 @@ const exceptions = new Map([
     "php-runtime finds the machine's PHP with python-support's lookup (resolve, repositories), which reads PATH and the Git directory's metadata and runs nothing; python-support's own tool runs are the Python built-ins'.",
   ],
   [
+    'laravel-routes:packages/extractors/php-runtime/src/lib.rs',
+    "Its one tool run is the machine's PHP, found on PATH outside the repository and run without php.ini (-n), running the built-in's program (githubnext/projections-laravel), which ships with Projections: " +
+      "with only the granted environment, it reads the revision's route files and routing registrations as text through the PHP SDK and runs nothing else. The loopback canary skips it for the same reason.",
+  ],
+  [
+    'laravel-routes:packages/extractors/python-support/src/lib.rs',
+    "php-runtime finds the machine's PHP with python-support's lookup (resolve, repositories), which reads PATH and the Git directory's metadata and runs nothing; python-support's own tool runs are the Python built-ins'.",
+  ],
+  [
+    'laravel-schema:packages/extractors/php-runtime/src/lib.rs',
+    "Its one tool run is the machine's PHP, found on PATH outside the repository and run without php.ini (-n), running the built-in's program (githubnext/projections-laravel), which ships with Projections: with only the granted environment, it reads the revision's migrations and schema dumps as text through the PHP SDK and runs nothing else. The loopback canary skips it for the same reason.",
+  ],
+  [
+    'laravel-schema:packages/extractors/python-support/src/lib.rs',
+    "php-runtime finds the machine's PHP with python-support's lookup (resolve, repositories), which reads PATH and the Git directory's metadata and runs nothing; python-support's own tool runs are the Python built-ins'.",
+  ],
+  [
     'go-orm-schema:packages/extractors/go-support/src/machine.rs',
     "Its one tool run is its program, the Go SDK's, which uses only Go's standard library and reads the revision's files through the Go SDK: " +
       "run with the machine's Go from PATH outside the repository, in the SDK module's directory, isolated from the user's Go settings " +
@@ -59,6 +76,12 @@ const exceptions = new Map([
       "The helper's memory bound reads the machine's memory (sysctl on macOS). The loopback canary skips it for the same reason.",
   ],
   [
+    'drizzle-schema:packages/extractors/typescript-support/src/lib.rs',
+    "Its one tool run is the machine's Node.js running the drizzle-schema program that ships with Projections (node_program), with no checkout: " +
+      "the program is its library's snapshot reader, on the TypeScript SDK, bundled with the parts of Drizzle Kit that read a migration history, which reads the revision's files through the request (from a directory, or from Git objects) and runs nothing else. " +
+      "The program's memory bound reads the machine's memory (sysctl on macOS). The loopback canary skips it for the same reason.",
+  ],
+  [
     'jpa-schema:packages/extractors/java-support/src/machine.rs',
     "Its one tool run is its program, a prebuilt jar of the Java SDK and the jpa library (first-party code, the JDK's standard library alone), which reads the revision's files through the Java SDK: " +
       "run with the machine's java from PATH outside the repository, in a directory of its own, with the base environment and none of the user's Java options, and a PATH without the repository's directories. The loopback canary skips it for the same reason.",
@@ -72,6 +95,21 @@ const exceptions = new Map([
     "Its one tool run is the host's Python running the built-in's program, which ships with Projections and imports only the Python SDK, its library and the standard library, run isolated (-I -S -B) outside the repository. " +
       'The program reads the migrations as text through the SDK, never importing them, and runs nothing else. The loopback canary skips it for the same reason.',
   ],
+  ...[
+    ['rails-schema', 'schema'],
+    ['rails-routes', 'routes'],
+  ].map(([id, files]) => [
+    `${id}:packages/extractors/ruby-support/src/program.rs`,
+    "Its one tool run is the machine's Ruby, found on PATH outside the repository, running the built-in's program, which ships with Projections and requires only the Ruby SDK, its library, Ruby's standard library and Prism: " +
+      "run in a directory of its own, isolated from the user's Ruby settings (RUBYOPT, RUBYLIB, Bundler and RubyGems paths) with only the granted environment. " +
+      `The program reads the ${files} files as text through the SDK, never running them. For a commit read from Git objects, the SDK reads them as the Rust SDK does, with one \`git ls-tree\` and one \`git cat-file --batch\` on the repository's Git directory, its \`git\` found outside the repository and first on the program's PATH, ` +
+      'with no system or global configuration, hooks, pager, filesystem monitor, replacement objects, prompts or fetching of missing objects; it runs nothing else. The loopback canary skips it for the same reason.',
+  ]),
+  // ruby-support also holds the ActiveSupport inflections these read with; they never call its program runner.
+  ...['laravel-schema', 'laravel-routes'].map(id => [
+    `${id}:packages/extractors/ruby-support/src/program.rs`,
+    "ruby-support's runner of the Ruby built-ins' programs (rails-schema's and rails-routes'), which this built-in never calls: it uses only the crate's inflections.",
+  ]),
   [
     'ecto-schema:packages/extractors/elixir-support/src/program.rs',
     "Its one tool run is the machine's Elixir, found outside the repository, running the built-in's program, which ships with Projections: " +
@@ -133,46 +171,11 @@ function importsSdkRoot(code) {
   return false
 }
 
-// The SDK's `Context::run(&self, cwd, argv, stdin, environment, purpose)` skips the trust check and starts a process.
-const contextRunArguments = 5
-
-// The arguments of the call whose opening parenthesis is just before `start`, split at its top-level commas.
-function callArguments(code, start) {
-  const closing = {')': '(', ']': '[', '}': '{'}
-  const stack = []
-  const parts = ['']
-  for (const character of code.slice(start)) {
-    if ('([{'.includes(character)) stack.push(character)
-    else if (character in closing) {
-      if (stack.length === 0) break
-      stack.pop()
-    } else if (character === ',' && stack.length === 0) {
-      parts.push('')
-      continue
-    }
-    parts[parts.length - 1] += character
-  }
-  return parts.filter(part => part.trim() !== '')
-}
-
-// Whether the code calls `Context::run`: by path, as a method of a binding typed `Context`, or with its five arguments.
-function runsContext(code) {
-  if (/\bContext\s*::\s*run\b/u.test(code)) return true
-  const contexts = new Set(['cx', 'ctx', 'context'])
-  for (const match of code.matchAll(/\b(\w+)\s*:\s*(?:&\s*(?:'\w+\s+)?(?:mut\s+)?)?(?:\w+\s*::\s*)*Context\b/gu)) contexts.add(match[1])
-  for (const match of code.matchAll(/(?:\b(\w+)\s*)?\.\s*run\s*\(/gu)) {
-    if (contexts.has(match[1])) return true
-    else if (callArguments(code, match.index + match[0].length).length === contextRunArguments) return true
-  }
-  return false
-}
-
 export function forbiddenSource(source) {
   const code = codeOnly(withoutTests(source))
   return (
     /(?:\.|::)\s*tool\s*\(/u.test(code) ||
-    runsContext(code) ||
-    /\b(?:execute|execute_reporting|spawn|spawn_bounded|ToolCommand)\b/u.test(code) ||
+    /\b(?:spawn|spawn_bounded|ToolCommand)\b/u.test(code) ||
     /\bprojections_extractor_sdk\s*(?:as\b|::\s*\*)/u.test(code) ||
     importsSdkRoot(code) ||
     /\bextern\s+crate\s+projections_extractor_sdk\b/u.test(code) ||

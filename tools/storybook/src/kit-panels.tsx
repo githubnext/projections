@@ -1,7 +1,7 @@
 // The renderer kit's components drawn as a renderer frame draws them, in the default theme light and dark, for the
 // "Renderer kit" stories.
 import type {CSSProperties, ReactNode} from 'react'
-import {hostTheme, themeStyle} from '@githubnext/projections-host'
+import {rendererTheme, themeStyle} from '@githubnext/projections-host'
 import kitStyles from '@githubnext/projections-renderer-kit/react.css?inline'
 import {ContentView, HeldPane} from '@githubnext/projections-renderer-kit/react'
 import {ScopedStyles} from './scoped-styles.js'
@@ -24,7 +24,7 @@ export function KitPanels({views, render}: {views: readonly KitView[]; render: (
     <ScopedStyles css={kitStyles} marker="kit-styles">
       <div style={panels}>
         {modes.map(mode => (
-          <section key={mode} style={{...(themeStyle(hostTheme(mode)) as CSSProperties), colorScheme: mode}} data-kit-panel={mode}>
+          <section key={mode} style={{...(themeStyle(rendererTheme(mode)) as CSSProperties), colorScheme: mode}} data-kit-panel={mode}>
             {views.map(view => (
               <div key={view} className="pk" data-mode="comparison" data-color-mode={mode}>
                 <h2 style={{...heading, color: 'var(--projections-color-fg)'}}>

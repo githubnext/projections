@@ -57,12 +57,14 @@ projections-extractor-python-api = { path = "../python-api" }
 projections-extractor-python-public-api = { path = "../python-public-api" }
 projections-extractor-rails-routes = { path = "../rails-routes" }
 projections-extractor-rails-schema = { path = "../rails-schema" }
+projections-extractor-ruby-support = { path = "../ruby-support" }
 projections-extractor-renderer-scenarios = { path = "../renderer-scenarios" }
 projections-extractor-repository-map = { path = "../repository-map" }
 projections-extractor-rust-public-api = { path = "../rust-public-api" }
 projections-extractor-sdk = { path = "../sdk" }
 projections-extractor-starlark = { path = "../starlark" }
 projections-extractor-swift-public-api = { path = "../swift-public-api" }
+projections-extractor-swift-runtime = { path = "../swift-runtime" }
 projections-extractor-swift-package-dependencies = { path = "../swift-package-dependencies" }
 projections-extractor-terraform-infrastructure = { path = "../terraform-infrastructure" }
 projections-extractor-terraform-modules = { path = "../terraform-modules" }
@@ -72,6 +74,7 @@ projections-extractor-mcp = { path = "../mcp" }
 projections-extractor-mcp-server = { path = "../mcp-server" }
 projections-extractor-xcode-modules = { path = "../xcode-modules" }
 projections-extractor-typescript-public-api = { path = "../typescript-public-api" }
+projections-extractor-typescript-support = { path = "../typescript-support" }
 projections-extractor-workspace-dependencies = { path = "../workspace-dependencies" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 

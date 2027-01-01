@@ -14,6 +14,7 @@ final class ScopeGlobParser {
     private final List<String> characters = new ArrayList<>();
     private final List<List<Token>> branches = new ArrayList<>();
     private final Deque<Integer> alternates = new ArrayDeque<>();
+    private final ScopeGlobAlternates depth = new ScopeGlobAlternates();
     private int index;
     private String previous;
     private String current;
@@ -50,6 +51,7 @@ final class ScopeGlobParser {
 
     List<Token> parse() throws UnparsedException {
         for (String character = bump(); character != null; character = bump()) {
+            depth.read(character);
             switch (character) {
                 case "?" -> push(Token.of(Kind.ANY));
                 case "*" -> star();
@@ -57,33 +59,35 @@ final class ScopeGlobParser {
                 case "{" -> {
                     alternates.push(branches.size());
                     branches.add(new ArrayList<>());
+                    depth.open();
                 }
                 case "}" -> {
                     if (alternates.isEmpty()) {
                         throw new UnparsedException();
                     }
+                    depth.close();
                     int start = alternates.pop();
                     List<List<Token>> taken = new ArrayList<>(branches.subList(start, branches.size()));
                     branches.subList(start, branches.size()).clear();
-                    push(new Token(Kind.ALTERNATES, "", false, null, taken));
+                    push(new Token(Kind.ALTERNATES, "", false, null, taken, ScopeGlobNesting.alternates(taken)));
                 }
                 case "\\" -> {
                     String escaped = bump();
                     if (escaped == null) {
                         throw new UnparsedException();
                     }
-                    push(new Token(Kind.LITERAL, escaped, false, null, null));
+                    push(new Token(Kind.LITERAL, escaped, false, null, null, null));
                 }
                 default -> {
                     if (character.equals(",") && !alternates.isEmpty()) {
                         branches.add(new ArrayList<>());
                     } else {
-                        push(new Token(Kind.LITERAL, character, false, null, null));
+                        push(new Token(Kind.LITERAL, character, false, null, null, null));
                     }
                 }
             }
         }
-        if (branches.size() > 1) {
+        if (branches.size() > 1 || ScopeGlobNesting.tooDeep(branches.get(0))) {
             throw new UnparsedException();
         }
         return branches.get(0);
@@ -165,7 +169,7 @@ final class ScopeGlobParser {
         if (inRange) {
             ranges.add(new Span("-", "-"));
         }
-        push(new Token(Kind.CLASS, "", negated, ranges, null));
+        push(new Token(Kind.CLASS, "", negated, ranges, null, null));
     }
 
     private static Span extended(Span span, String end) throws UnparsedException {

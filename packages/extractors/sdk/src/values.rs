@@ -138,7 +138,7 @@ pub fn label_format(mut item: Value, format: LabelFormat) -> Value {
 
 /// Sets an item's label from runs of code and text (`labelParts`), and
 /// returns it: the label is the runs joined. Empty runs are dropped and
-/// neighbours in one format joined; a label of one format is declared whole
+/// neighbors in one format joined; a label of one format is declared whole
 /// (`labelFormat`) instead, and an empty one not at all.
 pub fn label_parts(mut item: Value, parts: &[(LabelFormat, &str)]) -> Value {
     let mut runs: Vec<(LabelFormat, String)> = Vec::new();

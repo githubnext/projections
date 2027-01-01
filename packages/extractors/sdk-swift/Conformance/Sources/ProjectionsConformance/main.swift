@@ -62,7 +62,7 @@ func protocolCase(_ testCase: JSONObject) throws -> JSONValue {
     guard let result = testCase.object("result") else {
         return .array(checked)
     }
-    return try JSONValue.parse(request.encode(request.finish(result)))
+    return try JSONValue.parse(request.encode(request.finish(native(request, result))))
 }
 
 /// A case's accessor, by its TypeScript name.
@@ -126,6 +126,8 @@ let families: [String: (JSONObject) throws -> JSONValue] = [
     "contract": contract,
     "failures": failures,
     "result": result,
+    "tokens": tokens,
+    "composition": composition,
 ]
 
 if CommandLine.arguments.dropFirst().first == resultArgument {

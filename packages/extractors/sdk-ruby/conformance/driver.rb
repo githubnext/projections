@@ -10,7 +10,6 @@ require "rbconfig"
 require "stringio"
 require "tempfile"
 require_relative "../lib/githubnext/projections"
-require_relative "../lib/githubnext/projections/testing"
 
 module Conformance
   Projections = GitHubNext::Projections
@@ -233,16 +232,6 @@ module Conformance
     given["run"] ? pipeline.run([]) : pipeline.stages.map(&:name)
   end
 
-  # A preservation case: the harness over the built-in's extraction and the extension's (`again` the second time).
-  def preservation(given)
-    runs = 0
-    extend = lambda do
-      runs += 1
-      Projections::Json.plain(runs > 1 && given.key?("again") ? given["again"] : given["extended"])
-    end
-    {"added" => Projections::Testing.compose(-> { Projections::Json.plain(given["builtIn"]) }, extend).added}
-  end
-
   # A result case, run as an extractor runs: its exit status and what it wrote to stdout. The runner reads its result.
   def result(given)
     environment = {CASE => Projections::Json.generate(given)}
@@ -275,8 +264,7 @@ module Conformance
     "failures" => method(:failures),
     "result" => method(:result),
     "tokens" => method(:tokens),
-    "composition" => method(:composition),
-    "preservation" => method(:preservation)
+    "composition" => method(:composition)
   }.freeze
 
   # Answers the case on stdin.

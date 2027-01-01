@@ -21,6 +21,8 @@ public final class Request: @unchecked Sendable {
     private var subject = Subject()
     private var listing: [String]?
     private var gitTree: GitTree?
+    private var gitBlobs: GitBlobs?
+    private var ownFiles: Set<ExactString>?
     /// Where warnings are written: the entry point's stderr, or this process's when the request is used alone.
     var log: (String) -> Void = Request.standardErrorLog
 
@@ -238,6 +240,31 @@ public final class Request: @unchecked Sendable {
         }
     }
 
+    /// The examined commit's blobs, read with one `git cat-file --batch`, started once.
+    func blobs() throws -> GitBlobs {
+        let tree = try tree()
+        return lock.withLock {
+            if let gitBlobs {
+                return gitBlobs
+            }
+            let opened = GitBlobs(tree)
+            gitBlobs = opened
+            return opened
+        }
+    }
+
+    /// The revision's own files, repository-relative, with the build outputs the definition declares.
+    func revisionFiles() throws -> Set<ExactString> {
+        if let ownFiles = lock.withLock({ ownFiles }) {
+            return ownFiles
+        }
+        let outputs = try (json.object("repository")?.array("buildOutputs") ?? []).compactMap(\.stringValue)
+            .map(RepositoryPaths.normalize)
+        let files = Set(try (own() + outputs).map { ExactString(try RepositoryPaths.normalize($0)) })
+        lock.withLock { ownFiles = files }
+        return files
+    }
+
     // MARK: The subject's anchors
 
     /// Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file),
@@ -344,7 +371,10 @@ public final class Request: @unchecked Sendable {
     }
 
     /// `extraction` as the protocol writes it, with the warnings ``warn(_:)-(Diagnostic)`` reported beside it (the
-    /// runner takes them off before reading it). Call ``finish(_:)-(Extraction)`` first; the entry point does both.
+    /// runner takes them off before reading it). In its items' `data` and its `metadata`, each number past JavaScript's
+    /// safe-integer range is written as an exact number, `{"exactNumber": "<text>"}` (`JSONNumber.exactNumberText`),
+    /// and a real object that looks like one is escaped with `~` ("Exact numbers" and "Reserved forms" in the
+    /// extractions contract). Call ``finish(_:)-(Extraction)`` first; the entry point does both.
     ///
     /// - Throws: `EncodingError` when it holds a number JSON can't hold.
     public func encode(_ extraction: Extraction) throws -> Data {
@@ -352,9 +382,9 @@ public final class Request: @unchecked Sendable {
     }
 
     /// `document`, an extraction as JSON, as the protocol writes it, with the warnings beside it, as
-    /// ``encode(_:)-(Extraction)`` writes a typed one.
+    /// ``encode(_:)-(Extraction)`` writes a typed one, its exact numbers and reserved forms included.
     public func encode(_ document: JSONObject) -> Data {
-        var written = document
+        var written = ExactNumbers.written(document)
         let warnings = self.warnings
         if !warnings.isEmpty {
             written["warnings"] = .array(warnings.map { .object($0.json) })

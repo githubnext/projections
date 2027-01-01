@@ -23,7 +23,7 @@ export function docsCommands(root: string) {
     args: z.object({target: z.string().describe('A path (or unique suffix) or a title')}),
     options: z.object({
       section: z.string().optional().describe('Only the section under this heading'),
-      maxLines: z.number().default(docsReadMaxLines).describe('Most lines to print; the rest is summarised by its headings'),
+      maxLines: z.number().default(docsReadMaxLines).describe('Most lines to print; the rest is summarized by its headings'),
     }),
     examples: [
       {args: {target: 'CONTRIBUTING.md'}, options: {section: 'Invariants'}, description: 'One section'},

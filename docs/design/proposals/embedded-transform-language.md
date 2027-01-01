@@ -1,10 +1,10 @@
 # Proposal: an embedded transform language for built-in extractors
 
 Status: **decisions taken; `openapi-spec` offers scripts, experimentally.**
-Built-ins for formats with no language of their own offer Starlark scripts,
-`openapi-spec` first, experimental and only with `--trust`, once a built-in's
-library exports a factory for each stage
-([0100](../../../.decisions/0100-how-a-built-in-is-customized.md));
+Built-ins with no programming language of their own to be customized in offer
+Starlark scripts, `openapi-spec` first, experimental and only with `--trust`,
+once a built-in's library exports a factory for each stage
+([0120](../../../.decisions/0120-every-built-in-can-be-customized.md));
 [customize a built-in with a Starlark script](../../guides/starlark-scripts.md)
 documents what's implemented, and
 [0053](../../../.decisions/0053-a-definition-names-its-script-and-built-in.md)
@@ -74,7 +74,9 @@ a language the team already uses").
 
 Most conventions for these formats are options. Some aren't: a convention that
 needs a loop, a lookup table, state across items or several outputs from one
-stage needs code, and today that code is Rust or nothing.
+stage needs code, and today that code is Rust or nothing. (Since
+[0117](../../../.decisions/0117-conventions-are-code.md), a team's own
+conventions are code in every case; options say what the extractor reads.)
 
 ### The idea
 

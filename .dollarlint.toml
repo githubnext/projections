@@ -26,6 +26,9 @@ exclude = [
   "packages/extractors/drizzle-schema/tests/fixtures/**/drizzle/meta/_journal.json",
   "packages/extractors/drizzle-schema/tests/fixtures/**/drizzle/meta/*_snapshot.json",
   "packages/extractors/drizzle-schema/tests/fixtures/**/drizzle/*/snapshot.json",
+  # drizzle-schema's discovery cases: the paths both its crate's test and its library's locate.test.ts read, with the
+  # migrations folders and configs found among them. Those two tests are its check.
+  "packages/extractors/drizzle-schema/tests/fixtures/discovery.json",
   # The Java spring library's test fixtures: its case list, the bean models it draws, the bean snapshots its error
   # cases read from a revision (several malformed on purpose, one starting with a byte order mark and named bom.json,
   # which SchemaStore's catalog would take for CycloneDX) and its goldens, which are extractor responses, failures
@@ -60,6 +63,11 @@ exclude = [
   # Composer manifests and the list of cut-off files, as the PHP library's corpus test compares them.
   "packages/extractors/php-public-api/tests/fixtures/corpus/*.json",
   "packages/extractors/php-public-api/tests/fixtures/corpus/goldens/*.json",
+  # laravel-schema's and laravel-routes' differential corpora (their READMEs), packed as JSON Lines: their repositories,
+  # malformed JSON among their files, and their cases with the Rust library's output, as the PHP library's corpus tests
+  # read them. No schema describes a line, and the tests parse every one.
+  "packages/extractors/laravel-schema/tests/fixtures/corpus/*.jsonl",
+  "packages/extractors/laravel-routes/tests/fixtures/corpus/*.jsonl",
   # Laravel applications' Composer manifests as the laravel-schema and laravel-routes extractor tests read them.
   # SchemaStore's catalog points composer.json at getcomposer.org, outside the allowed domains below; the extractors
   # read only whether `require` names laravel/framework.
@@ -82,12 +90,10 @@ exclude = [
   # Its renderer.json is a package's source (renderer-source/v0.json, with `build`), not a built manifest, and its
   # {{name}} interpolation is replaced when the template is copied; scaffold tests parse the copy.
   "packages/cli/templates/renderer/renderer.json",
-  # Prisma 8 contracts, as Prisma 8.0.0-rc.28 emitted them for @githubnext/projections-prisma's and prisma-schema's tests
-  # (sorted-indexes' and one prisma7-indexes index edited by hand into the form 8.0.0-rc.29 and later emit): Prisma's own
-  # format, which @githubnext/projections-prisma's `parseContract` and prisma-schema's contract reader read; Prisma
-  # publishes no JSON Schema for it.
+  # Prisma 8 contracts, as Prisma 8.0.0-rc.28 emitted them for @githubnext/projections-prisma's tests (sorted-indexes'
+  # and one prisma7-indexes index edited by hand into the form 8.0.0-rc.29 and later emit): Prisma's own format, which
+  # @githubnext/projections-prisma's `parseContract` reads; Prisma publishes no JSON Schema for it.
   "packages/extractors/prisma-typescript/test/fixtures/**/contract.json",
-  "packages/extractors/prisma-schema/tests/fixtures/contracts/**/contract.json",
   # effect-di helper output goldens: their test-only status/stdout envelope has no published schema, and the tests
   # verify each complete helper result byte for byte.
   "packages/extractors/typescript-support/test/fixtures/effect-output/*.json",
@@ -114,6 +120,9 @@ exclude = [
   # and dist (`dist plan`, in CI's release-config job).
   ".considered.yaml",
   "dist-workspace.toml",
+  # zizmor's configuration: SchemaStore's catalog points it at a schema on raw.githubusercontent.com, outside the
+  # allowed domains below. zizmor validates it as it loads it, in CI's workflow-lint job.
+  ".github/zizmor.yml",
   # Generated, and checked byte for byte against their generators: the rules language manifest
   # (tools/cli/src/lib/generated.ts) and the engine's data rules (`npm run generate --workspace
   # @githubnext/projections-schemas -- --check`). The verification fixtures, also generated (the
@@ -136,6 +145,22 @@ exclude = [
   "examples/polyglot/services.json",
   "examples/mermaid/test/fixtures/services.before.json",
   "examples/mermaid/test/fixtures/services.after.json",
+  # rails-routes' differential corpus, JSON Lines its golden tests read and write: a line per repository, its files,
+  # and a line per case, its inputs and the output the Rust built-in wrote, byte for byte. The tests are its check.
+  "packages/extractors/rails-routes/tests/fixtures/corpus/*.jsonl",
+  # rails-schema's differential corpus, packed as JSON Lines in a test-only format: each line a repository and its files,
+  # or a case, its inputs and the Rust reader's capture, which the Ruby library's golden test and the Rust output test
+  # both read; and a snapshot that is deliberately not JSON, which the library's test reads to check the failure it
+  # reports.
+  "packages/extractors/rails-schema/tests/fixtures/corpus/*.jsonl",
+  "packages/extractors/sdk-ruby/rails/test/fixtures/snapshot/snapshot.json",
+  # A producer's English catalog (decision 0119): MessageFormat 2 sources by message ID, which its producer parses as
+  # it embeds the catalog, its tests format, and the renderer SDK's tests format with `messageformat`; and the sample
+  # arguments those tests format each message with, in a test-only format.
+  "packages/comparators/rules/messages/en.json",
+  "packages/comparators/rules/tests/fixtures/messages.json",
+  "packages/extractors/sdk/messages/en.json",
+  "packages/extractors/sdk/tests/fixtures/messages.json",
 ]
 
 [schemas]
@@ -240,13 +265,6 @@ schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
 [[schemas.associations]]
 file = "packages/extractors/prisma-typescript/test/fixtures/prisma7-indexes/prisma-schema.json"
 schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
-[[schemas.associations]]
-file = "packages/extractors/prisma-schema/tests/fixtures/contracts/prisma7-indexes/prisma-schema.json"
-schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
-# prisma-schema's goldens of the Prisma 8 projects whose contract.json it reads.
-[[schemas.associations]]
-file = "packages/extractors/prisma-schema/tests/fixtures/contracts/goldens/*.json"
-schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
 
 [[schemas.associations]]
 file = "packages/extractors/django-schema/tests/fixtures/django.extraction.json"
@@ -299,6 +317,11 @@ schema = "https://schemas.projections.githubnext.com/definition/v0.json"
 [[schemas.associations]]
 file = ".github/projections/*.json"
 schema = "https://schemas.projections.githubnext.com/definition/v0.json"
+
+# Definition catalogs: one language's words for a projection, beside its projection.json.
+[[schemas.associations]]
+file = ".github/projections/*/messages/*.json"
+schema = "https://schemas.projections.githubnext.com/definition-catalog/v0.json"
 
 [[schemas.associations]]
 file = "examples/polyglot/.github/projections/*/projection.json"
@@ -413,6 +436,10 @@ schema = "./packages/schemas/internal/portability.json"
 [[schemas.associations]]
 file = ".change-hues.yaml"
 schema = "./packages/schemas/internal/change-hues.json"
+
+[[schemas.associations]]
+file = ".deprecations.yaml"
+schema = "./packages/schemas/internal/deprecations.json"
 
 [[schemas.associations]]
 file = ".built-ins/*/*.yaml"
@@ -533,6 +560,11 @@ schema = "./packages/schemas/internal/sdk-cases.json"
 
 [[schemas.associations]]
 file = "packages/schemas/fixtures/sdk/preservation.json"
+schema = "./packages/schemas/internal/sdk-cases.json"
+
+# The well-formed family's cases, generated (packages/extractors/sdk/tests/well_formed.rs).
+[[schemas.associations]]
+file = "packages/schemas/fixtures/sdk/well-formed.json"
 schema = "./packages/schemas/internal/sdk-cases.json"
 
 [[schemas.associations]]

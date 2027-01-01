@@ -4,10 +4,9 @@
 
 The public API of `githubnext-projections`, the Ruby extractor SDK: `GitHubNext::Projections` (the request,
 the extraction, failures and warnings, tools, reads of the revision, token estimates, generated values and the pipeline an
-extractor runs) and `GitHubNext::Projections::Testing` (fixtures, golden files and the check for stages added on top of an
-extractor's). The protocol's and domain schemas' types, `Schema` and `Domains`, are generated records whose fields are the
-schemas' (`entity.previous_ids` for `previousIds`). Read with Ruby from the gem's public constants and methods;
-descriptions are the comments above each. Start with [the guide](../../packages/extractors/sdk-ruby/README.md).
+extractor runs). The protocol's and domain schemas' types, `Schema` and `Domains`, are generated records whose fields
+are the schemas' (`entity.previous_ids` for `previousIds`). Read with Ruby from the gem's public constants and
+methods; descriptions are the comments above each. Start with [the guide](../../packages/extractors/sdk-ruby/README.md).
 
 > The Projections extractor SDK for Ruby (githubnext-projections): write a Projections extractor without handling its protocol (docs/contracts/extractors.md).
 
@@ -458,6 +457,7 @@ read, the subject's anchors it checks, the warnings it reports, and the extracti
 | `#checkout` | `def checkout` | The project's directory where its dependencies (a bundle, node_modules) are installed, or nil. |
 | `#definition` | `def definition` | The projection's definition, as JSON. |
 | `#estimate_tokens` | `def estimate_tokens(text, family: nil)` | Estimates how many tokens a language model counts in `text`, with the estimator version and family the definition's `tokens` names (`family:` overrides its family): a `TokenEstimate`. A definition without `tokens` is an error: the version is never implicit, so an extraction's estimates are the same in every release. |
+| `#exists?` | `def exists?(relative)` | Whether `relative`, a path in the project, is a file of the revision or a folder holding some, as the Rust SDK's `Context::exists` tells. The path is read lexically: `.` and `..` segments resolve, so it may leave the project (`../shared/config/routes.rb` from a nested project), but never the repository, which raises `ExtractorInputError`. Links are never followed: a symbolic link (on Windows, a junction either) at any component of the path, the path itself included, raises `ExtractorInputError`, as reading through it would; in Git objects, a link's entry is one. A path whose parent is a file (where a later revision has a folder) is absent. Within a declared scope, a path outside it raises `ExtractorInputError`, not absence, unless a glob the definition declares (`repository.declaredScope`) holds it: the revision's files then lack it, so it is absent, as the Rust SDK's `Context::subject_exists` finds it. Whether it exists is read from the revision's own files, across the repository (what `files` lists before it narrows them to the project, with the declared build outputs). The project itself always exists. It records no anchor: `subject_found` records one an extractor checked with it. |
 | `#failure_report` | `def failure_report(error, summaries: :sdk)` | The failure report `error` ends the extractor with, the warnings reported so far beside it: an `ExtractorFailedError`'s summary and first error, else a summary in the SDK's words as `summaries` says (`:sdk` or `:messages`). |
 | `#files` | `def files` | The project's files in the examined revision, project-relative, `/`-separated and in byte order: those in `repository.scope` when it declares one. They are the revision's own files, what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones it doesn't ignore), and the build output the definition declares (`repository.buildOutputs`), even where Git ignores it. The runner lists them before any prepare step runs (`repository.files`), so they are the same in every workspace mode, and installed dependencies and generated files are never among them, though they stay on disk to read by path. List the revision's files with this rather than walking `root` or running `git ls-files` yourself, which fails in a copy. |
 | `#finish` | `def finish(extraction)` | `extraction` (a `Schema::Extraction`, or a hash with string or symbol keys) as the runner reads it, as `Projections.normalize` makes it, with the subject's `presence` and the anchors it lacks among its `missingInputs`, when the extractor checked its subject (`subject_exists?`, `subject_matches?`): `absent` when none of the anchors exists, which fails if there are items, else `present`, unless the extractor gave one. The anchors it lacks are added to `missingInputs` when none exists, or when `presence` is given as `absent`: once one exists, those checked beside it aren't missing. |
@@ -478,6 +478,7 @@ read, the subject's anchors it checks, the warnings it reports, and the extracti
 | `#root` | `def root` | The project's directory in the examined revision: read its files here, and give evidence relative to it. |
 | `#run` | `def run(tool, arguments = [], purpose: nil, chdir: nil, stdin: nil, environment: nil, max_stdout: nil, require_trust: true)` | Runs `tool` (a path, or a name found on the tool environment's `PATH`) with `arguments`, each passed as it is, never through a shell, and waits for it; answers a `ToolOutput`. It checks trust first (unless `require_trust:` is false, for a tool that runs no repository code), and runs in the project's directory unless `chdir:` names another, with `tool_environment` and `environment:` over it, its stdout bounded by `max_tool_output` (and `max_stdout:`, never more), reading `stdin:` (a string). When it fails it raises a `ToolError` (`ToolNotStartedError`, `ToolFailedError`, `ToolOutputTooLargeError`), which a failure's summary says only in the SDK's words, led by `purpose:`: what the extractor was doing, in your words (`purpose: "Building the application"` gives `Building the application failed: bundle exited with exit code 1`), whatever the summaries. The summary is shared beyond the run's log: you are responsible for `purpose:` holding no tool output and no secret. A blank one is none. |
 | `#subject_exists?` | `def subject_exists?(path)` | Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), is one of the project's `files` or a folder holding some. `finish` reports the subject's `presence`: `absent` when no anchor checked exists (the extraction must then have no items, and names those anchors in `missingInputs`), else `present`, when anchors checked beside one that exists, such as a fallback location, aren't missing. Don't check inputs whose absence leaves the subject in place this way. |
+| `#subject_found` | `def subject_found(anchor, exists)` | Records `anchor`, an anchor of the subject the extractor checked itself (with rules `subject_exists?` and `subject_matches?` don't have, such as a path read lexically with `exists?`), as they record theirs: toward the extraction's `presence`, and as a missing input when it doesn't `exists` and no anchor does. It is the Rust SDK's `Context::subject_found`. The anchor is recorded as given, without a leading `./` or a trailing `/`; it may name a path out of the project, never one out of the repository, which `exists?` refuses: check that it is one the extractor may read first. |
 | `#subject_matches_any?` | `def subject_matches_any?(patterns)` | `subject_matches?` for alternative globs an extractor discovers its subject with when its inputs don't name it, such as `**/*.gemspec` and `**/Gemfile`: whether any matches one of the project's `files`. Those that match are the anchors, so an alternative the revision doesn't use isn't recorded as missing; when none matches, every one is. An alternative without a wildcard outside a declared scope isn't one this extractor can check, so it is left out, and it is an error only when every one is. |
 | `#subject_matches?` | `def subject_matches?(pattern)` | `subject_exists?` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one character) matches one of the project's `files`. One that matches none is a missing input when no anchor exists. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. |
 | `#tool_environment` | `def tool_environment(names = nil)` | The environment a tool runs with: the base one (a UTF-8 locale, UTC, and `PATH`, `SystemRoot`, the temporary directory and toolchain caches the runner gives the extractor, and on Windows its machine locations and user folder stand-ins) plus each of `names` (by default the definition's grants) this process has, all with this process's values. |
@@ -570,7 +571,8 @@ class ToolError < Error
 
 A tool `Request#run` ran that couldn't run to a usable result: it didn't start (`ToolNotStartedError`), failed
 (`ToolFailedError`), wrote more than the extraction may read (`ToolOutputTooLargeError`), or wrote stdout that
-isn't UTF-8. A failure's summary says only which tool and how, led by its `purpose`.
+isn't UTF-8. A failure's summary says only which tool and how, led by its `purpose`; for one the SDK raised, its
+words say the same as the SDKs' messages (`Words`).
 
 | Member | Signature | Description |
 |---|---|---|
@@ -651,7 +653,7 @@ A run that isn't trusted (`--trust`) asked to run ecosystem tools or repository 
 ### `VERSION`
 
 ```ruby
-VERSION = "0.14.0"
+VERSION = "0.15.0"
 ```
 
 The SDK's version: the release of Projections it ships with.
@@ -673,70 +675,3 @@ it, as ordered fragments that join to exactly `data.signature`.
 | `#fragments` | `def fragments` | The fragments so far, in order, as new `Domains::Api::WrittenFragment`s (copies, strings and all): `data.written`. |
 | `#push` | `def push(text, of: nil, kind: nil)` | Appends `text`, belonging to the `contract` structure `of` (a JSON Pointer) and of kind `kind` (such as `"keyword"`, `"name"` or `"type"`); answers the written form, to push the next fragment. Empty text appends nothing. |
 | `#signature` | `def signature` | The declaration's text: the fragments' texts joined, `data.signature`. |
-
-## Testing (`GitHubNext::Projections::Testing`)
-
-### `Composition`
-
-```ruby
-Composition = Data.define(:built_in, :extraction, :added)
-```
-
-What `compose` answers for the extension's own assertions: both extractions, checked and in ID order, and the
-IDs of the items the extension adds.
-
-| Member | Signature | Description |
-|---|---|---|
-| `#added` | `added` |  |
-| `#built_in` | `built_in` |  |
-| `#extraction` | `extraction` |  |
-
-### `PreservationError`
-
-```ruby
-class PreservationError < Error; end
-```
-
-An extension that doesn't preserve the built-in it extends, or an extraction the harness can't read: the shared
-message says which.
-
-### `Testing.compose`
-
-```ruby
-def compose(built_in, extend, &equivalent)
-```
-
-Checks that an extension, a pipeline composed on top of a built-in's, preserves every item the built-in draws,
-unchanged, keeps its schema and draws the same extraction when run again; answers both extractions and the
-items it adds (a `Composition`), for the extension's own assertions. `built_in` and `extend` (each anything
-that responds to `call`) each run a fresh analysis and pipeline, and answer an extraction: a hash, or a
-`Schema::Extraction`. A block is a documented built-in-specific exception to exact preservation, if any:
-whether an item the extension changed, given the built-in's and the extension's, still counts as the built-in's.
-
-### `Testing.fixture_request`
-
-```ruby
-def fixture_request(root, inputs: {}, trusted: false, id: "fixture")
-```
-
-A request for the revision in `root`, a fixture directory: what the runner would send an extractor for a copy
-of that revision, its files those under `root` (walked, so a fixture needs no Git repository). Give it to the
-function your extractor's process runs, instead of reading stdin.
-
-### `Testing.match_golden`
-
-```ruby
-def match_golden(file, value)
-```
-
-Checks `value` against the golden file `file` (JSON, two-space indented, ending in a newline), and fails,
-naming the file, when they differ or the file is missing. With `PROJECTIONS_UPDATE_GOLDEN=1` in the
-environment, it writes the file instead: review each difference before committing it.
-
-### `UPDATE_GOLDEN`
-
-```ruby
-UPDATE_GOLDEN = "PROJECTIONS_UPDATE_GOLDEN"
-```
-
-The environment variable that makes `match_golden` write golden files rather than compare with them.

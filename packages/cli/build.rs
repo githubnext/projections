@@ -167,6 +167,22 @@ fn helpers(destination: &Path) -> String {
             "../extractors/sdk-php/php-api/src",
             "php-public-api's library (githubnext/projections-php-api)",
         ),
+        // Interim, until the Ruby extractors publish to RubyGems (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
+        (
+            "helpers/ruby-sdk",
+            "../extractors/sdk-ruby/lib",
+            "The Ruby SDK's library, which the Ruby built-ins' programs require",
+        ),
+        (
+            "helpers/ruby-extractors/cmd",
+            "../extractors/sdk-ruby/cmd",
+            "The Ruby built-ins' programs",
+        ),
+        (
+            "helpers/ruby-extractors/rails/lib",
+            "../extractors/sdk-ruby/rails/lib",
+            "The Rails built-ins' library (rails-schema's and rails-routes')",
+        ),
         // Interim, until the Elixir extractors publish to hex.pm (.decisions/0102-built-ins-bundled-until-their-package-publishes.md):
         // their sources, which the machine's Elixir compiles in memory to run a program.
         (
@@ -195,10 +211,55 @@ fn helpers(destination: &Path) -> String {
             "The Phoenix built-in's library (phoenix-routes')",
         ),
         (
+            "helpers/php-extractors/laravel/autoload.php",
+            "../extractors/sdk-php/laravel/autoload.php",
+            "the Laravel built-ins' library's autoloader",
+        ),
+        (
+            "helpers/php-extractors/laravel/src",
+            "../extractors/sdk-php/laravel/src",
+            "the Laravel built-ins' library (githubnext/projections-laravel)",
+        ),
+        (
             "helpers/java-programs",
             "../extractors/sdk-java/cmd/publish",
             // Interim, until the Java extractors publish to Maven Central (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
             "The Java built-ins' prebuilt programs (node packages/extractors/sdk-java/scripts/publish.mjs)",
+        ),
+        // Interim, until the Swift extractor SDK's mirror publishes it
+        // (.decisions/0091-sdks-bundled-until-their-registry-publishes.md): its manifest and the targets it declares.
+        (
+            "helpers/swift-sdk/projections-swift/Package.swift",
+            "../extractors/sdk-swift/Package.swift",
+            "The Swift extractor SDK's manifest, which a custom Swift extractor builds with",
+        ),
+        (
+            "helpers/swift-sdk/projections-swift/Sources",
+            "../extractors/sdk-swift/Sources",
+            "The Swift extractor SDK's sources",
+        ),
+        (
+            "helpers/swift-sdk/projections-swift/Tests",
+            "../extractors/sdk-swift/Tests",
+            "The Swift extractor SDK's tests, a target its manifest declares",
+        ),
+        // Interim, until the Swift built-ins publish from their mirror repository
+        // (.decisions/0102-built-ins-bundled-until-their-package-publishes.md): their package's manifest and the
+        // targets it declares, which the machine's Swift builds into the built-ins' programs, with the SDK above.
+        (
+            "helpers/swift-extractors/swift-api/Package.swift",
+            "../extractors/swift-api/Package.swift",
+            "The Swift built-ins' package manifest, which builds swift-public-api's program",
+        ),
+        (
+            "helpers/swift-extractors/swift-api/Sources",
+            "../extractors/swift-api/Sources",
+            "The Swift built-ins' library and programs",
+        ),
+        (
+            "helpers/swift-extractors/swift-api/Tests",
+            "../extractors/swift-api/Tests",
+            "The Swift built-ins' tests, a target their manifest declares",
         ),
         (
             "helpers/java-sdk",
@@ -221,6 +282,12 @@ fn helpers(destination: &Path) -> String {
             "helpers/node/extractor.mjs",
             "../extractors/typescript-support/dist/extractor.mjs",
             "The TypeScript helper (npm run build --workspace @githubnext/projections-typescript-support)",
+        ),
+        (
+            "helpers/node/drizzle-schema.mjs",
+            "../extractors/drizzle-typescript/dist/helper/drizzle-schema.mjs",
+            // Interim, until @githubnext/projections-drizzle publishes to npm (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
+            "The drizzle-schema built-in's Node program (npm run build --workspace @githubnext/projections-drizzle)",
         ),
     ] {
         let source = Path::new(source);

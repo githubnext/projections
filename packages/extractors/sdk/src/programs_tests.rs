@@ -5,19 +5,19 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// An empty file named `name` in `directory`, made with the directory.
-fn file(directory: &Path, name: &str) -> PathBuf {
+pub(crate) fn file(directory: &Path, name: &str) -> PathBuf {
     fs::create_dir_all(directory).unwrap();
     let file = directory.join(name);
     fs::write(&file, "").unwrap();
     file
 }
 
-fn path(directories: &[&Path]) -> std::ffi::OsString {
+pub(crate) fn path(directories: &[&Path]) -> std::ffi::OsString {
     std::env::join_paths(directories).unwrap()
 }
 
 /// A `.git` directory Git takes for a checkout's: one holding `HEAD`, `objects` and `refs`.
-fn git_directory_in(directory: &Path) {
+pub(crate) fn git_directory_in(directory: &Path) {
     let dot_git = directory.join(".git");
     fs::create_dir_all(dot_git.join("objects")).unwrap();
     fs::create_dir_all(dot_git.join("refs")).unwrap();
@@ -198,4 +198,227 @@ fn with_only_a_git_git_rejects_above_the_highest_one_is_the_boundary() {
     fs::create_dir_all(inner.join("sub")).unwrap();
     // Excluding too much is safe, and too little isn't.
     assert_eq!(enclosing_checkout(&inner.join("sub")), outer);
+}
+
+/// A main checkout in `base` with two linked worktrees beside it, as `git worktree add` lays them out: each worktree's
+/// `.git` file names its Git directory under the main one's `worktrees`, which names it back in `gitdir`.
+pub(crate) fn linked_worktrees(base: &Path) -> (PathBuf, PathBuf, PathBuf) {
+    let main = base.join("main");
+    git_directory_in(&main);
+    let mut worktrees = Vec::new();
+    for name in ["one", "two"] {
+        let worktree = base.join(name);
+        let git = main.join(".git").join("worktrees").join(name);
+        fs::create_dir_all(&git).unwrap();
+        fs::write(git.join("HEAD"), "ref: refs/heads/topic\n").unwrap();
+        fs::write(git.join("commondir"), "../..\n").unwrap();
+        fs::write(git.join("gitdir"), format!("{}\n", worktree.join(".git").display())).unwrap();
+        fs::create_dir_all(&worktree).unwrap();
+        fs::write(worktree.join(".git"), format!("gitdir: {}\n", git.display())).unwrap();
+        worktrees.push(worktree);
+    }
+    let two = worktrees.pop().unwrap();
+    (main, worktrees.pop().unwrap(), two)
+}
+
+#[test]
+fn a_program_is_never_found_in_another_checkout_of_the_excluded_ones_repository() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    let (main, one, two) = linked_worktrees(&base);
+    // As Windows names it, so no execute bit is asked for.
+    file(&two.join("bin"), "git.exe");
+    file(&main.join("bin"), "git.exe");
+    let installed = file(&base.join("machine"), "git.exe");
+    let searched = path(&[&two.join("bin"), &main.join("bin"), &base.join("machine")]);
+    // Examining one worktree, neither its sibling's `bin` nor the main checkout's is searched.
+    assert_eq!(search("git.exe", &searched, true, Some(&[&one])), Some(installed.clone()));
+    // Nor, examining the main checkout, its worktrees'.
+    assert_eq!(search("git.exe", &searched, true, Some(&[&main])), Some(installed));
+    // A worktree Git records that is gone is no reason to find nothing.
+    fs::remove_dir_all(&two).unwrap();
+    assert!(search("git.exe", &path(&[&base.join("machine")]), true, Some(&[&one])).is_some());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_main_checkout_whose_git_links_elsewhere_is_still_kept_out() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    let (main, one) = (base.join("main"), base.join("one"));
+    // The main checkout's metadata lives elsewhere, its `.git` a link to it, and a worktree is recorded through the link.
+    let metadata = base.join("metadata");
+    git_directory_in(&metadata);
+    fs::rename(metadata.join(".git"), base.join("store")).unwrap();
+    fs::create_dir_all(&main).unwrap();
+    std::os::unix::fs::symlink(base.join("store"), main.join(".git")).unwrap();
+    let git = main.join(".git").join("worktrees").join("one");
+    fs::create_dir_all(&git).unwrap();
+    fs::write(git.join("HEAD"), "ref: refs/heads/topic\n").unwrap();
+    fs::write(git.join("commondir"), "../..\n").unwrap();
+    fs::write(git.join("gitdir"), format!("{}\n", one.join(".git").display())).unwrap();
+    fs::create_dir_all(&one).unwrap();
+    fs::write(one.join(".git"), format!("gitdir: {}\n", git.display())).unwrap();
+    file(&main.join("bin"), "git.exe");
+    let installed = file(&base.join("machine"), "git.exe");
+    let searched = path(&[&main.join("bin"), &base.join("machine")]);
+    assert_eq!(search("git.exe", &searched, true, Some(&[&one])), Some(installed));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_checkout_whose_git_links_into_another_keeps_that_one_out_too() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    let (top, other) = (base.join("top"), base.join("other"));
+    git_directory_in(&other);
+    fs::create_dir_all(&top).unwrap();
+    std::os::unix::fs::symlink(other.join(".git"), top.join(".git")).unwrap();
+    file(&other.join("bin"), "git.exe");
+    let installed = file(&base.join("machine"), "git.exe");
+    let searched = path(&[&other.join("bin"), &base.join("machine")]);
+    assert_eq!(search("git.exe", &searched, true, Some(&[&top])), Some(installed));
+}
+
+/// A bare repository `repo.git` in `base` with linked worktrees `one` and `two` beside it, as `git worktree add` lays
+/// them out from one.
+pub(crate) fn bare_with_worktrees(base: &Path) -> (PathBuf, PathBuf, PathBuf) {
+    let bare = base.join("repo.git");
+    for directory in ["objects", "refs"] {
+        fs::create_dir_all(bare.join(directory)).unwrap();
+    }
+    fs::write(bare.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+    let mut worktrees = Vec::new();
+    for name in ["one", "two"] {
+        let worktree = base.join(name);
+        let git = bare.join("worktrees").join(name);
+        fs::create_dir_all(&git).unwrap();
+        fs::write(git.join("HEAD"), "ref: refs/heads/topic\n").unwrap();
+        fs::write(git.join("commondir"), "../..\n").unwrap();
+        fs::write(git.join("gitdir"), format!("{}\n", worktree.join(".git").display())).unwrap();
+        fs::create_dir_all(&worktree).unwrap();
+        fs::write(worktree.join(".git"), format!("gitdir: {}\n", git.display())).unwrap();
+        worktrees.push(worktree);
+    }
+    let two = worktrees.pop().unwrap();
+    (bare, worktrees.pop().unwrap(), two)
+}
+
+#[test]
+fn a_bare_repository_excluded_alone_keeps_its_worktrees_out() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    let (bare, _, two) = bare_with_worktrees(&base);
+    file(&two.join("bin"), "git.exe");
+    let installed = file(&base.join("machine"), "git.exe");
+    let searched = path(&[&two.join("bin"), &base.join("machine")]);
+    assert_eq!(search("git.exe", &searched, true, Some(&[&bare])), Some(installed.clone()));
+    // So does a worktree's own Git directory under `worktrees`, excluded alone.
+    let own = bare.join("worktrees").join("one");
+    assert_eq!(search("git.exe", &searched, true, Some(&[&own])), Some(installed));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_main_checkout_nothing_records_is_kept_out_by_its_own_git() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    let (main, one) = (base.join("main"), base.join("one"));
+    // The main checkout's `.git` links to metadata elsewhere, and the worktree was recorded through the link's resolved
+    // path, as `git worktree add` records it: nothing under the Git directory names the main checkout, and Git itself
+    // lists the metadata as the main worktree.
+    let metadata = base.join("metadata");
+    git_directory_in(&metadata);
+    let store = base.join("store");
+    fs::rename(metadata.join(".git"), &store).unwrap();
+    fs::create_dir_all(&main).unwrap();
+    std::os::unix::fs::symlink(&store, main.join(".git")).unwrap();
+    let git = store.join("worktrees").join("one");
+    fs::create_dir_all(&git).unwrap();
+    fs::write(git.join("HEAD"), "ref: refs/heads/topic\n").unwrap();
+    fs::write(git.join("commondir"), "../..\n").unwrap();
+    fs::write(git.join("gitdir"), format!("{}\n", one.join(".git").display())).unwrap();
+    fs::create_dir_all(&one).unwrap();
+    fs::write(one.join(".git"), format!("gitdir: {}\n", git.display())).unwrap();
+    file(&main.join("bin"), "git.exe");
+    let installed = file(&base.join("machine"), "git.exe");
+    let searched = path(&[&main.join("bin"), &base.join("machine")]);
+    assert_eq!(search("git.exe", &searched, true, Some(&[&one])), Some(installed));
+    assert_eq!(super::kept_directories(&searched, &[&one], true), [base.join("machine")]);
+}
+
+#[test]
+fn a_worktree_whose_record_was_pruned_is_still_kept_out() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    let (main, _, two) = linked_worktrees(&base);
+    // Its `.git` file still names its Git directory under the main one's `worktrees`, which is gone.
+    fs::remove_dir_all(main.join(".git").join("worktrees")).unwrap();
+    file(&two.join("bin"), "git.exe");
+    let installed = file(&base.join("machine"), "git.exe");
+    let searched = path(&[&two.join("bin"), &base.join("machine")]);
+    assert_eq!(search("git.exe", &searched, true, Some(&[&main])), Some(installed));
+}
+
+#[test]
+fn another_repositorys_checkout_stays_searchable() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    let (main, _, _) = linked_worktrees(&base);
+    let other = base.join("other");
+    git_directory_in(&other);
+    let installed = file(&other.join("bin"), "git.exe");
+    let searched = path(&[&other.join("bin")]);
+    assert_eq!(search("git.exe", &searched, true, Some(&[&main])), Some(installed));
+    assert_eq!(super::kept_directories(&searched, &[&main], true), [other.join("bin")]);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_fifo_in_a_git_directory_is_never_read() {
+    use std::os::unix::ffi::OsStrExt;
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    let fifo = |path: &Path| {
+        let _ = fs::remove_file(path);
+        let name = std::ffi::CString::new(path.as_os_str().as_bytes()).unwrap();
+        // SAFETY: `name` is a NUL-terminated path that outlives the call, which only reads it.
+        assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0, "{}", path.display());
+    };
+    // A `commondir`, a `HEAD` or a `.git` file that is a FIFO: no Git directory, and no checkout.
+    let (common, head, gitfile) = (base.join("common"), base.join("head"), base.join("gitfile"));
+    git_directory_in(&common);
+    fifo(&common.join(".git").join("commondir"));
+    git_directory_in(&head);
+    fifo(&head.join(".git").join("HEAD"));
+    fs::create_dir_all(&gitfile).unwrap();
+    fifo(&gitfile.join(".git"));
+    // A `config`, a `config.worktree` or a worktree's `gitdir` that is a FIFO, in a Git directory: passed over.
+    let configured = base.join("configured");
+    git_directory_in(&configured);
+    fifo(&configured.join(".git").join("config"));
+    fifo(&configured.join(".git").join("config.worktree"));
+    fs::create_dir_all(configured.join(".git").join("worktrees").join("one")).unwrap();
+    fifo(&configured.join(".git").join("worktrees").join("one").join("gitdir"));
+    let installed = file(&base.join("machine"), "git.exe");
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let taken = [&common, &head].map(|top| super::is_git_directory(&top.join(".git")));
+        let checkout = super::git_directory(&gitfile.join(".git"));
+        let checkouts = super::checkouts(&configured.join(".git"));
+        let searched = path(&[&base.join("machine")]);
+        // Excluded, a `.git` Git wouldn't take names no repository to keep out, so nothing is found; one whose configs
+        // alone are FIFOs is kept out as any other.
+        let found = [&common, &head, &gitfile].map(|top| search("git.exe", &searched, true, Some(&[top])));
+        let beside = search("git.exe", &searched, true, Some(&[&configured]));
+        sender.send((taken, checkout, checkouts, found, beside, configured)).unwrap();
+    });
+    let (taken, checkout, checkouts, found, beside, configured) = receiver
+        .recv_timeout(std::time::Duration::from_secs(10))
+        .expect("reading a FIFO blocked");
+    assert_eq!(taken, [false, false]);
+    assert!(!checkout);
+    assert_eq!(checkouts, [configured]);
+    assert_eq!(found, [None, None, None]);
+    assert_eq!(beside, Some(installed));
 }

@@ -11,6 +11,7 @@ import {majorTagMove} from '../../../tools/scripts/major-tag.mjs'
 import {changelogAnchors, checkReleaseBody, fitReleaseBody, releaseBodyLimit} from '../../../tools/scripts/release-notes.mjs'
 import {normalizedChecksums} from '../../../tools/scripts/release-checksums.mjs'
 import {assetName, vsce} from '../../integrations/vscode/scripts/release-asset.mjs'
+import {NPM_PACKAGES} from '../../sdk/scripts/manifest.mjs'
 
 const read = file => readFile(new URL(`../../../${file}`, import.meta.url), 'utf8')
 const workflow = async file => YAML.parse(await read(`.github/workflows/${file}`))
@@ -86,7 +87,7 @@ test('dist releases every target natively with attestations, no source tarball a
   assert.equal(setting(toml, 'publish-prereleases'), 'true')
   assert.equal(
     setting(toml, 'post-announce-jobs'),
-    '["./schemas-pages", "./publish-schemas", "./publish-npm", "./publish-nuget", "./publish-packagist", "./publish-hex", "./publish-pypi", "./publish-rubygems", "./tag-go-module", "./move-major-tag"]',
+    '["./schemas-pages", "./publish-schemas", "./publish-npm", "./publish-nuget", "./publish-packagist", "./publish-hex", "./publish-pypi", "./publish-rubygems", "./tag-go-module", "./sync-swift-mirror", "./move-major-tag"]',
   )
 })
 
@@ -96,7 +97,7 @@ test('the generated workflow pins every action and announces only after every pr
     if (job.uses) {
       assert.match(
         job.uses,
-        /^\$\/\.github\/workflows\/(release-inputs|release-proof|release-approval|schemas-pages|publish-schemas|publish-npm|publish-nuget|publish-packagist|publish-hex|publish-pypi|publish-rubygems|tag-go-module|move-major-tag)\.yml$/u,
+        /^\$\/\.github\/workflows\/(release-inputs|release-proof|release-approval|schemas-pages|publish-schemas|publish-npm|publish-nuget|publish-packagist|publish-hex|publish-pypi|publish-rubygems|tag-go-module|sync-swift-mirror|move-major-tag)\.yml$/u,
         name,
       )
     }
@@ -145,6 +146,9 @@ test('the generated workflow pins every action and announces only after every pr
   // The Go module's tag is created once the release is announced, with the workflow's token, which starts no workflow.
   assert.deepEqual(release.jobs['custom-tag-go-module'].needs, ['plan', 'announce'])
   assert.deepEqual(release.jobs['custom-tag-go-module'].permissions, {contents: 'write'})
+  // The Swift mirror is synced once the release is announced, with a deploy key rather than the workflow's token.
+  assert.deepEqual(release.jobs['custom-sync-swift-mirror'].needs, ['plan', 'announce'])
+  assert.deepEqual(release.jobs['custom-sync-swift-mirror'].permissions, {attestations: 'read', contents: 'read'})
 })
 
 test("a release tags the Go module with its version, under the module's directory, through the API", async () => {
@@ -381,7 +385,7 @@ test('the release pull request fails when its notes would be too long for a GitH
   )
 })
 
-test('every release attaches the package tarball, proved with the release CLI in a scaffolded renderer and without React', async () => {
+test('every release attaches the npm packages, the SDK proved with the release CLI in a scaffolded renderer and without React', async () => {
   const {steps, permissions} = (await workflow('release-proof.yml')).jobs.package
   assert.deepEqual(permissions, {contents: 'read'})
   const run = name => steps.find(step => step.name === name)?.run ?? ''
@@ -392,7 +396,11 @@ test('every release attaches the package tarball, proved with the release CLI in
   const check = steps.find(step => step.name === 'Check the version')
   assert.match(check.env.TAG, /fromJson\(inputs\.plan\)\.announcement_tag/u)
   assert.match(check.run, /tools -- version \$\{tag:\+--tag "\$tag"\}/u)
-  assert.match(run('Build and pack the package'), /node packages\/sdk\/scripts\/release-asset\.mjs release\n/u)
+  const pack = run('Build and pack the packages')
+  assert.match(pack, /node packages\/sdk\/scripts\/release-asset\.mjs release\n/u)
+  // Each package the release attaches is built first, so release-asset.mjs packs it.
+  const built = new Set(/for workspace in ([^;]+); do/u.exec(pack)[1].split(' '))
+  for (const directory of NPM_PACKAGES) assert.ok(built.has(directory), `${directory} is built`)
   const proof = 'Prove the tarball in a scaffolded renderer and a renderer without React'
   const prove = run(proof)
   assert.match(prove, /cli\/scripts\/release-asset\.mjs dist-archives x86_64-unknown-linux-musl projections cli-release/u)
@@ -401,9 +409,13 @@ test('every release attaches the package tarball, proved with the release CLI in
     prove,
     /PROJECTIONS_CLI="\$PWD\/cli-release\/projections" node packages\/sdk\/scripts\/check-pack\.mjs --tarball "release\/\$ASSET"/u,
   )
+  assert.equal(
+    run("Prove the Prisma extractor's tarball installed with the SDK's"),
+    'node packages/extractors/prisma-typescript/scripts/check-pack.mjs --release release',
+  )
   const upload = steps.at(-1)
-  assert.equal(upload.with.name, 'artifacts-npm-package', 'announce publishes every artifacts-* artifact')
-  assert.deepEqual(upload.with.path.trim().split('\n'), ['release/${{ env.ASSET }}', 'release/${{ env.ASSET }}.sha256'])
+  assert.equal(upload.with.name, 'artifacts-npm-packages', 'announce publishes every artifacts-* artifact')
+  assert.deepEqual(upload.with.path.trim().split('\n'), ['release/*.tgz', 'release/*.tgz.sha256'])
 })
 
 test('every release attaches the .NET packages, packed with the helper it embeds, checked and installed from a local folder', async () => {
@@ -597,6 +609,27 @@ test('npm publishing, once configured, needs a protected npm environment', async
   await assertEnvironmentCheck(t, protection.run, 'npm')
 })
 
+test('npm publishing publishes every npm package the release attaches, each after those it requires', async () => {
+  const {steps} = (await workflow('publish-npm.yml')).jobs.publish
+  const prepare = steps.find(step => step.id === 'prepare')
+  assert.deepEqual(prepare.env.PACKAGES.split(' '), NPM_PACKAGES)
+  assert.match(prepare.run, /node packages\/sdk\/scripts\/manifest\.mjs strip "\$\{unpublished\[@\]\}"/u)
+  const order = NPM_PACKAGES.map(directory =>
+    JSON.parse(readFileSync(new URL(`../../../${directory}/package.json`, import.meta.url), 'utf8')),
+  )
+  for (const [index, manifest] of order.entries()) {
+    const required = Object.keys({...manifest.dependencies, ...manifest.peerDependencies})
+    for (const later of order.slice(index + 1)) assert.ok(!required.includes(later.name), `${manifest.name} publishes after ${later.name}`)
+  }
+  const build = steps.find(step => step.name === 'Build and check the packages').run
+  for (const directory of NPM_PACKAGES) assert.ok(build.includes(` ${directory}`), `${directory} is built`)
+  for (const name of ['Publish with trusted publishing', 'Publish with a token']) {
+    const publish = steps.find(step => step.name === name)
+    assert.equal(publish.env.PACKAGES, '${{ steps.prepare.outputs.packages }}')
+    assert.match(publish.run, /for directory in \$PACKAGES; do\n.*publish --workspace "\$directory"/su)
+  }
+})
+
 test('every release attaches the Java SDK as a Maven repository, proved on Java 17 with its jars alone', async () => {
   const {steps, permissions} = (await workflow('release-proof.yml')).jobs['maven-package']
   assert.deepEqual(permissions, {contents: 'read'})
@@ -611,6 +644,86 @@ test('every release attaches the Java SDK as a Maven repository, proved on Java 
   const upload = steps.at(-1)
   assert.equal(upload.with.name, 'artifacts-maven-package', 'announce publishes every artifacts-* artifact')
   assert.deepEqual(upload.with.path.trim().split('\n'), ['release/${{ env.ASSET }}', 'release/${{ env.ASSET }}.sha256'])
+})
+
+test('every release attaches the Swift SDK as a source archive, proved by an extractor built on it', async () => {
+  const {steps, permissions} = (await workflow('release-proof.yml')).jobs['swift-package']
+  assert.deepEqual(permissions, {contents: 'read'})
+  assert.match(steps.find(step => step.name === 'Swift').run, /node tools\/scripts\/swift-toolchain\.mjs install/u)
+  const check = steps.find(step => step.name === 'Check the version')
+  assert.match(check.env.TAG, /fromJson\(inputs\.plan\)\.announcement_tag/u)
+  assert.match(check.run, /tools -- version \$\{tag:\+--tag "\$tag"\}/u)
+  const pack = steps.find(step => step.name === 'Pack and prove the source archive').run
+  assert.match(pack, /node packages\/extractors\/sdk-swift\/scripts\/release-asset\.mjs release\n/u)
+  assert.match(pack, /node packages\/extractors\/sdk-swift\/scripts\/check-package\.mjs --archive "release\/\$asset"/u)
+  const upload = steps.at(-1)
+  assert.equal(upload.with.name, 'artifacts-swift-package', 'announce publishes every artifacts-* artifact')
+  assert.deepEqual(upload.with.path.trim().split('\n'), ['release/${{ env.ASSET }}', 'release/${{ env.ASSET }}.sha256'])
+})
+
+test("the Swift archive is the same bytes every time, one directory tar reads, its README's links at the release's tag", async () => {
+  const swift = await import('../../extractors/sdk-swift/scripts/release-asset.mjs')
+  const {packageName, releaseReadme, tarGz} = swift
+  assert.equal(swift.assetName('0.13.0'), 'githubnext-projections-swift-0.13.0.tar.gz')
+  const files = [
+    {path: 'Package.swift', bytes: Buffer.from('// swift-tools-version: 6.4\n')},
+    {path: 'Sources/ProjectionsExtractor/Empty.swift', bytes: Buffer.alloc(0)},
+  ]
+  const archive = tarGz(packageName, files)
+  assert.deepEqual(archive, tarGz(packageName, files))
+  const directory = await mkdtemp(path.join(tmpdir(), 'projections-swift-archive-'))
+  try {
+    await writeFile(path.join(directory, 'a.tar.gz'), archive)
+    const listed = spawnSync('tar', ['-tzf', 'a.tar.gz'], {cwd: directory, encoding: 'utf8'})
+    assert.equal(listed.status, 0, listed.stderr)
+    assert.deepEqual(
+      listed.stdout.trim().split(/\r?\n/u),
+      files.map(file => `projections-swift/${file.path}`),
+    )
+  } finally {
+    await rm(directory, {recursive: true, force: true})
+  }
+  const readme =
+    '---\ndescription: x\n---\n\n# SDK\n\n[plan](../../../docs/a.md#b), [gaps](../../schemas/g.json), [x](https://x.test), [y](#y)\n'
+  assert.equal(
+    releaseReadme(readme, 'v0.13.0'),
+    '# SDK\n\n[plan](https://github.com/githubnext/projections/blob/v0.13.0/docs/a.md#b), ' +
+      '[gaps](https://github.com/githubnext/projections/blob/v0.13.0/packages/schemas/g.json), [x](https://x.test), [y](#y)\n',
+  )
+  assert.throws(() => releaseReadme('[out](../../../../elsewhere.md)', 'v0.13.0'), /outside the repository/u)
+})
+
+test('the Swift mirror is synced only once configured, from the attested release archive, and never moves a tag', async () => {
+  const mirror = await workflow('sync-swift-mirror.yml')
+  assert.deepEqual(mirror.permissions, {})
+  assert.deepEqual(Object.keys(mirror.on).toSorted(), ['workflow_call', 'workflow_dispatch'])
+  const {configured, sync} = mirror.jobs
+  assert.equal(configured.steps[0].env.MIRROR, '${{ vars.SWIFT_MIRROR }}')
+  assert.match(configured.steps[0].run, /::notice title=Swift mirror not synced::/u)
+  assert.equal(sync.if, 'needs.configured.outputs.mirror')
+  assert.equal(sync.environment, 'swift-mirror')
+  assert.deepEqual(sync.concurrency, {group: 'sync-swift-mirror', 'cancel-in-progress': false, queue: 'max'}, 'no release loses its sync')
+  assert.deepEqual(sync.permissions, {attestations: 'read', contents: 'read'})
+  for (const step of sync.steps) {
+    if (step.uses) assertLocked('sync-swift-mirror.yml', step.uses)
+    if (step.run) assert.equal(step.run.includes('${{'), false, 'Expressions must enter through environment, not shell text')
+  }
+  assert.equal(
+    sync.steps.some(step => step.uses?.startsWith('actions/checkout@')),
+    false,
+    'it syncs what the release attached, never a repack',
+  )
+  const verify = sync.steps.find(step => step.name === "Download and verify the release's archive").run
+  assert.match(verify, /sha256sum --check --strict/u)
+  assert.match(
+    verify,
+    /gh attestation verify "assets\/\$asset" --repo "\$REPOSITORY" \\\n\s+--signer-workflow "\$REPOSITORY\/\.github\/workflows\/release-approval\.yml"/u,
+  )
+  const push = sync.steps.find(step => step.name === 'Commit, tag and push')
+  assert.equal(push.env.DEPLOY_KEY, '${{ secrets.SWIFT_MIRROR_DEPLOY_KEY }}')
+  assert.match(push.run, /refspecs=\("\$commit:refs\/tags\/\$VERSION"\)/u, 'tagged with the version without its v')
+  assert.match(push.run, /git push -q --atomic "\$remote" "\$\{refspecs\[@\]\}"/u)
+  assert.doesNotMatch(push.run, /--force|\+refs/u, 'a version never moves')
 })
 
 test('every release attaches the PHP SDK as a Composer package archive, proved on PHP 8.3 with Composer', async () => {

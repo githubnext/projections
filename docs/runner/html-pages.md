@@ -19,10 +19,10 @@ projections show --from saved.comparison.json --html saved.html
 
 `--html` never overwrites an existing file. When it is written, the command
 prints `Wrote FILE (SIZE)` to standard error in every output mode, as `--png`
-prints `Wrote FILE`. The image options (`--color-mode`, `--mode`, `--progress`,
-`--side`, sizes and frames) apply only to images: the page follows the reader's
-light or dark preference and opens in the renderer's default mode, and the
-reader chooses the rest.
+prints `Wrote FILE`. `--theme` and `--color-mode` apply to the page too (see
+[theme](#theme) and [color mode](#color-mode)). The other image options
+(`--mode`, `--progress`, `--side`, sizes and frames) apply only to images: the
+page opens in the renderer's default mode, and the reader chooses the rest.
 
 **What the file holds.** Building the page runs no browser. The CLI computes the
 document exactly as `show` or `compare` does and writes it into the page along
@@ -99,14 +99,35 @@ that frames the file can also theme it with the
 [embedding bridge](../contracts/embedding-bridge.md#theme). From highest to
 lowest, the page takes:
 
-1. a framing page's `theme` message: its color mode, and its colors in that
-   mode, over the theme's colors (a seed's font families stay, since the message
-   carries none);
+1. a framing page's `theme` message: its color mode, and its theme seed, which
+   replaces the theme in each color mode it lists (the page's font families stay
+   where that seed gives none);
 2. the theme in the page's URL;
 3. the theme written with `--theme`;
 4. the default theme, `projector`.
 
-A theme colors only the `--html` page: images draw in Projections' own theme in
-the color modes `--color-mode` names, so draw them in another run. The
+Images drawn in the same run (`--png`, `--apng`, `--frames`) take the same
+theme, in the color modes `--color-mode` names. The
 [pull request artifact page](../setup/pull-request-artifacts.md)
 (`--pr-artifact`) is drawn in `github`, so it takes no `--theme`.
+
+### Color mode
+
+`--color-mode light` or `--color-mode dark` writes the color mode the page opens
+in. Both (`light,dark`), or no `--color-mode`, writes none, and the page follows
+the reader's system. A link can name one too, with `?color-mode=light` or
+`?color-mode=dark`; anything else is ignored. From highest to lowest, the page
+opens in:
+
+1. the reader's own choice of light or dark;
+2. a framing page's `theme` message's color mode;
+3. the color mode in the page's URL;
+4. the color mode written with `--color-mode`;
+5. the reader's system's.
+
+```sh
+projections compare main...feature -p files --html change.html --theme github --color-mode dark
+```
+
+The pull request artifact page follows its reader, so `--color-mode` writes no
+color mode into it.

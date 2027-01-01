@@ -3,6 +3,12 @@ import {lstat, readdir, realpath} from 'node:fs/promises'
 import path from 'node:path'
 import {MAX_INPUT_FILES, MAX_LISTING_BYTES} from './constants.js'
 
+/** `PROJECTIONS_GIT`'s value when the bridge found no Git outside the repository. */
+const NO_GIT = '-'
+
+/** What listing a checkout fails with when the bridge found no Git. */
+const GIT_NEEDED = 'git is needed on PATH, outside the repository: install Git'
+
 /** Orders paths by their UTF-16 code units, whatever the locale. */
 function byCodeUnits(a: string, b: string): number {
   if (a < b) return -1
@@ -15,9 +21,22 @@ function bounded(files: string[]): string[] {
   return files
 }
 
+/**
+ * The Git to start: the one `PROJECTIONS_GIT` names, the absolute path of the Git the bridge found outside the
+ * repository, so no lookup by name (Windows' searches the working directory, the project's, first) chooses it; else
+ * `git` on `PATH`. When it is `-`, the bridge found no Git outside the repository, and this throws rather than run one
+ * by name.
+ */
+export function gitProgram(): string {
+  const named = process.env.PROJECTIONS_GIT
+  if (named === NO_GIT) throw new Error(GIT_NEEDED)
+  else if (named === undefined || named === '') return 'git'
+  else return named
+}
+
 /** Runs Git in `cwd` without hooks, prompts, locks or a file-system monitor; `stderr` says where its errors go. */
 function git(cwd: string, args: string[], stderr: 'inherit' | 'ignore' = 'inherit'): Buffer {
-  return execFileSync('git', ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', ...args], {
+  return execFileSync(gitProgram(), ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', ...args], {
     cwd,
     maxBuffer: MAX_LISTING_BYTES,
     stdio: ['ignore', 'pipe', stderr],
@@ -25,16 +44,32 @@ function git(cwd: string, args: string[], stderr: 'inherit' | 'ignore' = 'inheri
   })
 }
 
+/** Whether a `.git` (a directory, or a worktree's or submodule's file) is at or above `directory`. */
+async function underGit(directory: string): Promise<boolean> {
+  const found = async (current: string): Promise<boolean> =>
+    lstat(path.join(current, '.git')).then(
+      () => true,
+      () => false,
+    )
+  for (let current = path.resolve(directory); ; current = path.dirname(current)) {
+    if (await found(current)) return true
+    else if (path.dirname(current) === current) return false
+  }
+}
+
 /**
  * Whether `top` is the top of a Git working tree: a checkout read in place. A
  * materialized revision is a plain directory, which isn't, so its files are walked.
+ * When the bridge found no Git and a `.git` is at or above `top`, this throws
+ * rather than walk a checkout's ignored files as if they were the revision's.
  */
 async function isCheckout(top: string): Promise<boolean> {
   let toplevel: string
   try {
     // Only Git's terminating newline: a directory's name may itself end in white space.
     toplevel = git(top, ['rev-parse', '--show-toplevel'], 'ignore').toString('utf8').replace(/\n$/u, '')
-  } catch {
+  } catch (error) {
+    if (process.env.PROJECTIONS_GIT === NO_GIT && (await underGit(top))) throw error
     return false
   }
   return (await realpath(toplevel)) === (await realpath(top))

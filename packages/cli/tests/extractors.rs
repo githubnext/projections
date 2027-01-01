@@ -340,42 +340,7 @@ fn all_pre_exported_schema_and_dotnet_inputs_are_native_without_trust() {
 }
 
 #[test]
-fn prisma_source_schemas_are_parsed_natively_without_node_or_prisma() {
-    let fixture = Fixture::new();
-    fixture.put(
-        "prisma/schema/base.prisma",
-        "datasource db {\n  provider = \"sqlite\"\n  url = env(\"DATABASE_URL\")\n}\n",
-    );
-    fixture.put(
-        "prisma/schema/models/item.prisma",
-        "model Item {\n  id Int @id\n  name String @unique\n}\n",
-    );
-    let runner = crate::support::runner(fixture.0.clone(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
-    let state = extractors::collect(
-        &fixture.0,
-        &json!({"id":"fixture","extractor":"prisma-schema","renderer":"database","inputs":{"schema":"prisma/schema"},"execution":{"environment":[]}}),
-        &runner,)
-    .unwrap();
-    assert_eq!(state["schema"], "database/v0");
-    let labels: Vec<_> = state["entities"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|e| e["label"].as_str().unwrap())
-        .collect();
-    assert!(labels.contains(&"Item") && labels.contains(&"name"), "{labels:?}");
-    assert!(
-        fixture
-            .collect("prisma-schema", json!({"schema":"prisma/schema/base.prisma"}))
-            .is_ok()
-    );
-    fixture.put("broken.prisma", "model Broken {\n  id Int @id\n  other Missing\n}\n");
-    let error = fixture.collect("prisma-schema", json!({"schema":"broken.prisma"})).unwrap_err();
-    assert!(format!("{error:#}").contains("broken.prisma:3"));
-}
-
-#[test]
-fn rails_schemas_and_routes_are_read_without_ruby_or_trust() {
+fn rails_schemas_and_routes_are_read_without_trust() {
     let fixture = Fixture::new();
     fixture.put(
         "web/db/schema.rb",
@@ -537,6 +502,67 @@ fn no_follow_inputs_and_untrusted_execution_are_enforced() {
     assert!(!fixture.0.join("executed").exists());
 }
 
+/// Shows the TypeScript built-in `id`'s projection without --trust, at a commit whose installed `typescript` package
+/// writes a marker when it loads, and checks it's refused naming --trust before the package loads.
+fn refuses_to_load_the_repository_s_typescript_untrusted(id: &str) {
+    let fixture = Fixture::new();
+    fixture.json("package.json", json!({"name": "app", "devDependencies": {"typescript": "5.4.0"}}));
+    fixture.json("tsconfig.json", json!({"compilerOptions": {"strict": true}, "files": ["index.ts"]}));
+    fixture.put("index.ts", "export const answer = 42\n");
+    fixture.json(
+        "node_modules/typescript/package.json",
+        json!({"name": "typescript", "version": "5.4.0", "main": "index.js"}),
+    );
+    fixture.put(
+        "node_modules/typescript/index.js",
+        "require('node:fs').writeFileSync(require('node:path').join(__dirname, '..', '..', 'loaded'), '')\n",
+    );
+    fixture.json(
+        ".projections/fixture/projection.json",
+        json!({"id": "fixture", "extractor": id, "renderer": "graph", "inputs": {"tsconfig": "tsconfig.json"}}),
+    );
+    for args in [
+        &["init", "-q"][..],
+        &["add", "--all"],
+        &[
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.invalid",
+            "commit",
+            "-qm",
+            "fixture",
+        ],
+    ] {
+        let status = std::process::Command::new("git")
+            .args(args)
+            .current_dir(&fixture.0)
+            .status()
+            .unwrap();
+        assert!(status.success(), "git {args:?}");
+    }
+    assert!(extractors::requires_trust(&definition(id, json!({}))), "{id}");
+    let error = crate::support::runner(fixture.0.clone(), false)
+        .with_executable(env!("CARGO_BIN_EXE_projections"))
+        .show("fixture", "HEAD", None)
+        .unwrap_err();
+    assert!(format!("{error:#}").contains("--trust"), "{id}: {error:#}");
+    assert!(
+        !fixture.0.join("loaded").exists(),
+        "{id} loaded the repository's typescript package"
+    );
+}
+
+#[test]
+fn typescript_public_api_refuses_to_load_the_repository_s_typescript_untrusted() {
+    refuses_to_load_the_repository_s_typescript_untrusted("typescript-public-api");
+}
+
+#[test]
+fn effect_di_refuses_to_load_the_repository_s_typescript_untrusted() {
+    refuses_to_load_the_repository_s_typescript_untrusted("effect-di");
+}
+
 #[cfg(unix)]
 #[test]
 fn trusted_command_output_is_native_and_rejects_binary_or_oversize_stdout() {
@@ -680,6 +706,11 @@ fn cargo_path_packages_sharing_a_name_are_identified_by_their_directory() {
 /// inputs name files, folders or globs; tool modes run no tool for it.
 #[test]
 fn every_built_in_extracts_a_missing_declared_input_as_empty_and_names_it() {
+    // jpa-schema looks for its program before it finds its sources missing, so publish it, whichever tests ran first.
+    assert!(
+        crate::support::java_programs(),
+        "jpa-schema's program can't be built with the JDK on PATH"
+    );
     let fixture = Fixture::new();
     fixture.put("README.md", "No projects yet\n");
     let snapshot = json!({"snapshot":"exports/state.json"});

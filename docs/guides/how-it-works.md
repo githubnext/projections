@@ -479,6 +479,14 @@ projection works without relying on vision or motion.
 revision, enforcing time and output limits, validating the output, and recording
 provenance.
 
+**Color mode** — Light or dark. A theme covers both; the color mode picks one.
+See [color modes and themes](../concepts/themes.md).
+
+**Theme** — What Projections looks like in both color modes, named by a built-in
+theme's name (`projector`, the default; `github`; …) or given as a theme seed,
+the JSON that describes one. See
+[color modes and themes](../concepts/themes.md).
+
 **Inspector** — The development and debugging workspace in the Projections VS
 Code extension, showing raw output, validation diagnostics, and the rendered
 result side by side.

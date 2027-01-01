@@ -332,6 +332,51 @@
       "placeholders": {"id":"the value, quoted as JSON"}
     },
     {
+      "name": "wellFormedItemField",
+      "when": "an item of an extraction the harness reads has a field the extraction schema does not define",
+      "template": "Extraction is not well formed: {item} has no field {field}",
+      "placeholders": {
+        "item": "the item as a JSON Pointer, such as `/entities/0`",
+        "field": "the field's name, as text: the first in code point order when it has several"
+      }
+    },
+    {
+      "name": "wellFormedNesting",
+      "when": "an extraction the harness reads nests a value deeper than 50 levels, the document being level 0",
+      "template": "Extraction JSON nesting exceeds 50 levels",
+      "placeholders": {}
+    },
+    {
+      "name": "wellFormedNumber",
+      "when": "an extraction the harness reads holds a number beyond the safe integers outside free-form data, where none is written exactly",
+      "template": "Extraction is not well formed: {path} is a number beyond ±9007199254740991",
+      "placeholders": {"path":"the number as a JSON Pointer, such as `/entities/0/evidence/0/location/line`"}
+    },
+    {
+      "name": "wellFormedDeclarations",
+      "when": "an extraction the harness reads has `volatile` or `presentation` declarations that aren't an array of objects",
+      "template": "Extraction is not well formed: {path} must be an array of objects",
+      "placeholders": {"path":"`/volatile` or `/presentation`"}
+    },
+    {
+      "name": "wellFormedMissingInputCount",
+      "when": "an extraction the harness reads names more than 256 missing inputs",
+      "template": "Extraction is not well formed: /missingInputs names at most 256 paths, not {count}",
+      "placeholders": {"count":"how many it names"}
+    },
+    {
+      "name": "wellFormedMissingInput",
+      "when": "a missing input of an extraction the harness reads isn't a nonblank string of at most 1024 Unicode scalar values without NUL",
+      "template": "Extraction is not well formed: {path} must be a nonblank path of at most 1024 Unicode scalar values, without NUL",
+      "placeholders": {"path":"the first such entry, in input order, as a JSON Pointer, such as `/missingInputs/2`"}
+    },
+    {
+      "name": "wellFormedMissingInputTwice",
+      "when": "an extraction the harness reads names one missing input more than once",
+      "template": "Extraction is not well formed: /missingInputs names {input} more than once",
+      "placeholders": {"input":"the first entry, in input order, that an earlier one already names, quoted as JSON"}
+    },
+    {
       "name": "numberNotFinite",
       "when": "a value to write as JSON holds a number JSON cannot hold",
       "template": "JSON numbers are finite, not {value}",
@@ -638,7 +683,7 @@
         "go": ["NewBasis"],
         "dotnet": ["Basis.Of()"],
         "java": ["Basis.of()"],
-        "swift": {"gap":"not yet: the generated-values tier comes next"},
+        "swift": ["Basis"],
         "elixir": ["Basis.new()"],
         "php": ["Basis::of()"],
         "ruby": ["Projections.basis"]
@@ -653,7 +698,7 @@
         "go": ["BasisDigest"],
         "dotnet": ["Basis.Digest()"],
         "java": ["Basis.digest()"],
-        "swift": {"gap":"not yet: the generated-values tier comes next"},
+        "swift": ["Basis.digest"],
         "elixir": ["Basis.digest()"],
         "php": ["Basis::digest()"],
         "ruby": ["Projections.basis_digest"]
@@ -668,7 +713,7 @@
         "go": ["LoadGenerations"],
         "dotnet": ["Generations.Read()"],
         "java": ["Generations.read()"],
-        "swift": {"gap":"not yet: the generated-values tier comes next"},
+        "swift": ["Generations.read()"],
         "elixir": ["Generations.read()"],
         "php": ["Generations::read()"],
         "ruby": ["Generations.read"]
@@ -683,7 +728,7 @@
         "go": ["Generate"],
         "dotnet": ["Generations.Generate()"],
         "java": ["Generations.generate()"],
-        "swift": {"gap":"not yet: the generated-values tier comes next"},
+        "swift": ["Generations.generate()"],
         "elixir": ["Generations.generate()"],
         "php": ["Generations::generate()"],
         "ruby": ["Generations#generate"]
@@ -698,7 +743,7 @@
         "go": ["CanonicalJSON"],
         "dotnet": ["CanonicalJson.Write()"],
         "java": ["CanonicalJson.write()"],
-        "swift": {"gap":"not yet: the generated-values tier comes next"},
+        "swift": ["JSONValue.canonicalJSON"],
         "elixir": ["CanonicalJSON.encode!()"],
         "php": ["CanonicalJson::encode()"],
         "ruby": ["Projections.canonical_json"]
@@ -759,10 +804,10 @@
         "go": ["pipeline.Preserve"],
         "dotnet": ["Preservation.Compose()"],
         "java": ["Preservation.compose()"],
-        "swift": {"gap":"not yet: the pipeline tier comes next"},
+        "swift": {"gap":"no harness, as the per-SDK harnesses are being retired"},
         "elixir": ["Preservation.compose()"],
         "php": ["Preservation::compose()"],
-        "ruby": ["Testing.compose"]
+        "ruby": {"gap":"no harness, as the per-SDK harnesses are being retired"}
       }
     },
     {
@@ -850,7 +895,7 @@
         "go": ["Request.EstimateTokens"],
         "dotnet": ["Request.EstimateTokens()"],
         "java": ["Request.estimateTokens()"],
-        "swift": {"gap":"not yet: the tokens tier comes next"},
+        "swift": ["Request.estimateTokens()"],
         "elixir": ["Request.estimate_tokens()"],
         "php": ["Request::estimateTokens()"],
         "ruby": ["Request#estimate_tokens"]
@@ -865,7 +910,7 @@
         "go": ["EstimateTokens"],
         "dotnet": ["Tokens.Estimate()"],
         "java": ["Tokens.estimate()"],
-        "swift": {"gap":"not yet: the tokens tier comes next"},
+        "swift": ["Tokens.estimate()"],
         "elixir": ["Tokens.estimate()"],
         "php": ["Tokens::estimate()"],
         "ruby": ["Projections.estimate_tokens"]
@@ -880,7 +925,7 @@
         "go": ["TokenEstimators"],
         "dotnet": ["Tokens.Estimators"],
         "java": ["Tokens.ESTIMATORS"],
-        "swift": {"gap":"not yet: the tokens tier comes next"},
+        "swift": ["Tokens.estimators"],
         "elixir": ["Tokens.estimators()"],
         "php": ["Tokens::estimators()"],
         "ruby": ["TOKEN_ESTIMATORS"]
@@ -911,7 +956,12 @@
     {
       "name": "pipeline",
       "required": false,
-      "description": "Pipelines of named stages, their composition and what an extension preserves."
+      "description": "Pipelines of named stages and their composition."
+    },
+    {
+      "name": "extension-harness",
+      "required": false,
+      "description": "The extension test harness: what an extension preserves of a built-in's items, and the extractions it reads."
     },
     {"name":"redaction","required":false,"description":"#1179's shared Redaction utility."}
   ],
@@ -965,9 +1015,15 @@
     },
     {
       "name": "preservation",
-      "tier": "pipeline",
+      "tier": "extension-harness",
       "cases": "sdk/preservation.json",
       "description": "A built-in's extraction and an extension's; the items the extension adds, or the shared message for one it lost or changed, another schema or another extraction when run again."
+    },
+    {
+      "name": "well-formed",
+      "tier": "extension-harness",
+      "cases": "sdk/well-formed.json",
+      "description": "An extraction the harness reads, checked against the structure every harness promises: closed fields, number and nesting bounds, missingInputs, and the shape of volatile and presentation declarations; that it is well formed, or the shared message for the first problem, as the Engine finds it first. Generated from the Engine's reading."
     }
   ]
 }

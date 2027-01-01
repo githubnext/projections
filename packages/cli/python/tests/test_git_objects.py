@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
@@ -156,6 +157,40 @@ class GitObjectsTest(unittest.TestCase):
             self.request(tree="HEAD").files()
         self.assertEqual(str(raised.exception), "repository.git.tree must be a Git object ID")
 
+    def test_the_git_projections_git_names_is_the_one_started_whatever_path_holds(self):
+        machine = shutil.which("git")
+        # The runner names the machine's Git by its path, so an empty PATH still finds it.
+        with mock.patch.dict(os.environ, {"PROJECTIONS_GIT": machine, "PATH": ""}):
+            self.assertEqual(self.request().read_text("a.txt"), "alpha")
+        # One it names that isn't there is never passed over for another on PATH.
+        missing = os.path.join(self.root, "no-such-git")
+        with mock.patch.dict(os.environ, {"PROJECTIONS_GIT": missing}):
+            with self.assertRaises(RuntimeError) as raised:
+                self.request().files()
+        self.assertEqual(str(raised.exception), "Could not start git, which reading the revision needs")
+
+    def test_the_named_git_runs_and_never_the_one_on_path(self):
+        if os.name == "nt":
+            self.skipTest("the stand-in Git is a shell script")
+        # A stand-in at a path nowhere on PATH, which still holds the machine's Git.
+        stub = os.path.join(tempfile.mkdtemp(), "stand-in-git")
+        self.addCleanup(shutil.rmtree, os.path.dirname(stub))
+        marker = stub + ".ran"
+        with open(stub, "w", encoding="utf-8") as file:
+            file.write(f"#!/bin/sh\ntouch '{marker}'\nexit 1\n")
+        os.chmod(stub, 0o755)
+        with mock.patch.dict(os.environ, {"PROJECTIONS_GIT": stub}):
+            with self.assertRaises(RuntimeError):
+                self.request().files()
+        self.assertTrue(os.path.exists(marker))
+
+    def test_no_git_found_refuses_rather_than_running_one_by_name(self):
+        # The runner says it found no Git outside the repository: one on PATH never runs in its place.
+        with mock.patch.dict(os.environ, {"PROJECTIONS_GIT": "-"}):
+            with self.assertRaises(RuntimeError) as raised:
+                self.request().files()
+        self.assertEqual(str(raised.exception), "git is needed on PATH, outside the repository: install Git")
+
 
 class ConcurrentReadsTest(unittest.TestCase):
     def test_reads_from_several_threads_each_get_their_own_files_bytes(self):
@@ -199,7 +234,6 @@ class ConcurrentReadsTest(unittest.TestCase):
         self.assertEqual(wrong, [])
         # Every thread shares the one reader the first opened.
         self.assertEqual(len({id(reader) for reader in readers}), 1)
-
 
 if __name__ == "__main__":
     unittest.main()

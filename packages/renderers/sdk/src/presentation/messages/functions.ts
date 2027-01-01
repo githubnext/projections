@@ -1,8 +1,11 @@
 // The `kit` namespace's MessageFormat 2 functions (decision 0099): a noun's form for a count, its gender and other
-// traits a language selects on, a list joined as a language joins one, and the case a word starts with.
+// traits a language selects on, a list joined as a language joins one, the case a word starts with, and a byte count.
 import {DefaultFunctions, getLocaleDir, type MessageFunction, type MessageValue} from 'messageformat/functions'
 import {nounLocale} from '../../constants.js'
+import type {NounForms, NounVariant} from '../../protocol/frame-messages.js'
+import {bytes} from './bytes.js'
 import {list} from './list.js'
+import {formOf} from './noun-forms.js'
 import {numberOf, plainOf, textOf} from './values.js'
 import {MessageWord, messageWord} from './word.js'
 
@@ -15,6 +18,15 @@ export interface NounData {
   singular: string
   /** Its form for any other count, CLDR's `other`. */
   plural: string
+  /**
+   * Its forms by CLDR plural category in its language (`one`, `few`, `many`, `other`), where it has more than English's
+   * two: `:kit:noun` says `forms[category] ?? forms.other`, and `singular` and `plural` aren't read.
+   */
+  forms?: NounForms | undefined
+  /** Its forms in each case its language's messages use (`:kit:noun case=accusative`); a case it doesn't list says `forms`. */
+  cases?: Readonly<Record<string, NounForms>> | undefined
+  /** Other named sets of its forms (`:kit:noun variant=definite`); a variant it doesn't list says its own forms. */
+  variants?: Readonly<Record<string, NounVariant>> | undefined
   /** Its grammatical gender, as the language's messages name it (`masculine`, `feminine`). */
   gender?: string | undefined
   /** Any other property its language's grammar selects on, by name: `{animacy: 'animate'}`. */
@@ -57,15 +69,17 @@ function wordValue(type: string, text: string, locale: string): MessageValue<str
 /**
  * `:kit:noun`: a noun's form for `count` (its plural category in the noun's own `locale`, by `Intl.PluralRules`), else its
  * form for one, as a noun stands before another word (`No workflow changes`). `case` (`accusative`) and `variant`
- * (`definite`) choose other forms a language builds its sentences with; until nouns carry them, every case and variant
- * is the noun's `singular` and `plural`, CLDR's `one` and `other`.
+ * (`definite`) choose other forms a language builds its sentences with, where the noun has them (`cases`,
+ * `variants`); a noun without them says its own forms, or its `singular` and `plural`, CLDR's `one` and `other`.
  */
 const noun: MessageFunction<string> = (_context, options, input) => {
   const word = nounOf(input)
   const locale = word.locale ?? nounLocale
   const count = numberOf(options.count)
-  const one = count === undefined || new Intl.PluralRules(locale).select(count) === 'one'
-  return wordValue('kit:noun', one ? word.singular : word.plural, locale)
+  const category = count === undefined ? 'one' : new Intl.PluralRules(locale).select(count)
+  const kase = textOf(plainOf(options.case))
+  const variant = textOf(plainOf(options.variant))
+  return wordValue('kit:noun', formOf(word, category, kase, variant), locale)
 }
 
 /** A selector's value: never said, it selects the variant whose key is `key` (the catch-all `*` when none is). */
@@ -161,7 +175,8 @@ const string: MessageFunction<string> = (context, options, input) => {
 
 /**
  * The `kit` namespace's message functions, which every message the kit or a host formats may use: `:kit:noun`,
- * `:kit:gender`, `:kit:trait`, `:kit:list` and `:kit:case`, and MF2's `:string`, which knows a `MessageWord`'s direction.
+ * `:kit:gender`, `:kit:trait`, `:kit:list`, `:kit:case` and `:kit:bytes`, and MF2's `:string`, which knows a
+ * `MessageWord`'s direction.
  */
 export const messageFunctions: Readonly<Record<string, MessageFunction<string>>> = {
   string,
@@ -170,4 +185,5 @@ export const messageFunctions: Readonly<Record<string, MessageFunction<string>>>
   'kit:trait': trait,
   'kit:list': list,
   'kit:case': kase,
+  'kit:bytes': bytes,
 }

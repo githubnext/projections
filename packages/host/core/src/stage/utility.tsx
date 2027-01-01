@@ -1,6 +1,7 @@
 import {useLayoutEffect, useRef, type ReactNode} from 'react'
 import {useWholePixels} from './whole-pixels.js'
 import {utilityInset, utilitySide} from '../constants.js'
+import {useHostMessages} from '../ui/messages.js'
 export {utilityInset, utilitySide} from '../constants.js'
 
 /**
@@ -15,6 +16,7 @@ export {utilityInset, utilitySide} from '../constants.js'
  * restyles it with `--ph-utility-fg`, `--ph-utility-muted` (its muted text, which the chips' names take), `--ph-utility-bg`, `--ph-utility-border`, `--ph-utility-radius`, `--ph-utility-shadow` and `--ph-utility-backdrop` (a `backdrop-filter`, for a translucent fill).
  */
 export function UtilityArea({children}: {children: ReactNode}) {
+  const words = useHostMessages()
   const bar = useRef<HTMLDivElement>(null)
   const sticky = useRef<HTMLDivElement>(null)
   // Centred by flex, the bar can land between pixels, and where it rests and where it sticks differ by the scroll.
@@ -28,16 +30,16 @@ export function UtilityArea({children}: {children: ReactNode}) {
     let next: HTMLElement | null = null
     const size = () => {
       const after = area.nextElementSibling instanceof HTMLElement ? area.nextElementSibling : null
-      if (next && next !== after) next.style.marginTop = ''
+      if (next && next !== after) next.style.marginBlockStart = ''
       next = after
-      if (next) next.style.marginTop = `${-area.offsetHeight}px`
+      if (next) next.style.marginBlockStart = `${-area.offsetHeight}px`
     }
     size()
     const observer = new ResizeObserver(size)
     observer.observe(area)
     if (area.parentElement) observer.observe(area.parentElement)
     return () => {
-      if (next) next.style.marginTop = ''
+      if (next) next.style.marginBlockStart = ''
       observer.disconnect()
     }
   }, [])
@@ -50,13 +52,14 @@ export function UtilityArea({children}: {children: ReactNode}) {
       data-stage-sticky=""
       style={{
         position: 'sticky',
-        top: 'var(--ph-stage-sticky-top, 0px)',
+        insetBlockStart: 'var(--ph-stage-sticky-top, 0px)',
         zIndex: 2,
         flex: 'none',
         boxSizing: 'border-box',
         display: 'flex',
         justifyContent: 'center',
-        padding: `${utilityInset}px ${utilitySide}px 0`,
+        paddingBlock: `${utilityInset}px 0`,
+        paddingInline: utilitySide,
         // The stage around the bar stays the stage's: drags and clicks there reach the frame.
         pointerEvents: 'none',
       }}
@@ -66,7 +69,7 @@ export function UtilityArea({children}: {children: ReactNode}) {
         className="ph-utility"
         data-stage-cover=""
         role="group"
-        aria-label="Stage controls"
+        aria-label={words['stage.controls']}
         style={{
           boxSizing: 'border-box',
           minWidth: 0,

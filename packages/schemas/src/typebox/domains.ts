@@ -71,13 +71,13 @@ function fieldsSchema(fields: Readonly<Record<string, FieldRule>>, schema: Domai
     additionalProperties: false,
     ...(required.length ? {required} : {}),
     properties: Object.fromEntries(
-      Object.entries(fields).map(([name, field]) => [
-        name,
-        annotated(shapeSchema(field as Shape, schema), {description: field.description}),
-      ]),
+      Object.entries(fields).map(([name, field]) => [name, annotated(shapeSchema(field, schema), {description: field.description})]),
     ),
   }
 }
+
+/** How a published schema marks a presentation field (decision 0074). */
+const presentationNote = 'Presentation: a difference in it is never a change.'
 
 /** What one rule requires of an item's `data`. */
 function dataSchema(rule: DataRule) {
@@ -88,7 +88,9 @@ function dataSchema(rule: DataRule) {
     properties: Object.fromEntries(
       Object.entries(rule.fields).map(([name, field]) => [
         name,
-        annotated(shapeSchema(field as Shape, rule.schema), {description: field.description}),
+        annotated(shapeSchema(field, rule.schema), {
+          description: field.presentation ? `${field.description} ${presentationNote}` : field.description,
+        }),
       ]),
     ),
   }

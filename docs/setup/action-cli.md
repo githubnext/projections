@@ -39,15 +39,24 @@ the name can't pass.
 
 The project command installs the release its `version` input names, else the
 Action's own: `@v0.7.0` installs v0.7.0, and `@v0` the release `v0` points to,
-read from the Action's checkout. `latest`, and an Action pinned to a commit or
-branch, install the latest release, resolved once from where
+read from the Action's checkout. A step the
+[lockfile](pinning.md#the-steps-a-lockfile) pins names a release tag, so it
+installs that release. `latest`, and an Action pinned to a commit or branch,
+install the latest release, resolved once from where
 `github.com/githubnext/projections/releases/latest` redirects, so the downloads
-and the verification name that one release. `latest` trusts that redirect to
-pick the version, and only refuses a release older than the Action's own, so pin
-an exact tag where a rollback to an older signed release matters. The compare
-command installs the release that made the artifacts it compares (the newer of
-the two), else the latest, the same way. The install reaches only `github.com`,
-the release-asset storage its downloads redirect to
+and the verification name that one release. So a step pinned to a release's
+commit SHA sets `version` to that release. `latest` trusts that redirect to pick
+the version, and only refuses a release older than the Action's own, so pin an
+exact tag where a rollback to an older signed release matters. Between a version
+bump and its release, an Action pinned to a branch or commit is ahead of the
+latest release, so its install fails. `allow-previous-release: true` (an input
+of the project and compare commands and of the pull request workflow) accepts
+the version just before the Action's own while that release isn't published yet
+(its checksum's download answers 404), and the log notes it. A proxy that can
+rewrite the redirect can answer the 404 too, so leave it off where a rollback
+matters. The compare command installs the release that made the artifacts it
+compares (the newer of the two), else the latest, the same way. The install
+reaches only `github.com`, the release-asset storage its downloads redirect to
 (`release-assets.githubusercontent.com`), and Sigstore's trust roots
 (`tuf-repo-cdn.sigstore.dev` and `tuf-repo.github.com`).
 

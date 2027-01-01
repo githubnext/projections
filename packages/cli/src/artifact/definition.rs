@@ -83,6 +83,7 @@ fn component_sources(definition: &Value, components: &[&str]) -> Vec<String> {
         .filter_map(|component| definition[component]["sources"].as_array())
         .flatten()
         .chain(definition["comparator"].get("file"))
+        .chain(super::scripted::script_source(definition, components))
         .filter_map(|path| crate::project::resolve(path.as_str()?).ok())
         .collect();
     paths.sort();
@@ -115,7 +116,7 @@ pub fn validate_definition(value: &Value) -> Result<Value> {
     )?;
     let id = identifier(&value["id"], "projection.id")?;
     let renderer = normalized_renderer(value)?;
-    let extractor = normalized_extractor(value)?;
+    let extractor = super::scripted::normalized_or(value, normalized_extractor)?;
     let mut result = json!({"id": id, "renderer": renderer, "extractor": extractor});
     for key in ["title", "description"] {
         if let Some(value) = value.get(key) {
@@ -128,7 +129,7 @@ pub fn validate_definition(value: &Value) -> Result<Value> {
     if let Some(inputs) = value.get("inputs") {
         let inputs = parse(&serde_json::to_string(inputs)?)?;
         object(&inputs, "inputs")?;
-        if let Some(id) = result["extractor"].as_str() {
+        if let Some(id) = crate::extractors::builtin(&result) {
             super::builtin_inputs::check(id, &inputs, "")?;
         }
         result["inputs"] = inputs;
@@ -163,7 +164,8 @@ fn normalized_renderer(value: &Value) -> Result<Value> {
     Ok(normalized)
 }
 
-/// A definition's `extractor`: a built-in extractor's ID, or a command.
+/// A definition's `extractor`: a built-in extractor's ID, or a command. One composed by a Starlark script is
+/// [`super::scripted::normalized`]'s.
 fn normalized_extractor(value: &Value) -> Result<Value> {
     Ok(if value["extractor"].is_string() {
         json!(text(&value["extractor"], "extractor")?)
@@ -177,7 +179,7 @@ fn normalized_extractor(value: &Value) -> Result<Value> {
             }
             .into());
         }
-        fields(&value["extractor"], &["command", "access", "sources"], "extractor")?;
+        fields(&value["extractor"], &["command", "access", "linkFree", "sources"], "extractor")?;
         let command = value["extractor"]["command"]
             .as_array()
             .context("extractor.command must contain 1-256 executable argv elements")?;
@@ -194,6 +196,7 @@ fn normalized_extractor(value: &Value) -> Result<Value> {
         }
         let mut extractor = json!({"command": command});
         super::prepare_fields::copy_access(&value["extractor"], &mut extractor)?;
+        super::prepare_fields::copy_link_free(&value["extractor"], &mut extractor)?;
         sources(&value["extractor"], &mut extractor, "extractor")?;
         extractor
     })
@@ -350,9 +353,7 @@ pub fn build_outputs(value: &Value) -> Result<Value> {
                 && glob.split('/').all(|part| !part.is_empty() && part != "." && part != ".."),
             "execution.buildOutputs holds globs relative to the project, inside it: {glob}"
         );
-        globset::GlobBuilder::new(glob)
-            .literal_separator(true)
-            .build()
+        projections_extractor_sdk::runner_globs::glob(glob)
             .with_context(|| format!("execution.buildOutputs has an invalid glob {glob}"))?;
         ensure!(seen.insert(glob), "execution.buildOutputs lists {glob} twice");
     }

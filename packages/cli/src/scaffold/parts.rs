@@ -82,15 +82,20 @@ impl Draft<'_> {
             }
             Extractor::Starter(language) => {
                 let language = language.or_else(|| detect_language(&crate::project::directory(self.root))).context(
-                    "Choose the extractor's language with --language node, python, go or swift. \
-                     No package.json, pyproject.toml, requirements.txt, setup.py, Pipfile, go.mod or Package.swift at the project's root says which toolchain this project uses; \
+                    "Choose the extractor's language with --language node, python, java, go or swift. \
+                     No package.json, pyproject.toml, requirements.txt, setup.py, Pipfile, pom.xml, build.gradle, build.gradle.kts, go.mod or Package.swift at the project's root says which toolchain this project uses; \
                      for another language, write the program and pass --command",
                 )?;
                 let program = format!("{}/{}", self.component, language.file());
                 self.files.push((program.clone(), fill(language.template(), self.values)));
+                for (companion, template) in language.companions() {
+                    self.files
+                        .push((format!("{}/{companion}", self.component), fill(template, self.values)));
+                }
                 let declared = self.declared(&program);
                 // The starter only reads the revision's files, so it needs nothing the environment prepares.
-                self.definition["extractor"] = json!({"command": language.command(&declared), "access": "files", "sources": [declared]});
+                self.definition["extractor"] =
+                    json!({"command": language.command(&declared), "access": "files", "sources": language.sources(&declared)});
                 replace_version_attributes(&mut self.definition, &Value::Null);
                 if let Some(execution) = language.execution() {
                     merge_execution(&mut self.definition["execution"], &execution);

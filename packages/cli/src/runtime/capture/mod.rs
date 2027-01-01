@@ -3,10 +3,13 @@
 mod locate;
 mod materialize;
 mod read;
+mod too_large;
+
+pub(in crate::runtime) use too_large::{copy_limit, copy_limit_text};
 
 use std::{
-    collections::BTreeMap,
-    fs,
+    collections::{BTreeMap, HashSet},
+    fs, io,
     path::{Path, PathBuf},
 };
 
@@ -60,7 +63,10 @@ impl Listing {
         }
     }
 
-    fn revision(self, storage: Storage, repository: Value, tree: Option<String>) -> Revision {
+    fn revision(mut self, storage: Storage, repository: Value, tree: Option<String>) -> Revision {
+        // A long pathspec is listed in several runs, which list a path inside two of its paths twice.
+        self.files.dedup();
+        self.skipped.dedup();
         Revision {
             storage,
             files: self.files,
@@ -81,7 +87,8 @@ struct TreeEntry {
     filename: String,
 }
 
-/// A `--`-led pathspec of `paths`, each checked to be safe; none for the whole revision.
+/// The pathspecs of `paths` ([`Runner::git_paths`] puts them after `--`), each checked to be safe; none for the whole
+/// revision.
 fn pathspec(paths: Option<&[String]>) -> Result<Vec<&str>> {
     let Some(paths) = paths else {
         return Ok(Vec::new());
@@ -89,7 +96,7 @@ fn pathspec(paths: Option<&[String]>) -> Result<Vec<&str>> {
     for path in paths {
         safe_path(path)?;
     }
-    Ok(std::iter::once("--").chain(paths.iter().map(String::as_str)).collect())
+    Ok(paths.iter().map(String::as_str).collect())
 }
 
 /// Pairs of `paths` that are one name when case is ignored, the later in byte
@@ -257,7 +264,12 @@ impl Runner {
         let directory = tempfile::Builder::new().prefix("projections-index-").tempdir()?;
         let temporary = directory.path().join("index");
         if index.is_file() {
-            fs::copy(&index, &temporary)?;
+            // The copy keeps the index's time: Git rehashes a file whose stat matches its entry when it isn't older than
+            // the index, so a newer copy would hide a same-size edit made in the second the index was written.
+            let mut index = fs::File::open(&index)?;
+            let mut copy = fs::File::create(&temporary)?;
+            io::copy(&mut index, &mut copy)?;
+            copy.set_modified(index.metadata()?.modified()?)?;
         }
         let environment = [("GIT_INDEX_FILE", temporary.to_str().context("Non-UTF-8 temporary path")?)];
         self.git_with(&root, &["add", "-A", "--", "."], None, 1024 * 1024, &environment)?;
@@ -287,12 +299,16 @@ impl Runner {
         maximum: usize,
         listing: &mut Listing,
     ) -> Result<Vec<TreeEntry>> {
-        let mut arguments = vec!["--literal-pathspecs", "ls-tree", "-rz", "--full-tree", commit];
-        arguments.extend(pathspec);
-        let listed = self.git(repository, &arguments, None, maximum)?;
+        let arguments = ["--literal-pathspecs", "ls-tree", "-rz", "--full-tree", commit];
+        let listed = self.git_paths(repository, &arguments, pathspec, maximum, &[])?;
         let mut entries = Vec::new();
+        // A long pathspec is listed in several runs, which list a path inside two of its paths twice.
+        let mut seen = HashSet::new();
         for line in names(&listed)? {
             let (record, filename) = line.split_once('\t').context("Invalid Git tree entry")?;
+            if !seen.insert(filename) {
+                continue;
+            }
             let parts: Vec<_> = record.split(' ').collect();
             ensure!(parts.len() == 3, "Invalid Git tree entry: {filename:?}");
             if !listing.admits(filename)? {

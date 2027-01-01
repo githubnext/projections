@@ -1,9 +1,9 @@
 import {test as base, expect, type Page} from '@playwright/test'
 import {badgeIconNames, iconNames, iconVariants, variantIconNames, type IconName} from '@githubnext/projections-renderer-sdk/protocol'
 import {categories, findingLabels} from '../../../packages/renderers/runtime-policy/src/model.js'
-import type {Theme} from './smoke.spec.js'
+import type {ColorMode} from './smoke.spec.js'
 
-const test = base.extend<{theme: Theme}>({theme: ['light', {option: true}]})
+const test = base.extend<{colorMode: ColorMode}>({colorMode: ['light', {option: true}]})
 
 const outlineIconNames = iconNames.filter(name => !badgeIconNames.includes(name))
 /** Each story, and the icons each of its panels shows: every SDK icon, or the icons of each renderer group. */
@@ -36,8 +36,10 @@ interface Drawn {
  * kit draws each in its status color from the panel's tokens. The summary bar draws a badge's glyph bare, alone.
  */
 for (const story of stories) {
-  test(`${story.id} draws each icon from its token in every theme`, async ({page, theme}) => {
-    await page.goto(new URL(`iframe.html?id=${story.id}&viewMode=story&globals=theme:${theme}`, process.env.PROJECTIONS_STORYBOOK_URL).href)
+  test(`${story.id} draws each icon from its token in every color mode`, async ({page, colorMode}) => {
+    await page.goto(
+      new URL(`iframe.html?id=${story.id}&viewMode=story&globals=colorMode:${colorMode}`, process.env.PROJECTIONS_STORYBOOK_URL).href,
+    )
     const panels = page.locator('[data-icon-panel]')
     await expect(panels.first()).toBeVisible()
     expect(await panels.count()).toBeGreaterThanOrEqual(2)
@@ -53,7 +55,7 @@ for (const story of stories) {
       const urls = (value: string) => value.match(/url\(/gu)?.length ?? 0
       const probe = document.createElement('span')
       // Each panel's color for each token, resolved once: a probe per row forces a style recalculation each time, which
-      // grows with the page until a story of every icon in every theme outlasts the test.
+      // grows with the page until a story of every icon in every color mode outlasts the test.
       const colors = new Map<string, string>()
       const resolved = (row: Element, value: string) => {
         const key = `${row.closest('[data-icon-panel]')?.getAttribute('data-icon-panel') ?? ''} ${value}`
@@ -134,9 +136,10 @@ const variantMasks: Record<string, {layers: number; composite: string}> = {
  * and once by its `SvgIcon`, in every panel; an icon the SDK adds without all three fails here.
  */
 for (const ui of ['default-ui', 'vs-code-ui']) {
-  test(`${ui}-icons--variants draws every drawn icon in every variant in every theme`, async ({page, theme}) => {
+  test(`${ui}-icons--variants draws every drawn icon in every variant in every color mode`, async ({page, colorMode}) => {
     await page.goto(
-      new URL(`iframe.html?id=${ui}-icons--variants&viewMode=story&globals=theme:${theme}`, process.env.PROJECTIONS_STORYBOOK_URL).href,
+      new URL(`iframe.html?id=${ui}-icons--variants&viewMode=story&globals=colorMode:${colorMode}`, process.env.PROJECTIONS_STORYBOOK_URL)
+        .href,
     )
     const panels = page.locator('[data-icon-panel]')
     await expect(panels.first()).toBeVisible()
@@ -199,7 +202,7 @@ for (const ui of ['default-ui', 'vs-code-ui']) {
  * A host may set a drawn icon's outline glyph (`--projections-icon-<name>-outline`) to `none`. Its outline `SvgIcon`
  * then draws only the ring, at full size as icons.css does, never the ring taken for the glyph.
  */
-test('an outline SvgIcon whose outline glyph is none draws its ring at full size', async ({page, theme}) => {
+test('an outline SvgIcon whose outline glyph is none draws its ring at full size', async ({page, colorMode}) => {
   await page.addInitScript(() =>
     document.addEventListener('DOMContentLoaded', () => {
       const style = document.createElement('style')
@@ -208,7 +211,10 @@ test('an outline SvgIcon whose outline glyph is none draws its ring at full size
     }),
   )
   await page.goto(
-    new URL(`iframe.html?id=default-ui-icons--variants&viewMode=story&globals=theme:${theme}`, process.env.PROJECTIONS_STORYBOOK_URL).href,
+    new URL(
+      `iframe.html?id=default-ui-icons--variants&viewMode=story&globals=colorMode:${colorMode}`,
+      process.env.PROJECTIONS_STORYBOOK_URL,
+    ).href,
   )
   const icon = page.locator('[data-gallery-icon="added"] [data-gallery-variant="outline"][data-gallery-size="svg"] .pk-svg-icon').first()
   await expect(icon.locator('mask image')).toHaveCount(1)
@@ -257,9 +263,9 @@ const neighbours = [
   {id: 'vs-code-ui-building-blocks--menus-and-range', rendered: 'input[type="range"]', icons: 'vs-code-ui-icons--in-renderers'},
 ]
 for (const neighbour of neighbours) {
-  test(`${neighbour.id} renders the same after ${neighbour.icons} in the same preview`, async ({page, theme}) => {
+  test(`${neighbour.id} renders the same after ${neighbour.icons} in the same preview`, async ({page, colorMode}) => {
     await page.goto(
-      new URL(`iframe.html?id=${neighbour.id}&viewMode=story&globals=theme:${theme}`, process.env.PROJECTIONS_STORYBOOK_URL).href,
+      new URL(`iframe.html?id=${neighbour.id}&viewMode=story&globals=colorMode:${colorMode}`, process.env.PROJECTIONS_STORYBOOK_URL).href,
     )
     await expect(page.locator(`#storybook-root ${neighbour.rendered}`).first()).toBeVisible()
     const [rules, before] = [await pageRules(page), await pageStyles(page)]

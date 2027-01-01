@@ -61,6 +61,58 @@ const languages = {
       new RegExp(`^\\s*public\\s+[^;=(){}\\n]*\\b${name}\\s*(?:[({<=;]|=>)`, 'mu'),
     ],
   },
+  elixir: {
+    source: name => name.endsWith('.ex'),
+    declares: name => {
+      // A name may end with `?`, which a regular expression reads as syntax, or `!`.
+      const literal = name.replaceAll('?', '\\?')
+      return [
+        // A module, by its last segment (`defmodule Projections.Request`).
+        new RegExp(`^\\s*defmodule\\s+(?:[\\w.]+\\.)?${literal}\\s+do\\b`, 'mu'),
+        // A public function.
+        new RegExp(`^\\s*def\\s+${literal}(?:[\\s(,]|$)`, 'mu'),
+      ]
+    },
+  },
+  ruby: {
+    source: name => name.endsWith('.rb'),
+    declares: name => {
+      const quoted = name.replaceAll(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+      return [
+        new RegExp(`^\\s*(?:class|module)\\s+(?:\\w+::)*${quoted}\\b`, 'mu'),
+        // A method, the module's own or an instance's.
+        new RegExp(`^\\s*def\\s+(?:self\\.)?${quoted}(?=[\\s(;=]|$)`, 'mu'),
+        // A constant, or a reader.
+        new RegExp(`^\\s*${quoted}\\s*=[^=]`, 'mu'),
+        new RegExp(`^\\s*attr_(?:reader|accessor)\\s[^\\n]*:${quoted}\\b`, 'mu'),
+      ]
+    },
+  },
+  java: {
+    source: name => name.endsWith('.java'),
+    declares: name => [
+      new RegExp(`\\b(?:class|record|interface|enum)\\s+${escape(name)}\\b`, 'u'),
+      // A public method or constant.
+      new RegExp(`^\\s*public\\s+[^;=(){}\\n]*\\b${escape(name)}\\s*[(=]`, 'mu'),
+    ],
+  },
+  swift: {
+    source: name => name.endsWith('.swift'),
+    declares: name => [
+      new RegExp(`\\b(?:class|struct|enum|protocol|actor|typealias)\\s+${name}\\b`, 'u'),
+      // A public method, property or constant.
+      new RegExp(`^\\s*public\\s+(?:(?:static|final|convenience|mutating|nonisolated)\\s+)*(?:func|var|let)\\s+${name}\\b`, 'mu'),
+    ],
+  },
+  php: {
+    source: name => name.endsWith('.php'),
+    declares: name => [
+      new RegExp(`\\b(?:class|interface|trait|enum)\\s+${escape(name)}\\b`, 'u'),
+      // A public method or constant.
+      new RegExp(`^\\s*(?:final\\s+)?public\\s+(?:static\\s+)?function\\s+${escape(name)}\\s*\\(`, 'mu'),
+      new RegExp(`^\\s*(?:final\\s+)?public\\s+const\\s+(?:\\w+\\s+)?${escape(name)}\\s*=`, 'mu'),
+    ],
+  },
 }
 
 /** Each SDK `.sdks/` declares, by the title its column has: its packages' sources and how they declare a name. */
@@ -115,8 +167,8 @@ test('every SDK declares each name the consistency table gives it, or says why i
       const names = [...cell.matchAll(/\x60([^\x60]+)\x60/gu)].map(match => match[1])
       assert.ok(names.length, `${concept} in ${sdk}: name it, or write "— why" for a deliberate gap`)
       for (const name of names) {
-        // `Owner.member`, `Owner::member` or `name()`: the owner and the member are each declared.
-        for (const part of name.replace(/\(\)$/u, '').split(/::|\./u)) {
+        // `Owner.member`, `Owner::member`, Ruby's `Owner#member` or `name()`: the owner and the member are each declared.
+        for (const part of name.replace(/\(\)$/u, '').split(/::|\.|#/u)) {
           assert.ok(
             sdks[sdk].declares(part).some(pattern => pattern.test(text[sdk])),
             `${concept}: the ${sdk} SDK declares no ${part} (${name}), which docs/contracts/extractors.md#sdk-consistency names`,

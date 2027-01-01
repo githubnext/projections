@@ -93,7 +93,7 @@ A plan carries each resource's values, tags included, which teams use for their
 conventions: who owns a resource, which service it belongs to, its cost center.
 The built-in shows the tags among the values; a stage of your own after `graph`
 can surface the one your team relies on. The extension is a custom extractor: a
-small Rust program that runs the library's `main` with the default composition
+small Rust program that runs the library's `run` with the default composition
 and your stage. It draws every resource, module and reference the built-in
 draws, under the same IDs, with your data beside theirs:
 
@@ -109,7 +109,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_terraform_plan::main(|options| defaults(options).after(STAGE_GRAPH, [owners]))
+    projections_extractor_terraform_plan::run(|options| defaults(options).after(STAGE_GRAPH, [owners]))
 }
 ```
 
@@ -128,6 +128,39 @@ fn main() -> std::process::ExitCode {
 The [`terraform-plan` README](../terraform-plan/README.md) describes the core
 (running Terraform, the graph), the stages, and the example its extension
 conformance test runs.
+
+**Without Rust (experimental):** a convention can be a
+[Starlark script](../../../docs/guides/starlark-scripts.md#terraform-plans) the
+CLI runs itself, with no toolchain or build. Its stage goes after the graph
+stage and gets the shared graph context: it reads the resources and modules,
+their values with what Terraform marks sensitive already replaced, sets values
+of its own, removes a resource with every relationship to it, and reports
+warnings. What the plan says stays as it says it. The definition names the
+built-in and the script, and runs with `--trust`:
+
+```python
+load("@projections/plan", "plan")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return plan.defaults(options).after(plan.GRAPH, stage("acme/owners", owners))
+
+def owners(context):
+    for resource in context.entities(kind = "resource"):
+        if resource["data"]["type"].startswith("aws_db_"):
+            context.value(resource["id"], "owner", "data-platform")
+```
+
+```json
+{
+  "id": "infrastructure",
+  "extractor": { "builtin": "terraform-infrastructure", "script": ".github/projections/infrastructure/extract.star" },
+  "inputs": { "planJsonPath": "plan.json" }
+}
+```
+
+[`tests/script.rs`](tests/script.rs) checks that a script's convention gives
+exactly the extraction the same stage in Rust does.
 
 ## Tests
 

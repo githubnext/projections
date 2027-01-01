@@ -32,6 +32,9 @@ allow:
   - path: packages/integrations/copilot-canvas/extension.mjs
     count: 1
     reason: Reads the last viewer from the canvas record; corrupt data is treated as none.
+  - path: packages/integrations/vscode/src/cli-facts.ts
+    count: 3
+    reason: Optional facts the CLI gives (changed files, a scope's identity, a pair's commits); when it can't say (outside a repository, an unknown ref), the tab counts no files, can't mark its result current by scope, or names no commit.
   - path: packages/integrations/vscode/src/develop-model.ts
     count: 1
     reason: parseScenarios checks whether text is a scenarios document; non-JSON text is not one.
@@ -47,24 +50,36 @@ allow:
   - path: packages/integrations/vscode/src/panels/projection-tab/facts.ts
     count: 2
     reason: Optional tab facts (page view, definition file); a hidden tab omits them and keeps the last reported values.
-  - path: packages/integrations/vscode/src/cli-facts.ts
-    count: 3
-    reason: Optional facts the CLI gives (changed files, a scope's identity, a pair's commits); when it can't say (outside a repository, an unknown ref), the tab counts no files, can't mark its result current by scope, or names no commit.
   - path: packages/integrations/vscode/src/viewing/recent-commits.ts
     count: 1
     reason: Fetches a sweep thumbnail; on failure, the cell renders without an image.
+  - path: packages/renderers/sdk/src/presentation/messages/catalogs.ts
+    count: 1
+    reason: Reads a locale tag a host or catalog gave; one that isn't BCP 47 is no locale, and English always ends the chain.
   - path: packages/renderers/testing/playwright/index.ts
     count: 1
     reason: Asks Playwright for the running test to annotate a retry; outside a test, test.info() throws and there is none.
-  - path: packages/sdk/src/extractor/log.ts
-    count: 1
-    reason: Reads an uncaught error's stack, message and cause for the log when inspecting it failed; a property whose getter throws is left out and the rest is still written.
   - path: packages/sdk/src/extractor/failure.ts
     count: 1
     reason: Reads a thrown error's name for a failure summary; a name whose getter throws leaves the type unsaid, and the whole error still goes to the log.
+  - path: packages/sdk/src/extractor/log.ts
+    count: 1
+    reason: Reads an uncaught error's stack, message and cause for the log when inspecting it failed; a property whose getter throws is left out and the rest is still written.
   - path: packages/sdk/src/extractor/own-words.ts
     count: 1
     reason: Reads a thrown error's cause for a failure summary; a cause whose getter throws ends the chain there, and the whole error still goes to the log.
+  - path: packages/sdk/src/extractors/nestjs-routes/lexer.ts
+    count: 1
+    reason: Probes whether a token is a template literal whose parts can be read; one that isn't stays a computed path, listed as unresolved.
+  - path: packages/sdk/src/extractors/nestjs-routes/read.ts
+    count: 1
+    reason: Probes whether a .ts file is UTF-8 text; one that isn't (a video segment) isn't TypeScript, and metadata.skipped lists it with why.
+  - path: packages/sdk/src/extractors/nestjs-routes/values.ts
+    count: 2
+    reason: Probes an expression's tokens and an imported module's text; one that can't be tokenized or read gives no value, so a path built from it stays unresolved.
+  - path: packages/sdk/src/extractors/nestjs-routes/values/tsconfig.ts
+    count: 1
+    reason: Parses a tsconfig.json for its paths and baseUrl; one that isn't JSON maps no import, so a path built through it stays unresolved.
   - path: tools/cli/src/commands/link.ts
     count: 1
     reason: Checks whether the link path exists before writing it.

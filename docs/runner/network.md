@@ -16,6 +16,7 @@ says so before each access, and one switch turns every access off
 | Verifying an `--artifact DIR`'s attestation                                                     | `--remote` beside `--artifact DIR` (a directory alone is read offline)             |
 | A commit's own Node packages, installed for a trusted extraction whose lockfiles differ         | `--trust` and `--remote`                                                           |
 | The files a partial clone (`git clone --filter`) lacks, fetched from its remote                 | Reading a revision whose files aren't here: the clone fetches them whatever you do |
+| A Helm chart's dependencies that its `charts/` directory lacks, for a chart a built-in renders  | `--trust` and `--remote`                                                           |
 | [Prepare steps](environments.md), extractors, renderer builds                                   | `--trust`: they are the repository's own code, and go online if they do            |
 
 Each access the CLI starts prints one line on stderr first:
@@ -34,9 +35,12 @@ The CLI never checks for updates and sends no telemetry.
 `--remote` lets Projections go online for what it can't compute on this machine:
 CI's extractions of a commit, and, with `--trust`, a commit's own Node packages
 when its lockfiles differ from the working tree's. Without it, such a commit's
-extraction borrows the working tree's packages and is labelled `approximate`,
-naming `--remote` as the remedy. A workspace that already holds the commit's
-install reuses it without going online.
+trusted extraction fails rather than use packages that aren't its own, naming
+both remedies: `--remote`, or
+[holding the extractor fixed](#holding-the-extractor-fixed). A workspace that
+already holds the commit's install reuses it without going online. Without
+`--trust`, nothing installs, and the commit borrows the working tree's packages,
+labeled `approximate`, as before.
 
 The commands that extract take it, and so do `serve`, `view` and `mcp`, and
 `explore --sweep` and `adopt` for their installs. `--remote` alone is
@@ -47,8 +51,7 @@ every run, or for one repository's, when the command line doesn't. Otherwise it
 is off, except in the commands that serve a host (`serve`, `view` and `mcp`,
 which the VS Code extension, the viewer and the Copilot canvas run): there it is
 `auto`, so a person signed in to GitHub sees CI's extractions, each labeled as
-it is shown. `--ci`, and the configuration's `"ci"`, are its deprecated names:
-they still turn it on, with a warning, for one more minor release.
+it is shown.
 
 A host shows a side that came from the network where it shows the result: "CI
 run 4242 of owner/repo, downloaded just now", or "…, downloaded 18 Dec". The
@@ -77,13 +80,46 @@ themselves: they ask the CLI, which goes online as above.
 ## `--offline`
 
 `--offline`, `PROJECTIONS_OFFLINE=1` or `"network": "off"` in your user
-configuration turns every access in the table's first six rows off. Each one
+configuration turns every access in the table's first seven rows off. Each one
 that would have happened fails instead, saying which switch refused it: "Not
 listing this repository's open pull requests with gh: it needs the network,
-which --offline turns off". An install doesn't run, so the side borrows the
-working tree's packages and is labelled `approximate`. In a partial clone, the
-batched fetch is skipped and the runner's Git runs with `GIT_NO_LAZY_FETCH=1`,
-so reading a file the clone lacks fails, saying the clone doesn't have it.
+which --offline turns off". A commit's own Node packages install from the
+package manager's cache instead (`npm ci --offline`, `pnpm install --offline`,
+`yarn install --offline`, or Yarn Berry with `YARN_ENABLE_OFFLINE_MODE`); when
+that fails, or with bun, which has no offline install, the commit fails, naming
+`--offline` and [holding the extractor fixed](#holding-the-extractor-fixed). In
+a partial clone, the batched fetch is skipped and the runner's Git runs with
+`GIT_NO_LAZY_FETCH=1`, so reading a file the clone lacks fails, saying the clone
+doesn't have it.
+
+## Holding the extractor fixed
+
+Holding the extractor fixed means both sides of a comparison run with the
+working tree's extractor and everything it runs with: only the files it analyzes
+vary. Which definition applies is separate, chosen with `--definition-revision`.
+
+`--hold-extractor`, or `PROJECTIONS_HOLD_EXTRACTOR=1`, holds it. Today that
+covers Node packages: a commit whose lockfiles differ from the working tree's
+runs over the working tree's installed packages, and so with the extractor they
+hold, rather than its own. Other ecosystems' per-commit installs (Python, Go,
+the JVM and .NET) join as the built-ins move into their ecosystems' SDKs
+([decision 0092](../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md))
+and that support lands. Nothing installs, and nothing goes online. The
+extraction is `approximate` and says so: "the extractor was held fixed
+(--hold-extractor), so the working tree's installed packages, and the extractor
+they hold, ran over this commit's files". No extraction made with the commit's
+own packages stands in for it: the cache and CI's extraction are passed over,
+and a viewer started with it holds it too. A running viewer whose
+`--hold-extractor` or `--offline` differs from the command's is replaced by
+`view show`, and `view refresh` and `view screenshot` say so rather than run
+with the viewer's.
+
+Without it, a trusted comparison whose side needs its own packages installed
+fails when the install can't run: remote use is off, or `--offline` and the
+package manager's cache doesn't hold them. The failure names the commit, its
+lockfiles and both remedies, and `--json` reports it as `INSTALL_NEEDS_NETWORK`.
+A failed install for any other reason, or a missing package manager, still
+borrows, labeled `approximate`.
 
 ## Extractors and other repository code
 
@@ -97,6 +133,15 @@ with the rest.
   planning a `directory`), or the services an application's startup reaches
   (`spring-di`, `dotnet-di`, `efcore-schema`). A mode that reads a saved result
   declares nothing.
+- **Some need `--remote` too.** `kubernetes-resources` and `tetragon-policies`
+  rendering a Helm chart fetch the dependencies its `charts/` directory lacks
+  (`helm dependency build`, as `Chart.lock` pins them) only with remote use on,
+  as the runner's installs are (`--remote`, the configuration's `"remote"`, or a
+  host's `projections.remote`), or with `"execution": {"network": true}` in the
+  definition: it's a step the chart's own CI takes before rendering. By default,
+  and offline, the chart renders from what `charts/` holds, and one that lacks a
+  dependency fails, naming `--remote`. A fetch is said on stderr before it
+  starts, and recorded as a warning with the extraction.
 - **A live service must be named** in the definition:
   `"execution": {"network": true}`, so the repository says so in review.
   `projections explore` proposes it that way; a definition without it fails,
@@ -113,10 +158,10 @@ built-in's tools have no offline mode (a live service, an application's startup,
 refused, naming the saved-result input to use instead. Every other extractor,
 prepare step and renderer build runs with the ecosystems' offline variables
 (`CARGO_NET_OFFLINE`, `GOPROXY=off` with `GONOPROXY=none`, `npm_config_offline`,
-`YARN_ENABLE_OFFLINE_MODE`, `PIP_NO_INDEX`, `UV_OFFLINE`,
-`COMPOSER_DISABLE_NETWORK`, `MAVEN_ARGS=--offline` and `GIT_NO_LAZY_FETCH`).
-Outside a container that is best effort: a tool that reads none of them still
-reaches the network.
+`YARN_ENABLE_OFFLINE_MODE`, `COREPACK_ENABLE_NETWORK=0`, `PIP_NO_INDEX`,
+`UV_OFFLINE`, `COMPOSER_DISABLE_NETWORK`, `MAVEN_ARGS=--offline` and
+`GIT_NO_LAZY_FETCH`). Outside a container that is best effort: a tool that reads
+none of them still reaches the network.
 [Container isolation](environments.md#optional-container-isolation) enforces it.
 
 ## Checking it in CI
@@ -134,9 +179,10 @@ Three checks keep it this way:
   catalog test requires every built-in that runs a tool to declare what it
   reaches.
 - **An offline job.** CI's `ubuntu-latest, Rust offline` job builds with the
-  network, then runs the Rust suites in a fresh network namespace with only
-  loopback up. A test that reaches the network fails there unless it says so:
-  with `#[ignore = "network"]` when it runs only on request, or by returning
-  early when `PROJECTIONS_TEST_WITHOUT_NETWORK` (which the offline job sets) is
-  set, so the other jobs still run it. `npm run check:network` counts those
-  against the number it records, so the count only changes on purpose.
+  network, then runs the Rust suites' binaries as built (nextest reuses them,
+  without Cargo) in a fresh network namespace with only loopback up. A test that
+  reaches the network fails there unless it says so: with
+  `#[ignore = "network"]` when it runs only on request, or by returning early
+  when `PROJECTIONS_TEST_WITHOUT_NETWORK` (which the offline job sets) is set,
+  so the other jobs still run it. `npm run check:network` counts those against
+  the number it records, so the count only changes on purpose.

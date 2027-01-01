@@ -293,7 +293,7 @@ public class RequestTests
         foreach (var request in new[] { Request.Read(json), System.Text.Json.JsonSerializer.Deserialize<Request>(RequestJson())! })
         {
             var error = Assert.Throws<InvalidOperationException>(() => request.ReceivedJson);
-            Assert.Contains("Extractor.Main(extract, keepReceivedJson: true)", error.Message, StringComparison.Ordinal);
+            Assert.Contains("Extractor.Run(extract, keepReceivedJson: true)", error.Message, StringComparison.Ordinal);
         }
     }
 
@@ -388,6 +388,33 @@ public class RequestTests
         var written = JsonNode.Parse(output.ToArray())!;
         Assert.Equal("src/a.ts", written["warnings"]![0]!["path"]!.GetValue<string>());
         Assert.Equal("src/a.ts:3: Unused export", request.Warnings[0].ToString());
+    }
+
+    [Fact]
+    public void WritingAnExtractionTwiceWritesItAlikeAndLeavesItUnchanged()
+    {
+        var request = Request.Read(RequestJson());
+        var data = new JsonObject { ["big"] = long.MaxValue, ["literal"] = new JsonObject { ["exactNumber"] = "12" } };
+        var extraction = request.Finish(new Extraction
+        {
+            ProtocolVersion = 0,
+            Schema = "graph/v0",
+            Entities = [new() { Id = "a", Kind = "k", Label = "A", Data = data }],
+            Relationships = [],
+            Metadata = new JsonObject { ["big"] = ulong.MaxValue },
+        });
+        string Written()
+        {
+            using var output = new MemoryStream();
+            request.Write(extraction, output);
+            return System.Text.Encoding.UTF8.GetString(output.ToArray());
+        }
+
+        var first = Written();
+        Assert.Contains("\"data\":{\"big\":{\"exactNumber\":\"9223372036854775807\"},\"literal\":{\"~exactNumber\":\"12\"}}", first, StringComparison.Ordinal);
+        Assert.Equal(first, Written());
+        Assert.Same(data, extraction.Entities[0].Data);
+        Assert.Equal(long.MaxValue, data["big"]!.GetValue<long>());
     }
 
     [Fact]

@@ -26,6 +26,19 @@ exclude = [
   "packages/extractors/drizzle-schema/tests/fixtures/**/drizzle/meta/_journal.json",
   "packages/extractors/drizzle-schema/tests/fixtures/**/drizzle/meta/*_snapshot.json",
   "packages/extractors/drizzle-schema/tests/fixtures/**/drizzle/*/snapshot.json",
+  # drizzle-schema's discovery cases: the paths both its crate's test and its library's locate.test.ts read, with the
+  # migrations folders and configs found among them. Those two tests are its check.
+  "packages/extractors/drizzle-schema/tests/fixtures/discovery.json",
+  # The Java spring library's test fixtures: its case list, the bean models it draws, the bean snapshots its error
+  # cases read from a revision (several malformed on purpose, one starting with a byte order mark and named bom.json,
+  # which SchemaStore's catalog would take for CycloneDX) and its goldens, which are extractor responses, failures
+  # included, and no published schema describes a failure. Its golden test compares every response byte for byte, and
+  # the goldens it shares with spring-di are validated there.
+  "packages/extractors/sdk-java/spring/src/test/resources/fixtures/**/*.json",
+  # The Java jpa library's test fixtures: its case list, the revisions its cases examine (schema snapshots among them,
+  # several malformed on purpose, one starting with a byte order mark) and its goldens, which are extractor responses,
+  # failures included, that its golden test compares byte for byte.
+  "packages/extractors/sdk-java/jpa/src/test/resources/jpa/fixtures/**/*.json",
   # VS Code's MCP server configuration (JSON with comments), which has no published schema: the mcp-server extractor
   # reads it in its fixture server's revisions, and its tests are the check.
   "packages/extractors/mcp-server/tests/fixtures/**/.vscode/mcp.json",
@@ -38,12 +51,23 @@ exclude = [
   "packages/extractors/python-dependencies/tests/fixtures/**/pyproject.toml",
   "packages/extractors/python-public-api/tests/fixtures/**/pyproject.toml",
   "packages/renderers/graph/fixtures/python-workspace/**/pyproject.toml",
-  # The Python extractor SDK's own pyproject.toml, for the same reason: setuptools validates it as it builds the package
-  # (`pip install packages/cli/python`).
+  # The Python extractor SDK's own pyproject.toml and those of the Python built-ins' libraries, for the same reason:
+  # setuptools validates each as it builds its package (`pip install packages/cli/python`, and likewise
+  # `pip install packages/extractors/sdk-python/django`).
   "packages/cli/python/pyproject.toml",
+  "packages/extractors/sdk-python/*/pyproject.toml",
   # Composer packages as the php-public-api extractor tests read them. SchemaStore's catalog points composer.json at
   # getcomposer.org's schema, outside the allowed domains below; the extractor's tests parse them.
   "packages/extractors/php-public-api/tests/fixtures/**/composer.json",
+  # php-public-api's differential corpus (its README): the Rust library's captured extractions, serde_json's verdicts on
+  # Composer manifests and the list of cut-off files, as the PHP library's corpus test compares them.
+  "packages/extractors/php-public-api/tests/fixtures/corpus/*.json",
+  "packages/extractors/php-public-api/tests/fixtures/corpus/goldens/*.json",
+  # laravel-schema's and laravel-routes' differential corpora (their READMEs), packed as JSON Lines: their repositories,
+  # malformed JSON among their files, and their cases with the Rust library's output, as the PHP library's corpus tests
+  # read them. No schema describes a line, and the tests parse every one.
+  "packages/extractors/laravel-schema/tests/fixtures/corpus/*.jsonl",
+  "packages/extractors/laravel-routes/tests/fixtures/corpus/*.jsonl",
   # Laravel applications' Composer manifests as the laravel-schema and laravel-routes extractor tests read them.
   # SchemaStore's catalog points composer.json at getcomposer.org, outside the allowed domains below; the extractors
   # read only whether `require` names laravel/framework.
@@ -66,8 +90,9 @@ exclude = [
   # Its renderer.json is a package's source (renderer-source/v0.json, with `build`), not a built manifest, and its
   # {{name}} interpolation is replaced when the template is copied; scaffold tests parse the copy.
   "packages/cli/templates/renderer/renderer.json",
-  # Prisma 8 contracts, as Prisma 8.0.0-rc.28 emitted them for @githubnext/projections-prisma's tests: Prisma's own format, which
-  # the extractor's `parseContract` reads; Prisma publishes no JSON Schema for it.
+  # Prisma 8 contracts, as Prisma 8.0.0-rc.28 emitted them for @githubnext/projections-prisma's tests (sorted-indexes'
+  # and one prisma7-indexes index edited by hand into the form 8.0.0-rc.29 and later emit): Prisma's own format, which
+  # @githubnext/projections-prisma's `parseContract` reads; Prisma publishes no JSON Schema for it.
   "packages/extractors/prisma-typescript/test/fixtures/**/contract.json",
   # effect-di helper output goldens: their test-only status/stdout envelope has no published schema, and the tests
   # verify each complete helper result byte for byte.
@@ -76,18 +101,18 @@ exclude = [
   "packages/extractors/typescript-support/test/fixtures/nestjs-output/*.json",
   # typescript-public-api helper output goldens, likewise.
   "packages/extractors/typescript-support/test/fixtures/typescript-output/*/*.json",
-  # The facts the Django helper writes for the django-models conformance test's fixture: the library's own format,
-  # with no published schema. `Facts::from_value` reads them into typed values, and django-schema's output test pins
+  # The facts the Django helper writes for the projections_django conformance test's fixture: the library's own format,
+  # with no published schema. `Facts.from_value` reads them into typed values, and django-schema's output test pins
   # them byte for byte.
-  "packages/extractors/django-models/tests/fixtures/*.facts.json",
-  # The .NET helper's service facts, which the DotnetServices library's conformance test reads: a facts document of
-  # the .NET extractors' private format, whose schemas live in the .NET SDK (docs/contracts/facts.md), and
-  # dotnet-di's output test pins it byte for byte.
-  "packages/extractors/sdk-dotnet/test/GitHubNext.Projections.Extractors.DotnetServices.Tests/fixtures/*.facts.json",
-  # The bean model spring-di's helper writes for its fixture application, beside its extraction goldens: the
-  # spring-beans library's `Model` has no published schema, and spring-di's output test reads it into `Model` and
-  # checks that the default stages draw it as gradle.json byte for byte.
-  "packages/extractors/spring-di/tests/fixtures/goldens/gradle.model.json",
+  "packages/extractors/sdk-python/django/tests/fixtures/*.facts.json",
+  # The .NET helper's facts, which the .NET libraries' tests read (DotnetServices', PublicApi's and EfCore's): facts
+  # documents of the .NET extractors' private format, whose schemas live in the .NET SDK (docs/contracts/facts.md), and
+  # dotnet-di's, dotnet-public-api's and efcore-schema's output tests pin them byte for byte.
+  "packages/extractors/sdk-dotnet/test/*/fixtures/*.facts.json",
+  # The .NET consumer harness's record of what each consumer observes and the classification it backs: a test-only
+  # format with no published schema, which packages/cli/tests/native_tools/dotnet.rs reads and checks in full against
+  # the consumers' outcomes and the comparator's classifications.
+  "packages/extractors/dotnet-public-api/tests/fixtures/consumers/cases.json",
   # Bicep-generated ARM templates. They declare Azure's deployment-template schema, but its Microsoft.Network
   # provider schema takes minutes to compile (dollarlint/dollarlint#238).
   "packages/extractors/azure-what-if/tests/fixtures/*/main.json",
@@ -95,6 +120,9 @@ exclude = [
   # and dist (`dist plan`, in CI's release-config job).
   ".considered.yaml",
   "dist-workspace.toml",
+  # zizmor's configuration: SchemaStore's catalog points it at a schema on raw.githubusercontent.com, outside the
+  # allowed domains below. zizmor validates it as it loads it, in CI's workflow-lint job.
+  ".github/zizmor.yml",
   # Generated, and checked byte for byte against their generators: the rules language manifest
   # (tools/cli/src/lib/generated.ts) and the engine's data rules (`npm run generate --workspace
   # @githubnext/projections-schemas -- --check`). The verification fixtures, also generated (the
@@ -106,6 +134,9 @@ exclude = [
   # same way; packages/schemas' tests read it back against that module.
   "packages/schemas/fixtures/artifact-contract.json",
   "packages/schemas/fixtures/verifications.json",
+  # The CLI's copy of the built-in themes, generated from packages/host/core/src/built-in-themes.ts by
+  # packages/cli/scripts/built-in-themes.mjs, whose --check the CLI's tests run.
+  "packages/cli/src/view/built-in-themes.generated.json",
   # One view as both agent adapters read it, the shared input of packages/cli/src/tools/replay.rs and the VS Code
   # extension's agent-views test, which check every field of it.
   "packages/cli/tests/fixtures/agent-views.json",
@@ -114,6 +145,22 @@ exclude = [
   "examples/polyglot/services.json",
   "examples/mermaid/test/fixtures/services.before.json",
   "examples/mermaid/test/fixtures/services.after.json",
+  # rails-routes' differential corpus, JSON Lines its golden tests read and write: a line per repository, its files,
+  # and a line per case, its inputs and the output the Rust built-in wrote, byte for byte. The tests are its check.
+  "packages/extractors/rails-routes/tests/fixtures/corpus/*.jsonl",
+  # rails-schema's differential corpus, packed as JSON Lines in a test-only format: each line a repository and its files,
+  # or a case, its inputs and the Rust reader's capture, which the Ruby library's golden test and the Rust output test
+  # both read; and a snapshot that is deliberately not JSON, which the library's test reads to check the failure it
+  # reports.
+  "packages/extractors/rails-schema/tests/fixtures/corpus/*.jsonl",
+  "packages/extractors/sdk-ruby/rails/test/fixtures/snapshot/snapshot.json",
+  # A producer's English catalog (decision 0119): MessageFormat 2 sources by message ID, which its producer parses as
+  # it embeds the catalog, its tests format, and the renderer SDK's tests format with `messageformat`; and the sample
+  # arguments those tests format each message with, in a test-only format.
+  "packages/comparators/rules/messages/en.json",
+  "packages/comparators/rules/tests/fixtures/messages.json",
+  "packages/extractors/sdk/messages/en.json",
+  "packages/extractors/sdk/tests/fixtures/messages.json",
 ]
 
 [schemas]
@@ -135,8 +182,9 @@ path = "packages/schemas/schemas/"
 # other tool configs), shadcn (the vendored registry items in packages/host/core/src/ui/components/upstream),
 # cargo-nextest (.config/nextest.toml, whose schema SchemaStore's catalog points at nexte.st), json-schema.org (the
 # 2020-12 meta-schema our own schemas declare) and spec.openapis.org (the OpenAPI 3 schema SchemaStore's catalog points
-# at for openapi-spec's fixture documents).
-allowedDomains = ["*.schemastore.org", "ui.shadcn.com", "nexte.st", "json-schema.org", "spec.openapis.org"]
+# at for openapi-spec's fixture documents) and getcomposer.org (Composer's, which SchemaStore's catalog points the PHP
+# SDK's composer.json at).
+allowedDomains = ["*.schemastore.org", "ui.shadcn.com", "nexte.st", "json-schema.org", "spec.openapis.org", "getcomposer.org"]
 
 # Extractions: renderer fixtures and scenarios, comparator fixtures, and extractor goldens.
 [[schemas.associations]]
@@ -179,8 +227,43 @@ schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
 file = "packages/extractors/*/tests/fixtures/goldens/*.json"
 schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
 
+# A built-in extractor's end-to-end cases (tools/scripts/extractor-cases.mjs): each case, the extractions it expects
+# and their comparison, and the failure and warnings it expects.
+[[schemas.associations]]
+file = "packages/extractors/*/tests/cases/*/case.yaml"
+schema = "./packages/schemas/internal/extractor-case.json"
+
+[[schemas.associations]]
+file = "packages/extractors/*/tests/cases/*/expected.json"
+schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
+
+[[schemas.associations]]
+file = "packages/extractors/*/tests/cases/*/expected-before.json"
+schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
+
+[[schemas.associations]]
+file = "packages/extractors/*/tests/cases/*/expected-after.json"
+schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
+
+[[schemas.associations]]
+file = "packages/extractors/*/tests/cases/*/expected-comparison.json"
+schema = "https://schemas.projections.githubnext.com/comparison/v0.json"
+
+[[schemas.associations]]
+file = "packages/extractors/*/tests/cases/*/expected*-failure.json"
+schema = "./packages/schemas/internal/extractor-case-failure.json"
+
+[[schemas.associations]]
+file = "packages/extractors/*/tests/cases/*/expected*-warnings.json"
+schema = "./packages/schemas/internal/extractor-case-warnings.json"
+
 [[schemas.associations]]
 file = "examples/extractors/*/test/fixtures/*.expected.json"
+schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
+
+# prisma-schema's extraction of the prisma7-indexes schema, which @githubnext/projections-prisma's IDs are checked against.
+[[schemas.associations]]
+file = "packages/extractors/prisma-typescript/test/fixtures/prisma7-indexes/prisma-schema.json"
 schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
 
 [[schemas.associations]]
@@ -234,6 +317,11 @@ schema = "https://schemas.projections.githubnext.com/definition/v0.json"
 [[schemas.associations]]
 file = ".github/projections/*.json"
 schema = "https://schemas.projections.githubnext.com/definition/v0.json"
+
+# Definition catalogs: one language's words for a projection, beside its projection.json.
+[[schemas.associations]]
+file = ".github/projections/*/messages/*.json"
+schema = "https://schemas.projections.githubnext.com/definition-catalog/v0.json"
 
 [[schemas.associations]]
 file = "examples/polyglot/.github/projections/*/projection.json"
@@ -350,6 +438,10 @@ file = ".change-hues.yaml"
 schema = "./packages/schemas/internal/change-hues.json"
 
 [[schemas.associations]]
+file = ".deprecations.yaml"
+schema = "./packages/schemas/internal/deprecations.json"
+
+[[schemas.associations]]
 file = ".built-ins/*/*.yaml"
 schema = "./packages/schemas/internal/built-ins.json"
 
@@ -360,6 +452,18 @@ schema = "./packages/schemas/internal/stages-pending.json"
 [[schemas.associations]]
 file = ".silent-failures.yaml"
 schema = "./packages/schemas/internal/silent-failures.json"
+
+[[schemas.associations]]
+file = "tools/scripts/upgrade/cases.yaml"
+schema = "./packages/schemas/internal/upgrade-cases.json"
+
+[[schemas.associations]]
+file = "tools/scripts/upgrade/known.json"
+schema = "./packages/schemas/internal/upgrade-known.json"
+
+[[schemas.associations]]
+file = "tools/scripts/upgrade/release.json"
+schema = "./packages/schemas/internal/upgrade-release.json"
 
 [[schemas.associations]]
 file = "packages/cli/clippy.toml"
@@ -380,6 +484,14 @@ schema = "./packages/schemas/internal/notices.json"
 [[schemas.associations]]
 file = "tools/scripts/check-machines/baseline.json"
 schema = "./packages/schemas/internal/machines-baseline.json"
+
+[[schemas.associations]]
+file = "packages/schemas/removed-in-v1.json"
+schema = "./packages/schemas/internal/removed-in-v1.json"
+
+[[schemas.associations]]
+file = "packages/extractors/sdk-dotnet/packages.json"
+schema = "./packages/schemas/internal/dotnet-packages.json"
 
 [[schemas.associations]]
 file = "docs/design/engine-measurements.json"
@@ -404,6 +516,10 @@ schema = "./packages/schemas/internal/comparator-golden.json"
 [[schemas.associations]]
 file = "packages/schemas/fixtures/conformance.json"
 schema = "./packages/schemas/internal/conformance.json"
+
+[[schemas.associations]]
+file = "packages/engine/tests/fixtures/diagnostics.json"
+schema = "./packages/schemas/internal/diagnostics-snapshot.json"
 
 [[schemas.associations]]
 file = "packages/schemas/fixtures/sdk/protocol.json"
@@ -446,8 +562,17 @@ schema = "./packages/schemas/internal/sdk-cases.json"
 file = "packages/schemas/fixtures/sdk/preservation.json"
 schema = "./packages/schemas/internal/sdk-cases.json"
 
+# The well-formed family's cases, generated (packages/extractors/sdk/tests/well_formed.rs).
+[[schemas.associations]]
+file = "packages/schemas/fixtures/sdk/well-formed.json"
+schema = "./packages/schemas/internal/sdk-cases.json"
+
 [[schemas.associations]]
 file = "packages/schemas/fixtures/sdk/failures.json"
+schema = "./packages/schemas/internal/sdk-cases.json"
+
+[[schemas.associations]]
+file = "packages/schemas/fixtures/sdk/result.json"
 schema = "./packages/schemas/internal/sdk-cases.json"
 
 [[schemas.associations]]
@@ -465,3 +590,7 @@ schema = "./packages/schemas/internal/missing-input-notices.json"
 [[schemas.associations]]
 file = "packages/schemas/fixtures/no-changes-wording.json"
 schema = "./packages/schemas/internal/no-changes-wording.json"
+
+[[schemas.associations]]
+file = "packages/schemas/fixtures/pep440-versions.json"
+schema = "./packages/schemas/internal/pep440-versions.json"

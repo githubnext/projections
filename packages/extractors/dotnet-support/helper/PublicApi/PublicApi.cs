@@ -1,5 +1,7 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.CodeAnalysis;
+using Projections.Dotnet.Facts;
 using static Projections.Dotnet.Program;
 
 namespace Projections.Dotnet;
@@ -69,6 +71,62 @@ internal static partial class PublicApi
         _ => ContractType(parameter.Type),
     };
 
+    private static bool ContainsFunctionPointer(ITypeSymbol type)
+    {
+        while (true)
+        {
+            switch (type)
+            {
+                case IArrayTypeSymbol array: type = array.ElementType; break;
+                case IPointerTypeSymbol pointer: type = pointer.PointedAtType; break;
+                case INamedTypeSymbol named:
+                    // A pointer cannot be a generic argument, but an array of pointers can.
+                    return named.TypeArguments.Any(ContainsFunctionPointer)
+                        || named.ContainingType is { } outer && ContainsFunctionPointer(outer);
+                default: return type is IFunctionPointerTypeSymbol;
+            }
+        }
+    }
+
+    // Like documentation IDs, distinguish method parameters from type parameters
+    // and number nested types' parameters after their containing types'.
+    private static string ParameterId(ITypeParameterSymbol parameter)
+    {
+        int index = parameter.Ordinal;
+        if (parameter.TypeParameterKind == TypeParameterKind.Method)
+            return FormattableString.Invariant($"``{index}");
+        for (var outer = parameter.ContainingType?.ContainingType; outer != null; outer = outer.ContainingType)
+            index += outer.Arity;
+        return FormattableString.Invariant($"`{index}");
+    }
+
+    private static string PointerId(ITypeSymbol type)
+    {
+        var format = ContractTypeFormat.AddMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.ExpandValueTuple);
+        var parts = type.ToDisplayParts(format);
+        var text = string.Concat(parts.Select(part => part.Symbol switch
+        {
+            ITypeParameterSymbol parameter => ParameterId(parameter),
+            IDynamicTypeSymbol => "System.Object",
+            INamedTypeSymbol { IsNativeIntegerType: true, SpecialType: SpecialType.System_IntPtr } => "System.IntPtr",
+            INamedTypeSymbol { IsNativeIntegerType: true, SpecialType: SpecialType.System_UIntPtr } => "System.UIntPtr",
+            _ => part.ToString(),
+        }));
+        // The order of unmanaged calling convention modifiers is not part of overload identity.
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"delegate\* unmanaged\[([^\]]+)\]",
+            match =>
+            {
+                var modifiers = match.Groups[1].Value.Split(',', StringSplitOptions.TrimEntries);
+                var names = modifiers.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+                // A lone built-in convention uses a distinct CLR calling convention.
+                // [Cdecl, Cdecl] uses the extensible convention, unlike [Cdecl].
+                if (modifiers.Length > 1 && names is ["Cdecl" or "Stdcall" or "Fastcall" or "Thiscall"])
+                    return $"delegate* unmanaged[{names[0]}, {names[0]}]";
+                return $"delegate* unmanaged[{string.Join(", ", names)}]";
+            });
+        return Uri.EscapeDataString(text);
+    }
+
     private static string SymbolId(ISymbol symbol)
     {
         var documentationId = symbol.GetDocumentationCommentId()
@@ -77,23 +135,33 @@ internal static partial class PublicApi
         // Roslyn leaves a function pointer's slot empty in a documentation ID.
         // Include its position and contract type even for a lone overload, so adding
         // another overload or reordering declarations never renames the first.
-        if (symbol is IMethodSymbol method)
+        var parameters = symbol switch
         {
-            foreach (var parameter in method.Parameters)
-            {
-                if (parameter.Type is IFunctionPointerTypeSymbol pointer)
-                    id += FormattableString.Invariant($"|fp{parameter.Ordinal}:{Uri.EscapeDataString(ContractType(pointer))}");
-            }
+            IMethodSymbol method => method.Parameters,
+            IPropertySymbol { IsIndexer: true } indexer => indexer.Parameters,
+            _ => [],
+        };
+        foreach (var parameter in parameters)
+        {
+            if (ContainsFunctionPointer(parameter.Type))
+                id += FormattableString.Invariant($"|fp{parameter.Ordinal}:{PointerId(parameter.Type)}");
         }
+        if (symbol is IMethodSymbol { MethodKind: MethodKind.Conversion } conversion && ContainsFunctionPointer(conversion.ReturnType))
+            id += $"|fpReturn:{PointerId(conversion.ReturnType)}";
         return id;
     }
 
-    public static Graph Collect(string root, JsonElement options, ProjectBuild build)
+    /// <summary>
+    /// The public API's facts (docs/contracts/facts.md): the assembly (<c>api.assembly</c>), each exported type and member
+    /// (<c>api.symbol</c>) with its signature and contract, and where each is declared (<c>source.location</c>), in the
+    /// compiler's order (<c>ordinal</c>). The <c>dotnet-public-api</c> extractor draws its extraction from them.
+    /// </summary>
+    public static JsonObject Collect(string root, ProjectBuild build)
     {
         var compilation = Compile(build);
-        var graph = new Graph("api/v0");
+        var facts = new List<object>();
         var assemblyId = $"api:{compilation.AssemblyName}";
-        graph.Add(assemblyId, "assembly", compilation.AssemblyName!, new() { ["signature"] = $"assembly {compilation.AssemblyName}" });
+        facts.Add(new ApiAssembly { Id = assemblyId, Name = compilation.AssemblyName! });
         void VisitType(INamedTypeSymbol type, string parent)
         {
             if (!Exported(type)) return;
@@ -108,14 +176,28 @@ internal static partial class PublicApi
         }
         void AddSymbol(ISymbol symbol, string id, string kind, string parent)
         {
-            var data = new Dictionary<string, object?> { ["signature"] = Signature(symbol), ["contract"] = Contract(symbol) };
-            var node = graph.Add(id, kind, symbol.MetadataName, data);
-            node.Evidence = symbol.Locations.Where(location => location.IsInSource).Select(location =>
+            facts.Add(new ApiSymbol
+            {
+                Id = id,
+                Symbol = kind,
+                Name = symbol.MetadataName,
+                Parent = parent,
+                Signature = Signature(symbol),
+                Contract = JsonSerializer.SerializeToNode(Contract(symbol))!.AsObject(),
+            });
+            var ordinal = 0;
+            foreach (var location in symbol.Locations.Where(location => location.IsInSource))
             {
                 var span = location.GetLineSpan();
-                return new Evidence("source", EvidencePath(root, span.Path), new(span.StartLinePosition.Line + 1, span.StartLinePosition.Character + 1));
-            }).ToArray();
-            graph.Link("contains", parent, id);
+                facts.Add(new SourceLocation
+                {
+                    Of = id,
+                    Path = EvidencePath(root, span.Path),
+                    Line = span.StartLinePosition.Line + 1,
+                    Column = span.StartLinePosition.Character + 1,
+                    Ordinal = ordinal++,
+                });
+            }
         }
         void VisitNamespace(INamespaceSymbol ns)
         {
@@ -123,9 +205,7 @@ internal static partial class PublicApi
             foreach (var child in ns.GetNamespaceMembers()) VisitNamespace(child);
         }
         VisitNamespace(compilation.Assembly.GlobalNamespace);
-        graph.Metadata["project"] = Option(options, "project");
-        graph.Metadata["ecosystem"] = "dotnet";
-        return graph;
+        return FactsWriter.Document(facts);
     }
 
     /// <summary>Repository-relative evidence; generated sources keep their generator-relative path.</summary>

@@ -6,7 +6,7 @@ This file guides you, a coding agent, to build a Projections projection for this
 
 ## Your task
 
-1. Check the CLI before you run `projections` yourself (a command, the viewer or an MCP server; the VS Code extension's tools use the CLI it bundles): `projections --version`, and use that installed `projections`; never build Projections from source to set up or view projections (only when you're working on Projections itself does its `AGENTS.md` say when a source build is needed). If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.12.0/docs/agents/install.md.
+1. Check the CLI before you run `projections` yourself (a command, the viewer or an MCP server; the VS Code extension's tools use the CLI it bundles): `projections --version`, and use that installed `projections`; never build Projections from source to set up or view projections (only when you're working on Projections itself does its `AGENTS.md` say when a source build is needed). If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.15.0/docs/agents/install.md.
 2. Scaffold: `projections init <id>`, with a short ID for what the person wants to see (for example `service-map`). It writes the definition, a starter extractor in this project’s toolchain and the projections skill, which holds the guide below, in the skills directory the repository already uses (else `.agents/skills/`), and prints where. Tell the person where it went; if the repository keeps its skills somewhere else, pass `--skills-dir DIR`, and if they don’t want the skill, `--no-skill`. If you are Claude Code, or the person uses it, add `--claude` so Claude Code finds the skill too. Then run the repository’s own formatter and linter on the files it wrote, and install the renderer through the package registry the repository configures (“Make the files the repository’s own” below).
 3. Build the extractor and its renderer using the guide below, aiming for a picture a long-time maintainer recognizes as their codebase (see “Aim for recognition”). For a system characteristic of this codebase, write a custom renderer on the renderer kit (`projections init <id> --renderer custom`); built-ins suit standard systems such as Actions workflows, database schemas or package dependencies. Keep in `data` only facts about each item itself: a count or list of things elsewhere (“files importing this module”) or a line number makes an item modified on changes that didn’t touch it.
 4. Verify: `projections check -p <id> --trust` (or the `check` tool) passes. Fix everything it reports; don’t weaken the projection to make it pass.
@@ -205,7 +205,7 @@ separate inspector to start.
   prints. It follows T3 Code's light or dark appearance by itself; don't ask
   the person which T3 Code theme they use.
 - **In your own app's browser pane** (a custom harness showing the page beside
-  you), when the page's default whites and greys don't match the app around it,
+  you), when the page's default whites and grays don't match the app around it,
   give it the app's colors: `projections view show --theme SEED` (inline JSON
   or a JSON file) puts a theme seed in the link it prints, as `?theme=`; over
   MCP, add `?theme=` with the seed's percent-encoded JSON to the URL yourself.
@@ -274,8 +274,9 @@ adopt.
    repository code and needs `--trust`: ask before passing it; or `timedOut`
    when its extraction timed out on 3 consecutive revisions, so the sweep
    skipped the rest and says how many in `skipped`; one that failed the same
-   way on 3 consecutive revisions has the rest skipped too, each skipped cell
-   saying why); and the last, `summary`,
+   way on 3 consecutive revisions, or whose comparisons did on 3 consecutive
+   changes, has the rest skipped too, each skipped cell saying why); and the
+   last, `summary`,
    is the whole result, as `--json` prints it, with ready rows best first. A
    timed-out projection isn't quiet: it showed nothing because it never
    finished, so raise its `execution.timeoutMs` or leave it out. Each ready
@@ -372,18 +373,24 @@ projections init <id> --extractor workspace-dependencies --renderer custom
 ```
 
 The starter extractor uses this repository's toolchain (Node for
-`package.json`, Python, Go, or Swift for `Package.swift`; `--language` chooses;
-`--command` uses an existing program in any language). Swift has no extractor
-SDK: its starter decodes the request and encodes the extraction itself, with
-Foundation. The starter extractor, which lists the
-top-level directories, is a placeholder: rewrite it in place into the
-projection's real extractor rather than adding another projection beside it.
+`package.json`, Python, Java for `pom.xml` or `build.gradle`, Go, or Swift for
+`Package.swift`; `--language` chooses; `--command` uses an existing program in
+any language). Swift's starter is a package, `Package.swift` and
+`Sources/Extract.swift`, that `swift run` builds on the Swift extractor SDK,
+which the CLI gives its manifest (`PROJECTIONS_SWIFT_SDK`): keep that dependency
+when you rewrite it. Java's starter is one file,
+`Extract.java`, which Java's source launcher runs (Java 17 or newer); the CLI
+puts the Java extractor SDK on its class path, so nothing of the SDK goes in the
+repository. Its `READ` stage is where your own reader goes. The starter
+extractor, which lists the top-level directories, is a placeholder: rewrite it
+in place into the projection's real extractor rather than adding another
+projection beside it.
 Each projection is a folder named for its ID, `.github/projections/<id>/`:
 
 | File | What it is |
 |---|---|
 | `<id>/projection.json` | The definition: title, extractor command, renderer, comparator; its `id` is the folder's name |
-| `<id>/extract.mjs`, `.py` or `.go` | The extractor |
+| `<id>/extract.mjs`, `.py` or `.go`, or `Package.swift` and `Sources/` | The extractor |
 | `<id>/renderer/` | A custom renderer: an npm package (TypeScript, Vite, React) |
 | `<id>/comparator.yaml` | A custom comparator: its comparator file |
 | `<id>/comparator.test.yaml` | The comparator's tests: cases and what each comparison must be |
@@ -391,12 +398,10 @@ Each projection is a folder named for its ID, `.github/projections/<id>/`:
 
 `environment.json` stays directly in `.github/projections/`. The older flat
 layout (`<id>.json`, `<id>.rules.yaml`, `<id>.comparator.yaml` side by side) is
-deprecated: it still loads for one release, with a warning, and the same ID in
-both layouts is an invalid definition. If you find it, run
-`projections migrate --dry-run`, then `projections migrate`: it moves each
+no longer read: each such `.json` file is an invalid definition. If you find it,
+run `projections migrate --dry-run`, then `projections migrate`: it moves each
 projection's files into its folder with `git mv`, rewrites the paths that name
-them, and is safe to rerun (`-C <dir>` for a nested project). Never create a
-flat-layout file.
+them, and is safe to rerun (`-C <dir>` for a nested project).
 
 **Make the files the repository's own.** `projections init` writes them in
 Projections' style (two-space indentation, single quotes), which may not match
@@ -515,8 +520,11 @@ compared and what you couldn't verify.
 
 ### Extractor
 
-The extractor reads one JSON request on stdin and writes one extraction on
-stdout; stderr is for diagnostics. It runs as argv (no shell) from the
+The extractor reads one JSON request on stdin and publishes one extraction to
+the file the request names in `result.file`: write `<file>.tmp`, close it, then
+rename it to `file`, once (without `result`, write it to stdout). The SDKs do
+this for you, so stdout is free for any output; diagnostics go to stderr (the
+SDKs' `log`). It runs as argv (no shell) from the
 definition's project (the directory holding its `.github/projections`; the
 repository root unless it is a nested project), with this repository's own
 toolchain: Projections never installs anything. Every path in the definition
@@ -526,7 +534,8 @@ toolchain: Projections never installs anything. Every path in the definition
 {"protocolVersion": 0, "projection": {"id": "...", "definition": {}},
  "repository": {"mode": "in-place", "root": "/abs/examined/revision", "project": "",
                 "revision": {"kind": "commit", "ref": "..."}, "checkout": "/abs/where/dependencies/are"},
- "capabilities": {"trusted": true, "network": false}}
+ "capabilities": {"trusted": true, "network": false},
+ "result": {"file": "/abs/private/extraction.json", "maxBytes": 67108864}}
 ```
 
 Read the examined revision under `repository.root`, the project's files in its
@@ -589,11 +598,12 @@ installs that commit's own, as CI would:
 
 `run` is an argv; `key` lists the lockfiles whose change makes it run again.
 Without it, other commits borrow the working tree's dependencies and are
-labelled approximate when the lockfiles differ, except that an extractor Node or
+labeled approximate when the lockfiles differ, except that an extractor Node or
 Bun runs (`node extract.mjs`), like the TypeScript built-ins, gets a commit's
-own packages when its JavaScript lockfile differs: with `--trust`, the runner
-installs them with scripts disabled (`npm ci --ignore-scripts` or the package
-manager's equivalent), and a failed install is a limitation that borrows the
+own packages when its JavaScript lockfile differs: with `--trust` and
+`--remote` (the install may download from the registry), the runner installs
+them with scripts disabled (`npm ci --ignore-scripts` or the package manager's
+equivalent), and a failed or refused install is a limitation that borrows the
 working tree's instead. Declare prepare steps when the install needs its
 scripts or a build. When the environment declares steps other projections
 need, name the ones this one does in `execution.prepare` (`["install"]`), and
@@ -659,7 +669,9 @@ a manifest the revision predates), check it before reading it:
 `subjectMatches` for a glob. If none of the anchors you checked exists, return
 no items. `result()` then writes `presence: "absent"` with the path in
 `missingInputs`, and hosts show the subject as added or removed rather than
-empty. Don't fail, and don't return a bare empty extraction.
+empty. Don't fail, and don't return a bare empty extraction. When one of them
+exists, such as a fallback location checked after the usual one, the extraction
+is `present` and the others aren't listed as missing.
 
 In other languages, write the JSON above, with `"presence": "absent"` and the
 missing path in `missingInputs` when the subject doesn't exist.
@@ -674,7 +686,7 @@ missing path in `missingInputs` when the subject doesn't exist.
 - `metrics/v0`: measurements: every entity carries a numeric `data.value` and optionally a string `data.unit`. Built-in extractors present it with `code-statistics`.
   - Fields and strictness: the engine checks, on entities, `data.unit` (string) and `data.value` (number, required); other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/metrics.md).
 - `api/v0`: public API declarations; `export`, `type`, `member`, `function`, `class`, `interface`, `method`, `property` and `enum` entities carry a string `data.signature` and optionally a `data.contract` object of compatibility facts. Built-in extractors present it with `api`.
-  - Fields and strictness: the engine checks, on entities, `data.signature` (string on `export`, `type`, `member`, `function`, `class`, `interface`, `method`, `property` and `enum`, required) and `data.contract` (`contract`), a closed object: no fields beyond its schema's, and `declaration`, `term` and `visibility` required; other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/api.md).
+  - Fields and strictness: the engine checks, on entities, `data.signature` (string on `export`, `type`, `member`, `function`, `class`, `interface`, `method`, `property` and `enum`, required), `data.contract` (`contract`), a closed object: no fields beyond its schema's, and `declaration`, `term` and `visibility` required and `data.written` (array of `writtenFragment`), a closed object: no fields beyond its schema's, and `text` required; other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/api.md).
 - `database/v0`: tables, columns, keys and constraints; `table`, `view` and `enum` entities may name their schema in `data.namespace` (a string or null); `column` entities carry `data.type` and optionally `data.databaseType` (a string or null), and booleans `data.nullable` and `data.primaryKey`; `constraint` and `primary-key` entities may name `data.table` and `data.columns`, and `foreign-key` and `relation` relationships `data.columns` and `data.principalColumns`. Built-in extractors present it with `database`.
   - Fields and strictness: the engine checks, on entities, `data.namespace` (string or null on `table`, `view` and `enum`), `data.databaseType` (string or null on `column`), `data.list` (boolean on `column`), `data.nullable` (boolean on `column`), `data.primaryKey` (boolean on `column`), `data.type` (string on `column` and `constraint`, required on `column`), `data.columns` (array of string on `constraint` and `primary-key`) and `data.table` (string on `constraint` and `primary-key`); and on relationships, `data.columns` (array of string on `foreign-key` and `relation`) and `data.principalColumns` (array of string on `foreign-key` and `relation`); other `data` fields are open JSON (https://github.com/githubnext/projections/blob/main/docs/reference/schemas/database.md).
 - `architecture/v0`: components and their connections, as `graph/v0`, for architecture and infrastructure. Built-in extractors present it with `agentic-workflows`, `architecture`, `dependency-injection`, `infrastructure`, `runtime-policy`.
@@ -752,7 +764,7 @@ missing path in `missingInputs` when the subject doesn't exist.
 - Fail loudly (nonzero exit, a message on stderr). Never print an empty
   extraction to hide an error.
 - Limits: 30 s by default (`execution.timeoutMs`, up to 3600000), 64 MiB of
-  stdout (`execution.maxOutputBytes`, up to 134217728) and 50000 entities
+  extraction (`execution.maxOutputBytes`, up to 134217728; `result.maxBytes`) and 50000 entities
   (`execution.maxEntities`, up to 250000); stderr is unlimited. Declare what it reads in `execution.scope`, so other
   revisions check out only that (`--workspace sparse`): seconds, not minutes.
 - When it may read anywhere but what changes it usually lives in a few places,
@@ -929,7 +941,8 @@ animated from the same view if time allows. The starter does this:
   marks follow `emphasis(row)`, so highlighting off draws the union plain.
 - Mark a change with the kit's change icons (`statusIcons`), never a text
   `+`, `−`, `~` or `→`: the icon's filled badge beside a status word
-  (`StatusPart.icon`), its bare variant (not encircled, the kit's
+  (`StatusPart.icon`; a status is one icon and one string, the kit joining a
+  change's parts as `Renamed and modified`), its bare variant (not encircled, the kit's
   `ChangeSign`) as a mark before what changed, and no icon where the words
   state the change as a quantity or a before and after (`+9 lines`,
   `77 → 158 lines`).
@@ -1070,7 +1083,10 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
   declaration that shows changes inside it (an old and a new value, added and
   removed pills) keeps its amber edge, an amber rule above its status band and
   a light amber band behind its `Modified`, and draws the red and green inside
-  it on its neutral body; never on an amber fill. Added and removed items, a
+  it on its neutral body; never on an amber fill. A status line drawn on its
+  own item's categorical fill (the SDK's `categoryOf`) takes its label's ink
+  instead, as a change hue there misses 4.5:1; its change ring carries the
+  hue. Added and removed items, a
   group or boundary around changed items, and an item changed two ways (its
   status words in different hues) stay neutral when they hold changes. The
   kit's components do this when changed parts carry `data-change`; mark
@@ -1377,5 +1393,5 @@ definition directory is the environment file, never a definition.
   the package instead and writes its `renderer.json`.
 - `projections validate FILE` checks a saved extraction or comparison.
 - `projections doctor` lists what this checkout is missing, running nothing.
-- `uses the flat projection layout, which is deprecated`: run
+- `is in the flat projection layout, which Projections no longer reads`: run
   `projections migrate` (see the files table above).

@@ -392,7 +392,7 @@ export function summaryMarkdown(manifest, documents, options = {}) {
 
 export const snapshotIndex = 'snapshots.json'
 export const maxSnapshots = 20
-export const snapshotThemes = ['light', 'dark']
+export const snapshotColorModes = ['light', 'dark']
 
 /** The projection IDs the `snapshots` input lists, separated by commas, spaces or newlines. */
 export function snapshotIds(text) {
@@ -408,42 +408,63 @@ export function snapshotIds(text) {
   return ids
 }
 
-/** A snapshot's file name: `<id>.<theme>.png`. */
-export function snapshotName(id, theme) {
-  return `${id}.${theme}.png`
+/** A snapshot's file name: `<id>.<colorMode>.png`. */
+export function snapshotName(id, colorMode) {
+  return `${id}.${colorMode}.png`
 }
 
 /**
- * Draws `id` in every theme (`snapshotThemes`) into `directory`, each image at its `snapshotName`, by calling `run` with
- * the `show` options that say what to draw where: once with `--theme light,dark`, which lays the image out once and
- * draws it in each theme (writing `--png <id>.png` as each theme's `snapshotName`), or, with a CLI from before that
- * (it refuses the value before doing anything), once for each theme. With `maxWidth` (max-width.mjs's `maxWidthInput`),
+ * Draws `id` in every color mode (`snapshotColorModes`) into `directory`, each image at its `snapshotName`, by calling `run` with
+ * the `show` options that say what to draw where: once with `--color-mode light,dark` (`drawInColorModes`), which lays
+ * the image out once and draws it in each color mode (writing `--png <id>.png` as each color mode's `snapshotName`), or, with a
+ * CLI from before that (it refuses the value before doing anything), once for each color mode. With `maxWidth` (max-width.mjs's `maxWidthInput`),
  * each run caps the image's width with `--max-width`; without it, nothing is passed, so a CLI from before that option
- * draws as it did. Returns each run's `{themes, result}`.
+ * draws as it did. Returns each run's `{colorModes, result}`.
  * @param {string} directory
  * @param {string} id
  * @param {(drawing: string[]) => any} run
  * @param {{maxWidth?: string}} [options]
  */
-export async function drawThemes(directory, id, run, {maxWidth} = {}) {
+export async function drawColorModes(directory, id, run, {maxWidth} = {}) {
   const sizing = maxWidthArguments(maxWidth)
   const draw = async drawing => explainMaxWidth(await run([...drawing, ...sizing]))
-  const both = await draw(['--png', joinPath(directory, `${id}.png`), '--theme', snapshotThemes.join(',')])
-  if (!predatesBothThemes(both)) return [{themes: snapshotThemes, result: both}]
-  console.log('This CLI draws one theme a run, so each theme is drawn on its own')
+  const both = await drawInColorModes(draw, ['--png', joinPath(directory, `${id}.png`)], snapshotColorModes.join(','))
+  if (!predatesBothColorModes(both)) return [{colorModes: snapshotColorModes, result: both}]
+  console.log('This CLI draws one color mode a run, so each color mode is drawn on its own')
   const runs = []
-  for (const theme of snapshotThemes) {
-    runs.push({themes: [theme], result: await draw(['--png', joinPath(directory, snapshotName(id, theme)), '--theme', theme])})
+  for (const colorMode of snapshotColorModes) {
+    runs.push({
+      colorModes: [colorMode],
+      result: await drawInColorModes(draw, ['--png', joinPath(directory, snapshotName(id, colorMode))], colorMode),
+    })
   }
   return runs
 }
 
 /**
- * An animated image's file name: `<id>.<theme>.animated.png`. It ends in `.png`, as an animated PNG may, so GitHub
- * serves it as an image, and never names a still (`snapshotName`), whose theme comes last.
+ * Runs `draw` with `drawing` and the color modes `modes` (`light,dark`, `light` or `dark`) as the CLI names them:
+ * `--color-mode`, or, with a CLI from before it, which refuses it before doing anything (`predatesColorMode`), the
+ * `--theme` it took then.
+ * @param {(drawing: string[]) => any} draw
+ * @param {string[]} drawing
+ * @param {string} modes
  */
-export function animationName(id, theme) {
-  return `${id}.${theme}.animated.png`
+export async function drawInColorModes(draw, drawing, modes) {
+  const result = await draw([...drawing, '--color-mode', modes])
+  return predatesColorMode(result) ? draw([...drawing, '--theme', modes]) : result
+}
+
+/** Whether a CLI run refused `--color-mode`, as a CLI from before it does, which named it `--theme`. */
+export function predatesColorMode(result) {
+  return result.status === 2 && /unexpected argument '--color-mode'/u.test(String(result.stderr ?? ''))
+}
+
+/**
+ * An animated image's file name: `<id>.<colorMode>.animated.png`. It ends in `.png`, as an animated PNG may, so GitHub
+ * serves it as an image, and never names a still (`snapshotName`), whose color mode comes last.
+ */
+export function animationName(id, colorMode) {
+  return `${id}.${colorMode}.animated.png`
 }
 
 /** Whether a CLI run refused `--apng`, as a CLI from before it (0.7.0) does (see pull-request/animations.mjs's `drawAnimations`). */
@@ -468,14 +489,18 @@ export function predatesRendererBundle(result) {
 }
 
 /**
- * Whether a CLI run refused an option a newer CLI takes, `--theme light,dark`, `--apng`, `--no-pr-artifact-art` or
- * `--renderer-bundle`, before doing anything.
+ * Whether a CLI run refused an option a newer CLI takes, `--color-mode`, `--theme light,dark`, `--apng`,
+ * `--no-pr-artifact-art` or `--renderer-bundle`, before doing anything.
  */
 export const refusedOption = result =>
-  predatesBothThemes(result) || predatesAnimation(result) || predatesPlainPrArtifact(result) || predatesRendererBundle(result)
+  predatesColorMode(result) ||
+  predatesBothColorModes(result) ||
+  predatesAnimation(result) ||
+  predatesPlainPrArtifact(result) ||
+  predatesRendererBundle(result)
 
-/** Whether a CLI run refused `--theme light,dark`, as a CLI from before it does (see `drawThemes`). */
-export function predatesBothThemes(result) {
+/** Whether a CLI run refused `--theme light,dark`, as a CLI from before it does (see `drawColorModes`). */
+export function predatesBothColorModes(result) {
   return result.status === 2 && /invalid value '[a-z,]+' for '--theme/u.test(String(result.stderr ?? ''))
 }
 

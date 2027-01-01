@@ -9,7 +9,7 @@
 //! records the projects declaring, and [`graph_stage`] ([`STAGE_GRAPH`]) draws the projects, the packages and what
 //! depends on what. A team's conventions are stages of its own: one before [`STAGE_GRAPH`] can
 //! change what was read; one after it can annotate what was drawn, with [`Database::project`] and [`Database::locked`]
-//! saying which project or locked package each entity is drawn from. [`main`] runs a composition as an extractor.
+//! saying which project or locked package each entity is drawn from. [`run`] runs a composition as an extractor.
 //!
 //! ```no_run
 //! use projections_extractor_python_packages::{STAGE_GRAPH, Stage, defaults};
@@ -36,7 +36,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_python_packages::main(|options| defaults(options).after(STAGE_GRAPH, [internal]))
+//!     projections_extractor_python_packages::run(|options| defaults(options).after(STAGE_GRAPH, [internal]))
 //! }
 //! ```
 
@@ -48,6 +48,8 @@ mod options;
 mod pipeline;
 mod pyproject;
 mod requirement;
+#[cfg(feature = "scripts")]
+pub mod script;
 pub mod setuptools;
 mod version;
 
@@ -70,7 +72,7 @@ use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
 
-/// The built-in's name, which [`main`] reports its failures under.
+/// The built-in's name, which [`run`] reports its failures under.
 pub const EXTRACTOR: &str = "python-dependencies";
 
 /// The lockfiles read, in the order a tie is reported.
@@ -265,7 +267,7 @@ impl<'c> Database<'c> {
             return Ok(());
         }
         let (manager, lockfile) = (self.manager, self.lockfile.as_ref());
-        let graph = graph(&self.projects, lockfile)?;
+        let mut graph = graph(&self.projects, lockfile)?;
         let mut metadata = json!({
             "manager": manager.map(Manager::name),
             "lockfile": lockfile.filter(|_| manager != Some(Manager::Requirements)).map(|l| &l.path),
@@ -315,6 +317,9 @@ impl<'c> Database<'c> {
         if let Value::Object(metadata) = metadata {
             self.metadata.extend(metadata);
         }
+        // What the lockfile says is drawn as it says it, never as a number: its data in the form the writer reads.
+        projections_extractor_sdk::numbers::mark_data(&mut graph.entities);
+        projections_extractor_sdk::numbers::mark_data(&mut graph.relationships);
         self.entities.extend(graph.entities);
         self.relationships.extend(graph.relationships);
         self.project_ids.extend(graph.projects);
@@ -351,9 +356,9 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 /// The package manager whose files are read.

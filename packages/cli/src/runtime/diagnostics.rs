@@ -135,13 +135,24 @@ fn logged_reason(failure: &super::ProcessFailure) -> String {
 /// stderr, under a failure the extractor reported with a summary alone, is there.
 pub fn logged(error: &anyhow::Error) -> String {
     let mut text = detail(error);
-    let stderr = error
+    let failure = error
         .chain()
         .filter_map(|cause| cause.downcast_ref::<super::ProcessFailure>())
-        .find(|failure| !failure.is_git())
+        .find(|failure| !failure.is_git());
+    let stderr = failure
         .map(|failure| projections_extractor_sdk::redaction::without_credentials(&failure.stderr()).into_owned())
         .unwrap_or_default();
-    for line in stderr.trim_end().lines().skip_while(|line| line.trim().is_empty()) {
+    // What it printed beside a result it published, which is log as stderr is, follows it.
+    let printed = failure.map(super::ProcessFailure::printed).unwrap_or_default();
+    let printed = if printed.trim().is_empty() {
+        printed
+    } else {
+        format!("[stdout]\n{printed}")
+    };
+    for line in [stderr, printed]
+        .iter()
+        .flat_map(|said| said.trim_end().lines().skip_while(|line| line.trim().is_empty()))
+    {
         text.push_str("\n  ");
         text.push_str(line);
     }
@@ -269,6 +280,7 @@ mod tests {
                 overflow: None,
                 runner_git: false,
                 log: None,
+                printed: Vec::new(),
             })
         };
         let authored = Runner::new(root.path().into(), false);
@@ -408,7 +420,8 @@ mod tests {
         let extractor = root.path().join("git");
         std::fs::write(&extractor, "#!/bin/sh\necho 'token: pj-canary-named-git' >&2\nexit 1\n").unwrap();
         std::fs::set_permissions(&extractor, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let runner = Runner::new(root.path().into(), false);
+        // A custom extractor runs only under --trust, which starts it from the repository.
+        let runner = Runner::new(root.path().into(), true);
         for program in ["./git".to_owned(), extractor.to_string_lossy().into_owned()] {
             let error = runner
                 .run_argv(std::slice::from_ref(&program), root.path(), None, 30_000, &Default::default())

@@ -56,7 +56,7 @@ pub(in crate::tools) async fn sweep(service: &Service, input: &Value) -> Answer 
         "failed" => {
             return Err(Failure(format!("The sweep failed: {}", text(&sweep["error"]))));
         }
-        "cancelled" => return Err(Failure::from("The sweep was cancelled")),
+        "canceled" => return Err(Failure::from("The sweep was canceled")),
         _ => {}
     }
     Ok(summarize_sweep(&sweep))

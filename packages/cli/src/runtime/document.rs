@@ -7,7 +7,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result};
 use serde_json::{Value, json};
 
 use super::{
@@ -85,6 +85,7 @@ impl Runner {
             "reproducibility":if self.isolation.is_some(){"pinned-toolchain"}else{"local"},
             "toolchain":if let Some((engine,image))=&self.isolation{json!({"containerEngine":engine,"containerImage":image})}else{json!({"projections":crate::VERSION})},
             "limitations":limitations}});
+        self.record_catalogs(&mut document["provenance"], program, definition)?;
         if let Some(placement) = placement {
             document["provenance"]["execution"] = self.execution(definition, placement)?;
             self.record_producer(&mut document["provenance"], examined, definition)?;
@@ -115,10 +116,26 @@ impl Runner {
     /// not the configuration files, which a scope can leave out of what it
     /// covers, nor the definition's `configuration`.
     pub(super) fn record_producer(&self, provenance: &mut Value, examined: &Revision, definition: &Value) -> Result<()> {
-        if definition["extractor"].is_string() {
+        // A built-in's release, a scripted one's too: the CLI is what produced it.
+        if crate::extractors::builtin(definition).is_some() {
             provenance["extractor"]["release"] = json!(RELEASE);
         }
         provenance["configuration"] = self.configuration_record(examined, definition)?;
+        Ok(())
+    }
+
+    /// Records `definition`'s catalogs at `program`, the revision it was taken
+    /// from (`provenance.definitionCatalogs`), or none when it has none. A
+    /// reused extraction gets this run's catalogs, as it gets this run's
+    /// definition: they are outside the definition digest, so the extraction
+    /// it reuses may have recorded others.
+    pub(super) fn record_catalogs(&self, provenance: &mut Value, program: &Revision, definition: &Value) -> Result<()> {
+        let catalogs = self.definition_catalogs(program, definition)?;
+        let provenance = provenance.as_object_mut().context("Invalid provenance")?;
+        match catalogs {
+            Some(catalogs) => provenance.insert("definitionCatalogs".to_owned(), catalogs),
+            None => provenance.remove("definitionCatalogs"),
+        };
         Ok(())
     }
 
@@ -146,12 +163,16 @@ impl Runner {
     }
 }
 
-/// Sets each aliased item's `previousIds` from the definition's
-/// correspondence. The correspondence spans the project's history, so one
-/// revision may have only the current ID, only a previous one, both or
-/// neither: an entry applies to the items this revision has and claims only
-/// previous IDs it no longer has, and the comparison pairs a claim only when
-/// the other revision has the previous ID.
+/// Adds the definition's correspondence to each aliased item's `previousIds`,
+/// and records those claims in the extraction's `correspondence`, which
+/// comparators match before the item's other claims. The correspondence spans
+/// the project's history, so one revision may have only the current ID, only a
+/// previous one, both or neither: an entry applies to the items this revision
+/// has and claims only previous IDs it no longer has, and the comparison pairs
+/// a claim only when the other revision has the previous ID. The claims the
+/// extractor wrote stay, so an entry that matches nothing never takes away the
+/// claims that would; the definition's rank first. The definition decides the
+/// whole `correspondence`, replacing any the extractor wrote.
 fn apply_correspondence(extraction: &mut Value, aliases: &serde_json::Map<String, Value>) -> Result<()> {
     let mut current = BTreeSet::new();
     for collection in ["entities", "relationships"] {
@@ -159,10 +180,11 @@ fn apply_correspondence(extraction: &mut Value, aliases: &serde_json::Map<String
             current.insert(item["id"].as_str().context("Missing item ID")?.to_owned());
         }
     }
+    let mut configured = serde_json::Map::new();
     for collection in ["entities", "relationships"] {
         for item in extraction[collection].as_array_mut().context("Invalid extraction items")? {
-            let item_id = item["id"].as_str().context("Missing item ID")?;
-            let Some(previous) = aliases.get(item_id) else {
+            let item_id = item["id"].as_str().context("Missing item ID")?.to_owned();
+            let Some(previous) = aliases.get(&item_id) else {
                 continue;
             };
             let previous: Vec<Value> = previous
@@ -175,13 +197,21 @@ fn apply_correspondence(extraction: &mut Value, aliases: &serde_json::Map<String
             if previous.is_empty() {
                 continue;
             }
-            let previous = Value::Array(previous);
-            ensure!(
-                item.get("previousIds").is_none() || item["previousIds"] == previous,
-                "Conflicting correspondence"
-            );
-            item["previousIds"] = previous;
+            let mut claims = item["previousIds"].as_array().cloned().unwrap_or_default();
+            for id in &previous {
+                if !claims.contains(id) {
+                    claims.push(id.clone());
+                }
+            }
+            item["previousIds"] = Value::Array(claims);
+            configured.insert(item_id, Value::Array(previous));
         }
+    }
+    let fields = extraction.as_object_mut().context("Invalid extraction")?;
+    if configured.is_empty() {
+        fields.remove("correspondence");
+    } else {
+        fields.insert("correspondence".to_owned(), Value::Object(configured));
     }
     Ok(())
 }
@@ -209,8 +239,10 @@ mod tests {
     }
 
     #[test]
-    fn a_revision_after_the_rename_claims_the_previous_id() {
-        assert_eq!(applied(&["new"])["entities"][0]["previousIds"], json!(["old"]));
+    fn a_revision_after_the_rename_claims_and_records_the_previous_id() {
+        let extraction = applied(&["new"]);
+        assert_eq!(extraction["entities"][0]["previousIds"], json!(["old"]));
+        assert_eq!(extraction["correspondence"], json!({"new": ["old"]}));
     }
 
     #[test]
@@ -221,6 +253,28 @@ mod tests {
     #[test]
     fn a_revision_with_neither_id_is_unchanged() {
         assert_eq!(applied(&["other"])["entities"], json!([entity("other")]));
+    }
+
+    #[test]
+    fn an_entry_adds_to_the_extractor_s_previous_ids() {
+        // workspace-dependencies has a package claim the IDs it would have beside other copies: when the configured
+        // previous ID matches nothing, those still pair the copy with itself.
+        let mut extraction = json!({"entities": [entity("new")], "relationships": []});
+        extraction["entities"][0]["previousIds"] = json!(["new@1", "new@1.0.0"]);
+        let aliases = json!({"new": ["old", "new@1"]});
+        apply_correspondence(&mut extraction, aliases.as_object().unwrap()).unwrap();
+        assert_eq!(extraction["entities"][0]["previousIds"], json!(["new@1", "new@1.0.0", "old"]));
+        assert_eq!(extraction["correspondence"], json!({"new": ["old", "new@1"]}));
+    }
+
+    #[test]
+    fn an_entry_whose_previous_ids_the_revision_has_leaves_the_extractor_s_and_records_nothing() {
+        let mut extraction = json!({"entities": [entity("new"), entity("old")], "relationships": [], "correspondence": {"x": ["y"]}});
+        extraction["entities"][0]["previousIds"] = json!(["new@1", "new@1.0.0"]);
+        let aliases = json!({"new": ["old"]});
+        apply_correspondence(&mut extraction, aliases.as_object().unwrap()).unwrap();
+        assert_eq!(extraction["entities"][0]["previousIds"], json!(["new@1", "new@1.0.0"]));
+        assert_eq!(extraction.get("correspondence"), None);
     }
 
     #[test]

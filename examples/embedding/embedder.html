@@ -42,19 +42,21 @@
         display: grid;
         grid-template-columns: 1fr 320px;
         grid-template-rows: auto 1fr;
-        height: 100dvh;
+        height: 100dvb;
       }
       header {
         grid-column: 1 / -1;
         display: flex;
         gap: 12px;
         align-items: center;
-        padding: 8px 16px;
-        border-bottom: 1px solid var(--border);
+        padding-block: 8px;
+        padding-inline: 16px;
+        border-block-end: 1px solid var(--border);
       }
       header h1 {
         font-size: 18px;
-        margin: 0 auto 0 0;
+        margin-block: 0;
+        margin-inline: 0 auto;
       }
       main {
         position: relative;
@@ -67,17 +69,19 @@
         display: block;
       }
       aside {
-        border-left: 1px solid var(--border);
+        border-inline-start: 1px solid var(--border);
         background: var(--panel);
         overflow: auto;
-        padding: 12px 16px;
+        padding-block: 12px;
+        padding-inline: 16px;
       }
       h2 {
         font-size: 12px;
         text-transform: uppercase;
         letter-spacing: 0.04em;
         color: var(--muted);
-        margin: 16px 0 8px;
+        margin-block: 16px 8px;
+        margin-inline: 0;
       }
       textarea {
         width: 100%;
@@ -97,7 +101,8 @@
         background: var(--bg);
         border: 1px solid var(--border);
         border-radius: 6px;
-        padding: 4px 10px;
+        padding-block: 4px;
+        padding-inline: 10px;
         cursor: pointer;
       }
       button:disabled {
@@ -128,7 +133,7 @@
         background: none;
         border: 0;
         padding: 0;
-        text-align: left;
+        text-align: start;
       }
       .thread .meta {
         color: var(--muted);
@@ -142,7 +147,8 @@
         background: var(--accent);
         color: #ffffff;
         border-radius: 6px;
-        padding: 2px 8px;
+        padding-block: 2px;
+        padding-inline: 8px;
         font-size: 12px;
         pointer-events: none;
         white-space: nowrap;
@@ -191,29 +197,17 @@
     <script>
       const frame = document.getElementById('artifact')
       const protocol = {protocol: 'projections-embed', version: 1}
-      // The themes this page offers, as the design tokens the bridge reads.
+      // The themes this page offers: each a color mode and, for its own, a theme seed for that mode.
       const themes = {
         light: {colorMode: 'light'},
         dark: {colorMode: 'dark'},
         dimmed: {
           colorMode: 'dark',
-          tokens: {
-            'bgColor-default': '#212830',
-            'fgColor-default': '#d1d7e0',
-            'fgColor-muted': '#9198a1',
-            'borderColor-default': '#3d444d',
-            'fgColor-accent': '#478be6',
-          },
+          seed: {dark: {background: '#212830', text: '#d1d7e0', muted: '#9198a1', border: '#3d444d', accent: '#478be6'}},
         },
         sepia: {
           colorMode: 'light',
-          tokens: {
-            'bgColor-default': '#f4ecd8',
-            'fgColor-default': '#3b3024',
-            'fgColor-muted': '#6b5d4b',
-            'borderColor-default': '#d8c8a8',
-            'fgColor-accent': '#9a4d1c',
-          },
+          seed: {light: {background: '#f4ecd8', text: '#3b3024', muted: '#6b5d4b', border: '#d8c8a8', accent: '#9a4d1c'}},
         },
       }
       let ready = null // the artifact's `ready`: its projection and revisions

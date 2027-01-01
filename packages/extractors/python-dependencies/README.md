@@ -247,7 +247,7 @@ its own. Add them as a stage of your own after `graph`, which can read the
 project each project entity is drawn from (`database.project(id)`, with its
 whole `pyproject.toml` as `document`) and the locked package behind each package
 (`database.locked(id)`), or before it, to change what was read. The extension is
-a custom extractor: a small Rust program that runs the library's `main` with the
+a custom extractor: a small Rust program that runs the library's `run` with the
 default composition and your stage. It draws every project, package and
 relationship the built-in draws, under the same IDs:
 
@@ -276,7 +276,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_python_packages::main(|options| defaults(options).after(STAGE_GRAPH, [internal]))
+    projections_extractor_python_packages::run(|options| defaults(options).after(STAGE_GRAPH, [internal]))
 }
 ```
 
@@ -295,6 +295,37 @@ The [`python-packages` README](../python-packages/README.md) describes the core
 (the manifest, lockfile and requirements readers and the graph), the stages, and
 the complete example its extension conformance test runs, which also draws each
 workspace member's owner.
+
+**Without Rust (experimental):** a convention can be a
+[Starlark script](../../../docs/guides/starlark-scripts.md#dependency-lockfiles)
+the CLI runs itself, with no toolchain or build. Its stage goes after the graph
+stage and gets the shared graph context: it reads the project and its packages,
+sets values of its own, removes a package with every relationship to it, and
+reports warnings. What the lockfile says about a package stays as it says it.
+The definition names the built-in and the script, and runs with `--trust`:
+
+```python
+load("@projections/python", "python")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return python.defaults(options).after(python.GRAPH, stage("acme/owners", owners))
+
+def owners(context):
+    for package in context.entities(kind = "package"):
+        if package["label"].startswith("acme"):
+            context.value(package["id"], "owner", "platform")
+```
+
+```json
+{
+  "id": "dependencies",
+  "extractor": { "builtin": "python-dependencies", "script": ".github/projections/dependencies/extract.star" }
+}
+```
+
+[`tests/script.rs`](tests/script.rs) checks that a script's convention gives
+exactly the extraction the same stage in Rust does.
 
 ## Tests
 

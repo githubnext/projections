@@ -10,7 +10,7 @@
 //! targets and products, what each target depends on and the external packages they come from, and
 //! [`limitations_stage`] ([`STAGE_LIMITATIONS`]) says which version-specific manifests a static read left out. A team's conventions are stages of its own: one before [`STAGE_GRAPH`] can change the manifests it draws
 //! (leave out its test targets, say); one after it can draw what its conventions mean (which team owns a target, a
-//! layer its directories encode) with IDs of its own. [`main`] runs a composition as an extractor.
+//! layer its directories encode) with IDs of its own. [`run`] runs a composition as an extractor.
 //!
 //! ```no_run
 //! use projections_extractor_swift_packages::{STAGE_GRAPH, Stage, defaults};
@@ -23,7 +23,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_swift_packages::main(|options| defaults(options).before(STAGE_GRAPH, [shipped]))
+//!     projections_extractor_swift_packages::run(|options| defaults(options).before(STAGE_GRAPH, [shipped]))
 //! }
 //! ```
 
@@ -32,6 +32,8 @@ mod graph;
 mod options;
 mod packages;
 mod pipeline;
+#[cfg(feature = "scripts")]
+pub mod script;
 
 pub use constants::{
     AUTHORITATIVE, DEPENDS_ON, EXTERNAL_PACKAGE, EXTRACTOR, INCLUDES, MANIFEST, PREFIX, PRODUCT, RESOLVED, SCHEMA, STAGE_GRAPH,
@@ -134,7 +136,10 @@ impl<'c> Dependencies<'c> {
         if !self.present {
             return;
         }
-        let graph = graph::Graph::build(&self.packages, &self.pins);
+        let mut graph = graph::Graph::build(&self.packages, &self.pins);
+        // What the lockfile says is drawn as it says it, never as a number: its data in the form the writer reads.
+        projections_extractor_sdk::numbers::mark_data(&mut graph.entities);
+        projections_extractor_sdk::numbers::mark_data(&mut graph.relationships);
         self.entities.extend(graph.entities);
         self.relationships.extend(graph.relationships);
         self.unresolved.extend(graph.unresolved);
@@ -201,9 +206,9 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

@@ -38,17 +38,17 @@ drawn as its old and new routes. Diff cards show their data in full
 (`diffCardText`), wrapped with `wrapText`, the card expanding to hold it. Lines
 break only between words: after a space or one of `, . _ / - :`, or before a
 capital inside a camelCase name or a `(`, `[` or `<` that opens an argument
-list, index or generic. Only a word longer than a line is cut with an ellipsis,
-whole in the card's tooltip; past six lines, the card says the full value is in
-the detail panel.
+list, index or generic. Only a word longer than a line is cut with an ellipsis
+(a title breaks it inside, `wrapTitle`), whole in the card's tooltip; past six
+lines, the card says the full value is in the detail panel.
 
 **Edge labels**: see [Renderer kit: edge labels](renderer-kit-edge-labels.md).
 
 Several props tailor how cards look and behave:
 
 - `compound` accepts `true` for module boundaries, or a list of entity kinds
-  that can act as boundaries; a card contained by another card is placed in
-  their nearest boundary.
+  that can be boundaries; a contained card is placed in their nearest boundary,
+  which is at least as wide as its heading, so a long name stays inside it.
 - `kindLine` replaces a card's kind line (and a boundary's heading prefix) with
   renderer-supplied text—drawn in monospace when it is an identifier, with an
   optional sans `note`. The kind is the more important label: when the two don't
@@ -61,9 +61,9 @@ Several props tailor how cards look and behave:
   revision's icon keeps the kind line's room. See
   [subject icons](renderer-kit-type.md#subject-icons).
 - `describeStatus` expresses a row's change in domain terms using `StatusPart`s
-  (glyph, word, and matching change color) for the status footer, while keeping
-  the comparison's standard wording in its accessible name
-  (`Modified, Replace`).
+  (glyph, word, matching change color), drawn as one icon and one string
+  (`statusLine`), keeping the comparison's standard wording in its accessible
+  name (`Modified, Replace`).
 - `focus` brings selected rows forward (`ids`), recedes everything else, and
   announces its `label` in the caption. Passing `focus` (even as `undefined`)
   reserves the caption strip up front so focusing never refits the graph. When
@@ -81,14 +81,14 @@ Several props tailor how cards look and behave:
 - `synthetic(id)` marks presentation-only summary cards and links for collapsed
   items, giving them `data-graph-synthetic` instead of a selection ID.
 - `compact(row)` draws a card as one quiet line (`compactCard`): its icon, its
-  label in sans and its expander, with no kind line and no status footer, on the
-  stage's fill with muted text. It is for a card that stands for items with no
-  change of their own, such as the Changes scope's group of unchanged neighbours
-  (`2 unchanged packages`), and is laid out at its own height and width
-  (`compactCardMetrics`), so its relationships meet its border. It is asked of
-  the row a card is drawn from, so a card fading out of a view that no longer
-  has it stays as it was drawn there. A renderer that draws its own SVG cards
-  draws the same card with `CompactCard` (a button at a given centre) or
+  label in sans and its expander, with no kind line or status footer, on the
+  stage's fill with muted text; a long label wraps after its words, dots and
+  hyphens onto up to three lines before it is cut. It stands for items with no
+  change of their own, such as the Changes scope's `2 unchanged packages`, and
+  is laid out at its own size (`compactCardMetrics`), so its relationships meet
+  its border. It is asked of the row a card is drawn from, so a card fading out
+  of a view that no longer has it stays as it was drawn there. Renderers drawing
+  their own SVG cards use `CompactCard` (a button at a given centre) or
   `CompactCardFace` (its surface and line) from the kit's React entry.
 
 `GraphCanvas` fills the frame height with its caption pinned at the bottom. By
@@ -107,13 +107,12 @@ or anchored to its reading start when it overflows. A focus on changes frames
 the changed cards and relationships with the cards at their ends; in the Changes
 scope, it adds the context cards one relationship away from a changed card, not
 the rest of the scope's context, which can be far wider than the change (a long
-path that pulls in a dependency, say). In diff mode, if the whole graph does not
-fit at the floor, the view opens on the changed region at the floor so a
-content-sized frame still matches the content's height. Where the changed region
-is larger than the view, it opens on the part that holds the most changed cards
-whole, then the most of the cards their changed relationships join, in the room
-the host's bands leave; its edges then move off cards they would cut, but never
-so far that a changed card it showed leaves the view.
+path that pulls in a dependency, say). Without a focus, a diff opens at its
+start like any other view. Where the changed region a focus asks for is larger
+than the view, it opens on the part that holds the most changed cards whole,
+then the most of the cards their changed relationships join, in the room the
+host's bands leave; its edges then move off cards they would cut, but never so
+far that a changed card it showed leaves the view.
 
 **Changing scope.** Switching between Changes and All moves the cards to the
 other layout, slowing as they land, longer the farther they go
@@ -226,7 +225,7 @@ entity row whose ID `isMassFold`), the items it presents (`aliases`). Draw the
 card in its status's style with its `label`, `data-fold`,
 `data-projections-action` and `data-entity-aliases`, and draw a fold's links
 without a `data-entity-id`, since they stand for no item of the host's. Pass
-`{byNeighbours: false}` as its third argument when the top-level items share one
+`{byNeighbors: false}` as its third argument when the top-level items share one
 namespace, as a schema's tables do, so they fold by status and kind alone rather
 than only when they share their neighbours.
 
@@ -448,8 +447,8 @@ routes morph segment-by-segment by arc position while preserving tangent
 continuity; if morphing would clip a card, wiggle, bend further than either
 endpoint, or slant a straight run, the route crossfades out and in instead while
 anchoring its tail stub and lead-in to its cards so their lengths never distort.
-`drawnEdge` and `cardBox` expose the rendered edge and card geometry for a given
-frame.
+A route between still cards keeps one course that fits every layout instead.
+`drawnEdge` and `cardBox` expose a frame's rendered edge and card geometry.
 
 **Arrowheads.** Every kit renderer draws the same arrowhead via
 `arrowHead(tip, direction)` and `arrowHeadStyle(color)`: an equilateral triangle
@@ -507,7 +506,7 @@ the drawn document, for any renderer that marks its regions
 **Gap centring.** Where an arrow runs through the gap between two boundaries'
 facing outlines (`boundaryGaps`: one's right side and another's left, or one's
 bottom and another's top, with nothing between them), the run lies on the gap's
-centre line (`gapCentre`), as far from one outline as the other. Arrows drawn
+centre line (`gapCenter`), as far from one outline as the other. Arrows drawn
 together that share a gap would lie on one another there. `boxEdge` reports each
 arrow's runs through gaps as `gaps`. Pass them to `gapLanes`, which spreads runs
 that overlap along a gap evenly about its centre line, `trackSpacing` apart

@@ -69,8 +69,89 @@ const argvs = (planned: ReturnType<typeof plan>) =>
 test('--fast leaves out every gate that builds, tests or reads the whole tree', () => {
   assert.deepEqual(
     gates.filter(gate => !gate.fast).map(gate => gate.name),
-    ['tsdoc', 'build', 'notices', 'comparators', 'structural-rules', 'docs', 'clippy'],
+    ['tsdoc', 'dotnet-packages', 'swift', 'python-dists', 'build', 'notices', 'comparators', 'structural-rules', 'docs', 'clippy'],
   )
+})
+
+test('the Python distributions gate proves them only when what they are built from changed', () => {
+  const context = (files: string[], deleted: string[] = []) => ({root: '.', units: [], affected: affected([], [], []), files, deleted})
+  assert.equal(skipOf(plan('python-dists', context(['docs/README.md', 'packages/cli/src/python.rs']))), 'no Python distribution changed')
+  assert.equal(
+    skipOf(plan('python-dists', context([], ['docs/old.md']))),
+    'no Python distribution changed',
+    'a deletion elsewhere is still nothing of theirs',
+  )
+  const deletion = plan('python-dists', context([], ['packages/cli/python/projections/_tools.py']))
+  assert.ok(!('skip' in deletion) || deletion.skip.includes('needs Python'), 'a deleted module, which an import may still name')
+  for (const file of [
+    'packages/cli/python/projections/_tools.py',
+    'packages/extractors/sdk-python/django/pyproject.toml',
+    'packages/extractors/sdk-python/scripts/release-asset.mjs',
+  ]) {
+    const planned = plan('python-dists', context([file]))
+    assert.ok(!('skip' in planned) || planned.skip.includes('needs Python'), file)
+    if ('commands' in planned) assert.deepEqual(argvs(planned), ['node packages/extractors/sdk-python/scripts/check-dists.mjs'])
+  }
+})
+
+test('the .NET packages gate packs each .NET solution with a pack check, after publishing the helper', () => {
+  const root = mkdtempSync(join(tmpdir(), 'tools-dotnet-packages-'))
+  try {
+    mkdirSync(join(root, 'sdk/scripts'), {recursive: true})
+    writeFileSync(join(root, 'sdk/scripts/check-pack.mjs'), '')
+    const units = [unit('sdk', {kinds: ['dotnet']}), unit('other', {kinds: ['dotnet']})]
+    assert.equal(
+      skipOf(plan('dotnet-packages', {root, units, affected: affected(['other'], [], ['dotnet'])})),
+      'no packed .NET solution changed',
+    )
+    assert.equal(skipOf(plan('dotnet-packages', {root, units: [unit('other', {kinds: ['dotnet']})]})), 'no packed .NET solution')
+    const planned = plan('dotnet-packages', {root, units})
+    // Without a .NET SDK the gate is skipped, or a problem in CI; the commands are what runs with one.
+    if ('commands' in planned) {
+      assert.deepEqual(argvs(planned), ['node packages/extractors/dotnet-support/scripts/publish.mjs', 'node sdk/scripts/check-pack.mjs'])
+    } else assert.ok('skip' in planned || 'internal' in planned)
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
+test('the Swift gate builds each changed Swift package, its conformance driver and its lint, and needs Swift only in CI', () => {
+  const root = mkdtempSync(join(tmpdir(), 'tools-swift-'))
+  const saved = {path: process.env.PATH, ci: process.env.CI}
+  try {
+    mkdirSync(join(root, 'sdk/Conformance'), {recursive: true})
+    writeFileSync(join(root, 'sdk/Conformance/Package.swift'), '')
+    writeFileSync(join(root, 'sdk/.swift-format'), '{}')
+    mkdirSync(join(root, 'bin'))
+    // A stand-in for the toolchain: planning only looks for it on PATH.
+    writeFileSync(join(root, 'bin', process.platform === 'win32' ? 'swift.exe' : 'swift'), '')
+    const units = [unit('sdk', {kinds: ['swift']}), unit('plain', {kinds: ['swift']}), unit('app')]
+    assert.equal(skipOf(plan('swift', {root, units, affected: affected(['app'], [], ['ts'])})), 'no Swift package changed')
+    assert.equal(skipOf(plan('swift', {root, units: [unit('app')]})), 'no Swift package')
+    process.env.PATH = join(root, 'bin')
+    const build = 'swift build --build-tests -Xswiftc -warnings-as-errors'
+    assert.deepEqual(argvs(plan('swift', {root, units, affected: affected(['plain'], [], ['swift'])})), [build])
+    const planned = plan('swift', {root, units})
+    assert.deepEqual(argvs(planned), [
+      build,
+      'swift build --package-path Conformance -Xswiftc -warnings-as-errors',
+      'swift format lint --strict --recursive --configuration .swift-format .',
+      build,
+    ])
+    assert.deepEqual('commands' in planned && planned.commands.map(command => command.cwd), ['sdk', 'sdk', 'sdk', 'plain'])
+    // Without it: a skip on a machine, a problem in CI.
+    process.env.PATH = join(root, 'none')
+    delete process.env.CI
+    assert.match(skipOf(plan('swift', {root, units})), /needs Swift 6\.4/u)
+    process.env.CI = 'true'
+    const missing = plan('swift', {root, units})
+    assert.ok('internal' in missing, JSON.stringify(missing))
+  } finally {
+    process.env.PATH = saved.path
+    if (saved.ci === undefined) delete process.env.CI
+    else process.env.CI = saved.ci
+    rmSync(root, {recursive: true, force: true})
+  }
 })
 
 test("the structural rules gate enforces the repository's own rules with the built CLI, except for documentation alone", () => {
@@ -469,6 +550,53 @@ test('test --filter narrows each runner to the matching tests, and needs a targe
   )
   assert.match(runs[0]?.env?.NODE_OPTIONS ?? '', /--test-name-pattern="parses"/u)
   assert.throws(() => testPlan(fixture, {filter: 'parses'}), /needs a target/u)
+})
+
+test("test runs the built-in extractors' end-to-end cases through the CLI it builds first: all of them, or one extractor's", () => {
+  const planned = (target: string) =>
+    testPlan(workspaceRoot, {target, filter: 'chi'}).runs.map(run => [run.command.argv.join(' '), run.prepares ?? ''])
+  const [runnerTests, cases] = planned('extractor-cases')
+  assert.match(runnerTests?.[0] ?? '', /^node --test tools\/scripts\/extractor-cases\/\S+\.test\.mjs/u)
+  assert.deepEqual(cases, ['node tools/scripts/extractor-cases.mjs --filter chi', 'packages/cli'])
+  assert.deepEqual(planned('packages/extractors/go-request-flows'), [
+    ['cargo test --locked -p projections-extractor-go-request-flows chi', ''],
+    ['node tools/scripts/extractor-cases.mjs --extractor go-request-flows --allow-none --filter chi', 'packages/cli'],
+  ])
+  // An extractor without cases runs its crate's tests alone.
+  assert.equal(planned('packages/extractors/sql-schema').length, 1)
+})
+
+test("test --filter gives a Ruby project's rake the pattern quoted, as the shell its test task runs reads it", () => {
+  const planned = (filter: string) =>
+    testPlan(workspaceRoot, {target: 'packages/extractors/sdk-ruby', filter}).runs.map(run => run.command.argv.at(-1))
+  assert.deepEqual(planned('test_a|test_b'), ['TESTOPTS=--name="/test_a|test_b/"'])
+  assert.deepEqual(planned('a/b "c" $d `e` \\d'), ['TESTOPTS=--name="/a/b \\"c\\" \\$d \\`e\\` \\\\d/"'])
+})
+
+test("test runs a Java project's tests on its floor JDK too, apart from the newer one's build, where CI installed it", () => {
+  const saved = {x64: process.env.JAVA_HOME_17_X64, arm: process.env.JAVA_HOME_17_AARCH64}
+  const planned = () =>
+    testPlan(workspaceRoot, {target: 'packages/extractors/sdk-java', filter: 'GoldenTest'}).runs.map(run => run.command.argv.join(' '))
+  const withFloor = [
+    'java Build.java test GoldenTest',
+    `${join('/jdk', '17', 'bin', 'java')} Build.java test --out build/java-17 GoldenTest`,
+  ]
+  try {
+    delete process.env.JAVA_HOME_17_X64
+    delete process.env.JAVA_HOME_17_AARCH64
+    assert.deepEqual(planned(), ['java Build.java test GoldenTest'])
+    // setup-java names the JDK by the runner's architecture: x64 (Linux, Windows) or Arm (macOS).
+    process.env.JAVA_HOME_17_X64 = join('/jdk', '17')
+    assert.deepEqual(planned(), withFloor)
+    delete process.env.JAVA_HOME_17_X64
+    process.env.JAVA_HOME_17_AARCH64 = join('/jdk', '17')
+    assert.deepEqual(planned(), withFloor)
+  } finally {
+    if (saved.x64 === undefined) delete process.env.JAVA_HOME_17_X64
+    else process.env.JAVA_HOME_17_X64 = saved.x64
+    if (saved.arm === undefined) delete process.env.JAVA_HOME_17_AARCH64
+    else process.env.JAVA_HOME_17_AARCH64 = saved.arm
+  }
 })
 
 test("test: a failed build of out-of-date output fails the run with the build's problems, and the tests never run", async () => {

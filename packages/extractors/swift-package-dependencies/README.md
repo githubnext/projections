@@ -80,7 +80,7 @@ The built-in is composable: it is the default composition of the
 A team's conventions the manifests don't say (which targets ship, which layer or
 team a target belongs to) are stages of its own before or after one of them. The
 extension is a custom extractor: a small Rust program that runs the library's
-`main` with the default composition and your stages. It draws every other item
+`run` with the default composition and your stages. It draws every other item
 the built-in draws, under the same IDs:
 
 ```rust
@@ -94,7 +94,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_swift_packages::main(|options| defaults(options).before(STAGE_GRAPH, [shipped]))
+    projections_extractor_swift_packages::run(|options| defaults(options).before(STAGE_GRAPH, [shipped]))
 }
 ```
 
@@ -113,6 +113,39 @@ It runs a command, so it requires `--trust` whatever its inputs, as every custom
 extractor does. The [`swift-packages` README](../swift-packages/README.md)
 describes the core (`read`, `mode`, the IDs), the stages, and the example its
 extension conformance test runs.
+
+**Without Rust (experimental):** a convention can be a
+[Starlark script](../../../docs/guides/starlark-scripts.md#dependency-lockfiles)
+the CLI runs itself, with no toolchain or build. Its stage goes after the graph
+stage and gets the shared graph context: it reads the targets, products and
+external packages, sets values of its own, removes an entity with every
+relationship to it, and reports warnings. What the manifests and
+`Package.resolved` say stays as they say it. The definition names the built-in
+and the script, and runs with `--trust`:
+
+```python
+load("@projections/swift", "swift")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return swift.defaults(options).after(swift.GRAPH, stage("acme/owners", owners))
+
+def owners(context):
+    for package in context.entities(kind = "external-package"):
+        if package["label"].startswith("acme"):
+            context.value(package["id"], "owner", "platform")
+```
+
+```json
+{
+  "id": "dependencies",
+  "extractor": { "builtin": "swift-package-dependencies", "script": ".github/projections/dependencies/extract.star" },
+  "renderer": "dependencies"
+}
+```
+
+[`tests/script.rs`](tests/script.rs) checks that a script's convention gives
+exactly the extraction the same stage in Rust does.
 
 ## Tests
 

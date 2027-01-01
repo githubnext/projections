@@ -11,7 +11,7 @@
 use std::{
     borrow::Cow,
     collections::{BTreeMap, HashMap},
-    ffi::{OsStr, OsString},
+    ffi::OsStr,
     io::Read,
     path::{Path, PathBuf},
     process::{Command, Stdio},
@@ -64,6 +64,10 @@ const FILES: &[crate::cache::Entry] = &[
         "bundled/projections/_failed_tools.py",
         include_bytes!("../python/projections/_failed_tools.py"),
     ),
+    (
+        "bundled/projections/_exact_numbers.py",
+        include_bytes!("../python/projections/_exact_numbers.py"),
+    ),
     ("bundled/projections/_files.py", include_bytes!("../python/projections/_files.py")),
     (
         "bundled/projections/_messages.py",
@@ -73,10 +77,22 @@ const FILES: &[crate::cache::Entry] = &[
         "bundled/projections/_own_words.py",
         include_bytes!("../python/projections/_own_words.py"),
     ),
+    (
+        "bundled/projections/_publish.py",
+        include_bytes!("../python/projections/_publish.py"),
+    ),
     ("bundled/projections/_report.py", include_bytes!("../python/projections/_report.py")),
+    (
+        "bundled/projections/_written_form.py",
+        include_bytes!("../python/projections/_written_form.py"),
+    ),
     (
         "bundled/projections/_scope_glob.py",
         include_bytes!("../python/projections/_scope_glob.py"),
+    ),
+    (
+        "bundled/projections/_streams.py",
+        include_bytes!("../python/projections/_streams.py"),
     ),
     (
         "bundled/projections/_subject.py",
@@ -84,6 +100,7 @@ const FILES: &[crate::cache::Entry] = &[
     ),
     ("bundled/projections/_tokens.py", include_bytes!("../python/projections/_tokens.py")),
     ("bundled/projections/_tools.py", include_bytes!("../python/projections/_tools.py")),
+    ("bundled/projections/_words.py", include_bytes!("../python/projections/_words.py")),
     ("bundled/projections/schema.py", include_bytes!("../python/projections/schema.py")),
     (
         "bundled/projections/_token_weights.py",
@@ -99,6 +116,10 @@ const FILES: &[crate::cache::Entry] = &[
     ),
     ("bundled/projections/testing.py", include_bytes!("../python/projections/testing.py")),
     ("bundled/projections/_paths.py", include_bytes!("../python/projections/_paths.py")),
+    (
+        "bundled/projections/_objects.py",
+        include_bytes!("../python/projections/_objects.py"),
+    ),
 ];
 
 /// The directory holding the `projections` module, unpacked and verified under the cache base `base`.
@@ -136,13 +157,26 @@ pub fn launches_python(program: &str) -> bool {
 /// `environment`, trying the name as written, then the other name, then the
 /// `py -3` launcher. The same definition then runs on macOS and Linux, where
 /// Python 3 is usually `python3`, and on Windows, where it is usually `python`
-/// or `py`. Any other argv is returned as it is.
-pub fn launch<'a>(argv: &'a [String], environment: &BTreeMap<String, String>) -> Result<Cow<'a, [String]>> {
+/// or `py`. As every program the runner starts, the interpreter is found as `finding` allows
+/// ([`crate::runtime::Finding`]): without `--trust`, never in the examined repository, the directory it runs in or a
+/// relative directory. Each is asked its version where the command runs (`cwd`) under `--trust`, so a version manager
+/// selects the project's Python as it will for the command, and otherwise from the temporary directory, so it reads no
+/// version file the repository holds. Any other argv is returned as it is.
+pub(crate) fn launch<'a>(
+    argv: &'a [String],
+    environment: &BTreeMap<String, String>,
+    finding: crate::runtime::Finding<'_>,
+    cwd: &Path,
+) -> Result<Cow<'a, [String]>> {
     let Some(program) = argv.first().filter(|program| launches_python(program)) else {
         return Ok(Cow::Borrowed(argv));
     };
-    let path = environment.get("PATH").map(OsString::from).unwrap_or_default();
-    let prefix = interpreter(program, &path, environment).with_context(|| {
+    let path = crate::runtime::path_of(environment).unwrap_or_default();
+    let asking = match finding {
+        crate::runtime::Finding::Trusted => Asking::In(cwd),
+        crate::runtime::Finding::Untrusted(_) => Asking::Away,
+    };
+    let prefix = interpreter(program, &path, environment, finding, asking).with_context(|| {
         format!(
             "{program} needs Python 3, but none of python3, python or py -3 on PATH runs it; install Python 3 or name the interpreter by its path"
         )
@@ -152,44 +186,183 @@ pub fn launch<'a>(argv: &'a [String], environment: &BTreeMap<String, String>) ->
 
 /// The Python 3 a bare `program` (see [`launches_python`]) runs as with this
 /// process's own `PATH`, for reports such as `projections doctor`: the
-/// interpreter or launcher's path, and its argument (`-3` for `py`).
-pub fn find(program: &str) -> Option<Vec<String>> {
-    interpreter(program, &std::env::var_os("PATH")?, &own_environment())
+/// interpreter or launcher's path, and its argument (`-3` for `py`). It is the
+/// one an extraction without `--trust` in the checkout at `root` would run: never
+/// one in the checkout or a relative directory ([`crate::runtime::spawned`]). A
+/// batch-file launcher (a version manager's `python.bat` shim) is never run to
+/// ask its version ([`crate::runtime::runs_as_batch`]), so the first one found
+/// counts without it.
+pub fn find(program: &str, root: &Path) -> Option<Vec<String>> {
+    interpreter(
+        program,
+        &std::env::var_os("PATH")?,
+        &own_environment(),
+        crate::runtime::Finding::Untrusted(&[root]),
+        Asking::Report,
+    )
+}
+
+/// The Python 3 a bare `program` runs as in a trusted run in the checkout at `root` (a custom extractor's command, a
+/// `prepare` step), as a report such as `projections doctor` says it without running repository code: each launcher in
+/// turn, found on the search path `path` as the trusted run finds it ([`crate::runtime::trusted`]). One outside the
+/// checkout is asked its version as [`find`] asks it, but with part of `environment`, the command's own, so a version
+/// manager's shim selects the Python a variable the command is granted names (`PYENV_VERSION`); one inside it (an
+/// activated `.venv`) counts as found, unverified, and never runs.
+///
+/// The probe receives the runner's own variables and, of those granted, only the prepare steps' common ones
+/// (`HOME`, the `XDG_` directories, `TMPDIR`), `VIRTUAL_ENV` and the version managers' (`PYENV_`, `ASDF_`, `MISE_`,
+/// `UV_` and the like), never one that makes a shell, the loader or Python run code, and only when no path in its value
+/// is in the repository (`probe::environment`). It runs without `--trust`, and is safe only because a repository
+/// chooses which variables are granted, never their values: those always come from the user's own environment
+/// ([`crate::runtime::Runner::environment`]), never from repository data.
+pub fn find_trusted_on(program: &str, path: &OsStr, environment: &BTreeMap<String, String>, root: &Path) -> Option<Vec<String>> {
+    trusted_interpreter(program, path, &probe::environment(environment, root, cfg!(windows)), root)
+}
+
+/// [`find_trusted_on`], a launcher outside the checkout asked with `environment` as it is.
+fn trusted_interpreter(program: &str, path: &OsStr, environment: &BTreeMap<String, String>, root: &Path) -> Option<Vec<String>> {
+    let other = if program == "python3" { "python" } else { "python3" };
+    [(program, None), (other, None), ("py", Some("-3"))]
+        .into_iter()
+        .find_map(|(name, argument)| {
+            let executable = std::path::absolute(crate::runtime::trusted(name, path)?).ok()?;
+            let prefix: Vec<String> = std::iter::once(executable.into_os_string().into_string().ok()?)
+                .chain(argument.map(str::to_owned))
+                .collect();
+            let file = Path::new(&prefix[0]);
+            let checked = crate::runtime::admissible(file, &[root]);
+            let inside = !checked && crate::runtime::admissible(file, &[]);
+            let unasked = checked && crate::runtime::runs_as_batch(&prefix[0]);
+            // Asked once for the life of the process, however many projections run it ([`version_with`]).
+            let python3 = || version_with(&prefix, environment, &[root]).is_some_and(|version| version.starts_with("Python 3."));
+            (inside || unasked || (checked && python3())).then_some(prefix)
+        })
 }
 
 /// This process's `PATH` and `SystemRoot`, which a launcher needs to start, for reports such as `projections doctor`.
-fn own_environment() -> BTreeMap<String, String> {
+pub(crate) fn own_environment() -> BTreeMap<String, String> {
     ["PATH", "SystemRoot"]
         .into_iter()
         .filter_map(|name| Some((name.to_owned(), std::env::var(name).ok()?)))
         .collect()
 }
 
-/// The argv prefix that runs Python 3 for `program` on `path`, remembered for
-/// the life of the process.
-fn interpreter(program: &str, path: &OsStr, environment: &BTreeMap<String, String>) -> Option<Vec<String>> {
-    type Found = Mutex<HashMap<(String, OsString), Option<Vec<String>>>>;
-    static FOUND: OnceLock<Found> = OnceLock::new();
-    let key = (program.to_owned(), path.to_owned());
-    if let Some(found) = FOUND.get_or_init(Found::default).lock().expect("interpreter lock").get(&key) {
-        return found.clone();
+/// Where a candidate interpreter is asked its version ([`reported_version`]).
+#[derive(Clone, Copy)]
+enum Asking<'a> {
+    /// From the temporary directory: the runner's probe without `--trust`, a batch-file launcher too, since the
+    /// extraction then runs it anyway.
+    Away,
+    /// From the temporary directory, for a report (`projections doctor`), which never starts a batch-file launcher: one
+    /// is taken as it is found.
+    Report,
+    /// Where the command runs, under `--trust`, so a version manager selects the project's Python as it will for it.
+    In(&'a Path),
+}
+
+impl Asking<'_> {
+    /// What tells one apart in the interpreter cache.
+    fn key(self) -> (bool, Option<PathBuf>) {
+        match self {
+            Asking::Away => (false, None),
+            Asking::Report => (true, None),
+            Asking::In(directory) => (false, Some(directory.to_path_buf())),
+        }
     }
+}
+
+/// The argv prefix that runs Python 3 for `program` on `path`, found as `finding` allows, by its absolute path. Found
+/// again on each launch, which starts nothing, so a virtual environment a `prepare` step makes earlier on `PATH` is
+/// used next, and an interpreter installed after a miss is found; only each candidate's answer is remembered
+/// ([`answers_python3`]). Each candidate is asked its version as `asking` says.
+fn interpreter(
+    program: &str,
+    path: &OsStr,
+    environment: &BTreeMap<String, String>,
+    finding: crate::runtime::Finding<'_>,
+    asking: Asking<'_>,
+) -> Option<Vec<String>> {
+    let excluded = match finding {
+        crate::runtime::Finding::Untrusted(excluded) => Some(excluded),
+        crate::runtime::Finding::Trusted => None,
+    };
     let other = if program == "python3" { "python" } else { "python3" };
-    let found = [(program, None), (other, None), ("py", Some("-3"))]
+    [(program, None), (other, None), ("py", Some("-3"))]
         .into_iter()
         .find_map(|(name, argument)| {
-            let executable = crate::runtime::which_in(name, path)?;
-            let prefix: Vec<String> = std::iter::once(executable.to_string_lossy().into_owned())
+            let executable = match excluded {
+                Some(excluded) => crate::runtime::spawned(name, path, excluded)?,
+                None => std::path::absolute(crate::runtime::trusted(name, path)?).ok()?,
+            };
+            // A path that isn't Unicode can't be kept as is in the argv, so it's passed over rather than changed.
+            let prefix: Vec<String> = std::iter::once(executable.into_os_string().into_string().ok()?)
                 .chain(argument.map(str::to_owned))
                 .collect();
-            is_python3(&prefix, environment).then_some(prefix)
-        });
-    FOUND
-        .get_or_init(Found::default)
+            match asking {
+                Asking::Report if crate::runtime::runs_as_batch(&prefix[0]) => Some(prefix),
+                _ => answers_python3(&prefix, environment, finding.excluded(), asking).then_some(prefix),
+            }
+        })
+}
+
+/// Whether `prefix` runs Python 3 ([`is_python3`]), asked as `asking` says with `environment`, remembered for the life
+/// of the process by all of those, the exclusions and the file it starts as it is now ([`file_identity`]), so a probe
+/// with another environment (another `PYENV_VERSION`), asked another way, or of a file since replaced is asked again.
+/// Only a Python 3 answer is remembered: one that isn't is asked again on the next launch.
+/// At most [`constants::MAX_INTERPRETER_ANSWERS`] are kept.
+fn answers_python3(prefix: &[String], environment: &BTreeMap<String, String>, excluded: &[&Path], asking: Asking<'_>) -> bool {
+    type Key = (
+        Vec<String>,
+        FileIdentity,
+        BTreeMap<String, String>,
+        Vec<PathBuf>,
+        (bool, Option<PathBuf>),
+    );
+    type Answered = Mutex<std::collections::HashSet<Key>>;
+    static ANSWERED: OnceLock<Answered> = OnceLock::new();
+    let directory = match asking {
+        Asking::In(directory) => Some(directory),
+        Asking::Away | Asking::Report => None,
+    };
+    let Some(identity) = file_identity(&prefix[0]) else {
+        return false;
+    };
+    let key = (
+        prefix.to_vec(),
+        identity,
+        environment.clone(),
+        excluded.iter().map(|path| path.to_path_buf()).collect(),
+        asking.key(),
+    );
+    if ANSWERED
+        .get_or_init(Answered::default)
         .lock()
         .expect("interpreter lock")
-        .insert(key, found.clone());
-    found
+        .contains(&key)
+    {
+        return true;
+    }
+    // Only a yes is kept: a shim that can't find its Python yet may find one a `prepare` step installs, unchanged itself.
+    if !is_python3(prefix, environment, excluded, directory) {
+        return false;
+    }
+    let mut answers = ANSWERED.get_or_init(Answered::default).lock().expect("interpreter lock");
+    // Each extraction's own temporary directories make its environment, and so its key, its own: kept to a bound in a
+    // long-lived host, at the cost of asking again.
+    if answers.len() >= constants::MAX_INTERPRETER_ANSWERS {
+        answers.clear();
+    }
+    answers.insert(key);
+    true
+}
+
+/// A file as it is now: its size and modification time, which a file replaced at the same path changes.
+type FileIdentity = (u64, Option<std::time::SystemTime>);
+
+/// `file`'s [`FileIdentity`], following links; `None` when it can't be read.
+fn file_identity(file: &str) -> Option<FileIdentity> {
+    let metadata = std::fs::metadata(file).ok()?;
+    Some((metadata.len(), metadata.modified().ok()))
 }
 
 /// Whether `prefix` runs Python 3, by its `--version` (Python 3 prints it on
@@ -197,34 +370,86 @@ fn interpreter(program: &str, path: &OsStr, environment: &BTreeMap<String, Strin
 /// Microsoft Store's `python3` alias with no Python installed) or that runs
 /// past a few seconds doesn't count. A plain argument suits every launcher,
 /// including the batch-file shims of version managers.
-fn is_python3(prefix: &[String], environment: &BTreeMap<String, String>) -> bool {
-    reported_version(prefix, environment).is_some_and(|version| version.starts_with("Python 3."))
+fn is_python3(prefix: &[String], environment: &BTreeMap<String, String>, excluded: &[&Path], directory: Option<&Path>) -> bool {
+    reported_version(prefix, environment, excluded, directory).is_some_and(|version| version.starts_with("Python 3."))
 }
 
 /// The version an interpreter `prefix` (as [`find`] returns it, or an interpreter's path) reports with this process's
-/// `PATH`, as it prints it (`Python 3.12.3`), remembered for the life of the process; `None` when it doesn't run.
-pub fn version(prefix: &[String]) -> Option<String> {
-    type Reported = Mutex<HashMap<Vec<String>, Option<String>>>;
+/// `PATH`, as it prints it (`Python 3.12.3`), remembered for the life of the process; `None` when it doesn't run, or is
+/// a batch-file launcher, which a report never runs ([`crate::runtime::runs_as_batch`]), or isn't named by its absolute
+/// path ([`reported_version`]).
+pub fn version(prefix: &[String], excluded: &[&Path]) -> Option<String> {
+    version_with(prefix, &own_environment(), excluded)
+}
+
+/// [`version`], asked with `environment`, and remembered by it too, and by the way it was asked ([`Asking::Report`]), so
+/// no probe asked another way (a trusted one where its command runs) is ever taken for it.
+fn version_with(prefix: &[String], environment: &BTreeMap<String, String>, excluded: &[&Path]) -> Option<String> {
+    type Key = (
+        Vec<String>,
+        FileIdentity,
+        Vec<PathBuf>,
+        BTreeMap<String, String>,
+        (bool, Option<PathBuf>),
+    );
+    type Reported = Mutex<HashMap<Key, Option<String>>>;
     static REPORTED: OnceLock<Reported> = OnceLock::new();
-    if let Some(reported) = REPORTED.get_or_init(Reported::default).lock().expect("version lock").get(prefix) {
+    // Only the file a lookup without trust would start, outside `excluded`: a path from another resolver may name one
+    // Windows would start another file for (`python` beside `python.exe`).
+    if crate::runtime::runs_as_batch(&prefix[0]) || !crate::runtime::admissible(Path::new(&prefix[0]), excluded) {
+        return None;
+    }
+    let key = (
+        prefix.to_vec(),
+        file_identity(&prefix[0])?,
+        excluded.iter().map(|path| path.to_path_buf()).collect(),
+        environment.clone(),
+        Asking::Report.key(),
+    );
+    if let Some(reported) = REPORTED.get_or_init(Reported::default).lock().expect("version lock").get(&key) {
         return reported.clone();
     }
-    let reported = reported_version(prefix, &own_environment());
+    let reported = reported_version(prefix, environment, excluded, None);
     REPORTED
         .get_or_init(Reported::default)
         .lock()
         .expect("version lock")
-        .insert(prefix.to_vec(), reported.clone());
+        .insert(key, reported.clone());
     reported
 }
 
-/// What `prefix --version` prints on stdout, trimmed, when it exits successfully within a few seconds.
-fn reported_version(prefix: &[String], environment: &BTreeMap<String, String>) -> Option<String> {
+/// What `prefix --version` prints on stdout, trimmed, when it exits successfully within a few seconds; `None` for a
+/// `prefix` whose program isn't an absolute path, which every lookup here gives. It runs in `directory` (under `--trust`,
+/// where the command runs), else in the temporary directory, never the checkout, so a version manager's shim never
+/// reads the repository's version file (`.python-version`, `.tool-versions`); a batch-file launcher (a `python.bat`
+/// shim) runs without the temporary directory or one in `excluded` on its own search
+/// ([`crate::runtime::batch_environment`]).
+fn reported_version(
+    prefix: &[String],
+    environment: &BTreeMap<String, String>,
+    excluded: &[&Path],
+    directory: Option<&Path>,
+) -> Option<String> {
+    if !Path::new(&prefix[0]).is_absolute() {
+        return None;
+    }
+    // Without trust, only from a fresh directory in a temporary directory outside the repository, or not at all; only
+    // that directory, not every one beside it, is kept off the probe's search path.
+    let scratch = match directory {
+        Some(_) => None,
+        None => Some(crate::runtime::probe_directory(excluded)?),
+    };
+    let mut excluded = excluded.to_vec();
+    excluded.extend(scratch.as_ref().map(tempfile::TempDir::path));
     let Ok(mut child) = Command::new(&prefix[0])
+        .current_dir(directory.or(scratch.as_ref().map(tempfile::TempDir::path))?)
         .args(&prefix[1..])
         .arg("--version")
         .env_clear()
         .envs(environment)
+        // What it runs by a bare name is never found in the repository or a relative directory either.
+        .envs(crate::runtime::probe_path(environment, &excluded))
+        .envs(crate::runtime::batch_environment(&prefix[0], environment, &excluded))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -252,288 +477,8 @@ fn reported_version(prefix: &[String], environment: &BTreeMap<String, String>) -
     (status.success() && read).then(|| output.trim().to_owned())
 }
 
+mod constants;
+mod probe;
+
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_module_of_the_package_is_embedded() {
-        let package = Path::new(env!("CARGO_MANIFEST_DIR")).join("python/projections");
-        let mut modules: Vec<String> = std::fs::read_dir(&package)
-            .unwrap()
-            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-            .filter(|name| name.ends_with(".py"))
-            .map(|name| format!("bundled/projections/{name}"))
-            .chain(["sitecustomize.py".to_owned()])
-            .collect();
-        modules.sort();
-        let mut embedded: Vec<String> = FILES.iter().map(|(name, _)| (*name).to_owned()).collect();
-        embedded.sort();
-        assert_eq!(
-            embedded,
-            modules,
-            "packages/cli/src/python.rs embeds every module of {}",
-            package.display()
-        );
-    }
-
-    #[test]
-    fn the_module_goes_before_a_pythonpath_passed_through() {
-        let mut environment = BTreeMap::new();
-        prepend(&mut environment, "/cache/python", ':');
-        assert_eq!(environment[VARIABLE], "/cache/python");
-        environment.insert(VARIABLE.into(), "/mine".into());
-        prepend(&mut environment, "/cache/python", ':');
-        assert_eq!(environment[VARIABLE], "/cache/python:/mine");
-    }
-
-    #[test]
-    fn importing_the_module_leaves_its_cache_directory_as_it_was_unpacked() {
-        let Some(python) = find("python3") else { return };
-        let base = tempfile::tempdir().unwrap();
-        let directory = directory_in(base.path()).unwrap();
-        let mut environment: BTreeMap<String, String> = std::env::vars().filter(|(name, _)| name != NO_BYTECODE).collect();
-        prepend(&mut environment, directory.to_str().unwrap(), SEPARATOR);
-        // Where this Python keeps a module's bytecode: next to it, or under a prefix it is configured with.
-        let output = Command::new(&python[0])
-            .args(&python[1..])
-            .args([
-                "-c",
-                "import importlib.util, projections; print(importlib.util.cache_from_source(projections.__file__))",
-            ])
-            .env_clear()
-            .envs(&environment)
-            .output()
-            .unwrap();
-        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-        let bytecode = PathBuf::from(String::from_utf8(output.stdout).unwrap().trim());
-        assert!(!bytecode.exists(), "Python wrote {}", bytecode.display());
-        assert!(!directory.join("bundled/projections/__pycache__").exists());
-        assert!(!directory.join("__pycache__").exists());
-    }
-
-    #[test]
-    fn the_module_unpacks_into_the_cache() {
-        let base = tempfile::tempdir().unwrap();
-        let directory = directory_in(base.path()).unwrap();
-        let module = std::fs::read_to_string(directory.join("bundled/projections/__init__.py")).unwrap();
-        assert!(module.contains("def result("), "{module}");
-        assert_eq!(directory_in(base.path()).unwrap(), directory, "a second use reuses it");
-    }
-
-    /// Runs `script` with this machine's Python 3 in `cwd`, the module's `directory` first on `PYTHONPATH` and then
-    /// `after`, as the runner runs an extractor: its stdout and stderr, or its stderr when it failed.
-    fn run_python(python: &[String], directory: &Path, after: &[&Path], cwd: &Path, script: &str) -> Result<(String, String), String> {
-        let mut environment: BTreeMap<String, String> = own_environment();
-        let passed = std::env::join_paths(after).unwrap().to_string_lossy().into_owned();
-        if !passed.is_empty() {
-            environment.insert(VARIABLE.into(), passed);
-        }
-        prepend(&mut environment, directory.to_str().unwrap(), SEPARATOR);
-        let output = Command::new(&python[0])
-            .args(&python[1..])
-            .args(["-c", script])
-            .current_dir(cwd)
-            .env_clear()
-            .envs(&environment)
-            .stdin(Stdio::null())
-            .output()
-            .unwrap();
-        let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
-        if output.status.success() {
-            Ok((String::from_utf8(output.stdout).unwrap(), stderr))
-        } else {
-            Err(stderr)
-        }
-    }
-
-    #[test]
-    fn an_installed_sdk_comes_first_and_the_bundled_one_only_when_there_is_none() {
-        let Some(python) = find("python3") else { return };
-        let base = tempfile::tempdir().unwrap();
-        let directory = directory_in(base.path()).unwrap();
-        let project = tempfile::tempdir().unwrap();
-        // The extractor's own directory holds definitions in `projections/`, a namespace package that holds no SDK.
-        std::fs::create_dir_all(project.path().join("projections")).unwrap();
-        let script = "import sys, projections\nsys.stdout.write(getattr(projections, 'pinned', None) or type(projections.result).__name__)\nsys.stderr.write('progress')";
-        let (stdout, stderr) = run_python(&python, &directory, &[], project.path(), script).unwrap();
-        assert_eq!(stdout, "function", "with nothing installed, the bundled module");
-        // Last, and on a line of its own after stderr that didn't end its own.
-        assert_eq!(stderr.lines().last(), Some(FALLBACK), "{stderr}");
-        assert!(fallback_warning(&stderr).is_some());
-
-        // A stand-in for an older SDK than the one bundled, as the project's environment might pin.
-        let installed = tempfile::tempdir().unwrap();
-        let sdk = installed.path().join("projections");
-        std::fs::create_dir_all(&sdk).unwrap();
-        std::fs::write(sdk.join("__init__.py"), "pinned = 'installed'\n").unwrap();
-        let (stdout, stderr) = run_python(&python, &directory, &[installed.path()], project.path(), script).unwrap();
-        assert_eq!(stdout, "installed");
-        assert!(fallback_warning(&stderr).is_none(), "{stderr}");
-
-        // An installed SDK that fails to import fails as it would without the runner.
-        std::fs::write(sdk.join("__init__.py"), "raise ImportError('broken pin')\n").unwrap();
-        let stderr = run_python(&python, &directory, &[installed.path()], project.path(), script).unwrap_err();
-        assert!(stderr.contains("broken pin"), "{stderr}");
-        assert!(fallback_warning(&stderr).is_none(), "{stderr}");
-    }
-
-    #[test]
-    fn an_sdk_another_finder_provides_comes_first_and_asking_for_one_says_nothing() {
-        let Some(python) = find("python3") else { return };
-        let base = tempfile::tempdir().unwrap();
-        let directory = directory_in(base.path()).unwrap();
-        // A finder of its own, as an editable install adds one, providing a stand-in SDK from outside `sys.path`.
-        let editable = tempfile::tempdir().unwrap();
-        let sdk = editable.path().join("source/projections");
-        std::fs::create_dir_all(&sdk).unwrap();
-        std::fs::write(sdk.join("__init__.py"), "pinned = 'editable'\n").unwrap();
-        let finder = editable.path().join("finder");
-        std::fs::create_dir_all(&finder).unwrap();
-        std::fs::write(
-            finder.join("sitecustomize.py"),
-            format!(
-                "import importlib.machinery, sys\n\
-                 class Editable:\n    \
-                 @classmethod\n    \
-                 def find_spec(cls, name, path=None, target=None):\n        \
-                 return importlib.machinery.PathFinder.find_spec(name, [{source:?}]) if name == 'projections' else None\n\
-                 sys.meta_path.append(Editable)\n",
-                source = sdk.parent().unwrap().to_str().unwrap()
-            ),
-        )
-        .unwrap();
-        // Beside a `projections/` folder of definitions, which `sys.path` offers as a namespace package first.
-        std::fs::create_dir_all(editable.path().join("projections")).unwrap();
-        let (stdout, stderr) = run_python(
-            &python,
-            &directory,
-            &[&finder],
-            editable.path(),
-            "import projections; print(projections.pinned)",
-        )
-        .unwrap();
-        assert_eq!(stdout.trim(), "editable");
-        assert!(fallback_warning(&stderr).is_none(), "{stderr}");
-
-        // An exit handler the extractor registered before it imported the bundled copy still writes before the notice.
-        let early = "import atexit, sys\natexit.register(lambda: sys.stderr.write('x' * 100000))\nimport projections";
-        let (_, stderr) = run_python(&python, &directory, &[], editable.path(), early).unwrap();
-        assert_eq!(stderr.lines().last(), Some(FALLBACK));
-
-        // Probing for the SDK imports nothing, so the extractor didn't run with the bundled copy.
-        let probe = "import importlib.util; print(importlib.util.find_spec('projections') is not None)";
-        let (stdout, stderr) = run_python(&python, &directory, &[], editable.path(), probe).unwrap();
-        assert_eq!(stdout.trim(), "True");
-        assert!(fallback_warning(&stderr).is_none(), "{stderr}");
-    }
-
-    #[test]
-    fn a_sitecustomize_the_fallback_hides_still_runs() {
-        let Some(python) = find("python3") else { return };
-        let base = tempfile::tempdir().unwrap();
-        let directory = directory_in(base.path()).unwrap();
-        let theirs = tempfile::tempdir().unwrap();
-        std::fs::write(
-            theirs.path().join("sitecustomize.py"),
-            "import builtins\nbuiltins.CUSTOMIZED = 'theirs'\n",
-        )
-        .unwrap();
-        let (stdout, stderr) = run_python(
-            &python,
-            &directory,
-            &[theirs.path()],
-            theirs.path(),
-            "import sys, projections\nsys.stdout.write(CUSTOMIZED)",
-        )
-        .unwrap();
-        assert_eq!(stdout, "theirs");
-        assert!(fallback_warning(&stderr).is_some(), "{stderr}");
-    }
-
-    #[test]
-    fn the_runner_finds_the_line_the_fallback_writes() {
-        let module = String::from_utf8_lossy(FILES.iter().find(|(name, _)| *name == "sitecustomize.py").unwrap().1);
-        assert!(module.contains(&format!("\"\\n{FALLBACK}\\n\"")), "{module}");
-        let warning = fallback_warning(&format!("noise\r\n{FALLBACK}\r\n")).unwrap();
-        assert_eq!(warning.message, &FALLBACK["warning: ".len()..]);
-        assert!(fallback_warning("warning: something else\n").is_none());
-    }
-
-    /// A search path holding stand-in launchers, each printing a version of Python with this major version.
-    fn launchers(versions: &[(&str, &str)]) -> (tempfile::TempDir, BTreeMap<String, String>) {
-        let directory = tempfile::tempdir().unwrap();
-        for (name, version) in versions {
-            let path = launcher(directory.path(), name);
-            #[cfg(unix)]
-            crate::test_support::write_executable(&path, &format!("#!/bin/sh\necho Python {version}.12.0\n"));
-            #[cfg(windows)]
-            std::fs::write(&path, format!("@echo Python {version}.12.0\r\n")).unwrap();
-        }
-        let mut environment = BTreeMap::from([("PATH".to_owned(), directory.path().to_string_lossy().into_owned())]);
-        if let Ok(root) = std::env::var("SystemRoot") {
-            environment.insert("SystemRoot".into(), root);
-        }
-        (directory, environment)
-    }
-
-    fn launcher(directory: &Path, name: &str) -> PathBuf {
-        directory.join(if cfg!(windows) { format!("{name}.cmd") } else { name.to_owned() })
-    }
-
-    fn argv(parts: &[&str]) -> Vec<String> {
-        parts.iter().map(|part| (*part).to_owned()).collect()
-    }
-
-    #[test]
-    fn a_bare_python3_runs_python_when_python3_is_missing_or_python_2() {
-        let (directory, environment) = launchers(&[("python", "3")]);
-        let python = launcher(directory.path(), "python").to_string_lossy().into_owned();
-        assert_eq!(
-            *launch(&argv(&["python3", "x.py"]), &environment).unwrap(),
-            [python.clone(), "x.py".into()]
-        );
-        let (directory, environment) = launchers(&[("python3", "2"), ("python", "3")]);
-        let python = launcher(directory.path(), "python").to_string_lossy().into_owned();
-        assert_eq!(*launch(&argv(&["python3", "x.py"]), &environment).unwrap(), [python, "x.py".into()]);
-    }
-
-    #[test]
-    fn the_name_as_written_comes_first_then_the_py_launcher() {
-        let (directory, environment) = launchers(&[("python3", "3"), ("python", "3"), ("py", "3")]);
-        let named = |name: &str| launcher(directory.path(), name).to_string_lossy().into_owned();
-        assert_eq!(
-            *launch(&argv(&["python", "x.py"]), &environment).unwrap(),
-            [named("python"), "x.py".into()]
-        );
-        assert_eq!(
-            *launch(&argv(&["python3", "x.py"]), &environment).unwrap(),
-            [named("python3"), "x.py".into()]
-        );
-        let (directory, environment) = launchers(&[("python", "2"), ("py", "3")]);
-        let py = launcher(directory.path(), "py").to_string_lossy().into_owned();
-        assert_eq!(
-            *launch(&argv(&["python", "x.py"]), &environment).unwrap(),
-            [py, "-3".into(), "x.py".into()]
-        );
-    }
-
-    #[test]
-    fn no_python_3_fails_with_what_was_tried() {
-        let (_directory, environment) = launchers(&[("python", "2")]);
-        let error = launch(&argv(&["python3", "x.py"]), &environment).unwrap_err();
-        assert!(format!("{error:#}").contains("none of python3, python or py -3"), "{error:#}");
-    }
-
-    #[test]
-    fn other_programs_and_paths_run_as_written() {
-        let environment = BTreeMap::new();
-        for written in [
-            argv(&["node", "x.mjs"]),
-            argv(&["./python3", "x.py"]),
-            argv(&["python3.12", "x.py"]),
-        ] {
-            assert!(matches!(launch(&written, &environment).unwrap(), Cow::Borrowed(_)), "{written:?}");
-        }
-    }
-}
+mod tests;

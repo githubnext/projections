@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
+import {mkdir, mkdtemp, rm, writeFile} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 import test from 'node:test'
 import {normalizePath, parseConsidered, parseFormatCheck, parseProblems, parseStalePages, tail} from '../src/lib/problems.ts'
 import {counts} from '../src/commands/work/test.ts'
+import {crashBacktrace} from '../src/lib/swift-problems.ts'
 import {compareVersions, satisfies} from '../src/lib/versions.ts'
 import {isString, parseJson, present, recordOf, shape} from '../src/lib/guards.ts'
 
@@ -34,6 +38,73 @@ test('MSBuild, C# compiler and dotnet format diagnostics, each once', () => {
     {file: 'sdk-dotnet/Lib/Say.cs', line: 15, message: 'IDE0055: Fix formatting'},
     {file: 'sdk-dotnet/Lib/Lib.csproj', line: undefined, message: 'NU1004: The package reference Foo is not in the lock file.'},
   ])
+})
+
+test("Swift's compiler errors, Swift Testing's issues and a fatal error, located in the package", async () => {
+  const repository = (await mkdtemp(join(tmpdir(), 'problems-swift-'))).replaceAll('\\', '/')
+  try {
+    for (const file of [
+      'sdk-swift/Tests/ProjectionsExtractorTests/SubjectTests.swift',
+      'sdk-swift/Sources/ProjectionsExtractor/Request.swift',
+    ]) {
+      await mkdir(join(repository, file, '..'), {recursive: true})
+      await writeFile(join(repository, file), '')
+    }
+    const output = [
+      `${repository}/sdk-swift/Sources/A.swift:12:5: error: cannot find x in scope`,
+      '◇ Test listsFiles() started.',
+      '✘ Test listsFiles() recorded an issue at SubjectTests.swift:22:9: Expectation failed: (files → []) == ["a"]',
+      'ProjectionsExtractor/Request.swift:80: Fatal error: Unexpectedly found nil while unwrapping an Optional value',
+      '✘ Test missing() recorded an issue at Elsewhere.swift:3:1: Issue recorded',
+      '*** Program crashed: Bad pointer dereference at 0x0000000000000008 ***',
+      `3 [ra] 0x00007f0012345678 ToolTests.runsATool() + 64 in ProjectionsExtractorTests at ${repository}/sdk-swift/Tests/ProjectionsExtractorTests/SubjectTests.swift:9:5`,
+      '4 [ra] 0x00007f0012345680 swift_task_run + 12 in libswift_Concurrency.so at /swift/Task.swift:44',
+      '✘ Test run with 47 tests failed after 1.2 seconds with 2 issues.',
+    ].join('\n')
+    assert.deepEqual(parseProblems(output, repository, 'sdk-swift'), [
+      {file: 'sdk-swift/Sources/A.swift', line: 12, message: 'error: cannot find x in scope'},
+      {
+        file: 'sdk-swift/Tests/ProjectionsExtractorTests/SubjectTests.swift',
+        line: 22,
+        message: 'listsFiles(): Expectation failed: (files → []) == ["a"]',
+      },
+      {
+        file: 'sdk-swift/Sources/ProjectionsExtractor/Request.swift',
+        line: 80,
+        message: 'Fatal error: Unexpectedly found nil while unwrapping an Optional value',
+      },
+      {file: 'sdk-swift/Elsewhere.swift', line: 3, message: 'missing(): Issue recorded'},
+      {file: 'sdk-swift', line: undefined, message: 'Program crashed: Bad pointer dereference at 0x0000000000000008'},
+      {file: 'sdk-swift/Tests/ProjectionsExtractorTests/SubjectTests.swift', line: 9, message: 'crashed in ToolTests.runsATool() + 64'},
+    ])
+  } finally {
+    await rm(repository, {recursive: true, force: true})
+  }
+})
+
+test("a crash outside the package's sources keeps what ran before it and the crashed thread's frames", () => {
+  const output = [
+    ...Array.from({length: 12}, (_, index) => `◇ Test test${index}() started.`),
+    '',
+    '*** Program crashed: Bad pointer dereference at 0x0000000000000007 ***',
+    '',
+    'Thread 3 crashed:',
+    '',
+    '0 0x00007f0000000001 swift_release + 12 in libswiftCore.so',
+    '1 [ra] 0x00007f0000000002 closure in Process.run() + 40 in libFoundation.so at /swift/Process.swift:900:7',
+    '',
+    'Registers:',
+    'rax 0x0000000000000007',
+    '✘ Test run with 72 tests failed.',
+  ].join('\n')
+  assert.deepEqual(crashBacktrace(output), [
+    ...Array.from({length: 8}, (_, index) => `◇ Test test${index + 4}() started.`),
+    '*** Program crashed: Bad pointer dereference at 0x0000000000000007 ***',
+    'Thread 3 crashed:',
+    '0 0x00007f0000000001 swift_release + 12 in libswiftCore.so',
+    '1 [ra] 0x00007f0000000002 closure in Process.run() + 40 in libFoundation.so at /swift/Process.swift:900:7',
+  ])
+  assert.equal(crashBacktrace('✘ Test run with 72 tests failed.'), undefined)
 })
 
 test('ESLint stylish output', () => {
@@ -108,6 +179,40 @@ test('node:test spec reporter failures, at the failing assertion', () => {
   assert.deepEqual(counts(output), {passed: 1, failed: 2})
 })
 
+test('dotnet test failures, named, at their first frame with a source line', () => {
+  const output = [
+    'Running tests from /repo/sdk-dotnet/test/A.Tests/bin/Debug/net10.0/A.Tests.dll (net10.0|x64)',
+    'failed A.Tests.HelperTests.TheCacheStaysItsOwn (19ms)',
+    '  from /repo/sdk-dotnet/test/A.Tests/bin/Debug/net10.0/A.Tests.dll (net10.0|x64)',
+    '  Assert.Null() Failure: Value is not null',
+    '  Expected: null',
+    '  Actual:   "/tmp/packages"',
+    '    at A.Tests.HelperTests.TheCacheStaysItsOwn() in /repo/sdk-dotnet/test/A.Tests/HelperTests.cs:42',
+    '    at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)',
+    'failed A.Tests.PathsTests.Reads(name: "a b") (1s 204ms)',
+    '  from /repo/sdk-dotnet/test/A.Tests/bin/Debug/net10.0/A.Tests.dll (net10.0|x64)',
+    '  System.IO.IOException : Cannot open /repo/a.txt',
+    '  Stack Trace:',
+    '    at A.NoFollow.OpenBeneath(String root, String relative) in /repo/sdk-dotnet/A/NoFollow.cs:line 7',
+    'failed A.Tests.PathsTests.Hangs (5ms)',
+    '  from /repo/sdk-dotnet/test/A.Tests/bin/Debug/net10.0/A.Tests.dll (net10.0|x64)',
+    'Test run summary: Failed!',
+  ].join('\n')
+  assert.deepEqual(parseProblems(output, root), [
+    {
+      file: 'sdk-dotnet/test/A.Tests/HelperTests.cs',
+      line: 42,
+      message: 'A.Tests.HelperTests.TheCacheStaysItsOwn: Assert.Null() Failure: Value is not null Expected: null Actual:   "/tmp/packages"',
+    },
+    {
+      file: 'sdk-dotnet/A/NoFollow.cs',
+      line: 7,
+      message: 'A.Tests.PathsTests.Reads(name: "a b"): System.IO.IOException : Cannot open /repo/a.txt',
+    },
+    {file: undefined, line: undefined, message: 'A.Tests.PathsTests.Hangs: failed'},
+  ])
+})
+
 test('check scripts: path:line: message and path: message', () => {
   assert.deepEqual(
     parseProblems(
@@ -138,6 +243,15 @@ test('oxfmt lists, stale reference pages, counts and tails', () => {
   )
   assert.deepEqual(counts('test result: ok. 12 passed; 0 failed; 0 ignored\n  3 passed (2.1s)\n  1 failed\n'), {passed: 15, failed: 1})
   assert.deepEqual(counts('Test run summary: Failed!\n  total: 5\n  failed: 1\n  succeeded: 4\n  skipped: 0\n'), {passed: 4, failed: 1})
+  assert.deepEqual(counts('Test run summary: Passed!\r\n  total: 5\r\n  failed: 0\r\n  succeeded: 5\r\n'), {passed: 5, failed: 0})
+  assert.deepEqual(counts('\u001b[32m  succeeded: 5\u001b[m\r\n\u001b[31m  failed: 1\u001b[m\r\n'), {passed: 5, failed: 1})
+  assert.deepEqual(counts('Finished in 0.1 seconds\n1 doctest, 17 tests, 2 failures\n'), {passed: 16, failed: 2})
+  assert.deepEqual(counts('1 doctest, 30 tests, 0 failures, 29 excluded, 1 skipped\n'), {passed: 1, failed: 0}, 'only those that ran')
+  assert.deepEqual(counts('2 tests, 0 failures (1 excluded)\n'), {passed: 1, failed: 0})
+  assert.deepEqual(counts('1 test, 0 failures (1 excluded)\n'), {passed: 0, failed: 0})
+  assert.deepEqual(counts('1 doctest, 7 tests, 1 failure, 2 excluded, 1 skipped\n'), {passed: 4, failed: 1})
+  assert.deepEqual(counts('Result: 18 passed (1 doctest, 17 tests)\n'), {passed: 18, failed: 0})
+  assert.deepEqual(counts('Result: 1/2 passed, 1 skipped\nFailed: 1 test\n'), {passed: 1, failed: 1})
   assert.deepEqual(counts('nothing'), {})
   assert.deepEqual(tail('a\n\n\x1b[31mb\x1b[0m\nc\n', 2), ['b', 'c'])
   assert.equal(normalizePath('file:///repo/x/y.ts', root), 'x/y.ts')

@@ -9,6 +9,11 @@ import type {IconVariant} from '@githubnext/projections-renderer-sdk/protocol'
  */
 export const frameSizeTolerance = 1
 
+// messages.ts
+
+/** The language the host's messages are formatted in, their plurals and numbers included: English, its catalog's. */
+export const hostMessagesLocale = 'en'
+
 // app-theme.ts
 
 /** The contrast steps between stacked surfaces, as the token set's defaults have them. */
@@ -307,11 +312,6 @@ export const utilitySide = 12
 
 /** The longest seed accepted, as JSON text. */
 export const themeSeedMaxLength = 4096
-
-// github-theme.ts
-
-/** GitHub's corner radii as renderer radius tokens: `borderRadius-small`, `-medium` and `-large`. */
-export const githubRadii = {'radius-sm': '3px', radius: '6px', 'radius-lg': '12px'} as const
 
 // app-theme.ts
 

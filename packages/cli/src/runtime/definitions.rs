@@ -24,9 +24,6 @@ impl Runner {
     fn scan(&self, revision: &Revision) -> Result<(Vec<Value>, Vec<Value>)> {
         let mut definitions = BTreeMap::new();
         let mut invalid = Vec::new();
-        // Where each valid definition came from, to tell a projection defined in both layouts.
-        let mut sources: BTreeMap<String, layout::DefinitionFile> = BTreeMap::new();
-        let mut flat = Vec::new();
         let mut files = Vec::new();
         for relative in definition_directories() {
             // A symlinked definition directory, or parent of one, is refused.
@@ -47,7 +44,7 @@ impl Runner {
                     .map(|file| (relative.clone(), file)),
             );
         }
-        // Folders first, so a flat file that repeats a folder's projection is the one reported.
+        // Folders first, so a flat file left beside its projection's folder can make that projection invalid.
         files.sort_by_key(|(_, file)| file.layout);
         let names: Vec<String> = files.iter().map(|(_, file)| file.path.clone()).collect();
         let contents = self.read_files(revision, &names, 1024 * 1024)?;
@@ -55,12 +52,20 @@ impl Runner {
             let path = PathBuf::from(&file.path);
             let text = String::from_utf8_lossy(&raw).into_owned();
             let parsed = artifact::parse(&text);
+            let package = parsed.as_ref().ok().and_then(|value| package_file(&path, value));
+            if file.layout == layout::Layout::Flat && package.is_none() {
+                let (id, error) = flat_file(revision, &relative, &file.path, parsed.as_ref().ok());
+                // One left beside its projection's folder makes that projection invalid too, until it's deleted.
+                definitions.remove(&id);
+                invalid.push(super::catalogs::invalid_file(&file.path, &text, Some(id), &error));
+                continue;
+            }
             let checked = parsed
                 .as_ref()
                 .map_err(|error| anyhow!("{error:#}"))
                 // A newer Projections' definition says so, rather than failing on what this one doesn't know.
                 .and_then(|value| crate::newer::readable_definition(&file.path, value))
-                .and_then(|value| match package_file(&path, value) {
+                .and_then(|value| match package {
                     Some(what) => bail!(
                         "This looks like {what}, not a projection definition: every .json file directly in a definition directory is a definition. Move it, with the extractor's code it belongs to, into a subfolder such as {relative}/<projection>/"
                     ),
@@ -76,29 +81,19 @@ impl Runner {
                             file.path
                         );
                     }
-                    if let Some(other) = sources.get(&id)
-                        && other.layout != file.layout
-                    {
-                        bail!(
-                            "Projection {id} is defined in both layouts: {} and the deprecated flat {}. Keep {}, and delete {} or move what it holds into the folder",
-                            other.path,
-                            file.path,
-                            other.path,
-                            file.path
-                        );
-                    }
                     ensure!(
                         !definitions.contains_key(&id),
                         "Duplicate projection {id}: another definition file defines it"
                     );
                     Ok((id, definition))
+                })
+                // Its catalogs are part of it: one that isn't valid makes it invalid, reported at the catalog's file.
+                .and_then(|(id, definition)| {
+                    self.check_catalogs(revision, &relative, &id, &definition)?;
+                    Ok((id, definition))
                 });
             match checked {
                 Ok((id, definition)) => {
-                    if file.layout == layout::Layout::Flat {
-                        flat.push((file.path.clone(), layout::folder_definition(&relative, &id)));
-                    }
-                    sources.insert(id.clone(), file);
                     definitions.insert(id, definition);
                 }
                 Err(error) => {
@@ -107,19 +102,13 @@ impl Runner {
                         .clone()
                         .or_else(|| parsed.ok().and_then(|value| value["id"].as_str().map(str::to_owned)))
                         .or_else(|| path.file_stem().map(|stem| stem.to_string_lossy().into_owned()));
-                    // A projection defined in both layouts is defined by neither.
-                    if let Some(id) = &id
-                        && sources.get(id).is_some_and(|other| other.layout != file.layout)
-                    {
-                        definitions.remove(id);
-                    }
-                    invalid.push(invalid_definition(&file.path, &text, id, &error));
+                    invalid.push(super::catalogs::invalid_file(&file.path, &text, id, &error));
                 }
             }
         }
         // A later layout's definitions are listed as ones this CLI can't read, so a repository that uses a newer
         // Projections says to upgrade rather than defining nothing. One with the same ID in a layout this CLI reads
-        // (a flat file, another definition directory) doesn't stand in for it: the projection is defined by neither.
+        // (another definition directory) doesn't stand in for it: the projection is defined by neither.
         let newer = crate::newer::layout_definitions(&revision.files);
         definitions.retain(|id, _| !crate::newer::defines(&newer, id));
         invalid.extend(
@@ -127,7 +116,6 @@ impl Runner {
                 .into_iter()
                 .map(|(path, folder, message)| invalid_definition(&path, "", Some(folder), &anyhow!(message))),
         );
-        layout::warn_flat(&self.repo, &flat);
         // A trial never stands in for a definition file, valid or not (see `require_definition_file_valid`).
         for trial in self.trials.iter() {
             let id = trial["id"].as_str().unwrap_or_default().to_owned();
@@ -225,7 +213,10 @@ impl Runner {
             .into_iter()
             .find(|definition| definition["id"] == id)
             .or_else(|| builtin_default(id))
-            .with_context(|| format!("Projection {id} is not defined in {}", revision.repository["ref"]))
+            .ok_or_else(|| {
+                let message = format!("Projection {id} is not defined in {}", revision.repository["ref"]);
+                anyhow::Error::new(super::fallback::Undefined(message))
+            })
     }
 
     /// Whether a revision defines projection `id`, validly or not; a built-in
@@ -250,22 +241,26 @@ impl Runner {
     /// means something else in another project), and, in sorted order, the
     /// repository path and bytes of every file under its extractor's and
     /// comparator's declared sources (not its renderer's: see
-    /// [`artifact::extraction_sources`]).
+    /// [`artifact::extraction_sources`]), but for its catalogs.
     pub(super) fn definition_digest(&self, definition: &Value, revision: &Revision) -> Result<String> {
         let mut files = BTreeSet::new();
+        // The definition's catalogs word it without changing what it extracts, so they never change its digest.
+        let catalogs = super::catalogs::catalogs_prefix(revision, definition);
         for source in artifact::extraction_sources(definition) {
             revision.require_materialized(&source, "Declared source")?;
-            let before = files.len();
+            let mut found = false;
             for filename in &revision.files {
                 if filename == &source || filename.starts_with(&format!("{source}/")) {
-                    files.insert(filename.clone());
+                    found = true;
+                    if !catalogs
+                        .as_deref()
+                        .is_some_and(|prefix| super::catalogs::is_catalog(prefix, filename))
+                    {
+                        files.insert(filename.clone());
+                    }
                 }
             }
-            ensure!(
-                files.len() > before || revision.files.iter().any(|name| name == &source),
-                "Declared source {source} does not exist in {}",
-                revision.repository["ref"]
-            );
+            ensure!(found, "Declared source {source} does not exist in {}", revision.repository["ref"]);
         }
         let files: Vec<String> = files.into_iter().collect();
         let contents = self.read_entries(revision, &files)?;
@@ -331,6 +326,29 @@ pub(super) fn definition_paths() -> Vec<String> {
         .collect()
 }
 
+/// The ID of `path`, a definition file in the flat layout directly in definition directory `directory`, and why it is
+/// invalid: the flat layout is no longer read. It says how to move the file into its projection's folder, or, when a
+/// folder in either definition directory already defines the projection, to delete it.
+fn flat_file(revision: &Revision, directory: &str, path: &str, parsed: Option<&Value>) -> (String, anyhow::Error) {
+    // The file's name without its one `.json`, as `Path::file_stem` takes it.
+    let stem = path.rsplit('/').next().unwrap_or(path);
+    let stem = stem.strip_suffix(".json").unwrap_or(stem);
+    let id = parsed
+        .and_then(|value| value["id"].as_str())
+        .filter(|id| !id.is_empty())
+        .unwrap_or(stem);
+    // A folder that defines it in either definition directory stands in the way of `projections migrate`.
+    let existing = definition_directories()
+        .iter()
+        .map(|candidate| layout::folder_definition(candidate, id))
+        .find(|folder| revision.files.binary_search(folder).is_ok());
+    let error = match existing {
+        Some(folder) => layout::flat_error(path, &folder, true),
+        None => layout::flat_error(path, &layout::folder_definition(directory, id), false),
+    };
+    (id.to_owned(), anyhow!(error))
+}
+
 /// An invalid definition file: `{id, path, diagnostics}`, each diagnostic with
 /// the offending field's pointer and location when it is known.
 /// What a definition directory's file is when it is an npm package manifest or lockfile rather than a definition: by
@@ -354,7 +372,7 @@ fn package_file(path: &std::path::Path, value: &Value) -> Option<&'static str> {
     (name == "package.json" || (!definition && fields.iter().any(|field| value.get(*field).is_some()))).then_some("an npm package manifest")
 }
 
-fn invalid_definition(file: &str, text: &str, id: Option<String>, error: &anyhow::Error) -> Value {
+pub(super) fn invalid_definition(file: &str, text: &str, id: Option<String>, error: &anyhow::Error) -> Value {
     let pointer = artifact::error_pointer(error);
     let (line, column) = pointer
         .as_deref()

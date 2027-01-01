@@ -9,6 +9,7 @@ import {Row} from './data-table-row.js'
 import {columnMarks} from './data-table-cell.js'
 import {equalColumns, firstColumnFits, reachesFrameEnd, tableTracks} from './data-table-tracks.js'
 import {useEqualColumns} from './data-table-equal.js'
+import {useSubgridRelayout} from './data-table-relayout.js'
 import {absentAt, groupPresence, rowPresence} from './data-table-presence.js'
 import {Fold, useFoldState} from './fold.js'
 import {Interactive, useSelectable} from './shell/frame.js'
@@ -20,6 +21,7 @@ import type {Tone} from '../tone.js'
 import {surfaceMark} from '../surfaces.js'
 import {LineLimitedText} from './line-limit.js'
 import {tableHeadingLines} from '../constants/react.js'
+import {useKitMessage} from './messages.js'
 
 /** One column of a `DataTable`: its heading, what its cells show and how it sorts. */
 export interface DataTableColumn<T> extends SortableColumn<T> {
@@ -270,6 +272,7 @@ export function DataTable<T>({
   // The table reports a picture of nothing as its baseline, so an empty table says what it draws; its rows and folds
   // report themselves.
   useDrawnPart(nothingDrawn)
+  const changeHeading = useKitMessage('table.change-heading')
   // Where nothing can be selected, row headings are text, not buttons; sorting stays.
   const selectable = useSelectable()
   const ordered = useMemo(
@@ -299,6 +302,8 @@ export function DataTable<T>({
   const table = useRef<HTMLDivElement>(null)
   const equal = useMemo(() => equalColumns(columns), [columns])
   useEqualColumns(table, equal, entries)
+  // Its rows laid out again at the columns' new widths, in WebKit too, before anything reads them.
+  useSubgridRelayout(table, entries)
   const sorted = sort && columns.some(column => column.id === sort.column && isSortable(column)) ? sort : null
   // In a still image a heading is its text (`Interactive`): nothing can sort the table there, so no button and no sort
   // mark.
@@ -357,7 +362,7 @@ export function DataTable<T>({
             })}
             {statusColumn && (
               <div role="columnheader" className="pk-table-cell pk-table-heading pk-table-status">
-                <span className="pk-table-text pk-label">Change</span>
+                <span className="pk-table-text pk-label">{changeHeading}</span>
               </div>
             )}
           </div>

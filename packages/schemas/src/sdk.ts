@@ -17,7 +17,7 @@ import {sdkConcepts} from './sdk-concepts.js'
 import {sdkFamilies, sdkTiers} from './sdk-conformance.js'
 
 /** A language an SDK of this repository is written in, as `.sdks/` and the emitters name it. */
-export type SdkLanguage = 'typescript' | 'python' | 'rust' | 'go' | 'dotnet'
+export type SdkLanguage = 'typescript' | 'python' | 'rust' | 'go' | 'dotnet' | 'java' | 'swift' | 'elixir' | 'php' | 'ruby'
 
 /** The SDKs, in the concept table's column order, each with the name its column shows. */
 export const sdkLanguages: readonly {language: SdkLanguage; title: string}[] = [
@@ -26,6 +26,11 @@ export const sdkLanguages: readonly {language: SdkLanguage; title: string}[] = [
   {language: 'rust', title: 'Rust'},
   {language: 'go', title: 'Go'},
   {language: 'dotnet', title: 'C#'},
+  {language: 'java', title: 'Java'},
+  {language: 'swift', title: 'Swift'},
+  {language: 'elixir', title: 'Elixir'},
+  {language: 'php', title: 'PHP'},
+  {language: 'ruby', title: 'Ruby'},
 ]
 
 /** A size in bytes, written as a multiple of its unit in each language so a reader sees `64 * 1024 * 1024`. */
@@ -243,6 +248,12 @@ export const sdkMessages: readonly SdkMessage[] = [
     placeholders: {function: "the SDK's name for writing the extraction"},
   },
   {
+    name: 'resultTooLarge',
+    when: "the extraction is larger than the request's `result.maxBytes`",
+    template: 'The extraction is {bytes} bytes, more than the {maxBytes} the runner reads; raise execution.maxOutputBytes or extract less',
+    placeholders: {bytes: "the extraction's size, in UTF-8 bytes", maxBytes: "the request's `result.maxBytes`"},
+  },
+  {
     name: 'anchorInvalid',
     when: 'a subject anchor is empty or not a path',
     template: 'An anchor of the subject is a nonempty project-relative path or glob, not {anchor}',
@@ -348,6 +359,51 @@ export const sdkMessages: readonly SdkMessage[] = [
     when: 'an extraction the harness reads claims an ID it has as a previous ID, or entities and relationships claim one previous ID',
     template: 'Ambiguous previous ID {id}',
     placeholders: {id: value},
+  },
+  {
+    name: 'wellFormedItemField',
+    when: 'an item of an extraction the harness reads has a field the extraction schema does not define',
+    template: 'Extraction is not well formed: {item} has no field {field}',
+    placeholders: {
+      item: 'the item as a JSON Pointer, such as `/entities/0`',
+      field: "the field's name, as text: the first in code point order when it has several",
+    },
+  },
+  {
+    name: 'wellFormedNesting',
+    when: 'an extraction the harness reads nests a value deeper than 50 levels, the document being level 0',
+    template: 'Extraction JSON nesting exceeds 50 levels',
+    placeholders: {},
+  },
+  {
+    name: 'wellFormedNumber',
+    when: 'an extraction the harness reads holds a number beyond the safe integers outside free-form data, where none is written exactly',
+    template: 'Extraction is not well formed: {path} is a number beyond ±9007199254740991',
+    placeholders: {path: 'the number as a JSON Pointer, such as `/entities/0/evidence/0/location/line`'},
+  },
+  {
+    name: 'wellFormedDeclarations',
+    when: "an extraction the harness reads has `volatile` or `presentation` declarations that aren't an array of objects",
+    template: 'Extraction is not well formed: {path} must be an array of objects',
+    placeholders: {path: '`/volatile` or `/presentation`'},
+  },
+  {
+    name: 'wellFormedMissingInputCount',
+    when: 'an extraction the harness reads names more than 256 missing inputs',
+    template: 'Extraction is not well formed: /missingInputs names at most 256 paths, not {count}',
+    placeholders: {count: 'how many it names'},
+  },
+  {
+    name: 'wellFormedMissingInput',
+    when: "a missing input of an extraction the harness reads isn't a nonblank string of at most 1024 Unicode scalar values without NUL",
+    template: 'Extraction is not well formed: {path} must be a nonblank path of at most 1024 Unicode scalar values, without NUL',
+    placeholders: {path: 'the first such entry, in input order, as a JSON Pointer, such as `/missingInputs/2`'},
+  },
+  {
+    name: 'wellFormedMissingInputTwice',
+    when: 'an extraction the harness reads names one missing input more than once',
+    template: 'Extraction is not well formed: /missingInputs names {input} more than once',
+    placeholders: {input: 'the first entry, in input order, that an earlier one already names, quoted as JSON'},
   },
   {
     name: 'numberNotFinite',

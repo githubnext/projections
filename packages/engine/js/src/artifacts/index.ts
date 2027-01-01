@@ -7,6 +7,8 @@ import type {
   ProjectionEngine,
 } from '@githubnext/projections-schemas'
 import {comparisonComparator} from './applied.js'
+import {digested} from './digested.js'
+import {recordedExtractor} from './extractor.js'
 import {validateComparisonDocument, validateExtractionDocument, type SchemaValidator} from './validators.js'
 import {artifactByteLimit} from '../constants.js'
 import {EngineError} from '../transport.js'
@@ -84,7 +86,7 @@ async function verifyExtraction(document: ExtractionDocument, engine: Projection
     )
   }
   await verifyRevision(document, engine, prefix)
-  const extractor = typeof definition.extractor === 'string' ? definition.extractor : 'executable'
+  const extractor = recordedExtractor(definition.extractor)
   if (document.provenance.extractor.id !== extractor) {
     throw new ArtifactError(
       'ARTIFACT_PROVENANCE',
@@ -92,9 +94,8 @@ async function verifyExtraction(document: ExtractionDocument, engine: Projection
       'Extractor provenance must match the recorded definition',
     )
   }
-  const extraction = await engine.normalize(document.extraction)
-  const canonical = await engine.canonicalize(extraction)
-  if (canonical.digest !== document.digest) {
+  const {extraction, digest} = await digested(engine, document.extraction)
+  if (digest !== document.digest) {
     throw new ArtifactError('ARTIFACT_DIGEST', `${prefix}/digest`, 'Extraction digest does not match its content')
   }
   return {...document, extraction}

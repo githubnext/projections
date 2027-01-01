@@ -160,6 +160,57 @@ test('the Default UI bar draws each figure with its changes as filter toggles', 
   assert.match(html, /aria-label="workspace \(1\) removed"/u)
 })
 
+test('the bar draws a count of a subset of a kind directly after that kind, in the order the renderer sends', () => {
+  // A workflow: the trigger (no figure of its own) starts three jobs; five needs join the rest.
+  const job = name => entity(name, 'job')
+  const jobs = ['lint', 'build', 'docs', 'test', 'ship', 'tag'].map(job)
+  const triggers = ['lint', 'build', 'docs'].map(name => relationship(`on>${name}`, 'triggers', 'on', name))
+  const needs = [
+    ['build', 'test'],
+    ['lint', 'test'],
+    ['test', 'ship'],
+    ['docs', 'ship'],
+    ['ship', 'tag'],
+  ].map(([from, to]) => relationship(`${from}>${to}`, 'precedes', from, to))
+  const workflow = {mode: 'extraction', extraction: extraction([entity('on', 'trigger'), ...jobs], [...triggers, ...needs])}
+  const noun = (singular, plural) => ({singular, plural})
+  const items = summaryItems(workflow, {
+    job: noun('job', 'jobs'),
+    trigger: {...noun('trigger', 'triggers'), summary: false},
+    'relationships:precedes': noun('need', 'needs'),
+    'relationships:triggers': noun('triggered job', 'triggered jobs'),
+  })
+  let controller
+  function Probe() {
+    controller = useProjection({subject: workflow, projection: {id: 'p', title: 'P'}})
+    return null
+  }
+  renderToStaticMarkup(createElement(Probe))
+  const html = renderToStaticMarkup(createElement(SummaryBar, {projection: {...controller, summary: summaryFigures(workflow, items)}}))
+  assert.match(html, /data-sentence="6 jobs · 3 triggered jobs · 5 needs"/u)
+  // Kinds named alike are one figure: a subset of either follows it, whatever comes between them by count.
+  const merged = {
+    mode: 'extraction',
+    extraction: extraction(
+      [
+        entity('on', 'trigger'),
+        ...['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].map(id => entity(id, 'public-job')),
+        ...['s1', 's2', 's3', 's4'].map(id => entity(id, 'stage')),
+        ...['j1', 'j2', 'j3'].map(job),
+      ],
+      [relationship('on>j1', 'triggers', 'on', 'j1')],
+    ),
+  }
+  const placed = summaryItems(merged, {
+    'public-job': noun('job', 'jobs'),
+    job: noun('job', 'jobs'),
+    stage: noun('stage', 'stages'),
+    trigger: {...noun('trigger', 'triggers'), summary: false},
+    triggers: {...noun('triggered job', 'triggered jobs'), parent: 'job'},
+  })
+  assert.equal(figuresSentence(summaryFigures(merged, placed), false, 'en-US'), '9 jobs · 1 triggered job · 4 stages')
+})
+
 test('a renderer fact is a figure of its own: its count as sent, its icon and tone, and a filter by the items it names', () => {
   const noun = {singular: 'new workspace', plural: 'new workspaces'}
   const figures = summaryFigures(subject, [
@@ -312,6 +363,202 @@ test('a kind without words never shares a figure with a kind whose declared plur
     [
       ['kind:entities:workspace', 1],
       ['noun:kind:entities:workspace', 1],
+    ],
+  )
+})
+
+test("a figure that names the definition's noun says its form for each count in the viewer's language", async () => {
+  const {definitionNouns} = await import('../dist/summary-nouns.js')
+  const {figureText} = await import('../dist/index.js')
+  const {initMessage} = await import('../dist/frame/replay.js')
+  const noun = {singular: 'workflow', plural: 'workflows', definition: '/presentation/kinds/workflow/noun'}
+  const catalogs = {
+    pl: {'/presentation/kinds/workflow/noun': {forms: {one: 'przepływ', few: 'przepływy', many: 'przepływów', other: 'przepływu'}}},
+  }
+  const workflows = {
+    mode: 'extraction',
+    extraction: {
+      protocolVersion: 0,
+      schema: 'graph/v0',
+      entities: [
+        {id: 'a', kind: 'workflow'},
+        {id: 'b', kind: 'job'},
+      ],
+      relationships: [],
+    },
+  }
+  // Two kinds the renderer words alike are one figure, whichever of them the viewer's language words.
+  const items = [
+    {type: 'count', kind: 'workflow', count: 1, noun},
+    {type: 'count', kind: 'job', count: 1, noun: {singular: 'workflow', plural: 'workflows'}},
+  ]
+  const figures = summaryFigures(workflows, items)
+  assert.equal(figures.length, 1)
+  const [polish] = definitionNouns(figures, catalogs, 'pl-PL')
+  const say = count => figureText(polish, count)
+  assert.deepEqual([say(1), say(2), say(5)], ['1 przepływ', '2 przepływy', '5 przepływów'])
+  // The sentence for labels and the text view says what the bar draws.
+  assert.equal(figuresSentence([{...polish, count: 2}], false), '2 przepływy')
+  // Without a catalog of the viewer's chain, and from a renderer before extended nouns, the renderer's English.
+  assert.equal(definitionNouns(figures, catalogs, 'de')[0].noun, figures[0].noun)
+  assert.equal(figureText({noun: {singular: 'table', plural: 'tables'}, kinds: [{kind: 'table'}]}, 1234), '1,234 tables')
+  const init = {projection: {id: 'p', title: 'P', renderer: 'graph'}, mode: 'extraction', extraction: {}}
+  assert.equal(initMessage(init, undefined, 1).extendedNouns, true)
+  // An embedder's payload can't unset what the host reads.
+  assert.equal(initMessage({...init, extendedNouns: undefined}, undefined, 1).extendedNouns, true)
+})
+
+test("a merged figure finds any of its kinds' definition nouns, and a named locale says its digits", async () => {
+  const {definitionNouns} = await import('../dist/summary-nouns.js')
+  const {figureText} = await import('../dist/index.js')
+  const catalogs = {
+    pl: {'/presentation/kinds/workflow/noun': {forms: {one: 'przepływ', few: 'przepływy', many: 'przepływów', other: 'przepływu'}}},
+  }
+  const workflows = {
+    mode: 'extraction',
+    extraction: {
+      protocolVersion: 0,
+      schema: 'graph/v0',
+      entities: [
+        {id: 'a', kind: 'workflow'},
+        {id: 'b', kind: 'job'},
+      ],
+      relationships: [],
+    },
+  }
+  const items = [
+    {type: 'count', kind: 'job', count: 1, noun: {singular: 'workflow', plural: 'workflows'}},
+    {
+      type: 'count',
+      kind: 'workflow',
+      count: 1,
+      noun: {singular: 'workflow', plural: 'workflows', definition: '/presentation/kinds/workflow/noun'},
+    },
+  ]
+  const [polish] = definitionNouns(summaryFigures(workflows, items), catalogs, 'pl')
+  assert.equal(figureText(polish, 2), '2 przepływy')
+  // A translated noun's count is in its language's digits, unless the caller names a locale.
+  assert.equal(figureText(polish, 12345), `12${'\u00a0'}345 przepływów`)
+  // The viewer's locale before the kinds' order: a Polish noun of the second kind beats an English one of the first.
+  const both = {...catalogs, en: {'/presentation/kinds/job/noun': {forms: {one: 'task', other: 'tasks'}}}}
+  const jobs = [{...items[0], noun: {...items[0].noun, definition: '/presentation/kinds/job/noun'}}, items[1]]
+  assert.equal(figureText(definitionNouns(summaryFigures(workflows, jobs), both, 'pl')[0], 5), '5 przepływów')
+  assert.equal(figureText({noun: {singular: 'table', plural: 'tables'}, kinds: [{kind: 'table'}]}, 1234, 'de-DE'), '1.234 tables')
+  // Wording of the host's own, English included, keeps its plurals under a named locale.
+  const {hostMessages, resolveHostMessages} = await import('../dist/index.js')
+  const own = resolveHostMessages({
+    'summary.count':
+      '.input {$count :integer}\n.match $count\none {{just one {$noun :kit:noun}}}\n* {{{$count} {$noun :kit:noun count=$count}}}',
+  })
+  assert.equal(figureText({noun: {singular: 'table', plural: 'tables'}, kinds: [{kind: 'table'}]}, 1, 'ja', own), 'just one table')
+  // Wording given directly, spread over the built-in words, keeps its plurals too.
+  const spread = {...hostMessages, 'summary.count': own['summary.count']}
+  assert.equal(figureText({noun: {singular: 'table', plural: 'tables'}, kinds: [{kind: 'table'}]}, 1, 'ja', spread), 'just one table')
+  // An English wording that repeats the built-in one is a wording all the same: its own digits, not the caller's.
+  const repeated = resolveHostMessages({'summary.count': '{$count :integer} {$noun :kit:noun count=$count}'})
+  assert.equal(figureText({noun: {singular: 'table', plural: 'tables'}, kinds: [{kind: 'table'}]}, 1234, 'de-DE', repeated), '1,234 tables')
+  // A count message worded in another language than the definition's noun says the renderer's words, never a mix.
+  assert.equal(figureText(polish, 5, 'pl', own), '5 workflows')
+  const polishCount = resolveHostMessages(undefined, {
+    locale: 'pl',
+    catalogs: {pl: {'summary.count': '{$count :integer} {$noun :kit:noun count=$count}'}},
+  })
+  assert.equal(figureText(polish, 5, 'pl', polishCount), '5 przepływów')
+  // The definition's English catalog words that English count, before the renderer's own words.
+  const reworded = {...catalogs, en: {'/presentation/kinds/workflow/noun': {forms: {one: 'pipeline', other: 'pipelines'}}}}
+  const [renamed] = definitionNouns(summaryFigures(workflows, items), reworded, 'pl')
+  assert.equal(figureText(renamed, 5, 'pl', own), '5 pipelines')
+})
+
+test("a ProjectionView passes the definition's catalogs on to the view it runs", async () => {
+  const {viewOptions} = await import('../dist/ui/view/options.js')
+  const definitionCatalogs = {pl: {'/title': 'Przepływy'}}
+  const shown = {mode: 'extraction', extraction: {protocolVersion: 0, schema: 'graph/v0', entities: [], relationships: []}}
+  const props = {subject: shown, projection: {id: 'p', title: 'P', renderer: 'graph'}, definitionCatalogs}
+  assert.equal(viewOptions(props, 'light', {}).definitionCatalogs, definitionCatalogs)
+  assert.equal('definitionCatalogs' in viewOptions({...props, definitionCatalogs: undefined}, 'light', {}), false)
+})
+
+test("a comparison pair offers the definition's catalogs its after side records, as it offers its presentation", async () => {
+  const {useComparisonPair} = await import('../dist/index.js')
+  const empty = {protocolVersion: 0, schema: 'graph/v0', entities: [], relationships: []}
+  const saved = (commit, definitionCatalogs) => ({
+    key: commit,
+    label: commit,
+    document: {
+      projection: {id: 'p', title: 'P', renderer: 'graph'},
+      extraction: empty,
+      provenance: {definition: {id: 'p', renderer: 'graph', extractor: 'x'}, ...(definitionCatalogs ? {definitionCatalogs} : {})},
+    },
+  })
+  const offered = extractions => {
+    let pair
+    const Probe = () => {
+      pair = useComparisonPair({extractions, engine: {}, renderers: []})
+      return null
+    }
+    renderToStaticMarkup(createElement(Probe))
+    return pair.definitionCatalogs
+  }
+  const flows = {es: {'/title': 'Flujos'}}
+  assert.deepEqual(offered([saved('a', {es: {'/title': 'Antes'}}), saved('b', flows)]), flows)
+  assert.equal(offered([saved('a', flows), saved('b')]), undefined)
+})
+
+test("a change count's accessible name is one host message: its count, noun and change together", async () => {
+  const {summaryDeltaCount, summaryDeltaLabel, resolveHostMessages} = await import('../dist/index.js')
+  const tables = {noun: {singular: 'table', plural: 'tables'}, kinds: [{kind: 'table'}], added: 3, removed: 1, modified: 1234}
+  assert.equal(summaryDeltaLabel(tables, 'added'), '3 tables added')
+  assert.equal(summaryDeltaLabel(tables, 'removed'), '1 table removed')
+  assert.equal(summaryDeltaLabel(tables, 'modified'), '1,234 tables modified')
+  // A kind nothing names is written as written, spoken without isolates.
+  assert.equal(summaryDeltaLabel({kinds: [{kind: 'service'}], added: 0, removed: 3, modified: 0}, 'removed'), 'service (3) removed')
+  assert.equal(summaryDeltaCount('added', 2), '2 added')
+  // A catalog words the whole name, agreeing with the noun's form for the count.
+  const polish = resolveHostMessages(undefined, {
+    locale: 'pl',
+    catalogs: {
+      pl: {
+        'summary.delta':
+          '.input {$count :integer}\n.input {$delta :string}\n.local $things = {$noun :kit:noun count=$count}\n.match $delta\nadded {{dodano {$count} {$things}}}\n* {{zmieniono {$count} {$things}}}',
+        'summary.delta-count':
+          '.input {$count :integer}\n.input {$delta :string}\n.match $delta\nadded {{dodano {$count}}}\n* {{{$count}}}',
+      },
+    },
+  })
+  const workflows = {
+    noun: {
+      singular: 'przepływ',
+      plural: 'przepływy',
+      forms: {one: 'przepływ', few: 'przepływy', many: 'przepływów', other: 'przepływu'},
+      locale: 'pl',
+    },
+    kinds: [{kind: 'workflow'}],
+    added: 5,
+    removed: 0,
+    modified: 2,
+  }
+  assert.equal(summaryDeltaLabel(workflows, 'added', polish), 'dodano 5 przepływów')
+  assert.equal(summaryDeltaLabel(workflows, 'modified', polish), 'zmieniono 2 przepływy')
+  assert.equal(summaryDeltaCount('added', 2, polish), 'dodano 2')
+})
+
+test("the Changes scope's hidden kinds take their own figure's noun, though two figures count the same kind", async () => {
+  const {hiddenNouns} = await import('../dist/summary-nouns.js')
+  const figure = (key, collection, noun, sourceNoun) => ({type: 'count', key, noun, sourceNoun, kinds: [{collection, kind: 'service'}]})
+  const summary = [
+    figure('services', 'entities', {singular: 'usługa', plural: 'usługi'}, {singular: 'service', plural: 'services'}),
+    figure('calls', 'relationships', {singular: 'wywołanie', plural: 'wywołania'}, {singular: 'call', plural: 'calls'}),
+  ]
+  const hidden = [
+    {noun: {singular: 'service', plural: 'services'}, kind: 'service', figure: 'services', count: 2},
+    {noun: {singular: 'call', plural: 'calls'}, kind: 'service', figure: 'calls', count: 3},
+  ]
+  assert.deepEqual(
+    hiddenNouns(hidden, summary).map(item => [item.noun.plural, item.sourceNoun.plural]),
+    [
+      ['usługi', 'services'],
+      ['wywołania', 'calls'],
     ],
   )
 })

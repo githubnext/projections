@@ -205,9 +205,9 @@ at run time that isn't committed), and keeping both projections shows the drift.
 more: an operation marked `x-internal: true` isn't part of the published API, or
 an `x-audience` should read as who may use a declaration. Write it as a stage of
 your own on top of the built-in. The extension is a custom extractor: a small
-Rust program that runs the library's `main` with the default composition and
-your stage. Each declaration keeps the object of the document it was read from,
-so the stage reads the convention there, then removes the declaration (with its
+Rust program that runs the library's `run` with the default composition and your
+stage. Each declaration keeps the object of the document it was read from, so
+the stage reads the convention there, then removes the declaration (with its
 members) or adds an attribute. It writes every other declaration as the built-in
 does, under the same IDs:
 
@@ -227,7 +227,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_openapi::main(|options| defaults(options).after(STAGE_SECURITY, [internal]))
+    projections_extractor_openapi::run(|options| defaults(options).after(STAGE_SECURITY, [internal]))
 }
 ```
 
@@ -246,6 +246,37 @@ fn main() -> std::process::ExitCode {
 The [`openapi` README](../openapi/README.md) describes the core (`Document`, the
 `Api` stages share, `Declaration`), the stages, and the complete example its
 extension conformance test runs.
+
+**Without Rust (experimental):** the same stage can be a
+[Starlark script](../../../docs/guides/starlark-scripts.md) the CLI runs itself,
+with no toolchain or build. The definition names the built-in and the script,
+and runs with `--trust`:
+
+```python
+load("@projections/openapi", "openapi")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return openapi.defaults(options).after(openapi.SECURITY, stage("acme/internal", internal))
+
+def internal(context):
+    hidden = [d["id"] for d in context.declarations() if context.object(d["id"]).get("x-internal") == True]
+    for id in hidden:
+        context.remove(id)
+```
+
+```json
+{
+  "id": "api",
+  "extractor": { "builtin": "openapi-spec", "script": ".github/projections/api/extract.star" },
+  "renderer": "api",
+  "inputs": { "document": "api/openapi.yaml" }
+}
+```
+
+[`tests/script.rs`](tests/script.rs) checks that a script's conventions give
+exactly the extraction the same stage in Rust does, and runs the worked example,
+[`examples/extractors/openapi-house-rules`](../../../examples/extractors/openapi-house-rules/README.md).
 
 ## Tests
 

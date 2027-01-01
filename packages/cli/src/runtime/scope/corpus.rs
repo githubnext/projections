@@ -1,7 +1,8 @@
 //! The extractor SDKs' `scope-globs` conformance cases (`packages/schemas/fixtures/sdk/scope-globs.json`), generated
-//! from [`CORPUS`] by this runner's own scope matcher ([`super::within`]): each SDK checks a subject anchor against
-//! `repository.declaredScope` with a port of it, and these cases hold every port to its answers. An anchor the scopes
-//! hold is absent at a revision that lacks it; checking any other fails with the shared message.
+//! from [`CORPUS`] by this runner's own scope matcher ([`super::holds_anchor`]): each SDK checks a subject anchor
+//! against `repository.declaredScope` with a port of it, and these cases hold every port to its answers. An anchor the
+//! scopes hold, a directory a glob covers among them, is absent at a revision that lacks it; checking any other fails
+//! with the shared message.
 //! `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-cli scope_glob` rewrites the file.
 
 use super::{NOTHING, within};
@@ -42,7 +43,7 @@ const CORPUS: &[Entry] = &[
     entry(
         "a-matched-folder-holds-what-is-under-it",
         &["packages/*"],
-        &["packages/a", "packages/a/src/x.ts", "packages", "other/x.ts"],
+        &["packages/a", "packages/a/src/x.ts", "packages", "other/x.ts", "packagesx"],
     ),
     entry(
         "a-leading-double-star",
@@ -63,12 +64,25 @@ const CORPUS: &[Entry] = &[
     entry(
         "a-trailing-double-star",
         &["notes/**"],
-        &["notes/a.txt", "notes/a/b.txt", "notes", "note/a.txt"],
+        &["notes/a.txt", "notes/a/b.txt", "notes", "note/a.txt", "notesx"],
     ),
     entry(
         "a-double-star-then-a-star",
         &["src/**/*.rs"],
-        &["src/a.rs", "src/a/b.rs", "src.rs", "lib/a.rs"],
+        &["src/a.rs", "src/a/b.rs", "src.rs", "lib/a.rs", "src"],
+    ),
+    entry(
+        "a-directory-a-glob-covers",
+        &["app/serializers/rest/**", "src/**/*", "{apps,libs}/*/**"],
+        &[
+            "app/serializers/rest",
+            "src",
+            "apps/a",
+            "app/serializers/restful",
+            "app/serializers",
+            "srcs",
+            "apps",
+        ],
     ),
     entry(
         "a-double-star-within-a-name",
@@ -209,7 +223,7 @@ fn cases(entry: &Entry) -> Vec<Value> {
     };
     let (inside, outside): (Vec<&str>, Vec<&str>) = entry.anchors.iter().partition(|anchor| {
         let path = repository_path(anchor);
-        within(&scope, &path) || within(&declared, &path)
+        within(&scope, &path) || super::holds_anchor(&declared, &path)
     });
     let mut cases = vec![];
     if !inside.is_empty() {
@@ -241,11 +255,164 @@ fn deeply_nested() -> Entry {
     }
 }
 
+/// `x` inside `depth` groups that each open with `open`: `{a,` gives alternatives that also match `a`, `{` single-branch
+/// groups and `{,` groups with an empty branch beside `x`'s. Each group writes something, so each counts toward
+/// [`projections_extractor_sdk::runner_globs::MAX_ALTERNATES_DEPTH`], however many branches it has: at the limit the glob
+/// matches as written, and one deeper the matcher doesn't compile it, so it names only the path it is.
+fn nested_alternatives(name: &'static str, open: &str, depth: usize) -> Entry {
+    let glob: &'static str = format!("{}x{}", open.repeat(depth), "}".repeat(depth)).leak();
+    Entry {
+        name,
+        project: "",
+        declared: vec![glob].leak(),
+        scope: None,
+        anchors: vec![glob, "a", "x", "y"].leak(),
+    }
+}
+
+/// `innermost` inside `depth` groups that each open with `open` and close with `close`, within
+/// [`projections_extractor_sdk::runner_globs::MAX_ALTERNATES_DEPTH`], whose regular expression nests as deep as globset's
+/// regex parser takes or past it: a sequence, class or star inside alternatives nests a level more than the group does,
+/// and a character past ASCII is a sequence of its bytes. Past the limit the matcher doesn't compile the glob, so it
+/// names only the path it is.
+fn nested_expression(name: &'static str, (open, innermost, close): (&str, &str, &str), depth: usize, anchors: &[&'static str]) -> Entry {
+    let glob: &'static str = format!("{}{innermost}{}", open.repeat(depth), close.repeat(depth)).leak();
+    Entry {
+        name,
+        project: "",
+        declared: vec![glob].leak(),
+        scope: None,
+        anchors: [&[glob], anchors].concat().leak(),
+    }
+}
+
 /// The fixture as [`CORPUS`] and the matcher give it, one case a line.
 fn fixture() -> String {
+    let deepest = projections_extractor_sdk::runner_globs::MAX_ALTERNATES_DEPTH;
+    // `{a{a…x,b}…,b}`: each group's first branch is a sequence, three levels a group, so 83 compile and 84 don't.
+    let sequences = ("{a", "x", ",b}");
+    // `{a,{a,…[!a]*}}`: the innermost branch is a class then a star, so 123 groups compile and 124 don't.
+    let class_and_star = ("{a,", "[!a]*", "}");
+    // `{a,{a,…**/x}}`: the innermost branch's `**/` is a group of an alternation of a sequence holding a star, four
+    // levels, in a sequence with `x`, so 122 groups compile and 123 don't.
+    let recursive_prefix = ("{a,", "**/x", "}");
+    // `{a,{a,…b/**}}`: the innermost branch's trailing `/**` is a slash then a star, in a sequence with `b`, so 123
+    // groups compile and 124 don't.
+    let recursive_suffix = ("{a,", "b/**", "}");
+    // `{a,{a,…/**}}`: a trailing `/**` alone is still two items, a slash then a star, so 123 groups compile and 124 don't.
+    let recursive_suffix_alone = ("{a,", "/**", "}");
+    // `{a,{a,…b/**/x}}`: a middle `/**/` is a group of an alternation of a sequence holding a star, four levels, in a
+    // sequence with `b` and `x`, so 122 groups compile; inside one more group, `{b/**/x}`, they don't.
+    let recursive_separator = ("{a,", "b/**/x", "}");
+    let recursive_separator_in_a_group = ("{a,", "{b/**/x}", "}");
+    // `{a,{a,…{b/**,{}}}}`: the empty branch writes nothing, so the innermost group holds no alternation and 123 groups
+    // around it compile, at the limit; charging it an alternation level would put them past it.
+    let beside_an_empty_branch = ("{a,", "{b/**,{}}", "}");
+    let generated = [
+        deeply_nested(),
+        nested_alternatives("alternatives-nested-as-deep-as-they-compile", "{a,", deepest),
+        nested_alternatives("alternatives-nested-too-deep-name-only-themselves", "{a,", deepest + 1),
+        nested_alternatives("single-branch-groups-nested-too-deep-name-only-themselves", "{", deepest + 1),
+        nested_alternatives(
+            "groups-with-an-empty-branch-nested-too-deep-name-only-themselves",
+            "{,",
+            deepest + 1,
+        ),
+        nested_expression(
+            "sequences-in-groups-nested-as-deep-as-they-compile",
+            sequences,
+            83,
+            &["b", "ab", "c"],
+        ),
+        nested_expression(
+            "sequences-in-groups-nested-too-deep-name-only-themselves",
+            sequences,
+            84,
+            &["b", "ab", "c"],
+        ),
+        nested_expression(
+            "a-class-and-a-star-in-groups-nested-as-deep-as-they-compile",
+            class_and_star,
+            123,
+            &["a", "b", "a/b"],
+        ),
+        nested_expression(
+            "a-class-and-a-star-in-groups-nested-too-deep-name-only-themselves",
+            class_and_star,
+            124,
+            &["a", "b", "a/b"],
+        ),
+        // A class of one byte nests a level; one of a character past ASCII is a class of its bytes, which nests two.
+        nested_expression(
+            "a-class-of-a-byte-in-groups-nested-as-deep-as-they-compile",
+            ("{a,", "[b]", "}"),
+            deepest,
+            &["a", "b", "c"],
+        ),
+        nested_expression(
+            "a-class-of-a-wide-character-in-groups-nested-too-deep-names-only-itself",
+            ("{a,", "[é]", "}"),
+            deepest,
+            &["a", "é", "c"],
+        ),
+        nested_expression(
+            "a-recursive-prefix-in-groups-nested-as-deep-as-it-compiles",
+            recursive_prefix,
+            122,
+            &["x", "a/x", "a", "b"],
+        ),
+        nested_expression(
+            "a-recursive-prefix-in-groups-nested-too-deep-names-only-itself",
+            recursive_prefix,
+            123,
+            &["x", "a/x", "a", "b"],
+        ),
+        nested_expression(
+            "a-recursive-suffix-in-groups-nested-as-deep-as-it-compiles",
+            recursive_suffix,
+            123,
+            &["a", "b/c", "c"],
+        ),
+        nested_expression(
+            "a-recursive-suffix-in-groups-nested-too-deep-names-only-itself",
+            recursive_suffix,
+            124,
+            &["a", "b/c", "c"],
+        ),
+        nested_expression(
+            "a-recursive-suffix-alone-in-groups-nested-as-deep-as-it-compiles",
+            recursive_suffix_alone,
+            123,
+            &["a", "c"],
+        ),
+        nested_expression(
+            "a-recursive-suffix-alone-in-groups-nested-too-deep-names-only-itself",
+            recursive_suffix_alone,
+            124,
+            &["a", "c"],
+        ),
+        nested_expression(
+            "a-recursive-separator-in-groups-nested-as-deep-as-it-compiles",
+            recursive_separator,
+            122,
+            &["a", "b/x", "b/c/x", "c"],
+        ),
+        nested_expression(
+            "a-recursive-separator-in-a-group-nested-too-deep-names-only-itself",
+            recursive_separator_in_a_group,
+            122,
+            &["a", "b/x", "b/c/x", "c"],
+        ),
+        nested_expression(
+            "a-group-with-an-empty-branch-in-groups-nested-as-deep-as-it-compiles",
+            beside_an_empty_branch,
+            123,
+            &["a", "b/c", "c"],
+        ),
+    ];
     let lines: Vec<String> = CORPUS
         .iter()
-        .chain([deeply_nested()].iter())
+        .chain(generated.iter())
         .flat_map(cases)
         .map(|case| format!("    {case}"))
         .collect();

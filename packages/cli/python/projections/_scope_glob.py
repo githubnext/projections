@@ -6,6 +6,72 @@ by the runner's matcher, hold this port and the other SDKs' to its answers."""
 # The characters that make a scope's path a glob rather than a file or directory, as the runner reads them.
 _GLOB_CHARACTERS = frozenset("*?[{")
 
+# The endings of a glob that hold every path inside the directory the rest of it names, so a subject anchor may name
+# that directory: `notes/**`, `packages/*` and `src/**/*` each hold anything inside theirs.
+_COVERING_ENDINGS = ("/**/*", "/**", "/*")
+
+# The deepest that alternatives which write something may nest: the runner's matcher writes each as two nested levels
+# of a regular expression, whose parser takes 250 at most, so it compiles none nested 125 deep.
+_MAX_ALTERNATES_DEPTH = 124
+
+# The deepest a glob's regular expression may nest: regex-syntax's limit, which the runner's matcher keeps. It counts a
+# level for each group, alternation, sequence of more than one item, repetition and bracketed class, and for a class's
+# union of more than one member, so a glob within _MAX_ALTERNATES_DEPTH can still nest past it (`{a{a{…},b},b}` does at
+# 84 groups).
+_MAX_EXPRESSION_NESTING = 250
+
+# What the runner's matcher writes for each token whose writing is fixed, as (items, nesting): how many items it adds to
+# the sequence it's in, and how deep the deepest of them nests. `?` is `[^/]`, `*` is `[^/]*`, `**/` is `(?:/?|.*/)`,
+# `/**/` is `(?:/|/.*/)` and a trailing `/**` is `/` then `.*`.
+_WRITTEN = {
+    "any": (1, 1),
+    "zero-or-more": (1, 2),
+    "recursive-prefix": (1, 4),
+    "recursive-zero-or-more": (1, 4),
+    "recursive-suffix": (2, 1),
+}
+
+
+def _utf8_length(character):
+    return len(character.encode("utf-8", "surrogatepass"))
+
+
+def _written(token):
+    """What the runner's matcher writes for `token`, as (items, nesting): see _WRITTEN. A literal is its UTF-8 bytes, a
+    class is bracketed, and a union of its members' bytes when more than one, and alternatives are the nesting their
+    parser noted as it closed them."""
+    kind = token[0]
+    if kind == "literal":
+        return _utf8_length(token[1]), 0
+    if kind == "class":
+        # A range writes its start's bytes and its end's, the last of the one and the first of the other a range.
+        members = sum(_utf8_length(start) if start == end else _utf8_length(start) + _utf8_length(end) - 1 for start, end in token[2])
+        return 1, 1 if members == 1 else 2
+    if kind == "alternates":
+        return token[2]
+    return _WRITTEN[kind]
+
+
+def _sequence_nesting(tokens):
+    """How deep `tokens` nest as the runner's matcher writes them in a sequence, a level more when that holds more than
+    one item; None when they write nothing."""
+    items, nesting = 0, 0
+    for token in tokens:
+        count, depth = _written(token)
+        items, nesting = items + count, max(nesting, depth)
+    if items == 0:
+        return None
+    return nesting + 1 if items > 1 else nesting
+
+
+def _alternates_written(branches):
+    """What the runner's matcher writes for alternatives of `branches`, as (items, nesting): nothing when no branch
+    writes anything, else a group, holding an alternation of those that do when more than one does."""
+    parts = [nesting for nesting in map(_sequence_nesting, branches) if nesting is not None]
+    if not parts:
+        return 0, 0
+    return 1, max(parts) + (1 if len(parts) == 1 else 2)
+
 
 class _Unparsed(Exception):
     """A glob the runner's matcher doesn't compile, which then matches nothing."""
@@ -21,6 +87,9 @@ class _Parser:
         self.current = None
         self.branches = [[]]
         self.alternates = []
+        # Each open group of alternatives: the deepest group that writes something closed inside it, and whether
+        # anything does.
+        self.groups = []
 
     def bump(self):
         self.previous = self.current
@@ -112,9 +181,22 @@ class _Parser:
         if ord(end) < ord(span[0]):
             raise _Unparsed()
 
+    def close_group(self):
+        """Closes the innermost group: one whose branches write something nests a level deeper than its deepest, and
+        past _MAX_ALTERNATES_DEPTH the runner's matcher doesn't compile the glob."""
+        inner, writes = self.groups.pop()
+        if not writes:
+            return
+        if inner >= _MAX_ALTERNATES_DEPTH:
+            raise _Unparsed()
+        if self.groups:
+            self.groups[-1] = [max(self.groups[-1][0], inner + 1), True]
+
     def parse(self):
         character = self.bump()
         while character is not None:
+            if self.groups and character not in "{},":
+                self.groups[-1][1] = True
             if character == "?":
                 self.push(("any",))
             elif character == "*":
@@ -124,13 +206,15 @@ class _Parser:
             elif character == "{":
                 self.alternates.append(len(self.branches))
                 self.branches.append([])
+                self.groups.append([0, False])
             elif character == "}":
                 if not self.alternates:
                     raise _Unparsed()
+                self.close_group()
                 start = self.alternates.pop()
                 branches = self.branches[start:]
                 del self.branches[start:]
-                self.push(("alternates", branches))
+                self.push(("alternates", branches, _alternates_written(branches)))
             elif character == "," and self.alternates:
                 self.branches.append([])
             elif character == "\\":
@@ -142,6 +226,9 @@ class _Parser:
                 self.push(("literal", character))
             character = self.bump()
         if len(self.branches) > 1:
+            raise _Unparsed()
+        # The whole expression is a sequence, `(?-u)^…$`, a level above its deepest item.
+        if 1 + max((_written(token)[1] for token in self.branches[0]), default=0) > _MAX_EXPRESSION_NESTING:
             raise _Unparsed()
         return self.branches[0]
 
@@ -185,14 +272,9 @@ def _trampoline(steps):
 
 
 def _empty(tokens):
-    # Whether `tokens` write nothing: alternatives, each of whose branches does too, which globset leaves out.
-    for token in tokens:
-        if token[0] != "alternates":
-            return False
-        for branch in token[1]:
-            if not (yield _empty(branch)):
-                return False
-    return True
+    # Whether `tokens` write nothing: alternatives, each of whose branches does too, which globset leaves out. Their
+    # parser noted what each writes as it closed them, so this reads only `tokens`, never the groups inside them.
+    return all(token[0] == "alternates" and token[2][0] == 0 for token in tokens)
 
 
 class _Automaton:
@@ -227,7 +309,7 @@ class _Automaton:
         if kind == "alternates":
             branches = []
             for branch in token[1]:
-                if not (yield _empty(branch)):
+                if not _empty(branch):
                     branches.append((yield self.sequence(branch, following)))
             return self.add(None, branches) if branches else following
         if kind == "literal":
@@ -293,9 +375,22 @@ def _inside(entry, path):
     return entry == "" or path == entry or path.startswith(entry + "/")
 
 
+def _covers(entry, encoded):
+    """Whether the glob `entry` holds everything inside the directory whose path's bytes are `encoded`: it ends in one
+    of `_COVERING_ENDINGS` and the rest of it, as a glob (a path without a wildcard matches only itself), matches the
+    path (`notes/**` covers `notes`, but not `notesx`)."""
+    for ending in _COVERING_ENDINGS:
+        if entry.endswith(ending):
+            matches = _matcher(entry[: -len(ending)])
+            if matches is not None and matches(encoded):
+                return True
+    return False
+
+
 def _within_declared(scope, path):
     """Whether `path` (repository-relative) is within `scope` as the runner reads a declared one: it is, or is inside,
-    one of its files or directories, or it or a directory holding it matches one of its globs."""
+    one of its files or directories, or it or a directory holding it matches one of its globs, or it is a directory one
+    of its globs covers, whose files the revision's listing then holds every one of."""
     for entry in scope:
         if _inside(entry, path):
             return True
@@ -303,6 +398,6 @@ def _within_declared(scope, path):
         if matches is None:
             continue
         encoded = path.encode("utf-8", "surrogateescape")
-        if matches(encoded) or any(matches(encoded[:at]) for at, byte in enumerate(encoded) if byte == _SEPARATOR):
+        if matches(encoded) or _covers(entry, encoded) or any(matches(encoded[:at]) for at, byte in enumerate(encoded) if byte == _SEPARATOR):
             return True
     return False

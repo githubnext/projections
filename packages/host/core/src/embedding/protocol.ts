@@ -2,10 +2,21 @@
 // Projections artifact sends it, and what the artifact sends back. Every message is one envelope,
 // `{protocol: 'projections-embed', version: 1, type, ...fields}`; `parseEmbedderMessage` (parse.ts) reads the embedder's.
 import type {AnnotationTone, ColorMode} from '@githubnext/projections-renderer-sdk/protocol'
+import type {ThemeSeedMode} from '../theme-seed.js'
 import {embeddingProtocol, embeddingVersion} from './constants.js'
 
-/** What the artifact can do for an embedder, as its `ready` lists them. */
-export const embeddingCapabilities = ['selection', 'annotations', 'focus', 'query', 'theme'] as const
+/**
+ * A `theme` message's `seed`: a theme seed (decision 0122), `light`, `dark` or both, each a seed mode's colors (any CSS
+ * Color 4 color, which the artifact resolves) and font families, as written. Every field is optional here, as the
+ * message is read; the artifact checks the whole seed (a `ThemeSeed` is one).
+ */
+export type EmbeddingSeed = Partial<Record<ColorMode, Readonly<Partial<ThemeSeedMode>>>>
+
+/**
+ * What the artifact can do for an embedder, as its `ready` lists them. `theme-seed`: its `theme` message takes a theme
+ * seed, `seed`.
+ */
+export const embeddingCapabilities = ['selection', 'annotations', 'focus', 'query', 'theme', 'theme-seed'] as const
 /** One of `embeddingCapabilities`. */
 export type EmbeddingCapability = (typeof embeddingCapabilities)[number]
 
@@ -37,7 +48,13 @@ export type EmbedderMessage =
   | {type: 'annotations'; items: EmbeddingAnnotation[]}
   | {type: 'focus'; anchor: string; id?: string}
   | {type: 'query'; anchors: string[]; id?: string}
-  | {type: 'theme'; colorMode: ColorMode; tokens?: Record<string, string>}
+  | {
+      type: 'theme'
+      /** The embedder's color mode, which the artifact draws in. */
+      colorMode: ColorMode
+      /** The embedder's theme, as a theme seed, for the color modes it lists; without one, the artifact keeps its own. */
+      seed?: EmbeddingSeed
+    }
 
 /** A rectangle in the artifact's viewport, CSS px. */
 export interface EmbeddingRect {

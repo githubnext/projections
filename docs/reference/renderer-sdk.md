@@ -557,6 +557,33 @@ type BasisValue = Readonly<Record<string, string>>
 
 A basis value as the extraction records it: named parts.
 
+### `catalogNounData`
+
+```ts
+catalogNounData(noun: CatalogNoun, locale: string): NounData
+```
+
+A catalog's noun (`CatalogNoun`) as a message words it (`NounData`), in the `locale` its entry was found in.
+
+### `categoryOf`
+
+```ts
+categoryOf(id: string, key: string): { "data-projections-category": string; "data-projections-category-of": string }
+```
+
+Marks text painted in category `key`'s color for entity `id`, drawn apart from it (see `categoryOfAttribute`).
+
+### `categoryOfAttribute`
+
+```ts
+categoryOfAttribute: "data-projections-category-of"
+```
+
+Names the entity a part painted in a category's color belongs to when it is drawn apart from that entity's element,
+such as a circle's name in a label layer above every circle; the part also carries `data-projections-category`. A
+status line marked with it that lies on its entity's own element of that category (the circle's categorical fill)
+may take its label's ink rather than its change's hue; elsewhere, status words keep their change's hue.
+
 ### `changeContext`
 
 ```ts
@@ -701,13 +728,13 @@ Turns ordered steps into windows on [0, 1], separated by holds. Comparisons
 carry order and grouping only; this presentation timing is the renderer's.
 Each step's slot is `gap` wide (`slots` of them for a step that sets
 `PresentedStep.slots`): its motion window takes the slot less `stepHoldShare`
-of a gap, and the rest is a hold shared with its neighbour, so no step
+of a gap, and the rest is a hold shared with its neighbor, so no step
 begins before the previous one has finished and settled. A step `lead`
 accepts gets a reading lead of `readingShare` slots before its motion, and
 one `tail` accepts a reading tail as long after it. A step of 0 slots takes
-no time: it has no window, hold or reading, and sits where its neighbours
+no time: it has no window, hold or reading, and sits where its neighbors
 meet, so the others are placed exactly as without it. Positions depend only
-on the sequence and are centred on the midpoint, so reversing a sequence
+on the sequence and are centered on the midpoint, so reversing a sequence
 mirrors its timeline exactly.
 
 ### `ContainmentSource`
@@ -770,6 +797,24 @@ defaultCodeStatisticsOptions: Readonly<CodeStatisticsOptions>
 
 Lines of code per language, as bars, over all files.
 
+### `definitionNoun`
+
+```ts
+definitionNoun(environment: Pick<RendererEnvironment, "locale" | "messages">, pointer: string): NounData | undefined
+```
+
+The definition's noun at `pointer` (`/presentation/kinds/table/noun`) as the first locale of the chain of
+`environment.locale` words it in the definition's catalogs (`catalogNounData`), keeping that locale; undefined when
+none does. A host words a summary figure that names the definition's noun this way (`SummaryCountNoun.definition`).
+
+### `definitionPointer`
+
+```ts
+definitionPointer(path: ReadonlyArray<string>): string
+```
+
+The JSON Pointer (RFC 6901) to a definition's field at `path`: `['presentation', 'kinds', 'a/b']` is `/presentation/kinds/a~1b`.
+
 ### `diffEmphasis`
 
 ```ts
@@ -805,7 +850,7 @@ emphasisRise(step: Pick<ScheduledStep, "radius" | "time"> & Partial<Pick<Schedul
 
 How much of the host's change highlighting a change in `step` shows at
 `progress`: 0 until the step's window begins in the direction the schedule
-is travelled (`travel`), then rising (over the first fifth of the reading
+is traveled (`travel`), then rising (over the first fifth of the reading
 part travel enters, else over the start of the motion) to 1, where it stays
 until the host's own endpoint fade. Earlier steps never pre-tint later
 changes, and an explicit reverse order mirrors it. A change no step places
@@ -858,6 +903,40 @@ filterFrame(frame: PresentationFrame, state: Pick<ViewerState, "kind" | "search"
 `frame` narrowed to the rows `matchesFilter` keeps. A matching relationship brings its endpoints along, so it is
 never drawn dangling; a relationship that doesn't match stays when both its endpoints are kept. Other fields are
 unchanged.
+
+### `formatMessage`
+
+```ts
+formatMessage(source: string, locale: string, args?: Readonly<Record<string, unknown>>, formatting?: MessageFormatting): string
+```
+
+`source`, a MessageFormat 2 message, formatted in `locale` with `args`, and the `kit` functions (`messageFunctions`).
+Each argument but a word of a known language (`:kit:noun`, `:kit:list`, a number, a `MessageWord`) is wrapped in Unicode's
+first-strong isolates (U+2068 and U+2069), so a right-to-left label can't reorder the sentence around it, unless
+`formatting.isolate` is false, for words that are only spoken.
+
+### `formatMessageParts`
+
+```ts
+formatMessageParts(source: string, locale: string, args?: Readonly<Record<string, unknown>>, formatting?: MessageFormatting): Array<MessagePiece>
+```
+
+`formatMessage`'s pieces: the message's text, its code (`{#code}` markup, a `:kit:list item=code`'s items), and each
+argument given as anything but text (an element) as itself, in order, so a component can draw elements inside a
+message. An element is isolated as any other argument is, by the
+first-strong isolates in the text around it: an inline element is no bidirectional boundary of its own.
+
+### `frameMessages`
+
+```ts
+frameMessages(catalogs: Readonly<Record<string, Readonly<Record<string, CatalogNoun | string>>>> | undefined, locale: string): FrameMessages | undefined
+```
+
+What a frame of `locale` is sent of the definition's `catalogs` (`RendererEnvironment.messages`): for each locale of
+its chain in order (`pt-BR`, `pt`, `en`), the first `frameMessageLimits.locales` catalogs that have usable entries,
+each under its full canonical tag, extensions included (`en-u-nu-arab`, whose numbers the frame formats in), merged
+from every tag that canonicalizes to it (`pt-br` and `pt-BR`); none of any other locale. Undefined when it has none.
+A host finds the definition's words in the same catalogs (`definitionNoun`), so it says what the frame says.
 
 ### `FrameOptions`
 
@@ -1020,6 +1099,24 @@ Whether a relationship of an extraction means containment (`from` contains `to`)
 containment its domain schema and vocabularies define (a database table's `constraint` and `index`; a
 dependency-injection service's registrations and a registration's implementation, by their entity kinds).
 
+### `isExactNumber`
+
+```ts
+isExactNumber(value: unknown): value is ExactNumber
+```
+
+Whether a value is an exact number, `{"exactNumber": "9223372036854775807"}`: a number past ±(2^53 − 1), or an
+integer-valued double of that magnitude, written exactly (see "Exact numbers" in the extractions contract). An escaped
+object (`{"~exactNumber": …}`) is a real object, never one.
+
+### `isLocaleTag`
+
+```ts
+isLocaleTag(tag: string): boolean
+```
+
+Whether `tag` is a BCP 47 locale tag (`pt-BR`, `en-u-nu-latn`), one a catalog may be keyed by.
+
 ### `isScopeChange`
 
 ```ts
@@ -1076,10 +1173,10 @@ kindNoteAttribute: "data-projections-kind-note"
 
 Marks the note after a card's kind label (`Inferred`, `Replace`), in the kind's parent element (see `kindAttribute`).
 
-### `LabelledItem`
+### `LabeledItem`
 
 ```ts
-interface LabelledItem
+interface LabeledItem
 ```
 
 What `labelRuns` reads of an item: its kind and label, how it declares the label's format, and its endpoints.
@@ -1092,6 +1189,14 @@ What `labelRuns` reads of an item: its kind and label, how it declares the label
 | `labelFormat` | `labelFormat?: "code" \| "text" \| undefined` | What the whole label is, when the item declares it. |
 | `labelParts` | `labelParts?: ReadonlyArray<LabelPart> \| undefined` | The label as runs, when the item declares them; they take precedence over `labelFormat`. |
 | `to` | `to?: string \| undefined` | A relationship's target, with `from`. |
+
+### `LabelledItem`
+
+```ts
+type LabelledItem = LabeledItem
+```
+
+`LabeledItem` under its earlier, UK spelling.
 
 ### `labelRun`
 
@@ -1121,16 +1226,16 @@ labelRunAttribute: "data-projections-label-run"
 ```
 
 Marks the element that draws one run of an item's label (`labelRuns`), with the run's declared format, `code` or
-`text`. The `code-font` check judges each run on its own, never joined with its neighbours: a run declared text that
+`text`. The `code-font` check judges each run on its own, never joined with its neighbors: a run declared text that
 holds code, or one set as code that reads as words, is a mistake in the declaration or the drawing.
 
 ### `labelRuns`
 
 ```ts
-labelRuns(item: LabelledItem, source?: LabelSource): Array<LabelRun>
+labelRuns(item: LabeledItem, source?: LabelSource): Array<LabelRun>
 ```
 
-An item's label as runs of code and text, in order, normalised (`normalizedRuns`): its `labelParts` when it declares
+An item's label as runs of code and text, in order, normalized (`normalizedRuns`): its `labelParts` when it declares
 them, else the whole label in `wholeLabelFormat`. An empty or absent label has no runs. The runs always join to the
 label: parts that don't (the engine rejects them) give way to the whole label.
 
@@ -1181,6 +1286,60 @@ A line diff of two texts (`lineDiff`): both texts' lines, and the steps that ali
 | `minimal` | `minimal: boolean` | False when the limits replaced the changed middle wholesale instead of finding a minimal diff. |
 | `steps` | `steps: Array<AlignStep>` | Every line of both sides once, by index, in order; within a run of changes, removals precede additions. |
 
+### `localeChain`
+
+```ts
+localeChain(locale: string | undefined): Array<string>
+```
+
+The locales a viewer of `locale` reads, in order: the locale, each shorter tag of it, then English, the language
+every message has (`pt-BR`, `pt`, `en`). Each tag is canonical and said once; a tag that isn't BCP 47 is left out.
+
+### `LocalizedKind`
+
+```ts
+interface LocalizedKind extends Omit<RendererKind, "noun">
+```
+
+One kind's presentation in a frame's language (`LocalizedProjection.kinds`): its noun with its grammar.
+
+| Member | Signature | Description |
+|---|---|---|
+| `color` | `color?: "amber" \| "blue" \| "citron" \| "cyan" \| "danger" \| "emerald" \| "green" \| "indigo" \| "info" \| "lime" \| "neutral" \| "orange" \| "pink" \| "purple" \| "red" \| "rose" \| "sky" \| "success" \| "teal" \| "violet" \| "warning"` | The kind's color: a meaning or a categorical hue, which renderers paint with theme tokens. |
+| `fields` | `fields?: Record<string, RendererField>` | How its items' data fields read, keyed by field name (`presentation.kinds.<kind>.fields`): a relationship field's `phrase`, such as `{version: {phrase: 'requires'}}`, joins the card it comes from to the field's change on the card it points to, exactly as declared: `@acme/web requires ^5.1.0 → ^5.2.0`. |
+| `icon` | `icon?: string` | A bundled entry-point icon name. Unknown names use the kind's default. |
+| `noun` | `noun?: NounData` | The kind's noun, with the forms, grammar and locale a catalog gave it (`catalogNounData`), else its English. |
+
+### `localizedProjection`
+
+```ts
+localizedProjection(projection: RendererProjection, environment: Pick<RendererEnvironment, "locale" | "messages"> | undefined): LocalizedProjection
+```
+
+`projection` with the definition's own text in the frame's language: its title, its noun and each kind's noun as the
+first locale of the frame's chain (`localeChain(environment.locale)`) words them in the definition's catalogs
+(`environment.messages.definition`), and each field's phrase. A noun keeps the locale it was found in, so a message
+says its form by that language's plural rules, with its gender, cases and variants. Text no catalog of the chain has
+stays the projection's English, and a frame without catalogs gets `projection` itself. A title a catalog words says
+the locale it was found in (`titleLocale`), so it is drawn in that language's direction.
+
+### `LocalizedProjection`
+
+```ts
+interface LocalizedProjection extends Omit<RendererProjection, "kinds" | "noun">
+```
+
+A projection with the definition's own text in a frame's language (`localizedProjection`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `id` | `id: string` | The projection definition's ID, stable across documents of the same projection. |
+| `kinds` | `kinds?: Record<string, LocalizedKind>` | Each kind's presentation, its noun in the frame's language. |
+| `noun` | `noun?: NounData` | What the projection tracks, with the forms, grammar and locale a catalog gave it, else its English. |
+| `renderer` | `renderer: string` | The definition's renderer: its renderer name (for example `graph-horizontal`), or the bundle path of a custom renderer. A bundle that handles several names uses it to choose a variant. |
+| `title` | `title: string` | The definition's title, for headings and accessible names. |
+| `titleLocale` | `titleLocale?: string` | The BCP 47 locale its title was found in, when a catalog worded it; absent for the definition's English. |
+
 ### `matchesFilter`
 
 ```ts
@@ -1190,6 +1349,163 @@ matchesFilter(change: EntityChange<Entity | Relationship>, state: Pick<ViewerSta
 Whether a row passes the viewer's filters: its `status` equals `state.status` (unless `all`), either version has
 `state.kind` (unless empty), and either version's ID, label, kind or JSON `data` contains the trimmed `state.search`,
 ignoring case (an empty search matches).
+
+### `messageArguments`
+
+```ts
+messageArguments(source: string): ReadonlySet<string>
+```
+
+The arguments `source` takes, by name (`count` and `noun` for `{$count} unchanged {$noun :kit:noun}`), not the names
+it declares itself (`.local`). Throws a `MessageSyntaxError` when `source` isn't a MessageFormat 2 message.
+
+### `MessageCatalog`
+
+```ts
+type MessageCatalog = Readonly<Record<string, string>>
+```
+
+One owner's messages in one locale: MessageFormat 2 sources by message ID.
+
+### `MessageCatalogs`
+
+```ts
+type MessageCatalogs = Readonly<Record<string, Readonly<Record<string, string>>>>
+```
+
+One owner's catalogs, by BCP 47 locale (`en`, `pt-BR`).
+
+### `MessageFormatting`
+
+```ts
+interface MessageFormatting
+```
+
+How a message is formatted: `isolate: false` for words that are spoken, never drawn (an accessible name, text for
+assistive technology), which have no bidirectional reordering to guard against; `code: 'prose'` for text shown as
+prose, the inline format comparators' messages are written in (`proseSpans`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `code` | `code?: "prose" \| "text"` | How text says code (`{#code}` markup, a `:kit:list item=code`'s items): as its text, by default, or as prose's code span (`codeSpan`: in backticks, with each backtick and backslash in it escaped). |
+| `isolate` | `isolate?: boolean` | Whether each data argument is wrapped in first-strong isolates (U+2068, U+2069); true by default. |
+
+### `messageFunctions`
+
+```ts
+messageFunctions: Readonly<Record<string, MessageFunction<string>>>
+```
+
+The `kit` namespace's message functions, which every message the kit or a host formats may use: `:kit:noun`,
+`:kit:gender`, `:kit:trait`, `:kit:list`, `:kit:case` and `:kit:bytes`, and MF2's `:string`, which knows a
+`MessageWord`'s direction.
+
+### `MessageNoun`
+
+```ts
+type MessageNoun = NounData | string
+```
+
+A noun a message words (`:kit:noun`): its form for one item and for any other count, and, where the language has
+them, its grammatical gender (`:kit:gender`) and other traits its grammar selects on, such as animacy (`:kit:trait`).
+A string is a noun with one form for every count.
+
+### `MessagePiece`
+
+```ts
+type MessagePiece = { type: "code"; value: string } | { type: "text"; value: string } | { type: "value"; value: unknown }
+```
+
+One piece of a formatted message (`formatMessageParts`): its own text, an argument's value as it was given, or code:
+the text inside `{#code}…{/code}` markup, or an item of a `:kit:list item=code`, which a component draws as code.
+
+### `messageResolver`
+
+```ts
+messageResolver(chain: ReadonlyArray<string>, owners: ReadonlyArray<Readonly<Record<string, Readonly<Record<string, string>>>>>): (id: string) => ResolvedMessage | undefined
+```
+
+A resolver of messages for a viewer's `chain` (`localeChain`) over owners' catalogs, the most specific owner first
+(a repository's, a definition's, a renderer's, then the message's own owner's): for each message, the first locale
+of the chain that any owner has it in, and within that locale, the first owner that has it. Undefined for an ID no
+owner has in any locale of the chain.
+
+### `messageWord`
+
+```ts
+messageWord(text: string, locale: string): MessageWord
+```
+
+`text`, in `locale`, as an argument a message says in that language's direction (`MessageWord`).
+
+### `MessageWord`
+
+```ts
+class MessageWord extends String<MessageWord>
+```
+
+Text in a language a message knows, such as another of the catalog's messages (a fold's label in `Show {$label}`):
+an argument said in its language's direction, so it isn't isolated in a message of the same direction, where text of
+unknown direction (a label, a path) is. Make one with `messageWord`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `[ Symbol . iterator ]` | `[ Symbol . iterator ](): StringIterator<string>` |  |
+| `[number]` | `readonly [key: number]: string` |  |
+| `anchor` | `anchor(name: string): string` |  |
+| `at` | `at(index: number): string \| undefined` |  |
+| `big` | `big(): string` |  |
+| `blink` | `blink(): string` |  |
+| `bold` | `bold(): string` |  |
+| `charAt` | `charAt(pos: number): string` |  |
+| `charCodeAt` | `charCodeAt(index: number): number` |  |
+| `codePointAt` | `codePointAt(pos: number): number \| undefined` |  |
+| `concat` | `concat(...strings: Array<string>): string` |  |
+| `constructor` | `new (text: string, locale: string): MessageWord` |  |
+| `endsWith` | `endsWith(searchString: string, endPosition?: number): boolean` |  |
+| `fixed` | `fixed(): string` |  |
+| `fontcolor` | `fontcolor(color: string): string` |  |
+| `fontsize` | `fontsize(size: number): string; fontsize(size: string): string` |  |
+| `fromCharCode` | `static fromCharCode(...codes: Array<number>): string` |  |
+| `fromCodePoint` | `static fromCodePoint(...codePoints: Array<number>): string` |  |
+| `includes` | `includes(searchString: string, position?: number): boolean` |  |
+| `indexOf` | `indexOf(searchString: string, position?: number): number` |  |
+| `italics` | `italics(): string` |  |
+| `lastIndexOf` | `lastIndexOf(searchString: string, position?: number): number` |  |
+| `length` | `readonly length: number` |  |
+| `link` | `link(url: string): string` |  |
+| `locale` | `readonly locale: string` | The BCP 47 locale the text is in. |
+| `localeCompare` | `localeCompare(that: string): number; localeCompare(that: string, locales?: Array<string> \| string, options?: CollatorOptions): number; localeCompare(that: string, locales?: LocalesArgument, options?: CollatorOptions): number` |  |
+| `match` | `match(regexp: RegExp \| string): RegExpMatchArray \| null; match(matcher: { [ Symbol . match ](string: string): RegExpMatchArray \| null }): RegExpMatchArray \| null` |  |
+| `matchAll` | `matchAll(regexp: RegExp): RegExpStringIterator<RegExpExecArray>` |  |
+| `normalize` | `normalize(form: "NFC" \| "NFD" \| "NFKC" \| "NFKD"): string; normalize(form?: string): string` |  |
+| `padEnd` | `padEnd(maxLength: number, fillString?: string): string` |  |
+| `padStart` | `padStart(maxLength: number, fillString?: string): string` |  |
+| `raw` | `static raw(template: { raw: ArrayLike<string> \| ReadonlyArray<string> }, ...substitutions: Array<any>): string` |  |
+| `repeat` | `repeat(count: number): string` |  |
+| `replace` | `replace(searchValue: RegExp \| string, replaceValue: string): string; replace(searchValue: RegExp \| string, replacer: (substring: string, ...args: Array<any>) => string): string; replace(searchValue: { [ Symbol . replace ](string: string, replaceValue: string): string }, replaceValue: string): string; replace(searchValue: { [ Symbol . replace ](string: string, replacer: (substring: string, ...args: Array<any>) => string): string }, replacer: (substring: string, ...args: Array<any>) => string): string` |  |
+| `replaceAll` | `replaceAll(searchValue: RegExp \| string, replaceValue: string): string; replaceAll(searchValue: RegExp \| string, replacer: (substring: string, ...args: Array<any>) => string): string` |  |
+| `search` | `search(regexp: RegExp \| string): number; search(searcher: { [ Symbol . search ](string: string): number }): number` |  |
+| `slice` | `slice(start?: number, end?: number): string` |  |
+| `small` | `small(): string` |  |
+| `split` | `split(separator: RegExp \| string, limit?: number): Array<string>; split(splitter: { [ Symbol . split ](string: string, limit?: number): Array<string> }, limit?: number): Array<string>` |  |
+| `startsWith` | `startsWith(searchString: string, position?: number): boolean` |  |
+| `strike` | `strike(): string` |  |
+| `sub` | `sub(): string` |  |
+| `substr` | `substr(from: number, length?: number): string` |  |
+| `substring` | `substring(start: number, end?: number): string` |  |
+| `sup` | `sup(): string` |  |
+| `toLocaleLowerCase` | `toLocaleLowerCase(locales?: Array<string> \| string): string; toLocaleLowerCase(locales?: LocalesArgument): string` |  |
+| `toLocaleUpperCase` | `toLocaleUpperCase(locales?: Array<string> \| string): string; toLocaleUpperCase(locales?: LocalesArgument): string` |  |
+| `toLowerCase` | `toLowerCase(): string` |  |
+| `toString` | `toString(): string` |  |
+| `toUpperCase` | `toUpperCase(): string` |  |
+| `trim` | `trim(): string` |  |
+| `trimEnd` | `trimEnd(): string` |  |
+| `trimLeft` | `trimLeft(): string` |  |
+| `trimRight` | `trimRight(): string` |  |
+| `trimStart` | `trimStart(): string` |  |
+| `valueOf` | `valueOf(): string` |  |
 
 ### `motionWindow`
 
@@ -1287,7 +1603,36 @@ The words for a comparison without changes (`noChangesWords`).
 normalizedRuns(runs: ReadonlyArray<LabelRun>): Array<LabelRun>
 ```
 
-Runs with no empty text, and neighbours in one format joined into one run.
+Runs with no empty text, and neighbors in one format joined into one run.
+
+### `NounData`
+
+```ts
+interface NounData
+```
+
+A noun's words and grammar, as a message reads them (see `MessageNoun`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `cases` | `cases?: Readonly<Record<string, NounForms>> \| undefined` | Its forms in each case its language's messages use (`:kit:noun case=accusative`); a case it doesn't list says `forms`. |
+| `forms` | `forms?: NounForms \| undefined` | Its forms by CLDR plural category in its language (`one`, `few`, `many`, `other`), where it has more than English's two: `:kit:noun` says `forms[category] ?? forms.other`, and `singular` and `plural` aren't read. |
+| `gender` | `gender?: string \| undefined` | Its grammatical gender, as the language's messages name it (`masculine`, `feminine`). |
+| `locale` | `locale?: string \| undefined` | The BCP 47 locale its words are in, whose plural rules choose its form for a count: a noun keeps the language its entry came from, so a Japanese message with only an English noun says `1 workflow`. English by default. |
+| `plural` | `plural: string` | Its form for any other count, CLDR's `other`. |
+| `singular` | `singular: string` | Its form for one item, CLDR's `one`. |
+| `traits` | `traits?: Readonly<Record<string, string>> \| undefined` | Any other property its language's grammar selects on, by name: `{animacy: 'animate'}`. |
+| `variants` | `variants?: Readonly<Record<string, NounVariant>> \| undefined` | Other named sets of its forms (`:kit:noun variant=definite`); a variant it doesn't list says its own forms. |
+
+### `numberValue`
+
+```ts
+numberValue(value: unknown): number | undefined
+```
+
+A number as JavaScript holds it, for sorting and scales: a finite JSON number as it is, and an exact number rounded to
+the nearest double, which may tie two that differ (`9223372036854775807` and `9223372036854775806`), so never for
+showing or comparing. Undefined for anything else, and for an exact number past the largest double.
 
 ### `openingFloorPx`
 
@@ -1298,9 +1643,9 @@ openingFloorPx: 8
 The smallest text, in CSS px, a zoomable canvas (a scroll container marked
 `data-zoom`) opens with. It opens fitted, everything in view, unless that
 draws its smallest text below this: then it opens zoomed until that text is
-this size, at the content's start (its top left, or the top centre of a
-centred layout), and the person scrolls and pans the rest; a diff, or a host's
-focus (`RendererFocus`), opens on its changes instead. Fit to view still
+this size, at the content's start (its top left, or the top center of a
+centered layout), and the person scrolls and pans the rest; a host's focus
+(`RendererFocus`) opens on what it names instead. Fit to view still
 shows everything, however small. The kit's `useStageZoom` applies it and the
 built-in `opens-fitted` check verifies it. Added on 2026-11-10, the day
 always fitting was adopted, after fitting drew the largest graphs' text at
@@ -1452,6 +1797,29 @@ type Presentation = "domain" | "graph" | "table"
 ```
 
 Which view a renderer that offers several shows: its own domain view, a generic graph or a table.
+
+### `presentationFields`
+
+```ts
+presentationFields(sides: { after: Extraction; before: Extraction }): PresentationFields
+```
+
+The presentation fields of a comparison's two extractions (`before` and `after`; the same one twice for a single
+extraction), by the Engine's rule: a field is presentation for a pair when it is for both versions.
+
+### `PresentationFields`
+
+```ts
+interface PresentationFields
+```
+
+Which `data` fields a comparison never counts as changed (decision 0074): those an extractor supplies in its
+ecosystem's own idiom for presentation, beside the structured fields a comparison judges. Show them like any data;
+just don't report a difference in one as a change.
+
+| Member | Signature | Description |
+|---|---|---|
+| `of` | `of: (collection: "entities" \| "relationships", before: Kinded \| undefined, after: Kinded \| undefined) => ReadonlySet<string>` | The presentation fields of one matched pair of `collection`: those presentation for both versions, each marked by the schema's data rules or declared in its own extraction's `presentation` list. An item on one side only has none: its addition or removal is the change. |
 
 ### `PresentationFrame`
 
@@ -1757,6 +2125,19 @@ removalsFirst(steps: ReadonlyArray<AlignStep>): Array<AlignStep>
 Steps with each run of changes (the steps between two `same` ones) reordered to its removals, then its additions:
 the conventional reading order of a line diff.
 
+### `ResolvedMessage`
+
+```ts
+interface ResolvedMessage
+```
+
+A message as resolved (`resolveMessage`): its source, and the locale it was found in, which it is formatted in.
+
+| Member | Signature | Description |
+|---|---|---|
+| `locale` | `locale: string` | The BCP 47 locale it was found in, which it is formatted in. |
+| `source` | `source: string` | The message's MessageFormat 2 source. |
+
 ### `reviewSentence`
 
 ```ts
@@ -1820,18 +2201,18 @@ to leave is emphasized and read before it goes.
 | `adds` | `adds?: boolean` | Whether the step adds an entity or relationship (absent: whether `kind` is `add`). |
 | `declaredKind` | `declaredKind?: StepKind` | The kind the comparator declared, when it declared one. |
 | `entities` | `entities: Array<string>` | Presented entity row IDs that change in this step. |
-| `hold` | `hold: number` | Length of the still interval between this window and a neighbouring one. |
+| `hold` | `hold: number` | Length of the still interval between this window and a neighboring one. |
 | `index` | `index: number` | The step's position in its order, from 0; a final step for unplaced changes comes last. |
 | `kind` | `kind: StepKind` | The kind the step animates as, inferred from its entity rows. |
-| `lead` | `lead?: number` | Length of the still part at the start of the step's window (lowest progress) in which what it removes is emphasized and read before it fades. 0 or absent for a step that removes nothing, and travelling backward. |
+| `lead` | `lead?: number` | Length of the still part at the start of the step's window (lowest progress) in which what it removes is emphasized and read before it fades. 0 or absent for a step that removes nothing, and for explicit reverse steps played backward (`travel: -1`), which read in their `tail` instead. A `mirror` schedule played backward is the forward one, its leads included. |
 | `radius` | `radius: number` | Half-width of the step's window, its reading lead and tail included. |
 | `relationships` | `relationships: Array<string>` | Presented relationship row IDs that change in this step. |
 | `removes` | `removes?: boolean` | Whether the step removes an entity or relationship (absent: whether `kind` is `remove`). |
 | `slots` | `slots?: number` | How many step slots of playback the step takes (absent: 1). A renderer sets it, never a comparison: 0 for a step that changes nothing the renderer draws, which then takes no time (no window, hold, reading or step end), or more than 1 for a step whose motion needs longer. Values between 0 and 1 count as 1. |
 | `summary` | `summary?: string` | The comparator's one-line description of the step, for captions; absent when it gave none. |
 | `tail` | `tail?: number` | Length of the still part at the end of the step's window (highest progress): an explicit reverse step played backward reads what it takes away (the forward additions) there. 0 or absent otherwise. |
-| `time` | `time: number` | Centre of the step's window, in [0, 1]. |
-| `travel` | `travel: -1 \| 1` | The direction this schedule is travelled in: 1 forward (and for `mirror` order either way), -1 for `explicit` `reverseSteps` played backward. |
+| `time` | `time: number` | Center of the step's window, in [0, 1]. |
+| `travel` | `travel: -1 \| 1` | The direction this schedule is traveled in: 1 forward (and for `mirror` order either way), -1 for `explicit` `reverseSteps` played backward. |
 
 ### `scheduleSteps`
 
@@ -1844,7 +2225,7 @@ or with `mirror` reverse order, uses the forward steps; playing backward
 with `explicit` reverse order places `reverseSteps` so that the first one
 happens first when leaving progress 1. Both schedules agree at the
 endpoints, where every step has either not started or finished. A step that
-removes something gets a reading lead; travelling backward through explicit
+removes something gets a reading lead; traveling backward through explicit
 reverse steps, one that adds something gets a reading tail, the part that
 backward travel enters first. Use a `DirectionLatch` to choose `direction`.
 
@@ -2027,6 +2408,25 @@ statisticsRows(frame: PresentationFrame, options: CodeStatisticsOptions): Array<
 
 Aggregates collected counts for presentation, each language at its own step (`local`) and in `options.scope`; never invents entity correspondence or change status.
 
+### `statusOf`
+
+```ts
+statusOf(ids: ReadonlyArray<string>): { "data-projections-status-of": string }
+```
+
+Marks status words drawn apart from the items `ids` names (see `statusOfAttribute`).
+
+### `statusOfAttribute`
+
+```ts
+statusOfAttribute: "data-projections-status-of"
+```
+
+Marks a change's status words (`~ Modified`) drawn apart from the elements of the items they state it for, such as a
+circle's status line in a label layer above every circle: a JSON array of their IDs. The built-in `changes-shown`
+check counts an item whose own element has no text (a bare mark) as drawn once a status naming it is visible, and so
+holds it to showing what changed: a renderer with room to say an item changed has room to say what.
+
 ### `stepEnds`
 
 ```ts
@@ -2090,7 +2490,7 @@ stepProgress(step: Pick<ScheduledStep, "radius" | "time"> & Partial<Pick<Schedul
 
 Progress through a step's motion (`motionWindow`): 0 until it starts moving,
 after any reading lead, and 1 once it stops, before any reading tail, so it
-is constant in every hold and while reading. Measured from the centre, so
+is constant in every hold and while reading. Measured from the center, so
 the middle of the motion is exactly one half. Ease it for motion.
 
 ### `stripeAttribute`
@@ -2200,6 +2600,16 @@ summaryDeltaWords(delta: "added" | "modified" | "removed", count: number, locale
 
 A change count in words, for accessible names: `2 added`, `1 removed`, `3 modified`.
 
+### `summaryFigureKey`
+
+```ts
+summaryFigureKey(item: SummaryItem): string
+```
+
+The key of the figure a host draws a summary item in: `fact:<id>` for a fact; for a count, `noun:<plural>` (its
+plural noun, lowercased), so counts named alike are one figure, else `kind:<collection>:<kind>` (`*` for a count of a
+kind in both collections). Hosts merge items by it, and `summaryItems` keeps the items of one figure together.
+
 ### `summaryItems`
 
 ```ts
@@ -2209,7 +2619,9 @@ summaryItems(subject: SummarySubject, nouns?: SummaryNouns): Array<SummaryItem>
 A subject's summary, as a renderer posts it: a count figure (`type: 'count'`) per kind and collection (`summaryCounts`), worded with `nouns` where it gives
 a noun and without one otherwise (the host writes the kind as written, `kindCountText`), leaving out the kinds it maps to `false` and counting by key
 the kinds it maps to a `SummaryKindCount` as a fact in the kind's place (`keyedFact`). It leaves out the kinds
-whose noun says `summary: false` too. In count order, at most `rendererLimits.summaryItems` figures.
+whose noun says `summary: false` too. In count order, except that a count of a subset of another kind's items comes
+directly after that kind's count (`subsetOrder`): the parent a noun declares (`parent`), else the one the data shows.
+Counts named alike, which hosts draw as one figure, stay together. At most `rendererLimits.summaryItems` figures.
 
 ### `SummaryKindCount`
 
@@ -2225,6 +2637,7 @@ kind counted by key is sent as a fact (`keyedFact`) in the kind's place, filteri
 |---|---|---|
 | `distinct` | `distinct: (item: Entity \| Relationship) => string \| undefined` | The key an item of the kind counts by; `undefined` leaves the item out of the count. |
 | `noun` | `noun: SummaryNoun` | The kind's words. |
+| `parent` | `parent?: SummaryParent` | The kind whose count this one follows in the summary bar, or `false` for its own place (`SummaryParent`). |
 
 ### `SummaryNouns`
 
@@ -2236,7 +2649,9 @@ A renderer's words for kinds: a noun per kind (`DeclaredNoun`, whose `summary: f
 out), `false` to hide a kind's count (leave it out of the summary), or a `SummaryKindCount` to count a kind's items
 by a key, so items that share one count once. A key may name one collection's kind (`relationships:index`), which
 wins over the bare kind. As a function (given the kind and its collection), `undefined` keeps the host's words.
-Either way, the summary shows kinds in count order (`summaryCounts`), whatever order the nouns name them in.
+Either way, the summary shows kinds in count order (`summaryCounts`), whatever order the nouns name them in, except
+that a count of a subset of another kind comes directly after it: the kind a noun's `parent` names (`SummaryParent`;
+`false` keeps the count in its own place), else the one the data shows (`summaryItems`).
 
 ### `summarySentence`
 
@@ -2284,6 +2699,17 @@ when absent), plus its reading parts. Report it with the step ends
 (`client.steps(ends, slots)`) so the host's default pace gives every slot the
 same time, and reading never speeds up the motion around it.
 
+### `unescapeReserved`
+
+```ts
+unescapeReserved(value: unknown): unknown
+```
+
+A value as its document wrote it, when it is a real object escaped because it looks like a reserved form: a one-key
+object whose key is a reserved name after one or more `~` loses one (`{"~exactNumber": "12"}` reads
+`{"exactNumber": "12"}`), as the extractions contract's "Reserved forms" says. Anything else as it is. Only the value
+itself: a renderer that walks into lists and objects unescapes each one it reads.
+
 ### `unit`
 
 ```ts
@@ -2291,6 +2717,15 @@ unit(value: number): number
 ```
 
 `value` clamped to the unit interval, 0 to 1: the normal form of every progress the presentation helpers take.
+
+### `valueText`
+
+```ts
+valueText(value: unknown): string | undefined
+```
+
+A number's exact text: an exact number's (`9223372036854775807`, `1e+308`), or a JSON number as JavaScript writes it.
+Undefined for anything else, a numeric string included.
 
 ### `variedBeyond`
 
@@ -2448,7 +2883,7 @@ of a collapsed one, following edges from `from` to `to` (cycles are safe). Colla
 ### `wholeLabelFormat`
 
 ```ts
-wholeLabelFormat(item: LabelledItem, source?: LabelSource): "code" | "text"
+wholeLabelFormat(item: LabeledItem, source?: LabelSource): "code" | "text"
 ```
 
 The format an item's whole label has when it declares no parts: its own `labelFormat`, else the format the
@@ -2636,6 +3071,24 @@ Each drawn icon's bare glyph as an icon image: its badge's glyph drawn again on 
 stroke (`outlineIconStrokeWidth`), padding and optical size, Lucide's own drawing where Lucide has one. The default
 of `--projections-icon-<name>-bare`, which a host sets to draw its own, as it sets the disc and the ring.
 
+### `CatalogNoun`
+
+```ts
+interface CatalogNoun extends NounVariant
+```
+
+A noun as a catalog words it, with the grammar its language's messages need: its forms and cases, its gender
+(`:kit:gender`), named variants such as a Swedish definite noun (`:kit:noun variant=definite`), and other traits
+messages select on, such as animacy (`:kit:trait name=animacy`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `cases` | `cases?: Readonly<Record<string, NounForms>>` | Its forms in each other case, by the case's name; a case it doesn't list says `forms`. |
+| `forms` | `forms: NounForms` | Its forms by plural category: the nominative, where the language has cases. |
+| `gender` | `gender?: string` | Its grammatical gender, as its language's messages name it (`masculine`, `feminine`). |
+| `traits` | `traits?: Readonly<Record<string, string>>` | Other properties its language's grammar selects on, by name: `{animacy: 'animate'}`. |
+| `variants` | `variants?: Readonly<Record<string, NounVariant>>` | Other named sets of its forms; a variant it doesn't list says its own `forms`. |
+
 ### `ColorMode`
 
 ```ts
@@ -2711,11 +3164,12 @@ Each control's value from `options`, or its default when absent or invalid.
 ### `DeclaredNoun`
 
 ```ts
-type DeclaredNoun = SummaryNoun & { summary?: false }
+type DeclaredNoun = SummaryNoun & { parent?: SummaryParent; summary?: false }
 ```
 
 A kind's declared noun: its words, and `summary: false` for a kind a renderer draws and names (a fold of them reads
-`14 triggers removed`) but never counts in the summary bar.
+`14 triggers removed`) but never counts in the summary bar. `parent` places the kind's count in the summary bar
+directly after another kind's (`SummaryParent`).
 
 ### `DeclaredNouns`
 
@@ -2863,10 +3317,11 @@ A titled group of a renderer's details: a rule's clauses, its examples, its grad
 drawnRemedy: string
 ```
 
-Why a renderer most likely painted without saying what it draws, and what to do. A bundle doesn't record the SDK it
-was built with, so this names the likely cause rather than a detected one: a bundle built with an SDK before
-`drawnSinceSdk`, which neither sends `drawn` nor has the kit's components report it. Hosts show it in their renderer
-diagnostic, and the `drawn-reported` check in its failure.
+Why a renderer most likely painted without saying what it draws, and what to do. A host doesn't read the SDK a
+bundle records (`sdkVersionMeta`), so this names the likely cause rather than a detected one: a bundle built with an
+SDK before `drawnSinceSdk`, which neither sends `drawn` nor has the kit's components report it. Hosts show it in
+their renderer diagnostic, and the `drawn-reported` check in its failure when the bundle records no SDK version and
+its script never sends `drawn`.
 
 ### `drawnSinceSdk`
 
@@ -2950,6 +3405,45 @@ type FontWeightStep = "bold" | "medium" | "normal" | "semibold"
 
 Font weights: `normal` (400), `medium` (500), `semibold` (600) and `bold` (700).
 
+### `FrameCatalog`
+
+```ts
+type FrameCatalog = Readonly<Record<string, CatalogNoun | string>>
+```
+
+One owner's words in one locale, as a frame receives them. A key that starts with `/` is a JSON Pointer to a
+definition's own text (`/title`, `/presentation/kinds/secret/noun`, `/presentation/kinds/dependency/fields/version/phrase`),
+worded as plain text or, for a noun, as a `CatalogNoun`. Any other key is a kit or renderer message ID the definition
+rewords for its own projection, worded in MessageFormat 2.
+
+### `frameMessageLimits`
+
+```ts
+frameMessageLimits: { entries: number; grammarName: number; grammarNames: number; key: number; locales: number; nounWord: number; text: number }
+```
+
+A frame's words from catalogs (`RendererEnvironment.messages`), as a host may send them: the most locales of one
+owner (a frame's chain is usually two or three with English, and room is kept for a long tag's whole chain,
+`de-Latn-DE-1996`, `de-Latn-DE`, `de-Latn`, `de`, `en`, with some to spare), the most entries one catalog has, the longest key (a JSON
+Pointer into a definition, or a message ID) and text, one noun form's length (as a summary noun's), the longest name
+of a case, variant, gender or trait, and the most cases, variants or traits one noun has: a definition's catalog
+files' own bounds (the schemas' `maxCatalogEntries` and its siblings), so a frame keeps every entry a valid file has.
+
+### `FrameMessages`
+
+```ts
+interface FrameMessages
+```
+
+The words a host sends a frame from catalogs above the renderer's own (`RendererEnvironment.messages`), each a map
+from a BCP 47 locale to a catalog, for the locales of the frame's chain (`localeChain`) only. The kit finishes the
+resolution in the frame: an override in `MountOptions.messages` first, then, for each locale of the chain, the
+definition's catalog, the renderer's and the kit's. The protocol's English (`RendererProjection`) stays the fallback.
+
+| Member | Signature | Description |
+|---|---|---|
+| `definition` | `definition?: Readonly<Record<string, Readonly<Record<string, CatalogNoun \| string>>>>` | The definition's catalogs: its own text, and the kit's and renderer's messages it rewords for its projection. |
+
 ### `FrameSize`
 
 ```ts
@@ -2966,7 +3460,7 @@ The size of a renderer's frame, its document's viewport (`innerWidth` by `innerH
 ### `HostEnvelope`
 
 ```ts
-type HostEnvelope = Envelope & { generation?: number; paintSize?: true; type: "init" } & RendererEnvironment & { focus?: RendererFocus; projection: RendererProjection } & { after: Extraction; before: Extraction; comparison: Comparison; comparisonMode?: "animated" | "diff" | "side-by-side" | "swipe"; mode: "comparison"; review?: ComparisonReview } | Envelope & { generation?: number; paintSize?: true; type: "init" } & RendererEnvironment & { focus?: RendererFocus; projection: RendererProjection } & { extraction: Extraction; mode: "extraction" } | Envelope & { height: number; type: "viewport"; width: number } | Envelope & { id: null | string; path?: string; type: "select" } | Envelope & { id: null | string; type: "hover" } | Envelope & { id: string; type: "action" } | Envelope & { items: Array<AnnotationMark>; type: "annotations" } | Envelope & { options: RendererOptions; type: "options" } | Envelope & { type: "document" } & { renderer: string } & { error: string; html?: never } | Envelope & { type: "document" } & { renderer: string } & { error?: never; html: string } | Envelope & { type: "environment" } & RendererEnvironment | Envelope & { type: "filter" } & FilterPayload | Envelope & { type: "progress" } & ProgressPayload | Envelope & { type: "scroll" } & ScrollPosition
+type HostEnvelope = Envelope & { generation?: number; paintSize?: true; type: "init" } & RendererEnvironment & { extendedNouns?: true; focus?: RendererFocus; projection: RendererProjection } & { after: Extraction; before: Extraction; comparison: Comparison; comparisonMode?: "animated" | "diff" | "side-by-side" | "swipe"; mode: "comparison"; review?: ComparisonReview } | Envelope & { generation?: number; paintSize?: true; type: "init" } & RendererEnvironment & { extendedNouns?: true; focus?: RendererFocus; projection: RendererProjection } & { extraction: Extraction; mode: "extraction" } | Envelope & { height: number; type: "viewport"; width: number } | Envelope & { id: null | string; path?: string; type: "select" } | Envelope & { id: null | string; type: "hover" } | Envelope & { id: string; type: "action" } | Envelope & { items: Array<AnnotationMark>; type: "annotations" } | Envelope & { options: RendererOptions; type: "options" } | Envelope & { type: "document" } & { renderer: string } & { error: string; html?: never } | Envelope & { type: "document" } & { renderer: string } & { error?: never; html: string } | Envelope & { type: "environment" } & RendererEnvironment | Envelope & { type: "filter" } & FilterPayload | Envelope & { type: "progress" } & ProgressPayload | Envelope & { type: "scroll" } & ScrollPosition
 ```
 
 A host message as posted to the frame: the message with the protocol version and channel.
@@ -2974,7 +3468,7 @@ A host message as posted to the frame: the message with the protocol version and
 ### `HostMessage`
 
 ```ts
-type HostMessage = { generation?: number; paintSize?: true; type: "init" } & RendererEnvironment & { focus?: RendererFocus; projection: RendererProjection } & { after: Extraction; before: Extraction; comparison: Comparison; comparisonMode?: "animated" | "diff" | "side-by-side" | "swipe"; mode: "comparison"; review?: ComparisonReview } | { generation?: number; paintSize?: true; type: "init" } & RendererEnvironment & { focus?: RendererFocus; projection: RendererProjection } & { extraction: Extraction; mode: "extraction" } | { height: number; type: "viewport"; width: number } | { id: null | string; path?: string; type: "select" } | { id: null | string; type: "hover" } | { id: string; type: "action" } | { items: Array<AnnotationMark>; type: "annotations" } | { options: RendererOptions; type: "options" } | { type: "document" } & { renderer: string } & { error: string; html?: never } | { type: "document" } & { renderer: string } & { error?: never; html: string } | { type: "environment" } & RendererEnvironment | { type: "filter" } & FilterPayload | { type: "progress" } & ProgressPayload | { type: "scroll" } & ScrollPosition
+type HostMessage = { generation?: number; paintSize?: true; type: "init" } & RendererEnvironment & { extendedNouns?: true; focus?: RendererFocus; projection: RendererProjection } & { after: Extraction; before: Extraction; comparison: Comparison; comparisonMode?: "animated" | "diff" | "side-by-side" | "swipe"; mode: "comparison"; review?: ComparisonReview } | { generation?: number; paintSize?: true; type: "init" } & RendererEnvironment & { extendedNouns?: true; focus?: RendererFocus; projection: RendererProjection } & { extraction: Extraction; mode: "extraction" } | { height: number; type: "viewport"; width: number } | { id: null | string; path?: string; type: "select" } | { id: null | string; type: "hover" } | { id: string; type: "action" } | { items: Array<AnnotationMark>; type: "annotations" } | { options: RendererOptions; type: "options" } | { type: "document" } & { renderer: string } & { error: string; html?: never } | { type: "document" } & { renderer: string } & { error?: never; html: string } | { type: "environment" } & RendererEnvironment | { type: "filter" } & FilterPayload | { type: "progress" } & ProgressPayload | { type: "scroll" } & ScrollPosition
 ```
 
 Every message a host sends a renderer, without its envelope (`HostEnvelope`), as `parseHostMessage` accepts it.
@@ -3108,7 +3602,7 @@ How an icon Projections draws itself (`variantIconNames`) is drawn, each from th
 
 - `filled`: a badge, a solid disc with the glyph cut out of it, so it reads as a mark rather than text;
 - `outline`: the glyph inside an unfilled ring, both at the outline icons' stroke (`outlineIconStrokeWidth`), the
-  glyph its badge's drawn smaller about the centre in an image of its own (`outlineIconValues`);
+  glyph its badge's drawn smaller about the center in an image of its own (`outlineIconValues`);
 - `bare`: the glyph alone, drawn again on the outline icons' grid (`bareIconValues`) so that it matches them, as
   Lucide draws its icons: the same stroke, padding and optical size.
 
@@ -3125,7 +3619,7 @@ The variants an icon can be drawn in: all of them for a drawn icon (`variantIcon
 ### `InitPayload`
 
 ```ts
-type InitPayload<X extends Extraction = Extraction> = RendererEnvironment & { focus?: RendererFocus; projection: RendererProjection } & { after: X; before: X; comparison: Comparison; comparisonMode?: "animated" | "diff" | "side-by-side" | "swipe"; mode: "comparison"; review?: ComparisonReview } | RendererEnvironment & { focus?: RendererFocus; projection: RendererProjection } & { extraction: X; mode: "extraction" }
+type InitPayload<X extends Extraction = Extraction> = RendererEnvironment & { extendedNouns?: true; focus?: RendererFocus; projection: RendererProjection } & { after: X; before: X; comparison: Comparison; comparisonMode?: "animated" | "diff" | "side-by-side" | "swipe"; mode: "comparison"; review?: ComparisonReview } | RendererEnvironment & { extendedNouns?: true; focus?: RendererFocus; projection: RendererProjection } & { extraction: X; mode: "extraction" }
 ```
 
 What the host sends a renderer to present. `X` is the extraction type: a renderer that declares what it
@@ -3246,6 +3740,27 @@ How a legend item's swatch is drawn: a `square` or `circle` of color, or a
 short `line`, `dashed` line or `dotted` line. `dotted` came later: a host
 that can't draw it draws it `dashed`.
 
+### `NounForms`
+
+```ts
+type NounForms = Readonly<Partial<Record<LDMLPluralRule, string>>> & { readonly other: string }
+```
+
+A noun's forms by CLDR plural category in its language (`one`, `few`, `many`, `other`); `other` is required.
+
+### `NounVariant`
+
+```ts
+interface NounVariant
+```
+
+One set of a noun's forms: by plural category, and by each case its language's messages use (`accusative`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `cases` | `cases?: Readonly<Record<string, NounForms>>` | Its forms in each other case, by the case's name; a case it doesn't list says `forms`. |
+| `forms` | `forms: NounForms` | Its forms by plural category: the nominative, where the language has cases. |
+
 ### `optionalThemeTokenNames`
 
 ```ts
@@ -3311,7 +3826,8 @@ parseDeclaredNouns(value: unknown): Readonly<Record<string, DeclaredNoun | false
 ```
 
 Validated declared nouns (see `DeclaredNouns`), or undefined: at most `protocolLimits.nouns` keys, each a kind or a
-collection and a kind, and each value `false` or a summary noun with an optional `summary: false`.
+collection and a kind, and each value `false` or a summary noun with an optional `summary: false` and `parent` (a
+kind, or `false`).
 
 ### `parseDetails`
 
@@ -3325,6 +3841,14 @@ optional `before`; a line its `text`, optional `change` and, only when modified,
 `value`, optional `font`, `change` and, only when modified, `before`. Text is at most `rendererLimits.textLength`
 characters, titles and labels non-blank and at most `rendererLimits.detailsLabel`. An item of an unknown `type` is
 dropped and the rest kept, so later types stay additive; anything else invalid refuses the whole message.
+
+### `parseFrameMessages`
+
+```ts
+parseFrameMessages(value: unknown): FrameMessages | undefined
+```
+
+A frame's words from catalogs (`FrameMessages`), keeping only well-formed entries; undefined when none are.
 
 ### `parseHostMessage`
 
@@ -3476,7 +4000,7 @@ type RendererControl = { description?: string; group?: string; groupLabel?: stri
 
 A setting the host draws for the renderer. By `type`:
 
-- `choice`: one of `choices` (distinct non-empty `value`s of at most 64 characters, each labelled), `default` among
+- `choice`: one of `choices` (distinct non-empty `value`s of at most 64 characters, each labeled), `default` among
   them; its value is the chosen `value`.
 - `toggle`: a boolean, `default` on or off.
 - `range`: a number from `min` to `max` (`min < max`) in `step` increments (`step > 0`), `default` within them,
@@ -3531,6 +4055,7 @@ The host's presentation context: theme, motion preference, locale and frame role
 |---|---|---|
 | `locale` | `locale: string` | BCP 47 locale for formatting, for example `en-US`. |
 | `medium` | `medium?: RendererMedium` | The medium the frame is drawn for. `static` while it is drawn as a static image or recording rather than shown to a person (the CLI's `--png`, `--apng` and `--frames`, and so a pull request's images): nothing can be clicked, zoomed or scrolled. The signal changes nothing by itself; a renderer can use it to leave out controls that only act (a "Show all", an expander), or to open at a readable size rather than fitted. Absent or `interactive`: a live view. The SDK marks a static frame's document root `data-medium="static"`. |
+| `messages` | `messages?: FrameMessages` | Words from catalogs above the renderer's own, for the locales of the frame's chain (`localeChain(locale)`): the definition's own text in the viewer's language, and the kit's and renderer's messages it rewords for its projection. The kit resolves them with the renderer's catalogs; `localizedProjection` reads the definition's text. Absent from hosts that send none: the projection's English (`RendererProjection`) and the renderer's own words. |
 | `pane` | `pane?: "after" \| "before"` | Set while the frame is one held pane of a two-pane comparison mode (side by side or swipe): it shows only the `before` (progress 0) or `after` (progress 1) revision, which the host labels. Narration of the transition, such as step captions, doesn't apply there; omit it. Absent for a single frame (animated, diff or an extraction). |
 | `reducedMotion` | `reducedMotion: boolean` | Whether the person prefers reduced motion: skip the renderer's own animations (pulses, eased transitions) and draw each `progress` as it arrives. `applyEnvironment` marks it as `data-reduced-motion`. |
 | `selectable` | `selectable?: boolean` | `false` while nothing can be selected in the host's view, such as a read-only embed or a picture: the host sends no `select` or `hover`, and the renderer neither selects nor reports hover, and keeps no room for what a selection would show. The host sets it for the whole view, so every pane of a comparison receives the same value. Absent or `true`: selectable. The SDK marks a read-only view's document root `data-selectable="false"`. |
@@ -3557,13 +4082,13 @@ interface RendererFocus
 
 What a host wants a renderer's opening view to show, for example an image of a comparison's changes or of one item.
 Content that doesn't fit its frame opens on it instead of at the renderer's reading start; the person can still zoom
-and scroll. A renderer that fits everything anyway may ignore it. Without it, a renderer opens as it chooses: a
-comparison in diff mode opens on its changes when they don't all fit.
+and scroll. A renderer that fits everything anyway may ignore it. Without it, a renderer opens at its start, a
+comparison in diff mode included: only a focus moves the opening view.
 
 | Member | Signature | Description |
 |---|---|---|
 | `fit` | `fit?: boolean` | Fit what is focused into the view even when that draws its smallest text below the opening floor (`openingFloorPx`), which a renderer otherwise keeps to and scrolls the rest: for images that must show it whole. |
-| `id` | `id?: string` | The selection ID of one item to open on, centred with what it connects to where they fit. |
+| `id` | `id?: string` | The selection ID of one item to open on, centered with what it connects to where they fit. |
 | `on` | `on?: "all" \| "changes"` | `changes`: the comparison's changed items and the relationships between them (in a held pane, those its revision has); in the Changes scope, with the items next to them, not the rest of the scope's context. `all`: everything. Ignored when `id` names an item. |
 
 ### `rendererFragment`
@@ -3752,8 +4277,8 @@ A renderer's summary: its figures in display order; no items returns the bar to 
 interface RendererTheme
 ```
 
-Host theme. Tokens are CSS values keyed by name without the leading
-dashes, for example `{"color-fg": "#1f2328"}`; `applyEnvironment` exposes
+The theme, resolved in the host's color mode. Tokens are CSS values keyed by
+name without the leading dashes, for example `{"color-fg": "#1f2328"}`; `applyEnvironment` exposes
 them to renderer CSS as `--projections-<name>`.
 
 | Member | Signature | Description |
@@ -3794,6 +4319,16 @@ document itself.
 | `key` | `key?: string` | The scroll container: 1 to 256 letters, digits, spaces or `_.:>-`. Absent for the document. |
 | `x` | `x: number` | Horizontal scroll offset, never negative. |
 | `y` | `y: number` | Vertical scroll offset, never negative. |
+
+### `sdkVersionMeta`
+
+```ts
+sdkVersionMeta: "projections-renderer-sdk"
+```
+
+The `<meta>` name under which a renderer document records the renderer SDK it was built or served with, the SDK's
+semver version as `content` (docs/contracts/renderer-frames.md). The SDK's build writes it, and the `drawn-reported`
+check reads it to tell a bundle built before `drawnSinceSdk` from a view that drew nothing it reports.
 
 ### `SpaceStep`
 
@@ -3842,9 +4377,26 @@ order, are the renderer's. `type` is optional and defaults to `count`.
 | `count` | `count: number` | Items of the kind in the extraction, or in `after` for a comparison; a non-negative integer. |
 | `kind` | `kind: string` | The extraction kind counted, 1 to `rendererLimits.summaryKind` characters; each kind once per collection. |
 | `modified` | `modified?: number` | In a comparison, modified items of the kind (by their `after` item). |
-| `noun` | `noun?: SummaryNoun` | The renderer's word for items of the kind; absent when nothing declares one, and hosts write the kind as written with its count, `service (3)` (`kindCountText`). |
+| `noun` | `noun?: SummaryCountNoun` | The renderer's word for items of the kind; absent when nothing declares one, and hosts write the kind as written with its count, `service (3)` (`kindCountText`). To a host that reads extended summary nouns, it may name the definition's noun it is (`SummaryCountNoun.definition`). |
 | `removed` | `removed?: number` | In a comparison, removed items of the kind (by their `before` item). |
 | `type` | `type?: "count"` | Marks a count figure; the default when absent. |
+
+### `SummaryCountNoun`
+
+```ts
+interface SummaryCountNoun extends SummaryNoun
+```
+
+A count's noun as a renderer reports it: its words, and, to a host that reads extended summary nouns
+(`InitPayload.extendedNouns`), the definition's noun it is (`definition`, a JSON Pointer into the definition such as
+`/presentation/kinds/table/noun`), which the host words in the viewer's language from the definition's catalogs. The
+words stay the English fallback.
+
+| Member | Signature | Description |
+|---|---|---|
+| `definition` | `definition?: string` | The JSON Pointer to the definition's noun these words are, 2 to `frameMessageLimits.key` characters. |
+| `plural` | `plural: string` | The word for zero or several items, 1 to `rendererLimits.summaryNoun` characters. |
+| `singular` | `singular: string` | The word for exactly one item, 1 to `rendererLimits.summaryNoun` characters. |
 
 ### `SummaryFactItem`
 
@@ -3915,6 +4467,17 @@ A noun of the renderer's domain, for one item and for any other count: `{singula
 |---|---|---|
 | `plural` | `plural: string` | The word for zero or several items, 1 to `rendererLimits.summaryNoun` characters. |
 | `singular` | `singular: string` | The word for exactly one item, 1 to `rendererLimits.summaryNoun` characters. |
+
+### `SummaryParent`
+
+```ts
+type SummaryParent = false | string
+```
+
+The kind whose count a kind's count follows in the summary bar, as a count of a subset of it: a kind, or a collection
+and a kind (`relationships:precedes`), as `DeclaredNouns` keys name them (a bare kind names the entity kind when
+there is one). `false` keeps the count in its own place even where the summary would derive a parent for it
+(`summaryItems`). A kind the bar has no count of is no parent: the count keeps its own place.
 
 ### `supportedComparisonModes`
 

@@ -1,21 +1,21 @@
-// The repository's gates, as `npm run check` and CI run them, and a runner that summarises each one.
+// The repository's gates, as `npm run check` and CI run them, and a runner that summarizes each one.
 import type {Affected} from './affected.ts'
 import {TOOLS} from './invocation.ts'
 import {cliBinary, unmet} from './needs.ts'
 import {linkProblems} from './links.ts'
 import {decisionProblems} from './decisions.ts'
-import {dotnetPlan} from './dotnet.ts'
+import {ecosystemGates} from './ecosystem-gates.ts'
 import {affectedCrates, serdeJsonGate} from './rust-gates.ts'
 import {inDependencyOrder, npmName, readmeProblems, type Unit, unitsAt} from './packages.ts'
 import {parseConsidered, parseFormatCheck, parseProblems, parseStalePages, tail, type Problem} from './problems.ts'
-import {display, onPath, posix, run, type Command} from './repo.ts'
+import {display, run, type Command} from './repo.ts'
 import {fastTypecheck, lintPlan, npm} from './typed-gates.ts'
 import {versionProblems} from './release-check.ts'
+import {deprecationProblems} from './deprecations.ts'
 import {changelogProblems, fragmentDirectory, fragmentFiles} from './changelog.ts'
 import {releaseSince} from './release-fragments.ts'
-import {spawnSync} from 'node:child_process'
 import {existsSync} from 'node:fs'
-import {filesShownPerCommand, gateProblemLimit, goToolOutputBytes} from '../constants.ts'
+import {filesShownPerCommand, gateProblemLimit} from '../constants.ts'
 import {join} from 'node:path'
 
 export {TOOLS}
@@ -25,6 +25,8 @@ export interface GateContext {
   units: readonly Unit[]
   affected?: Affected | undefined
   files?: readonly string[] | undefined
+  /** The paths the change deletes, which `files` leaves out, when it is scoped. */
+  deleted?: readonly string[] | undefined
   /** `check --fast`: only what changed, without building it or its dependants. */
   fast?: boolean | undefined
   /** The commit the change is compared with (`--since`, else the merge base), when there is one. */
@@ -67,10 +69,6 @@ function workspaceCommands(context: GateContext, script: string): Plan {
     : {skip: `no affected workspace has a ${script} script`}
 }
 
-/** The Go modules to check: every one, or those the change touches. */
-const goModules = (context: GateContext) =>
-  context.units.filter(unit => unit.kinds.includes('go') && (!context.affected || context.affected.changed.includes(unit.path)))
-
 /** A release (the release version differs from the base's) leaves no fragment in changelog.d/; any other change passes. */
 function releaseFragmentsPlan(context: GateContext): Plan {
   if (!context.base) return {skip: 'no base commit to compare the release version with'}
@@ -83,42 +81,6 @@ function releaseFragmentsPlan(context: GateContext): Plan {
         line: undefined,
         message: `This change releases ${release.to} (from ${release.from}), but this fragment is still in ${fragmentDirectory}/: it merged after the release's bump, so its change would ship in ${release.to} without its note. Run ${TOOLS} version ${release.to} again on the release branch to fold it into CHANGELOG.md`,
       })),
-  }
-}
-
-/** gofmt and go vet over each Go module, as problems; without Go, a problem in CI and a skip elsewhere. */
-function goPlan(context: GateContext): Plan {
-  const modules = goModules(context)
-  if (!modules.length) return {skip: context.affected ? 'no Go module changed' : 'no Go module'}
-  if (!onPath('go')) {
-    if (!process.env.CI) return {skip: 'needs Go (https://go.dev/dl/)'}
-    return {internal: () => [{file: undefined, line: undefined, message: 'Go is not installed, so the Go modules went unchecked'}]}
-  }
-  return {
-    internal: () =>
-      modules.flatMap(unit => {
-        const options = {cwd: join(context.root, unit.path), encoding: 'utf8', maxBuffer: goToolOutputBytes} as const
-        const unformatted = spawnSync('gofmt', ['-l', '.'], options)
-        const vet = spawnSync('go', ['vet', './...'], options)
-        const failed = (tool: string, ran: typeof vet): Problem[] => {
-          if (ran.status === 0) return []
-          const output = ran.error ? ran.error.message : ran.stderr
-          const problems = parseProblems(output, context.root, unit.path)
-          return problems.length ? problems : [{file: unit.path, line: undefined, message: `${tool} failed: ${output.trim()}`}]
-        }
-        return [
-          ...unformatted.stdout
-            .split('\n')
-            .filter(Boolean)
-            .map(file => ({
-              file: `${unit.path}/${posix(file)}`,
-              line: 1,
-              message: `not formatted as gofmt formats it (${TOOLS} fix --only gofmt)`,
-            })),
-          ...failed('gofmt', unformatted),
-          ...failed('go vet', vet),
-        ]
-      }),
   }
 }
 
@@ -157,7 +119,7 @@ export const gates: Gate[] = [
     name: 'styles',
     fast: true,
     description:
-      'Host stylesheets restyle the shared stage through its paneEdge and custom properties, never with !important (npm run check:styles)',
+      'Stylesheets use CSS logical properties, and host stylesheets restyle the shared stage through its paneEdge and custom properties, never with !important (npm run check:styles)',
     plan: () => ({commands: [npm('run', '--silent', 'check:styles')]}),
   },
   {
@@ -216,6 +178,20 @@ export const gates: Gate[] = [
     }),
   },
   {
+    name: 'removed-in-v1',
+    fast: true,
+    description:
+      'Every node a schema marks deprecated is in packages/schemas/removed-in-v1.json, with its v1 replacement and upgrade, and every entry names a node its v0 schema has (npm run check:removed-in-v1)',
+    plan: () => ({commands: [npm('run', '--silent', 'check:removed-in-v1')]}),
+  },
+  {
+    name: 'deprecations',
+    fast: true,
+    description:
+      '.deprecations.yaml, the scheduled removals, matches its schema, each entry is removed after it was deprecated and its locations still match, and every deprecation marker in packages/ names an entry, `(deprecations: <id>)` (npm run check:deprecations)',
+    plan: context => ({internal: () => deprecationProblems(context.root)}),
+  },
+  {
     name: 'tsdoc',
     description: 'Every public TypeScript symbol has a documentation comment (npm run check:tsdoc)',
     plan: context =>
@@ -257,7 +233,7 @@ export const gates: Gate[] = [
     name: 'versions',
     fast: true,
     description:
-      'Every shipped manifest, their dependencies on each other and both lockfiles carry the release version (npm run check:versions)',
+      'Every shipped manifest, their dependencies on each other and both lockfiles carry the release version, and .deprecations.yaml has nothing due by it (npm run check:versions)',
     plan: context => ({internal: () => versionProblems(context.root).map(({file, line, message}) => ({file, line, message}))}),
     fix: `${TOOLS} version <version>`,
   },
@@ -297,21 +273,7 @@ export const gates: Gate[] = [
         : {commands: [{argv: ['cargo', 'fmt', '--all', '--', '--check']}]},
     fix: `${TOOLS} fix --only cargo-fmt`,
   },
-  {
-    name: 'go',
-    fast: true,
-    description: 'Go modules are formatted as gofmt formats them and pass go vet (npm run check:go)',
-    plan: goPlan,
-    fix: `${TOOLS} fix --only gofmt`,
-  },
-  {
-    name: 'dotnet',
-    fast: true,
-    description:
-      '.NET solutions build with warnings as errors and their lock files, and are formatted as dotnet format formats them (npm run check:dotnet)',
-    plan: dotnetPlan,
-    fix: `${TOOLS} fix --only dotnet-format`,
-  },
+  ...ecosystemGates,
   {
     name: 'build',
     description: 'Build every workspace in dependency order (npm run build)',

@@ -21,7 +21,8 @@ import {cardMemberMark} from './changed-value.js'
 import {ChangedValueScope, marksChangedValue} from './changed-text.js'
 import {statusRoomFor, useComparing, useHeldPane, useSelectable} from './shell/frame.js'
 import {useSelectControl} from './select-control.js'
-import {mixedChange, type ChangeClassification} from '../emphasis.js'
+import {mixedChange, type ChangeClassification, type StatusPart} from '../emphasis.js'
+import {useKitMessage} from './messages.js'
 import {cardMarks} from './card-marks.js'
 import {GridBand, GridFoldCard, GridFoldsProvider, useGridFolds, useGridSlot} from './grid-folds.js'
 import {DrawnContext, useDrawnCard, useDrawnGroup} from './drawn-report.js'
@@ -227,8 +228,9 @@ export function Group({
 /**
  * Cards in a responsive grid: as many columns as fit, one on a phone. In a comparison, a dozen or more of its
  * `EntityCard`s removed (or added) together, of one kind, fold into one card that counts them and opens in place
- * (`GridFoldCard`), and a run of a dozen or more unchanged ones folds into a band across the grid (`GridBand`), except
- * under the Changes scope.
+ * (`GridFoldCard`), under the Changes scope too, as a graph canvas folds them. A run of a dozen or more unchanged ones
+ * folds into a band across the grid (`GridBand`), but not under the Changes scope, which shows its unchanged cards as
+ * context.
  */
 export function CardGrid({children, label}: {children: ReactNode; label?: string}) {
   const {folds, attach} = useGridFolds()
@@ -291,6 +293,11 @@ export interface EntityCardProps {
    * `emphasis` (in a held pane, only for a change on its side).
    */
   change?: StatusChange
+  /**
+   * Its change in its domain's own words, in the footer (see `StatusPart`), such as a decision record's `Superseded`:
+   * one icon and one string, in the hue of the change it stands for. The generic words (`Modified`) otherwise.
+   */
+  status?: StatusPart | undefined
   /** The host's emphasis for this change (`props.emphasis(row)`): 0 at both endpoints and before its step. */
   emphasis?: number
   /** In diff mode: the change this card marks, filled and edged in its hue (`changeMark`). */
@@ -334,6 +341,7 @@ export function EntityCard({
   selected,
   onSelect,
   change: given,
+  status,
   emphasis = 0,
   mark,
   presence = 1,
@@ -372,7 +380,7 @@ export function EntityCard({
           'pk-entity-card',
           // A card that shows status is a frame, so its edge is drawn over the band's corners.
           change && 'pk-frame',
-          // Renamed and changed: no one hue is right, so the card is neutral and each status word takes its own.
+          // Renamed and changed: no one hue is right, so the card is neutral; its one status line takes its content's hue.
           change && mixedChange(change) && 'pk-mixed-change',
           region !== undefined && 'pk-region',
           selected && 'selected',
@@ -411,7 +419,7 @@ export function EntityCard({
         <DrawnContext value={reportWithin}>{children}</DrawnContext>
         {change && (
           <div className="pk-entity-card-foot">
-            <ChangeFooter change={change} emphasis={footerEmphasis} />
+            <ChangeFooter change={change} emphasis={footerEmphasis} status={status} />
           </div>
         )}
       </li>
@@ -432,9 +440,10 @@ export function EntityCard({
 }
 
 /** A card's relationships, one selectable row each (`RelationshipItem`). */
-export function RelationshipList({children, label = 'Relationships'}: {children: ReactNode; label?: string}) {
+export function RelationshipList({children, label}: {children: ReactNode; label?: string}) {
+  const unnamed = useKitMessage('relationships.list')
   return (
-    <ul className="pk-relationship-list" aria-label={label}>
+    <ul className="pk-relationship-list" aria-label={label ?? unnamed}>
       {children}
     </ul>
   )

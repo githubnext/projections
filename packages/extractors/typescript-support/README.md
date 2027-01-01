@@ -7,13 +7,25 @@ description: The Node helper the TypeScript extractors run
 This package builds the **Node extractor helper**: one self-contained file,
 `dist/extractor.mjs`, that the CLI distribution ships at
 `collectors/helpers/node/extractor.mjs`. The native CLI runs it for
-`typescript-public-api`, `effect-di` and `nestjs-di`. Every other built-in
-extractor is native Rust. The package is private and is never installed by
-users. Its Rust crate, `projections-extractor-typescript-support`
-(`src/lib.rs`), runs the helper for those extractors with the
-[extractor SDK](../sdk/README.md): it passes the extractor request on stdin and
-the working checkout, where the project's own `typescript` is installed, as an
-argument.
+`typescript-public-api`, `effect-di`, `nestjs-di`, `nestjs-routes` and
+`prisma-schema`. Every other built-in extractor is native Rust. The package is
+private and is never installed by users. Its Rust crate,
+`projections-extractor-typescript-support` (`src/lib.rs`), runs the helper for
+those extractors with the [extractor SDK](../sdk/README.md): it passes the
+extractor request on stdin and the working checkout, where the project's own
+`typescript` is installed, as an argument. Loading a package installed in the
+repository runs repository code, so the helper refuses to start for
+`typescript-public-api`, `effect-di` and `nestjs-di` without `--trust`.
+`nestjs-routes` reads the revision's files alone, through the SDK's request, so
+it runs without a checkout (a commit read from Git objects, or under container
+isolation), needs none of the project's packages and runs without `--trust`.
+`prisma-schema` runs `@githubnext/projections-prisma`'s `./schema/library` (its
+readers without their options' TypeBox schemas), which the helper bundles from
+source: it reads the revision through the SDK's request, and a Prisma 5–7 schema
+with the schema engine of the `prisma` installed in the repository checkout. It
+loads only that engine, WebAssembly in V8's sandbox with no imports beyond
+building errors, never the repository's JavaScript, so it runs without
+`--trust`.
 
 ## Manifest rules for callers that don't run the helper
 
@@ -83,10 +95,11 @@ never part of an extraction root. Packages are resolved from the **repository's
 working checkout** instead (the one the CLI runs in, or `-C`), and the same
 installation examines every compared revision whose JavaScript lockfiles match
 the working checkout's, exactly as an ecosystem toolchain on `PATH` does for
-other extractors. A trusted run (`--trust`) on a commit whose lockfile differs
-installs that commit's own packages, with scripts disabled, in the workspace the
-CLI checks it out in, and resolves them there; if that install fails, the
-working checkout's are used and the extraction is labelled approximate (see
+other extractors. A trusted run with remote use (`--trust --remote`) on a commit
+whose lockfile differs installs that commit's own packages, with scripts
+disabled, in the workspace the CLI checks it out in, and resolves them there;
+without `--remote`, or if that install fails, the working checkout's are used
+and the extraction is labeled approximate (see
 [Node packages a commit installs itself](../../../docs/runner/environments.md#node-packages-a-commit-installs-itself)).
 Either way, resolution follows these rules in the checkout:
 
@@ -200,11 +213,22 @@ favour of the checkout's, so a revision that borrows the working tree's
 installation never reads another revision's. Without a `repository.checkout`
 (container isolation), the helper does not run.
 
-Program reads are confined to the repository (`containedPath`): a symlink is
-followed only while its real target stays inside the extraction root, so a
-workspace package manager's links (`node_modules/@scope/package` →
-`packages/package`) resolve to the linked package's sources, and any link that
-leaves the root fails. The compiler sees a linked file under its real path, so
+Program reads follow the request's rules. Where a file is decides how it's read.
+Anywhere in the repository outside a `node_modules` folder, it's one of the
+revision's own files, read only through the SDK's request reader (`Request`,
+which typescript-public-api and effect-di give the analysis): one the revision
+lists or the definition declares as a build output (`repository.buildOutputs`),
+within the declared scope, and never through a link, inside the repository or
+out of it. A file Git ignores that isn't a declared build output, one outside
+the scope and a link the revision holds all read as absent, so an import of one
+doesn't resolve; a declared input (a tsconfig or entry point) the reader refuses
+fails with its reason. Through a `node_modules` folder, a file belongs to an
+installed package: a link there is followed only while its real target stays
+inside the repository (or the checkout), and a link that lands back among the
+revision's own files, such as a workspace package manager's
+(`node_modules/@scope/package` → `packages/package`), is read through the reader
+again, so the linked package's sources must be listed, or declared build
+outputs, and in scope. The compiler sees a linked file under its real path, so
 it is one source file however it is reached, and linked paths are never program
 roots, tsconfig matches or packages. Only the repository compiler's own
 declaration libraries (`lib.*.d.ts`) are read outside this boundary. Configs

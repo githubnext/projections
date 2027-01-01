@@ -9,7 +9,7 @@
 //! ([`model`]), and [`graph`] ([`STAGE_GRAPH`]) draws them. A team's conventions are stages of its own: one
 //! before [`STAGE_GRAPH`] can leave packages out (its internal tooling crates, say), with every dependency on them; one
 //! after it can draw what its conventions mean (which team owns a crate, a registry of its own) with IDs of its own.
-//! [`main`] runs a composition as an extractor.
+//! [`run`] runs a composition as an extractor.
 //!
 //! ```no_run
 //! use projections_extractor_cargo_packages::{STAGE_GRAPH, Stage, defaults};
@@ -20,7 +20,7 @@
 //!         dependencies.packages.retain(|package| package.name != "xtask");
 //!         Ok(())
 //!     });
-//!     projections_extractor_cargo_packages::main(|options| defaults(options).before(STAGE_GRAPH, [shipped]))
+//!     projections_extractor_cargo_packages::run(|options| defaults(options).before(STAGE_GRAPH, [shipped]))
 //! }
 //! ```
 
@@ -30,6 +30,8 @@ mod model;
 mod options;
 mod pipeline;
 mod resolve;
+#[cfg(feature = "scripts")]
+pub mod script;
 
 pub use constants::{
     APPROXIMATE, AUTHORITATIVE, DEPENDS_ON, EXTRACTOR, LOCAL, LOCKFILE, LOCKFILE_PATH_SINCE, MANIFEST, METADATA_VERSION, NORMAL, PACKAGE,
@@ -136,6 +138,7 @@ impl<'c> Dependencies<'c> {
     /// The graph stage: each package, with its name, version, source and whether the workspace has it, and each
     /// dependency between two of them, with its name and kinds.
     pub fn draw(&mut self) {
+        let (entities, relationships) = (self.entities.len(), self.relationships.len());
         for package in &self.packages {
             let data =
                 json!({"name": package.name, "version": package.version, "source": package.source, "workspaceMember": package.member});
@@ -151,6 +154,9 @@ impl<'c> Dependencies<'c> {
             edge["data"] = json!({"name": dependency.name, "kinds": dependency.kinds.iter().map(Kind::to_json).collect::<Vec<_>>()});
             self.relationships.push(edge);
         }
+        // What the lockfile says is drawn as it says it, never as a number: its data in the form the writer reads.
+        projections_extractor_sdk::numbers::mark_data(&mut self.entities[entities..]);
+        projections_extractor_sdk::numbers::mark_data(&mut self.relationships[relationships..]);
     }
 
     /// Adds an entity of `kind`, as the built-in draws them, with what Cargo resolved's confidence. An extension's
@@ -197,9 +203,9 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

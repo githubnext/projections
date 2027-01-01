@@ -23,7 +23,7 @@ The VS Code extension also opens these pages when you select a built-in part.
 | [`go-request-flows`](extractors/go-request-flows.md) | The HTTP routes a Go module registers (net/http, chi, gorilla/mux, gin, echo, fiber), the module functions they call and the databases, caches, queues, outside services and feature flags those read, write, call or check. | `architecture/v0` | [`architecture`](renderers/graph.md) |
 | [`swift-public-api`](extractors/swift-public-api.md) | Swift compiler symbol graph public declarations. | `api/v0` | [`api`](renderers/api.md) |
 | [`python-public-api`](extractors/python-public-api.md) | A Python package's public modules, functions, classes and constants, parsed without importing it. | `api/v0` | [`api`](renderers/api.md) |
-| [`php-public-api`](extractors/php-public-api.md) | A Composer package's public namespaces, classes, interfaces, traits, enums, functions and constants, parsed without running PHP. | `api/v0` | [`api`](renderers/api.md) |
+| [`php-public-api`](extractors/php-public-api.md) | A Composer package's public namespaces, classes, interfaces, traits, enums, functions and constants, parsed without running its code. | `api/v0` | [`api`](renderers/api.md) |
 | [`cargo-dependencies`](extractors/cargo-dependencies.md) | Resolved Cargo metadata. | `graph/v0` | [`dependencies`](renderers/graph.md) |
 | [`swift-package-dependencies`](extractors/swift-package-dependencies.md) | Swift package products, targets, target dependencies and package dependencies with Package.resolved versions. | `graph/v0` | [`dependencies`](renderers/graph.md) |
 | [`xcode-modules`](extractors/xcode-modules.md) | Xcode targets with their module names, target and package product dependencies, and the modules their Swift sources import. | `graph/v0` | [`dependencies`](renderers/graph.md) |
@@ -136,6 +136,18 @@ doesn't apply:
 
 Use sentence case for prose, keep data verbatim, and wrap identifiers, paths,
 IDs, and commands in code spans.
+
+A page that a change would take past the 500-code-line limit is split, unless it
+is truly one piece and gets a variance whose reason says why, and is never
+condensed or tweaked to fit
+([decision 0089](../../.decisions/0089-docs-split-or-declared-whole.md)). To
+split it, move whole sections into topic pages in a directory named after the
+page (`renderers/graph/` for `renderers/graph.md`), keep the page as their index
+with its generated blocks and every section heading, and link each moved section
+from where it was. Split a page early enough that its generated `extractors`
+table can grow with the catalog: the graph renderer's
+[presentations](renderers/graph/presentations.md) and
+[options](renderers/graph/options.md) pages are an example.
 
 To propose a new built-in extractor, see
 [contribute a built-in extractor](../guides/contribute-a-built-in-extractor.md).

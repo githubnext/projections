@@ -22,7 +22,7 @@ export interface Toolchain {
   fix?: string
 }
 
-/** `channel = "1.100.1"` and the components and targets of rust-toolchain.toml. */
+/** `channel = "1.101.0"` and the components and targets of rust-toolchain.toml. */
 export function rustToolchainFile(root: string): {channel: string; targets: string[]} | undefined {
   const text = readText(root, 'rust-toolchain.toml')
   const channel = text && /^channel\s*=\s*"([^"]+)"/mu.exec(text)?.[1]
@@ -31,7 +31,7 @@ export function rustToolchainFile(root: string): {channel: string; targets: stri
   return {channel, targets}
 }
 
-/** Installed rustup toolchains (names such as `1.100.1-aarch64-apple-darwin`), or undefined without rustup. */
+/** Installed rustup toolchains (names such as `1.101.0-aarch64-apple-darwin`), or undefined without rustup. */
 export function rustupToolchains(root: string): string[] | undefined {
   const list = probe(root, ['rustup', 'toolchain', 'list'])
   return list === undefined ? undefined : list.split('\n').map(line => line.replace(/ .*/su, ''))
@@ -117,6 +117,9 @@ export function optionalToolchains(root: string, skipDotnet = false): Toolchain[
     ['python', pin('python-version'), ['python3', '--version']],
     ['go', pin('go-version'), ['go', 'version']],
     ['java', pin('java-version'), ['java', '-version']],
+    // `elixir --version` names the OTP and its runtime's version first.
+    ['elixir', pin('elixir-version'), ['elixir', '-e', 'IO.puts(System.version())']],
+    ['ruby', pin('ruby-version'), ['ruby', '--version']],
     ['terraform', pin('terraform_version'), ['terraform', 'version']],
   ]
   return tools

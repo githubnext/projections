@@ -6,7 +6,7 @@ use crate::model::{
     Change, Comparison, Context, Entity, Evidence, Extraction, Fields, Group, ItemRef, LabelPart, Location, Number, Relationship, Reverse,
     Step,
 };
-use crate::volatility::{Declaration, Tolerance, Variation, Varied};
+use crate::volatility::{Declaration, Presentation, Tolerance, Variation, Varied};
 use serde::ser::{Serialize, Serializer};
 use serde_json::{Value, json};
 
@@ -28,6 +28,7 @@ enum Field<'a> {
     LabelParts(&'a [LabelPart]),
     Location(&'a Location),
     Declarations(&'a [Declaration]),
+    Presentations(&'a [Presentation]),
     Tolerance(&'a Tolerance),
     Entities(&'a [Entity]),
     Relationships(&'a [Relationship]),
@@ -36,6 +37,7 @@ enum Field<'a> {
     Changes(&'a [Change]),
     Steps(&'a [Step]),
     Groups(&'a [Group]),
+    Correspondence(&'a [(String, Vec<String>)]),
     Object(Vec<Entry<'a>>),
 }
 
@@ -56,6 +58,7 @@ impl Serialize for Field<'_> {
             Field::LabelParts(parts) => serializer.collect_seq(*parts),
             Field::Location(location) => location.serialize(serializer),
             Field::Declarations(declarations) => serializer.collect_seq(*declarations),
+            Field::Presentations(declarations) => serializer.collect_seq(*declarations),
             Field::Tolerance(tolerance) => tolerance.serialize(serializer),
             Field::Entities(entities) => serializer.collect_seq(*entities),
             Field::Relationships(relationships) => serializer.collect_seq(*relationships),
@@ -64,6 +67,7 @@ impl Serialize for Field<'_> {
             Field::Changes(changes) => serializer.collect_seq(*changes),
             Field::Steps(steps) => serializer.collect_seq(*steps),
             Field::Groups(groups) => serializer.collect_seq(*groups),
+            Field::Correspondence(claims) => serializer.collect_map(claims.iter().map(|(id, claims)| (id, claims))),
             Field::Object(entries) => object(serializer, entries),
         }
     }
@@ -156,22 +160,70 @@ entries!(Declaration, |this| [
     ("tolerance", this.tolerance.as_ref().map(Field::Tolerance)),
 ]);
 
-entries!(Extraction, |this| [
-    ("protocolVersion", Some(Field::Number(this.protocol_version))),
-    ("schema", Some(Field::Text(this.schema))),
-    ("vocabularies", nonempty(&this.vocabularies).map(Field::Names)),
-    ("missingInputs", nonempty(&this.missing_inputs).map(Field::Texts)),
-    ("presence", this.presence.map(|presence| Field::Text(presence.name()))),
-    ("metadata", this.metadata.as_ref().map(Field::Fields)),
-    ("volatile", nonempty(&this.volatile).map(Field::Declarations)),
-    ("entities", Some(Field::Entities(&this.entities))),
-    ("relationships", Some(Field::Relationships(&this.relationships))),
+entries!(Presentation, |this| [
+    ("collection", Some(Field::Text(this.collection.name()))),
+    ("kinds", this.kinds.as_deref().map(Field::Texts)),
+    ("field", Some(Field::Text(&this.field))),
 ]);
+
+/// An extraction's entries other than its items.
+fn extraction_fields(this: &Extraction) -> [Entry<'_>; 9] {
+    [
+        ("protocolVersion", Some(Field::Number(this.protocol_version))),
+        ("schema", Some(Field::Text(this.schema))),
+        ("vocabularies", nonempty(&this.vocabularies).map(Field::Names)),
+        ("missingInputs", nonempty(&this.missing_inputs).map(Field::Texts)),
+        ("presence", this.presence.map(|presence| Field::Text(presence.name()))),
+        ("metadata", this.metadata.as_ref().map(Field::Fields)),
+        ("volatile", nonempty(&this.volatile).map(Field::Declarations)),
+        ("presentation", nonempty(&this.presentation).map(Field::Presentations)),
+        ("correspondence", nonempty(&this.correspondence).map(Field::Correspondence)),
+    ]
+}
+
+entries!(Extraction, |this| {
+    let [
+        protocol_version,
+        schema,
+        vocabularies,
+        missing_inputs,
+        presence,
+        metadata,
+        volatile,
+        presentation,
+        correspondence,
+    ] = extraction_fields(this);
+    [
+        protocol_version,
+        schema,
+        vocabularies,
+        missing_inputs,
+        presence,
+        metadata,
+        volatile,
+        presentation,
+        correspondence,
+        ("entities", Some(Field::Entities(&this.entities))),
+        ("relationships", Some(Field::Relationships(&this.relationships))),
+    ]
+});
+
+/// An extraction without its items.
+struct ExtractionFields<'a>(&'a Extraction);
+
+entries!(ExtractionFields<'_>, |this| extraction_fields(this.0));
 
 impl Extraction {
     /// The normalized extraction as JSON.
     pub fn to_json(&self) -> Value {
         to_value(self)
+    }
+
+    /// The normalized extraction's fields other than `entities` and
+    /// `relationships`, as JSON: what [`Extraction::to_json`] writes without
+    /// building every item's JSON.
+    pub fn fields_to_json(&self) -> Value {
+        to_value(&ExtractionFields(self))
     }
 }
 

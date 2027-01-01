@@ -50,6 +50,59 @@ fn labels(extraction: &Value) -> Vec<&str> {
 }
 
 #[test]
+fn a_nested_projection_names_a_git_ignored_sibling_s_assets() {
+    let fixture = Fixture::new("ignored-nested");
+    let git = |args: &[&str]| assert!(Command::new("git").args(args).current_dir(&fixture.0).status().unwrap().success());
+    git(&["init", "--quiet", "--template="]);
+    fixture.put(".gitignore", "obj/\n");
+    fixture.put("src/App/App.csproj", "<Project />");
+    fixture.put("src/Shared/Shared.csproj", "<Project />");
+    fixture.put("src/Shared/obj/project.assets.json", &fs::read_to_string(ASSETS).unwrap());
+    let inputs = json!({"assetsPaths": ["../Shared/obj/project.assets.json"]});
+    let mut request = testing::request(&fixture.0, definition(inputs), false);
+    request["repository"]["mode"] = json!("in-place");
+    request["repository"]["project"] = json!("src/App");
+    let cx = Context::new("nuget-dependencies", request).unwrap();
+    let failed = Failed::summarized(&collect(&cx).unwrap_err(), Summaries::Sdk);
+    assert_eq!(
+        failed.first,
+        Some(Diagnostic::new("Ignored by Git").at("../Shared/obj/project.assets.json", None))
+    );
+}
+
+#[test]
+fn a_nested_projection_relates_a_reference_to_an_imported_project_outside_it() {
+    // Web's assets reference `../Domain/Domain.csproj`; two imported projects are named Domain, so only the path that
+    // Domain's assets record tells which it is.
+    let fixture = Fixture::new("nested-import-reference");
+    let assets: Value = serde_json::from_str(&fs::read_to_string(ASSETS).unwrap()).unwrap();
+    for (directory, name) in [("src/Web", "Web"), ("src/Domain", "Domain"), ("test/Domain", "Domain")] {
+        let mut assets = assets.clone();
+        assets["project"]["restore"]["projectName"] = json!(name);
+        assets["project"]["restore"]["projectPath"] = json!(format!("/srv/ci/checkout/{directory}/{name}.csproj"));
+        fixture.put(&format!("{directory}/{name}.csproj"), "<Project />");
+        fixture.put(&format!("{directory}/obj/project.assets.json"), &assets.to_string());
+    }
+    let inputs = json!({"assetsPaths": [
+        "obj/project.assets.json", "../Domain/obj/project.assets.json", "../../test/Domain/obj/project.assets.json"
+    ]});
+    let mut request = testing::request(&fixture.0, definition(inputs), false);
+    request["repository"]["project"] = json!("src/Web");
+    let extraction = collect(&Context::new("nuget-dependencies", request).unwrap()).unwrap();
+    let web = projections_extractor_sdk::key(&["nuget-library", "Web.csproj", "net8.0", "domain"]);
+    // Its ID is its assets file's, as an imported project outside the examined one always is.
+    let domain = projections_extractor_sdk::key(&["nuget-project", "../Domain/obj/project.assets.json"]);
+    assert!(
+        extraction["relationships"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|edge| edge["kind"] == "references-project" && edge["from"] == web.as_str() && edge["to"] == domain.as_str()),
+        "{extraction}"
+    );
+}
+
+#[test]
 fn explicit_assets_git_ignores_are_named_not_treated_as_missing() {
     let fixture = Fixture::new("ignored");
     let git = |args: &[&str]| assert!(Command::new("git").args(args).current_dir(&fixture.0).status().unwrap().success());
@@ -73,7 +126,18 @@ fn explicit_assets_git_ignores_are_named_not_treated_as_missing() {
 
 /// A trusted context whose `dotnet restore` writes the fixture's assets where it is told to.
 fn restoring(root: &Path, inputs: Value, runs: Arc<Mutex<Vec<Vec<String>>>>) -> Context {
-    testing::trusted(root, definition(inputs)).with_tools(move |call| {
+    stubbed(testing::trusted(root, definition(inputs)), runs)
+}
+
+/// `cx`, whose `dotnet restore` writes the fixture's assets where it is told to.
+fn stubbed(cx: Context, runs: Arc<Mutex<Vec<Vec<String>>>>) -> Context {
+    stubbed_as(cx, runs, false)
+}
+
+/// [`stubbed`], naming each restored project after its file (`Domain` for `Domain.csproj`) when `named`, as a real
+/// restore of different projects would.
+fn stubbed_as(cx: Context, runs: Arc<Mutex<Vec<Vec<String>>>>, named: bool) -> Context {
+    cx.with_tools(move |call| {
         runs.lock().unwrap().push(call.argv.to_vec());
         for (name, value) in FIRST_RUN {
             assert_eq!(
@@ -92,7 +156,12 @@ fn restoring(root: &Path, inputs: Value, runs: Arc<Mutex<Vec<Vec<String>>>>) -> 
                     .find_map(|arg| arg.strip_prefix("-p:MSBuildProjectExtensionsPath="))
                     .unwrap();
                 fs::create_dir_all(output)?;
-                fs::copy(ASSETS, Path::new(output).join("project.assets.json"))?;
+                let mut assets: Value = serde_json::from_str(&fs::read_to_string(ASSETS)?)?;
+                if named {
+                    let project = Path::new(&call.argv[2]).file_stem().unwrap().to_string_lossy().into_owned();
+                    assets["project"]["restore"]["projectName"] = json!(project);
+                }
+                fs::write(Path::new(output).join("project.assets.json"), assets.to_string())?;
                 String::new()
             }
             other => panic!("Unexpected dotnet {other}"),
@@ -102,6 +171,379 @@ fn restoring(root: &Path, inputs: Value, runs: Arc<Mutex<Vec<Vec<String>>>>) -> 
             stderr: String::new(),
         })
     })
+}
+
+#[test]
+fn a_nested_projection_restores_a_project_outside_it_in_the_repository() {
+    let fixture = Fixture::new("nested");
+    fixture.put("src/App/App.csproj", "<Project />");
+    fixture.put("src/Shared/Shared.csproj", "<Project />");
+    let mut request = testing::request(&fixture.0, definition(json!({"projects": ["../Shared/Shared.csproj"]})), true);
+    request["repository"]["project"] = json!("src/App");
+    let cx = Context::new("nuget-dependencies", request)
+        .unwrap()
+        .with_environment(Default::default());
+    let runs = Arc::default();
+    let extraction = collect(&stubbed(cx, Arc::clone(&runs))).unwrap();
+    assert!(labels(&extraction).contains(&"Example.Client"), "{extraction}");
+    let runs = runs.lock().unwrap();
+    let restore = runs.iter().find(|argv| argv[1] == "restore").expect("dotnet restore ran");
+    assert_eq!(
+        restore[2],
+        fixture.0.join("src").join("Shared").join("Shared.csproj").to_string_lossy()
+    );
+}
+
+#[test]
+fn a_project_outside_the_projection_is_restored_from_its_own_directory() {
+    // Its `global.json` pins the SDK it restores with, not the projection's.
+    let fixture = Fixture::new("own-directory");
+    fixture.put("src/App/App.csproj", "<Project />");
+    fixture.put("src/Shared/Shared.csproj", "<Project />");
+    let mut request = testing::request(&fixture.0, definition(json!({"projects": ["../Shared/Shared.csproj"]})), true);
+    request["repository"]["project"] = json!("src/App");
+    let directories: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
+    let recorded = Arc::clone(&directories);
+    let cx = Context::new("nuget-dependencies", request)
+        .unwrap()
+        .with_environment(Default::default())
+        .with_tools(move |call| {
+            let stdout = match call.argv[1].as_str() {
+                "nuget" => format!("global-packages: {}/.nuget/packages/\n", call.environment["DOTNET_CLI_HOME"]),
+                "restore" => {
+                    recorded.lock().unwrap().push(call.cwd.to_path_buf());
+                    let output = call
+                        .argv
+                        .iter()
+                        .find_map(|arg| arg.strip_prefix("-p:MSBuildProjectExtensionsPath="))
+                        .unwrap();
+                    fs::create_dir_all(output)?;
+                    fs::copy(ASSETS, Path::new(output).join("project.assets.json"))?;
+                    String::new()
+                }
+                other => panic!("Unexpected dotnet {other}"),
+            };
+            Ok(Output {
+                stdout,
+                stderr: String::new(),
+            })
+        });
+    collect(&cx).unwrap();
+    assert_eq!(*directories.lock().unwrap(), vec![fixture.0.join("src").join("Shared")]);
+}
+
+#[test]
+fn a_nested_projection_relates_a_reference_to_a_project_outside_it() {
+    // The fixture's assets are Web's, which references `../Domain/Domain.csproj`: outside the projection's directory,
+    // and named as another restored project is, so only its path tells which it is.
+    let fixture = Fixture::new("nested-reference");
+    fixture.put("src/Web/Web.csproj", "<Project />");
+    fixture.put("src/Domain/Domain.csproj", "<Project />");
+    fixture.put("test/Domain/Domain.csproj", "<Project />");
+    let inputs = json!({"projects": ["Web.csproj", "../Domain/Domain.csproj", "../../test/Domain/Domain.csproj"]});
+    let mut request = testing::request(&fixture.0, definition(inputs), true);
+    request["repository"]["project"] = json!("src/Web");
+    let cx = Context::new("nuget-dependencies", request)
+        .unwrap()
+        .with_environment(Default::default());
+    let extraction = collect(&stubbed_as(cx, Arc::default(), true)).unwrap();
+    let domain = projections_extractor_sdk::key(&["nuget-project", "../Domain/Domain.csproj"]);
+    let web = projections_extractor_sdk::key(&["nuget-library", "Web.csproj", "net8.0", "domain"]);
+    assert!(
+        extraction["relationships"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|edge| edge["kind"] == "references-project" && edge["from"] == web.as_str() && edge["to"] == domain.as_str()),
+        "{extraction}"
+    );
+}
+
+#[test]
+fn a_restored_project_is_where_it_was_restored_whatever_its_assets_record() {
+    // The fixture's assets record `/arbitrary/checkout/Web/Web.csproj`, and this repository has a `Web/Web.csproj`
+    // too: the restored `src/Web/Web.csproj` is still the one whose reference names `../Domain/Domain.csproj`.
+    let fixture = Fixture::new("restored-paths");
+    for project in [
+        "src/Web/Web.csproj",
+        "src/Domain/Domain.csproj",
+        "Web/Web.csproj",
+        "Domain/Domain.csproj",
+    ] {
+        fixture.put(project, "<Project />");
+    }
+    let inputs = json!({"projects": ["src/Web/Web.csproj", "src/Domain/Domain.csproj", "Domain/Domain.csproj"]});
+    let cx = testing::trusted(&fixture.0, definition(inputs));
+    let extraction = collect(&stubbed_as(cx, Arc::default(), true)).unwrap();
+    let web = projections_extractor_sdk::key(&["nuget-library", "src/Web/Web.csproj", "net8.0", "domain"]);
+    let domain = projections_extractor_sdk::key(&["nuget-project", "src/Domain/Domain.csproj"]);
+    assert!(
+        extraction["relationships"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|edge| edge["kind"] == "references-project" && edge["from"] == web.as_str() && edge["to"] == domain.as_str()),
+        "{extraction}"
+    );
+}
+
+/// The fixture's assets as `name`'s, restored at `/srv/ci/checkout/<directory>/<name>.csproj`, written beside it in
+/// `obj/`, and the project file.
+fn imported(fixture: &Fixture, directory: &str, name: &str) {
+    let mut assets: Value = serde_json::from_str(&fs::read_to_string(ASSETS).unwrap()).unwrap();
+    assets["project"]["restore"]["projectName"] = json!(name);
+    assets["project"]["restore"]["projectPath"] = json!(format!("/srv/ci/checkout/{directory}/{name}.csproj"));
+    fixture.put(&format!("{directory}/{name}.csproj"), "<Project />");
+    fixture.put(&format!("{directory}/obj/project.assets.json"), &assets.to_string());
+}
+
+/// Whether `extraction` relates the library `from` to the project `to`.
+fn references(extraction: &Value, from: &str, to: &str) -> bool {
+    extraction["relationships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|edge| edge["kind"] == "references-project" && edge["from"] == from && edge["to"] == to)
+}
+
+#[test]
+fn an_import_scoped_to_its_assets_files_relates_references_by_the_paths_they_record() {
+    // Without the project files in scope, as the CLI scopes an import to its assets files by default, Web's reference
+    // to `../Domain/Domain.csproj` is matched by the paths the assets record; two projects are named Domain.
+    let fixture = Fixture::new("scoped-import");
+    for (directory, name) in [("src/Web", "Web"), ("src/Domain", "Domain"), ("test/Domain", "Domain")] {
+        imported(&fixture, directory, name);
+    }
+    let assets: Vec<String> = ["src/Web", "src/Domain", "test/Domain"]
+        .map(|d| format!("{d}/obj/project.assets.json"))
+        .to_vec();
+    let mut request = testing::request(&fixture.0, definition(json!({"assetsPaths": assets})), false);
+    request["repository"]["scope"] = json!(assets);
+    let extraction = collect(&Context::new("nuget-dependencies", request).unwrap()).unwrap();
+    let web = projections_extractor_sdk::key(&["nuget-library", "src/Web/obj/project.assets.json", "net8.0", "domain"]);
+    let domain = projections_extractor_sdk::key(&["nuget-project", "src/Domain/obj/project.assets.json"]);
+    assert!(references(&extraction, &web, &domain), "{extraction}");
+}
+
+#[test]
+fn an_import_keeps_the_project_file_it_found() {
+    // The projection is `src`; a `checkout/src/Web/Web.csproj` elsewhere in the repository ends as Web's recorded path
+    // does, but the import found `Web/Web.csproj` in the projection, whose reference names `../Domain/Domain.csproj`.
+    let fixture = Fixture::new("found-import");
+    for (directory, name) in [("src/Web", "Web"), ("src/Domain", "Domain"), ("lib/Domain", "Domain")] {
+        imported(&fixture, directory, name);
+    }
+    fixture.put("checkout/src/Web/Web.csproj", "<Project />");
+    let inputs =
+        json!({"assetsPaths": ["Web/obj/project.assets.json", "Domain/obj/project.assets.json", "../lib/Domain/obj/project.assets.json"]});
+    let mut request = testing::request(&fixture.0, definition(inputs), false);
+    request["repository"]["project"] = json!("src");
+    let extraction = collect(&Context::new("nuget-dependencies", request).unwrap()).unwrap();
+    let web = projections_extractor_sdk::key(&["nuget-library", "Web/Web.csproj", "net8.0", "domain"]);
+    // Both Domains' recorded paths end in `Domain/Domain.csproj`, so the import identifies each by its assets file.
+    let domain = projections_extractor_sdk::key(&["nuget-project", "Domain/obj/project.assets.json"]);
+    assert!(references(&extraction, &web, &domain), "{extraction}");
+}
+
+#[test]
+fn assets_files_sharing_a_project_resolve_its_references_from_the_file_the_import_found() {
+    // The projection is `src`. Both of Web's assets files record `/srv/ci/checkout/src/Web/Web.csproj`, which ends as a
+    // `checkout/src/Web/Web.csproj` elsewhere in the repository does, but the import found `Web/Web.csproj`. Domain's
+    // assets were written on another machine, so recorded paths don't join, and two projects are named Domain.
+    let fixture = Fixture::new("shared-found");
+    let assets: Value = serde_json::from_str(&fs::read_to_string(ASSETS).unwrap()).unwrap();
+    for (assets_path, name, recorded) in [
+        ("src/Web/obj/project.assets.json", "Web", "/srv/ci/checkout/src/Web/Web.csproj"),
+        (
+            "src/Web/obj/Release/project.assets.json",
+            "Web",
+            "/srv/ci/checkout/src/Web/Web.csproj",
+        ),
+        (
+            "src/Domain/obj/project.assets.json",
+            "Domain",
+            "/home/dev/repo/src/Domain/Domain.csproj",
+        ),
+        (
+            "lib/Data/obj/project.assets.json",
+            "Domain",
+            "/home/dev/repo/lib/Data/Domain.csproj",
+        ),
+    ] {
+        let mut assets = assets.clone();
+        assets["project"]["restore"]["projectName"] = json!(name);
+        assets["project"]["restore"]["projectPath"] = json!(recorded);
+        fixture.put(assets_path, &assets.to_string());
+    }
+    for project in [
+        "src/Web/Web.csproj",
+        "src/Domain/Domain.csproj",
+        "lib/Data/Domain.csproj",
+        "checkout/src/Web/Web.csproj",
+    ] {
+        fixture.put(project, "<Project />");
+    }
+    let inputs = json!({"assetsPaths": [
+        "Web/obj/project.assets.json",
+        "Web/obj/Release/project.assets.json",
+        "Domain/obj/project.assets.json",
+        "../lib/Data/obj/project.assets.json",
+    ]});
+    let mut request = testing::request(&fixture.0, definition(inputs), false);
+    request["repository"]["project"] = json!("src");
+    let extraction = collect(&Context::new("nuget-dependencies", request).unwrap()).unwrap();
+    let domain = projections_extractor_sdk::key(&["nuget-project", "Domain/Domain.csproj"]);
+    for identity in ["Web/obj/project.assets.json", "Web/obj/Release/project.assets.json"] {
+        let web = projections_extractor_sdk::key(&["nuget-library", identity, "net8.0", "domain"]);
+        assert!(references(&extraction, &web, &domain), "{identity}: {extraction}");
+    }
+}
+
+#[test]
+fn a_reference_several_projects_end_alike_with_is_told_apart_by_the_paths_the_assets_record() {
+    // Two assets files, written on different machines for different Domains, both end as `src/Domain/Domain.csproj`
+    // does: by repository path, Web's reference matches both, but the path Web's assets record names only one.
+    let fixture = Fixture::new("ambiguous-path");
+    let assets: Value = serde_json::from_str(&fs::read_to_string(ASSETS).unwrap()).unwrap();
+    for (assets_path, name, recorded) in [
+        ("src/Web/obj/project.assets.json", "Web", "/srv/ci/checkout/src/Web/Web.csproj"),
+        (
+            "src/Domain/obj/project.assets.json",
+            "Domain",
+            "/srv/ci/checkout/src/Domain/Domain.csproj",
+        ),
+        (
+            "src/Domain/obj/Other/project.assets.json",
+            "Domain",
+            "/other/src/Domain/Domain.csproj",
+        ),
+    ] {
+        let mut assets = assets.clone();
+        assets["project"]["restore"]["projectName"] = json!(name);
+        assets["project"]["restore"]["projectPath"] = json!(recorded);
+        fixture.put(assets_path, &assets.to_string());
+    }
+    fixture.put("src/Web/Web.csproj", "<Project />");
+    fixture.put("src/Domain/Domain.csproj", "<Project />");
+    let inputs = json!({"assetsPaths": [
+        "src/Web/obj/project.assets.json",
+        "src/Domain/obj/project.assets.json",
+        "src/Domain/obj/Other/project.assets.json",
+    ]});
+    let extraction = collect(&testing::context(&fixture.0, definition(inputs))).unwrap();
+    let web = projections_extractor_sdk::key(&["nuget-library", "src/Web/Web.csproj", "net8.0", "domain"]);
+    let domain = projections_extractor_sdk::key(&["nuget-project", "src/Domain/obj/project.assets.json"]);
+    assert!(references(&extraction, &web, &domain), "{extraction}");
+}
+
+#[test]
+fn an_import_s_reference_follows_the_path_its_assets_record_over_one_inferred_from_how_it_ends() {
+    // Web's assets record `/ci/co/lib/Web/Web.csproj`, which the import infers is `co/lib/Web/Web.csproj`, the longest
+    // tracked file that ends as it does. Beside it is the `co/lib/Domain/Domain.csproj` of another Domain's import, but
+    // Web's reference `../Domain/Domain.csproj` names the Domain whose assets record `/ci/co/lib/Domain/Domain.csproj`.
+    let fixture = Fixture::new("recorded-first");
+    let assets: Value = serde_json::from_str(&fs::read_to_string(ASSETS).unwrap()).unwrap();
+    for (assets_path, name, recorded) in [
+        ("lib/Web/obj/project.assets.json", "Web", "/ci/co/lib/Web/Web.csproj"),
+        (
+            "ci/co/lib/Domain/obj/project.assets.json",
+            "Domain",
+            "/ci/co/lib/Domain/Domain.csproj",
+        ),
+        ("co/lib/Domain/obj/project.assets.json", "Domain", "/x/co/lib/Domain/Domain.csproj"),
+    ] {
+        let mut assets = assets.clone();
+        assets["project"]["restore"]["projectName"] = json!(name);
+        assets["project"]["restore"]["projectPath"] = json!(recorded);
+        fixture.put(assets_path, &assets.to_string());
+    }
+    for project in [
+        "ci/co/lib/Domain/Domain.csproj",
+        "co/lib/Web/Web.csproj",
+        "co/lib/Domain/Domain.csproj",
+    ] {
+        fixture.put(project, "<Project />");
+    }
+    let inputs = json!({"assetsPaths": [
+        "lib/Web/obj/project.assets.json",
+        "ci/co/lib/Domain/obj/project.assets.json",
+        "co/lib/Domain/obj/project.assets.json",
+    ]});
+    let extraction = collect(&testing::context(&fixture.0, definition(inputs))).unwrap();
+    let web = projections_extractor_sdk::key(&["nuget-library", "co/lib/Web/Web.csproj", "net8.0", "domain"]);
+    let domain = projections_extractor_sdk::key(&["nuget-project", "ci/co/lib/Domain/Domain.csproj"]);
+    assert!(references(&extraction, &web, &domain), "{extraction}");
+}
+
+#[test]
+fn a_reference_its_recorded_path_leaves_ambiguous_is_never_given_to_a_project_outside_it() {
+    // Web's assets record `/ci/src/Web/Web.csproj`, so its reference `../Domain/Domain.csproj` names the two assets files
+    // that record `/ci/src/Domain/Domain.csproj`. Inferred from the tracked files, Web is `src/Web/Web.csproj`, beside
+    // another Domain's `src/Domain/Domain.csproj`: not one the reference can name, so it stays unresolved.
+    let fixture = Fixture::new("narrowed");
+    let assets: Value = serde_json::from_str(&fs::read_to_string(ASSETS).unwrap()).unwrap();
+    for (assets_path, name, recorded) in [
+        ("src/Web/obj/project.assets.json", "Web", "/ci/src/Web/Web.csproj"),
+        ("ci/src/Domain/obj/project.assets.json", "Domain", "/ci/src/Domain/Domain.csproj"),
+        (
+            "ci/src/Domain/obj/Release/project.assets.json",
+            "Domain",
+            "/ci/src/Domain/Domain.csproj",
+        ),
+        ("src/Domain/obj/project.assets.json", "Domain", "/other/src/Domain/Domain.csproj"),
+    ] {
+        let mut assets = assets.clone();
+        assets["project"]["restore"]["projectName"] = json!(name);
+        assets["project"]["restore"]["projectPath"] = json!(recorded);
+        fixture.put(assets_path, &assets.to_string());
+    }
+    for project in ["src/Web/Web.csproj", "ci/src/Domain/Domain.csproj", "src/Domain/Domain.csproj"] {
+        fixture.put(project, "<Project />");
+    }
+    let inputs = json!({"assetsPaths": [
+        "src/Web/obj/project.assets.json",
+        "ci/src/Domain/obj/project.assets.json",
+        "ci/src/Domain/obj/Release/project.assets.json",
+        "src/Domain/obj/project.assets.json",
+    ]});
+    let extraction = collect(&testing::context(&fixture.0, definition(inputs))).unwrap();
+    let web = projections_extractor_sdk::key(&["nuget-library", "src/Web/Web.csproj", "net8.0", "domain"]);
+    let other = projections_extractor_sdk::key(&["nuget-project", "src/Domain/Domain.csproj"]);
+    assert!(!references(&extraction, &web, &other), "{extraction}");
+}
+
+#[test]
+fn a_reference_several_assets_files_of_one_project_file_match_follows_its_name_among_them() {
+    // Two assets files record `src/Domain/Domain.csproj`, one as Domain and one as Domain.Tests: by path, Web's reference
+    // `../Domain/Domain.csproj` matches both, and its name, Domain, tells which.
+    let fixture = Fixture::new("named-tie");
+    let assets: Value = serde_json::from_str(&fs::read_to_string(ASSETS).unwrap()).unwrap();
+    for (assets_path, name, recorded) in [
+        ("src/Web/obj/project.assets.json", "Web", "/ci/src/Web/Web.csproj"),
+        ("src/Domain/obj/project.assets.json", "Domain", "/ci/src/Domain/Domain.csproj"),
+        (
+            "src/Domain/obj/Tests/project.assets.json",
+            "Domain.Tests",
+            "/ci/src/Domain/Domain.csproj",
+        ),
+    ] {
+        let mut assets = assets.clone();
+        assets["project"]["restore"]["projectName"] = json!(name);
+        assets["project"]["restore"]["projectPath"] = json!(recorded);
+        fixture.put(assets_path, &assets.to_string());
+    }
+    for project in ["src/Web/Web.csproj", "src/Domain/Domain.csproj"] {
+        fixture.put(project, "<Project />");
+    }
+    let inputs = json!({"assetsPaths": [
+        "src/Web/obj/project.assets.json",
+        "src/Domain/obj/project.assets.json",
+        "src/Domain/obj/Tests/project.assets.json",
+    ]});
+    let extraction = collect(&testing::context(&fixture.0, definition(inputs))).unwrap();
+    let web = projections_extractor_sdk::key(&["nuget-library", "src/Web/Web.csproj", "net8.0", "domain"]);
+    let domain = projections_extractor_sdk::key(&["nuget-project", "src/Domain/obj/project.assets.json"]);
+    assert!(references(&extraction, &web, &domain), "{extraction}");
 }
 
 #[test]
@@ -340,6 +782,7 @@ fn a_project_whose_feed_refuses_access_is_skipped_with_a_limitation() {
                     message: "dotnet exited with exit code 1".into(),
                     stdout: said.into_bytes(),
                     stderr: Vec::new(),
+                    words: Vec::new(),
                 }
                 .into());
             }
@@ -393,6 +836,7 @@ fn host_paths(root: &Path, checkout: &Path, named: &Path, project: &str) -> Cont
                         )
                         .into_bytes(),
                         stderr: Vec::new(),
+                        words: Vec::new(),
                     }
                     .into());
                 }
@@ -471,6 +915,7 @@ fn build_properties(root: &Path) -> Context {
                             )
                             .into_bytes(),
                             stderr: Vec::new(),
+                            words: Vec::new(),
                         }
                         .into());
                     }
@@ -672,8 +1117,18 @@ fn imported_assets_of_projects_that_share_a_name_are_told_apart_by_their_paths()
     copy["project"]["restore"]["projectPath"] = json!("/srv/ci/checkout/src/Domain/Domain.csproj");
     fixture.put("artifacts/Domain/project.assets.json", &copy.to_string());
     let both = ["src/Domain/obj/project.assets.json", "artifacts/Domain/project.assets.json"];
+    let mut references = vec![];
     for listed in [both, [both[1], both[0]]] {
         let extraction = collect(&testing::context(&fixture.0, definition(json!({"assetsPaths": listed})))).unwrap();
+        let mut related: Vec<(String, String)> = extraction["relationships"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|edge| edge["kind"] == "references-project")
+            .map(|edge| (edge["from"].as_str().unwrap().to_owned(), edge["to"].as_str().unwrap().to_owned()))
+            .collect();
+        related.sort();
+        references.push(related);
         let mut ids: Vec<&str> = extraction["entities"]
             .as_array()
             .unwrap()
@@ -689,6 +1144,8 @@ fn imported_assets_of_projects_that_share_a_name_are_told_apart_by_their_paths()
         expected.sort();
         assert_eq!(ids, expected, "{extraction}");
     }
+    // A reference to that project is related the same way whichever is listed first: both are at its path, so neither.
+    assert_eq!(references[0], references[1]);
 }
 
 #[test]
@@ -784,5 +1241,113 @@ fn a_nested_project_imports_assets_beside_it() {
     assert!(
         extraction["entities"].as_array().unwrap().iter().any(|entity| entity["id"] == id),
         "{extraction}"
+    );
+}
+
+/// The fixture's assets with `sources` as the restore's sources and `restore` before its other restore settings, as
+/// JSON text: a duplicate key can't be written from a parsed value.
+fn assets_with(sources: &str, restore: &str) -> String {
+    fs::read_to_string(ASSETS).unwrap().replacen(
+        "\"restore\": {",
+        &format!("\"restore\": {{ {restore} \"sources\": {{ {sources} }},"),
+        1,
+    )
+}
+
+/// A trusted context whose `dotnet restore` writes `assets` where it is told to.
+fn restoring_text(root: &Path, assets: String) -> Context {
+    testing::trusted(root, definition(json!({}))).with_tools(move |call| {
+        let stdout = match call.argv[1].as_str() {
+            "nuget" => format!("global-packages: {}/.nuget/packages/\n", call.environment["DOTNET_CLI_HOME"]),
+            "restore" => {
+                let output = call
+                    .argv
+                    .iter()
+                    .find_map(|arg| arg.strip_prefix("-p:MSBuildProjectExtensionsPath="))
+                    .unwrap();
+                fs::create_dir_all(output)?;
+                fs::write(Path::new(output).join("project.assets.json"), &assets)?;
+                String::new()
+            }
+            other => panic!("Unexpected dotnet {other}"),
+        };
+        Ok(Output {
+            stdout,
+            stderr: String::new(),
+        })
+    })
+}
+
+#[test]
+fn a_feed_listed_under_two_names_is_read_once() {
+    // As NuGet writes it for a nuget.config that adds https://api.nuget.org/v3/index.json as `nuget` and `nuget.org`.
+    let assets = assets_with(
+        r#""/usr/share/dotnet/library-packs": {}, "https://api.nuget.org/v3/index.json": {}, "https://api.nuget.org/v3/index.json": {}"#,
+        "",
+    );
+    let fixture = Fixture::new("duplicate-sources");
+    fixture.put("App/App.csproj", "<Project />");
+    let extraction = collect(&restoring_text(&fixture.0, assets.clone())).unwrap();
+    assert!(labels(&extraction).contains(&"Example.Client"), "{extraction}");
+    // An imported assets file is read the same way.
+    fixture.put("App/obj/project.assets.json", &assets);
+    let inputs = json!({"assetsPaths": ["App/obj/project.assets.json"]});
+    let imported = collect(&testing::context(&fixture.0, definition(inputs))).unwrap();
+    assert!(labels(&imported).contains(&"Example.Client"), "{imported}");
+}
+
+/// How restoring `assets` failed: its summary, and its first error's message.
+fn unreadable(name: &str, assets: String) -> (String, String) {
+    let fixture = Fixture::new(name);
+    fixture.put("App/App.csproj", "<Project />");
+    let failed = Failed::summarized(&collect(&restoring_text(&fixture.0, assets)).unwrap_err(), Summaries::Sdk);
+    let first = failed.first.expect("a first error");
+    assert_eq!(first.path.as_deref(), Some("App/App.csproj"), "{first:?}");
+    (failed.summary, first.message)
+}
+
+const UNREADABLE: &str = "Restoring a project wrote an assets file that can't be read as JSON: restore it with dotnet restore and check its obj/project.assets.json";
+
+#[test]
+fn a_source_listed_twice_with_different_values_fails() {
+    let (summary, message) = unreadable(
+        "different-sources",
+        assets_with(
+            r#""https://user:secret@example.test/v3/index.json": {}, "https://user:secret@example.test/v3/index.json": {"protocolVersion": 3}"#,
+            "",
+        ),
+    );
+    assert_eq!(summary, UNREADABLE);
+    assert!(
+        message.starts_with("Duplicate JSON object key with a different value at /project/restore/sources/https:~1~1"),
+        "{message}"
+    );
+    assert!(!message.contains("secret"), "{message}");
+}
+
+#[test]
+fn a_duplicate_key_anywhere_else_fails() {
+    let source = r#""https://api.nuget.org/v3/index.json": {}"#;
+    // Even with the same value as the fixture's own, and after the sources' duplicate is tolerated.
+    let (summary, message) = unreadable(
+        "duplicate-elsewhere",
+        assets_with(&format!("{source}, {source}"), r#""projectName": "Web","#),
+    );
+    assert_eq!(summary, UNREADABLE);
+    assert!(
+        message.starts_with("Duplicate JSON object key at /project/restore/projectName"),
+        "{message}"
+    );
+    // A duplicate in an object inside the sources isn't one of the sources.
+    let (_, message) = unreadable(
+        "duplicate-in-source",
+        assets_with(
+            r#""https://api.nuget.org/v3/index.json": {"protocolVersion": 3, "protocolVersion": 3}"#,
+            "",
+        ),
+    );
+    assert!(
+        message.contains("Duplicate JSON object key at /project/restore/sources/https:~1~1api.nuget.org~1v3~1index.json/protocolVersion"),
+        "{message}"
     );
 }

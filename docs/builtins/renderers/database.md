@@ -76,8 +76,8 @@ multiple lines between words (after `_`, `.`, `/`, `-`, `,` or a space, and at
 case and digit changes); a single word wider than its card is cut with an
 ellipsis and shown whole in its tooltip. The diagram opens fitted to the
 viewport unless doing so would shrink the smallest text below 8 px, in which
-case it opens at 8 px on its first table (a diff on its first change) so you can
-scroll.
+case it opens at 8 px on its first table, a diff included, so you can scroll.
+Asked for the changes (`--focus changes`), it opens on the first change instead.
 
 ## The extraction it reads
 
@@ -90,7 +90,9 @@ this renderer reads as open `data`:
 - **A `table` (or `view`) entity:** A card.
 - **A `column` entity:** A row of the table with a relationship to it, any kind
   (`contains`). `data.type` is required; `databaseType`, `nullable` and
-  `primaryKey` are optional.
+  `primaryKey` are optional. The row also presents that relationship
+  (`data-entity-aliases`), so selecting or hovering the relationship finds it,
+  and `projections check` counts it as drawn; a key row does the same.
 - **A `foreign-key` relationship between two columns:** A link from the
   dependent column to the column it references, and an `FK` marker on the
   dependent column. Prefer this for a key of one column.

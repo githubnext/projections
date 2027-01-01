@@ -42,10 +42,11 @@ What failed (a stable code), where, the evidence and what to do next.
 
 | Property | Type | Required | Description |
 |---|---|---|---|
-| `code` | `"TRUST_REQUIRED"` or `"EXTRACTOR_FAILED"` or `"INVALID_EXTRACTION"` or `"INVALID_INPUT"` or `"INVALID_DEFINITION"` or `"ERROR"` | Yes |  |
+| `code` | `"TRUST_REQUIRED"` or `"INSTALL_NEEDS_NETWORK"` or `"EXTRACTOR_FAILED"` or `"INVALID_EXTRACTION"` or `"INVALID_INPUT"` or `"INVALID_DEFINITION"` or `"ERROR"` | Yes |  |
 | `message` | string | Yes |  |
 | `hint` | string |  | What to do next. |
 | `diagnostics` | array of [`diagnostic`](#diagnostic) | Yes |  |
 | `stderr` | string |  | A failed extractor's standard error, for `EXTRACTOR_FAILED`. |
+| `words` | array of object |  | For `EXTRACTOR_FAILED`, the failure summary the extractor reported, as messages of the extractor SDKs' catalog (`packages/extractors/sdk/messages/en.json`), shown in order, when its SDK said it in its own words: a viewer words them in its language in place of the summary within `message`. Absent for a summary in the extractor's own words. At least 1 item. At most 4 items. |
 
 No other properties are allowed.

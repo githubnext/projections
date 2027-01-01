@@ -235,7 +235,7 @@ fn same_image_tolerates_only_rounding_in_a_few_pixels() {
 }
 
 #[test]
-fn snapshots_of_one_revision_are_identical_and_follow_size_scale_and_theme() {
+fn snapshots_of_one_revision_are_identical_and_follow_size_scale_and_color_mode() {
     let Some(browser) = prerequisites("snapshot determinism") else {
         return;
     };
@@ -259,7 +259,7 @@ fn snapshots_of_one_revision_are_identical_and_follow_size_scale_and_theme() {
         repo.path(),
         &browser,
         &[
-            &["show", &head, "-p", "files", "--theme", "dark", "--scale", "2"],
+            &["show", &head, "-p", "files", "--color-mode", "dark", "--scale", "2"],
             &size[..],
             &["--png", &file("dark.png")],
         ]
@@ -274,15 +274,15 @@ fn snapshots_of_one_revision_are_identical_and_follow_size_scale_and_theme() {
     assert_eq!(fs::read(file("first.png")).unwrap(), first);
 }
 
-/// `--theme light,dark` lays the image out once and draws it in both themes, beside `--png`'s name: each image is the one
-/// drawn in its theme alone, the same size, for one revision, a comparison, and a workflow wider than the image, whose
-/// card is captured, measured and captured again wider (each capture drawn in the other theme and switched back before
+/// `--color-mode light,dark` lays the image out once and draws it in both color modes, beside `--png`'s name: each image is the one
+/// drawn in its color mode alone, the same size, for one revision, a comparison, and a workflow wider than the image, whose
+/// card is captured, measured and captured again wider (each capture drawn in the other color mode and switched back before
 /// the page is measured again). Fitted to its content in dark alone, that workflow comes out a
 /// few pixels larger than in light, as the fit measures the drawn pixels; from one layout its dark image has the light
 /// one's size, and is the one drawn in dark at that size. With `--max-width`, the same holds of the image drawn smaller
 /// to fit the cap.
 #[test]
-fn both_themes_from_one_layout_are_each_the_image_drawn_alone() {
+fn both_color_modes_from_one_layout_are_each_the_image_drawn_alone() {
     let Some(browser) = prerequisites("snapshot in both themes") else {
         return;
     };
@@ -313,7 +313,7 @@ fn both_themes_from_one_layout_are_each_the_image_drawn_alone() {
         let both = cli(
             repo.path(),
             &browser,
-            &[args, &["--theme", "light,dark", "--png", &file(&format!("{name}.png"))]].concat(),
+            &[args, &["--color-mode", "light,dark", "--png", &file(&format!("{name}.png"))]].concat(),
         );
         succeeded(&both);
         assert!(!Path::new(&file(&format!("{name}.png"))).exists());
@@ -323,7 +323,7 @@ fn both_themes_from_one_layout_are_each_the_image_drawn_alone() {
         let size = [width.to_string(), height.to_string()];
         for theme in ["light", "dark"] {
             let alone = file(&format!("{name}-{theme}-alone.png"));
-            let mut drawn = [args, &["--theme", theme, "--png", &alone]].concat();
+            let mut drawn = [args, &["--color-mode", theme, "--png", &alone]].concat();
             if sized && theme == "dark" {
                 drawn.extend(["--width", &size[0], "--height", &size[1]]);
             }
@@ -344,7 +344,7 @@ fn both_themes_from_one_layout_are_each_the_image_drawn_alone() {
     succeeded(&cli(
         repo.path(),
         &browser,
-        &[&wide[..], &["--max-width", "900", "--theme", "light,dark", "--png", &capped]].concat(),
+        &[&wide[..], &["--max-width", "900", "--color-mode", "light,dark", "--png", &capped]].concat(),
     ));
     let read = |theme: &str| fs::read(file(&format!("capped.{theme}.png"))).unwrap();
     let (width, height) = dimensions(&read("light"));
@@ -356,7 +356,7 @@ fn both_themes_from_one_layout_are_each_the_image_drawn_alone() {
         &browser,
         &[
             &wide[..],
-            &["--theme", "dark", "--width", &size[0], "--height", &size[1], "--png", &alone],
+            &["--color-mode", "dark", "--width", &size[0], "--height", &size[1], "--png", &alone],
         ]
         .concat(),
     ));
@@ -570,7 +570,7 @@ fn frames_record_the_playback_loop_back_and_forth() {
             "240",
             "--fps",
             "4",
-            "--theme",
+            "--color-mode",
             "light,dark",
             "--apng",
             &themed.to_string_lossy(),
@@ -891,9 +891,9 @@ fn a_tall_card_grows_to_its_content_unless_the_height_is_given() {
     let noted = |notes: &str| notes.lines().filter(|line| line.contains("note:")).collect::<Vec<_>>().join("\n");
     let (_, notes) = draw(300, &[]);
     assert!(notes.contains("more than the tallest page a snapshot lays out"), "{notes}");
-    // A diff opens on its changes already, so `--focus changes` would draw the same image.
+    // A diff opens at its start, so `--focus changes` opens on less of it too.
     assert!(
-        noted(&notes).contains("--entity ID opens on less of it") && !noted(&notes).contains("--focus"),
+        noted(&notes).contains("--focus changes or --entity ID opens on less of it"),
         "{notes}"
     );
     let (_, notes) = draw(300, &["--mode", "side-by-side"]);
@@ -904,7 +904,7 @@ fn a_tall_card_grows_to_its_content_unless_the_height_is_given() {
         framed <= 800 && noted(&notes).is_empty() && !notes.contains("--entity"),
         "{framed} px: {notes}"
     );
-    // Asked for already, it isn't suggested again, nor with `--fit`, which opens on the changes too.
+    // Asked for already, it isn't suggested again, nor with `--fit`, which asks for all of it.
     for focused in [&["--focus", "changes"][..], &["--fit"]] {
         let (_, notes) = draw(300, &[&["--mode", "side-by-side"][..], focused].concat());
         assert!(
@@ -2010,11 +2010,13 @@ fn slow_graph_comparison(scripts: &[&str], options: &[&str]) -> (u32, u32, usize
     } else {
         file("compared.light.png")
     };
+    // What the CLI said, when it wrote no image: why it didn't.
+    let image = fs::read(&first).unwrap_or_else(|error| panic!("no image at {first} ({error}): {notes}"));
     // Keeps the image for a person to look at, as a pull request showing the fix does.
     if let Ok(kept) = std::env::var("PROJECTIONS_TEST_KEEP_PNG") {
         fs::copy(&first, kept).unwrap();
     }
-    let (width, height, channels, data) = pixels(&fs::read(&first).unwrap());
+    let (width, height, channels, data) = pixels(&image);
     (width, height, channels, data, notes, drawn.status)
 }
 
@@ -2144,7 +2146,7 @@ fn a_capture_out_of_time_saves_what_the_renderer_had_drawn() {
         "{drawn:.2} of a {width}x{height} image's rows draw something: {notes}"
     );
     // In both themes, both are saved as the page stands, each incomplete.
-    let (.., notes, status) = slow_graph_comparison(&[STALLED_ONCE_GROWN], &["--timeout", "10", "--theme", "light,dark"]);
+    let (.., notes, status) = slow_graph_comparison(&[STALLED_ONCE_GROWN], &["--timeout", "10", "--color-mode", "light,dark"]);
     assert_eq!(status.code(), Some(1), "{notes}");
     assert!(
         notes.contains("compared.light.png (incomplete)") && notes.contains("compared.dark.png (incomplete)"),
@@ -2276,11 +2278,22 @@ fn the_card_frame_is_transparent_outside_its_corners_unless_matted() {
     assert_eq!(card(200, 0)[3], 0, "a pixel of room surrounds the card");
     assert_eq!(card(200, 1)[3], 255, "the card's edge is opaque");
     assert_eq!(card(200, 150)[3], 255);
-    let matted = draw("matted.png", &["--theme", "dark", "--matte", "#0D1117"]);
+    let matted = draw("matted.png", &["--color-mode", "dark", "--matte", "#0D1117"]);
     assert_eq!(matted(0, 0)[..3], [13, 17, 23]);
     assert!(matted(0, 0).get(3).is_none_or(|alpha| *alpha == 255));
     let bare = draw("bare.png", &["--frame", "none"]);
     assert!(bare(0, 0).get(3).is_none_or(|alpha| *alpha == 255), "--frame none fills the image");
+    // A theme reaches the renderer: a seed's background is its stage, wherever the content leaves it showing.
+    let _ = draw(
+        "themed.png",
+        &["--frame", "none", "--theme", r##"{"light": {"background": "#ff00ff"}}"##],
+    );
+    let (width, height, channels, bytes) = pixels(&fs::read(file("themed.png")).unwrap());
+    let magenta = bytes.chunks(channels).filter(|pixel| pixel[..3] == [255, 0, 255]).count();
+    assert!(
+        magenta * 20 > (width * height) as usize,
+        "{magenta} of {width}×{height} pixels are the seed's background"
+    );
 }
 
 /// A definition's custom renderer is served from its definition revision, under
@@ -2367,16 +2380,21 @@ fn custom_renderers_run_from_their_revision_and_others_need_trust() {
     );
 }
 
-/// The custom renderer an exported page holds (its document, inflated), and the built-in renderers it offers.
-fn exported(page: &Path) -> (Option<String>, Vec<String>) {
-    use std::io::Read;
+/// The data an exported page holds, as the CLI wrote it.
+fn export_data(page: &Path) -> serde_json::Value {
     let html = fs::read_to_string(page).unwrap();
     let data = html
         .split(r#"<script type="application/json" id="projections-export">"#)
         .nth(1)
         .and_then(|rest| rest.split("</script>").next())
         .expect("the page holds its data");
-    let data: serde_json::Value = serde_json::from_str(data).unwrap();
+    serde_json::from_str(data).unwrap()
+}
+
+/// The custom renderer an exported page holds (its document, inflated), and the built-in renderers it offers.
+fn exported(page: &Path) -> (Option<String>, Vec<String>) {
+    use std::io::Read;
+    let data = export_data(page);
     let custom = data["custom"].as_str().map(|packed| {
         let mut text = String::new();
         flate2::read::GzDecoder::new(&browser::base64_decode(packed).unwrap()[..])
@@ -2651,8 +2669,8 @@ async fn the_port_and_pipe_transports_render_the_same_image() {
         mode: Some(snapshot::Mode::SideBySide),
         progress: None,
         focus: snapshot::Focus::default(),
-        theme: snapshot::Theme::Light,
-        look: snapshot::Look::Projections,
+        color_mode: snapshot::ColorMode::Light,
+        page_theme: None,
         fitted: true,
         frame: snapshot::Frame::Card,
         matte: None,
@@ -2683,7 +2701,7 @@ async fn renders_sharing_a_browser_match_a_fresh_one() {
     let (repo, base, head) = repository();
     let runner = crate::support::runner(repo.path().to_owned(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
     let document = runner.compare_with("files", &base, &head, DefinitionSource::Base).unwrap().document;
-    let request = |theme| snapshot::Request {
+    let request = |color_mode| snapshot::Request {
         document: document.clone(),
         repo: repo.path().to_owned(),
         trust: false,
@@ -2695,8 +2713,8 @@ async fn renders_sharing_a_browser_match_a_fresh_one() {
         mode: Some(snapshot::Mode::SideBySide),
         progress: None,
         focus: snapshot::Focus::default(),
-        theme,
-        look: snapshot::Look::Projections,
+        color_mode,
+        page_theme: None,
         fitted: true,
         frame: snapshot::Frame::Card,
         matte: None,
@@ -2708,11 +2726,11 @@ async fn renders_sharing_a_browser_match_a_fresh_one() {
         timeout: Duration::from_secs(60),
         cancel: Arc::new(AtomicBool::new(false)),
     };
-    let fresh = snapshot::render(request(snapshot::Theme::Light)).await.unwrap();
+    let fresh = snapshot::render(request(snapshot::ColorMode::Light)).await.unwrap();
     let browsers = browser::Pool::new();
-    let first = snapshot::render_with(request(snapshot::Theme::Light), &browsers).await.unwrap();
-    let dark = snapshot::render_with(request(snapshot::Theme::Dark), &browsers).await.unwrap();
-    let again = snapshot::render_with(request(snapshot::Theme::Light), &browsers).await.unwrap();
+    let first = snapshot::render_with(request(snapshot::ColorMode::Light), &browsers).await.unwrap();
+    let dark = snapshot::render_with(request(snapshot::ColorMode::Dark), &browsers).await.unwrap();
+    let again = snapshot::render_with(request(snapshot::ColorMode::Light), &browsers).await.unwrap();
     tokio::task::spawn_blocking(move || browsers.close()).await.unwrap();
     for (name, png) in [("first", &first.png), ("again", &again.png)] {
         if let Err(difference) = same_image(&fresh.png, png) {
@@ -2759,8 +2777,23 @@ fn arguments_are_checked_before_any_work() {
     assert!(run(&["show", "HEAD", "-p", "files", "--fit"]).contains("--png"));
     assert!(run(&["show", "-p", "files", "--png", "x.png", "--matte", "white"]).contains("#rgb or #rrggbb"));
     assert!(run(&["show", "-p", "files", "--png", "x.png", "--frame", "none", "--matte", "#fff"]).contains("--frame card"));
-    assert!(run(&["show", "-p", "files", "--png", "x.png", "--theme", "light,light"]).contains("both once each"));
-    assert!(run(&["compare", "HEAD~1..HEAD", "-p", "files", "--frames", "x", "--theme", "light,light"]).contains("both once each"));
+    assert!(run(&["show", "-p", "files", "--png", "x.png", "--color-mode", "light,light"]).contains("both once each"));
+    assert!(
+        run(&[
+            "compare",
+            "HEAD~1..HEAD",
+            "-p",
+            "files",
+            "--frames",
+            "x",
+            "--color-mode",
+            "light,light"
+        ])
+        .contains("both once each")
+    );
+    // --theme takes a theme, never a color mode: light or dark there names --color-mode.
+    assert!(run(&["show", "-p", "files", "--png", "x.png", "--theme", "light,dark"]).contains("use --color-mode light,dark"));
+    assert!(run(&["view", "screenshot", "--out", "x.png", "--theme", "dark"]).contains("use --color-mode dark"));
     assert!(
         run(&[
             "show",
@@ -3042,6 +3075,7 @@ fn adopt_judges_a_schema_change_by_what_its_picture_draws() {
     let repo = tempfile::tempdir().unwrap();
     let root = repo.path();
     git(root, &["init", "--template=", "--quiet"]);
+    crate::support::install_prisma(root);
     fs::create_dir_all(root.join("prisma")).unwrap();
     let id = "  id Int @id\n";
     let stamped = "  id Int @id\n  stamp Int\n";
@@ -3136,6 +3170,135 @@ fn a_pr_artifact_path_is_checked_before_anything_is_written() {
     assert_eq!(fs::read_to_string(&page).unwrap(), "kept");
 }
 
+/// `--theme` takes a theme for the `--html` page, as `view --theme` does: a built-in theme's name or a seed, checked and
+/// trimmed, which the page holds; a `--pr-artifact` page written beside it is drawn in `github`. A theme with nothing it
+/// colors, two themes, and a theme the page would refuse are refused before anything is written. Writing a page runs no
+/// browser.
+#[test]
+fn a_theme_colors_the_html_page_alone() {
+    if !assets().join("renderers/index.json").is_file() {
+        assert!(std::env::var_os("CI").is_none(), "build the Inspector client first (npm run build)");
+        eprintln!("skipping theme seeds: the Inspector client is not built (npm run build -w @githubnext/projections-inspector)");
+        return;
+    }
+    let (repo, base, head) = repository();
+    let range = format!("{base}..{head}");
+    let output = tempfile::tempdir().unwrap();
+    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
+    let run = |args: &[&str]| {
+        cli(
+            repo.path(),
+            Path::new("no-browser"),
+            &[&["compare", range.as_str(), "-p", "files"][..], args].concat(),
+        )
+    };
+    let refused = |args: &[&str], words: &str| {
+        let result = run(args);
+        assert!(!result.status.success(), "{args:?}");
+        let stderr = String::from_utf8_lossy(&result.stderr);
+        assert!(stderr.contains(words), "{args:?}: {stderr}");
+    };
+    let page = file("page.html");
+    refused(
+        &["--pr-artifact", &page, "--theme", "claude"],
+        "the --pr-artifact page is drawn in GitHub's theme",
+    );
+    refused(&["--theme", "claude"], "needs --png, --apng, --frames or --html FILE");
+    refused(
+        &["--html", &page, "--theme", "claude", "--theme", "github"],
+        "cannot be used multiple times",
+    );
+    refused(&["--html", &page, "--theme", "sepia"], "neither a built-in theme");
+    refused(
+        &["--html", &page, "--theme", r#"{"dark": {"background": "var(--surface)"}}"#],
+        "theme.dark.background isn't a color",
+    );
+    assert!(fs::read_dir(output.path()).unwrap().next().is_none(), "nothing was written");
+
+    let artifact = file("page.artifact.html");
+    succeeded(&run(&[
+        "--html",
+        &page,
+        "--pr-artifact",
+        &artifact,
+        "--theme",
+        r##"{"dark": {"background": " #1f1e1c ", "sans": "Inter, sans-serif"}}"##,
+    ]));
+    assert_eq!(
+        export_data(Path::new(&page))["theme"],
+        json!({"seed": {"dark": {"background": "#1f1e1c", "sans": "Inter, sans-serif"}}})
+    );
+    assert_eq!(export_data(Path::new(&artifact))["theme"], json!({"name": "github"}));
+    // A built-in theme by its name, which the page resolves, and a page without one holds none.
+    let named = file("named.html");
+    succeeded(&run(&["--html", &named, "--theme", "t3code"]));
+    assert_eq!(export_data(Path::new(&named))["theme"], json!({"name": "t3code"}));
+    let plain = file("plain.html");
+    succeeded(&run(&["--html", &plain]));
+    assert!(export_data(Path::new(&plain)).get("theme").is_none());
+    // A seed file's path is the -C directory's, wherever the command runs.
+    fs::write(repo.path().join("site.json"), r##"{"light": {"background": "#eef6ff"}}"##).unwrap();
+    let elsewhere = file("elsewhere.html");
+    let from_elsewhere = crate::support::projections()
+        .arg("-C")
+        .arg(repo.path())
+        .args([
+            "compare",
+            range.as_str(),
+            "-p",
+            "files",
+            "--html",
+            &elsewhere,
+            "--theme",
+            "site.json",
+        ])
+        .current_dir(output.path())
+        .env("PROJECTIONS_INSPECTOR_ASSETS", assets())
+        .output()
+        .unwrap();
+    succeeded(&from_elsewhere);
+    assert_eq!(
+        export_data(Path::new(&elsewhere))["theme"],
+        json!({"seed": {"light": {"background": "#eef6ff"}}})
+    );
+}
+
+/// `--color-mode` with one mode is the color mode the `--html` page opens in, written into it; both leave it to the
+/// reader's system, as no `--color-mode` does. A pull request artifact page follows its reader, so it takes none, and
+/// `--color-mode` with nothing it colors is refused.
+#[test]
+fn a_color_mode_opens_the_html_page_in_it() {
+    if !assets().join("renderers/index.json").is_file() {
+        assert!(std::env::var_os("CI").is_none(), "build the Inspector client first (npm run build)");
+        eprintln!("skipping page color modes: the Inspector client is not built (npm run build -w @githubnext/projections-inspector)");
+        return;
+    }
+    let (repo, base, head) = repository();
+    let range = format!("{base}..{head}");
+    let output = tempfile::tempdir().unwrap();
+    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
+    let run = |args: &[&str]| {
+        cli(
+            repo.path(),
+            Path::new("no-browser"),
+            &[&["compare", range.as_str(), "-p", "files"][..], args].concat(),
+        )
+    };
+    let refused = run(&["--pr-artifact", &file("artifact.html"), "--color-mode", "dark"]);
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("--html"));
+
+    let twice = run(&["--html", &file("twice.html"), "--color-mode", "dark,dark"]);
+    assert!(!twice.status.success());
+    assert!(String::from_utf8_lossy(&twice.stderr).contains("both once each"));
+    let (dark, artifact, both) = (file("dark.html"), file("dark.artifact.html"), file("both.html"));
+    succeeded(&run(&["--html", &dark, "--pr-artifact", &artifact, "--color-mode", "dark"]));
+    assert_eq!(export_data(Path::new(&dark))["colorMode"], json!("dark"));
+    assert!(export_data(Path::new(&artifact)).get("colorMode").is_none());
+    succeeded(&run(&["--html", &both, "--color-mode", "light,dark"]));
+    assert!(export_data(Path::new(&both)).get("colorMode").is_none());
+}
+
 /// A bare frame drawn unfitted (a pull request artifact's still) is the stage at exactly its size, as a viewer opens it:
 /// content larger than it isn't drawn smaller to fit, as a fitted capture of the same size draws it. Only a bare frame
 /// of an exact size is drawn unfitted.
@@ -3180,8 +3343,8 @@ async fn an_unfitted_bare_frame_is_the_stage_at_its_size() {
         mode: None,
         progress: None,
         focus: snapshot::Focus::default(),
-        theme: snapshot::Theme::Light,
-        look: snapshot::Look::Github,
+        color_mode: snapshot::ColorMode::Light,
+        page_theme: Some("github".to_owned()),
         fitted,
         frame,
         matte: None,

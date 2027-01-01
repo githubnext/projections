@@ -11,11 +11,13 @@ import threading
 from collections.abc import Mapping
 
 from ._contract import MAX_WARNINGS, PROTOCOL_VERSION
-from ._failed_tools import _next, _stored, _tool_failure, _tool_purpose
+from ._failed_tools import _next, _stored, _tool_purpose, _tool_said
 from ._messages import _described, _quoted, _say
 from ._own_words import _WHITE_SPACE, _own_words, _without_tool
-from ._pipeline import _stage_words
+from ._pipeline import _stage_said
+from ._publish import _publish_report
 from ._tools import ToolError
+from ._words import EXTRACTOR_FAILED, PURPOSE_FAILED, _message, _with_type
 
 _warnings = []
 
@@ -90,7 +92,7 @@ def fail(summary, first=None):
     with _stdout_lock:
         # Unless stdout already holds its one document, as when an exception's report came first.
         if not _extracted:
-            _write_stdout(json.dumps(_well_formed(report), ensure_ascii=False, separators=(",", ":")))
+            _publish_report(json.dumps(_well_formed(report), ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
             # Stdout holds its one document now: an exception raised while the extractor exits is the log's alone.
             _extracted.append(True)
     stop = "" if summary.endswith((".", "!", "?", ":")) else "."
@@ -109,6 +111,8 @@ _MAX_CAUSES = 16
 _MAX_TYPE_CHARS = 128
 # The most characters a summary of an uncaught exception keeps, as the Rust SDK's: a reason is one line someone reads.
 _MAX_SUMMARY_CHARS = 1000
+# The most messages a failure's words have, as the schemas allow one `words` list (`maxWordsMessages`).
+_MAX_WORDS = 4
 # Whether stdout holds its one document, the extraction `result()` wrote or a failure report: a failure after it is the
 # log's alone.
 _extracted = []
@@ -152,37 +156,51 @@ def _type_of(error):
 
 
 def _failure_summary(error):
+    """A failure's summary (`_failure_said`)."""
+    return _failure_said(error)[0]
+
+
+def _failure_said(error):
     """A failure's summary, in the SDK's words alone (.decisions/0034-failure-summaries-are-the-sdks-words.md): which of
     a pipeline's stages failed (`_stage_words`), outermost first, then how a failed subprocess the exception holds ended
     (`_tool_failure`), through its causes (`raise … from …`) and the exceptions it was raised while handling, else the
     class of the first exception that isn't a stage's failure (`_type_of`). Never a message: one could repeat what a
     subprocess was given or wrote, or a secret, and the summary is shared beyond the run's log, which keeps the whole
-    error and which the runner's summary points to. Report a reason you want shared with `fail()`."""
+    error and which the runner's summary points to. Report a reason you want shared with `fail()`. With it, those
+    words as the SDKs' messages, shown in order (.decisions/0119-producer-words-are-a-catalog-beside-it.md): `None` with
+    `"messages"` summaries, which are the extractor's own."""
     visited = set()
     messages = []
     stages = []
+    staged = []
     kind = None
     at = error
     for _ in range(_MAX_CAUSES):
         if at is None or id(at) in visited:
             break
         visited.add(id(at))
-        said = _tool_failure(at)
+        tool = _tool_said(at)
+        said = tool[0] if tool else None
         if said:
             # The purpose a tool's run was given leads either way.
+            purpose = _tool_purpose(at)
             if _SUMMARIES[0] != "messages":
-                return _led(_tool_purpose(at), ": ".join([*stages, said]))
+                purposed = [_message(PURPOSE_FAILED, purpose=purpose)] if purpose else []
+                text = _led_text(purpose, ": ".join([*stages, said]))
+                return _bounded(text), _fitting(text, _words_of([*purposed, *staged, tool[1]]))
             # With messages shared, a failed subprocess follows the words around it, its own message never: nor does a
             # message holding the whole message of a tool the SDK's runner ran, which ends with what the tool wrote.
             whole = _message_of(at) if issubclass(type(at), ToolError) else ""
             own = [_without_tool(message, whole) for message in _own_words(messages, _message_of(at))]
             own = [message for message in own if message]
-            return _led(_tool_purpose(at), ": ".join([*own, said]))
-        stage = _stage_words(at)
+            return _led(purpose, ": ".join([*own, said])), None
+        stage_said = _stage_said(at)
+        stage = stage_said[0] if stage_said else None
         if stage is None:
             kind = kind or _type_of(at)
         elif stage not in stages:
             stages.append(stage)
+            staged.append(stage_said[1])
         # An exception's text is asked for only when it may be shared: a `__str__` can write or wait. A stage's failure
         # says the pipeline's words, whatever its message says since.
         message = stage or (_message_of(at) if _SUMMARIES[0] == "messages" else "")
@@ -194,14 +212,39 @@ def _failure_summary(error):
             break
     if _SUMMARIES[0] == "messages":
         own = _own_words(messages)
-        return _bounded(": ".join(own)) if own else _say("extractor_failed")
+        return (_bounded(": ".join(own)) if own else _say("extractor_failed")), None
     failed = stages.pop() if stages else _say("extractor_failed")
-    return _bounded(": ".join([*stages, f"{failed} with {kind}" if kind else failed]))
+    last = staged.pop() if staged else _message(EXTRACTOR_FAILED)
+    summary = ": ".join([*stages, f"{failed} with {kind}" if kind else failed])
+    return _bounded(summary), _fitting(summary, _words_of([*staged, _with_type(last, kind)]))
+
+
+def _words_of(parts):
+    """`parts` as a failure's words, each text argument bounded as a summary is (`_bounded`): `None` when there are more
+    than `_MAX_WORDS`, or a part has none, as a summary partly in other words has none."""
+    if not parts or len(parts) > _MAX_WORDS or any(part is None for part in parts):
+        return None
+    return [_message(part["id"], **{name: _bounded_arg(arg) for name, arg in part["args"].items()}) for part in parts]
+
+
+def _bounded_arg(arg):
+    """`arg` bounded as a summary is (`_bounded`) when it is text; a number as it is."""
+    return _bounded(arg) if isinstance(arg, str) else arg
 
 
 def _led(purpose, summary):
     """`summary` led by `purpose`, the author's words for what the extractor was doing, when there is one; bounded."""
-    return _bounded(f"{purpose} failed: {summary}" if purpose else summary)
+    return _bounded(_led_text(purpose, summary))
+
+
+def _led_text(purpose, summary):
+    """`summary` led by `purpose`, when there is one; unbounded."""
+    return f"{purpose} failed: {summary}" if purpose else summary
+
+
+def _fitting(text, words):
+    """The words of a summary whose whole text is `text`: `None` when `_bounded` cuts it, as they'd no longer say it."""
+    return None if len(text) > _MAX_SUMMARY_CHARS else words
 
 
 def _bounded(text):
@@ -228,27 +271,24 @@ def _well_formed(value):
     return value
 
 
-def _write_stdout(text):
-    # UTF-8 whatever the locale's encoding, as `result()` writes the extraction.
-    sys.stdout.flush()
-    buffer = getattr(sys.stdout, "buffer", None)
-    if buffer is not None:
-        buffer.write(text.encode("utf-8"))
-        buffer.flush()
-    else:
-        sys.stdout.write(text)
-        sys.stdout.flush()
+def log(*args):
+    """Writes `args` to stderr, the run's log, as `print()` writes them, on a line of their own. The way to write
+    diagnostics: stdout isn't the extraction's any more, but stderr is always the log. A warning that should be shown
+    with the projection is `warn()`'s, which reports it in the extraction."""
+    print(*args, file=sys.stderr, flush=True)
 
 
 def _report_uncaught(error):
     """Writes an uncaught exception's failure report, unless stdout already holds its document, and its line on stderr."""
-    summary = _failure_summary(error)
+    summary, words = _failure_said(error)
     with _stdout_lock:
         if not _extracted:
-            report = {"protocolVersion": PROTOCOL_VERSION, "failure": {"summary": summary}}
+            # Its words, when it is all in the SDK's own, beside its summary.
+            failure = {"summary": summary, **({"words": words} if words else {})}
+            report = {"protocolVersion": PROTOCOL_VERSION, "failure": failure}
             if _warnings:
                 report["warnings"] = _warnings
-            _write_stdout(json.dumps(_well_formed(report), ensure_ascii=False, separators=(",", ":")))
+            _publish_report(json.dumps(_well_formed(report), ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
             _extracted.append(True)
     sys.stderr.write(f"error: {summary}\n")
     _log_subprocess_output(error)

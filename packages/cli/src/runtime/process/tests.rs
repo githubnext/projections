@@ -52,6 +52,11 @@ fn run(ceiling: u64, environment: &[(&str, &str)]) -> anyhow::Result<()> {
         log: None,
         memory: Some((ceiling, "as the test sets")),
         running: None,
+        result: None,
+        workspace: None,
+        own: false,
+        // This executable, as the runner launches a built-in: the only process it holds to a memory ceiling.
+        builtin: true,
     };
     runner
         .run_within(&argv, directory.path(), None, 120_000, &environment, &bounds)
@@ -76,7 +81,8 @@ fn a_process_within_its_memory_ceiling_runs_as_it_would() {
     run(256 * MIB, &[]).unwrap();
 }
 
-/// A prepare step's relative program (`.venv/bin/python`) is found from the step's directory, not this process's.
+/// A prepare step's relative program (`.venv/bin/python`) is found from the step's directory, not this process's. A step
+/// runs only under `--trust`, so a program in the repository runs.
 #[test]
 fn a_step_s_relative_program_is_found_from_its_directory() {
     let directory = tempfile::tempdir().unwrap();
@@ -86,7 +92,7 @@ fn a_step_s_relative_program_is_found_from_its_directory() {
     if std::fs::hard_link(&own, directory.path().join(&name)).is_err() {
         std::fs::copy(&own, directory.path().join(&name)).unwrap();
     }
-    let runner = Runner::new(directory.path().into(), false);
+    let runner = Runner::new(directory.path().into(), true);
     let argv: Vec<String> = [name.as_str(), "runtime::process::tests::allocates", "--exact", "--ignored"]
         .map(str::to_owned)
         .to_vec();
@@ -96,7 +102,53 @@ fn a_step_s_relative_program_is_found_from_its_directory() {
         .collect();
     let log = directory.path().join("log");
     let status = runner
-        .run_logged(&argv, directory.path(), &environment, Duration::from_secs(120), &log, MIB)
+        .run_logged(
+            &argv,
+            directory.path(),
+            directory.path(),
+            &environment,
+            Duration::from_secs(120),
+            &log,
+            MIB,
+        )
         .unwrap();
     assert!(status.success(), "{}", std::fs::read_to_string(&log).unwrap());
+}
+
+#[test]
+fn paths_are_split_into_command_lines_within_the_budget_in_order() {
+    use super::paths::path_chunks;
+    use crate::runtime::constants::PATH_ARGUMENT_OVERHEAD;
+    // No paths is one run with none, which Git reads as every path.
+    assert_eq!(path_chunks(&[], 100), [&[] as &[&str]]);
+    let budget = 2 * (4 + PATH_ARGUMENT_OVERHEAD);
+    let paths = ["aaaa", "bbbb", "cccc", "dddd", "eeee"];
+    assert_eq!(path_chunks(&paths, budget), [&paths[..2], &paths[2..4], &paths[4..]]);
+    // A path longer than the budget runs alone.
+    let long = "x".repeat(budget);
+    let paths = ["a", long.as_str(), "b"];
+    assert_eq!(path_chunks(&paths, budget), [&paths[..1], &paths[1..2], &paths[2..]]);
+}
+
+#[test]
+fn a_failure_names_a_bare_program_as_written_not_as_the_file_found_for_it() {
+    let (repository, machine) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::write(machine.path().join("tool"), "#!/bin/sh\nexit 1\n").unwrap();
+        std::fs::set_permissions(machine.path().join("tool"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    #[cfg(windows)]
+    std::fs::write(machine.path().join("tool.cmd"), "@exit /b 1\r\n").unwrap();
+    let mut environment = BTreeMap::from([("PATH".to_owned(), machine.path().to_string_lossy().into_owned())]);
+    if let Ok(root) = std::env::var("SystemRoot") {
+        environment.insert("SystemRoot".to_owned(), root);
+    }
+    let runner = Runner::new(repository.path().to_path_buf(), false);
+    let error = runner
+        .run_argv(&["tool".to_owned()], repository.path(), None, 30_000, &environment)
+        .unwrap_err();
+    let message = format!("{error:#}");
+    assert!(message.starts_with("tool exited with "), "{message}");
 }

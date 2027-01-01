@@ -4,7 +4,10 @@ To show reviewers what a pull request changes on the pull request itself, add a
 second workflow that runs when the one with the Projections step completes. It
 calls the pull request workflow,
 `githubnext/projections/.github/workflows/pull-request.yml`, pinned at the same
-version as the step:
+version as the step. `@v0` below follows each v0 release: to run only a release
+you've reviewed, call it by that release's full commit SHA
+([Pin the Action](pinning.md#the-pull-request-workflows-a-commit-sha)), since a
+lockfile doesn't pin a reusable workflow.
 
 ```yaml
 # .github/workflows/projections-pull-request.yml
@@ -42,17 +45,22 @@ keyed by branch alone. Remove that condition, so base branch runs reach it too,
 and use the concurrency group above, so one base commit's run doesn't cancel
 another's.
 
-When a pull request's run completes, it compares that run. When a push run of a
-base branch completes, it compares each open pull request into that branch whose
-merge commit, as GitHub has it, merges into that commit and whose newest run at
-its head is waiting on that commit's artifact, so a pull request synced just
-after a merge, while the base branch's run was still going, is compared as soon
-as that run finishes. A pull request whose merge commit merges into another
-commit is left to that commit's run: it's never compared with a different
-ancestor. A first `plan` job (`actions: read`, `pull-requests: read`) picks the
-runs from the event and GitHub's API alone, at most 20 for one base branch run,
-the most recently updated first. Each comparison then runs two jobs, each with
-only the permissions it needs:
+When a pull request's run completes, it compares the pull request's newest run
+that uploaded an artifact: usually that run, but runs finish in any order. When
+a push run of a base branch completes, it compares each open pull request into
+that branch with a run at its head that may have merged into that commit (one
+made while the branch was at it), or whose merge commit, as GitHub has it now,
+merges into it. So a pull request synced just after a merge, while the base
+branch's run was still going, is compared as soon as that run finishes, even if
+the branch has moved on again since. A run is never compared with a different
+ancestor than the one it merged into. A first `plan` job (`actions: read`,
+`contents: read`, `pull-requests: read`) picks the runs from the event and
+GitHub's API alone, at most 20 for one base branch run: first those that may be
+waiting on that commit's projections, then those it would only tell are out of
+date, each the most recently updated first. Past 20 waiting on one commit, the
+rest are compared on their next run, and until then their comment may show an
+older comparison. Each comparison then runs two jobs, each with only the
+permissions it needs:
 
 1. **compare** (`actions: read`, `pull-requests: read`, plus `contents: read`
    for the workflow's merge-parent checks, stacked trees and legacy comparators)
@@ -74,11 +82,19 @@ only the permissions it needs:
    `custom-renderers: false` always draws with the built-in renderers. A CLI
    release from before custom renderers in pull requests, which compare uses
    when no newer release projected either side, draws with the built-in renderer
-   too, and the comment says so. Only its first step gets the token.
+   too, and the comment says so. When neither side's CLI is a release (a
+   development build, say), compare installs the latest release, never one older
+   than the workflow's own version; `allow-previous-release: true` accepts the
+   version just before it while the workflow's own release isn't published yet,
+   as between a version bump and its release. Only its first step gets the
+   token.
 2. **comment** (`pull-requests: write`, `actions: read` to read the compared
    run, and `contents: read` to load the workflow's own actions) creates or
    updates the one sticky comment, linking the comparison artifact, or deletes
-   it when the pull request changes no projection.
+   it when every projection was compared and none changed. A projection neither
+   side produced isn't compared and doesn't keep the comment. If an extraction
+   is unavailable at the base or was not produced at the head, the comment stays
+   visible and identifies the missing side.
 
 So the workflow that runs the Action must run on `push` to the base branch as
 well as on `pull_request`, as [the step](ci.md#the-step) does. When the base
@@ -86,6 +102,37 @@ branch's run hasn't projected its commit yet, the comment says so and never
 extracts it; it updates when that run finishes. If the base branch moves on
 again before then, the comment says the comparison is out of date: push to the
 pull request or re-run its workflow to compare it with the current base.
+
+**Which comparison the comment shows.** Several runs compare one pull request
+(its own runs and their re-runs, and the base branch's runs), and they finish in
+any order. The comment always shows the best of their comparisons, in one order:
+
+1. a comparison of the pull request's current head;
+2. then one with the newer base;
+3. then the more complete one: every projection compared, then some (in a stack,
+   as described below), then none, while it waits for the base. A projection
+   missing at the base or the head doesn't make a comparison less complete: a
+   newer run can miss one an older run had, and its comparison still decides;
+4. then the newer pull request run, and its newer attempt;
+5. then the one that compared the newer base artifact: of two base branch runs
+   for the same commit, the one that uploaded last, whichever run it is;
+6. then the one that saw more of the base branch's runs.
+
+A comparison writes the comment only when the comment, which records its own
+comparison's rank in a hidden line, doesn't show a better one. When the best
+comparison compared every projection and none changed, it deletes the comment (a
+projection neither side produced isn't compared and doesn't keep it). A
+comparison also leaves the comment alone when GitHub already has something newer
+than what it compared, whose own comparison decides: a newer run or attempt of
+the pull request that uploaded an artifact, or a base artifact newer than any it
+looked at (that base run's completion compares the pull request again, even once
+the branch has moved on). That way, a late comparison never brings back a
+comment a better one deleted. A comparison that can only say the base branch has
+moved on corrects a comment waiting for that base, but never adds one. When an
+older run of the pull request finishes after a newer one, its comparison
+compares the newer run instead. A new head none of whose runs uploaded an
+artifact can't be compared, so the comment stays as the previous head's
+comparison left it.
 
 **Stacked pull requests.** In a stack, each pull request above the bottom one
 targets the head branch of the pull request below it. That branch gets
@@ -104,8 +151,14 @@ records that it couldn't have differed from a push run's: a built-in extractor
 that reads only the revision's files and runs no tool (determinism `pure`), with
 the base commit's tree, and no build outputs, prepare steps or granted
 variables. Any other projection is listed as not compared, because only a push
-run of the base branch can compare it. The comment names the pull request whose
-run supplied the base. So projections that read only the repository's files no
+run of the base branch can compare it. Of the artifacts that pull request's runs
+uploaded, compare takes the newest that compares every projection, else the
+newest that compares some. A re-run replaces its run's earlier artifact, so if a
+re-run of the pull request below leaves projections uncompared that its first
+attempt compared, comparisons from then on are partial, and the comment lists
+those projections as not compared, even when an earlier complete comparison had
+found no change and removed it. The comment names the pull request whose run
+supplied the base. So projections that read only the repository's files no
 longer need the workflow to run on `push` to every branch. The rest are listed
 as not compared until the stack below merges, unless you keep a
 `push: branches: ['**']` trigger for them, which runs the Projections job a
@@ -136,22 +189,22 @@ the CLI it installed, for later steps of its job.
 **Animated comparisons.** With `apng: true` (an input of the workflow and of the
 compare command), compare also records each projection the pull request changes
 as the viewer plays it, from before to after and back, as a looping animated
-PNG, light and dark (`<id>.<theme>.animated.png`), with the same renderer,
+PNG, light and dark (`<id>.<colorMode>.animated.png`), with the same renderer,
 sandbox and `max-width` as the still images. They go where the stills go: into
 the comparison directory and artifact, listed in `comparison.json` (each
-projection's `animations`, `[{theme, path, sha256}]`, like its `images`) and in
-`snapshots.json` (marked `animated: true`), so the
+projection's `animations`, `[{colorMode, path, sha256}]`, like its `images`) and
+in `snapshots.json` (marked `animated: true`), so the
 [images step](#images-in-the-comment) commits them beside the stills and its
 `images` output maps their names to their URLs. The comment shows the animation
 in place of the still image, with a **Still image** link under it: one image a
 projection keeps the comment short, and a reader that doesn't play animated
 PNGs, such as an email client, shows the first frame, the before side. A reader
 who asks for reduced motion sees the light still image in place of the
-animation, whatever their theme. A projection drawn at the head alone (new, or
-redefined) doesn't play, so it stays still. It's off by default because it costs
-time: the CLI opens the comparison once, steps it through the playback at 12
-frames a second, then records it again in the other theme on the same page, so
-each frame costs a repaint and a capture. compare records once every
+animation, whatever their color mode. A projection drawn at the head alone (new,
+or redefined) doesn't play, so it stays still. It's off by default because it
+costs time: the CLI opens the comparison once, steps it through the playback at
+12 frames a second, then records it again in the other color mode on the same
+page, so each frame costs a repaint and a capture. compare records once every
 projection's stills are drawn, and the changed projections share 15 minutes of
 recording: each gets an equal share of what is left, and time one doesn't use
 goes to those after it, so the job finishes with its stills well within its
@@ -170,6 +223,16 @@ each projection the pull request changes as a
 pull request's **Artifacts** tab, and the comment links each one. The comment
 stays as it is.
 
+**Theme.** The images, animated images and `html` viewers are drawn in GitHub's
+theme, `github`, light and dark, so they look like the pull request page they
+sit on. `theme` (an input of the workflow and of the compare command) names
+another: a built-in theme's name (`projector`, Projections' own; `claude`;
+`chatgpt`; `t3code`) or a theme seed's JSON, as `--theme` takes it (see
+[images](../runner/images.md)). Empty draws them in Projections' own. The
+[pull request artifact pages](pull-request-artifacts.md) are always drawn in
+`github`. A CLI release from before themes for images draws them in Projections'
+own, and the log says so.
+
 **Image width.** Each image hugs what it draws, up to the CLI's limit of 4000
 CSS pixels. `max-width` (an input of the workflow and of the compare command)
 caps it, in CSS pixels, scaling wider content down to fit; the workflow's
@@ -182,10 +245,12 @@ To arrange the jobs yourself, use the commands directly, for example
 `pull-requests: read` for the current merge, and `contents: read`, which a
 private repository needs to read the merge commit it compares, the current one
 included, and every repository needs for v0/v1 custom comparators. Then use
-`githubnext/projections/comment@v0` in a job with `pull-requests: write` (and
-`actions: read` outside `workflow_run`, to read the compared run). Each binds
-the pull request an artifact names to the one GitHub associates with the run,
-and refuses anything ambiguous.
+`githubnext/projections/comment@v0` in a job with `pull-requests: write` and
+`actions: read`, which it needs outside `workflow_run` to read the compared run,
+and always to tell whether a newer comparison has decided: without it, the
+comment step warns, and a comparison that comments late may bring back a comment
+a better one deleted. Each binds the pull request an artifact names to the one
+GitHub associates with the run, and refuses anything ambiguous.
 
 The commands' inputs and outputs are in the
 [GitHub Action reference](../reference/github-action.md#compare).
@@ -236,6 +301,9 @@ jobs:
       contents: write # the images, on projections-snapshots
       pull-requests: write # the comment
 ```
+
+Call both workflows at the same version: pinned, at the same release's commit
+SHA ([Pin the Action](pinning.md#the-pull-request-workflows-a-commit-sha)).
 
 Its `branch` input names another branch. The comment goes out first, linking the
 artifact, and gains its images when the images step finishes, shortly after. For

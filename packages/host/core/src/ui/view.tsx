@@ -14,13 +14,14 @@ import {Alert, AlertDescription} from './components/alert.js'
 import {Button} from './components/button.js'
 import {ScopedRoot} from './components/scoped-root.js'
 import {useColorMode} from './lib/color-mode.js'
-import {shadcnRendererTokens} from './lib/tokens.js'
+import {projectorRendererTokens} from './lib/tokens.js'
 import {cn} from './lib/utils.js'
 import {viewOptions} from './view/options.js'
 import {RendererPaneStatus} from './view/pane-status.js'
 import type {ProjectionViewProps} from './view/props.js'
 import {ViewToolbar} from './view/toolbar.js'
 import {NoticeBands, NoticesMoved, noticeBand, useViewNoticeBands} from './view/notice-bands.js'
+import {useHostMessages} from './messages.js'
 
 /**
  * The host's banner (`banner`), under the toolbar. Host chrome never shows without content: a banner that renders
@@ -38,13 +39,14 @@ const bannerBand = 'ph-banner pj:shrink-0 pj:p-2 pj:empty:hidden'
  */
 export function ProjectionView(props: ProjectionViewProps) {
   const colorMode = useColorMode(props.colorMode)
-  const themeTokens = useMemo(() => ({...shadcnRendererTokens(colorMode), ...props.themeTokens}), [colorMode, props.themeTokens])
+  const themeTokens = useMemo(() => ({...projectorRendererTokens(colorMode), ...props.themeTokens}), [colorMode, props.themeTokens])
   const projection = useProjection(viewOptions(props, colorMode, themeTokens))
   useImperativeHandle(props.controllerRef, () => projection, [projection])
   return <DefaultView projection={projection} props={props} />
 }
 
 function DefaultView({projection: p, props}: {projection: ProjectionController; props: ProjectionViewProps}) {
+  const words = useHostMessages()
   const {subject, comparing, renderer, mode} = p
   const features = props.features
   const on = (name: Exclude<keyof ProjectionFeatures, 'modes'>) => featureOn(features, name)
@@ -142,7 +144,7 @@ function DefaultView({projection: p, props}: {projection: ProjectionController; 
           <AlertDescription className="pj:flex pj:flex-wrap pj:items-center pj:gap-x-3 pj:gap-y-1">
             <span>{p.noChanges.sentence}</span>
             <Button type="button" variant="outline" size="sm" className="pj:h-7" onClick={() => p.setScope('all')}>
-              Show all
+              {words['scope.show-all']}
             </Button>
           </AlertDescription>
         </Alert>

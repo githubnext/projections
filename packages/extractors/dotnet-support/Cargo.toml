@@ -6,8 +6,14 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[features]
+# What the .NET built-ins' native suites read the helper's facts with (`testing::facts`); never shipped.
+testing = []
+
 [dependencies]
 anyhow = "1"
+# The machine's dotnet, found as the Python built-ins' interpreter is: never one the examined repository holds.
+projections-extractor-python-support = { path = "../python-support" }
 projections-extractor-sdk = { path = "../sdk" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 

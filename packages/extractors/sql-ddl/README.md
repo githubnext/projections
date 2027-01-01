@@ -1,5 +1,5 @@
 ---
-description: "The core of sql-schema, public so a team composes its own schema conventions on top, and the SQL reader rails-schema shares"
+description: "The core of sql-schema, public so a team composes its own schema conventions on top, and the SQL reader rails-schema's Ruby reader was ported from"
 ---
 
 # SQL DDL
@@ -8,9 +8,18 @@ description: "The core of sql-schema, public so a team composes its own schema c
 [sqlparser](https://crates.io/crates/sqlparser), into the `database/v0` model
 the [`database`](../../renderers/database/README.md) renderer draws. It is the
 core of the [`sql-schema`](../sql-schema/README.md) built-in, public so a team
-can encode its own schema conventions on top of it rather than fork it, and the
-reader [`active-record`](../active-record/README.md) reads Rails'
-`db/structure.sql` with. Nothing in it executes SQL or connects to a database.
+can encode its own schema conventions on top of it rather than fork it. Nothing
+in it executes SQL or connects to a database.
+
+Its reading of a dump has a sibling in Ruby: the
+[`githubnext-projections-rails`](../sdk-ruby/rails/README.md) library's
+`db/structure.sql` reader (`Schema::Sql`), which `rails-schema` reads Rails'
+dumps with, is a port of this crate and the part of sqlparser it uses, for the
+statements PostgreSQL's, MySQL's and SQLite's dump tools write. **A fix to how
+this crate reads a statement a dump contains is mirrored in that reader**, and a
+case added to `rails-schema`'s
+[differential corpus](../rails-schema/tests/fixtures/README.md) shows both
+agree.
 
 The built-in is this crate's default composition:
 
@@ -19,11 +28,11 @@ projections_extractor_sql_ddl::extract(cx, projections_extractor_sql_ddl::defaul
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
-its own, run as an extractor process by `main`:
+its own, run as an extractor process by `run`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_sql_ddl::main(|options| defaults(options).after(STAGE_APPLY, [tags()]))
+    projections_extractor_sql_ddl::run(|options| defaults(options).after(STAGE_APPLY, [tags()]))
 }
 ```
 
@@ -195,7 +204,7 @@ fn audit_triggers() -> Handler {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_sql_ddl::main(|options| {
+    projections_extractor_sql_ddl::run(|options| {
         let apply = Apply { handlers: vec![audit_triggers()], ..Apply::default() };
         defaults(options)
             .replace(STAGE_APPLY, apply_stage(options.exclude.clone(), apply))
@@ -208,11 +217,6 @@ fn main() -> std::process::ExitCode {
 test: it composes these stages on top of the default and checks that every
 table, column, key and link the built-in draws is there, unchanged, beside what
 the conventions add.
-
-## Follow-up
-
-`laravel-database` reads Laravel's schema dumps with a tokenizer of its own
-(`src/dump*`); it can move onto this library's parse and apply steps later.
 
 ## Tests
 

@@ -4,8 +4,8 @@
 //! `snapshotPlaybackEvent`): each sample sends the renderers the next progress and direction, as the viewer's slider
 //! does, and is captured once the page marks itself ready for that step (`readiness::Step`). Opening the page again for
 //! every sample, as recordings once did, started the whole viewer and its renderers over each time, which for a large
-//! comparison took seconds a sample. Each other theme asked for is drawn on the same page too, switched in place
-//! (`themes::redraw_in`), as a still's other themes are.
+//! comparison took seconds a sample. Each other color mode asked for is drawn on the same page too, switched in place
+//! (`color_modes::redraw_in`), as a still's other color modes are.
 
 use std::time::Instant;
 
@@ -13,8 +13,8 @@ use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
 use super::{
-    Browser, Capture, Mode, Request, Theme, UNSETTLED, evaluate_string, fitting, hugging, navigate, open, prepare, query, raster,
-    readiness, size, stable_capture, themes, wait_ready,
+    Browser, Capture, ColorMode, Mode, Request, UNSETTLED, color_modes, evaluate_string, fitting, hugging, navigate, open, prepare, query,
+    raster, readiness, size, stable_capture, wait_ready,
 };
 
 /// The snapshot page's event that steps its playback in place (the page's `snapshotPlaybackEvent`).
@@ -31,9 +31,9 @@ pub struct PlaybackFrame {
 
 /// What `record` drew.
 pub struct Recording {
-    /// The playback in the request's theme.
+    /// The playback in the request's color mode.
     pub frames: Vec<PlaybackFrame>,
-    /// The same playback in each other theme `record` was asked for, in its order: the same samples at the same size.
+    /// The same playback in each other color mode `record` was asked for, in its order: the same samples at the same size.
     pub others: Vec<Vec<PlaybackFrame>>,
     pub notices: Vec<String>,
     /// For example that the frames draw the content too small to read (`fitting::too_small`), as `Snapshot::warnings`.
@@ -56,13 +56,13 @@ enum Stepping {
 /// host's own playback timeline (the renderer's step ends for that direction, its pace and the holds). Consecutive
 /// frames that show the same progress are one, and the endpoints' half-holds join, so a looped image holds at each
 /// end as the viewer does. Every frame is one size, the request's (`size`): a hugging axis covers what every frame of
-/// the playback needs, so the card never moves (`sized`). Each theme in `also` other than the request's is recorded
+/// the playback needs, so the card never moves (`sized`). Each color mode in `also` other than the request's is recorded
 /// too, on the same page at the same size (see the module).
-pub async fn record(request: Request, frame_ms: f64, also: &[Theme]) -> Result<Recording> {
+pub async fn record(request: Request, frame_ms: f64, also: &[ColorMode]) -> Result<Recording> {
     record_stepping(request, frame_ms, also, Stepping::InPlace).await
 }
 
-async fn record_stepping(request: Request, frame_ms: f64, also: &[Theme], stepping: Stepping) -> Result<Recording> {
+async fn record_stepping(request: Request, frame_ms: f64, also: &[ColorMode], stepping: Stepping) -> Result<Recording> {
     ensure!(
         request.document["format"] == "projections.comparison",
         "--frames and --apng draw the playback of a comparison (<BASE>..<HEAD>)"
@@ -76,7 +76,11 @@ async fn record_stepping(request: Request, frame_ms: f64, also: &[Theme], steppi
         "--fps must be between 1 and 1000"
     );
     let hug = super::size::hugs(request.frame, request.fitted);
-    let others: Vec<Theme> = also.iter().copied().filter(|theme| *theme != request.theme).collect();
+    let others: Vec<ColorMode> = also
+        .iter()
+        .copied()
+        .filter(|color_mode| *color_mode != request.color_mode)
+        .collect();
     let mut prepared = prepare(Request {
         mode: Some(Mode::Animated),
         ..request
@@ -100,17 +104,17 @@ async fn record_stepping(request: Request, frame_ms: f64, also: &[Theme], steppi
     let (recorded, small) = recorded.context("Snapshot capture task failed")??;
     #[cfg(test)]
     let (recorded, navigations) = recorded;
-    let (mut themes, settled, cut) = recorded;
+    let (mut modes, settled, cut) = recorded;
     if cut {
         notices.push(CUT.to_owned());
     }
     if !settled {
         notices.push(UNSETTLED.to_owned());
     }
-    let frames = themes.remove(0);
+    let frames = modes.remove(0);
     Ok(Recording {
         frames,
-        others: themes,
+        others: modes,
         notices,
         warnings: small.into_iter().collect(),
         #[cfg(test)]
@@ -123,7 +127,7 @@ async fn record_stepping(request: Request, frame_ms: f64, also: &[Theme], steppi
 const CUT: &str = "The frames may cut the renderer's content off: it asks for more height than they can give it; --entity \
                    ID or --focus changes opens on less of it";
 
-/// The frames of one loop (see `record`) in the request's theme and then in each of `others`, whether every capture
+/// The frames of one loop (see `record`) in the request's color mode and then in each of `others`, whether every capture
 /// settled, and whether they cut the content off at the tallest page, all one size (`sized`) when `hug`.
 #[allow(clippy::type_complexity)]
 fn record_frames(
@@ -132,7 +136,7 @@ fn record_frames(
     options: &mut Capture,
     frame_ms: f64,
     hug: bool,
-    others: &[Theme],
+    others: &[ColorMode],
     stepping: Stepping,
 ) -> Result<(Vec<Vec<PlaybackFrame>>, bool, bool)> {
     let plan = join_frames(playback_plan(browser, session, options, frame_ms)?);
@@ -157,18 +161,18 @@ fn record_frames(
             _ => break (frames, settled, needed.or(needs).is_some_and(|needs| needs.cut)),
         }
     };
-    let mut themes = vec![frames];
-    for &theme in others {
+    let mut modes = vec![frames];
+    for &color_mode in others {
         ensure!(
             stepping == Stepping::InPlace,
-            "A recording opened again for every frame draws one theme"
+            "A recording opened again for every frame draws one color mode"
         );
-        themes::redraw_in(browser, session, options, theme)?;
+        color_modes::redraw_in(browser, session, options, color_mode)?;
         let (frames, stable, _) = draw_frames(browser, session, options, &plan, false, stepping, true)?;
         settled &= stable;
-        themes.push(frames);
+        modes.push(frames);
     }
-    Ok((themes, settled, cut))
+    Ok((modes, settled, cut))
 }
 
 /// The samples of one loop, `(progress, direction, duration)`, from each direction's turn as the page publishes it

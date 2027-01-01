@@ -17,8 +17,13 @@ type Rule = fn(&Path, &Path, &Value) -> Option<String>;
 const RULES: &[Rule] = &[declared, libman];
 
 /// The declared rule: what the extractor declares its tools reach with the candidate's inputs, and what `--offline`
-/// does about it.
+/// does about it. A need met only with `--remote` isn't one: by default the extraction reaches nothing, and the
+/// extractor's own discovery says when a candidate needs `--remote` (a chart lacking dependencies).
 fn declared(_root: &Path, _project: &Path, definition: &Value) -> Option<String> {
+    let remote_only = crate::extractors::network(definition).is_some_and(|need| need.remote_only);
+    if remote_only && definition["execution"]["network"] != true {
+        return None;
+    }
     crate::network::declared::summary(definition)
 }
 
@@ -47,8 +52,8 @@ const LIBMAN_LOCAL_PROVIDER: &str = "filesystem";
 /// `Directory.Build.props` or `.targets` it imports) and has a `libman.json` beside it that takes a library from a CDN
 /// provider: the build restores those libraries, and offline LibMan has only those its cache holds.
 fn libman(root: &Path, project: &Path, definition: &Value) -> Option<String> {
-    let extractor = definition["extractor"].as_str()?;
-    if !DOTNET_BUILDS.contains(&extractor) || !crate::extractors::requires_trust(definition) {
+    let extractor = crate::extractors::builtin(definition)?;
+    if !DOTNET_BUILDS.contains(&extractor) || !crate::extractors::builtin_requires_trust(definition) {
         return None;
     }
     let file = definition["inputs"]["project"].as_str()?;

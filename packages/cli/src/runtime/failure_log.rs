@@ -79,7 +79,7 @@ fn create(base: Option<PathBuf>, definition: &Value, extractor: &str) -> Option<
     if !temporary(&base) {
         return None;
     }
-    create_in(&logs(&base)?, definition, extractor)
+    create_in(&logs(&base)?, &super::utc_now(), definition, extractor)
 }
 
 /// Whether `base` is under the temporary directory, as a test's cache is.
@@ -93,7 +93,7 @@ fn temporary(base: &Path) -> bool {
 /// What names `definition`'s extractor in the file of a failure's whole error: a built-in's ID, else the file name of
 /// the program its command runs (`argv`'s first, `node` or `python3`), never the path it runs from.
 fn extractor_name(definition: &Value, argv: &[String]) -> String {
-    if let Some(builtin) = definition["extractor"].as_str() {
+    if let Some(builtin) = crate::extractors::builtin(definition) {
         return builtin.to_owned();
     }
     argv.first()
@@ -101,9 +101,9 @@ fn extractor_name(definition: &Value, argv: &[String]) -> String {
         .map_or_else(|| "extractor".to_owned(), |name| name.to_string_lossy().into_owned())
 }
 
-/// [`create`] in the logs directory `directory`.
-fn create_in(directory: &Path, definition: &Value, extractor: &str) -> Option<PathBuf> {
-    let started = super::utc_now().replace(':', "-");
+/// [`create`] in the logs directory `directory`, for an extraction that started at `started` ([`super::utc_now`]).
+fn create_in(directory: &Path, started: &str, definition: &Value, extractor: &str) -> Option<PathBuf> {
+    let started = started.replace(':', "-");
     let id = named(definition["id"].as_str().unwrap_or("extraction"));
     let stem = format!("{started}-{id}-{}", named(extractor));
     (1..=LOG_NAME_ATTEMPTS).find_map(|attempt| {
@@ -172,7 +172,17 @@ fn logged(id: &str, error: &anyhow::Error, failure: &super::ProcessFailure) -> S
     } else {
         stderr
     };
-    format!("projections: {id} failed: {}\n\n{}\n", super::detail(error), stderr.trim_end())
+    let printed = failure.printed();
+    let printed = if printed.trim().is_empty() {
+        String::new()
+    } else {
+        format!("\n\nIt wrote to stdout, beside the result it published:\n{}", printed.trim_end())
+    };
+    format!(
+        "projections: {id} failed: {}\n\n{}{printed}\n",
+        super::detail(error),
+        stderr.trim_end()
+    )
 }
 
 /// Removes the file of the whole error of the failed extractor in `error`, when it has one: for a failure that is never
@@ -245,12 +255,14 @@ mod tests {
         let base = tempfile::tempdir().unwrap();
         let directory = super::logs(base.path()).unwrap();
         let definition = json!({"id": "api/v1"});
-        let log = super::create_in(&directory, &definition, "typescript-public-api").unwrap();
+        // One reading of the clock for both logs, so they start in the same second however long the first takes.
+        let started = super::super::utc_now();
+        let log = super::create_in(&directory, &started, &definition, "typescript-public-api").unwrap();
         let name = log.file_name().unwrap().to_string_lossy().into_owned();
         assert!(name.ends_with("Z-api_v1-typescript-public-api.log"), "{name}");
         assert!(name.starts_with("20") && !name.contains(':'), "{name}");
         // Another in the same second is a file of its own.
-        let again = super::create_in(&directory, &definition, "typescript-public-api").unwrap();
+        let again = super::create_in(&directory, &started, &definition, "typescript-public-api").unwrap();
         assert_ne!(again, log);
         assert!(again.to_string_lossy().ends_with("-2.log"), "{}", again.display());
         #[cfg(unix)]
@@ -294,6 +306,20 @@ mod tests {
                 .ends_with("\n\nThe extractor wrote nothing to stderr.\n")
         );
         assert!(quiet.downcast_ref::<super::super::ProcessFailure>().unwrap().log.is_some());
+        // What it printed beside a result it published follows stderr, its credentials removed, in both logs.
+        let mut printing = super::super::ProcessFailure::exited("projections exited with 1", "an error\n", false);
+        printing.printed = format!("Loading https://user:{marker}@db.example.test/x\n").into_bytes();
+        let error = super::record(&again, "api/v1", anyhow::Error::from(printing));
+        let written = std::fs::read_to_string(&again).unwrap();
+        assert!(
+            written.ends_with("an error\n\nIt wrote to stdout, beside the result it published:\nLoading https://db.example.test/x\n"),
+            "{written}"
+        );
+        let logged = crate::runtime::logged(&error);
+        assert!(
+            logged.ends_with("\n  an error\n  [stdout]\n  Loading https://db.example.test/x"),
+            "{logged}"
+        );
     }
 
     #[test]
@@ -320,7 +346,7 @@ mod tests {
                 == "not a process"
         );
         let directory = super::logs(base.path()).unwrap();
-        let log = super::create_in(&directory, &json!({"id": "api"}), "node").unwrap();
+        let log = super::create_in(&directory, &super::super::utc_now(), &json!({"id": "api"}), "node").unwrap();
         let _ = super::record(&log, "api", anyhow::anyhow!("not a process"));
         assert!(!log.exists());
     }

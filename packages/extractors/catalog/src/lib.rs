@@ -5,11 +5,19 @@ use projections_extractor_sdk::{Context, Descriptor};
 use serde_json::{Value, json};
 
 pub use inputs::{Problems, check_inputs};
+pub use named::{builtin, builtin_requires_trust, scripted_definition};
+pub use projections_extractor_nuget_dependencies::project_files as nuget_project_files;
 pub use projections_extractor_sdk::{Program, Trust};
+pub use projections_extractor_starlark::Script;
+/// The Swift built-ins' build directories in the per-user cache, which `projections cache prune` trims.
+pub use projections_extractor_swift_runtime::{Pruned as SwiftBuildsPruned, prune as prune_swift_builds};
 
 mod inputs;
+mod named;
 mod phrases;
+mod scripted;
 pub use phrases::{FIELD_PHRASES, FieldPhrase, field_phrases};
+pub use scripted::{collect_script, script_module, scripted};
 
 /// Each built-in extractor's candidacy rules, by extractor (see the module).
 pub mod candidacy;
@@ -23,8 +31,8 @@ type Collect = fn(&Context) -> Result<Value>;
 /// rules exception, say) is never read as naming the same item under another.
 /// Raise an extractor's entry in the same change as its IDs.
 const IDENTITY_VERSIONS: &[(&str, &str)] = &[
-    // Direct function-pointer parameters carry their position and type, missing from Roslyn documentation IDs.
-    ("dotnet-public-api", "2"),
+    // V3 extends v2's function-pointer method IDs to wrapped parameters, indexers and conversion returns.
+    ("dotnet-public-api", "3"),
     // 0.3.4 (#440): every non-local package is `cargo:<name>:<source>@<line>`.
     ("cargo-dependencies", "2"),
     // 0.4.1 (#863): a token Nest makes up on every boot is named by what doesn't change: a `mixin()` class by its
@@ -43,6 +51,13 @@ const IDENTITY_VERSIONS: &[(&str, &str)] = &[
     ("dotnet-di", "3"),
     // A resource from an undecided `#if` branch is `<name> [<its branch's own test>]`, whatever its siblings.
     ("aspire-app-model", "2"),
+    // #1768: `package:<name>` names a package only while one version of it is installed; beside others, every copy is
+    // `package:<name>@<line>`, or `@<version>` where several share a line; a version that isn't semantic is
+    // `@=<version>`, its `%` and `#` percent-encoded.
+    ("workspace-dependencies", "2"),
+    // #1772: what a package adds to a type from a module it re-exports from outside it is in an extension block of
+    // that type (`swift:Facade/extension FoundationNetworking.URLSession.facadeName`), not a member of the type.
+    ("swift-public-api", "2"),
 ];
 
 /// A built-in extractor's identity version (see [`IDENTITY_VERSIONS`]).
@@ -189,11 +204,13 @@ pub const VERSION_ATTRIBUTES: &[(&str, &[&str])] = &[
     // A constant's value (the api/v0 `value` fact), where it's a version or an image reference (`"v0.19.3"`,
     // `"node:22@sha256:…"`): a release that only moves the version a library declares is version churn, not an API
     // change. Only its versions mask, so any other value moving still counts, though a decimal (`1.5` to `2.5`) reads as
-    // a version. swift-public-api isn't listed: Swift's symbol graphs don't carry a constant's value.
+    // a version. python-public-api records a module's `__version__` there too. swift-public-api isn't listed: Swift's
+    // symbol graphs don't carry a constant's value.
     ("go-public-api", &["value"]),
     ("rust-public-api", &["value"]),
     ("dotnet-public-api", &["value"]),
     ("typescript-public-api", &["value"]),
+    ("python-public-api", &["value"]),
 ];
 
 /// What a built-in extractor's projection tracks, `(singular, plural)`, where the noun is plain: the default
@@ -313,11 +330,14 @@ pub fn default_definitions() -> Vec<Value> {
 }
 
 /// The default relevance hints of the built-in extractor a definition names, for its inputs: globs, relative to its
-/// project, naming the files whose changes may change what it shows. Empty for a custom extractor, and for a built-in
-/// any file may change. Soft: they never limit what an extractor reads.
+/// project, naming the files whose changes may change what it shows. Empty for a custom extractor, for a built-in
+/// any file may change, for a scripted definition, whose script may read other files and is one itself, and for one
+/// whose inputs name a file outside its project ([`reads_beyond_project`]), which may read shared files anywhere. Soft:
+/// they never limit what an extractor reads.
 pub fn relevance(definition: &Value) -> Vec<String> {
-    definition["extractor"]
-        .as_str()
+    builtin(definition)
+        .filter(|_| !scripted_definition(definition))
+        .filter(|id| !reads_beyond_project(id, &definition["inputs"]))
         .and_then(find)
         .map_or_else(Vec::new, |extractor| hints(extractor, &definition["inputs"]))
 }
@@ -327,9 +347,7 @@ pub fn relevance(definition: &Value) -> Vec<String> {
 /// Each extraction records their digests (with the definition's own `configuration`), so a comparison can say when they
 /// differ. Empty for a custom extractor and for built-ins that read no such file.
 pub fn configuration(definition: &Value) -> Vec<String> {
-    definition["extractor"]
-        .as_str()
-        .map_or_else(Vec::new, |id| configuration_of(id, &definition["inputs"]))
+    builtin(definition).map_or_else(Vec::new, |id| configuration_of(id, &definition["inputs"]))
 }
 
 /// The built-in extractor `id`'s own configuration globs for `inputs`, from its crate.
@@ -350,8 +368,9 @@ fn hints(extractor: &Extractor, inputs: &Value) -> Vec<String> {
 }
 
 /// Read-only eligibility; extractors still enforce trust immediately before executing tools.
+/// A script is repository code, so a scripted definition always needs it, as a custom extractor does.
 pub fn requires_trust(definition: &Value) -> bool {
-    let Some(id) = definition["extractor"].as_str() else {
+    let Some(id) = builtin(definition).filter(|_| !scripted_definition(definition)) else {
         return true;
     };
     find(id).is_some_and(|extractor| (extractor.requires_trust)(&definition["inputs"]))
@@ -368,11 +387,47 @@ pub fn reads_files_only(id: &str, inputs: &Value) -> bool {
     })
 }
 
-/// Whether the built-in extractor `id` reads the project's installed Node
-/// packages (its own TypeScript compiler and the types it resolves), so a
-/// revision whose JavaScript lockfile differs needs its own install.
-pub fn reads_node_packages(id: &str) -> bool {
-    matches!(id, "typescript-public-api" | "nestjs-di" | "effect-di")
+/// Whether the built-in extractor `id`, given `inputs`, runs no tool, so it borrows nothing installed: it reads files
+/// alone ([`reads_files_only`]), or it is one of [`CHECKOUT_ONLY_WITH_TRUST`] and these inputs need no trust. Those
+/// still read the revision on disk, where a Git-ignored file or a declared build output is, so the runner prepares a
+/// workspace for them as for any checkout.
+pub fn runs_no_tool(id: &str, inputs: &Value) -> bool {
+    reads_files_only(id, inputs)
+        || CHECKOUT_ONLY_WITH_TRUST.contains(&id) && find(id).is_some_and(|extractor| !(extractor.requires_trust)(inputs))
+}
+
+/// Built-ins that run a tool only with inputs that need trust (NuGet's `dotnet restore`): with inputs that need none
+/// (its `assetsPaths`), they read the revision's files on disk and run nothing.
+const CHECKOUT_ONLY_WITH_TRUST: &[&str] = &["nuget-dependencies"];
+
+/// The revision a run reads, for a policy that depends on what it holds.
+pub trait RevisionFiles {
+    /// Its files under the project, relative to it.
+    fn files(&self) -> Vec<String>;
+    /// The text of each of `paths`, relative to the project, in order; `None` for one that can't be read.
+    fn read(&self, paths: &[String]) -> Vec<Option<String>>;
+}
+
+/// Whether the built-in extractor `id`, with `inputs`, reads the project's installed Node packages, so a revision whose
+/// JavaScript lockfile differs needs its own install: the built-ins whose Node helper loads the checkout's installed
+/// packages (`LOADS_INSTALLED_PACKAGES`), which it refuses without `--trust`, and `prisma-schema`, which reads a Prisma
+/// 5–7 schema with the schema engine of the project's installed `prisma`. `prisma-schema` isn't among the former: it
+/// loads only that engine, WebAssembly in V8's sandbox with no imports beyond building errors, never the repository's
+/// JavaScript, so it needs no `--trust`. It reads a snapshot in Rust, and Prisma 8 schemas from their committed
+/// contract, with no packages; `revision` says which schemas it reads, and without it any may need them.
+pub fn reads_node_packages(id: &str, inputs: &Value, revision: Option<&dyn RevisionFiles>) -> bool {
+    projections_extractor_typescript_support::LOADS_INSTALLED_PACKAGES.contains(&id)
+        || (id == projections_extractor_prisma_schema::ID && loads_installed_prisma(inputs, revision))
+}
+
+/// Whether `prisma-schema`, with `inputs`, may load the project's installed Prisma on `revision` (on any, without it).
+fn loads_installed_prisma(inputs: &Value, revision: Option<&dyn RevisionFiles>) -> bool {
+    match revision {
+        Some(revision) => {
+            projections_extractor_prisma_schema::loads_installed_prisma(inputs, &revision.files(), &|paths| revision.read(paths))
+        }
+        None => projections_extractor_prisma_schema::reads_with_node(inputs),
+    }
 }
 
 /// A package ecosystem, as the lockfiles pinning the packages a project installs name it.
@@ -415,6 +470,8 @@ const PACKAGES: &[(&str, Packages)] = &[
     ("effect-di", Packages::Of(&[Ecosystem::JavaScript])),
     ("nestjs-di", Packages::Of(&[Ecosystem::JavaScript])),
     ("nuget-dependencies", Packages::Of(&[Ecosystem::DotNet])),
+    // The project's own Prisma, which reads a Prisma 5–7 schema.
+    ("prisma-schema", Packages::Of(&[Ecosystem::JavaScript])),
     ("rust-public-api", Packages::Of(&[Ecosystem::Rust])),
     // An indexer for any language, which may read that language's installed packages.
     ("scip-file-references", Packages::Any),
@@ -426,14 +483,32 @@ const PACKAGES: &[(&str, Packages)] = &[
     ("typescript-public-api", Packages::Of(&[Ecosystem::JavaScript])),
 ];
 
-/// Whose installed packages a run of the built-in extractor `id` may read: [`PACKAGES`]'s entry, none for one that
-/// reads only files, and any for an ID no built-in has.
-pub fn packages(id: &str) -> Packages {
+/// Whose installed packages a run of the built-in extractor `id` with `inputs` on `revision` may read: [`PACKAGES`]'s
+/// entry, none for one that reads only files (`prisma-schema` with a snapshot, or on a revision whose schemas are all
+/// Prisma 8, among them), and any for an ID no built-in has.
+pub fn packages(id: &str, inputs: &Value, revision: Option<&dyn RevisionFiles>) -> Packages {
+    if id == projections_extractor_prisma_schema::ID && !loads_installed_prisma(inputs, revision) {
+        return Packages::Of(&[]);
+    }
     match PACKAGES.iter().find(|(listed, _)| *listed == id) {
         Some((_, packages)) => *packages,
         None if find(id).is_some() => Packages::Of(&[]),
         None => Packages::Any,
     }
+}
+
+/// The built-ins that build their program with a runtime on the machine, and the variables that say where that
+/// runtime's own parts are, which the runner passes to them from its own environment without a grant: Swift's Windows
+/// installer sets `SDKROOT`, without which the machine's Swift can't find its SDK.
+const MACHINE_VARIABLES: &[(&str, &[&str])] = &[("swift-public-api", &[projections_extractor_swift_runtime::SDK_ROOT])];
+
+/// The variables of the machine's runtime the built-in extractor `id` receives from the runner's environment
+/// ([`MACHINE_VARIABLES`]' entry); none for any other.
+pub fn machine_variables(id: &str) -> &'static [&'static str] {
+    MACHINE_VARIABLES
+        .iter()
+        .find(|(listed, _)| *listed == id)
+        .map_or(&[], |(_, names)| names)
 }
 
 /// The determinism class of the built-in extractor `id` given `inputs`, if it
@@ -448,8 +523,10 @@ pub fn determinism(id: &str, inputs: &Value) -> Option<projections_extractor_sdk
 }
 
 /// The scope a built-in extractor's inputs imply: the files it reads when its
-/// inputs name them (a workflow, schema files or folders, restored assets), or
-/// `None` when it reads the whole revision.
+/// inputs name them (a workflow, schema files or folders, restored assets), the
+/// projection with the directories of the projects outside it that a NuGet
+/// restore names (`../Shared/Shared.csproj`), or `None` when it reads the whole
+/// revision.
 pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
     let paths = |value: &Value| -> Option<Vec<String>> {
         let paths: Vec<String> = match value {
@@ -465,9 +542,8 @@ pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
     };
     match id {
         "github-actions-jobs" => paths(&inputs["workflowPath"]),
-        "prisma-schema" => ["snapshot", "schemas", "schema"]
-            .iter()
-            .find_map(|name| inputs.get(*name).and_then(paths)),
+        // A selected Prisma 8 schema may read a sibling JSON file or the only contract.json anywhere in the revision.
+        "prisma-schema" => inputs.get("snapshot").and_then(paths),
         // Globs select files anywhere, so only named files and folders scope the sources.
         "jpa-schema" => inputs.get("snapshot").and_then(paths).or_else(|| {
             inputs
@@ -481,6 +557,37 @@ pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
         "drizzle-schema" => inputs.get("out").and_then(paths),
         _ => None,
     }
+}
+
+/// Whether the built-in extractor `id`'s `inputs` name a file outside the projection it examines, so by default it
+/// reads the whole revision rather than the projection's directory: a NuGet restore of a project with a path that, with
+/// `.` and each `name/..` folded away (`sub/../../Shared/Shared.csproj` is `../Shared/Shared.csproj`), still starts with
+/// `..`. Restoring it can read shared build files anywhere above it, such as a `Directory.Packages.props`.
+pub fn reads_beyond_project(id: &str, inputs: &Value) -> bool {
+    id == "nuget-dependencies"
+        && inputs["assetsPaths"].is_null()
+        && inputs["projects"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .any(|project| folded(project) == ".." || folded(project).starts_with("../"))
+}
+
+/// `path` with `.` and each `name/..` folded away, keeping the `..` that leave where it starts. Its parts are split at
+/// the platform's separators, as the SDK resolves a project path: a `\\` is one on Windows only.
+fn folded(path: &str) -> String {
+    let mut parts: Vec<&str> = Vec::new();
+    for part in path.split(std::path::is_separator) {
+        match part {
+            "" | "." => {}
+            ".." if parts.last().is_some_and(|last| *last != "..") => {
+                parts.pop();
+            }
+            part => parts.push(part),
+        }
+    }
+    parts.join("/")
 }
 
 /// How long the built-in extractor `id` may run when its definition sets no
@@ -504,9 +611,11 @@ pub fn per_file_input(id: &str) -> Option<&'static str> {
 
 /// Why the lockfile `definition` reads can't be read because of its version (a newer `bun.lock` than
 /// `workspace-dependencies` reads, say), as extracting would fail with it; `read` reads a file relative to the project.
-/// `projections doctor` and `explore` say it before the extractor runs. `None` for other extractors.
+/// `projections doctor` and `explore` say it before the extractor runs. `None` for other extractors, and for a
+/// scripted definition.
 pub fn unsupported_lockfile(definition: &Value, read: &dyn Fn(&str) -> Option<String>) -> Option<String> {
-    if definition["extractor"] != projections_extractor_workspace_dependencies::ID {
+    // A script may read another workspace than the inputs name, so only its extraction says which lockfile it reads.
+    if builtin(definition) != Some(projections_extractor_workspace_dependencies::ID) || scripted_definition(definition) {
         return None;
     }
     projections_extractor_workspace_dependencies::unsupported_lockfile(definition, read)
@@ -538,7 +647,7 @@ pub fn declares_jpa_entity(path: &str, source: &str) -> bool {
 /// directories, as `django-migrations` reads them: explore keeps these apps when `django-schema` reads a library's test
 /// settings.
 pub fn django_app_labels(files: &[String], read: impl Fn(&str) -> Option<String>) -> Vec<String> {
-    projections_extractor_django_migrations::app_labels(files, read)
+    projections_extractor_django::app_labels(files, read)
 }
 
 /// Whether `jpa-schema` discovers `path` when its inputs don't select sources, so explore needn't read it otherwise.
@@ -552,8 +661,8 @@ pub fn dotnet_di_host_setting(key: &str) -> bool {
     projections_extractor_dotnet_di::host_setting(key)
 }
 
-/// Whether Go source registers a model with xorm or GORM, read as `go-orm-schema` reads registrations: explore
-/// proposes that extractor only where a file does.
+/// Whether Go source may register a model with xorm or GORM, a cheap check: explore proposes `go-orm-schema` only
+/// where a file may, and the extraction decides which calls are made on the ORM.
 pub fn registers_go_orm_models(source: &str) -> bool {
     projections_extractor_go_orm_schema::registers_models(source)
 }
@@ -605,7 +714,11 @@ pub fn renderer(id: &str) -> Option<&'static str> {
     find(id).map(|extractor| (extractor.descriptor)().renderer)
 }
 
+mod link_free;
 mod tools;
+#[cfg(test)]
+use link_free::LINK_FREE;
+pub use link_free::link_free;
 #[cfg(test)]
 use tools::TOOLS;
 pub use tools::{network, programs};

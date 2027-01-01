@@ -30,8 +30,8 @@ const repositories = {
  * Each image: where it comes from (a public `repository`, or an `example` in this repository whose `before` and
  * `after` folders become two commits of `app/`), the projection definition, what to draw (one `revision`, or a
  * `before` and `after`) and how. An example's `comparator` is a comparator file in this repository, `tools` are
- * directories copied beside the app (a sample extractor), and `typescript` installs this repository's TypeScript
- * in the scratch checkout for extractors that use the project's own. `image` holds the `--png` options in CSS
+ * directories copied beside the app (a sample extractor), and `typescript` and `prisma` install this repository's
+ * TypeScript or Prisma in the scratch checkout for extractors that use the project's own. `image` holds the `--png` options in CSS
  * pixels: the card hugs the renderer's content (a drawing fitted to the stage asks for its own height), so `height` is
  * the most it may be, and every frame of an animation is that tall; `side` draws one revision of the comparison alone;
  * `animated` also draws the animated comparison as an animated PNG that loops back and forth as the viewer plays it.
@@ -48,20 +48,22 @@ const images = [
       execution: {timeoutMs: 240000},
     },
     trust: true,
-    image: {width: 980, height: 560, scale: 2},
+    image: {width: 980, height: 560, scale: 2, focus: 'changes'},
     animated: true,
   },
   {
     name: 'database',
     example: 'docs/images/sources/billing-to-organizations',
+    prisma: true,
     definition: {extractor: 'prisma-schema', renderer: 'database', inputs: {schema: 'app/schema.prisma'}},
-    image: {width: 660, height: 640, scale: 2},
+    image: {width: 660, height: 640, scale: 2, focus: 'changes'},
   },
   {
     // The same schema at the after revision alone: the system as it is.
     name: 'database-after',
     side: 'after',
     example: 'docs/images/sources/billing-to-organizations',
+    prisma: true,
     definition: {extractor: 'prisma-schema', renderer: 'database', inputs: {schema: 'app/schema.prisma'}},
     image: {width: 660, height: 560, scale: 2},
   },
@@ -123,7 +125,7 @@ const images = [
     name: 'dag',
     example: 'docs/images/sources/deploy-pipeline-split',
     definition: {extractor: 'github-actions-jobs', renderer: 'dag', inputs: {workflowPath: 'app/ci.yml'}},
-    image: {width: 560, height: 440, scale: 2},
+    image: {width: 560, height: 440, scale: 2, focus: 'changes'},
   },
   {
     name: 'api',
@@ -137,21 +139,21 @@ const images = [
       presentation: {rendererOptions: {breakingOnly: true}},
     },
     trust: true,
-    image: {width: 760, height: 432, scale: 2},
+    image: {width: 760, height: 432, scale: 2, focus: 'changes'},
   },
   {
     // A Rails migration that adds user accounts, read from db/schema.rb without Ruby.
     name: 'rails-schema',
     example: 'docs/images/sources/account-recovery',
     definition: {extractor: 'rails-schema', renderer: 'database', inputs: {schema: 'app/db/schema.rb'}},
-    image: {width: 760, height: 720, scale: 2},
+    image: {width: 760, height: 720, scale: 2, focus: 'changes'},
   },
   {
     // The same change's routes, from config/routes.rb.
     name: 'rails-routes',
     example: 'docs/images/sources/account-recovery',
     definition: {extractor: 'rails-routes', renderer: 'api', inputs: {routes: 'app/config/routes.rb'}},
-    image: {width: 760, height: 960, scale: 2},
+    image: {width: 760, height: 960, scale: 2, focus: 'changes'},
   },
   {
     name: 'text-diff',
@@ -162,7 +164,7 @@ const images = [
       inputs: {commands: [{id: 'help', label: 'ship --help', command: ['node', 'app/cli.mjs']}]},
     },
     trust: true,
-    image: {width: 640, height: 900, scale: 2},
+    image: {width: 640, height: 900, scale: 2, focus: 'changes'},
   },
   {
     // fish shell's port from C++ to Rust, 3.7.0 to 4.0.0, in lines of code.
@@ -175,7 +177,7 @@ const images = [
       renderer: 'code-statistics',
       inputs: {include: ['src/**', 'tests/**', 'cmake/**', 'CMakeLists.txt', 'Cargo.toml', 'build.rs']},
     },
-    image: {width: 700, height: 390, scale: 2},
+    image: {width: 700, height: 390, scale: 2, focus: 'changes'},
   },
   {
     // Every file in fish shell 4.0.0, at one revision.
@@ -192,7 +194,7 @@ const images = [
     comparator: 'packages/comparators/runtime-policy/runtime-policy.comparator.yaml',
     definition: {extractor: 'tetragon-policies', renderer: 'runtime-policy', inputs: {paths: ['app/*.yaml']}},
     trust: true,
-    image: {width: 820, height: 1400, scale: 2},
+    image: {width: 820, height: 1400, scale: 2, focus: 'changes'},
   },
   {
     // A group of gh-aw documentation workflows widened by a pull request, and a guardrail dropped.
@@ -204,7 +206,7 @@ const images = [
       renderer: 'agentic-workflows',
       inputs: {paths: ['app/.github/workflows/*.md'], groups: 'prefix', classes: {guardrail: ['skills/check-*']}},
     },
-    image: {width: 1240, height: 1700, scale: 2},
+    image: {width: 1240, height: 1700, scale: 2, focus: 'changes'},
   },
 ]
 
@@ -258,6 +260,7 @@ async function commitExample(item, directory) {
   }
   // Untracked, so both revisions use them: extractors resolve the project's own TypeScript from the checkout.
   if (item.typescript) await cp(join(root, 'node_modules/typescript'), join(directory, 'node_modules/typescript'), {recursive: true})
+  if (item.prisma) await cp(join(root, 'node_modules/prisma'), join(directory, 'node_modules/prisma'), {recursive: true})
   for (const [to, from] of Object.entries(item.tools ?? {})) await cp(join(root, from), join(directory, to), {recursive: true})
   if (item.comparator) await cp(join(root, item.comparator), join(directory, `${item.name}.comparator.yaml`))
   return directory
@@ -268,7 +271,7 @@ const themes = ['light', 'dark']
 
 /** The `show` options that draw a saved document in `theme` (one, or both comma-separated) at the image's size. */
 function imageOptions(document, theme, image) {
-  const args = ['show', '--from', document, '--theme', theme]
+  const args = ['show', '--from', document, '--color-mode', theme]
   args.push('--width', `${image.width}`, '--height', `${image.height}`, '--scale', `${image.scale}`)
   if (image.focus) args.push('--focus', image.focus)
   if (image.fit) args.push('--fit')
@@ -297,7 +300,7 @@ function ffmpeg(...args) {
 /**
  * An animated PNG of the comparison as the viewer plays it at 1× speed, looping back and forth: `--frames` records it
  * from the host's own playback timeline (the renderer's steps in each direction, its pace and the holds), each hold one
- * frame with its duration. APNG rather than GIF: it keeps full colour and alpha, so the card's rounded corners stay
+ * frame with its duration. APNG rather than GIF: it keeps full color and alpha, so the card's rounded corners stay
  * transparent on every GitHub theme (GIF can only matte them onto one theme's background).
  */
 async function animate(document, file, theme, item, scratch) {
@@ -340,7 +343,7 @@ try {
     const before = item.example ? 'HEAD~1' : item.before
     const after = item.example ? 'HEAD' : item.after
     // The definition lives in the clone's working tree, untracked, and applies to every revision drawn.
-    // A clone cached by an earlier run may hold the flat definition: both layouts would define the ID twice.
+    // A clone cached by an earlier run may hold the flat definition, which is no longer read and would be invalid.
     await rm(join(directory, '.projections', `${item.name}.json`), {force: true})
     await mkdir(join(directory, '.projections', item.name), {recursive: true})
     const definition = {id: item.name, title: item.name, ...item.definition}

@@ -2,9 +2,21 @@
 // trusts any of it. Repository text is escaped; the body fits GitHub's limit. No dependencies.
 import {commentLimit, commitSha, htmlText, markdownCode, markdownText, projectionId} from '../lib.mjs'
 import {baseState, invalidBaseField} from './base-state.mjs'
-import {invalidPrArtifact} from './artifacts.mjs'
+import {invalidPrArtifact, unpublishedLine} from './artifacts.mjs'
 import {picture} from './picture.mjs'
-import {animationName, htmlName, imageName, listsImages, maxChangeText, maxNoteText, maxNotes, maxNotices, maxNoticeText} from './lib.mjs'
+import {comparisonRank, invalidRankField, rankLine} from './ranking.mjs'
+import {
+  animationName,
+  htmlName,
+  imageName,
+  incompleteProjection,
+  listsImages,
+  maxChangeText,
+  maxNoteText,
+  maxNotes,
+  maxNotices,
+  maxNoticeText,
+} from './lib.mjs'
 
 /** Starts the sticky comment, so a later run finds and updates it. */
 export const comparisonMarker = '<!-- projections:pull-request-comparison -->'
@@ -24,6 +36,7 @@ const statuses = new Set([
   'error',
   'custom-comparator',
   'withheld',
+  'absent',
 ])
 
 /**
@@ -34,7 +47,7 @@ export function checkIndex(index) {
   const fail = why => {
     throw new Error(`The comparison index is invalid: ${why}`)
   }
-  if (index?.format !== 'projections.pull-request-comparison' || index.version !== 0) fail('wrong format')
+  if (index?.format !== 'projections.pull-request-comparison' || index.version !== 1) fail('wrong format')
   if (!/^[\w.-]+\/[\w.-]+$/u.test(index.repository ?? '')) fail('no repository')
   if (!Number.isSafeInteger(index.number) || index.number < 1) fail('no pull request number')
   if (!commitSha.test(index.head?.revision ?? '') || !commitSha.test(index.head?.head ?? '')) fail('no head')
@@ -43,6 +56,8 @@ export function checkIndex(index) {
   const count = value => Number.isSafeInteger(value) && value >= 0
   const id = value => Number.isSafeInteger(value) && value > 0
   if (!id(index.head.run) || (index.base.run !== undefined && !id(index.base.run))) fail('a run ID is invalid')
+  const unranked = invalidRankField(index)
+  if (unranked) fail(`${unranked} is invalid`)
   if (typeof index.base.ref !== 'string' || !index.base.ref) fail('no base branch')
   const invalid = invalidBaseField(index.base)
   if (invalid) fail(`base.${invalid} is invalid`)
@@ -72,7 +87,7 @@ export function checkIndex(index) {
  * request below's run left some projections uncompared (`base.withheld`).
  */
 export function comparisonState(index) {
-  return `<!-- projections:compared head=${index.head.head} base=${baseState(index.base)} -->`
+  return `<!-- projections:compared head=${index.head.head} base=${baseState(index)} -->`
 }
 
 /** What an earlier comment recorded it shows (comparisonState): `{head, base}`, or undefined when it recorded none. */
@@ -136,6 +151,7 @@ const tableResult = {
   error: "couldn't be compared",
   'custom-comparator': 'not compared: its custom comparator was unavailable',
   withheld: 'not compared: the base came from the pull request below',
+  absent: 'not produced at the base or the head',
 }
 
 /**
@@ -144,19 +160,38 @@ const tableResult = {
  * artifact's URL (`htmlArtifactUrl`), it links the interactive viewers the index lists. Repository text is escaped;
  * everything fits GitHub's limit.
  * @param {any} index The compare command's index (checkIndex).
- * With the artifact command's links (`prArtifacts`, by projection ID), each projection links its pull request artifact.
+ * With the artifact command's links (`prArtifacts`, by projection ID), each projection links its pull request artifact;
+ * one it couldn't publish this time (`prArtifactsUnpublished`, why by projection ID) says so, and why.
  * With `identity` (comparisonIdentity's line), the comment records the comparison that wrote it after its state.
- * @param {{images?: Record<string, string>, artifactUrl?: string, htmlArtifactUrl?: string, prArtifacts?: Record<string, string>, runUrl?: string, server?: string, limit?: number, identity?: string}} [options]
+ * @param {{images?: Record<string, string>, artifactUrl?: string, htmlArtifactUrl?: string, prArtifacts?: Record<string, string>, prArtifactsUnpublished?: Record<string, string>, runUrl?: string, server?: string, limit?: number, identity?: string}} [options]
  */
 export function comparisonComment(
   index,
-  {images, artifactUrl, htmlArtifactUrl, prArtifacts, runUrl, server = 'https://github.com', limit = commentLimit, identity} = {},
+  {
+    images,
+    artifactUrl,
+    htmlArtifactUrl,
+    prArtifacts,
+    prArtifactsUnpublished,
+    runUrl,
+    server = 'https://github.com',
+    limit = commentLimit,
+    identity,
+  } = {},
 ) {
   const commit = sha => `[${short(sha)}](${server}/${index.repository}/commit/${sha})`
   const run = id => (id ? ` ([run](${server}/${index.repository}/actions/runs/${id}))` : '')
   const shown = index.projections.filter(projection => projection.notable)
   const rest = index.projections.filter(projection => !projection.notable)
-  const head = [comparisonMarker, comparisonState(index), ...(identity ? [identity] : []), '### Projections', '']
+  const incomplete = rest.some(incompleteProjection)
+  const head = [
+    comparisonMarker,
+    comparisonState(index),
+    rankLine(comparisonRank(index)),
+    ...(identity ? [identity] : []),
+    '### Projections',
+    '',
+  ]
   if (index.base.missing) {
     const lead = index.base.moved ? "This pull request's comparison is out of date" : "This pull request can't be compared yet"
     head.push(
@@ -166,7 +201,8 @@ export function comparisonComment(
     head.push(
       `This pull request affects ${plural(shown.length, 'projection', 'projections')}: ${shown.map(projection => markdownCode(projection.id)).join(', ')}.`,
     )
-  } else if (rest.some(projection => projection.status === 'withheld')) {
+    if (incomplete) head.push('', 'Some projections could not be compared. See their results below.')
+  } else if (incomplete) {
     head.push('This pull request changes none of the projections it could be compared in.')
   } else head.push('This pull request changes no projection.')
   const withImages = shown.filter(projection => projection.images?.length)
@@ -197,6 +233,7 @@ export function comparisonComment(
       ...(prArtifacts && Object.hasOwn(prArtifacts, projection.id)
         ? ['', `[Open in the Artifacts tab](${prArtifacts[projection.id]}) to explore it interactively.`]
         : []),
+      ...unpublishedLine(prArtifactsUnpublished, projection.id, runUrl),
     ]
     block.push(...quoted(projection.notes))
     const details = projection.text

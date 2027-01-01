@@ -107,7 +107,7 @@ jobs:
           npm run build --workspace @githubnext/projections-schemas
           node packages/schemas/scripts/site.mjs --out "$RUNNER_TEMP/site" --releases "$RUNNER_TEMP/releases.txt" \
             --run "$RUN-$ATTEMPT" "${live[@]}"
-      - uses: actions/upload-pages-artifact@v5.0.0
+      - uses: actions/upload-pages-artifact@v5.0.1
         with:
           path: ${{ runner.temp }}/site
           # For .nojekyll.

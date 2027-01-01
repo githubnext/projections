@@ -7,7 +7,29 @@ public sealed class PathsTests : IDisposable
 {
     private readonly string root = Directory.CreateTempSubdirectory("projections-paths-").FullName;
 
-    public void Dispose() => Directory.Delete(root, recursive: true);
+    public void Dispose()
+    {
+        // Windows won't delete a read-only file, as git writes its objects; a junction, which isn't, the tests remove first.
+        var files = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        foreach (var file in Directory.EnumerateFiles(root, "*", files))
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+
+        Directory.Delete(root, recursive: true);
+    }
+
+    /// <summary>
+    /// Removes the junction <paramref name="path" /> as a link: a recursive delete removes it too but then throws, as it
+    /// first tries to unmount it as a volume.
+    /// </summary>
+    private static void RemoveJunction(string path)
+    {
+        if (Directory.Exists(path) && File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
+        {
+            Directory.Delete(path);
+        }
+    }
 
     [Theory]
     [InlineData("packages/app", "src/./index.ts", "packages/app/src/index.ts")]
@@ -157,6 +179,100 @@ public sealed class PathsTests : IDisposable
     }
 
     [Fact]
+    public void ADirectoryAtTheEndOfAPathBeneathTheRootIsNotARegularFile()
+    {
+        Write("real/nested/a.txt", "a");
+
+        var refused = Assert.Throws<IOException>(() => NoFollow.OpenBeneath(root, "real/nested"));
+        Assert.Equal($"Not a regular file: {Path.Join(root, "real", "nested")}", refused.Message);
+    }
+
+    [Fact]
+    public void AFileIsNeverReadThroughAJunctionOutOfTheRoot()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Junctions are Windows'");
+        var outside = Directory.CreateTempSubdirectory("projections-outside-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Join(outside, "secret.txt"), "outside");
+            Write("real/a.txt", "a");
+            // A junction needs no privilege to create, unlike a symlink.
+            var start = new System.Diagnostics.ProcessStartInfo("cmd") { RedirectStandardOutput = true, RedirectStandardError = true };
+            start.ArgumentList.Add("/c");
+            start.ArgumentList.Add("mklink");
+            start.ArgumentList.Add("/J");
+            start.ArgumentList.Add(Path.Join(root, "real", "junction"));
+            start.ArgumentList.Add(outside);
+            using (var mklink = System.Diagnostics.Process.Start(start)!)
+            {
+                mklink.WaitForExit();
+                Assert.Equal(0, mklink.ExitCode);
+            }
+
+            Assert.Equal("outside", File.ReadAllText(Path.Join(root, "real", "junction", "secret.txt")));
+
+            // A junction in the middle of the path is refused, never followed.
+            var refused = Assert.Throws<IOException>(() => NoFollow.OpenBeneath(root, "real/junction/secret.txt"));
+            Assert.Equal(
+                $"Cannot open {Path.Join(root, "real", "junction", "secret.txt")}: {Path.Join(root, "real", "junction")} is a symlink or not a directory",
+                refused.Message);
+            Assert.Throws<IOException>(() => RepositoryPaths.ReadFileBeneath(root, "real/junction/secret.txt", 100));
+            Assert.Throws<IOException>(() => NoFollow.OpenBeneath(root, "real/junction"));
+            Assert.Equal("a"u8.ToArray(), RepositoryPaths.ReadFileBeneath(root, "real/a.txt", 100));
+        }
+        finally
+        {
+            RemoveJunction(Path.Join(root, "real", "junction"));
+            Directory.Delete(outside, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ADirectoryTurnedIntoAMountPointWhileTheWalkHoldsItIsNeverFollowed()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Mount points are Windows'");
+        var outside = Directory.CreateTempSubdirectory("projections-outside-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Join(outside, "secret.txt"), "outside");
+            Write("held/secret.txt", "inside");
+            var held = Path.Join(root, "held");
+            var swapped = false;
+            NoFollow.AfterDirectoryChecked = directory =>
+            {
+                if (directory != held || swapped)
+                {
+                    return;
+                }
+
+                // The walk holds `held` without delete sharing, so it can't be renamed or removed: another process empties
+                // it and makes it a mount point in place, after the walk checked it and before it opens the file.
+                File.Delete(Path.Join(held, "secret.txt"));
+                MountPoint.Set(held, outside);
+                swapped = true;
+            };
+            try
+            {
+                // A walk that opened the file by its path from the root would follow `held` out of the root and read
+                // "outside"; opened relative to the handle it holds, `held` is still the empty directory it checked.
+                Assert.Throws<IOException>(() => RepositoryPaths.ReadFileBeneath(root, "held/secret.txt", 100));
+            }
+            finally
+            {
+                NoFollow.AfterDirectoryChecked = null;
+            }
+
+            Assert.True(swapped);
+            Assert.Equal("outside", File.ReadAllText(Path.Join(held, "secret.txt")));
+        }
+        finally
+        {
+            RemoveJunction(Path.Join(root, "held"));
+            Directory.Delete(outside, recursive: true);
+        }
+    }
+
+    [Fact]
     public void ACommitsTreeListsItsFilesNotItsSubmodules()
     {
         Write("a.txt", "a");
@@ -167,6 +283,59 @@ public sealed class PathsTests : IDisposable
         var git = JsonSerializer.Serialize(new { directory = Path.Join(root, ".git"), tree });
 
         Assert.Equal(["a.txt"], Request($$"""{"git": {{git}}}""").Files());
+    }
+
+    [Fact]
+    public void ACommitGivenAsGitObjectsIsReadFromThem()
+    {
+        Write("app/a.txt", "a");
+        Write("app/big.txt", "0123456789");
+        Write("app/c.txt", "c");
+        Write("other.txt", "other");
+        Git("init", "-q");
+        Git("add", ".");
+        // A symbolic link to a.txt, and a submodule: listed and skipped as Git lists them.
+        Write("link.target", "a.txt");
+        Git("update-index", "--add", "--cacheinfo", "120000," + Git("hash-object", "-w", "link.target").Trim() + ",app/link");
+        File.Delete(Path.Join(root, "link.target"));
+        Git("update-index", "--add", "--cacheinfo", "160000,0123456789012345678901234567890123456789,app/vendor");
+        var tree = Git("write-tree").Trim();
+        // Nothing of the revision is on disk: it is read from the objects alone.
+        foreach (var file in new[] { "app/a.txt", "app/big.txt", "app/c.txt", "other.txt" })
+        {
+            File.Delete(Path.Join(root, file));
+        }
+
+        var git = JsonSerializer.Serialize(new { directory = Path.Join(root, ".git"), tree });
+        var request = ObjectsRequest($$"""{"git": {{git}}, "project": "app", "scope": ["app"]}""");
+
+        Assert.Equal(["a.txt", "big.txt", "c.txt", "link"], request.Files());
+        Assert.Equal("a", request.ReadText("a.txt"));
+        var large = Assert.Throws<IOException>(() => request.ReadBytes("big.txt", maxBytes: 4));
+        Assert.Equal("Cannot read extractor input app/big.txt: exceeds 4 bytes", large.Message);
+        // The reads after it stay in step.
+        Assert.Equal("c", request.ReadText("c.txt"));
+        Assert.Equal("0123456789", request.ReadText("big.txt"));
+        var link = Assert.Throws<IOException>(() => request.ReadText("link"));
+        Assert.Equal("Not a regular file: app/link", link.Message);
+        var submodule = Assert.Throws<ExtractorInputException>(() => request.ReadText("vendor"));
+        Assert.Equal("app/vendor is not a file of the examined revision (it doesn't exist, or Git ignores it)", submodule.Message);
+        var outside = Assert.Throws<ExtractorInputException>(() => request.ReadText("../other.txt"));
+        Assert.StartsWith("The extractor read other.txt, outside its declared scope (app)", outside.Message, StringComparison.Ordinal);
+        Assert.True(request.SubjectExists("a.txt"));
+        Assert.False(request.SubjectExists("gone.txt"));
+    }
+
+    /// <summary>A request for a commit of the repository in <see cref="root" /> given as Git objects, its repository with <paramref name="repository" />'s fields.</summary>
+    private static Request ObjectsRequest(string repository)
+    {
+        var fields = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(repository)!;
+        fields["mode"] = JsonSerializer.SerializeToElement("git-objects");
+        fields["revision"] = JsonSerializer.SerializeToElement(new { kind = "commit", @ref = "HEAD", commit = "0123", dirty = false });
+        return JsonSerializer.Deserialize<Request>($$$"""
+            {"protocolVersion": 0, "projection": {"id": "p", "definition": {"id": "p"}},
+             "repository": {{{JsonSerializer.Serialize(fields)}}}, "capabilities": {"trusted": false, "network": false}}
+            """)!;
     }
 
     [Fact]

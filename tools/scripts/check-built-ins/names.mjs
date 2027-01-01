@@ -13,6 +13,12 @@ export const npmSdk = '@githubnext/projections-sdk'
 /** The .NET SDK's directory, whose projects publish the .NET built-ins' libraries, and its core's namespace (and project). */
 export const dotnetSdk = 'packages/extractors/sdk-dotnet'
 export const dotnetSdkNamespace = 'GitHubNext.Projections.Extractor'
+/** The Java SDK's directory, whose projects publish the Java built-ins' libraries, and its core's package. */
+export const javaSdk = 'packages/extractors/sdk-java'
+export const javaSdkPackage = 'com.githubnext.projections.extractor'
+/** The PHP SDK's directory, beside which the PHP built-ins' libraries and programs live, and its namespace. */
+export const phpSdk = 'packages/extractors/sdk-php'
+export const phpSdkNamespace = 'GitHubNext\\Projections\\Extractor'
 export const firstPartyScope = '@githubnext/projections-'
 
 /** A built-in's own code stays a composition: at most this many code lines per entry file, tests excluded. */
@@ -21,5 +27,17 @@ export const entryLineCeiling = 300
 /** The README heading every built-in with public parts documents its extension point under. */
 export const extendingHeading = /^##\s+Extending\b/mu
 
-export const languages = {go: '.go', rust: '.rs', csharp: '.cs'}
+/** The Python extractors' directory, whose distributions publish the Python built-ins' libraries and programs. */
+export const pythonExtractors = 'packages/extractors/sdk-python'
+
+/** The Elixir SDK's directory, beside which the Mix projects of the Elixir built-ins' libraries and programs are. */
+export const elixirSdk = 'packages/extractors/sdk-elixir'
+/** The Ruby extractors' directory, whose gems publish the Ruby built-ins' libraries and programs, and the SDK's require path. */
+export const rubyExtractors = 'packages/extractors/sdk-ruby'
+export const rubySdkRequire = 'githubnext/projections'
+
+/** The Swift SDK's modules, public API to a Swift built-in's entry. */
+export const swiftSdkModules = ['ProjectionsExtractor', 'ProjectionsExtractorTesting']
+
+export const languages = {go: '.go', rust: '.rs', csharp: '.cs', java: '.java', python: '.py', php: '.php', ruby: '.rb', swift: '.swift'}
 export const scriptFile = /\.[cm]?[jt]sx?$/u

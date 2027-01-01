@@ -12,17 +12,35 @@ members = [
   "packages/tokens",
   "examples/extractors/cargo-features",
 ]
-# The Go and .NET extractor SDKs and the TypeScript Prisma extractor are not crates.
-exclude = ["packages/extractors/sdk-go", "packages/extractors/sdk-dotnet", "packages/extractors/prisma-typescript"]
+# The non-Rust SDKs and TypeScript extractors have their own package managers.
+exclude = [
+  "packages/extractors/sdk-go",
+  "packages/extractors/sdk-dotnet",
+  "packages/extractors/sdk-python",
+  "packages/extractors/sdk-java",
+  "packages/extractors/sdk-swift",
+  "packages/extractors/swift-api",
+  "packages/extractors/sdk-elixir",
+  "packages/extractors/sdk-php",
+  "packages/extractors/sdk-ruby",
+  "packages/extractors/drizzle-typescript",
+  "packages/extractors/prisma-typescript",
+  "packages/vendor/starlark",
+]
 resolver = "2"
 
+# starlark 0.14.3 with upstream's removal of serde_json's arbitrary_precision backported, until a release has it:
+# packages/vendor/starlark/README.md says why and when it goes.
+[patch.crates-io]
+starlark = { path = "packages/vendor/starlark" }
+
 [workspace.package]
-version = "0.12.0"
+version = "0.15.0"
 edition = "2024"
 license = "MIT"
 # Where releases are published; dist builds installer download URLs from it.
 repository = "https://github.com/githubnext/projections"
-rust-version = "1.100"
+rust-version = "1.101"
 
 [profile.release]
 lto = true

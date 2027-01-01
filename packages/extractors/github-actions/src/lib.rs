@@ -14,6 +14,8 @@ pub mod job;
 pub mod matrix;
 mod options;
 mod pipeline;
+#[cfg(feature = "scripts")]
+pub mod script;
 
 pub use options::{Options, options};
 pub use pipeline::{Pipeline, STAGE_GRAPH, STAGE_JOBS, STAGE_WORKFLOW, Stage, Workflows, defaults, graph, jobs, workflow};
@@ -21,7 +23,7 @@ pub use pipeline::{Pipeline, STAGE_GRAPH, STAGE_JOBS, STAGE_WORKFLOW, Stage, Wor
 use anyhow::Result;
 use constants::*;
 use projections_extractor_sdk::{
-    Context, Diagnostic, LabelFormat, extraction, fail, key, label_format, object, parse_yaml, relationship, strings,
+    Context, Diagnostic, LabelFormat, extraction, fail, key, label_format, numbers, object, parse_yaml, relationship, strings,
 };
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -182,9 +184,10 @@ impl<'c> Workflow<'c> {
         for (id, job) in jobs {
             let declaration = job.as_object().unwrap().clone();
             // A name that only a run can spell (`Build on ${{ matrix.os }}`) leaves the job's key as its label, as Actions does.
+            // As the workflow wrote it: the parsed YAML holds a string that starts with the integer mark with a second.
             let name = declaration
                 .get("name")
-                .and_then(Value::as_str)
+                .and_then(numbers::string)
                 .filter(|name| !expression::has_expression(name));
             read.push(Job {
                 id: id.clone(),
@@ -268,9 +271,9 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 /// One cycle among the jobs' `needs`, as job IDs from its first job back to it.

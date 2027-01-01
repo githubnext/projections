@@ -70,15 +70,33 @@ export function projections() {
   return (binary = join(root, 'target', 'debug', process.platform === 'win32' ? 'projections.exe' : 'projections'))
 }
 
+/**
+ * The declarations the workspace packages build into their `dist` folders, which Git ignores: build outputs, as a
+ * definition declaring them gives them (`repository.buildOutputs`), so an extraction of one package reads another's
+ * types where its `exports` name them. The built-ins read nothing else a revision doesn't list.
+ */
+function builtDeclarations(repository) {
+  const globs = [':(glob)packages/*/dist/**', ':(glob)packages/*/*/dist/**']
+  const listed = run('git', ['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--', ...globs], {cwd: repository})
+  return listed
+    .split('\0')
+    .filter(file => /\.d\.[cm]?ts$/u.test(file) && !file.split('/').includes('node_modules'))
+    .toSorted()
+}
+
 /** Runs one built-in extractor through the public extractor process protocol: a request on stdin, an extraction out. */
 export function extract(extractor, inputs, {repository = root, trusted = false} = {}) {
   const commit = run('git', ['rev-parse', 'HEAD']).trim()
+  const revision = {kind: 'working-tree', ref: 'working-tree', commit, dirty: true}
   const request = {
     protocolVersion: 0,
     projection: {id: 'reference', definition: {id: 'reference', extractor, renderer: 'api', inputs}},
-    repository: {root: repository, checkout: repository, revision: {kind: 'working-tree', ref: 'working-tree', commit, dirty: true}},
+    repository: {root: repository, checkout: repository, revision, buildOutputs: builtDeclarations(repository)},
     capabilities: {trusted, network: false},
   }
+  // A built-in in PHP reads a checkout from a copy with no links in it where PHP can't refuse one (macOS, Windows); the
+  // runner makes that copy, and this calls the built-in directly, on this repository's own sources, so it is its own.
+  if (process.platform !== 'linux') request.repository.linkFree = {root: repository}
   return JSON.parse(run(projections(), ['__extract', extractor], {input: JSON.stringify(request)}))
 }
 

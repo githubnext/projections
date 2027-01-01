@@ -1,6 +1,6 @@
 import {type CSSProperties, type ReactNode, type RefObject, useId, useRef} from 'react'
 import {Activity, Ellipsis, Sparkle} from 'lucide-react'
-import {presenceLabel, summaryDeltas, summaryDeltaWords, type SummaryDelta} from '@githubnext/projections-renderer-sdk/presentation'
+import {presenceLabel, summaryDeltas, type SummaryDelta} from '@githubnext/projections-renderer-sdk/presentation'
 import {iconMaskStyle, type IconVariant} from '@githubnext/projections-renderer-sdk/protocol'
 import {ChangeMark, Interactive, Medium} from '@githubnext/projections-renderer-sdk/react'
 import {summaryFactIconVariant} from '../constants.js'
@@ -8,6 +8,8 @@ import type {ProjectionController} from '../projection.js'
 import {
   figureText,
   figuresSentence,
+  summaryDeltaCount,
+  summaryDeltaLabel,
   summaryDeltaTitle,
   summaryFactTitle,
   summaryFilterable,
@@ -21,6 +23,7 @@ import {scopeHiddenShort, scopeHiddenText} from '../scope.js'
 import {cn} from './lib/utils.js'
 import {figureButton, figureButtonBase, figureStill, figureStillLabel, fixedFigure} from './summary-button.js'
 import {VerificationFigure, verificationFitKey} from './verification.js'
+import {useHostMessages} from './messages.js'
 
 const deltaTone: Record<SummaryDelta, string> = {
   added: 'pj:text-added',
@@ -149,6 +152,7 @@ function Fact({
   /** The variant of its icon (the SDK's `iconVariants`); by default the icon's own. */
   iconVariant?: IconVariant | undefined
 }) {
+  const words = useHostMessages()
   const {pressed, next} = summaryToggle(p.summaryFilter, figure)
   const descriptionId = useId()
   const tone = figure.tone && figure.tone !== 'neutral' ? deltaTone[figure.tone] : undefined
@@ -157,7 +161,7 @@ function Fact({
       {figure.icon && (
         <span aria-hidden="true" data-icon={figure.icon} data-icon-variant={iconVariant} style={factIcon(figure.icon, iconVariant)} />
       )}
-      <span className="ph-cap">{figureText(figure, figure.count)}</span>
+      <span className="ph-cap">{figureText(figure, figure.count, undefined, words)}</span>
     </>
   )
   const filterable = summaryFilterable(figure)
@@ -178,7 +182,7 @@ function Fact({
             className={cn(buttonClass(menu), 'pj:gap-1', tone)}
             aria-pressed={pressed}
             aria-describedby={figure.description ? descriptionId : undefined}
-            title={summaryFactTitle(figure, pressed)}
+            title={summaryFactTitle(figure, pressed, words)}
             data-summary-total={figure.count}
             data-tone={figure.tone}
             tabIndex={measure ? -1 : undefined}
@@ -203,7 +207,7 @@ function Fact({
             data-summary-delta={delta}
           >
             <DeltaCount delta={delta} count={figure[delta]} hidden />
-            <span className="pj:sr-only">{summaryDeltaWords(delta, figure[delta])}</span>
+            <span className="pj:sr-only">{summaryDeltaCount(delta, figure[delta], words)}</span>
           </span>
         ))}
     </li>
@@ -225,6 +229,7 @@ function Figure({
   /** In the "…" popover: a full-width row, its counts in columns (`rowClass`). */
   menu?: boolean
 }) {
+  const words = useHostMessages()
   if (figure.type === 'fact') {
     return (
       <Fact
@@ -239,7 +244,7 @@ function Figure({
   }
   const toggle = (status?: SummaryDelta) => p.setSummaryFilter(summaryToggle(p.summaryFilter, figure, status).next)
   const pressed = (status?: SummaryDelta) => summaryToggle(p.summaryFilter, figure, status).pressed
-  const total = figureText(figure, figure.count)
+  const total = figureText(figure, figure.count, undefined, words)
   const tab = measure ? -1 : undefined
   const still = p.medium === 'static'
   return (
@@ -262,7 +267,7 @@ function Figure({
           type="button"
           className={buttonClass(menu)}
           aria-pressed={pressed()}
-          title={summaryToggleTitle(figure, pressed())}
+          title={summaryToggleTitle(figure, pressed(), words)}
           data-summary-total={figure.count}
           tabIndex={tab}
           onClick={() => toggle()}
@@ -277,7 +282,7 @@ function Figure({
             still={
               <span className={cn(figureStill, 'pj:shrink-0 pj:px-0.5 pj:tabular-nums', deltaTone[delta])} data-summary-delta={delta}>
                 <DeltaCount delta={delta} count={figure[delta]} hidden />
-                <span className="pj:sr-only">{summaryDeltaWords(delta, figure[delta])}</span>
+                <span className="pj:sr-only">{summaryDeltaCount(delta, figure[delta], words)}</span>
               </span>
             }
           >
@@ -285,8 +290,8 @@ function Figure({
               type="button"
               className={cn(buttonClass(menu), 'pj:px-0.5 pj:tabular-nums', deltaTone[delta])}
               aria-pressed={pressed(delta)}
-              aria-label={`${figureText(figure, figure[delta])} ${delta}`}
-              title={summaryDeltaTitle(figure, delta, pressed(delta))}
+              aria-label={summaryDeltaLabel(figure, delta, words)}
+              title={summaryDeltaTitle(figure, delta, pressed(delta), words)}
               data-summary-delta={delta}
               tabIndex={tab}
               onClick={() => toggle(delta)}
@@ -305,19 +310,23 @@ function Figure({
  * among the figures instead (`ScopeHiddenSegment`).
  */
 function ScopeHiddenFigure({projection: p}: {projection: ProjectionController}) {
-  const short = p.comparing && p.scope === 'changes' ? scopeHiddenShort(p.scopeHidden) : undefined
+  const words = useHostMessages()
+  const short = p.comparing && p.scope === 'changes' ? scopeHiddenShort(p.scopeHidden, words) : undefined
   if (!short) return null
   return (
     // Narrower than its words, it cuts them with an ellipsis (the whole sentence is its tooltip), never the figures' "…".
     // It clips only across: `ph-cap` trims its box to the capitals and baseline, so hiding the overflow both ways (as
     // `truncate` does) would cut its descenders.
     <span data-summary-fixed="" data-scope-hidden="" className="pj:flex pj:min-w-0 pj:items-center pj:gap-1">
-      <span className="ph-cap pj:min-w-0 pj:overflow-x-clip pj:text-ellipsis pj:whitespace-nowrap" title={scopeHiddenText(p.scopeHidden)}>
+      <span
+        className="ph-cap pj:min-w-0 pj:overflow-x-clip pj:text-ellipsis pj:whitespace-nowrap"
+        title={scopeHiddenText(p.scopeHidden, words)}
+      >
         {short}
       </span>
       <Interactive>
         <button type="button" className={cn(figureButton, 'ph-scope-show-all pj:text-foreground')} onClick={() => p.setScope('all')}>
-          <span className="ph-cap">Show all</span>
+          <span className="ph-cap">{words['summary.show-all']}</span>
         </button>
       </Interactive>
     </span>
@@ -330,14 +339,15 @@ function ScopeHiddenFigure({projection: p}: {projection: ProjectionController}) 
  * another scope shows, or when Changes hides nothing.
  */
 function ScopeHiddenSegment({projection: p, first}: {projection: ProjectionController; first: boolean}) {
-  const words = p.comparing && p.scope === 'changes' ? scopeHiddenShort(p.scopeHidden) : undefined
-  if (!words) return null
+  const words = useHostMessages()
+  const short = p.comparing && p.scope === 'changes' ? scopeHiddenShort(p.scopeHidden, words) : undefined
+  if (!short) return null
   return (
     // It may wrap its own words, when narrower than them, rather than be cut (`summaryBarLeast` reads it so).
     <li data-summary-figure="" data-summary-wraps="" data-scope-hidden="" className="ph-summary-figure pj:flex pj:min-w-0 pj:items-center">
       {!first && <Separator />}
       <span className="pj:inline-flex pj:min-h-5 pj:min-w-0 pj:items-center pj:px-1">
-        <span className="ph-cap">{words}</span>
+        <span className="ph-cap">{short}</span>
       </span>
     </li>
   )
@@ -407,17 +417,18 @@ function SummaryBarContent({
   /** What the "…" popover opens against (`StageFoot`'s whole foot), instead of above the "…" and the legend's band. */
   anchor?: RefObject<HTMLElement | null>
 }) {
+  const words = useHostMessages()
   const bar = useRef<HTMLDivElement>(null)
   const figures = p.summary
   const within = p.comparing ? (p.variation?.within ?? 0) : 0
   const regenerated = p.comparing ? (p.variation?.regenerated ?? 0) : 0
-  const sentence = figuresSentence(figures, p.comparing, undefined, p.presence)
+  const sentence = figuresSentence(figures, p.comparing, undefined, p.presence, words)
   const lead = presenceLabel(p.presence)
   const rules = verificationFitKey(p)
   const fitted = useSummaryFit(
     bar,
     figures.length,
-    `${sentence}|${within}|${regenerated}|${rules}|${p.comparing}|${p.scope === 'changes' ? (scopeHiddenShort(p.scopeHidden) ?? '') : ''}`,
+    `${sentence}|${within}|${regenerated}|${rules}|${p.comparing}|${p.scope === 'changes' ? (scopeHiddenShort(p.scopeHidden, words) ?? '') : ''}`,
     room,
   )
   // A static medium (an image) can't open the "…" popover: its bar wraps, showing every figure.
@@ -431,7 +442,7 @@ function SummaryBarContent({
     <div
       ref={bar}
       role="group"
-      aria-label="Summary"
+      aria-label={words['summary.label']}
       data-summary-bar=""
       data-sentence={sentence}
       className={cn(
@@ -464,7 +475,7 @@ function SummaryBarContent({
       {/* Tight, the figures' "…" keeps its room, unless the presence lead is here to give way instead. */}
       <span
         className={cn(
-          'ph-summary-centre pj:flex pj:min-w-0 pj:items-center pj:gap-1',
+          'ph-summary-center pj:flex pj:min-w-0 pj:items-center pj:gap-1',
           !lead && !wrapping && 'pj:in-data-tight:shrink-0',
           wrapping && 'pj:flex-wrap pj:justify-center',
         )}
@@ -499,7 +510,7 @@ function SummaryBarContent({
               align={anchor ? 'center' : 'start'}
               side="top"
               collisionPadding={8}
-              aria-label="More of the summary"
+              aria-label={words['summary.more']}
               className="ph-summary-popover pj:[--pj-summary-surface:var(--pj-popover)] pj:w-auto pj:max-w-[calc(100vw-1rem)] pj:gap-1 pj:p-1 pj:text-xs pj:text-muted-foreground"
             >
               <ul className="pj:grid pj:grid-cols-[1fr_repeat(3,auto)] pj:gap-y-0.5">
@@ -542,9 +553,7 @@ function SummaryBarContent({
                 type="button"
                 className={cn(figureButton, 'ph-regenerated-toggle pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')}
                 aria-pressed={p.regeneratedOnly}
-                title={
-                  p.regeneratedOnly ? 'Show every item' : 'Show only the items whose generated values were regenerated from the same inputs'
-                }
+                title={p.regeneratedOnly ? words['filter.show-every-item'] : words['filter.regenerated-only']}
                 data-regenerated={regenerated}
                 onClick={() => p.setRegeneratedOnly(!p.regeneratedOnly)}
               >
@@ -568,7 +577,7 @@ function SummaryBarContent({
                 type="button"
                 className={cn(figureButton, 'ph-varied-toggle pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')}
                 aria-pressed={p.variedOnly}
-                title={p.variedOnly ? 'Show every item' : 'Show only the items that varied within tolerance'}
+                title={p.variedOnly ? words['filter.show-every-item'] : words['filter.varied-only']}
                 data-varied-within={within}
                 onClick={() => p.setVariedOnly(!p.variedOnly)}
               >

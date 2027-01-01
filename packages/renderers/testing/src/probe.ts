@@ -12,7 +12,7 @@ import {
   nestedAccents,
   unremovedDashes,
   dashUnderlays,
-  offCentreLabels,
+  offCenterLabels,
   offPixelChildren,
   paneMarks,
   wordBreaks,
@@ -76,6 +76,7 @@ import {
   stillControls,
   watchClickListeners,
   offSystemSubtrees,
+  rendererSdk,
 } from './measure.js'
 import type {EntityLabels, ProbeCall, ProbeLayoutAnswer, ProbeLayoutRequest, SharedLayouts} from './types.js'
 import {alertLength} from './constants.js'
@@ -136,7 +137,7 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   dashUnderlays: () => dashUnderlays(),
   frames: () => [...coveredFrames(), ...claimedOverlays()],
   insets: () => flushText(),
-  labels: () => offCentreLabels(),
+  labels: () => offCenterLabels(),
   pixels: () => offPixelChildren(),
   lines: () => hiddenLines(),
   routes: () => linkRoutes(),
@@ -159,6 +160,7 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   motionLanded: () => motionLanded(),
   motionQuiet: () => motionQuiet(),
   offSystem: () => offSystemSubtrees(),
+  sdk: () => rendererSdk(),
 }
 
 /**

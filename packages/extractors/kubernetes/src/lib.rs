@@ -11,7 +11,7 @@
 //! once, into [`Options`], which select the manifests; none of these stages takes a setting. A team's
 //! conventions are stages of its own: each [`Resource`] keeps the [`Object`] it was read from, so a stage reads what the
 //! convention keeps there (an owner annotation, a custom resource's fields), and adds to the resource's data, adds a
-//! reference ([`Cluster::refer`]) or removes the resource ([`Cluster::remove`]). [`main`] runs a composition as an
+//! reference ([`Cluster::refer`]) or removes the resource ([`Cluster::remove`]). [`run`] runs a composition as an
 //! extractor.
 //!
 //! ```no_run
@@ -27,17 +27,20 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_kubernetes::main(|options| defaults(options).after(STAGE_ACCESS, [owners]))
+//!     projections_extractor_kubernetes::run(|options| defaults(options).after(STAGE_ACCESS, [owners]))
 //! }
 //! ```
 
 mod cluster;
 mod documents;
+mod embedded;
 mod failure;
 mod object;
 mod options;
 mod pipeline;
 mod references;
+#[cfg(feature = "scripts")]
+pub mod script;
 mod values;
 
 pub use cluster::{Cluster, Reference, Resource};
@@ -58,7 +61,7 @@ use regex::Regex;
 use serde_json::{Value, json};
 use std::process::ExitCode;
 
-/// The built-in's name, which [`main`] reports its failures under.
+/// The built-in's name, which [`run`] reports its failures under.
 pub const EXTRACTOR: &str = "kubernetes-resources";
 
 /// The vocabulary every extraction declares, defined in `docs/models/infrastructure-model.md`.
@@ -72,7 +75,7 @@ pub const LIMITATIONS: [&str; 4] = [
     "This is what the manifests declare, not what a cluster runs: defaults the API server fills in, admission changes, controllers' own objects and drift aren't shown.",
     "A Helm chart is rendered only when inputs.helm names it, and Kustomize overlays aren't: render those to a file and set inputs.renderedManifestsPath to read them.",
     "A Secret's values are never shown, so a change to one alone doesn't show; literals under secret-sounding names are replaced too.",
-    "A text of several lines, or a very long one, reads as its size and digest.",
+    "A text of several lines, or a very long one, reads as its size and digest, except a ConfigMap value holding a YAML or JSON mapping, which reads as its fields.",
 ];
 
 /// The `architecture/v0` extraction `pipeline` make of `manifests`, whose objects that name no namespace are in
@@ -143,7 +146,10 @@ fn manifests(cx: &Context, options: &Options) -> Result<(Vec<Manifest>, Vec<Stri
     let include = match &options.paths {
         Some(patterns) => {
             for pattern in patterns {
-                cx.subject_matches(pattern, files)?;
+                // A declared one the revision lacks is a missing input even when another is there.
+                if !cx.subject_matches(pattern, files)? {
+                    cx.missing_input(pattern);
+                }
             }
             compiled(patterns).map_err(|error| options::invalid_paths(&error))?
         }
@@ -204,9 +210,9 @@ pub fn collect(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| collect(cx, compose))
+/// [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| collect(cx, compose))
 }
 
 /// An `architecture/v0` extraction in the infrastructure vocabulary, of configuration rather than a plan.

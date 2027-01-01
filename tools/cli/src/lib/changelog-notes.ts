@@ -1,8 +1,9 @@
 // A release's notes from the changelog fragments (changelog.ts, changelog.d/README.md): the section they make, and the
-// release step that writes it to CHANGELOG.md and deletes them.
+// release step that credits their entries (changelog-credit.ts), writes them to CHANGELOG.md and deletes them.
 import {rmSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {changelogFile, readFragments, sectionHeading, sections, type Fragment, type SectionKey} from './changelog.ts'
+import {changelogFile, earlierTitles, readFragments, sectionHeading, sections, type Fragment, type SectionKey} from './changelog.ts'
+import {creditFragments, type CreditMode} from './changelog-credit.ts'
 import {readText} from './repo.ts'
 
 const upgradePrefix = 'Upgrade `@githubnext/projections-sdk` to `https://github.com/githubnext/projections/releases/download/'
@@ -48,6 +49,14 @@ export function renderSection(fragments: readonly Fragment[], release?: string):
   return `${parts.join('\n\n')}\n`
 }
 
+/** Every heading that names a section in `version`'s notes: the one it gets now, then those it had before. */
+function sectionHeadings(key: SectionKey, version: string): string[] {
+  const heading = sectionHeading(key, version)
+  const title = sections.find(section => section.key === key)?.title
+  if (!heading || !title) return []
+  return [heading, ...earlierTitles.filter(earlier => earlier.key === key).map(earlier => heading.replace(title, earlier.title))]
+}
+
 /** `## v<version>` sections in CHANGELOG.md: the line each starts at and the line after it ends. */
 function versionSections(lines: readonly string[]): {version: string; start: number; end: number}[] {
   const starts = lines.flatMap((line, index) => (line.startsWith('## ') ? [index] : []))
@@ -60,7 +69,8 @@ function versionSections(lines: readonly string[]): {version: string; start: num
 
 /**
  * Adds the fragments to an existing release section (a prerelease's): each list at the end of its section, new sections
- * in order. Headings name `version`, the base version; a new renderer authors section upgrades to `release`.
+ * in order. Headings name `version`, the base version; a new renderer authors section upgrades to `release`. A section
+ * the notes already have under an earlier title (changelog.ts) keeps that heading, so its anchor still works.
  */
 function mergeInto(existing: string[], fragments: readonly Fragment[], version: string, release: string): string[] {
   const result = existing.slice()
@@ -77,7 +87,8 @@ function mergeInto(existing: string[], fragments: readonly Fragment[], version: 
       result.splice(blockEnd(0), 0, '', sectionBody(key, lines, release))
       continue
     }
-    const at = result.indexOf(`### ${heading}`)
+    const named = new Set(sectionHeadings(key, version).map(title => `### ${title}`))
+    const at = result.findIndex(line => named.has(line))
     if (at >= 0) {
       result.splice(blockEnd(at), 0, ...lines)
       continue
@@ -85,7 +96,7 @@ function mergeInto(existing: string[], fragments: readonly Fragment[], version: 
     const order = sections.findIndex(section => section.key === key)
     const later = result.findIndex(line => {
       if (!line.startsWith('### ')) return false
-      const found = sections.findIndex(section => line === `### ${sectionHeading(section.key, version)}`)
+      const found = sections.findIndex(section => sectionHeadings(section.key, version).some(title => line === `### ${title}`))
       return found > order
     })
     const insertAt = later >= 0 ? later : result.length
@@ -125,18 +136,27 @@ export function assembleChangelog(changelog: string, fragments: readonly Fragmen
 }
 
 /**
- * The release step: assembles every fragment into CHANGELOG.md as `version`'s notes and deletes them. Returns the files
- * it changed (CHANGELOG.md and each fragment), or throws the problems that keep a fragment from assembling.
+ * Writes `fragments`, credited, into CHANGELOG.md as `version`'s notes and deletes their files. Returns the files it
+ * changed (CHANGELOG.md and each fragment).
  */
-export function releaseFragments(root: string, version: string): string[] {
-  const {fragments, problems} = readFragments(root)
-  if (problems.length) {
-    throw new Error(problems.map(found => `${found.file}${found.line === undefined ? '' : `:${found.line}`}: ${found.message}`).join('\n'))
-  }
+export function foldFragments(root: string, version: string, fragments: readonly Fragment[]): string[] {
   const before = readText(root, changelogFile) ?? '# Changelog\n'
   const after = assembleChangelog(before, fragments, version)
   if (after === before) return []
   writeFileSync(join(root, changelogFile), after)
   for (const fragment of fragments) rmSync(join(root, fragment.file))
   return [changelogFile, ...fragments.map(fragment => fragment.file)]
+}
+
+/**
+ * The release step: credits every fragment's entries as `credit` says, assembles them into CHANGELOG.md as `version`'s
+ * notes and deletes them. Returns the files it changed (CHANGELOG.md and each fragment), or throws the problems that
+ * keep a fragment from assembling, or a `CreditError`, before changing anything.
+ */
+export function releaseFragments(root: string, version: string, credit: CreditMode): string[] {
+  const {fragments, problems} = readFragments(root)
+  if (problems.length) {
+    throw new Error(problems.map(found => `${found.file}${found.line === undefined ? '' : `:${found.line}`}: ${found.message}`).join('\n'))
+  }
+  return foldFragments(root, version, creditFragments(root, fragments, credit))
 }

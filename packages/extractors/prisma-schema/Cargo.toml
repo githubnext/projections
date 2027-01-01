@@ -4,16 +4,15 @@ publish = false
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-# The rules interpreter its conventions' hooks run on requires Rust 1.86.
 rust-version.workspace = true
 
 [dependencies]
 anyhow = "1"
-projections-extractor-prisma = { path = "../prisma" }
+projections-extractor-conventions = { path = "../conventions" }
 projections-extractor-sdk = { path = "../sdk" }
+projections-extractor-typescript-support = { path = "../typescript-support" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [dev-dependencies]
-projections-engine = { path = "../../engine" }
 projections-extractor-sdk = { path = "../sdk", features = ["testing"] }
 tempfile = "3"

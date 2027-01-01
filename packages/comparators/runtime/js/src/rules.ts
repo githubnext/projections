@@ -6,7 +6,7 @@
  * comparator file is checked once per content.
  * Portable: no Node or DOM-only APIs.
  */
-import {abortable, cancelled, ComparatorRuntimeError, errors, isObject, limits, ownBytes, PAGE_BYTES, RULES_INSPECT_EXPORT} from './abi.js'
+import {abortable, canceled, ComparatorRuntimeError, errors, isObject, limits, ownBytes, PAGE_BYTES, RULES_INSPECT_EXPORT} from './abi.js'
 import {encodeInput} from './input.js'
 import {inspectModule} from './module-check/inspect.js'
 import type {ExecuteRequest} from './execute.js'
@@ -217,7 +217,7 @@ function text(value: unknown, missing: string) {
  */
 /**
  * Per call: `signal` cancels the check or comparison, which then stops its Worker or runner process and rejects with
- * `cancelled`, so a caller with an overall deadline (`AbortSignal.timeout`) never leaves one running past it.
+ * `canceled`, so a caller with an overall deadline (`AbortSignal.timeout`) never leaves one running past it.
  */
 export interface RulesCallOptions {
   signal?: AbortSignal
@@ -252,9 +252,9 @@ export function cachedChecks(
   }
   return async (rules, options) => {
     const signal = options?.signal
-    if (signal?.aborted) throw cancelled(signal)
+    if (signal?.aborted) throw canceled(signal)
     const key = await abortable(sha256(rules), signal)
-    if (signal?.aborted) throw cancelled(signal)
+    if (signal?.aborted) throw canceled(signal)
     const cached = cache.get(key)
     if (cached && (!signal || succeeded.has(cached))) {
       remember(key, cached)

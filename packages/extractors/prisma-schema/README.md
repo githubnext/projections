@@ -1,5 +1,5 @@
 ---
-description: A Prisma data model as a database schema (database/v0)
+description: A Prisma data model as a database schema (database/v0), read by @githubnext/projections-prisma
 ---
 
 # Prisma schema — `database/v0`
@@ -23,57 +23,51 @@ model**, not the actual database, migrations, drift or generated SQL.
   precedence over `schema`.
 - A folder contributes every `.prisma` file beneath it, including nested
   folders, as Prisma's multi-file schemas (`prismaSchemaFolder`, and the
-  `prisma/schema` folder convention) do. Files are combined into one schema in
-  sorted path order; the order doesn't affect the result.
+  `prisma/schema` folder convention) do.
 - Without either input, all of the repository's `.prisma` files form one schema.
   Select explicitly when a repository contains independent schemas.
 - `inputs.snapshot`: a pre-exported `database/v0` extraction; see below.
-
-- `inputs.conventions`: data fields from documentation tags or CEL hooks; see
+- `inputs.conventions` (deprecated): data fields from documentation tags; see
   [Conventions](#conventions).
-
-The built-in is composable: it is the default composition of the public
-[`prisma`](../prisma/README.md) library's stages, and this crate only describes
-it. A team's conventions, written in documentation comments such as `/// @pii`,
-are data in its definition ([Conventions](#conventions)) or, beyond what data
-and hooks can say, stages it adds in a small custom extractor
-([Extending](#extending)).
 
 ## How schemas are read
 
-Projections parses Prisma Schema Language itself, in Rust. Extraction needs no
-Node.js, no Prisma installation, no database and no trust, and runs no
-generators or configuration programs. Datasource URLs and environment variables
-are never read or included.
+The built-in is
+[`@githubnext/projections-prisma`](../prisma-typescript/README.md)'s composition
+([decision 0116](../../../.decisions/0116-prisma-read-by-the-prisma-package.md)):
+`extractProject` from its `./schema/library`, in
+[`src/prisma.ts`](src/prisma.ts), which the Node helper Projections ships runs
+([`typescript-support`](../typescript-support/README.md)) with the machine's
+Node.js 20 or newer. It is bundled with the CLI until the package publishes to
+npm
+([decision 0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
+This crate describes it and holds what must run before or without Node: its
+inputs' checks, `inputs.conventions` included; a pre-exported snapshot; the
+extraction of a revision without a schema; and whether a schema is Prisma 8,
+which `projections explore` reads too.
 
-This is a deliberate exception to the rule that extractors use the examined
-project's own installed tools. Prisma has no stable public API for its schema:
-the schema engine WebAssembly inside the `prisma` package is internal, and its
-calling convention has changed between releases without notice. The schema
-language, by contrast, is Prisma's documented, stable format. Prisma releases
-that add new schema syntax may need a Projections update; until then such
-schemas fail explicitly rather than being approximated.
+- **Prisma 5, 6 and 7.** The project's own installed Prisma reads the schema:
+  the schema engine its `prisma` CLI ships, which `prisma validate` runs. An
+  invalid schema fails with Prisma's own message. Without the project's `prisma`
+  installed, it fails with what to install. It installs and downloads nothing.
+  It finds the engine only within the repository checkout, never above it,
+  globally or through a link out of it. The engine runs in V8's WebAssembly
+  sandbox with no imports beyond building errors and messages, so it can't read
+  files, start programs or reach the network: V8 is that boundary, and the run's
+  timeout limits how long it runs. So the built-in needs no `--trust`. A
+  comparison of another commit reads that commit's own Prisma: with `--trust`
+  and `--remote`, the runner installs a commit's packages when its JavaScript
+  lockfile differs from the working tree's.
+- **Prisma 8.** A schema marked `// use prisma-8` (or the legacy
+  `// use prisma-next`) on its first line is read from the `contract.json`
+  Prisma emits from it (`prisma contract emit`), which the project commits: the
+  one beside it, where Prisma writes it by default, else the revision's only
+  `contract.json` outside `migrations/` and `node_modules/`. Reading it runs
+  nothing. If the contract is out of date with its schema, so is the extraction.
+  Prisma 8 and earlier schema files read together fail, naming the schema to
+  select.
 
-The parser covers:
-
-- `datasource` (its `provider`; `postgres` is read as `postgresql`) and
-  `generator` blocks, whose other properties are accepted and ignored.
-- `model`, `view`, composite `type` and `enum` blocks; `//` and `///` comments.
-- Field types, `?` optional and `[]` list modifiers, `Unsupported("...")`.
-- `@id`, `@unique`, `@default`, `@relation`, `@map`, `@updatedAt`, `@ignore`,
-  `@db.*` native types, `@@id`, `@@unique`, `@@index`, `@@fulltext`, `@@map`,
-  `@@schema` and `@@ignore`, with their arguments: `map`, `name`, `fields`,
-  `references`, `onDelete`, `onUpdate`, `sort`, `length`, `ops`, `type` and
-  `clustered`.
-- One-to-one, one-to-many, self and many-to-many relations, named or unnamed.
-
-Malformed or inconsistent schemas fail with the file and line: syntax errors,
-unknown types, attributes or arguments, duplicate names, relations without
-exactly one opposite field, relation or index fields that don't exist, invalid
-default values, models without a unique criterion, more than one datasource and
-unknown providers. Connector-specific capability checks, such as whether a
-database supports a native type or index algorithm, are left to Prisma; run
-`prisma validate` for them.
+Datasource URLs and environment variables are never read or included.
 
 ## What the extraction contains
 
@@ -108,66 +102,39 @@ Implicit many-to-many relations are `many-to-many` relationships between the two
 tables, named by the relation, not invented join tables. Fields marked `@ignore`
 or typed `Unsupported(...)`, models marked `@@ignore`, composite types and their
 fields are not columns; an index over an `Unsupported` column keeps the column
-name without a `constrains` relationship. Indexes over composite-type paths fail
-explicitly.
+name without a `constrains` relationship.
 
-These semantics match those of Prisma's own schema engine (`get_dmmf`), which an
-earlier version of this extractor ran: the fixtures in `tests/fixtures/expected`
-were produced by Prisma 6.19.3 and the tests require the parser to reproduce
-them. Two departures are deliberate, because DMMF loses information the database
-has: views are `view` entities rather than tables, and enums carry their
-`@@schema` namespace. Changing an index's kind, a native type, a sort order, a
-default or the datasource provider is a semantic change; moving or reformatting
-schema files, comments, and renaming a model or field while keeping its
-`@map`/`@@map` are not.
-
-Each item's evidence names its schema file and line. Metadata records the schema
-files and the extraction's limitations.
+Each Prisma 5–7 item's evidence names its schema file and line, from a scan of
+the files, since Prisma reports no source locations. A Prisma 8 contract records
+none, so evidence names the contract without a line, and a column's `data.type`
+is the database type the contract records (`int4`, `text`), not its Prisma
+scalar. A contract's late-bound namespace (`unbound`) is the default schema.
 
 ## Pre-exported extractions
 
 `inputs.snapshot` names a repository-relative, pre-exported `database/v0`
-extraction JSON file. It is read natively, requires no trust, validates graph
-structure and column types, and labels its authority
-`pre-exported database schema`. A pre-exported file's freshness and claims are
-its producer's responsibility.
+extraction JSON file. It is read here, without Node, requires no trust,
+validates graph structure and column types, and labels its authority
+`pre-exported database schema`. A revision without it is absent. A pre-exported
+file's freshness and claims are its producer's responsibility.
 
 ## Conventions
 
-Prisma accepts no attributes of your own, so a team's conventions live in
-documentation comments: `/// @pii` above a field that holds personal data,
-`/// @owner payments` above a model. The built-in draws no comments, but
-`inputs.conventions` turns them into data on the entities, with no code and no
-`--trust` ([Conventions](../../../docs/contracts/conventions.md)). Use the first
-that says what you mean: data, then a CEL hook (an option of this built-in),
-then [a pass of your own](#extending).
-
-**Data: a documentation tag.** `fields` names a data key, the kinds of item it
-is drawn on (`table`, `view`, `column` or `enum`), and its tag, without the `@`.
-The field is `true` for the tag alone and the tag's text when it has some:
-
-```prisma
-/// @audited
-/// @owner payments
-model Customer {
-  id    Int    @id
-  /// @pii
-  email String @unique
-  /// @retention 30
-  sessionToken String?
-}
-```
+`inputs.conventions` is deprecated
+([decision 0120](../../../.decisions/0120-every-built-in-can-be-customized.md)):
+a team's conventions are code. It keeps working here: its `fields` draw
+documentation tags (`/// @pii`, `/// @owner payments`) as data on the tables,
+views, columns and enums they document, as `@githubnext/projections-prisma`'s
+ready-made `tags()` stage does, which the built-in composes from them
+([Conventions](../../../docs/contracts/conventions.md)). A Prisma 8 contract
+records no documentation comments, so they draw nothing there.
 
 ```json
 {
-  "id": "database",
-  "extractor": "prisma-schema",
   "inputs": {
-    "schema": "prisma/schema.prisma",
     "conventions": {
       "fields": {
         "pii": { "on": ["column"], "tag": "pii" },
-        "audited": { "on": ["table"], "tag": "audited" },
         "owner": { "on": ["table", "view"], "tag": "owner" }
       }
     }
@@ -175,96 +142,38 @@ model Customer {
 }
 ```
 
-The `Customer` table gets `data.audited: true` and `data.owner: "payments"`, and
-its `email` column `data.pii: true`.
-
-**An expression: a CEL hook.** `value` is an expression that returns the field's
-value, or `null` to leave it out. Here `@retention 30` becomes a number of days:
-
-```json
-{
-  "retentionDays": {
-    "on": ["column"],
-    "value": "has(field.tags.retention) ? int(field.tags.retention) : null"
-  }
-}
-```
-
-A hook sees, by the kind it runs on:
-
-| Variable | On                     | Fields                                                                                                                                                                             |
-| -------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `model`  | tables, views, columns | `kind` (`prisma.model`), `id` (`model:<Name>`), `name`, `dbName` (the table or view), `view`, `namespace` (`@@schema`, or null), `docs`, `tags`                                    |
-| `field`  | columns                | `kind` (`prisma.field`), `id` (`field:<Model>.<field>`), `model` (its model's ID), `name`, `dbName` (the column), `type` (scalar or enum name), `optional`, `list`, `docs`, `tags` |
-| `enum`   | enums                  | `kind` (`prisma.enum`), `id` (`enum:<Name>`), `name`, `dbName`, `namespace`, `values` (database names), `docs`, `tags`                                                             |
-| `entity` | every kind             | the entity as the built-in draws it: `id`, `kind`, `label`, `data` and the rest                                                                                                    |
-
-`docs` are the documentation lines without `///`; `tags` maps each tag's name to
-its text (`""` for a tag alone), so `has(field.tags.pii)` asks whether it has
-one. A field can't replace data the built-in draws (a column's `type`, say), a
-hook is type-checked when the definition loads, and a hook that fails when it
-runs fails the extraction, naming the item and its line. Prisma names tables and
-columns only with `@@map` and `@map`, so the shared `naming` convention doesn't
-apply.
-
-Each convention is a stage the library exports, `conventions::tag` and
-`conventions::hook`, run by the default composition's `conventions` stage. A
-team that outgrows one moves it into its own extractor with the same result.
-
 ## Extending
 
-For what a convention can't say (a join across models, another file, state),
-write a stage of your own. The library keeps the documentation comments with
-each model, field and enum value, so a stage of your own after `entities` reads
-them and annotates the entities they are drawn as. The extension is a custom
-extractor: a small Rust program that runs the library's `main` with the default
-composition and your stage. It draws every entity the built-in draws, under the
-same IDs, with your data beside it. This one is the `pii` convention above,
-written as code, the starting point for one that needs more:
+For a convention of your own, write a small TypeScript extractor on
+`@githubnext/projections-prisma`: its default build is a pipeline of named
+stages (`schemaDefaults`, `PRISMA.TABLES` and the rest), and a stage of yours
+composes on top of it without forking it, keeping every table, column and key
+the built-in draws, under the same IDs. The documentation tags above are one
+line:
 
-```rust
-use projections_extractor_prisma::{STAGE_ENTITIES, Stage, column_id, defaults};
+```ts
+import {PRISMA, runSchema, schemaDefaults, tags} from '@githubnext/projections-prisma/schema'
 
-fn main() -> std::process::ExitCode {
-    let pii = Stage::new("pii", |database| {
-        let mut marked = Vec::new();
-        for model in &database.schema.models {
-            for field in model.fields.iter().filter(|field| field.is_column()) {
-                if field.docs.iter().any(|line| line.trim() == "@pii") {
-                    marked.push(column_id(model, &field.name));
-                }
-            }
-        }
-        for entity in database.entities.iter_mut().filter(|entity| marked.iter().any(|id| entity["id"] == *id)) {
-            entity["data"]["pii"] = true.into();
-        }
-        Ok(())
-    });
-    projections_extractor_prisma::main(|options| defaults(options).after(STAGE_ENTITIES, [pii]))
-}
+await runSchema(options => schemaDefaults(options).after(PRISMA.TABLES, tags({pii: 'column', owner: ['table', 'view']})))
 ```
 
-```json
-{
-  "id": "database",
-  "extractor": {
-    "command": ["cargo", "run", "--quiet", "--manifest-path", "tools/database/Cargo.toml"],
-    "sources": ["tools/database"]
-  },
-  "renderer": "database"
-}
-```
-
-The [`prisma` README](../prisma/README.md) describes the core (the parser, the
-resolved model, the IDs entities are drawn under), the stages, and the example
-its extension conformance test runs.
+See [its building blocks](../prisma-typescript/README.md#its-building-blocks)
+and
+[`examples/extractors/prisma-soft-delete`](../../../examples/extractors/prisma-soft-delete/README.md).
+Run it as a custom extractor, with `--trust`.
 
 ## Tests
 
 ```sh
 cargo test -p projections-extractor-prisma-schema
+npm run tools -- test packages/extractors/prisma-typescript
 ```
 
-`tests/output.rs` pins the extraction (or failure) and the diagnostics the
-built-in writes for each fixture and input in `tests/fixtures/goldens`, byte for
-byte.
+The crate's tests cover its inputs' checks, snapshots and absent revisions, and
+hold `is_prisma_8` to the cases in
+[`tests/prisma-8-markers.txt`](tests/prisma-8-markers.txt), which the package's
+`isPrisma8` is held to too. The package's
+[`builtin.test.ts`](../prisma-typescript/test/builtin.test.ts) runs the
+built-in's entry against the fixtures and goldens in
+[`tests/fixtures`](tests/fixtures), which its `schema.test.ts` reads with Prisma
+6.19.3.

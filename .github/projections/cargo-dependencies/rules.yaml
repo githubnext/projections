@@ -8,9 +8,11 @@ recorded-with: {extractor: cargo-dependencies, version: '2'}
 selectors:
   entities:
     local-crates:
-      description: The crates of this workspace.
+      description: >-
+        The crates of this workspace: its members, not a third-party crate vendored as a path dependency outside them,
+        such as packages/vendor/starlark.
       kind: package
-      data: {source: local}
+      data: {source: local, workspaceMember: true}
   relationships:
     production:
       description: A normal or build dependency.
@@ -35,9 +37,7 @@ tables:
       - {key: projections-engine-verified}
       # The token estimator stands alone, so every host and SDK can use it.
       - {key: projections-tokens}
-      # Its optional `hooks` feature re-exports the rules interpreter's hooks: CEL over one item, linked natively, with
-      # no I/O, for built-ins' and third parties' conventions alike (docs/contracts/conventions.md).
-      - {key: projections-extractor-sdk, production: [projections-engine, projections-tokens, projections-comparator-rules]}
+      - {key: projections-extractor-sdk, production: [projections-engine, projections-tokens]}
       # Extractors use only the extractor SDK and each other; their tests may check extractions with the Engine and
       # the default comparator.
       - key: 'projections-extractor-*'

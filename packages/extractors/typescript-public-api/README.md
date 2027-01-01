@@ -4,6 +4,9 @@ description: "TypeScript packages' public API (typescript-public-api)"
 
 # TypeScript public api — `typescript-public-api`
 
+It reads the public API with the TypeScript compiler installed in the
+repository. Loading that package runs repository code, so it needs `--trust`.
+
 Discovery precedence:
 
 1. Explicit `inputs.entrypoints`.
@@ -181,25 +184,60 @@ type, which holds the namespace's members too. A parameter's, property's, return
 or type parameter's type written as a non-generic indexed access through a named
 type (`ClientOptions['options']`) is written as that access, in its signature
 and contract facts, rather than resolved. Private fields, private methods,
-`#private` members and all implementation bodies are excluded. Class export
-entities retain `data.contract.native.nominalBrand` and `staticNominalBrand`
-markers for private instance/static members, including `#private`, so adding
-nominal branding changes the API without revealing private names, types or
-bodies. Protected members remain because they affect subclass consumers. Source
-evidence can change without semantic equality changing.
+`#private` members and all implementation bodies are excluded as entities. Class
+export entities retain `data.contract.native.nominalBrand` and
+`staticNominalBrand` markers for private instance/static members, including
+`#private`, and list those members' names as a declaration file does
+(`native.privateMembers` and `staticPrivateMembers`, sorted): each `private`
+member's key as the declaration file writes it (a number's name as the number, a
+symbol key in brackets, any other name that isn't an identifier quoted), its own
+or inherited, and `#private` for any number of `#private` members the class
+declares itself, which declaration emit writes as one line (an inherited one is
+its base's); two symbol keys that print alike are each listed. A consumer's
+subclass that declares a member of one of those names doesn't compile, and code
+can read a `private` member with bracket access, so the names are part of the
+API; private members' types, values and bodies, and `#private` names, never are.
+Protected members remain because they affect subclass consumers. Source evidence
+can change without semantic equality changing.
+
+When the tsconfig a program is read with sets `stripInternal`, what the compiler
+leaves out of the declaration files it emits is left out of the API too, since
+the package never publishes it: an export (a destructured one too, or one
+exported only by an `@internal` `export { … }`, `export * as`, `export *` or
+`export import` statement), or a class's or interface's member (a constructor's
+parameter property, a constructor, and a call, construct or index signature
+included), marked `@internal` in a source file where declaration emit looks for
+the marker (the comment just before it, `/** @internal */` or `// @internal`),
+or declared in a class, interface or namespace that is. A class is nominal only
+by the private members its declaration file keeps (a `#private` field always
+is), and lists only those, and a namespace of types is the exports it keeps, and
+an enum the members it keeps. A declaration merged with others that aren't
+marked stays, as does a method with an overload that isn't marked; an
+`@internal` overload, or a call, construct or index signature, beside others
+that aren't is kept. A type literal's or object literal's members, and
+declaration files, aren't stripped by the compiler, so they aren't here either.
+Each declaration follows the `stripInternal` of the project that emits it: a
+referenced project's own setting for its files, the program's for the rest. An
+export an `@internal` re-export leaves out is reported under another entry that
+still exports it publicly, such as a wildcard subpath. Without `stripInternal`,
+`@internal` declarations are the API, as the compiler emits them. Not yet
+stripped: a call, construct or index signature, or a constructor, a subtype
+inherits from an `@internal` one; an `@internal` member of a namespace's value
+or of an interface a namespace of types holds; a getter's `@internal` setter
+(the property reads as `readonly`); an `@internal` value merged into a public
+type; and an `@internal` `export * from …` in a barrel an entry point's own
+`export *` reaches.
 
 Limitations: this is a static checker surface, not a declaration emitter or
 complete ABI compatibility checker. Overload order is conservatively preserved
 even for disjoint signatures: utility-type inference can observe the last
-overload. Nominal-brand markers record presence, not the identity/count of
-private declarations. Advanced conditional/mapped/template types fall back to
-the compiler's type printer, with their union constituents and object properties
-sorted the same way. Recursive structures use named backreferences: a type
-recurring in its own expansion, including generic instantiations
-(`Observable<Observable<T>>`), is written by name; expansion stops 24 types
-deep. Separate programs with different compiler options do not reconcile
-divergent interpretations of the same source. Project-reference builds are not
-run.
+overload. Advanced conditional/mapped/template types fall back to the compiler's
+type printer, with their union constituents and object properties sorted the
+same way. Recursive structures use named backreferences: a type recurring in its
+own expansion, including generic instantiations (`Observable<Observable<T>>`),
+is written by name; expansion stops 24 types deep. Separate programs with
+different compiler options do not reconcile divergent interpretations of the
+same source. Project-reference builds are not run.
 
 A grouped definition (`inputs.tsconfigs` with several packages, as
 `projections explore` proposes) that runs out of Node's heap at a revision asks
@@ -224,10 +262,11 @@ its kind of declaration (with TypeScript's word for it as `term`, such as
 `namespace`), its call signatures' parameters and return types, member modifiers
 and visibility, and heritage clauses as `supertypes`, with every type as the
 checker's text and its union constituents (each literal with the primitive it
-widens to). Only `contract.native.nominalBrand` and `staticNominalBrand` are
-TypeScript's own: a class with private (static) members, which TypeScript
-compares nominally. The extraction declares `metadata.ecosystem: "typescript"`.
-The built-in
+widens to). Only `contract.native.nominalBrand` and `staticNominalBrand`, and
+`privateMembers` and `staticPrivateMembers`, are TypeScript's own: a class with
+private (static) members, which TypeScript compares nominally, and their names
+as its declaration file lists them. The extraction declares
+`metadata.ecosystem: "typescript"`. The built-in
 [`api-compatibility` comparator](../../comparators/api-compatibility), which
 explore proposes it with, classifies changes from them; see
 [API compatibility](../../../docs/models/api-compatibility/typescript.md).
@@ -248,7 +287,7 @@ imports only that library. A team composes its own conventions about its API on
 top in a custom extractor, without forking or patching the built-in.
 
 - **Options.** `options(definition)` reads the definition's inputs once into
-  `Options` (`tsconfig`, `tsconfigs`, `entrypoints`, as written); `main` and
+  `Options` (`tsconfig`, `tsconfigs`, `entrypoints`, as written); `run` and
   `extract` give them to `compose`. `analyze(context, options)` reads the
   project through a request with them in place of the definition's
   (`withOptions`), so the project's reader checks them as it checks the inputs.
@@ -267,17 +306,20 @@ top in a custom extractor, without forking or patching the built-in.
   `typescript-public-api/members` (`TYPESCRIPT_PUBLIC_API.MEMBERS`, each class's
   and interface's public members, and the statics of a value merged into an
   interface, a type alias or a function, unless it is exported only as a type),
-  each made by its factory: `entries()`, `exportsStage()`, `declarations()` and
-  `members()`. Put a stage of your own before or after one of them, or replace
-  or remove one, with `before`, `after`, `replace` and `without`. A stage that
-  sets `context.metadata.limitations` adds to the built-in's.
-- **The printed declaration.** `printed(options)`, after `members`
-  (`defaults(options).after(TYPESCRIPT_PUBLIC_API.MEMBERS, printed())`), records
-  each entity's declaration as TypeScript's declaration emit prints it, as
-  `contract.printed`: the re-export hops from its entry point (a hop to one of
-  the package's own modules written `"<module>"`), then every declaration merged
-  into it, without comments or the members drawn as entities of their own: a
-  class's or an interface's, and the statics of a `const`, `function` or
+  then `typescript-public-api/strip-internal`
+  (`TYPESCRIPT_PUBLIC_API.STRIP_INTERNAL`, under `stripInternal`, leaves out the
+  `@internal` exports and members the compiler doesn't emit), each made by its
+  factory: `entries()`, `exportsStage()`, `declarations()`, `members()` and
+  `stripInternal()`. Put a stage of your own before or after one of them, or
+  replace or remove one, with `before`, `after`, `replace` and `without`. A
+  stage that sets `context.metadata.limitations` adds to the built-in's.
+- **The printed declaration.** `printed(options)`, after `strip-internal`
+  (`defaults(options).after(TYPESCRIPT_PUBLIC_API.STRIP_INTERNAL, printed())`),
+  records each entity's declaration as TypeScript's declaration emit prints it,
+  as `contract.printed`: the re-export hops from its entry point (a hop to one
+  of the package's own modules written `"<module>"`), then every declaration
+  merged into it, without comments or the members drawn as entities of their
+  own: a class's or an interface's, and the statics of a `const`, `function` or
   `namespace` merged into it, each printed from that value's emitted declaration
   (`make(): Shape;`, `const v = 1;`), as a class's statics are from the class.
   Compound statics use the same path for literal members inside emitted
@@ -298,6 +340,42 @@ top in a custom extractor, without forking or patching the built-in.
   options `unions` and `members` (both on) order union members and members by
   name, so a reordering doesn't change the text. `defaults(options)` doesn't
   include it yet: a release that reads the fact comes first.
+- **A program of your own.** A stage that builds a TypeScript program over the
+  analysis (to emit declarations, or to resolve a module specifier) builds it on
+  `revisionHost(analysis, program)`, as `printed` builds its
+  declaration-emitting twin and resolves the specifiers in what it emits: pass
+  the host to `ts.createProgram` with the analysis's `program` as `oldProgram`,
+  and to `ts.resolveModuleName`. Make one host per analysis program and reuse
+  it. It never reads the disk for the compiler, and never through a link, and
+  serves only:
+  - the program's own source files, the same objects, so the new program shares
+    their nodes;
+  - every text the analysis read, from memory: the compiler's own declaration
+    libraries (`lib.*.d.ts`), which every program is checked against; the
+    revision's sources, manifests and tsconfig files, which it read through the
+    project's reader (`analysis.project.reader`), as below; and the files of the
+    installed packages its modules resolve, from the revision's `node_modules`
+    or the checkout's. It follows a link only inside `node_modules`, only while
+    it stays inside the repository (or the checkout), and reads one that lands
+    back among the revision's own files through the reader again;
+  - and any other file of the revision that the project's reader (the request's)
+    reads, as `request.readText` reads it: one of the revision's own files or a
+    declared build output, within the declared scope, with no link on its way
+    ([keep an extractor safe](../../../docs/guides/extractor-safety.md#1-read-the-revision-only-through-the-sdk)).
+    Without the runner's request (`context.request`, which the helper and `run`
+    give), only the files the context lists (`context.files`) count.
+
+  Everything else is absent: a file under `node_modules` the analysis didn't
+  read, anything outside the repository (an ancestor's `node_modules/@types`), a
+  file Git ignores that isn't a declared build output (a stale `dist`), a file
+  outside the scope and any path through a link. A directory exists only when it
+  holds a file the host serves, and a tsconfig's `include` lists only files the
+  analysis read. A referenced project's sources stand in for its declarations,
+  as in the analysis, so project references resolve without a build.
+  `host.served(file)` says why it serves a file (`library`, `analysis` or
+  `revision`), or `undefined` when it refuses it. It writes nothing: give `emit`
+  a `writeFile` callback.
+
 - **Changing the API.** A stage after `exports` can filter `api.exports`: an
   export left out there is never read, so an unresolved type or an error in its
   file no longer fails the extraction (an error outside the API's declarations
@@ -305,9 +383,16 @@ top in a custom extractor, without forking or patching the built-in.
   annotates an entity's `data` or leaves one out with `api.remove(id)` (an
   export with its members).
 - **Utilities.** `tagsOf(symbol)` and `hasTag(symbol, 'internal')` read JSDoc
-  tags; `generatedSource(file)` tells whether a file says it is generated
-  (`@generated`, `DO NOT EDIT`, `auto-generated`); `reexported(item)` tells
-  whether an entry point re-exports an export from another module, and
+  tags; `strippedInternal(api, checker, symbol)`, `strippedExport(api, item)`
+  and `strippedMember(api, member)` tell whether the compiler's `stripInternal`
+  leaves every declaration of a symbol, an export by the statements exporting
+  it, or a drawn member, out of the declaration files it emits
+  (`stripsInternal(api, checker)`, whether its program sets the option, and
+  `internalDeclaration(ts, declaration)`, whether it leaves one declaration
+  out), and `withoutInternal(api, declaration)` describes a drawn export as its
+  declaration file does; `generatedSource(file)` tells whether a file says it is
+  generated (`@generated`, `DO NOT EDIT`, `auto-generated`); `reexported(item)`
+  tells whether an entry point re-exports an export from another module, and
   `declaredIn(api, node)` gives the file declaring it. `declare`, `drawMembers`
   and `exportsOf` are the built-in's own steps.
 - **Identity.** The built-in's entities are in the `ts-api` namespace: an
@@ -321,7 +406,7 @@ generated clients, `@internal` exports and members, and a subpath's repeat of
 what the package's barrel exports; a `@beta` export says so in its data.
 
 ```ts
-import {type ApiStage, defaults, type Export, generatedSource, hasTag, main, TYPESCRIPT_PUBLIC_API} from '@githubnext/projections-sdk/extractors/typescript-public-api'
+import {type ApiStage, defaults, type Export, generatedSource, hasTag, run, TYPESCRIPT_PUBLIC_API} from '@githubnext/projections-sdk/extractors/typescript-public-api'
 
 const published: ApiStage = {
   name: 'shop/published',
@@ -347,12 +432,12 @@ const releases: ApiStage = {
   },
 }
 
-await main(options => defaults(options).after(TYPESCRIPT_PUBLIC_API.EXPORTS, published).after(TYPESCRIPT_PUBLIC_API.MEMBERS, releases))
+await run(options => defaults(options).after(TYPESCRIPT_PUBLIC_API.EXPORTS, published).after(TYPESCRIPT_PUBLIC_API.MEMBERS, releases))
 ```
 
 Declare the script and its sources as a custom extractor run with `node`, with
 the SDK installed: like the built-in, it reads the project with the repository's
-own `typescript` and takes the same inputs. `main` returns an empty, absent
+own `typescript` and takes the same inputs. `run` returns an empty, absent
 extraction when none of the declared tsconfigs and entry points is in the
 examined revision. Unlike the built-in, it neither leaves out the ones a
 revision lacks of several nor reads a group that runs out of memory one package

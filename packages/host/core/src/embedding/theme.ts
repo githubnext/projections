@@ -5,34 +5,31 @@
 import type {ColorMode} from '@githubnext/projections-renderer-sdk/protocol'
 import {parseColor, type Rgba} from '../color.js'
 import {srgb} from '../app-theme.js'
-import {parseThemeSeed, type ThemeSeedColors} from '../theme-seed.js'
-import {cssWideKeywords, themeColorFunctions, themeColorRefusals} from './constants.js'
+import {parseThemeSeed, type ThemeSeed} from '../theme-seed.js'
+import {cssWideKeywords, themeColorFunctions, themeColorKeys, themeColorRefusals} from './constants.js'
+import {isRecord} from './fields.js'
+import type {EmbeddingSeed} from './protocol.js'
 
-/**
- * The token names the theme reads, by the theme seed color each sets (with or without a leading `--`, as CSS variables
- * name them). Others are ignored, so an embedder may send its whole palette.
- */
-export const embeddingThemeTokens = {
-  'bgColor-default': 'background',
-  'fgColor-default': 'text',
-  'fgColor-muted': 'muted',
-  'borderColor-default': 'border',
-  'fgColor-accent': 'accent',
-  'focus-outlineColor': 'focus',
-} as const satisfies Readonly<Record<string, keyof ThemeSeedColors>>
-
-type ThemeTokenName = keyof typeof embeddingThemeTokens
-
-/** The theme an embedding page asks for: its color mode and, when it sent its background, its colors. */
+/** The theme an embedding page asks for (decision 0122): its color mode and, when it sent one, its theme seed. */
 export interface EmbeddingTheme {
   colorMode: ColorMode
-  colors?: ThemeSeedColors
+  seed?: ThemeSeed
 }
 
-const isThemeToken = (name: string): name is ThemeTokenName => Object.hasOwn(embeddingThemeTokens, name)
+/** Whether a seed mode's key is a color (the rest are font families, kept as written). */
+const isColorKey = (key: string) => (themeColorKeys as readonly string[]).includes(key)
 
 /** `color` written from its numbers at their full precision, so the seed derives from exactly the color resolved. */
 const colorText = ({r, g, b, a}: Rgba) => (a === 1 ? `rgb(${r} ${g} ${b})` : `rgb(${r} ${g} ${b} / ${a})`)
+
+/**
+ * Whether the browser takes `value` as a color, where there is one (`CSS.supports`): `parseColor` reads some text no
+ * browser would, such as `rgb(12 34 56 1)` without the `/` before its alpha. Outside a browser, `parseColor` decides.
+ */
+const cssColor = (doc: Document | undefined, value: string) => {
+  const css = doc?.defaultView?.CSS
+  return !css || css.supports('color', value)
+}
 
 /** One of `themeColorFunctions` around numbers, percentages, keywords and separators: no nested function. */
 const colorFunction = new RegExp(`^(?:${themeColorFunctions.join('|')})\\([a-z0-9.%+\\-\\s,/]*\\)$`, 'u')
@@ -60,7 +57,7 @@ export function themeColor(
   value: string,
   doc: Document | undefined = typeof document === 'undefined' ? undefined : document,
 ): Rgba | undefined {
-  if (!singleColorText(value)) return undefined
+  if (!singleColorText(value) || !cssColor(doc, value.trim())) return undefined
   const parsed = parseColor(value)
   if (parsed) return parsed
   const resolved = doc && srgb(doc, value.trim())
@@ -68,25 +65,41 @@ export function themeColor(
 }
 
 /**
- * The theme a `theme` message asks for, or `undefined` when a token the theme reads isn't a color (the whole message is
- * refused, never half applied). Each color is resolved to numbers (`resolve`, `themeColor` by default) and kept as
- * `rgb()` written from them at full precision, never as the text sent. Without `bgColor-default` there is no seed, so only the color mode changes.
+ * The theme a `theme` message asks for: its color mode, and the theme seed it sent (`seed`), or `undefined` when the
+ * seed isn't one (the whole message is refused, never half applied). Each color in it is resolved to numbers
+ * (`resolve`, `themeColor` by default) and kept as `rgb()` written from them at full precision, never as the text sent;
+ * its font families are kept as written. The seed is then checked as `?theme=`'s is (`parseThemeSeed`).
  */
-export function embeddingTheme(
+export function embeddingThemeSeed(
   colorMode: ColorMode,
-  tokens: Readonly<Record<string, string>> = {},
+  seed: EmbeddingSeed,
   resolve: (value: string) => Rgba | undefined = themeColor,
 ): EmbeddingTheme | undefined {
-  const colors: Partial<Record<keyof ThemeSeedColors, string>> = {}
-  for (const [given, value] of Object.entries(tokens)) {
-    const name = given.startsWith('--') ? given.slice(2) : given
-    if (!isThemeToken(name)) continue
-    const color = resolve(value)
-    if (!color) return undefined
-    colors[embeddingThemeTokens[name]] = colorText(color)
+  const resolved: Record<string, unknown> = {}
+  // As the caller may have built it: a mode given as `undefined` is left out, and anything else that isn't an object
+  // is passed on for `parseThemeSeed` to refuse.
+  for (const [mode, given] of Object.entries(seed) as [string, unknown][]) {
+    if (given === undefined) continue
+    if (!isRecord(given)) {
+      resolved[mode] = given
+      continue
+    }
+    const values: Record<string, unknown> = {}
+    // Every key is kept, so `parseThemeSeed` refuses one a seed mode doesn't take rather than it being dropped here.
+    for (const [key, value] of Object.entries(given)) {
+      if (value === undefined) continue
+      if (!isColorKey(key) || typeof value !== 'string') {
+        values[key] = value
+        continue
+      }
+      // Each color is resolved as it comes and written out at once, so a resolver that gives the same object again
+      // can't change it.
+      const color = resolve(value)
+      if (!color) return undefined
+      values[key] = colorText(color)
+    }
+    resolved[mode] = values
   }
-  if (colors.background === undefined) return {colorMode}
-  const checked = parseThemeSeed({[colorMode]: colors})
-  const seeded = checked.seed?.[colorMode]
-  return seeded ? {colorMode, colors: seeded} : undefined
+  const checked = parseThemeSeed(resolved).seed
+  return checked ? {colorMode, seed: checked} : undefined
 }

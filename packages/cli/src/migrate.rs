@@ -1,6 +1,6 @@
-//! `projections migrate`: moves each projection in the deprecated flat layout
-//! (`<id>.json`, `<id>.rules.yaml` and the rest side by side in a definition
-//! directory) into its own folder, the layout [`crate::layout`] describes.
+//! `projections migrate`: moves each projection in the flat layout, which is no
+//! longer read (`<id>.json`, `<id>.rules.yaml` and the rest side by side in a
+//! definition directory), into its own folder, the layout [`crate::layout`] describes.
 //! Tracked files move with `git mv`, so their history follows. Paths that
 //! name a moved file are rewritten: in the definitions (relative to the
 //! project), and inside the moved files themselves (relative to them: a
@@ -345,7 +345,7 @@ pub fn plan(root: &Path) -> Result<Plan> {
             }
             if let Some(folder) = folders.get(&id) {
                 problems.push(format!(
-                    "Projection {id} is defined in both layouts, {folder} and the deprecated flat {file}: keep {folder}, and delete {file} or move what it holds into the folder"
+                    "Projection {id} is defined in both layouts, {folder} and the flat {file}: keep {folder}, and delete {file} or move what it holds into the folder"
                 ));
                 continue;
             }
@@ -464,10 +464,12 @@ pub fn apply(root: &Path, plan: &Plan, git: Option<&crate::runtime::Runner>) -> 
     let moves: Vec<&Move> = plan.projections.iter().flat_map(|projection| &projection.moves).collect();
     let tracked: BTreeSet<String> = match git {
         Some(runner) => {
-            let mut arguments = vec!["ls-files", "-z", "--"];
-            arguments.extend(moves.iter().map(|moving| moving.from.as_str()));
-            arguments.extend(plan.updated.iter().map(String::as_str));
-            let listed = runner.git(root, &arguments, None, 16 * 1024 * 1024)?;
+            let paths: Vec<&str> = moves
+                .iter()
+                .map(|moving| moving.from.as_str())
+                .chain(plan.updated.iter().map(String::as_str))
+                .collect();
+            let listed = runner.git_paths(root, &["ls-files", "-z"], &paths, 16 * 1024 * 1024, &[])?;
             String::from_utf8_lossy(&listed)
                 .split('\0')
                 .filter(|path| !path.is_empty())
@@ -511,9 +513,7 @@ pub fn apply(root: &Path, plan: &Plan, git: Option<&crate::runtime::Runner>) -> 
     if let Some(runner) = git
         && !staged.is_empty()
     {
-        let mut arguments = vec!["add", "--"];
-        arguments.extend(staged);
-        runner.git(root, &arguments, None, 1024 * 1024)?;
+        runner.git_paths(root, &["add"], &staged, 1024 * 1024, &[])?;
     }
     Ok(())
 }

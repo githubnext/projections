@@ -7,7 +7,7 @@
 //! [`Lockfile`] or a [`Gemspec`], and [`graph`] ([`STAGE_GRAPH`]) draws the project, each gem and what depends on
 //! what. A team's conventions are stages of its own: one before [`STAGE_GRAPH`] can change
 //! what was read; one after it can annotate the gems, with [`Database::locked`] saying which spec and source each
-//! package was drawn from. [`main`] runs a composition as an extractor.
+//! package was drawn from. [`run`] runs a composition as an extractor.
 //!
 //! ```no_run
 //! use projections_extractor_bundler::{STAGE_GRAPH, Stage, defaults};
@@ -30,7 +30,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_bundler::main(|options| defaults(options).after(STAGE_GRAPH, [internal]))
+//!     projections_extractor_bundler::run(|options| defaults(options).after(STAGE_GRAPH, [internal]))
 //! }
 //! ```
 
@@ -38,6 +38,8 @@ mod gemspec;
 mod lockfile;
 mod options;
 mod pipeline;
+#[cfg(feature = "scripts")]
+pub mod script;
 
 pub use gemspec::{Declared, Gemspec, beside as gemspec_beside, graph as gemspec_graph, parse as parse_gemspec};
 pub use lockfile::{Lockfile, Requirement, Source, SourceKind, Spec, parse as parse_lockfile};
@@ -51,7 +53,7 @@ use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::process::ExitCode;
 
-/// The built-in's name, which [`main`] reports its failures under.
+/// The built-in's name, which [`run`] reports its failures under.
 pub const EXTRACTOR: &str = "bundler-dependencies";
 
 /// The project's entity ID: the application or gem the lockfile (or gemspec) belongs to.
@@ -178,11 +180,14 @@ impl<'c> Database<'c> {
 
     /// The graph stage: the lockfile's graph ([`lockfile_graph`]), or the gemspec's ([`gemspec_graph`]).
     pub fn draw(&mut self) -> Result<()> {
-        let graph = match (&self.subject, &self.lockfile, &self.gemspec) {
+        let mut graph = match (&self.subject, &self.lockfile, &self.gemspec) {
             (Some(Subject::Lockfile(path)), Some(lockfile), _) => lockfile_graph(lockfile, path),
             (Some(Subject::Gemspec(path)), _, Some(gemspec)) => gemspec_graph(gemspec, path),
             _ => return Ok(()),
         };
+        // What the lockfile says is drawn as it says it, never as a number: its data in the form the writer reads.
+        projections_extractor_sdk::numbers::mark_data(&mut graph.entities);
+        projections_extractor_sdk::numbers::mark_data(&mut graph.relationships);
         self.entities.extend(graph.entities);
         self.relationships.extend(graph.relationships);
         self.metadata.extend(graph.metadata);
@@ -228,9 +233,9 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 /// The object `value` is, or an empty one.

@@ -3,13 +3,13 @@
 //!
 //! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the Go SDK's public
 //! `publicapi` package, and the program it runs, `cmd/go-public-api` in the Go SDK module, is that package's default
-//! composition, `publicapi.Main(publicapi.Default)`. This crate only describes it and starts that program with the
+//! composition, `publicapi.Run(publicapi.Default)`. This crate only describes it and starts that program with the
 //! project's own Go toolchain, passing it the extractor request, as the runner passes one to a custom extractor that
 //! composes its own stages on top. The program uses only the Go standard library.
 
 use anyhow::Result;
 use projections_extractor_go_support::{invalid_module, module, patterns, run_program};
-use projections_extractor_sdk::{Context, Descriptor, Trust, exported, extraction, path};
+use projections_extractor_sdk::{Context, Descriptor, Trust, exported, extraction, numbers, path};
 use serde_json::{Value, json};
 
 pub const ID: &str = "go-public-api";
@@ -101,8 +101,16 @@ pub fn collect(cx: &Context) -> Result<Value> {
     if let Some(module) = &module {
         path(cx.root(), module, false, false).map_err(invalid_module)?;
     }
-    let request = serde_json::to_string(cx.request())?;
-    exported(run_program(cx, PROGRAM, vec![], Some(&request))?, "api/v0")
+    // The program writes its extraction to stdout, which this reads: the request's result file is this process's own.
+    let mut request = cx.request().clone();
+    if let Some(fields) = request.as_object_mut() {
+        fields.remove("result");
+    }
+    let request = serde_json::to_string(&request)?;
+    // The Go SDK's writer wrote its exact numbers, which this extractor's own writer writes again.
+    let mut written = run_program(cx, PROGRAM, vec![], Some(&request))?;
+    numbers::read_written(&mut written);
+    exported(written, "api/v0")
 }
 
 #[cfg(test)]

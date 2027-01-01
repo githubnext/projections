@@ -36,7 +36,7 @@ function editJson(text: string, edits: {key: string; within?: string; value: str
 export function setReleaseVersion(root: string, next: string): string[] {
   if (!isVersion(next)) throw new Error(`${next} is not a release version such as 0.2.0`)
   const changed: string[] = []
-  const {crates, workspaces, python} = readRelease(root)
+  const {crates, workspaces, python, dotnet, maven, composer, mix, ruby} = readRelease(root)
 
   const cargo = readText(root, 'Cargo.toml') ?? ''
   const found = tableVersion(cargo, 'workspace.package')
@@ -53,8 +53,24 @@ export function setReleaseVersion(root: string, next: string): string[] {
     update(root, file, text, text.replace(pinned, `$1v${next}/`), changed)
   }
 
-  for (const {file, text, version} of python) {
-    if (version) update(root, file, text, versionAt(text, version.index), changed)
+  // A Python package's own version and its exact requirements of those that release with it, last first so each index
+  // still holds.
+  for (const {file, text, version, dependencies} of python) {
+    // `[project] version`'s index is its key's; its value is in the quotes after it.
+    const own = version ? [{index: text.indexOf('"', version.index) + 1, value: version.value}] : []
+    const at = [...dependencies, ...own].toSorted((a, b) => b.index - a.index)
+    const after = at.reduce((edited, {index, value}) => edited.slice(0, index) + next + edited.slice(index + value.length), text)
+    update(root, file, text, after, changed)
+  }
+  for (const {file, text, version} of [...dotnet, ...composer, ...mix, ...ruby]) {
+    if (version) update(root, file, text, text.slice(0, version.index) + next + text.slice(version.index + version.value.length), changed)
+  }
+
+  // A POM's own version and its dependencies on its group's artifacts, last first so each index still holds.
+  for (const {file, text, version, dependencies} of maven) {
+    const at = [...dependencies.map(dependency => dependency.index), ...(version ? [version.index] : [])].toSorted((a, b) => b - a)
+    const after = at.reduce((edited, index) => edited.slice(0, index) + edited.slice(index).replace(/^[^<]*/u, next), text)
+    update(root, file, text, after, changed)
   }
 
   const releasedCrates = new Set(crates.filter(crate => crate.released).map(crate => crate.name))

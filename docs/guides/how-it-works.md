@@ -433,7 +433,7 @@ From here, pick the guide that matches what you're building:
 - [Write your first extractor](first-extractor.md) — write a custom extractor,
   define its projection, and run it to show and compare revisions.
 - [Develop a renderer](develop-a-renderer.md) — author scenarios, use the
-  fixtures workbench, run checks, and test in CI.
+  fixtures workbench, run [checks](renderer-checks.md), and test in CI.
 - [Control the order of changes](order-of-changes.md) — configure the default
   comparator or write a custom one.
 - [Extraction and comparison schemas](schemas.md) — inspect the exact shape of
@@ -478,6 +478,14 @@ projection works without relying on vision or motion.
 **Runner** — The part of Projections that executes extractors: preparing each
 revision, enforcing time and output limits, validating the output, and recording
 provenance.
+
+**Color mode** — Light or dark. A theme covers both; the color mode picks one.
+See [color modes and themes](../concepts/themes.md).
+
+**Theme** — What Projections looks like in both color modes, named by a built-in
+theme's name (`projector`, the default; `github`; …) or given as a theme seed,
+the JSON that describes one. See
+[color modes and themes](../concepts/themes.md).
 
 **Inspector** — The development and debugging workspace in the Projections VS
 Code extension, showing raw output, validation diagnostics, and the rendered

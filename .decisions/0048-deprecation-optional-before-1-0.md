@@ -53,6 +53,7 @@ links:
   - "https://github.com/githubnext/projections/issues/1562"
   - "https://github.com/githubnext/projections/issues/1563"
   - "docs/design/proposals/extractor-sdks.md#bundled-extractors-for-language-neutral-formats"
+  - .decisions/0126-scheduled-removals-in-deprecations-yaml.md
 ---
 
 # Bundled extractors, each with its own version; before 1.0 deprecation is optional, and every shipped deprecation has a removal issue
@@ -91,8 +92,10 @@ temporary.
   updates move with the CLI, and a comparison across them shows a diff
   attributed to the version change.
 - Before 1.0 every change counts as breaking: no scheduled windows or migration
-  commands are owed. A deprecation is a choice made change by change, never a
-  promise of how long the old form stays.
+  commands are owed. That covers behavior, output and code APIs. A JSON Schema
+  still never drops what an older release wrote until its next major version
+  ([0012](0012-additive-schemas.md)). A deprecation is a choice made change by
+  change, never a promise of how long the old form stays.
 - A shipped deprecation says what replaces it (its note and documentation show
   the replacement), and the release notes list it under behaviour changes,
   because a build that treats warnings as errors, such as a Rust crate with
@@ -102,13 +105,14 @@ temporary.
 - The deprecations shipped as of 0.11.0, each with its tracking issue:
   - the Rust SDK's positional tool runners (`Context::run`, `tools::execute`,
     `execute_reporting` and `run`), in favour of `cx.tool(…)` (#1516):
-    [#1562](https://github.com/githubnext/projections/issues/1562);
+    [#1562](https://github.com/githubnext/projections/issues/1562), removed in
+    0.16.0;
   - the flat definition layout (`<id>.json` beside its rules), in favour of a
     folder per projection (#809):
     [#1563](https://github.com/githubnext/projections/issues/1563).
 - Interim exception, until the .NET extractors publish to NuGet: the CLI also
   bundles `efcore-schema`, `dotnet-di` and `dotnet-public-api`, in C#
-  ([0036](0036-dotnet-extractors-bundled-until-nuget.md)).
+  ([0102](0102-built-ins-bundled-until-their-package-publishes.md)).
 
 ## Rejected alternatives
 

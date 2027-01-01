@@ -1,10 +1,10 @@
 // The TypeScript loader and the Effect facts effect-di reads, which `@githubnext/projections-sdk/extractors/effect-di`
 // (packages/sdk/src/extractors/effect-di) composes into its stages and publishes. Internal: the SDK bundles it.
 export {selectTypeScript} from '../compiler.js'
-export {ExtractorFailure, failureOf} from '../report.js'
+export {ExtractorError, failureOf} from '../report.js'
 export type {Diagnostic, Warned} from '../report.js'
 export {extraction} from '../shared.js'
-export type {ExtractorContext} from '../shared.js'
+export type {ExtractorContext, RevisionReader} from '../shared.js'
 export {loadTypeScript, startDirectory} from '../toolchain.js'
 export type {Toolchain} from '../toolchain.js'
 export {child, code, evidence, id, inputs, slash, strings} from '../typescript/model.js'

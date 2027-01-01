@@ -8,7 +8,7 @@ import type {TableMode} from './data-table-page.js'
 
 /**
  * A renderer that draws its items with the kit's `DataTable` in a `Group`, as the kit's guide composes them, passes the
- * label-centring and frame-edges checks by construction: a cell's text, a code column's identifiers and the pills a
+ * label-centering and frame-edges checks by construction: a cell's text, a code column's identifiers and the pills a
  * changed value or a rename shows are centred on their capitals, a row's status and pills are on whole pixels however
  * tall the row, and the group's edge is drawn as the check allows, in
  * every comparison mode, measured by the checks' own probe, with folds in the table and around a card grid beside it.
@@ -48,8 +48,15 @@ function tablePage() {
 /** A layout unit, the finest step an engine lays boxes out in (WebKit and Blink: 1/64 CSS px). */
 const layoutUnit = 1 / 64
 
-/** The tallest holder the centred-pixels check measures a centred box in, CSS px (its `wholePixelLargest`). */
+/** The tallest holder the centered-pixels check measures a centred box in, CSS px (its `wholePixelLargest`). */
 const centredRoom = 48
+
+/**
+ * How far, in levels of a color channel, a hairline's pixel where it crosses a row's rule may be from its pixel inside the
+ * row: what smoothing leaves at a fractional device pixel ratio (2.625), far less than a crossing without the hairline
+ * differs (229 against 238).
+ */
+const hairlineSmoothing = 4
 
 const modes: TableMode[] = [
   {diff: true, progress: 1, emphasis: 1},
@@ -175,14 +182,14 @@ test('a DataTable in a Group, and Tags, centre their labels on their capitals, s
     expect(await probe('insets'), JSON.stringify(mode)).toEqual([])
     expect(await probe('frames'), JSON.stringify(mode)).toEqual([])
     expect(await probe('pixels'), JSON.stringify(mode)).toEqual([])
-    // No status word is cut off: a row's status of several parts (Renamed, Modified) wraps in its Change column.
+    // No status word is cut off: a row's status of several words (Renamed and modified) widens its Change column.
     const words = await probe('statusText')
     const cut = Array.isArray(words) ? words.filter(entry => typeof entry === 'object' && entry !== null && 'outOfView' in entry) : words
     expect(cut, JSON.stringify(mode)).toEqual([])
-    // Each row's status (centred on whole pixels, `pk-pixel-centred`), in the Change column or at the end of its heading,
+    // Each row's status (centred on whole pixels, `pk-pixel-centered`), in the Change column or at the end of its heading,
     // is a whole number of pixels from its holder's top, at most a pixel above its centre: the gap below it is as large,
     // and less than two pixels larger.
-    const statuses = await target.locator(':is(.pk-change-status, .pk-table-glyph).pk-pixel-centred').evaluateAll(each =>
+    const statuses = await target.locator(':is(.pk-change-status, .pk-table-glyph).pk-pixel-centered').evaluateAll(each =>
       each.map(status => {
         const [box, cell] = [status.getBoundingClientRect(), (status.parentElement ?? status).getBoundingClientRect()]
         return {above: box.top - cell.top, below: cell.bottom - box.bottom}
@@ -200,7 +207,7 @@ test('a DataTable in a Group, and Tags, centre their labels on their capitals, s
     }
     // So is every pill a changed cell centres in its row, a whole number of pixels below the row's inner top, in a row of
     // one line or one a wrapped summary makes taller: its arrow, in another font, never carries it off them. Rows as
-    // tall as the centred-pixels check measures in (`centredRoom`): a change wrapped onto lines of its own fills its
+    // tall as the centered-pixels check measures in (`centredRoom`): a change wrapped onto lines of its own fills its
     // cell, as tall as its lines, and isn't centred.
     const pills = await target.locator('.pk-table-row .pk-change-pill').evaluateAll((each, room) => {
       return each.flatMap(pill => {
@@ -305,13 +312,14 @@ test('headings wrap onto three lines by default, then end in an ellipsis, whole 
     // The default: three lines, the rest hidden behind an ellipsis, the whole heading its tooltip (and only it titled).
     [{}, {lines: 3, hidden: true, title: long, titled: 1, trimmed: 'none'}],
     // No limit: every line shown, as long as it takes, and no tooltip.
-    [{headingLines: null}, {lines: 4, hidden: false, title: null, titled: 0, trimmed: 'n/a'}],
+    // (Five lines in this fixture's table, whose Change column widens for `Renamed and modified`.)
+    [{headingLines: null}, {lines: 5, hidden: false, title: null, titled: 0, trimmed: 'n/a'}],
     // The column's own limit over the table's: one line for it, the others still three.
     [
       {headingLines: null, columnLines: 1},
       {lines: 1, hidden: true, title: long, titled: 1, trimmed: 'none'},
     ],
-    [{columnLines: null}, {lines: 4, hidden: false, title: null, titled: 0, trimmed: 'n/a'}],
+    [{columnLines: null}, {lines: 5, hidden: false, title: null, titled: 0, trimmed: 'n/a'}],
   ] satisfies [Partial<TableMode>, {lines: number; hidden: boolean; title: string | null; titled: number; trimmed: string}][]) {
     const mode: TableMode = {diff: true, progress: 1, emphasis: 1, wide: true, bare: true, sortable: true, ...limits}
     await target.evaluate(shown => globalThis.showTable(shown), mode)
@@ -325,23 +333,28 @@ test('headings wrap onto three lines by default, then end in an ellipsis, whole 
   }
 })
 
-test('a status of two parts wraps in the Change column and keeps its row as tall with highlighting on and off', async ({page: target}) => {
+test('a status of two words stays on one line in a Change column that widens for it, as tall and wide with highlighting on and off', async ({
+  page: target,
+}) => {
   await target.setContent(await tablePage())
-  // The Exporter → Emitter row is renamed and modified: two parts, wider together than the Change column.
+  // The Exporter → Emitter row is renamed and modified: one icon and one string, wider than the reserved width.
   const row = target.locator('[data-entity-id="export"]')
   const measured = async (emphasis: number) => {
     await target.evaluate(shown => globalThis.showTable(shown), {diff: false, progress: 1, emphasis} satisfies TableMode)
     await target.evaluate(() => document.fonts.ready)
     return row.evaluate(element => {
-      const parts = [...element.querySelectorAll('.pk-table-status .pk-status-part')].map(part =>
-        Math.round(part.getBoundingClientRect().top),
-      )
-      return {height: element.getBoundingClientRect().height, lines: new Set(parts).size}
+      const label = element.querySelector('.pk-table-status .pk-status-part .pk-label')
+      const range = document.createRange()
+      if (label) range.selectNodeContents(label)
+      const tops = label ? [...range.getClientRects()].map(box => Math.round(box.top)) : []
+      const column = element.querySelector('.pk-table-status')?.getBoundingClientRect().width ?? 0
+      return {height: element.getBoundingClientRect().height, lines: new Set(tops).size, column}
     })
   }
   const [marked, unmarked] = [await measured(1), await measured(0)]
-  expect(marked.lines).toBe(2)
+  expect(marked.lines).toBe(1)
   expect(unmarked.height).toBeCloseTo(marked.height, 2)
+  expect(unmarked.column).toBeCloseTo(marked.column, 2)
 })
 
 test('text cut to its lines is cut again when the block it lays out in narrows, and whole again when it widens', async ({page: target}) => {
@@ -1252,13 +1265,20 @@ test("where lines cross, the one that stands out more is drawn on top: a column'
   // Painted: at an endpoint, where the rule between two unchanged-looking rows meets the tinted column's start, the
   // hairline's color shows, not the rule's, so the hairline runs unbroken.
   await target.evaluate(shown => globalThis.showTable(shown), {diff: false, progress: 1, emphasis: 0, columnar: true} satisfies TableMode)
+  // Sampled in device pixels, mid-line: an engine paints a box's edge on the device pixel nearest its laid-out edge, so
+  // a cell starting at 596.77 CSS px draws its hairline from device pixel 597 at a ratio of 1 (1790 at 3), a whole CSS
+  // pixel wide. The floor of its CSS left is the cell before it, a CSS-scale shot blends a line split across pixels, and
+  // at a fractional ratio (2.625) a line's first and last device pixels are partly covered; its middle one isn't.
   const point = await target.locator('.pk-table-row[data-entity-id="export"]').evaluate(row => {
     const cell = row.children.item(2)?.getBoundingClientRect()
     const box = row.getBoundingClientRect()
-    return cell ? {x: Math.floor(cell.left), crossing: Math.floor(box.top), inside: Math.floor(cell.top + cell.height / 2)} : undefined
+    const ratio = window.devicePixelRatio
+    // The device pixel at the middle of a one-CSS-pixel line that starts at `at`.
+    const device = (at: number) => Math.floor((at + 1 / 2) * ratio)
+    return cell ? {x: device(cell.left), crossing: device(box.top), inside: Math.floor((cell.top + cell.height / 2) * ratio)} : undefined
   })
   if (!point) throw new Error('No tinted cell')
-  const shot = await target.screenshot({fullPage: true, scale: 'css'})
+  const shot = await target.screenshot({fullPage: true, scale: 'device'})
   const [crossing, inside] = await target.evaluate(
     async ([url, at]) => {
       const image = new Image()
@@ -1270,10 +1290,12 @@ test("where lines cross, the one that stands out more is drawn on top: a column'
       const context = canvas.getContext('2d', {willReadFrequently: true})
       if (!context) throw new Error('No canvas')
       context.drawImage(image, 0, 0)
-      const read = (y: number) => [...context.getImageData(at.x, y, 1, 1).data].slice(0, 3).join(',')
+      const read = (y: number) => [...context.getImageData(at.x, y, 1, 1).data].slice(0, 3)
       return [read(at.crossing), read(at.inside)]
     },
     [`data:image/png;base64,${shot.toString('base64')}`, point] as const,
   )
-  expect(crossing).toBe(inside)
+  // The same color within a few levels a channel (`hairlineSmoothing`): the hairline is drawn over the rule.
+  const furthest = Math.max(...crossing.map((channel, index) => Math.abs(channel - (inside[index] ?? channel))))
+  expect(furthest, `${crossing.join(',')} at the crossing, ${inside.join(',')} inside`).toBeLessThanOrEqual(hairlineSmoothing)
 })

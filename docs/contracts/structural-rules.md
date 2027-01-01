@@ -25,12 +25,11 @@ its reasoning are in the
 
 A rules file, `rules.yaml` (or `rules.yml`), sits in the
 [projection's folder](definitions.md#a-projections-folder) beside the
-`projection.json` it belongs to. (The deprecated flat layout names it for the
-projection instead: `<id>.rules.yaml` beside `<id>.json`.) It is read from the
-same commit as the extraction it judges, so a pull request that loosens a rule
-or adds an exception changes a file reviewers see. It is written in the same
-YAML subset as comparator files: no anchors, aliases or tags, so named selectors
-and tables are the only shared definitions.
+`projection.json` it belongs to. It is read from the same commit as the
+extraction it judges, so a pull request that loosens a rule or adds an exception
+changes a file reviewers see. It is written in the same YAML subset as
+comparator files: no anchors, aliases or tags, so named selectors and tables are
+the only shared definitions.
 
 ```yaml
 format: projections.rules
@@ -240,6 +239,15 @@ transitive `never` violation says the path:
 `` `ui` reaches `db` through `ui` → `api` → `db` (ui-never-reaches-db). `` and
 the description. Keys and exceptions always use IDs.
 
+A generated message also carries its `words`: the message's ID in the rules
+comparator's catalog,
+[`messages/en.json`](../../packages/comparators/rules/messages/en.json), and its
+arguments, which hosts word in the viewer's language, falling back to `message`
+([0119](../../.decisions/0119-producer-words-are-a-catalog-beside-it.md)). A
+relationship's message selects its verb by the relationship kind (`kind`) and
+names every kind (`kinds`); a list of names, such as a cycle's members or a
+transitive path, is a list argument. A rule's own `message` has no `words`.
+
 ## Exceptions
 
 Exceptions are listed under their rule. An entry names one violation by its
@@ -290,9 +298,9 @@ An exception names its violation by IDs, and an ID means the same item only for
 one way of writing IDs. Each built-in extractor has an **identity version**,
 recorded as the extraction's `provenance.extractor.version`, that changes
 whenever a release changes how it writes IDs (`nestjs-di` is at 4,
-`aspire-app-model`, `cargo-dependencies`, `dotnet-di` and `spring-di` at 2, the
-others at 1). The rules file records the version its exceptions were recorded
-against:
+`aspire-app-model`, `cargo-dependencies`, `dotnet-di`, `spring-di`,
+`swift-public-api` and `workspace-dependencies` at 2, the others at 1). The
+rules file records the version its exceptions were recorded against:
 
 ```yaml
 recorded-with: {extractor: cargo-dependencies, version: '2'}
@@ -457,6 +465,18 @@ enforces rules on:
           "field": "data.capabilityModules.jsonValue",
           "value": "src/pairing",
           "message": "`crate:projections-engine` has `src/pairing` in `data.capabilityModules.jsonValue`, outside `src/main`, `src/parse` and `src/wasm` (engine-json-at-the-boundary).",
+          "words": [
+            {
+              "id": "rules.value-outside",
+              "args": {
+                "entity": "crate:projections-engine",
+                "value": "src/pairing",
+                "field": "data.capabilityModules.jsonValue",
+                "listed": ["src/main", "src/parse", "src/wasm"],
+                "rule": "engine-json-at-the-boundary"
+              }
+            }
+          ],
           "evidence": {"entities": ["crate:projections-engine"], "relationships": []},
           "exception": "/rules/1/exceptions/0",
           "reason": "…"

@@ -8,6 +8,9 @@ the core rules that find bugs, and
 recommended rules with the `u` flag required. A rule is off only for a reason
 recorded below, never because fixing its violations is work.
 
+The GitHub Actions workflows and actions have a linter of their own, zizmor
+([workflows](#workflows)).
+
 ## How it runs
 
 `npm run lint` (`tools/scripts/lint.mjs`) runs ESLint once per workspace and
@@ -211,6 +214,24 @@ Left out:
   `data-projections-select`, or spreads attributes named for selection
   (`{...selectControl(selected)}`). The `still-controls` check finds the rest as
   drawn.
+- `logical/inline-styles` (`tools/scripts/logical-rule.mjs`), on all TypeScript
+  and JavaScript outside tests: an inline style uses CSS logical properties, as
+  stylesheets do ([0094](../../.decisions/0094-css-logical-properties.md)):
+  `marginInlineStart`, not `marginLeft`; `insetBlockStart`, not `top`;
+  `paddingBlock` and `paddingInline`, not `padding: '4px 8px'`;
+  `textAlign: 'start'`; `vb` and `vi`, not `vh` and `vw`. Box sizes and
+  `overflowX`/`overflowY` may stay. A style is an object TypeScript reads as
+  `CSSProperties` (or a keyframe or `CSSStyleDeclaration`), wherever it's
+  written, as well as a JSX `style` attribute,
+  `Object.assign(element.style, …)`, `element.animate()` keyframes,
+  `element.style.<property> = …` and `style.setProperty()`; a box or a point
+  with a `top` isn't. A layout engine's coordinates keep `left` and `top` with
+  `// eslint-disable-next-line logical/inline-styles -- layout coordinates: …`,
+  or the same as a block comment at the top of a file that places everything
+  that way. Stylesheets are Stylelint's: `npm run check:styles` runs its
+  `property-layout-mappings`, `value-keyword-layout-mappings` and
+  `unit-layout-mappings` over every tracked `.css` file, and
+  `node tools/scripts/check-styles.mjs --fix` rewrites most of what they report.
 - Local hosts ask the CLI (`eslint.config.js`'s `localHosts`: the VS Code
   extension and the Copilot canvas). Every fact about the repository, its
   revisions and GitHub comes from the CLI (`GET /api/view`, `/api/files`,
@@ -351,3 +372,30 @@ request.
 | The variances in `.considered.yaml`          | `npm run check:considered`      | `node tools/scripts/considered.mjs lower`        |
 | The `pending` built-ins in `.built-ins/`     | `npm run check:built-ins`       | removing a built-in once it declares its parts   |
 | `.built-ins/stages-pending.json`             | `npm run check:built-ins`       | removing a library once it follows a stage rule  |
+
+## Workflows
+
+zizmor lints the GitHub Actions workflows, the composite actions and
+`.github/dependabot.yml`, with `.github/zizmor.yml`. CI's `workflow-lint` job
+runs [zizmor](https://docs.zizmor.sh) whenever one of them or zizmor's
+configuration changes, and in full runs; `ci-ok` requires it. It runs offline:
+the `actions-lock` job verifies the actions upstream, and advisories are
+dependency review's. zizmor is pinned, with each wheel's hash, in
+`.github/requirements-zizmor.txt`, and installed through the package feed (see
+[package sources](../../CONTRIBUTING.md#package-sources)). To run it locally:
+
+```sh
+python3 -m venv .venv/zizmor
+.venv/zizmor/bin/pip install --index-url https://packagefeedproxy.microsoft.io/pypi/simple/ \
+  --only-binary :all: --require-hashes -r .github/requirements-zizmor.txt
+.venv/zizmor/bin/zizmor --offline .
+```
+
+Fix a finding in a file written here. When a finding is intended, ignore it on
+its line with a `# zizmor: ignore[<audit>]` comment and say why beside it (in a
+`run:` script, on the `run: |` line: zizmor reads only YAML comments).
+`.github/zizmor.yml` holds the rest: the `unpinned-uses` policy, which accepts a
+tag because the lockfile pins its commit, and the findings in the generated
+`release.yml`, which can't be edited by hand, ignored at their exact locations.
+Regenerating `release.yml` moves them, so the job fails until they're reviewed
+and the locations updated.

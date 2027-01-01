@@ -161,7 +161,7 @@ export const programsDirectory = path.join(sdkDirectory, 'cmd', 'publish')
 
 /**
  * Each .NET built-in's program, `cmd/<built-in>/<project>`, published into `programsDirectory` together. Interim: the CLI
- * embeds them until the .NET extractors publish to NuGet (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
+ * embeds them until the .NET extractors publish to NuGet (docs/builtins/README.md#interim-bundling).
  */
 export const programs = [
   {builtIn: 'aspire-app-model', project: 'cmd/aspire-app-model/Projections.AspireAppModel.csproj'},

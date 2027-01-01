@@ -41,13 +41,14 @@ export interface ExportFile {
    */
   origin?: string
   /**
-   * The theme the page is drawn in instead of Projections' own (`--theme THEME`, decision 0079): a built-in theme's
-   * name (`{name: 'github'}` for a pull request artifact on GitHub) or a seed, as the viewer takes one from its link.
+   * The theme the page is drawn in instead of Projections' own (`--theme THEME`, docs/concepts/themes.md): a built-in
+   * theme's name (`{name: 'github'}` for a pull request artifact on GitHub) or a seed, as the viewer takes one from its
+   * link.
    */
   theme?: ThemeChoice
   /**
-   * The color mode the page opens in (`--color-mode light|dark`, decision 0079), below the reader's choice, a framing
-   * page's and the URL's `?color-mode=`; without it, the reader's system's.
+   * The color mode the page opens in (`--color-mode light|dark`, docs/concepts/themes.md), below the reader's choice, a
+   * framing page's and the URL's `?color-mode=`; without it, the reader's system's.
    */
   colorMode?: 'light' | 'dark'
   /** The surface showing the page names what it compares (a pull request page, its base and head): `InspectorHost.revisionsNamed`. */

@@ -3,7 +3,7 @@
 // kit's components read them through `useKitMessage`. The IDs are the contract: renaming or removing one is a breaking
 // change, and a new word the kit shows gets one here.
 //
-// A message with arguments (a count, a noun, a name) is a Unicode MessageFormat 2 message (decision 0099), formatted
+// A message with arguments (a count, a noun, a name) is a Unicode MessageFormat 2 message (decision 0222), formatted
 // by the renderer SDK (`formatMessage`) with the `kit` functions that word nouns (`:kit:noun`), lists
 // (`:kit:list`) and case (`:kit:case`); `KitMessageArguments` says what each takes. The guide to the kit's words lists the few that still say
 // their English (docs/guides/renderer-kit-words.md). Don't compose new sentences from fragments.

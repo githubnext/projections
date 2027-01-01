@@ -119,7 +119,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
     let mut extraction = match read(cx)? {
         Inputs::Snapshot(snapshot) => self::snapshot(cx, &snapshot, SCHEMA)?,
         Inputs::Absent => projections_extractor_sdk::extraction(SCHEMA, vec![], vec![], None),
-        // Interim, until the Java extractors publish to Maven Central (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
+        // Interim, until the Java extractors publish to Maven Central (docs/builtins/README.md#interim-bundling).
         Inputs::Application => projections_extractor_java_support::program(cx, &PROGRAM)?,
     };
     extraction["vocabularies"] = json!([VOCABULARY]);
@@ -239,7 +239,7 @@ fn read_properties(value: &Value, properties: &mut BTreeMap<String, String>) -> 
 
 /// `error` reported as failing for `summary`, its own text the first error's message, at `path` when it names one. An
 /// error that already reports a failure is kept, so the more precise summary wins
-/// (.decisions/0034-failure-summaries-are-the-sdks-words.md).
+/// (.decisions/0216-shared-summaries-hold-authored-words.md).
 fn failing(summary: &str, path: Option<&str>, error: anyhow::Error) -> anyhow::Error {
     // A failure added as context is found by the error, not by its chain.
     if error.downcast_ref::<Failed>().is_some() || error.chain().any(|cause| cause.is::<Failed>()) {

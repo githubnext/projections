@@ -65,8 +65,8 @@ fn with_entity(entity: Value, fields: Value) -> Value {
 }
 
 /// The base extraction whose `api` entity's evidence is at `location`. Numbers past the safe integers in an item's
-/// `data` or the `metadata` are written exactly (`{"exactNumber": "<text>"}`, decision 0064), so the bound is checked
-/// where nothing is written that way.
+/// `data` or the `metadata` are written exactly (`{"exactNumber": "<text>"}`, docs/contracts/extractions.md), so the
+/// bound is checked where nothing is written that way.
 fn located(location: Value, fields: Value) -> Value {
     with_entity(
         json!({"evidence": [{"kind": "source", "source": "src/api.ts", "location": location}]}),
@@ -316,7 +316,7 @@ fn text(id: &str, extraction: &Value) -> String {
 }
 
 /// `value` as an SDK writes it: each integer past the safe integers in free-form data, an item's `data` or the
-/// `metadata`, written exactly, `{"exactNumber": "<its text>"}` (decision 0064).
+/// `metadata`, written exactly, `{"exactNumber": "<its text>"}` (docs/contracts/extractions.md).
 fn written(extraction: &Value) -> Value {
     fn exact(value: &mut Value) {
         match value {

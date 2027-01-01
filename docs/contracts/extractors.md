@@ -309,9 +309,9 @@ names its stderr's line that says why: its first error line, else the first line
 naming a file and line with a message (`src/a.ts:3: …`,
 `App.cs(12,7): error CS0103: …`, never a warning), never just the last line when
 one names a file. Every SDK reports any other error **in its own words**
-([0034](../../.decisions/0034-failure-summaries-are-the-sdks-words.md)): the
+([0216](../../.decisions/0216-shared-summaries-hold-authored-words.md)): the
 stage, a failed tool's ending, else the error's type, never a message, led by
-the `purpose` you gave its tool runner. It also has `words` (0119), as messages
+the `purpose` you gave its tool runner. It also has `words` (0222), as messages
 of `packages/extractors/sdk/messages/en.json` whose English is exactly the
 summary; a summary from `fail` has none.
 

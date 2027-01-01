@@ -7,14 +7,12 @@ fields, relations, and enum values were added or removed, and how types,
 defaults, and nullability changed.
 
 > **Built on
-> [`@githubnext/projections-prisma`](../../../packages/extractors/prisma-typescript/README.md)**
-> ([decision 0116](../../../.decisions/0116-prisma-read-by-the-prisma-package.md)).
+> [`@githubnext/projections-prisma`](../../../packages/extractors/prisma-typescript/README.md)**.
 > This built-in runs the package, which the CLI bundles until it publishes to
-> npm
-> ([decision 0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)),
-> and gives the IDs it gave before, so a project's history carries over. Its
-> name is deprecated in favor of the package: once the package publishes, a
-> definition runs it as a custom extractor.
+> npm ([interim bundling](../README.md#interim-bundling)), and gives the IDs it
+> gave before, so a project's history carries over. Its name is deprecated in
+> favor of the package: once the package publishes, a definition runs it as a
+> custom extractor.
 
 <!-- generated: facts -->
 
@@ -172,7 +170,7 @@ and [the contract](../../contracts/conventions.md) for the shape every built-in
 shares.
 
 `inputs.conventions` is deprecated
-([decision 0117](../../../.decisions/0117-conventions-are-code.md)): a team's
+([decision 0210](../../../.decisions/0210-conventions-are-code.md)): a team's
 conventions are code. The built-in draws them with
 [`@githubnext/projections-prisma`](../../../packages/extractors/prisma-typescript/README.md#documentation-tags)'s
 ready-made `tags()` stage, which a small TypeScript extractor composes in one

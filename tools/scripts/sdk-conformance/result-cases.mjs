@@ -1,4 +1,4 @@
-// How the conformance runner (../sdk-conformance.mjs) runs and judges a result case (.decisions/0070): the request names
+// How the conformance runner (../sdk-conformance.mjs) runs and judges a result case (docs/contracts/extractor-result.md): the request names
 // a result file in a private directory, and the runner reads that file itself once the extractor has ended.
 import {chmodSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs'
 import {dirname, join} from 'node:path'

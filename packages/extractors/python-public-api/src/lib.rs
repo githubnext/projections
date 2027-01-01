@@ -35,7 +35,7 @@ const UNRUNNABLE: &str = "The Python inputs.python names can't run here: name on
 const DEFAULT_PYTHON: &str = "python3";
 
 /// The built-in's program, which composes `projections_python.api`'s `defaults`. Interim, as the bridge that runs it is
-/// (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
+/// (`docs/builtins/README.md#interim-bundling`).
 const PROGRAM: Program = Program {
     id: ID,
     libraries: &["python"],

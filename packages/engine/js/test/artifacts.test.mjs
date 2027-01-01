@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {createNativeEngine, EngineError, EngineTransportError} from '../dist/native.js'
-import {ArtifactError, loadArtifact, maxArtifactBytes} from '../dist/artifacts/index.js'
+import {ArtifactError, loadArtifact, loadWrittenArtifact, maxArtifactBytes} from '../dist/artifacts/index.js'
 
 const engine = createNativeEngine()
 const extraction = {
@@ -151,6 +151,21 @@ test('unknown fields, version 1 documents, malformed envelopes and invalid extra
   )
   await rejects(null, 'ARTIFACT_FORMAT')
   await rejects({format: 'unexpected'}, 'ARTIFACT_FORMAT')
+})
+
+test("loadWrittenArtifact verifies what loadArtifact does, less the envelope's schema, which the writer's Engine checked", async () => {
+  const saved = await document()
+  const written = (value, code) =>
+    assert.rejects(
+      loadWrittenArtifact(encode(value), {engine}),
+      error => error instanceof ArtifactError && error.diagnostics[0].code === code,
+    )
+  assert.deepEqual(await loadWrittenArtifact(encode(saved), {engine}), saved)
+  await rejects({...saved, extra: true}, 'ARTIFACT_SCHEMA')
+  assert.deepEqual(await loadWrittenArtifact(encode({...saved, extra: true}), {engine}), {...saved, extra: true})
+  await written({...saved, digest: '0'.repeat(64)}, 'ARTIFACT_DIGEST')
+  await written({...saved, projection: {...saved.projection, id: 'other'}}, 'ARTIFACT_PROVENANCE')
+  await written({...saved, format: 'projections.snapshot'}, 'ARTIFACT_FORMAT')
 })
 
 test("a saved revision's ref agrees with its kind, as the CLI requires, in extractions and comparisons alike", async () => {

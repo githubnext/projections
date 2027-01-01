@@ -29,7 +29,7 @@ export function releaseCommands(root: string) {
       "Setting a version folds the changelog fragments, looking up each entry's credit on GitHub with gh (its pull request's author and co-authors outside the team in changelog.d/credit.json); " +
       "--offline skips that and marks the credit unresolved, which the changelog gate won't let merge. " +
       'Setting a version, and checking one, fails while .deprecations.yaml has an entry due by it. ' +
-      'Setting one also lists the advisories OSV knows in dependencies changed since the previous release tag, and the allowances due to revisit, as warnings (decision 0123; --offline skips it). See docs/maintainers/releasing.md.',
+      'Setting one also lists the advisories OSV knows in dependencies changed since the previous release tag, and the allowances due to revisit, as warnings (decision 0227; --offline skips it). See docs/maintainers/releasing.md.',
     args: z.object({set: z.string().optional().describe('Set every shipped manifest to this version, such as 0.2.0, then check')}),
     options: z.object({
       tag: z.string().optional().describe('Also fail unless this release tag, such as v0.1.0, names the release version'),

@@ -42,7 +42,7 @@ exclude:
     - 'docs/reference/**'
     - 'docs/agents/**'
     - 'packages/comparators/rules/language.json'
-    # Producers' English catalogs (decision 0119): MessageFormat 2 sources by message ID, each one JSON string however
+    # Producers' English catalogs (decision 0222): MessageFormat 2 sources by message ID, each one JSON string however
     # many variants its `.match` has.
     - 'packages/comparators/*/messages/*.json'
     - 'packages/extractors/sdk/messages/*.json'
@@ -336,21 +336,21 @@ variances:
 
   packages/renderers/database/src/styles.css:
     kind: cohesion
-    reason: "The database renderer's canvas, cards, rows and tags in one sheet, each part's rules beside the parts it sits in. Writing its two-value paddings and margins as their block and inline halves (CSS logical properties, .decisions/0094-css-logical-properties.md) took it past 500 lines with nothing new in it."
+    reason: "The database renderer's canvas, cards, rows and tags in one sheet, each part's rules beside the parts it sits in. Writing its two-value paddings and margins as their block and inline halves (CSS logical properties, docs/maintainers/linting.md) took it past 500 lines with nothing new in it."
     metrics:
       scc.code_lines:
         max: 503
 
   packages/renderers/kit/styles/layout.css:
     kind: cohesion
-    reason: "The kit's layout components (groups, entity cards, their fields and relationships) in one sheet, each part's rules beside the parts it sits in. Writing its two-value paddings and margins as their block and inline halves (CSS logical properties, .decisions/0094-css-logical-properties.md) took it past 500 lines with nothing new in it."
+    reason: "The kit's layout components (groups, entity cards, their fields and relationships) in one sheet, each part's rules beside the parts it sits in. Writing its two-value paddings and margins as their block and inline halves (CSS logical properties, docs/maintainers/linting.md) took it past 500 lines with nothing new in it."
     metrics:
       scc.code_lines:
         max: 507
 
   packages/renderers/kit/styles/table.css:
     kind: cohesion
-    reason: "The kit's data table: its rows, cells and the lines between them in one sheet, as the table guide describes them (docs/guides/renderer-kit-tables.md). Writing its two-value paddings and margins as their block and inline halves (CSS logical properties, .decisions/0094-css-logical-properties.md) took it past 500 lines with nothing new in it."
+    reason: "The kit's data table: its rows, cells and the lines between them in one sheet, as the table guide describes them (docs/guides/renderer-kit-tables.md). Writing its two-value paddings and margins as their block and inline halves (CSS logical properties, docs/maintainers/linting.md) took it past 500 lines with nothing new in it."
     metrics:
       scc.code_lines:
         max: 502

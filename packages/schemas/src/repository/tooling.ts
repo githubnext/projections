@@ -8,7 +8,7 @@ const Text = Type.String({minLength: 1, pattern: '\\S'})
 const RepositoryPath = Type.String({minLength: 1, pattern: '^[^/\\\\][^\\\\]*$', description: 'A repository-relative path.'})
 
 /**
- * `.built-ins/stages-pending.json`: the extractor libraries that don't follow decision 0019's stage rules yet, by rule;
+ * `.built-ins/stages-pending.json`: the extractor libraries that don't follow decision 0209's stage rules yet, by rule;
  * the lists only shrink (tools/scripts/check-built-ins/stages.mjs).
  */
 export const StagesPendingSchema = Closed({
@@ -19,7 +19,8 @@ export const StagesPendingSchema = Closed({
 
 /**
  * `packages/schemas/removed-in-v1.json`: every node a v0 schema marks deprecated, with what replaces it and how v1's
- * upgrade step handles it (decision 0093; tools/scripts/check-removed-in-v1.mjs).
+ * upgrade step handles it (docs/maintainers/schema-publishing.md#replacing-a-field;
+ * tools/scripts/check-removed-in-v1.mjs).
  */
 export const RemovedInV1Schema = Closed({
   description: Text,

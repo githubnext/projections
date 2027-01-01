@@ -10,6 +10,6 @@ runs:
         "$RUNNER_TEMP/zizmor/bin/pip" install --quiet --disable-pip-version-check --only-binary :all: --require-hashes \
           -r .github/requirements-zizmor.txt
     # Offline: the actions-lock job verifies the actions upstream, and the vulnerability gate reads advisories
-    # (decision 0123). Each finding is an annotation on its line.
+    # (decision 0227). Each finding is an annotation on its line.
     - shell: bash
       run: '"$RUNNER_TEMP/zizmor/bin/zizmor" --offline --no-progress --format github .'

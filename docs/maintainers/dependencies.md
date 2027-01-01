@@ -21,14 +21,20 @@ proxy doesn't reliably serve npm's audit endpoint, so `.npmrc` and CI set
 - **Dependency review** (the `dependency-review` job, which `ci-ok` requires)
   blocks a pull request that adds a dependency, or moves one to a version, with
   a known advisory, and nothing else
-  ([decision 0123](../../.decisions/0123-dependency-advisories-block-only-their-change.md)).
+  ([decision 0227](../../.decisions/0227-advisories-block-only-their-change.md)).
 - **Dependabot** (`.github/dependabot.yml`) opens security updates only,
   grouping fixes into one pull request per ecosystem when an advisory affects a
-  locked npm package or Rust crate, and alerting on what's already locked.
-  Routine version updates are disabled (`open-pull-requests-limit: 0`; see
+  locked npm package or Rust crate, or an action a workflow uses, and alerting
+  on what's already locked. Routine version updates are disabled
+  (`open-pull-requests-limit: 0`; see
   [Dependency updates](#dependency-updates)). Because security updates have no
   cooldown, CI may need to wait up to a week before the proxy serves a brand-new
-  fix.
+  npm or Rust fix; actions don't come through the proxy. An action's pull
+  request moves it in the workflows, the composite actions and the published
+  Action together, and regenerates the lockfile (see
+  [Workflow dependency lockfile](../../CONTRIBUTING.md#workflow-dependency-lockfile)).
+  Alerts come from the workflows alone, so an action only a composite action
+  uses gets neither an alert nor a fix.
 - **OSV** (`npm run check:advisories`, nightly in the **Advisories** workflow)
   scans everything locked and blocks nothing. See
   [dependency advisories](dependency-advisories.md) for both checks, allowances

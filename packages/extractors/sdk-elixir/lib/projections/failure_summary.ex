@@ -1,7 +1,7 @@
 defmodule Projections.FailureSummary do
   @moduledoc false
   # A failure report's summary of an error the extractor didn't raise with Projections.Extractor.fail/2, in the SDK's
-  # words alone (.decisions/0034-failure-summaries-are-the-sdks-words.md): which stages failed, outermost first, then
+  # words alone (.decisions/0216-shared-summaries-hold-authored-words.md): which stages failed, outermost first, then
   # which tool and how, else that the extractor failed, with the exception's type. Never a message: one could repeat
   # what a tool was given or wrote, or a secret, and the summary is shared beyond the run's log, which keeps the whole
   # error. With `summaries: :messages`, the messages instead, a tool still said in the SDK's words. Either way, a failed

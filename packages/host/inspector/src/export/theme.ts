@@ -1,6 +1,6 @@
-// The theme an exported page takes (`projections show|compare --html FILE --theme THEME`, decision 0079): the one the
-// CLI wrote into it, a built-in theme's name or a seed, and the one in its URL's `?theme=`, as the viewer's link
-// carries one, so one published file can take the colors of each site that links to it.
+// The theme an exported page takes (`projections show|compare --html FILE --theme THEME`, docs/concepts/themes.md): the
+// one the CLI wrote into it, a built-in theme's name or a seed, and the one in its URL's `?theme=`, as the viewer's
+// link carries one, so one published file can take the colors of each site that links to it.
 import {
   parseThemeChoiceText,
   themeChoiceFamilies,

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Writes the CLI's copy of the built-in themes (host core's src/built-in-themes.ts), which it embeds to check `--theme`
-// and to name the themes in its help, so the CLI and the pages share one registry (decision 0079).
+// and to name the themes in its help, so the CLI and the pages share one registry (docs/concepts/themes.md).
 //
 //   node packages/cli/scripts/built-in-themes.mjs          write it
 //   node packages/cli/scripts/built-in-themes.mjs --check  fail when it is stale

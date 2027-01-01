@@ -207,7 +207,7 @@ inside the `invoicing` module along with its new dependencies.
 - At most 500 entities are drawn: changes first, then the most connected. For
   larger graphs, filter at the extractor (using its include/exclude inputs where
   available) or inspect everything in the host's table.
-- Layout is [automatic](../../../.decisions/0046-layout-from-meaning.md)—you
+- Layout is [automatic](../../../.decisions/0219-layout-from-meaning.md)—you
   can't pin cards or assign layers, and grouping is limited to containment-only
   `module`s in `architecture` and the boundary kinds in `infrastructure`.
 - Outside Diff mode, a label longer than three lines on the widest card is cut

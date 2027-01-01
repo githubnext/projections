@@ -2490,7 +2490,8 @@ fn html_pages_hold_custom_renderers_under_the_trust_rule() {
 
 /// `--pr-artifact` writes a page that draws in the reader's browser and holds no picture of its own: it opens on its
 /// loading indicator, for a projection with a custom renderer too, with --trust or without, and it runs no browser to
-/// make it.
+/// make it. A page over GitHub's limit even without its custom renderer, as the viewer and Engine make every page
+/// today, keeps it, and the only warning is that GitHub won't take the page.
 #[test]
 fn a_pr_artifact_of_a_custom_renderer_opens_on_its_loading_indicator_without_a_browser() {
     if prerequisites("pull request artifact of a custom renderer").is_none() {
@@ -2527,8 +2528,18 @@ fn a_pr_artifact_of_a_custom_renderer_opens_on_its_loading_indicator_without_a_b
         );
         succeeded(&result);
         let stderr = String::from_utf8_lossy(&result.stderr);
-        assert!(!stderr.contains("warning"), "{stderr}");
         let html = fs::read_to_string(&page).unwrap();
+        let oversize = "over GitHub's 1 MiB limit for a pull request artifact";
+        for warning in stderr.lines().filter(|line| line.contains("warning")) {
+            assert!(warning.contains(oversize), "{stderr}");
+        }
+        assert_eq!(stderr.contains(oversize), html.len() > 1_048_576, "{stderr}");
+        let (custom, _) = exported(&page);
+        assert_eq!(
+            custom.is_some(),
+            !trust.is_empty(),
+            "{name} holds its custom renderer only with --trust"
+        );
         assert_eq!(html.matches("data:image/png;base64,").count(), 0, "{name} holds no still");
         assert!(html.contains("Loading projection…"), "{name} opens on its loading indicator");
     }

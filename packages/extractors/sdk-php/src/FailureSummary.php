@@ -6,7 +6,7 @@ namespace GitHubNext\Projections\Extractor;
 
 /**
  * A failure report's summary of an error the extractor didn't throw with `Extractor::fail`, in the SDK's words alone
- * (.decisions/0034-failure-summaries-are-the-sdks-words.md), or with `Summaries::Messages` its messages, a tool still
+ * (.decisions/0216-shared-summaries-hold-authored-words.md), or with `Summaries::Messages` its messages, a tool still
  * said in the SDK's words.
  *
  * @internal

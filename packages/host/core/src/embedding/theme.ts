@@ -10,7 +10,9 @@ import {cssWideKeywords, themeColorFunctions, themeColorKeys, themeColorRefusals
 import {isRecord} from './fields.js'
 import type {EmbeddingSeed} from './protocol.js'
 
-/** The theme an embedding page asks for (decision 0122): its color mode and, when it sent one, its theme seed. */
+/**
+ * The theme an embedding page asks for (docs/concepts/themes.md): its color mode and, when it sent one, its theme seed.
+ */
 export interface EmbeddingTheme {
   colorMode: ColorMode
   seed?: ThemeSeed

@@ -1,14 +1,14 @@
-// Decision records: reading and validating them, choosing the relevant ones, and the invariants list made from them.
+// Decision records: reading and validating them, and choosing the relevant ones.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
-import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import test from 'node:test'
 import {decisionsReport} from '../src/commands/decisions.ts'
 import {loadDecisions, loadSource, trackedFiles} from '../src/lib/decision-records.ts'
-import {decisionProblems, governing, invariantsList, regionProblems, relink, searchDecisions, withRegion} from '../src/lib/decisions.ts'
+import {decisionProblems, governing, searchDecisions} from '../src/lib/decisions.ts'
 
 const fixture = fileURLToPath(new URL('fixtures/repo/', import.meta.url))
 const ids = (reasons: readonly {decision: {id: string}}[]) => reasons.map(reason => reason.decision.id)
@@ -25,22 +25,21 @@ function withRecords(records: Record<string, string>, work: (root: string) => vo
   }
 }
 
-const record = (front: string, body = '## Decision\n\nDone.\n\n## Why\n\nBecause.\n\n## Implications\n\n- None.\n') =>
-  `---\n${front}\n---\n\n# Title\n\n${body}`
+const record = (front: string, body = '## Decision\n\nDone.\n\n## Why\n\nBecause.\n') => `---\n${front}\n---\n\n# Title\n\n${body}`
 const valid = (id: string, extra = '') =>
-  record(`id: '${id}'\ntitle: T${id}\nstatus: accepted\ndate: 2026-12-18\nkind: decision\nkeywords: [k]${extra ? `\n${extra}` : ''}`)
+  record(`id: '${id}'\ntitle: T${id}\nstatus: accepted\ndate: 2026-12-18\nkeywords: [k]${extra ? `\n${extra}` : ''}`)
 
 test('the fixture records load, with the glob that matches nothing as a warning', () => {
   const loaded = loadDecisions(fixture)
   assert.deepEqual(loaded.problems, [])
   assert.deepEqual(
-    loaded.decisions.map(decision => [decision.id, decision.kind, decision.status]),
+    loaded.decisions.map(decision => [decision.id, decision.status]),
     [
-      ['0001', 'invariant', 'accepted'],
-      ['0002', 'invariant', 'accepted'],
-      ['0003', 'decision', 'superseded'],
-      ['0004', 'decision', 'accepted'],
-      ['0005', 'principle', 'accepted'],
+      ['0001', 'accepted'],
+      ['0002', 'accepted'],
+      ['0003', 'superseded'],
+      ['0004', 'accepted'],
+      ['0005', 'accepted'],
     ],
   )
   assert.equal(loaded.decisions[0]?.summary, 'The core crate has no side effects.')
@@ -59,10 +58,7 @@ test('invalid records: front matter, IDs, supersession on one side only and miss
       '0005-d.md': record("id: '0005'\ntitle: D\nstatus: done\ndate: 18 December\nkind: rule\nkeywords: []"),
       '0007-f.md': valid('0007').replace('2026-12-18', '2026-02-30'),
       '0008-g.md': valid('0008').replace('2026-12-18', '2026-13-01'),
-      '0006-e.md': record(
-        `id: '0006'\ntitle: E\nstatus: superseded\ndate: 2026-12-18\nkind: decision\nkeywords: [e]`,
-        '## Decision\n\nOnly this.\n',
-      ),
+      '0006-e.md': record(`id: '0006'\ntitle: E\nstatus: superseded\ndate: 2026-12-18\nkeywords: [e]`, '## Decision\n\nOnly this.\n'),
       'notes.md': 'stray',
     },
     root => {
@@ -70,12 +66,11 @@ test('invalid records: front matter, IDs, supersession on one side only and miss
       assert.deepEqual(messages, [
         ".decisions/0003-c.md: `id` 0004 differs from the file name's 0003",
         '.decisions/0005-d.md: `status` must be one of proposed, accepted, superseded',
-        '.decisions/0005-d.md: `kind` must be one of decision, invariant, principle',
+        '.decisions/0005-d.md: has a `kind`, which records no longer have: every record is a decision (.decisions/0200); remove it',
         '.decisions/0005-d.md: `date` must be a YYYY-MM-DD date that exists',
         '.decisions/0005-d.md: `keywords` is empty: list the words someone would search for, synonyms and related terms included',
         '.decisions/0006-e.md: is superseded but names no `superseded_by`',
         '.decisions/0006-e.md: has no "## Why" section',
-        '.decisions/0006-e.md: has no "## Implications" section',
         '.decisions/0007-f.md: `date` must be a YYYY-MM-DD date that exists',
         '.decisions/0008-g.md: `date` must be a YYYY-MM-DD date that exists',
         '.decisions/notes.md: is not named NNNN-short-slug.md (a 4-digit ID, then lowercase words)',
@@ -108,8 +103,8 @@ test('a supersession cycle, a record superseding itself included, is a problem',
 })
 
 test('rejected alternatives each give a reason, under their current heading', () => {
-  const body = (section: string) => `## Decision\n\nDone.\n\n## Why\n\nBecause.\n\n## Implications\n\n- None.\n\n${section}`
-  const front = (id: string) => `id: '${id}'\ntitle: T\nstatus: accepted\ndate: 2026-12-18\nkind: decision\nkeywords: [k]`
+  const body = (section: string) => `## Decision\n\nDone.\n\n## Why\n\nBecause.\n\n${section}`
+  const front = (id: string) => `id: '${id}'\ntitle: T\nstatus: accepted\ndate: 2026-12-18\nkeywords: [k]`
   withRecords(
     {
       '0001-a.md': record(
@@ -202,7 +197,7 @@ test('governing: records whose paths match the files', () => {
   assert.deepEqual(ids(governing(decisions, () => ['app/src/main.ts', 'gen/out.ts'])), ['0002', '0003', '0004'])
 })
 
-test('the report: superseded records only when asked, standing rules with --paths, and a usage error for nothing', () => {
+test('the report: superseded records only when asked, every record with --paths, and a usage error for nothing', () => {
   const options = {changed: false, paths: [], all: false, includeSuperseded: false, limit: 10}
   const env = {}
   assert.deepEqual(
@@ -223,9 +218,10 @@ test('the report: superseded records only when asked, standing rules with --path
   assert.deepEqual(
     byPaths.decisions.map(decision => [decision.id, decision.why]),
     [
-      ['0001', 'governs core/Cargo.toml and 1 more; a standing invariant'],
-      ['0002', 'a standing invariant'],
-      ['0005', 'a standing principle'],
+      ['0001', 'governs core/Cargo.toml and 1 more'],
+      ['0002', undefined],
+      ['0004', undefined],
+      ['0005', undefined],
     ],
   )
   assert.throws(() => decisionsReport(fixture, [], options, env), /Name a topic/u)
@@ -250,23 +246,50 @@ test('an embedding repository adds its records, shown from where npm ran', () =>
   }
 })
 
-test('the README lists the invariants, with links relative to it', () => {
-  const {decisions} = loadDecisions(fixture)
-  assert.deepEqual(decisionProblems(fixture, {}).problems, [])
-  assert.equal(
-    relink('[x](../x.md), [y](https://example.com) and [z](#here)', 'docs/guides/a.md', '.decisions/README.md'),
-    '[x](../docs/x.md), [y](https://example.com) and [z](#here)',
+test('a Decision of more than two sentences or 60 words, or a record of more than 200 words, is a problem', () => {
+  const words = (count: number) => Array.from({length: count}, () => 'word').join(' ')
+  const decision = (text: string, why = 'Because.') => `## Decision\n\n${text}\n\n## Why\n\n${why}\n`
+  const front = (id: string) => `id: '${id}'\ntitle: T\nstatus: accepted\ndate: 2026-12-18\nkeywords: [k]`
+  withRecords(
+    {
+      '0001-a.md': record(front('0001'), decision('One, with `a.b`, e.g. this, and 1.0 inside. Two! Three?')),
+      '0002-b.md': record(front('0002'), decision(`${words(61)}.`)),
+      '0003-c.md': record(front('0003'), decision(`${words(60)}.`, `${words(150)}.`)),
+      '0004-d.md': record(front('0004'), decision('One. "Two."', `- ${words(60)}.\n- ${words(60)}.\n\n| a | b |\n| - | - |\n| c | d |\n`)),
+    },
+    root => {
+      assert.deepEqual(
+        decisionProblems(root, {}).problems.map(problem => `${problem.file}: ${problem.message}`),
+        [
+          '.decisions/0001-a.md: its "## Decision" has 3 sentences: state the decision in at most 2',
+          '.decisions/0002-b.md: its "## Decision" has 61 words: state the decision in at most 60',
+          '.decisions/0003-c.md: it has 213 words: keep a record to 200, and move design or procedure to the docs',
+        ],
+      )
+    },
   )
-  assert.equal(relink('[x](../gen/out.ts)', '.decisions/0002-a.md', 'CONTRIBUTING.md'), '[x](gen/out.ts)')
-  const text = readFileSync(join(fixture, '.decisions/README.md'), 'utf8')
-  const stale = withRegion(text, '- Something else.')
-  assert.ok(stale)
-  withRecords({'README.md': stale}, root => {
-    assert.deepEqual(
-      regionProblems(root, decisions).map(problem => [problem.file, problem.line]),
-      [['.decisions/README.md', 5]],
+})
+
+test('a citation of a record that does not exist is a problem; a date and the exempt synthetic records are not', () => {
+  withRecords({'0201-a.md': valid('0201')}, root => {
+    mkdirSync(join(root, 'src'))
+    mkdirSync(join(root, 'tools/cli/test'), {recursive: true})
+    writeFileSync(
+      join(root, 'src/a.ts'),
+      "// decision 0201 holds.\n// See .decisions/0100-gone.md (decision 0100).\n// A deck decision 2026-12-08-legibility.\nconst x = {decision: '0099'}\n",
     )
-    writeFileSync(join(root, '.decisions/README.md'), withRegion(text, invariantsList(decisions)) ?? '')
-    assert.deepEqual(regionProblems(root, decisions), [])
+    writeFileSync(join(root, 'tools/cli/test/b.ts'), '// .decisions/0001-synthetic.md\n')
+    writeFileSync(join(root, 'src/c.json'), '{"decision": "0098"}\n')
+    execFileSync('git', ['init', '-q'], {cwd: root})
+    execFileSync('git', ['add', '.'], {cwd: root})
+    assert.deepEqual(
+      decisionProblems(root, {}).problems.map(problem => `${problem.file}:${problem.line}: ${problem.message.slice(0, 20)}`),
+      [
+        'src/a.ts:2: cites decision 0100,',
+        'src/a.ts:2: cites decision 0100,',
+        'src/a.ts:4: cites decision 0099,',
+        'src/c.json:1: cites decision 0098,',
+      ],
+    )
   })
 })

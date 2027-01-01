@@ -60,6 +60,7 @@ export {
   modeIconNames,
   playButtonState,
   rendererLabel,
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- stays exported for hosts that send only a label's text, until its removal.
   shortRevisionLabel,
   subjectLimitations,
   viewName,

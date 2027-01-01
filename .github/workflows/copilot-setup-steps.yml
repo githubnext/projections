@@ -7,7 +7,10 @@ on:
   # Weekly, so the Rust cache Copilot's sessions restore follows main's lockfile.
   schedule:
     - cron: '17 6 * * 1'
+  # On main alone: a branch that only follows main (last-known-good, fast-forwarded with a maintainer's token) starts
+  # no run of its own.
   push:
+    branches: [main]
     paths:
       - .github/workflows/copilot-setup-steps.yml
   pull_request:

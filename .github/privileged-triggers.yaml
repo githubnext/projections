@@ -11,3 +11,11 @@ allow:
       code. It combines the projection artifacts that run uploaded with those of the base branch's own push runs, each
       checked against its manifest (packages/integrations/github-action/src/pull-request/resolve.mjs), and grants
       pull-requests write to its comment job alone.
+  - workflow: .github/workflows/last-known-good.yml
+    trigger: workflow_run
+    reason: >-
+      It says whether last-known-good can move after main's nightly full run, which only a workflow_run of the
+      Projections workflow sees finish. It acts only when the triggering run was main's scheduled nightly, never a pull
+      request's, checks out main without credentials for its script, takes the commit only through an environment
+      variable, and reads that run's results through the API. Its token is actions and contents read: it writes no ref,
+      and prints the command a maintainer, or their automation, runs to move the branch.

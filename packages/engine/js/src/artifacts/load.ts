@@ -11,6 +11,7 @@ import {digested} from './digested.js'
 import {recordedExtractor} from './extractor.js'
 import {artifactByteLimit} from '../constants.js'
 import {EngineError} from '../transport.js'
+import {sameLimitations} from './limitations.js'
 
 /** A saved artifact `loadArtifact` has verified: an extraction or a comparison, told apart by `format`. */
 export type ArtifactDocument = ExtractionDocument | ComparisonDocument
@@ -98,6 +99,13 @@ async function verifyExtraction(document: ExtractionDocument, engine: Projection
       'ARTIFACT_PROVENANCE',
       `${prefix}/provenance/extractor/id`,
       'Extractor provenance must match the recorded definition',
+    )
+  }
+  if (!sameLimitations(document.provenance)) {
+    throw new ArtifactError(
+      'ARTIFACT_PROVENANCE',
+      `${prefix}/provenance/limitationEntries`,
+      "provenance.limitationEntries must say provenance.limitations' limitations, in the same order",
     )
   }
   const {extraction, digest} = await digested(engine, document.extraction)

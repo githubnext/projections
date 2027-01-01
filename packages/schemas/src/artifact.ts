@@ -108,7 +108,7 @@ export interface ArtifactProfile {
   totalBytes?: number
 }
 
-/** What the CLI imports, from a directory (`--artifact`) or a download (`--ci`). */
+/** What the CLI imports, from a directory (`--artifact`) or a download (`--remote`). */
 const cliImport: ArtifactProfile = {
   projections: maxArtifactProjections,
   files: 1 + maxArtifactProjections * artifactDocumentsPerProjection + maxArtifactRuntimes,

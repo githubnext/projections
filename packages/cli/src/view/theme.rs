@@ -2,7 +2,7 @@
 //! theme's name, which the page resolves (host core's `builtInThemes`), or a
 //! theme seed, an embedding app's few colors and families for each color mode,
 //! which the page maps onto its whole theme (host core's `parseThemeSeed` and
-//! `appThemeTokens`). A seed is checked here as the page checks it, so one the
+//! `themeColorTokens`). A seed is checked here as the page checks it, so one the
 //! page would ignore is refused before its link is printed. Either reaches the
 //! page only in that link's `?theme=`.
 

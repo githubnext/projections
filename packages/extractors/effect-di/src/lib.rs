@@ -15,7 +15,7 @@ pub fn descriptor() -> Descriptor {
         description: "Effect services, Layer registrations and their typed dependencies",
         schema: SCHEMA,
         renderer: "dependency-injection",
-        trust: Trust::None,
+        trust: Trust::WhenExecutingTools,
         access: Access::Checkout,
         determinism: Determinism::Environmental,
         inputs: json!({"tsconfig":"TypeScript configuration path; defaults to the project's tsconfig.json"}),
@@ -25,8 +25,9 @@ pub fn descriptor() -> Descriptor {
     }
 }
 
+/// Always: it loads the TypeScript compiler installed in the repository (`node_modules`), which is repository code.
 pub fn requires_trust(_inputs: &Value) -> bool {
-    false
+    true
 }
 
 pub fn relevance(inputs: &Value) -> Vec<String> {

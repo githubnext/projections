@@ -45,6 +45,7 @@ cases:
     before:
       'openrewrite': packages/extractors/openrewrite-data-tables/tests/fixtures/junit5-migration/before/rewrite
   - extractor: swift-public-api
+    toolchains: ['swift']
     inputs: {'symbolGraphPath': 'swift-api', 'modules': ['Ledger']}
     after:
       'swift-api': packages/extractors/swift-public-api/tests/fixtures/compatibility/after.symbols
@@ -116,6 +117,7 @@ cases:
     before:
       'azure': packages/extractors/azure-what-if/tests/fixtures/base
   - extractor: aspire-app-model
+    toolchains: ['dotnet', 'dotnet-programs']
     inputs: {'include': ['aspire/**/*.cs']}
     after:
       'aspire': packages/extractors/aspire-app-model/tests/fixtures/shop/after
@@ -140,10 +142,13 @@ cases:
       '.github': packages/extractors/github-agentic-workflows/tests/fixtures/docs-bot/before/.github
       'skills': packages/extractors/github-agentic-workflows/tests/fixtures/docs-bot/before/skills
   - extractor: prisma-schema
+    toolchains: ['node']
+    packages: ['prisma']
     inputs: {'schema': 'prisma/schema.prisma'}
     after:
       'prisma/schema.prisma': packages/extractors/prisma-schema/tests/fixtures/schema.prisma
   - extractor: jpa-schema
+    toolchains: ['java']
     inputs: {'sources': ['jpa']}
     after:
       'jpa': packages/extractors/jpa-schema/tests/fixtures/clinic/src/main

@@ -2059,3 +2059,45 @@ fn a_copy_that_arrives_or_leaves_beside_others_changes_no_other_copy() {
         assert_eq!(sorted(changed(&new, &old)), expected("removed", false), "{after:?} -> {before:?}");
     }
 }
+
+#[test]
+fn a_version_that_starts_with_the_integer_mark_is_written_as_the_lockfile_has_it_after_an_earlier_draw() {
+    use projections_extractor_node_workspace::{STAGE_GRAPH, Stage, defaults, extract};
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    std::fs::write(root.join("package.json"), r#"{"name": "app", "dependencies": {"odd": "*"}}"#).unwrap();
+    let lock = serde_json::json!({"name": "app", "lockfileVersion": 3, "packages": {
+        "": {"name": "app", "dependencies": {"odd": "*"}},
+        "node_modules/odd": {"version": "\u{E000}1"}
+    }});
+    std::fs::write(root.join("package-lock.json"), lock.to_string()).unwrap();
+    let definition = serde_json::json!({"id": "deps", "extractor": "workspace-dependencies", "inputs": {}});
+    let files = vec!["package.json".to_owned(), "package-lock.json".to_owned()];
+    let cx = projections_extractor_sdk::testing::context(root, definition).with_files(files);
+    // An earlier stage that draws the graph to inspect it, which the graph stage then draws anew.
+    let peek = Stage::new("acme/peek", |dependencies| dependencies.draw());
+    let extraction = extract(&cx, |options| defaults(options).before(STAGE_GRAPH, [peek])).unwrap();
+    let extraction = cx.finish(extraction).unwrap();
+    let odd = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entity| entity["label"] == "odd")
+        .unwrap_or_else(|| panic!("{extraction}"));
+    assert_eq!(odd["data"]["version"], "\u{E000}1", "{odd}");
+}
+
+#[test]
+fn a_yarn_berry_lockfile_version_that_starts_with_the_integer_mark_is_written_as_the_lockfile_has_it() {
+    use projections_extractor_node_workspace::{defaults, extract};
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    std::fs::write(root.join("package.json"), r#"{"name": "app", "packageManager": "yarn@4.5.0"}"#).unwrap();
+    let lock = "__metadata:\n  version: \"\u{E000}123\"\n  cacheKey: 10c0\n\n\"app@workspace:.\":\n  version: 0.0.0-use.local\n  resolution: \"app@workspace:.\"\n  languageName: unknown\n  linkType: soft\n";
+    std::fs::write(root.join("yarn.lock"), lock).unwrap();
+    let definition = serde_json::json!({"id": "deps", "extractor": "workspace-dependencies", "inputs": {}});
+    let files = vec!["package.json".to_owned(), "yarn.lock".to_owned()];
+    let cx = projections_extractor_sdk::testing::context(root, definition).with_files(files);
+    let extraction = cx.finish(extract(&cx, defaults).unwrap()).unwrap();
+    assert_eq!(extraction["metadata"]["lockfileVersion"], "\u{E000}123", "{extraction}");
+}

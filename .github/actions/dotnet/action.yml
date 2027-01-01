@@ -15,7 +15,7 @@ runs:
         node-version-file: ${{ inputs.workspace }}/.node-version
         cache: npm
         cache-dependency-path: ${{ inputs.workspace }}/package-lock.json
-    - uses: actions/setup-dotnet@v6.0.0
+    - uses: actions/setup-dotnet@v6.1.0
       with:
         global-json-file: ${{ inputs.workspace }}/packages/extractors/sdk-dotnet/global.json
         cache: true

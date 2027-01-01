@@ -1,10 +1,20 @@
 # Prisma schema
 
-This extractor parses `.prisma` schema files directly to capture your data
-model—tables, views, columns with their types, keys, indexes, foreign keys, and
-enums. Compared across a pull request, it shows which models, fields, relations,
-and enum values were added or removed, and how types, defaults, and nullability
-changed.
+This extractor reads your Prisma schema with your project's own Prisma to
+capture your data model—tables, views, columns with their types, keys, indexes,
+foreign keys, and enums. Compared across a pull request, it shows which models,
+fields, relations, and enum values were added or removed, and how types,
+defaults, and nullability changed.
+
+> **Built on
+> [`@githubnext/projections-prisma`](../../../packages/extractors/prisma-typescript/README.md)**
+> ([decision 0116](../../../.decisions/0116-prisma-read-by-the-prisma-package.md)).
+> This built-in runs the package, which the CLI bundles until it publishes to
+> npm
+> ([decision 0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)),
+> and gives the IDs it gave before, so a project's history carries over. Its
+> name is deprecated in favor of the package: once the package publishes, a
+> definition runs it as a custom extractor.
 
 <!-- generated: facts -->
 
@@ -21,11 +31,18 @@ changed.
 
 Use this extractor in any repository with a Prisma schema when you want to
 review data model changes as an entity-relationship diagram instead of a raw
-schema file diff. Because Projections parses Prisma Schema Language directly, it
-needs no Node.js, no Prisma installation, no database, and no `--trust`. It runs
-fast and is safe on any pull request, including forks. Moving or reformatting
-schema files, editing comments, or renaming a model or field while keeping its
-`@map` or `@@map` produces no diff.
+schema file diff. It needs Node.js 20 or newer and, for a Prisma 5, 6 or 7
+schema, your project's own installed `prisma` package: install your dependencies
+(for example `npm ci`) before Projections runs, as your build does. It loads the
+schema engine that package ships, which `prisma validate` runs, found only
+within the repository checkout: never above it, globally or through a link out
+of it. The engine runs in V8's WebAssembly sandbox with no imports beyond
+building errors and messages, so it can't read files, start programs or reach
+the network. V8 is that boundary, and the run's timeout (`execution.timeoutMs`)
+limits how long it runs. So it needs no database and no `--trust`. A Prisma 8
+schema is read from the contract your project commits, with nothing installed.
+Moving or reformatting schema files, editing comments, or renaming a model or
+field while keeping its `@map` or `@@map` produces no diff.
 
 Keep in mind that this models what your schema files declare, not a live
 database. It never connects, reads migrations, or detects drift against
@@ -44,8 +61,10 @@ use [`django-schema`](django-schema.md).
   `datasource` with the `.prisma` files nearest it (its folder when that holds
   nothing else, otherwise the files in `schemas`). It proposes each independent
   schema on its own. Without a named schema or datasource, it proposes all
-  files, unless detected Prisma 8 or unreadable files require an explicit
-  selection.
+  files, unless unreadable files require an explicit selection. It proposes a
+  Prisma 8 schema too, saying when its contract isn't committed, and a schema of
+  both generations as its earlier files alone. For a Prisma 5–7 schema, it says
+  when the project's own Prisma isn't installed.
 - For a Prisma 8 project, the `contract.json` it commits. Prisma 8 writes its
   schema in a new language, marked `// use prisma-8` (or the legacy
   `// use prisma-next`) on its first line, and `prisma contract emit` writes a
@@ -54,11 +73,11 @@ use [`django-schema`](django-schema.md).
   contract instead of parsing them: the one Prisma writes beside them by default
   (`prisma/contract.prisma` emits `prisma/contract.json`), else the revision's
   only `contract.json` outside `migrations/` and `node_modules/` (one a config's
-  `output` puts elsewhere). It runs neither Node nor Prisma, so it still needs
-  no `--trust`. It reads SQL contracts (PostgreSQL, MySQL and SQLite) of format
-  version 1, and refuses a MongoDB contract. Without the contract, it fails and
-  says to commit it. An explicit `execution.scope` must include both the schema
-  and its contract. Default relevance hints include possible contract files, so
+  `output` puts elsewhere). Reading it runs nothing, and needs no `--trust`. It
+  reads SQL contracts (PostgreSQL, MySQL and SQLite) of format version 1, and
+  refuses a MongoDB contract. Without the contract, it fails and says to commit
+  it. An explicit `execution.scope` must include both the schema and its
+  contract. Default relevance hints include possible contract files, so
   contract-only changes are sampled by `explore --sweep`.
 - `datasource` (its `provider`), `model`, `view`, `enum`, and composite `type`
   blocks, along with field types, modifiers, and database-shaping attributes:
@@ -68,9 +87,9 @@ use [`django-schema`](django-schema.md).
 
 It never runs generators or config scripts and never reads datasource URLs or
 environment variables. Rather than guessing on broken input, a malformed or
-inconsistent schema fails with the exact file and line (for example, an unknown
-type or attribute, a relation without exactly one opposite field, or a model
-lacking a unique criterion).
+inconsistent schema fails with Prisma's first error, as `prisma validate` gives
+it, naming the file and line. Without the project's `prisma` installed, it fails
+and says what to install; it installs nothing.
 
 Each model becomes a `table` (and each `view` block becomes a `view`),
 identified by its database name and `@@schema` namespace. Each field becomes a
@@ -89,16 +108,18 @@ so every compared revision needs its own.
 A Prisma 8 contract gives each table, column, key and enum the ID the same model
 gets from a Prisma 7 schema, so a project that moves from Prisma 7 to Prisma 8
 keeps its history: a contract Prisma 8 emits from a Prisma 7 schema
-(`prisma7Schema`) extracts the same items as that schema. Each column's codec
-reads as its Prisma scalar (`pg/int4@1` is `Int`), with a native type only when
-its database type isn't that scalar's default, as a Prisma 7 schema writes
-`@db.*`. A key with Prisma 7's conventional name (`users_email_key`) is
-identified by its columns, as an unnamed one is; one the schema named (`map:`)
-by its name. An index Prisma 8 named itself (written without `map:`, so Prisma
-hashes its content into the name) is identified by its columns, each its name as
-JSON with its order after the quotes (`["placed_at" desc nulls last]`), then
-` using <type>`, ` with <options>` (JSON with its keys sorted) and
-` where <predicate>` when it has them (`["slug"] using hash`,
+(`prisma7Schema`) gives the same items the same IDs as that schema. A column's
+`data.type` is the database type the contract records (`int4`, `varchar`), with
+`databaseType` adding its parameters (`varchar(160)`), so a comparison across
+the move shows those columns' types changed, under the same IDs. A contract's
+late-bound namespace (`unbound`) is the default schema. A key with Prisma 7's
+conventional name (`users_email_key`) is identified by its columns, as an
+unnamed one is; one the schema named (`map:`) by its name. An index Prisma 8
+named itself (written without `map:`, so Prisma hashes its content into the
+name) is identified by its columns, each its name as JSON with its order after
+the quotes (`["placed_at" desc nulls last]`), then ` using <type>`,
+` with <options>` (JSON with its keys sorted) and ` where <predicate>` when it
+has them (`["slug"] using hash`,
 `["slug"] using btree with {"fillfactor":"70"}`), as Prisma tells its indexes
 apart, so indexes on the same columns stay apart, and a column named
 `placed_at desc` (`["placed_at desc"]`) stays apart from a sorted one; an
@@ -150,13 +171,21 @@ otherwise. See
 and [the contract](../../contracts/conventions.md) for the shape every built-in
 shares.
 
+`inputs.conventions` is deprecated
+([decision 0117](../../../.decisions/0117-conventions-are-code.md)): a team's
+conventions are code. The built-in draws them with
+[`@githubnext/projections-prisma`](../../../packages/extractors/prisma-typescript/README.md#documentation-tags)'s
+ready-made `tags()` stage, which a small TypeScript extractor composes in one
+line. A Prisma 8 contract records no documentation comments, so there's no tag
+to read.
+
 For what a tag can't say, such as `@retention 30` as a number of days, the
-built-in is composable: it is composed from the public
-[`prisma`](../../../packages/extractors/prisma/README.md) library, which keeps
-each model's, field's and enum value's comments, so a small typed program, run
-as a custom extractor, can read them and mark the tables and columns they
-describe. It doesn't fork the built-in and keeps every table, column and key it
-draws, under the same IDs. See
+built-in is composable: it is `@githubnext/projections-prisma`'s default build,
+whose readers keep each model's, field's and enum value's comments, so a small
+TypeScript extractor, run as a custom extractor, can read them and mark the
+tables and columns they describe. It doesn't fork the built-in and keeps every
+table, column and key it draws, under the same IDs. Run as a custom extractor,
+the package needs Node.js 22.12 or newer, as the SDK does. See
 [Extending](../../../packages/extractors/prisma-schema/README.md#extending).
 
 ## What a comparison shows
@@ -209,8 +238,18 @@ Because IDs come from database names, changing a table's or column's mapped name
   the revision: if the contract is out of date with its schema source, so is the
   projection. Prisma 8's documentation has CI check it with
   `prisma contract emit` and `git diff --exit-code`. A Prisma 8 schema written
-  in TypeScript (`contract.ts`) has no `.prisma` file, so it isn't detected.
-  Explore doesn't propose Prisma 8 schemas yet; name one with `schema`.
+  in TypeScript (`contract.ts`) has no `.prisma` file, so it isn't detected: run
+  `@githubnext/projections-prisma` with `inputs.contract` instead.
+- A Prisma 5–7 schema is read with the project's installed `prisma`, so a
+  comparison of another commit needs that commit's packages: with `--trust` and
+  `--remote`, the runner installs a commit's own when its JavaScript lockfile
+  differs from the working tree's. A commit whose schemas are all Prisma 8 reads
+  no installed package, so it needs no install, and a lockfile that differs
+  doesn't make its extraction approximate. Since what it reads depends on the
+  installed `prisma`, its results are cached, and reused by `adopt` after an
+  `explore --sweep`, only in the same environment. Prisma's schema engine
+  interface is undocumented: a Prisma release that changes it fails clearly
+  until a Projections release reads it.
 - A Prisma 8 contract records no source lines or documentation comments, so
   evidence names the contract without a line, and documentation-tag conventions
   find nothing. It can't tell a native type that restates its scalar's default
@@ -246,7 +285,9 @@ Because IDs come from database names, changing a table's or column's mapped name
 ## How it works
 
 See the [package README](../../../packages/extractors/prisma-schema/README.md)
-for details on the parser, supported syntax, and extraction model.
+for how it reads a project and the extraction model, and
+[`@githubnext/projections-prisma`](../../../packages/extractors/prisma-typescript/README.md)
+for the readers it runs.
 
 ## Build your own
 
@@ -259,14 +300,14 @@ want to review:
   drift, or the migration files added under `prisma/migrations`.
 - **Facts the schema does not track**, like row counts from an internal
   inventory. Ownership or personal data written in documentation comments are
-  conventions, which need no code.
+  conventions: a stage on
+  [`@githubnext/projections-prisma`](../../../packages/extractors/prisma-typescript/README.md).
 
 Try the lighter options first: `schema` or `schemas` picks one schema out of
-several, `snapshot` reads a schema exported by your own tooling, and
-`conventions` draws documentation tags as data. To change the visual layout,
-keep this extractor and write a custom renderer; to flag destructive changes
-(such as a dropped column or a field made required without a default), add a
-comparator file.
+several, and `snapshot` reads a schema exported by your own tooling. To change
+the visual layout, keep this extractor and write a custom renderer; to flag
+destructive changes (such as a dropped column or a field made required without a
+default), add a comparator file.
 
 **In VS Code**, open the Projections view, choose **+ New Projection…**, and
 select **Write a custom extractor, renderer or comparator** › **Custom

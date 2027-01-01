@@ -381,9 +381,46 @@ test('inputs.namespaces "all" keeps the default database schema in IDs', async (
   assert.equal(entity(named, 'table:public/customers')?.data?.namespace, 'public')
   assert.ok(entity(await extract(shop()), 'table:/customers'))
   await assert.rejects(extract(request('shop', files, {namespaces: 'some'})), /inputs\.namespaces must be one of "all", "named"/u)
-  await assert.rejects(extract(request('shop', files, {snapshot: 'x'})), /inputs\.snapshot isn't an option of this extractor/u)
+  await assert.rejects(
+    extract(request('shop', files, {snapshot: 'x', contract: 'c.json'})),
+    /inputs\.snapshot is an alternative to inputs\.contract/u,
+  )
   await assert.rejects(
     extract(request('shop', [], {contract: 'c.json', emit: true})),
     /inputs\.emit is an alternative to inputs\.contract/u,
   )
+})
+
+test("a late-bound namespace (unbound, or __unbound__ as earlier releases spell it) is PostgreSQL's default schema", async () => {
+  const contract = await readFile(path.join(fixtures, 'qualified-indexes/prisma/contract.json'), 'utf8')
+  const root = await mkdtemp(path.join(tmpdir(), 'projections-prisma-unbound-'))
+  const items = async (namespace: string, inputs: Record<string, unknown> = {}) => {
+    await mkdir(path.join(root, 'prisma'), {recursive: true})
+    await writeFile(path.join(root, 'prisma/contract.json'), contract.replaceAll('"public"', JSON.stringify(namespace)))
+    const extraction = await extract({root, files: ['prisma/contract.json'], inputs, trusted: false})
+    return JSON.stringify([extraction.entities, extraction.relationships])
+  }
+  try {
+    const original = await items('public')
+    assert.equal(await items('unbound'), original)
+    assert.equal(await items('__unbound__'), original)
+    assert.notEqual(await items('audit'), original)
+    // Naming every namespace names the late-bound one as the default schema it binds to.
+    assert.equal(await items('unbound', {namespaces: 'all'}), await items('public', {namespaces: 'all'}))
+  } finally {
+    await rm(root, {recursive: true, force: true})
+  }
+})
+
+test('inputs.snapshot reads a pre-exported schema in place of a contract', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'projections-prisma-snapshot-'))
+  try {
+    const exported = await extract(shop())
+    await writeFile(path.join(root, 'schema.json'), JSON.stringify(exported))
+    const snapshot = await extract({root, files: ['schema.json'], inputs: {snapshot: 'schema.json'}, trusted: false})
+    assert.deepEqual(snapshot.entities, exported.entities)
+    assert.deepEqual(snapshot.metadata, {...exported.metadata, authority: 'pre-exported database schema', snapshot: 'schema.json'})
+  } finally {
+    await rm(root, {recursive: true, force: true})
+  }
 })

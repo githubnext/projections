@@ -46,6 +46,7 @@ mod tests {
                 message: "/bin/sh exited with exit code 3".into(),
                 stdout: vec![],
                 stderr: b"token=s3cr3t\n".to_vec(),
+                words: Vec::new(),
             })
         };
         for separator in [" - ", "\n", "; ", " ", ": "] {
@@ -71,6 +72,7 @@ mod tests {
             message: "/bin/sh exited with exit code 3".into(),
             stdout: vec![],
             stderr: b"Authorization: Bearer s3cr3t\n".to_vec(),
+            words: Vec::new(),
         };
         let failed = anyhow::Error::new(tool);
         let whole = failed.to_string();
@@ -80,6 +82,7 @@ mod tests {
             message: "/bin/sh exited with exit code 3".into(),
             stdout: vec![],
             stderr: b"Authorization: Bearer s3cr3t\n".to_vec(),
+            words: Vec::new(),
         };
         let embedded = anyhow::Error::new(tool);
         let embedded = embedded.context(format!("Building failed ({whole}) again"));
@@ -93,6 +96,7 @@ mod tests {
                 message: "/bin/sh exited with exit code 3".into(),
                 stdout: vec![],
                 stderr: b"e\n".to_vec(),
+                words: Vec::new(),
             })
         };
         let error = failed().context("Reading the schema");

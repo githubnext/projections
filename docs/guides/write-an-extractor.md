@@ -159,8 +159,6 @@ The read step turns the revision's files into the typed model your stages share.
 Keep it to reading: no items yet.
 
 ```ts
-import {readFileSync} from 'node:fs'
-import {join} from 'node:path'
 import type {Request} from '@githubnext/projections-sdk/extractor'
 import {parse, printParseErrorCode, type ParseError} from 'jsonc-parser'
 
@@ -184,7 +182,7 @@ export function readTurbo(request: Request, options: Options): Turbo | undefined
   if (!request.subjectExists(options.file)) return undefined
   // turbo.json may hold comments and trailing commas, which JSON.parse rejects.
   const errors: ParseError[] = []
-  const json = parse(readFileSync(join(request.root, options.file), 'utf8'), errors, {allowTrailingComma: true}) as {
+  const json = parse(request.readText(options.file), errors, {allowTrailingComma: true}) as {
     tasks?: Record<string, {dependsOn?: string[]; cache?: boolean; persistent?: boolean; outputs?: string[]}>
   }
   if (errors.length > 0) {
@@ -204,9 +202,9 @@ export function readTurbo(request: Request, options: Options): Turbo | undefined
 What the request gives you:
 
 - `request.root` is the project's directory in the revision being extracted,
-  your working tree or another commit's copy. Read files by path under it, never
-  relative to the current directory or to your script, which in a comparison
-  belong to only one of the two revisions.
+  your working tree or another commit's copy. Paths you give the request are
+  relative to it, never to the current directory or to your script, which in a
+  comparison belong to only one of the two revisions.
 - `request.files()` lists the revision's own files, relative to `root`. Use it
   to find files rather than walking `root`, which also holds `node_modules` and
   other files Git ignores. `request.checkout` is where the project's
@@ -214,10 +212,12 @@ What the request gives you:
   own packages.
 - `request.readText(path)` and `request.readBytes(path)` read one of those
   files: within the definition's scope, never through a symbolic link, and only
-  a file of the revision, so a file Git ignores isn't read. A built-in that
-  declares `access: files` may be given a commit as Git objects, with nothing on
-  disk: `request.files()` lists its tree and these read its blobs with `git`,
-  while `request.root` says the request has none.
+  a file of the revision, so a file Git ignores isn't read. Read the revision
+  only through them, never `readFileSync`, which follows links
+  ([keep an extractor safe](extractor-safety.md)). A built-in that declares
+  `access: files` may be given a commit as Git objects, with nothing on disk:
+  `request.files()` lists its tree and these read its blobs with `git`, while
+  `request.root` says the request has none.
 - `request.subjectExists(path)` (and `request.subjectMatches(glob)`) checks
   whether the file your projection describes is in this revision. When it isn't,
   return no items: the extraction is then `absent`, with the path in
@@ -237,6 +237,7 @@ read step can load it from the examined revision and ask the library about it,
 as its own tools do, rather than parse the source:
 
 ```ts
+import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 
 const schema: Record<string, unknown> = await import(pathToFileURL(join(request.root, options.schema)).href)

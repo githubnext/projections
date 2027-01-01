@@ -120,6 +120,9 @@ fn invalid_swift_path(error: &anyhow::Error) -> anyhow::Error {
 pub(crate) fn check_mode(mode: &Mode) -> Result<()> {
     match mode {
         Mode::Static => Ok(()),
+        Mode::Imported(path) if rooted(path) => Err(invalid_manifest_json_path(&anyhow::anyhow!(
+            "inputs.manifestJsonPath names a file relative to the project, not {path}"
+        ))),
         Mode::Imported(path) => text(&json!(path), "inputs.manifestJsonPath")
             .map(|_| ())
             .map_err(|error| invalid_manifest_json_path(&error)),
@@ -133,4 +136,34 @@ pub(crate) fn check_mode(mode: &Mode) -> Result<()> {
 /// compiles and runs the manifest.
 pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("manifest").and_then(Value::as_str) == Some("dump-package")
+}
+
+/// The definition's inputs as a Starlark script's `pipeline(options, inputs)` receives them (experimental): all of them,
+/// the built-in's own and any the script reads for its own settings, untouched.
+#[cfg(feature = "scripts")]
+pub(crate) fn script_inputs(definition: &Value) -> Value {
+    match &definition["inputs"] {
+        Value::Null => serde_json::json!({}),
+        inputs => inputs.clone(),
+    }
+}
+
+/// The [`Options`] a script's stage factory is given, read and checked as the inputs of the same names are, so a
+/// factory fails as the definition would: a `None` is left unset.
+#[cfg(feature = "scripts")]
+pub(crate) fn stage_options(given: &Value) -> Result<Options> {
+    let inputs: serde_json::Map<String, Value> = given
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(_, value)| !value.is_null())
+        .map(|(name, value)| (name.clone(), value.clone()))
+        .collect();
+    options(&serde_json::json!({ "inputs": inputs }))
+}
+
+/// Whether `path` starts at a root (`/tmp/x`), or on Windows a share or drive (`\\share\x`, `C:\x`), so it can't be
+/// relative to the project: as the SDK's paths read it, where `:` and `\` are a file name's own elsewhere.
+fn rooted(path: &str) -> bool {
+    path.starts_with('/') || (cfg!(windows) && (path.starts_with('\\') || path.as_bytes().get(1) == Some(&b':')))
 }

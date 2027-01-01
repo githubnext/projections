@@ -41,7 +41,8 @@ const EXTRACT_NODE: &str = include_str!("../../templates/extract.mjs");
 const EXTRACT_PYTHON: &str = include_str!("../../templates/extract.py");
 const EXTRACT_GO: &str = include_str!("../../templates/extract.go");
 const EXTRACT_JAVA: &str = include_str!("../../templates/Extract.java");
-const EXTRACT_SWIFT: &str = include_str!("../../templates/extract.swift");
+const SWIFT_PACKAGE: &str = include_str!("../../templates/swift/Package.swift");
+const EXTRACT_SWIFT: &str = include_str!("../../templates/swift/Extract.swift");
 const COMPARATOR: &str = include_str!("../../templates/starter.comparator.yaml");
 const COMPARATOR_TESTS: &str = include_str!("../../templates/starter.comparator.test.yaml");
 /// The custom renderer package, relative to its directory.
@@ -74,18 +75,33 @@ pub enum Language {
     /// A Java program run by Java's source launcher, with the Java extractor SDK the runner puts on its class path.
     Java,
     Go,
-    /// A Swift script, which speaks the extractor protocol itself: Swift has no extractor SDK yet.
+    /// A Swift package that `swift run` builds and runs, on the Swift extractor SDK, which the runner gives its manifest.
     Swift,
 }
 
 impl Language {
+    /// The starter's program, relative to its folder: the file the command names, or the package's manifest.
     fn file(self) -> &'static str {
         match self {
             Self::Node => "extract.mjs",
             Self::Python => "extract.py",
             Self::Java => "Extract.java",
             Self::Go => "extract.go",
-            Self::Swift => "extract.swift",
+            Self::Swift => "Package.swift",
+        }
+    }
+    /// The starter's files beside its program, relative to its folder, and their templates.
+    fn companions(self) -> &'static [(&'static str, &'static str)] {
+        match self {
+            Self::Node | Self::Python | Self::Java | Self::Go => &[],
+            Self::Swift => &[("Sources/Extract.swift", EXTRACT_SWIFT)],
+        }
+    }
+    /// What the definition declares the starter's sources: its program, and a Swift package's sources too.
+    fn sources(self, program: &str) -> Vec<String> {
+        match self {
+            Self::Node | Self::Python | Self::Java | Self::Go => vec![program.to_owned()],
+            Self::Swift => vec![program.to_owned(), format!("{}/Sources", folder(program))],
         }
     }
     fn command(self, program: &str) -> Value {
@@ -95,7 +111,13 @@ impl Language {
             // The JDK warns once that the SDK's Java 22 classes call the operating system: the flag says it may.
             Self::Java => json!(["java", "--enable-native-access=ALL-UNNAMED", program]),
             Self::Go => json!(["go", "run", program]),
-            Self::Swift => json!(["swift", program]),
+            // The package's folder, which `swift run` builds; the runner names where it builds.
+            Self::Swift => json!([
+                "swift",
+                "run",
+                "--package-path",
+                program.rsplit_once('/').map_or(".", |(folder, _)| folder)
+            ]),
         }
     }
     /// The `execution` settings its definition starts with. `go run` and
@@ -124,9 +146,14 @@ impl Language {
             Self::Python => EXTRACT_PYTHON,
             Self::Java => EXTRACT_JAVA,
             Self::Go => EXTRACT_GO,
-            Self::Swift => EXTRACT_SWIFT,
+            Self::Swift => SWIFT_PACKAGE,
         }
     }
+}
+
+/// The folder holding a starter's `program`: its declared path's directory.
+fn folder(program: &str) -> &str {
+    program.rsplit_once('/').map_or(".", |(folder, _)| folder)
 }
 
 pub enum Extractor {
@@ -264,37 +291,26 @@ fn skill(root: &Path, options: &crate::skill::install::Options, report: &mut Rep
     Ok(())
 }
 
-/// Where projection `id`'s definition is: the one file that defines it in
-/// either of the project's definition directories, in either layout (a flat
-/// one, deprecated, gets the parts added where it is), else a new folder's
-/// `projection.json` in `directory`. More than one is an error.
+/// Where projection `id`'s definition is: its folder's `projection.json` in
+/// whichever of the project's definition directories has one, else a new
+/// folder's `projection.json` in `directory`. More than one is an error, and so
+/// is a file in the flat layout that defines it, which has to move first.
 fn definition_file(root: &Path, directory: &str, id: &str) -> Result<String> {
-    let mut found = Vec::new();
-    for candidate in crate::project::directories() {
-        let folder = crate::layout::folder_definition(&candidate, id);
-        let flat = crate::layout::flat_definition(&candidate, id);
-        if exists(root, &folder) {
-            found.push((folder.clone(), None));
-        }
-        // The environment file is never a definition, whatever the ID.
-        if exists(root, &flat) && crate::layout::classify(&format!("{id}.json")).is_some() {
-            found.push((flat, Some(folder)));
-        }
+    if let Some(error) = crate::layout::flat_file_in_the_way(root, id) {
+        bail!("{error}");
     }
+    let found: Vec<String> = crate::project::directories()
+        .into_iter()
+        .map(|candidate| crate::layout::folder_definition(&candidate, id))
+        .filter(|folder| exists(root, folder))
+        .collect();
     match found.as_slice() {
         [] => Ok(crate::layout::folder_definition(directory, id)),
-        [(path, None)] => Ok(path.clone()),
-        [(flat, Some(folder))] => {
-            eprintln!("{}", crate::layout::flat_warning(flat, folder));
-            Ok(flat.clone())
-        }
-        [..] => {
-            let paths: Vec<&str> = found.iter().map(|(path, _)| path.as_str()).collect();
-            bail!(
-                "Projection {id} is defined more than once, in {}: keep its folder's projection.json and delete the others",
-                paths.join(" and ")
-            )
-        }
+        [path] => Ok(path.clone()),
+        [..] => bail!(
+            "Projection {id} is defined more than once, in {}: keep one folder's projection.json and delete the others",
+            found.join(" and ")
+        ),
     }
 }
 

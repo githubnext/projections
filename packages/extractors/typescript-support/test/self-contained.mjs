@@ -17,14 +17,18 @@ const built = path.join(packageRoot, 'dist/extractor.mjs')
 try {
   const text = await readFile(built, 'utf8')
   const builtins = new Set(builtinModules.flatMap(name => [name, `node:${name}`]))
-  const specifiers = [...text.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*)["']([^"']+)["']/gu)].map(match => match[1])
+  // A specifier is one name or path, never text with spaces or escapes: the bundled SDK's own strings (`'from' in item`)
+  // can follow these words too.
+  const specifiers = [...text.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*)["']([\w@./:-]+)["']/gu)].map(match => match[1])
   assert.ok(specifiers.length > 0)
   assert.deepEqual(
     specifiers.filter(specifier => !builtins.has(specifier)),
     [],
     'The helper imports only Node.js built-ins',
   )
-  assert.doesNotMatch(text, /@githubnext\/projections-/u, 'No Projections npm packages are referenced')
+  // No Projections npm package is named as a module, even one loaded indirectly; prisma-schema's failures may name
+  // @githubnext/projections-prisma, which the helper bundles, in their words.
+  assert.doesNotMatch(text, /(["'\x60])@githubnext\/projections-[\w./-]*\1/u, 'No Projections npm packages are referenced')
 
   const helper = path.join(root, 'helper/extractor.mjs')
   await mkdir(path.dirname(helper), {recursive: true})

@@ -2,6 +2,7 @@ import {createContext, useCallback, useState, type KeyboardEventHandler, type Re
 import {Ellipsis} from 'lucide-react'
 import {cn} from './lib/utils.js'
 import {ToolbarPopover} from './toolbar-popover.js'
+import {useHostMessages} from './messages.js'
 
 /** Closes the enclosing `MoreMenu`, for example once a person picks a view in it. */
 export const MoreContext = createContext<(() => void) | null>(null)
@@ -17,13 +18,14 @@ export const closeOn = (role: string, close: (() => void) | null) => (event: {ta
  * closes it.
  */
 export function MoreMenu({children}: {children: ReactNode}) {
+  const words = useHostMessages()
   const [open, setOpen] = useState(false)
   const close = useCallback(() => setOpen(false), [])
   return (
     <ToolbarPopover
       icon={<Ellipsis />}
-      label="More"
-      title="More"
+      label={words['toolbar.more']}
+      title={words['toolbar.more']}
       className="ph-more"
       contentClassName="pj:w-72 pj:max-h-[min(32rem,var(--radix-popover-content-available-height))] pj:overflow-y-auto"
       open={open}
@@ -68,11 +70,12 @@ export function Toolbar({
   onKeyDown?: KeyboardEventHandler<HTMLElement> | undefined
   rows?: boolean
 }) {
+  const words = useHostMessages()
   return (
     <div
       ref={ref}
       role="group"
-      aria-label="Projection toolbar"
+      aria-label={words['toolbar.label']}
       {...(onKeyDown ? {onKeyDown, tabIndex: -1} : {})}
       data-fit={rows ? 'column' : 'row'}
       className={cn(
@@ -87,18 +90,18 @@ export function Toolbar({
 }
 
 /**
- * One planned line of a `rows` `Toolbar`: blocks in a row that never wraps. A `centred` row holds three blocks and
- * centres the middle one on the whole row, the first at its start and the last at its end; the blocks beside it get
+ * One planned line of a `rows` `Toolbar`: blocks in a row that never wraps. A `centered` row holds three blocks and
+ * centers the middle one on the whole row, the first at its start and the last at its end; the blocks beside it get
  * equal halves of what is left, so each is laid out within its half.
  */
-export function ToolbarRow({children, className, centred = false}: {children: ReactNode; className?: string; centred?: boolean}) {
+export function ToolbarRow({children, className, centered = false}: {children: ReactNode; className?: string; centered?: boolean}) {
   return (
     <div
-      data-fit={centred ? 'centre' : 'row'}
-      data-centred={centred || undefined}
+      data-fit={centered ? 'center' : 'row'}
+      data-centered={centered || undefined}
       className={cn(
         'ph-toolbar-row pj:min-w-0 pj:items-center pj:gap-1.5',
-        centred ? 'pj:grid pj:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]' : 'pj:flex pj:flex-nowrap',
+        centered ? 'pj:grid pj:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]' : 'pj:flex pj:flex-nowrap',
         className,
       )}
     >

@@ -1,11 +1,11 @@
 import {defaultThemeTokens, themeTokenSetVersion, type ColorMode, type RendererTheme} from '@githubnext/projections-renderer-sdk/protocol'
 
 /**
- * The host's default theme for a color mode: every token of the current
- * token set, with individual tokens overridden (for example by a design
- * system's values).
+ * The renderer theme for a color mode: every token of the current token set,
+ * with individual tokens overridden (by a theme's, an embedding host's or a
+ * design system's values).
  */
-export function hostTheme(colorMode: ColorMode, overrides: Record<string, string> = {}): RendererTheme {
+export function rendererTheme(colorMode: ColorMode, overrides: Record<string, string> = {}): RendererTheme {
   return {colorMode, version: themeTokenSetVersion, tokens: {...defaultThemeTokens(colorMode), ...overrides}}
 }
 

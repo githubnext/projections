@@ -7,6 +7,7 @@
 // opens in an editor, a built-in part its bundled documentation in the Markdown preview (docs.ts); its page on GitHub
 // is only Open Documentation on GitHub, from the row's context menu or inline action.
 import * as vscode from 'vscode'
+import type {Disposable} from './disposable.js'
 import type {Sidebar} from './sidebar.js'
 import {bundledDocsUri} from './docs.js'
 import {partDocs, type DocsIndex} from './projections/docs.js'
@@ -68,7 +69,7 @@ export class DefinitionView implements vscode.TreeDataProvider<Node>, vscode.Dis
   /** The shown projection's definition model, for the definition it was read from. */
   private model: {key: string; nodes: DefinitionNode[]} | undefined
   private loading: Promise<void> | undefined
-  private readonly disposables: vscode.Disposable[] = []
+  private readonly disposables: Disposable[] = []
   private timer: ReturnType<typeof setTimeout> | undefined
 
   private readonly host: DefinitionHost

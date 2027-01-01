@@ -70,6 +70,12 @@ test('a fragment names its section and holds one-line list items', () => {
   assert.deepEqual(parsed.fragment, {file: 'changelog.d/12.md', section: 'fixes', lines: ['- **A fix** (#12). Why.', '  - A detail.']})
 })
 
+test('a fragment that names a section by its earlier key goes in the section it became', () => {
+  const parsed = parseFragment('changelog.d/12-behaviour-changes.md', fragment('behaviour-changes', '- **Changed** (#12).'))
+  assert.deepEqual(parsed.problems, [])
+  assert.equal(parsed.fragment?.section, 'behavior-changes')
+})
+
 test('release notes hold no text GitHub Actions masks, which would empty the release plan output', () => {
   const masked = (line: string) => parseFragment('changelog.d/12.md', fragment('fixes', line)).problems.map(({line: at}) => at)
   for (const line of [
@@ -119,9 +125,9 @@ test('notes list sections in order, fragments by pull request number then slug, 
     '100.md': fragment('fixes', '- **Fix 100** (#100).'),
     '9.md': fragment('fixes', '- **Fix 9** (#9).'),
     'alpha.md': fragment('fixes', '- **Slug a** (#201).'),
-    '50.md': fragment('behaviour-changes', '- **Changed** (#50).'),
+    '50.md': fragment('behavior-changes', '- **Changed** (#50).'),
     '51.md': fragment('renderer-authors', '- **Renamed** (#51).'),
-    'intro.md': fragment('intro', 'Projections 0.3.2 fixes things.', '', 'Read the behaviour changes.'),
+    'intro.md': fragment('intro', 'Projections 0.3.2 fixes things.', '', 'Read the behavior changes.'),
   })
   try {
     const {fragments, problems} = readFragments(root)
@@ -130,8 +136,8 @@ test('notes list sections in order, fragments by pull request number then slug, 
       renderSection(fragments, '0.3.2'),
       `${[
         '## v0.3.2',
-        'Projections 0.3.2 fixes things.\n\nRead the behaviour changes.',
-        '### Behaviour changes in 0.3.2',
+        'Projections 0.3.2 fixes things.\n\nRead the behavior changes.',
+        '### Behavior changes in 0.3.2',
         '- **Changed** (#50).',
         '### For renderer authors in 0.3.2',
         'Upgrade `@githubnext/projections-sdk` to `https://github.com/githubnext/projections/releases/download/v0.3.2/githubnext-projections-sdk-0.3.2.tgz` together with the 0.3.2 CLI.\n\n- **Renamed** (#51).',
@@ -139,7 +145,7 @@ test('notes list sections in order, fragments by pull request number then slug, 
         '- **Fix 9** (#9).\n- **Fix 100** (#100).\n- **Slug a** (#201).\n- **Slug z** (#200).',
       ].join('\n\n')}\n`,
     )
-    assert.match(renderSection(fragments), /^## Unreleased\n[\s\S]*\n### Behaviour changes\n/u)
+    assert.match(renderSection(fragments), /^## Unreleased\n[\s\S]*\n### Behavior changes\n/u)
   } finally {
     rmSync(root, {recursive: true, force: true})
   }
@@ -169,7 +175,7 @@ test("a release after its prerelease adds to the prerelease's notes, in section 
     beta,
     readFragmentsOf({
       '9.md': fragment('fixes', '- **Final fix** (#9).'),
-      '10.md': fragment('behaviour-changes', '- **Changed** (#10).'),
+      '10.md': fragment('behavior-changes', '- **Changed** (#10).'),
     }),
     '0.3.2',
   )
@@ -182,7 +188,7 @@ test("a release after its prerelease adds to the prerelease's notes, in section 
       '',
       '## v0.3.2',
       '',
-      '### Behaviour changes in 0.3.2',
+      '### Behavior changes in 0.3.2',
       '',
       '- **Changed** (#10).',
       '',
@@ -194,6 +200,39 @@ test("a release after its prerelease adds to the prerelease's notes, in section 
       '',
     ].join('\n'),
   )
+})
+
+test("a release adds to a prerelease's section under its earlier title instead of starting a second one", () => {
+  const beta = [
+    '# Changelog',
+    '',
+    '## v0.3.2',
+    '',
+    'Read [Behaviour changes in 0.3.2](#behaviour-changes-in-032).',
+    '',
+    '### Behaviour changes in 0.3.2',
+    '',
+    '- **Beta change** (#8).',
+    '',
+    '### Fixes',
+    '',
+    '- **Beta fix** (#7).',
+    '',
+    changelog.slice(changelog.indexOf('## v0.3.1')),
+  ].join('\n')
+  const final = assembleChangelog(
+    beta,
+    readFragmentsOf({
+      '9.md': fragment('behavior-changes', '- **Final change** (#9).'),
+      '10.md': fragment('renderer-authors', '- **Renamed** (#10).'),
+    }),
+    '0.3.2',
+  )
+  const notes = final.slice(0, final.indexOf('## v0.3.1'))
+  assert.ok(!notes.includes('### Behavior changes'), notes)
+  assert.ok(notes.includes('### Behaviour changes in 0.3.2\n\n- **Beta change** (#8).\n- **Final change** (#9).\n\n'), notes)
+  assert.ok(notes.indexOf('### For renderer authors in 0.3.2') > notes.indexOf('### Behaviour changes in 0.3.2'), notes)
+  assert.ok(notes.indexOf('### For renderer authors in 0.3.2') < notes.indexOf('### Fixes'), notes)
 })
 
 test('a fragment problem stops the release step before anything changes, and the gate reports a hand-written Unreleased section', () => {
@@ -244,7 +283,7 @@ test("a prerelease's notes name its base version but its own tarball, and the fi
 })
 
 test("a final release that adds a section after the prerelease's last keeps one blank line before the next release", () => {
-  const beta = assembleChangelog(changelog, readFragmentsOf({'8.md': fragment('behaviour-changes', '- **Changed** (#8).')}), '0.3.2-beta.1')
+  const beta = assembleChangelog(changelog, readFragmentsOf({'8.md': fragment('behavior-changes', '- **Changed** (#8).')}), '0.3.2-beta.1')
   const final = assembleChangelog(beta, readFragmentsOf({'9.md': fragment('fixes', '- **Fix** (#9).')}), '0.3.2')
   assert.ok(final.includes('### Fixes\n\n- **Fix** (#9).\n\n## v0.3.1'), final)
 })

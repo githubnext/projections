@@ -112,7 +112,7 @@ test('a case reads its case.yaml, and its repository is repo/, before/ and after
     assert.deepEqual(
       broken.problems.toSorted(),
       [
-        "requires names cobol, which isn't a toolchain this runner knows: go, python, java, dotnet, node",
+        "requires names cobol, which isn't a toolchain this runner knows: go, python, java, dotnet, node, php",
         'case.yaml has an unknown field, surprise',
         'case.yaml has no description',
         'trust is true or false',

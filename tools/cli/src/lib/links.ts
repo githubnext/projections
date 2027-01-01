@@ -154,7 +154,7 @@ export function markdownLinkProblems(root: string, files: readonly string[]): Pr
     if (text === undefined) continue
     for (const link of links(text)) {
       if (external(link.target)) continue
-      // A fragment's own anchors name headings the release assembles (Behaviour changes in 0.3.2), so they are
+      // A fragment's own anchors name headings the release assembles (Behavior changes in 0.3.2), so they are
       // checked in CHANGELOG.md after it does.
       if (isFragment(file) && link.target.startsWith('#')) continue
       const message = resolveTarget(root, pages, linkBase(file), link.target, file)

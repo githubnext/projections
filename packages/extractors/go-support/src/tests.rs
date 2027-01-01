@@ -135,6 +135,7 @@ impl Fake {
                             &Failed {
                                 summary: "go list failed".into(),
                                 first,
+                                words: Vec::new(),
                             },
                             &[],
                         );
@@ -142,6 +143,7 @@ impl Fake {
                             message: "go exited with exit code 1".into(),
                             stdout: report.to_string().into_bytes(),
                             stderr: failure.as_bytes().to_vec(),
+                            words: Vec::new(),
                         }
                         .into());
                     }

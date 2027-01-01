@@ -3,7 +3,7 @@
 // kit's components read them through `useKitMessage`. The IDs are the contract: renaming or removing one is a breaking
 // change, and a new word the kit shows gets one here.
 //
-// A message with arguments (a count, a noun, a name) is a Unicode MessageFormat 2 message (decision 0095), formatted
+// A message with arguments (a count, a noun, a name) is a Unicode MessageFormat 2 message (decision 0099), formatted
 // by the renderer SDK (`formatMessage`) with the `kit` functions that word nouns (`:kit:noun`), lists
 // (`:kit:list`) and case (`:kit:case`); `KitMessageArguments` says what each takes. The guide to the kit's words lists the few that still say
 // their English (docs/guides/renderer-kit-words.md). Don't compose new sentences from fragments.
@@ -12,10 +12,14 @@ import {
   formatMessageParts,
   generatedLabel,
   generatedTitle,
+  isLocaleTag,
+  localeChain,
   messageArguments,
+  messageResolver,
   messageWord,
   noChangesWords,
   variedBeyondLabel,
+  type MessageFormatting,
   type MessageNoun,
   type MessageWord,
   type MessagePiece,
@@ -225,6 +229,68 @@ renamed {{Renamed · {$count}}}
   /** What a changed generated passage says when only its reason (`why`) changed, not its wording (`GeneratedText`). */
   'generated.same-wording': '{$why}; the wording is the same',
   /**
+   * A graph card's accessible name: `Inspect` when it is a control (`action`: `inspect`, else `none`), then its kind
+   * line (`kind`, empty without one) and its `label`.
+   */
+  'graph.card': `.input {$action :string}
+.input {$kind :string}
+.match $action $kind
+inspect || {{Inspect {$label}}}
+inspect * {{Inspect {$kind} {$label}}}
+* || {{{$label}}}
+* * {{{$kind} {$label}}}`,
+  /** A relationship's accessible name: `Inspect relationship` when it is a control (`action`: `inspect`), and its `name`. */
+  'graph.relationship': `.input {$action :string}
+.match $action
+inspect {{Inspect relationship {$name}}}
+* {{Relationship {$name}}}`,
+  /** An accessible name's clauses (`clauses`: its name, then what it says of the item), joined: `Inspect job build, Added`. */
+  'graph.clauses': '{$clauses :kit:list type=unit}',
+  /** A renamed card's clause in its accessible name, with its `label` before. */
+  'graph.was': 'was {$label}',
+  /** The clause of a rewired relationship's accessible name for its old route. */
+  'graph.old-endpoints': 'old endpoints',
+  /** The clause of a rewired relationship's accessible name for its new route. */
+  'graph.new-endpoints': 'new endpoints',
+  /** How many of a tray's cards (`count`) show a `change`, in its accessible name: `3 added`. */
+  'graph.tray-change': `.input {$count :integer}
+.input {$change :string}
+.match $change
+added {{{$count} added}}
+removed {{{$count} removed}}
+modified {{{$count} modified}}
+renamed {{{$count} renamed}}
+* {{{$count} {$change}}}`,
+  /** A changed field's line in an accessible name: its `field`, then its value `before` and `after`. */
+  'field.modified': '{$field} {$before} to {$after}',
+  /** An added field's line in an accessible name: its `field` and `value`. */
+  'field.added': '{$field} {$value} added',
+  /** A removed field's line in an accessible name: its `field` and `value`. */
+  'field.removed': '{$field} {$value} removed',
+  /**
+   * A changed list field's line in an accessible name: its `field`, the members it lost (`removed`) and gained
+   * (`added`), either of which may be empty.
+   */
+  'field.members': `.local $lost = {$removed :kit:list serial=false}
+.local $gained = {$added :kit:list serial=false}
+.input {$change :string}
+.match $change
+both {{{$field} {$lost} removed and {$gained} added}}
+removed {{{$field} {$lost} removed}}
+* {{{$field} {$gained} added}}`,
+  /** A changed value for assistive technology, around its two values as drawn: `was 1.6, now 1.7`. */
+  'value.was-now': 'was {$before}, now {$after}',
+  /** A value the change removed, for assistive technology, before it as drawn. */
+  'value.was': 'was {$before}',
+  /** A value the change added, for assistive technology, before it as drawn. */
+  'value.now': 'now {$after}',
+  /** A member a list gained, for assistive technology, before it as drawn. */
+  'value.added': 'added {$value}',
+  /** A member a list lost, for assistive technology, before it as drawn. */
+  'value.removed': 'removed {$value}',
+  /** A route's changed request method, for assistive technology, before its pills as drawn (`HttpMethod`): `Modified: method GET to POST, `. */
+  'route.method-changed': '{{Modified: method {$before} to {$after}, }}',
+  /**
    * A status a domain words in several parts (`parts`), drawn as one string in sentence case (`statusLine`):
    * `Moved, replace and import`. The kit's own renamed and changed status is a whole message instead
    * (`status.renamed-and-modified`).
@@ -294,6 +360,36 @@ export interface KitMessageArguments {
   'graph.status-count': {count: number; status: string}
   /** The passage's reason, worded. */
   'generated.same-wording': {why: string}
+  /** Whether the card is a control (`inspect`) or not (`none`), its kind line (empty without one) and its label. */
+  'graph.card': {action: 'inspect' | 'none'; kind: string; label: string}
+  /** Whether the relationship is a control (`inspect`) or not (`none`), and its name. */
+  'graph.relationship': {action: 'inspect' | 'none'; name: string}
+  /** The accessible name's clauses, in order. */
+  'graph.clauses': {clauses: readonly string[]}
+  /** The card's label before it was renamed. */
+  'graph.was': {label: string}
+  /** How many cards show the change, and the change. */
+  'graph.tray-change': {count: number; change: string}
+  /** The field's name (and phrase), and its values. */
+  'field.modified': {field: string; before: string; after: string}
+  /** The field's name (and phrase), and its value. */
+  'field.added': {field: string; value: string}
+  /** The field's name (and phrase), and its value. */
+  'field.removed': {field: string; value: string}
+  /** The field's name (and phrase), the members it lost and gained, and which it has (`both`, `removed`, `added`). */
+  'field.members': {field: string; removed: readonly string[]; added: readonly string[]; change: 'both' | 'removed' | 'added'}
+  /** The values as drawn, before and after. */
+  'value.was-now': {before: unknown; after: unknown}
+  /** The value as drawn. */
+  'value.was': {before: unknown}
+  /** The value as drawn. */
+  'value.now': {after: unknown}
+  /** The member as drawn. */
+  'value.added': {value: unknown}
+  /** The member as drawn. */
+  'value.removed': {value: unknown}
+  /** The methods before and after. */
+  'route.method-changed': {before: string; after: string}
   /** The status's parts' words, each said once, in order. */
   'status.joined': {parts: readonly (string | MessageWord)[]}
 }
@@ -304,6 +400,15 @@ export interface KitMessageArguments {
  */
 export function kitWord(text: string): MessageWord {
   return messageWord(text, kitMessagesLocale)
+}
+
+/**
+ * `text`, formatted from the kit's message `id` in `messages`, as an argument of another of its messages (a fold's count
+ * in `Hide {$label}`): a word of the locale that message was found in (`localeOf`), so a translated count inside an
+ * English fallback is isolated as another language's words.
+ */
+export function kitMessageWord(text: string, messages: KitMessages, id: KitMessageId): MessageWord {
+  return messageWord(text, localeOf(messages, id))
 }
 
 /**
@@ -355,6 +460,22 @@ const blankable: ReadonlySet<KitMessageId> = new Set(['legend.entity-kinds'])
 function argumentProblem(id: KitMessageId, override: string): string | undefined {
   const english = englishArguments.get(id)
   if (!english) return undefined
+  return argumentsDiffer(english, override)
+}
+
+/** No arguments: what the English of a message without arguments takes, which its translation must take too. */
+const noArguments: ReadonlySet<string> = new Set()
+
+/**
+ * What is wrong with a catalog's wording of a message, if anything: every wording in a catalog is MessageFormat 2, one
+ * of a message without arguments included, so it must parse and take none.
+ */
+function translationProblem(id: KitMessageId, wording: string): string | undefined {
+  return argumentsDiffer(englishArguments.get(id) ?? noArguments, wording)
+}
+
+/** What is wrong with `override` against the arguments its English takes (`english`), if anything. */
+function argumentsDiffer(english: ReadonlySet<string>, override: string): string | undefined {
   let names: ReadonlySet<string>
   try {
     names = messageArguments(override)
@@ -365,6 +486,14 @@ function argumentProblem(id: KitMessageId, override: string): string | undefined
   if (same) return undefined
   const named = (set: ReadonlySet<string>) => [...set].map(name => `$${name}`).join(', ') || 'no arguments'
   return `takes ${named(names)}, not the English's ${named(english)}`
+}
+
+/**
+ * What is wrong with `override` as a wording of `english`, if anything: it isn't MessageFormat 2, or takes other
+ * arguments than the English.
+ */
+export function argumentsProblem(english: string, override: string): string | undefined {
+  return argumentsDiffer(messageArguments(english), override)
 }
 
 /**
@@ -384,18 +513,104 @@ export function kitMessageProblems(overrides: Partial<Record<KitMessageId, strin
 /** Replacements that already reported their problem, so each reports once. */
 const reported = new Set<string>()
 
-/** Whether `override` replaces the English for `id`: a string, not blank unless blank means something there, and well formed. */
-function replaces(id: KitMessageId, override: unknown): override is string {
+/**
+ * Whether `override` replaces the English for `id`: a string, not blank unless blank means something there, and well
+ * formed. `where` names the catalog it came from in what it reports.
+ */
+function replaces(id: KitMessageId, override: unknown, where: string, translated = false): override is string {
   if (typeof override !== 'string') return false
   if (override.trim() === '' && !blankable.has(id)) return false
-  const problem = argumentProblem(id, override)
+  const problem = translated ? translationProblem(id, override) : argumentProblem(id, override)
   if (problem === undefined) return true
-  if (!reported.has(`${id}\u0000${override}`)) {
-    reported.add(`${id}\u0000${override}`)
+  if (!reported.has(`${where}\u0000${id}\u0000${override}`)) {
+    reported.add(`${where}\u0000${id}\u0000${override}`)
     // eslint-disable-next-line no-console -- a renderer author's mistake: the message says its English instead
-    console.error(`MountOptions.messages['${id}'] ${problem}; the English is used instead.`)
+    console.error(`${where}['${id}'] ${problem}; the English is used instead.`)
   }
   return false
+}
+
+/** Each kit message's locale where it isn't English (the kit's catalog's language), by the words it is in. */
+const messageLocales = new WeakMap<KitMessages, Readonly<Partial<Record<KitMessageId, string>>>>()
+
+/** The locale `messages` says `id` in: the one its words were found in (`resolveKitMessages`), else English. */
+export function localeOf(messages: KitMessages, id: KitMessageId): string {
+  return messageLocales.get(messages)?.[id] ?? kitMessagesLocale
+}
+
+/**
+ * The kit's words in one language: some or all of its messages by ID (`kitMessages`), each MessageFormat 2. Its type
+ * comes from the English catalog, so an ID the kit doesn't have fails to type-check.
+ */
+export type KitCatalog = Partial<Record<KitMessageId, string>>
+
+/** Catalogs of the kit's words by BCP 47 locale (`{fr: {'status.added': 'Ajouté'}}`): `MountOptions.catalogs`. */
+export type KitCatalogs = Readonly<Record<string, KitCatalog>>
+
+/** Where the kit's words come from besides its own English (`resolveKitMessages`). */
+export interface KitMessageSources {
+  /** The frame's BCP 47 locale (`init.locale`), whose chain (`localeChain`) the words are found in; English by default. */
+  locale?: string | undefined
+  /** Catalogs by locale (`MountOptions.catalogs`), each word found in the frame's chain before the kit's English. */
+  catalogs?: Readonly<Record<string, Readonly<Record<string, string | undefined>>>> | undefined
+  /**
+   * The definition's catalogs by locale, as the host sends them (`RendererEnvironment.messages.definition`): its
+   * rewording of the kit's words for its projection, found in each locale of the chain before the renderer's catalogs.
+   */
+  definition?: Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined
+}
+
+/**
+ * What a plain JavaScript caller's `catalogs` and `messages` would fail to type-check for: a locale that isn't a BCP 47
+ * tag, and an ID neither the kit (`kitMessages`) nor the renderer's own `words` has, each said as where it is
+ * (`catalogs['fr']['status.adde']`). Empty when they're sound.
+ */
+export function kitCatalogProblems(
+  catalogs: Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined,
+  messages?: Readonly<Record<string, unknown>>,
+  words?: Readonly<Record<string, unknown>>,
+): string[] {
+  const known = (id: string) => isKitMessageId(id) || (words !== undefined && Object.hasOwn(words, id))
+  const unknown = (where: string, catalog: Readonly<Record<string, unknown>>) =>
+    Object.keys(catalog).flatMap(id => (known(id) ? [] : [`${where}['${id}'] is neither the kit's message nor the renderer's (words)`]))
+  return [
+    ...unknown('messages', messages ?? {}),
+    ...Object.entries(catalogs ?? {}).flatMap(([locale, catalog]) => [
+      ...(isLocaleTag(locale) ? [] : [`catalogs['${locale}'] isn't a BCP 47 locale`]),
+      ...unknown(`catalogs['${locale}']`, catalog),
+    ]),
+  ]
+}
+
+/** One locale's catalog with only the entries that replace the kit's words (`replaces`), each named by `where` in what it reports. */
+function wellFormed(catalog: Readonly<Record<string, string | undefined>>, where: string): KitCatalog {
+  return Object.fromEntries(kitMessageIds.flatMap(id => (replaces(id, catalog[id], where) ? [[id, catalog[id]]] : [])))
+}
+
+/**
+ * The catalog of `locale` with only the entries that word the kit's messages, each MessageFormat 2 taking its English's
+ * arguments: a message without arguments is formatted here, in `locale`, since the kit says it as written.
+ */
+function translation(catalog: Readonly<Record<string, unknown>>, locale: string, where: string): KitCatalog {
+  return Object.fromEntries(
+    kitMessageIds.flatMap(id => {
+      const wording = catalog[id]
+      if (!replaces(id, wording, where, true)) return []
+      return [[id, takesArguments(id) ? wording : formatMessage(wording, locale, {})]]
+    }),
+  )
+}
+
+/** Each catalog of `catalogs` keyed by a BCP 47 locale, with only its entries that word the kit's messages (`translation`). */
+function translations(
+  catalogs: Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined,
+  where: string,
+): Record<string, KitCatalog> {
+  return Object.fromEntries(
+    Object.entries(catalogs ?? {}).flatMap(([locale, catalog]) =>
+      isLocaleTag(locale) ? [[locale, translation(catalog, locale, `${where}.${locale}`)]] : [],
+    ),
+  )
 }
 
 /**
@@ -403,28 +618,48 @@ function replaces(id: KitMessageId, override: unknown): override is string {
  * without one keeps its English, as does one whose override isn't a string or is blank (but `legend.entity-kinds`,
  * which blank leaves out). A replacement of a message with arguments that isn't MessageFormat 2, or takes other
  * arguments than its English (`kitMessageProblems`), is reported as an error and keeps the English.
+ *
+ * With `sources`, a word without an override is found in the frame's locale chain (`pt-BR`, `pt`, then English) among
+ * the definition's catalogs (`definition`), then the renderer's (`catalogs`), then in the kit's English: an override
+ * (`MountOptions.messages`) beats a catalog, message by message.
+ * A word found in another language than English keeps it, and `formatKitMessage` formats it there, its plurals and
+ * numbers included. Every word in a catalog is MessageFormat 2, one without arguments included, which is formatted as
+ * it is resolved; a catalog's word that doesn't parse, or takes other arguments than its English, keeps the English.
  */
-export function resolveKitMessages(overrides: Partial<Record<KitMessageId, string>> | undefined): KitMessages {
-  if (!overrides) return kitMessages
+export function resolveKitMessages(
+  overrides: Readonly<Record<string, string | undefined>> | undefined,
+  sources: KitMessageSources = {},
+): KitMessages {
+  if (!overrides && !sources.catalogs && !sources.definition) return kitMessages
+  const replaced = wellFormed(overrides ?? {}, 'MountOptions.messages')
+  const catalogs = translations(sources.catalogs, 'MountOptions.catalogs')
+  const definition = translations(sources.definition, 'messages.definition')
+  const resolve = messageResolver(localeChain(sources.locale), [definition, catalogs, {[kitMessagesLocale]: kitMessages}])
   const resolved: Record<KitMessageId, string> = {...kitMessages}
+  const locales: Partial<Record<KitMessageId, string>> = {}
   for (const id of kitMessageIds) {
-    const override = overrides[id]
-    if (replaces(id, override)) resolved[id] = override
+    const override = replaced[id]
+    const found = override === undefined ? resolve(id) : {source: override, locale: kitMessagesLocale}
+    if (found === undefined) continue
+    resolved[id] = found.source
+    if (found.locale !== kitMessagesLocale) locales[id] = found.locale
   }
+  messageLocales.set(resolved, locales)
   return resolved
 }
 
 /**
- * One of the kit's messages with arguments in `messages` (the English by default), formatted with `args`: in English,
- * the language of the kit's catalog and of a renderer's replacements, its plurals and numbers included, whatever the
- * frame's locale. Each argument but a word (a noun, a list, a number) is wrapped in Unicode's first-strong isolates.
+ * One of the kit's messages with arguments in `messages` (the English by default), formatted with `args` in the locale
+ * its words were found in (`resolveKitMessages`): English, the language of the kit's catalog and of a renderer's
+ * replacements, unless a catalog of the frame's language had it, its plurals and numbers included. Each argument but a word (a noun, a list, a number) is wrapped in Unicode's first-strong isolates.
  */
 export function formatKitMessage<Id extends KitMessageWithArguments>(
   id: Id,
   args: KitMessageArguments[Id],
   messages: KitMessages = kitMessages,
+  formatting: MessageFormatting = {},
 ): string {
-  return formatMessage(messages[id], kitMessagesLocale, args)
+  return formatMessage(messages[id], localeOf(messages, id), args, formatting)
 }
 
 /**
@@ -435,6 +670,7 @@ export function formatKitMessageParts<Id extends KitMessageWithArguments>(
   id: Id,
   args: KitMessageArguments[Id],
   messages: KitMessages = kitMessages,
+  formatting: MessageFormatting = {},
 ): MessagePiece[] {
-  return formatMessageParts(messages[id], kitMessagesLocale, args)
+  return formatMessageParts(messages[id], localeOf(messages, id), args, formatting)
 }

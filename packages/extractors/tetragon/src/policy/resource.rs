@@ -3,7 +3,7 @@
 
 use super::declarations::{lists, macros, mode, options, states};
 use super::fields::SPEC_FIELDS;
-use super::values::{code, evidence, flag, list, locate, object, scalars, text, unmodelled};
+use super::values::{code, evidence, flag, keep_unmodeled, list, locate, object, scalars, text, unmodeled};
 use super::{Document, ENGINE, Mode, Model, Policy, Probe, Summary};
 use crate::scope::{Workloads, selector_terms};
 use crate::terms::Terms;
@@ -58,7 +58,7 @@ pub fn add(model: &mut Model, document: &Document, default_namespace: Option<&st
         );
     }
     let spec = object(&value["spec"], &format!("{label} spec"))?;
-    let spec_unmodelled = unmodelled(spec, SPEC_FIELDS, &format!("{label} spec"), &mut model.limitations);
+    let spec_unmodeled = unmodeled(spec, SPEC_FIELDS, &format!("{label} spec"), &mut model.limitations);
 
     let options = options(spec, &label)?;
     let (mode, mode_source) = mode(&options, &label)?;
@@ -155,8 +155,8 @@ pub fn add(model: &mut Model, document: &Document, default_namespace: Option<&st
             .limitations
             .insert(format!("{} contains `${{…}}` placeholders, read as literal text.", code(&label)));
     }
-    if let Some(extra) = spec_unmodelled {
-        data["unmodelled"] = extra;
+    if let Some(extra) = spec_unmodeled {
+        keep_unmodeled(&mut data, extra);
     }
     if !document.invalid.is_empty() {
         data["invalid"] = json!(document.invalid);

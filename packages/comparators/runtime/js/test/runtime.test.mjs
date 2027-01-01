@@ -132,10 +132,15 @@ test('the caller’s signal stops a running comparator, and one already aborted 
   const started = performance.now()
   const running = runComparator(comparator(comparison, {body: forever}), input, {deadlineMs: 30_000}, controller.signal)
   setTimeout(() => controller.abort(new Error('the artifact deadline passed')), 100)
-  await rejects(running, 'cancelled', /^the comparator run was cancelled: the artifact deadline passed$/u)
+  await rejects(running, 'canceled', /^the comparator run was canceled: the artifact deadline passed$/u)
   // Well before the comparator's own 30 s deadline: the Worker was terminated, not left looping.
   assert.ok(performance.now() - started < 5000)
-  await rejects(runComparator(comparator(comparison), input, {}, AbortSignal.abort()), 'cancelled')
+  await rejects(runComparator(comparator(comparison), input, {}, AbortSignal.abort()), 'canceled')
+})
+
+test('a Worker that reports `cancelled`, the code’s earlier spelling, still names a known code', async () => {
+  const {isErrorCode} = await import('../dist/abi.js')
+  assert.deepEqual([isErrorCode('canceled'), isErrorCode('cancelled'), isErrorCode('canceling')], [true, true, false])
 })
 
 test('stops memory growth beyond the cap', async () => {
@@ -266,7 +271,7 @@ test('a cancelled check fails only its own caller: others keep their check, and 
       new Promise((resolve, reject) => {
         starts.push(options.signal)
         if (options.signal) {
-          options.signal.addEventListener('abort', () => reject(new ComparatorRuntimeError('cancelled', 'cancelled')), {once: true})
+          options.signal.addEventListener('abort', () => reject(new ComparatorRuntimeError('canceled', 'canceled')), {once: true})
           mineStarted()
         } else {
           sharedStarted()
@@ -281,13 +286,13 @@ test('a cancelled check fails only its own caller: others keep their check, and 
   await Promise.all([mineRunning, sharedRunning])
   controller.abort()
   finishChecks()
-  await rejects(mine, 'cancelled')
+  await rejects(mine, 'canceled')
   assert.equal((await shared).digest, 'sha256:d')
   // A settled success is shared, even with a caller that has a signal, without checking again.
   assert.equal((await check(rules, {signal: new AbortController().signal})).digest, 'sha256:d')
   assert.equal(starts.length, 2)
   // An already-aborted caller gets no result, cached or not.
-  await rejects(check(rules, {signal: AbortSignal.abort()}), 'cancelled')
+  await rejects(check(rules, {signal: AbortSignal.abort()}), 'canceled')
 })
 
 test('a signal aborted while hashing rules rejects without starting a check or returning a cached result', async () => {
@@ -329,7 +334,7 @@ test('a signal aborted while hashing rules rejects without starting a check or r
     })
     assert.equal(rejectedBeforeDigest, true)
     releaseDigest()
-    await rejects(uncached, 'cancelled', /^the comparator run was cancelled: timed out while hashing$/u)
+    await rejects(uncached, 'canceled', /^the comparator run was canceled: timed out while hashing$/u)
     assert.equal(starts, 0)
 
     // Populate the cache normally, then abort another caller while hashing the same rules.
@@ -350,7 +355,7 @@ test('a signal aborted while hashing rules rejects without starting a check or r
     })
     assert.equal(cachedRejectedBeforeDigest, true)
     releaseDigest()
-    await rejects(cached, 'cancelled')
+    await rejects(cached, 'canceled')
     assert.equal(starts, 1)
   } finally {
     releaseDigest()

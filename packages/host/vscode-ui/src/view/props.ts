@@ -9,6 +9,7 @@ import type {
   Holds,
   PresentationDefaults,
   ProjectionController,
+  ProjectionOptions,
   ProjectionSelection,
   RendererDocuments,
   RendererEntry,
@@ -50,6 +51,11 @@ export interface VscodeProjectionViewProps {
   banner?: ReactNode
   /** Defaults for host and renderer settings from the projection definition. */
   presentation?: PresentationDefaults | undefined
+  /**
+   * The definition's catalogs by BCP 47 locale (`ProjectionOptions.definitionCatalogs`): the summary bar and the
+   * renderer say the definition's words in the viewer's language from them. Absent: its English.
+   */
+  definitionCatalogs?: ProjectionOptions['definitionCatalogs']
   beforeLabel?: string
   afterLabel?: string
   /** Overrides the color mode resolved from the VS Code theme. */
@@ -134,10 +140,10 @@ export interface VscodeProjectionViewProps {
    */
   toolbarStart?: ReactNode | ((compact: boolean, form: PairForm) => ReactNode)
   /**
-   * Centre the mode and scope switches on the toolbar while it has room (default false: they lead the row, as in VS
+   * Center the mode and scope switches on the toolbar while it has room (default false: they lead the row, as in VS
    * Code's own editor toolbars and every other host).
    */
-  centreModes?: boolean
+  centerModes?: boolean
   /**
    * Animated playback floats over the stage's top edge in its utility area (`ProjectionStage`'s `utility`), and side by
    * side and swipe label their panes with chips on the stage, instead of a playback group in the toolbar and header
@@ -151,7 +157,7 @@ export interface VscodeProjectionViewProps {
   playbackInViews?: 'animated' | 'always'
   /**
    * A notice floating over the stage, not a tool: a `StageNotice`, such as a VS Code tab's "Out of date · 3 files
-   * changed · Refresh". Drawn at the stage's top centre, 12px in (12px below the panes' header bands in side by side
+   * changed · Refresh". Drawn at the stage's top center, 12px in (12px below the panes' header bands in side by side
    * and swipe), over every view (renderer, table or text); it takes no layout space, so framing is unchanged, and stays
    * put while the view scrolls under it.
    */

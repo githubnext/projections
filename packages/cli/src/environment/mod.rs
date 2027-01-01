@@ -16,8 +16,10 @@ use std::collections::BTreeSet;
 
 mod run;
 
+pub(crate) use run::PREPARE_VARIABLES;
 pub use run::{
-    Options, PrepareTrustRequired, Records, StepFailure, blobs, checkout_keys, contents, current, error_first, files, keys, prepare, status,
+    Options, PrepareTrustRequired, Records, StepFailure, blobs, checkout_keys, contents, current, error_first, files, keys, prepare,
+    status, step_variables,
 };
 
 /// The environment file's name in a definition directory.
@@ -50,10 +52,12 @@ pub fn selected<'a>(definition: &Value, steps: &'a [Step]) -> Vec<&'a Step> {
     }
 }
 
-/// Whether a definition's custom extractor declares that it only reads the revision's files (`access: files`): it
-/// needs nothing the environment prepares.
+/// Whether a definition's custom extractor declares that it only reads the revision's files (`access: files`), or is a
+/// built-in that does, composed by a script: it needs nothing the environment prepares.
 pub fn reads_files(definition: &Value) -> bool {
     definition["extractor"]["access"] == "files"
+        || crate::extractors::script(definition).is_some()
+            && crate::extractors::builtin(definition).is_some_and(|id| crate::extractors::reads_files_only(id, &definition["inputs"]))
 }
 
 /// A validated environment file.
@@ -201,10 +205,7 @@ fn prepare_step(
                     !glob.is_empty() && !glob.starts_with('/') && !glob.contains(['\\', '\0']) && !glob.split('/').any(|part| part == "..")
                 })
                 .with_context(|| format!("{label}.key holds repository-relative globs"))?;
-            globset::GlobBuilder::new(glob)
-                .literal_separator(true)
-                .build()
-                .with_context(|| format!("{label}.key has an invalid glob {glob}"))?;
+            projections_extractor_sdk::runner_globs::glob(glob).with_context(|| format!("{label}.key has an invalid glob {glob}"))?;
             Ok(glob.to_owned())
         })
         .collect::<Result<Vec<_>>>()?;
@@ -244,7 +245,7 @@ impl Step {
     pub fn matches<'a>(&self, files: &'a [String]) -> Result<Vec<&'a String>> {
         let mut set = globset::GlobSetBuilder::new();
         for glob in &self.key {
-            set.add(globset::GlobBuilder::new(glob).literal_separator(true).build()?);
+            set.add(projections_extractor_sdk::runner_globs::or_literal(glob)?);
         }
         let set = set.build()?;
         Ok(files.iter().filter(|file| set.is_match(file)).collect())

@@ -387,8 +387,8 @@ a host omits, and `applyEnvironment` writes the full resolved set as
 token existing.
 
 Different hosts map their own design systems onto these names—the default UI
-uses shadcn's neutral palette, VS Code maps its theme variables, and the GitHub
-Copilot app's canvas viewer maps its canvas theme variables
+uses the built-in theme `projector`, VS Code maps its theme variables, and the
+GitHub Copilot app's canvas viewer maps its canvas theme variables
 (`copilotCanvasThemeTokens`). Every mapping preserves the contrast guarantees
 and keeps change colors and the categorical palette consistent:
 
@@ -549,6 +549,6 @@ and `-bare`). Summary bars draw facts' icons bare; card statuses stay filled.
 By default, the SDK ships Lucide icons (ISC) alongside its badge glyphs. Hosts
 with their own icon set swap in their outline icons—VS Code supplies codicons—so
 renderer icons blend right into the host UI. Hosts override icons like any other
-token (`hostTheme(mode, {'icon-warning': svgIconValue(svg)})`), and embedders or
-renderer authors can override `--projections-icon-<name>` in CSS or set
-`--projections-icon` on an individual element.
+token (`rendererTheme(mode, {'icon-warning': svgIconValue(svg)})`), and
+embedders or renderer authors can override `--projections-icon-<name>` in CSS or
+set `--projections-icon` on an individual element.

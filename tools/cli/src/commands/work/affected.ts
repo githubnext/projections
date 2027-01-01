@@ -16,7 +16,15 @@ export function affectedReport(root: string, since?: string) {
     return (
       unit?.scripts.includes('test') === true ||
       unit?.kinds.some(
-        kind => kind === 'crate' || kind === 'go' || kind === 'dotnet' || kind === 'java' || kind === 'elixir' || kind === 'php',
+        kind =>
+          kind === 'crate' ||
+          kind === 'go' ||
+          kind === 'dotnet' ||
+          kind === 'java' ||
+          kind === 'swift' ||
+          kind === 'elixir' ||
+          kind === 'php' ||
+          kind === 'ruby',
       ) === true
     )
   })

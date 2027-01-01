@@ -64,7 +64,7 @@ export function misses({failed, plan, parent}: MissInput): Miss[] {
     if (ran(plan.checks, job)) return {job, verdict: 'ran on the pull request'}
     const before = parent?.[job]
     if (before === 'success') return {job, verdict: 'likely miss'}
-    // Skipped, cancelled or missing on the parent (say its `changes` job failed): no baseline, not a known failure.
+    // Skipped, canceled or missing on the parent (say its `changes` job failed): no baseline, not a known failure.
     if (before === 'failure' || before === 'timed_out') return {job, verdict: 'failing before'}
     return {job, verdict: 'skipped, no baseline'}
   })

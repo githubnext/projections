@@ -10,6 +10,7 @@ import {
   maxConfigurationFiles,
   maxDiagnosticCodeLength,
   maxDiagnosticPathLength,
+  maxDefinitionCatalogs,
   maxDiagnostics,
   maxDisplayNameLength,
   maxGitHubNameLength,
@@ -24,6 +25,7 @@ import {
 } from '../constants.js'
 import Type, {type TSchema} from 'typebox'
 import {ComparisonSchema} from './comparison.js'
+import {DefinitionCatalogSchema, LocaleTag} from './definition-catalog.js'
 import {DefinitionSchema, DeterminismClass, Identifier, RendererReference, ReproducibilityLevel} from './definition.js'
 import {artifactRenderers} from './artifact-renderers.js'
 import {ExtractionSchema} from './extraction.js'
@@ -218,6 +220,14 @@ export const ProvenanceSchema = Closed({
     description: "`sha256:` digest of the canonical definition and its extractor's and comparator's declared sources.",
     pattern: '^sha256:[0-9a-f]{64}$',
   }),
+  definitionCatalogs: Type.Optional(
+    Dictionary(DefinitionCatalogSchema, {
+      description:
+        "The definition's catalogs (`messages/<locale>.json` beside it), by BCP 47 locale: its own text and the messages it rewords, in each language it has. Viewers word the projection from them; like `presentation`, they never keep two extractions from being compared, so they stay out of `definitionDigest`. Absent when it has none.",
+      maxProperties: maxDefinitionCatalogs,
+      propertyNames: LocaleTag,
+    }),
+  ),
   reproducibility: ReproducibilityLevel,
   limitations: Type.Array(NonEmpty),
   toolchain: Type.Optional(Dictionary(NonEmpty)),

@@ -1,6 +1,6 @@
-//! `--theme` on `show` and `compare`: the theme the `--html` page is drawn in, a built-in theme's name or a theme seed as
-//! `view --theme` takes one (decision 0079); or, deprecated, `light`, `dark` or both, the color modes images draw in
-//! under `--color-mode`'s former name.
+//! `--theme` on `show`, `compare` and `view screenshot`: the theme images and the `--html` page are drawn in, a built-in
+//! theme's name or a theme seed, as `view --theme` takes one (decision 0122). It takes no color mode: that is
+//! `--color-mode`.
 
 use std::path::Path;
 
@@ -8,98 +8,38 @@ use anyhow::{Result, ensure};
 
 use super::{ColorMode, Png};
 
-/// What one `--theme` gives.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ThemeArgument {
-    /// `light`, `dark` or both, comma-separated: `--color-mode`'s former form, deprecated.
-    ColorModes(Vec<ColorMode>),
-    /// A theme: as given until [`Png::resolve_theme`] reads it, then as the page's `?theme=` takes it
-    /// (`view::theme::read`), a built-in theme's name or a seed's compact JSON.
-    Theme(String),
-}
-
-/// One `--theme`: `light`, `dark` or a comma-separated list of them, else a theme as `view --theme` takes it (a built-in
-/// theme's name, inline JSON or a JSON file), read once the command knows its -C directory ([`Png::resolve_theme`]). The
-/// two never overlap: no built-in theme is named `light` or `dark`, JSON starts with `{`, and a seed file named `light`
-/// or `dark` is `./light`.
-pub(super) fn theme_argument(text: &str) -> Result<ThemeArgument, String> {
-    let named: Option<Vec<ColorMode>> = text
-        .split(',')
-        .map(|name| match name.trim() {
-            "light" => Some(ColorMode::Light),
-            "dark" => Some(ColorMode::Dark),
-            _ => None,
-        })
-        .collect();
-    if let Some(modes) = named {
-        return Ok(ThemeArgument::ColorModes(modes));
+/// One `--theme`, as given: a built-in theme's name, inline JSON or a JSON file, read once the command knows its -C
+/// directory ([`Png::resolve_theme`]). `light`, `dark` or both are color modes, so they are refused, naming
+/// `--color-mode`; a seed file named `light` or `dark` is `./light`.
+pub(in crate::commands) fn theme_argument(text: &str) -> Result<String, String> {
+    let color_modes = text.split(',').all(|name| matches!(name.trim(), "light" | "dark"));
+    if color_modes {
+        return Err(format!(
+            "{} names color modes, not a theme: use --color-mode {}",
+            text.trim(),
+            text.trim()
+        ));
     }
-    Ok(ThemeArgument::Theme(text.to_owned()))
+    Ok(text.to_owned())
 }
 
 impl Png {
     /// Reads and checks the theme `--theme` gives, a seed file's path as the -C directory `directory` has it, so a theme
-    /// the page would refuse fails before any work.
+    /// the page would refuse fails before any work; it then holds the theme as the page's `?theme=` takes it
+    /// (`view::theme::read`), a built-in theme's name or a seed's compact JSON.
     pub fn resolve_theme(&mut self, directory: &Path) -> Result<()> {
-        for argument in &mut self.theme {
-            if let ThemeArgument::Theme(theme) = argument {
-                *theme = crate::view::theme::read(&crate::view::theme::in_directory(theme, directory))?;
-            }
+        if let Some(theme) = &mut self.theme {
+            *theme = crate::view::theme::read(&crate::view::theme::in_directory(theme, directory))?;
         }
         Ok(())
     }
 
-    /// The color modes `--theme` gives in its deprecated form, `--color-mode`'s former name, in order.
-    pub(super) fn former_color_modes(&self) -> Vec<ColorMode> {
-        self.theme
-            .iter()
-            .flat_map(|argument| match argument {
-                ThemeArgument::ColorModes(modes) => modes.clone(),
-                ThemeArgument::Theme(_) => Vec::new(),
-            })
-            .collect()
-    }
-
-    /// The theme `--theme` gives the `--html` page, as the page's `?theme=` takes it.
-    pub(super) fn page_theme(&self) -> Option<&str> {
-        self.theme.iter().find_map(|argument| match argument {
-            ThemeArgument::Theme(theme) => Some(theme.as_str()),
-            ThemeArgument::ColorModes(_) => None,
-        })
-    }
-
-    /// Fails when `--theme` is given twice over, or where nothing takes it: its former form, color modes, needs an image
-    /// and no `--color-mode`, and a theme colors only the `--html` page.
+    /// Fails when `--theme` is given where nothing takes it: a theme colors images and the `--html` page.
     pub(super) fn check_theme(&self) -> Result<()> {
-        let themes = self
-            .theme
-            .iter()
-            .filter(|argument| matches!(argument, ThemeArgument::Theme(_)))
-            .count();
-        let former = self.theme.len() > themes;
         let images = self.png.is_some() || self.plays();
         ensure!(
-            themes == 0 || (themes == 1 && !former),
-            "--theme takes one theme: a built-in theme's name or a theme seed"
-        );
-        ensure!(
-            !former || self.color_mode.is_empty(),
-            "--theme light, dark or light,dark is --color-mode's former name: give --color-mode alone"
-        );
-        ensure!(
-            !former || images,
-            "--color-mode (formerly --theme light, dark or light,dark) is the color mode images draw in, so it needs --png, --apng or --frames"
-        );
-        if themes == 0 {
-            return Ok(());
-        }
-        ensure!(
-            !images,
-            "A theme colors the --html page; --png, --apng and --frames don't take one, so write the image in another run"
-        );
-        ensure!(
-            self.html.is_some(),
-            "A theme colors the --html page, so --theme with one needs --html FILE{}",
+            self.theme.is_none() || images || self.html.is_some(),
+            "A theme colors images and the --html page, so --theme needs --png, --apng, --frames or --html FILE{}",
             if self.pr_artifact.is_some() {
                 "; the --pr-artifact page is drawn in GitHub's theme"
             } else {
@@ -110,19 +50,32 @@ impl Png {
     }
 }
 
+/// `view screenshot`'s `--theme`, read and checked with a seed file's path in the -C directory `directory`, as the
+/// snapshot page's `?theme=` takes it. `--page` takes none, since it captures the page as it is.
+pub(in crate::commands) fn screenshot_theme(theme: Option<&str>, page: bool, directory: &Path) -> Result<Option<String>> {
+    let Some(given) = theme else { return Ok(None) };
+    ensure!(!page, "--page captures the viewer's page as it is, so it takes no --theme");
+    Ok(Some(crate::view::theme::read(&crate::view::theme::in_directory(given, directory))?))
+}
+
+/// The color modes `--color-mode` gives, in order; light without it.
+pub(super) fn color_modes(given: &[ColorMode]) -> Vec<ColorMode> {
+    if given.is_empty() { vec![ColorMode::Light] } else { given.to_vec() }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn a_theme_is_a_built_in_name_or_a_seed_and_light_or_dark_is_the_former_color_mode() {
-        assert_eq!(
-            theme_argument("light,dark").unwrap(),
-            ThemeArgument::ColorModes(vec![ColorMode::Light, ColorMode::Dark])
-        );
-        assert_eq!(theme_argument(" dark ").unwrap(), ThemeArgument::ColorModes(vec![ColorMode::Dark]));
+    fn a_theme_is_a_built_in_name_or_a_seed_and_never_a_color_mode() {
+        for modes in ["light", " dark ", "light,dark"] {
+            let refused = theme_argument(modes).unwrap_err();
+            assert!(refused.contains("use --color-mode"), "{refused}");
+        }
         // Anything else is a theme, read once the command knows its -C directory.
-        assert_eq!(theme_argument("site.json").unwrap(), ThemeArgument::Theme("site.json".into()));
+        assert_eq!(theme_argument("site.json").unwrap(), "site.json");
+        assert_eq!(theme_argument("light,sepia").unwrap(), "light,sepia");
         /// The image options `--theme given --html page.html` parse to.
         #[derive(clap::Parser)]
         struct Given {
@@ -131,7 +84,7 @@ mod tests {
         }
         let resolved = |given: &str, directory: &Path| {
             let mut png = <Given as clap::Parser>::parse_from(["projections", "--html", "page.html", "--theme", given]).png;
-            png.resolve_theme(directory).map(|()| png.page_theme().unwrap().to_owned())
+            png.resolve_theme(directory).map(|()| png.theme.unwrap())
         };
         let directory = tempfile::tempdir().unwrap();
         assert_eq!(resolved("github", directory.path()).unwrap(), "github");
@@ -148,7 +101,6 @@ mod tests {
         // Neither: a word that names no built-in theme and no file, or a seed the page would refuse.
         let error = format!("{:#}", resolved("sepia", directory.path()).unwrap_err());
         assert!(error.contains("neither a built-in theme") && error.contains("projector"), "{error}");
-        assert!(theme_argument("light,sepia").is_ok_and(|argument| matches!(argument, ThemeArgument::Theme(_))));
         let error = format!(
             "{:#}",
             resolved(r##"{"light": {"background": "white"}}"##, directory.path()).unwrap_err()

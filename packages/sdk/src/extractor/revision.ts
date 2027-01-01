@@ -8,6 +8,7 @@ import type {ExtractorRequest} from '@githubnext/projections-schemas'
 import {MAX_GIT_LISTING_BYTES} from './constants.ts'
 import {say} from './messages.ts'
 import {GIT_OBJECTS, GitObjects} from './objects.ts'
+import {gitProgram} from './objects-reader.ts'
 import {beneath, inDeclaredScope, readBeneath, repositoryPath} from './paths.ts'
 import {withinDeclared} from './scope-glob.ts'
 
@@ -25,12 +26,16 @@ function walk(directory: string, prefix = ''): string[] {
 
 /** What Git lists in the checkout directory `directory`, relative to it: tracked files and untracked ones it doesn't ignore. */
 function listed(directory: string): string[] {
-  const output = execFileSync('git', ['-c', 'core.fsmonitor=false', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
-    cwd: directory,
-    encoding: 'utf8',
-    maxBuffer: MAX_GIT_LISTING_BYTES,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
+  const output = execFileSync(
+    gitProgram(),
+    ['-c', 'core.fsmonitor=false', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+    {
+      cwd: directory,
+      encoding: 'utf8',
+      maxBuffer: MAX_GIT_LISTING_BYTES,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  )
   // A tracked file deleted from the working tree is listed too, and a nested repository as `name/`.
   return output.split('\0').filter(name => {
     if (!name || name.endsWith('/')) return false

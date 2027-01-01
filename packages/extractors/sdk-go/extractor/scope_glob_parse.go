@@ -15,12 +15,25 @@ const (
 	globAlternates
 )
 
+// maxAlternatesDepth is the deepest that alternatives which write something may nest: the runner's matcher writes each
+// as two nested levels of a regular expression, whose parser takes 250 at most, so it compiles none nested 125 deep.
+const maxAlternatesDepth = 124
+
+// globGroup is an open group of alternatives: the deepest group that writes something closed inside it, and whether
+// anything does.
+type globGroup struct {
+	inner  int
+	writes bool
+}
+
 type globToken struct {
 	kind      globKind
 	character rune
 	negated   bool
 	ranges    [][2]rune
 	branches  [][]globToken
+	// expression is what the runner's matcher writes for alternatives, noted as the parser closes them.
+	expression globWritten
 }
 
 // globParser parses a glob as globset does; ok turns false for one it doesn't compile, which then matches nothing.
@@ -31,6 +44,7 @@ type globParser struct {
 	done              bool
 	branches          [][]globToken
 	alternates        []int
+	groups            []globGroup
 	ok                bool
 }
 
@@ -106,8 +120,30 @@ func (p *globParser) star() {
 	}
 }
 
+// closeGroup closes the innermost group: one whose branches write something nests a level deeper than its deepest, and
+// past maxAlternatesDepth the runner's matcher doesn't compile the glob.
+func (p *globParser) closeGroup() {
+	group := p.groups[len(p.groups)-1]
+	p.groups = p.groups[:len(p.groups)-1]
+	if !group.writes {
+		return
+	}
+	if group.inner >= maxAlternatesDepth {
+		p.ok = false
+		return
+	}
+	if len(p.groups) > 0 {
+		parent := &p.groups[len(p.groups)-1]
+		parent.inner = max(parent.inner, group.inner+1)
+		parent.writes = true
+	}
+}
+
 func (p *globParser) parse() []globToken {
 	for character := p.bump(); p.ok && character != none; character = p.bump() {
+		if len(p.groups) > 0 && character != '{' && character != '}' && character != ',' {
+			p.groups[len(p.groups)-1].writes = true
+		}
 		switch {
 		case character == '?':
 			p.push(globToken{kind: globAny})
@@ -118,16 +154,18 @@ func (p *globParser) parse() []globToken {
 		case character == '{':
 			p.alternates = append(p.alternates, len(p.branches))
 			p.branches = append(p.branches, nil)
+			p.groups = append(p.groups, globGroup{})
 		case character == '}':
 			if len(p.alternates) == 0 {
 				p.ok = false
 				break
 			}
+			p.closeGroup()
 			start := p.alternates[len(p.alternates)-1]
 			p.alternates = p.alternates[:len(p.alternates)-1]
 			branches := append([][]globToken(nil), p.branches[start:]...)
 			p.branches = p.branches[:start]
-			p.push(globToken{kind: globAlternates, branches: branches})
+			p.push(globToken{kind: globAlternates, branches: branches, expression: alternatesWritten(branches)})
 		case character == ',' && len(p.alternates) > 0:
 			p.branches = append(p.branches, nil)
 		case character == '\\':
@@ -141,7 +179,7 @@ func (p *globParser) parse() []globToken {
 			p.push(globToken{kind: globLiteral, character: character})
 		}
 	}
-	if !p.ok || len(p.branches) > 1 {
+	if !p.ok || len(p.branches) > 1 || nestsTooDeep(p.branches[0]) {
 		p.ok = false
 		return nil
 	}

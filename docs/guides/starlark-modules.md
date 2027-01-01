@@ -338,3 +338,35 @@ def owners(context):
         if file["label"].startswith("src/"):
             context.value(file["id"], "owner", "web")
 ```
+
+## Repository map
+
+`repository-map` offers the same, as `@projections/repository-layout`:
+`"extractor": {"builtin": "repository-map", "script": "<path>.star"}`. Its
+`options` are `include`, `exclude` and `lines`, as the definition gives them.
+
+- **`load("@projections/repository-layout", "layout")`** gives
+  `layout.defaults(options)`; the stage names `layout.FILES`, `layout.LINES` and
+  `layout.TREE`; a factory for each
+  (`layout.files(include = None, exclude = None)`,
+  `layout.lines(count = False)`, `layout.tree()`); and `layout.VERSION`. The
+  factories read their options as the definition's inputs of the same names, and
+  the entity limit is always the definition's.
+- **The context** is the graph context the lockfile readers share (above), over
+  the directories and files, after `layout.TREE`. What the revision's files say
+  of each (`path`, `size`, `lines`) stays as they say it, and only the tree
+  stage draws a `contains` relationship. Removing a directory removes everything
+  in it.
+
+```python
+load("@projections/repository-layout", "layout")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return layout.defaults(options).after(layout.TREE, stage("acme/generated", generated))
+
+def generated(context):
+    for directory in context.entities(kind = "directory"):
+        if directory["label"] == "generated":
+            context.remove(directory["id"])
+```

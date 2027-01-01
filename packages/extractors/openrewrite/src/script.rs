@@ -3,7 +3,7 @@
 //!
 //! The module exports `openrewrite`: the stage names (`openrewrite.USES` is [`STAGE_USES`], and so on), a factory for
 //! each stage (`openrewrite.uses(detail = "type")`) and `openrewrite.defaults(options)`, the built-in's pipeline. A
-//! script's stage goes after the uses stage and gets the shared graph context ([`GraphContext`]): it reads the modules,
+//! script's stage goes after the uses stage and gets the shared graph context ([`GraphContext`](projections_extractor_starlark::GraphContext)): it reads the modules,
 //! sources, packages and artifacts, and what uses and depends on what; sets values of its own; removes an entity with
 //! what it contains and every relationship to them; adds entities and relationships; and reports warnings. What the
 //! tables say stays as they say it.
@@ -13,7 +13,7 @@ use crate::{Database, Detail, Options, extract, options};
 use anyhow::{Result, anyhow, bail};
 use projections_extractor_sdk::Context;
 use projections_extractor_starlark::{
-    Binding, Composed, DrawnValues, GraphContext, GraphHost, GraphRules, Runtime, builtin_stage, compose, new_pipeline, to_json,
+    Binding, Composed, DrawnValues, GraphHost, GraphRules, Runtime, builtin_stage, compose, new_pipeline, to_json,
 };
 use serde_json::{Value as Json, json};
 use starlark::environment::GlobalsBuilder;
@@ -125,7 +125,7 @@ fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool, recorded: &Drawn
                     if drawn {
                         recorded.record(entities);
                     }
-                    let mut host = GraphHost {
+                    let host = GraphHost {
                         entities,
                         relationships,
                         runtime: &runtime,
@@ -133,8 +133,9 @@ fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool, recorded: &Drawn
                         drawn,
                         rules: &RULES,
                         recorded: Some(&recorded),
+                        lookup: &projections_extractor_starlark::Lookup::default(),
                     };
-                    runtime.run_stage(&stage, &run, GraphContext, &mut host)
+                    host.run(&run)
                 })
             }))
         }

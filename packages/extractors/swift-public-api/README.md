@@ -17,7 +17,7 @@ The user guide is
 | `modules` | Modules to read; default the targets of the package's library products (`swift package dump-package`), or every graph imported |
 | `scratchPath` | SwiftPM's build directory, relative to the package; default a private one per run, removed afterwards |
 | `swiftPath` | Swift executable; default `swift` |
-| `symbolGraphPath` | A folder of `*.symbols.json`; nothing is run, and no trust is needed |
+| `symbolGraphPath` | A folder of `*.symbols.json`; nothing is run |
 
 The built-in is composable: it is the default composition of the public Swift
 library [`ProjectionsSwiftAPI`](../swift-api/README.md)'s stages, run by its
@@ -28,19 +28,19 @@ custom extractor in Swift; see [Extending](#extending).
 
 ## Requirements
 
-- Swift 6.4 or newer on `PATH`, outside the repository, which builds and runs
-  the built-in's program; the first run on a machine builds it (about a minute),
-  and later ones reuse that build. A revision without the package, or without
-  the graphs `symbolGraphPath` names, needs no Swift. Reading graphs runs none
-  of the repository's code, so it needs no `--trust`.
+- Swift 6.4 or newer on `PATH`, which builds and runs the built-in's program;
+  the first run on a machine builds it (about a minute), and later ones reuse
+  that build. A revision without the package, or without the graphs
+  `symbolGraphPath` names, needs no Swift. Reading graphs runs none of the
+  repository's code.
 - To dump the graphs, the package's Swift toolchain, 5.9 or newer
   (`dump-symbol-graph` with extension block symbols); verified with Swift 6.4.2
   (Xcode 27.2). It never installs a toolchain.
-- `--trust`: building runs the package's build tool plugins and macros. When
-  `dump-symbol-graph` fails but has written the graph of every module the
-  extraction reads (on Linux SwiftPM can't emit one for the test modules it
+- Building runs the package's build tool plugins and macros, as its own build
+  does. When `dump-symbol-graph` fails but has written the graph of every module
+  the extraction reads (on Linux SwiftPM can't emit one for the test modules it
   synthesizes), the extraction uses them and records the failure as a warning.
-  Importing `symbolGraphPath` needs no trust.
+  Importing `symbolGraphPath` runs nothing.
 - A build that fails is reported by its compiler errors (`swift-api`'s
   `Build.swift`): how many distinct located errors the compiler wrote and where
   the first is, at its file when that is in the project, read from all SwiftPM

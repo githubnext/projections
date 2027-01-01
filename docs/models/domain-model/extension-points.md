@@ -57,8 +57,8 @@ comparisons match.
 The only difference between built-in and third-party components is provenance,
 not capability. Because a built-in ships with the executable or host rather than
 coming from the inspected repository, a built-in that doesn't execute external
-tools or repo code needs no trust prompt, and a built-in renderer can act as a
-schema's fallback.
+tools or repo code runs nothing of the repository's, and a built-in renderer can
+act as a schema's fallback.
 
 This strict boundary comes with a few tradeoffs:
 

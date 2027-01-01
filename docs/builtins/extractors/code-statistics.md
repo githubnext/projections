@@ -10,7 +10,7 @@ adds or removes, which languages it touches, and how much of that diff is tests.
 - ID: `code-statistics`
 - Extraction schema: [`metrics/v0`](../../reference/schemas/metrics.md)
 - Drawn by default with: [`code-statistics`](../renderers/code-statistics.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Never suggested by `projections explore`: add it yourself
 
@@ -22,9 +22,9 @@ Use this extractor in any repository, regardless of language, to see the size of
 a change the way engineers actually talk about it—"adds 2,000 lines of
 TypeScript and 600 of tests," "removes the last of the CoffeeScript," or "a
 third of this pull request is generated JSON." Because it only reads files and
-never executes code, it is safe to run on any pull request without `--trust`.
-`projections explore` doesn't propose it, as it measures every repository the
-same way; adopt it by name with `projections adopt code-statistics`.
+never executes code, it is quick on any pull request. `projections explore`
+doesn't propose it, as it measures every repository the same way; adopt it by
+name with `projections adopt code-statistics`.
 
 Keep in mind that this is a measurement rather than a structural model. It tells
 you how much code moved, not what the code does or how components depend on each
@@ -201,10 +201,9 @@ projections init <id> --language node --renderer code-statistics
 
 The renderer draws any `metrics/v0` entities that provide numeric `files`,
 `code`, `comment`, `blank`, and `lines` fields. An extractor is any program that
-prints an extraction. Run `projections show -p <id> --trust` while you
-iterate—an open projection tab picks up your uncommitted edits ("Your edits")
-and flags stale results, and the Testing view runs your projection's checks.
-Walk through [Write your first extractor](../../guides/first-extractor.md) to
-get started, and check
-[Extraction schema](../../guides/schemas.md#extraction-schema) for the output
-format.
+prints an extraction. Run `projections show -p <id>` while you iterate—an open
+projection tab picks up your uncommitted edits ("Your edits") and flags stale
+results, and the Testing view runs your projection's checks. Walk through
+[Write your first extractor](../../guides/first-extractor.md) to get started,
+and check [Extraction schema](../../guides/schemas.md#extraction-schema) for the
+output format.

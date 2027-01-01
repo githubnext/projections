@@ -13,7 +13,7 @@ new, drops enforcement, widens a policy's scope, or leaves a hook unwatched.
 - Extraction schema:
   [`architecture/v0`](../../reference/schemas/architecture.md)
 - Drawn by default with: [`runtime-policy`](../renderers/runtime-policy.md)
-- Needs `--trust`: When it runs ecosystem tools or repository code
+- Runs tools: When an input asks for them: ecosystem tools or repository code
   (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Suggested when the repository has: `**/*.yaml`, `**/*.yml`
@@ -27,9 +27,8 @@ Use this extractor in repositories that deploy Tetragon `TracingPolicy` or
 security impact rather than hunting through YAML diffs where a new `Sigkill` or
 a removed `podSelector` label blends into the noise.
 
-When reading checked-in YAML, nothing executes and no `--trust` is needed, so a
-projection on your base branch can safely inspect pull requests from forks. You
-only need `--trust` if you ask it to render a Helm chart or kustomization.
+When reading checked-in YAML, nothing executes. It runs a tool only if you ask
+it to render a Helm chart or kustomization.
 
 Keep in mind that it reflects what is declared in Git, not a live cluster:
 policies loaded dynamically (via `tetra` or gRPC), runtime mode changes, and
@@ -44,7 +43,7 @@ to automatically classify changes in security terms.
   documents). You can instead read pre-rendered manifests from
   `renderedManifestsPath`, or render charts on the fly with `helm`
   (`helm template`) or `kustomize` (`kustomize build`)—both run your local tool
-  without a shell and require `--trust`. A chart's missing dependencies are
+  without a shell, in your repository. A chart's missing dependencies are
   fetched as for
   [`kubernetes-resources`](kubernetes-resources.md#chart-dependencies), only
   with `--remote`, and never when `kustomize` is set too, whose remote bases
@@ -99,9 +98,9 @@ changes to them still show up as modifications.
 | `agentValuesPath` | The Tetragon Helm chart values file the repository deploys the agent with. |
 | `crdPath` | A file, or array of files, holding the TracingPolicy CRDs the repository deploys; policies are checked against them. |
 | `exclude` | Array of globs to skip. |
-| `helm` | {chart, values?, releaseName?, namespace?, helmPath?}: render a chart in the repository with helm template (requires trust). values lists files or globs of them. Dependencies its charts/ directory lacks are fetched as Chart.lock pins them only with --remote. |
+| `helm` | {chart, values?, releaseName?, namespace?, helmPath?}: render a chart in the repository with helm template (which runs Helm). values lists files or globs of them. Dependencies its charts/ directory lacks are fetched as Chart.lock pins them only with --remote. |
 | `kernelProfilesPath` | A YAML or JSON file of kernel profiles ({profiles: [{name, kernel?, config?, symbols?, errorInjection?}]}) of the nodes policies load on. |
-| `kustomize` | {path, kustomizePath?}: render a kustomization in the repository with kustomize build (requires trust). |
+| `kustomize` | {path, kustomizePath?}: render a kustomization in the repository with kustomize build (which runs Kustomize). |
 | `namespace` | Namespace for TracingPolicyNamespaced resources and workloads that name none. |
 | `paths` | Array of globs selecting YAML files to read; default every .yaml and .yml file (none when helm or kustomize is set). Files that don't mention TracingPolicy are skipped. |
 | `renderedManifestsPath` | A file of already rendered manifests (for example helm template output from CI) to read instead of paths. |
@@ -179,11 +178,11 @@ It preserves the default comparator's matching and statuses while adding:
   binaries").
 - **Severity-first ordering**, putting enforcement changes at the top.
 
-Comparator rules run in a sandbox with no trust required across the CLI, VS
-Code, and hosted views. Hosted views always load the comparator from the pull
-request's base branch so a PR can't weaken its own review rules. Without this
-comparator, all diffs still appear with old and new values—only the security
-classifications and summary facts are omitted.
+Comparator rules run in a sandbox across the CLI, VS Code, and hosted views.
+Hosted views always load the comparator from the pull request's base branch so a
+PR can't weaken its own review rules. Without this comparator, all diffs still
+appear with old and new values—only the security classifications and summary
+facts are omitted.
 
 ## Start from this definition
 
@@ -216,9 +215,8 @@ classifications and summary facts are omitted.
   valid YAML, such as a raw Helm template, is skipped and recorded as a
   limitation. A file that only mentions `TracingPolicy` and isn't valid YAML,
   such as documentation, is skipped with a diagnostic naming it. Render
-  manifests in CI and pass `renderedManifestsPath`, or use `helm` with
-  `--trust`. `${…}` placeholders are kept as literal text and the policy is
-  tagged `templated`.
+  manifests in CI and pass `renderedManifestsPath`, or use `helm`. `${…}`
+  placeholders are kept as literal text and the policy is tagged `templated`.
 - Unlabeled selectors are matched by position, so inserting one shifts the
   remaining selectors and marks them modified—add a `label` to selectors to
   avoid noisy diffs. Renaming a policy shows up as a removal and addition unless
@@ -296,9 +294,9 @@ projections init <id> --language node --renderer runtime-policy
 An extractor can be any program that prints an extraction; to use the
 `runtime-policy` renderer, emit an `architecture/v0` extraction declaring the
 [`runtime-policy/v0` vocabulary](../../reference/schemas/vocabularies-runtime-policy.md).
-Test changes as you go with `projections show -p <id> --trust`. An open
-projection tab picks up your uncommitted edits ("Your edits") and flags stale
-results, and the Testing view runs your projection's checks.
+Test changes as you go with `projections show -p <id>`. An open projection tab
+picks up your uncommitted edits ("Your edits") and flags stale results, and the
+Testing view runs your projection's checks.
 [Write your first extractor](../../guides/first-extractor.md) walks through a
 complete example, and
 [Extraction schema](../../guides/schemas.md#extraction-schema) documents the

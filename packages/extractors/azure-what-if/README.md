@@ -21,11 +21,11 @@ are stages it adds in a small custom extractor; see [Extending](#extending).
 ## Inputs
 
 <!-- prettier-ignore -->
-| Input | Mode | Trust |
+| Input | Mode | Needs |
 | --- | --- | --- |
-| `whatIfJsonPath` | Reads an existing `az deployment group\|sub\|mg\|tenant what-if --no-pretty-print` result (or the REST response) | None: no tool runs |
-| `templateJsonPath` | Optional, with `whatIfJsonPath`: a compiled template (`bicep build` output, or an ARM template) whose `dependsOn` adds dependencies | None |
-| `templateFile` | Runs `az deployment <scope> what-if` for a `.bicep` or `.json` template, then `az bicep build --stdout` for a Bicep file's dependencies | `--trust` and an Azure CLI login |
+| `whatIfJsonPath` | Reads an existing `az deployment group\|sub\|mg\|tenant what-if --no-pretty-print` result (or the REST response) | Nothing: no tool runs |
+| `templateJsonPath` | Optional, with `whatIfJsonPath`: a compiled template (`bicep build` output, or an ARM template) whose `dependsOn` adds dependencies | Nothing |
+| `templateFile` | Runs `az deployment <scope> what-if` for a `.bicep` or `.json` template, then `az bicep build --stdout` for a Bicep file's dependencies | The Azure CLI and its login |
 
 Native mode options: `scope` (`group`, the default, `sub`, `mg` or `tenant`),
 `resourceGroup` (required for `group`), `subscription`, `managementGroupId`
@@ -34,7 +34,7 @@ Native mode options: `scope` (`group`, the default, `sub`, `mg` or `tenant`),
 `.json`/`.bicepparam` files or `name=value` pairs) and `azPath` (default `az`).
 What-if is always requested with `--result-format FullResourcePayloads`.
 
-### Trust and authentication
+### Authentication
 
 What-if never deploys, but it does call Azure: it reads the live resources in
 the scope with **your** Azure CLI login and permissions (at least read access

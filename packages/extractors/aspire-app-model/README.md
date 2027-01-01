@@ -30,7 +30,7 @@ entity as a boundary around its resources.
 | `exclude`      | Globs to skip, for example `["samples/**"]`; `bin` and `obj` directories (build output) always are |
 | `includeTests` | `true` to read AppHosts in test projects too; by default they are skipped                          |
 
-No input needs `--trust`. A revision without an AppHost is `absent`.
+No input runs the repository's code. A revision without an AppHost is `absent`.
 
 ## How the source is read
 

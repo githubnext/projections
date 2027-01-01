@@ -53,8 +53,8 @@ takes no options.
 }
 ```
 
-Rules run sandboxed and need no trust, everywhere comparisons are viewed,
-including hosted views; see
+Rules run sandboxed, everywhere comparisons are viewed, including hosted views;
+see
 [where custom comparators run today](../../../docs/guides/comparators.md#where-custom-comparators-run-today).
 
 ## Tests

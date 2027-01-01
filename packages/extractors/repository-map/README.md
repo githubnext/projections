@@ -17,9 +17,8 @@ size; renderers aggregate it. The state is limited to the definition's entity
 limit, `execution.maxEntities` (50,000 by default); narrow larger repositories
 with globs rather than relying on truncation.
 
-Reading the file list executes nothing and does not require `--trust`.
-`projections explore` does not propose it; adopt it with
-`projections adopt repository-map`.
+Reading the file list executes nothing. `projections explore` does not propose
+it; adopt it with `projections adopt repository-map`.
 
 ## Extending
 

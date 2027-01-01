@@ -11,7 +11,7 @@ removed.
 - ID: `scip-file-references`
 - Extraction schema: [`graph/v0`](../../reference/schemas/graph.md)
 - Drawn by default with: [`graph`](../renderers/graph.md)
-- Needs `--trust`: When it runs ecosystem tools or repository code
+- Runs tools: When an input asks for them: ecosystem tools or repository code
   (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Suggested when the repository has: `*.scip`, `**/*.scip`
@@ -28,8 +28,8 @@ than Projections, it works for any language with a SCIP indexer (TypeScript and
 JavaScript, Rust, Go, Python, Java and other JVM languages, C and C++, Ruby,
 .NET).
 
-Running an indexer executes project tooling, so it requires `--trust`; reading a
-pre-generated index already in the revision does not. `projections explore`
+Running an indexer executes project tooling, as your build does; reading a
+pre-generated index already in the revision runs nothing. `projections explore`
 proposes it once for each `.scip` index the repository tracks, reading that
 index (`index`) with `root` set to the directory its documents are under: the
 index's own directory, or the nearest one above it. When the index can't be
@@ -101,7 +101,7 @@ dependency bump alone doesn't churn the graph.
 | Input | Meaning |
 |---|---|
 | `index` | Repository-relative SCIP index to read instead of running an indexer; it must match the revision. |
-| `indexer` | SCIP indexer argv run at each revision, such as ["scip-typescript","index","--output","{output}"]; {output} names a private index path, otherwise the indexer writes index.scip in its working directory. Requires --trust. |
+| `indexer` | SCIP indexer argv run at each revision, such as ["scip-typescript","index","--output","{output}"]; {output} names a private index path, otherwise the indexer writes index.scip in its working directory. |
 | `root` | Repository-relative directory the indexer runs in and the index's document paths are relative to; default ".". |
 
 <!-- end generated: inputs -->
@@ -225,10 +225,9 @@ projections init <id> --language node
 ```
 
 The starter uses the same `graph` renderer. An extractor can be any program that
-prints an extraction. Test changes as you go with
-`projections show -p <id> --trust`. An open projection tab picks up your
-uncommitted edits ("Your edits") and flags stale results, and the Testing view
-runs your projection's checks.
+prints an extraction. Test changes as you go with `projections show -p <id>`. An
+open projection tab picks up your uncommitted edits ("Your edits") and flags
+stale results, and the Testing view runs your projection's checks.
 [Write your first extractor](../../guides/first-extractor.md) walks through a
 complete example, and
 [Extraction schema](../../guides/schemas.md#extraction-schema) documents the

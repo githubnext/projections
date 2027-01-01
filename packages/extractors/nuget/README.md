@@ -37,19 +37,19 @@ serde_json = "1"
 
 - `import(cx, paths)` reads the assets files `paths` names, and
   `restore(cx, projects, dotnet)` restores each project of the revision (or
-  those `projects` names) with the repository's `dotnet` into a private folder
-  (with trust), returning the projects it `Restored` and the limitations naming
-  those it skipped, with why. Both check what they're given as
-  `inputs.assetsPaths`, `inputs.projects` and `inputs.dotnet` are checked, and
-  are described in the [built-in's README](../nuget-dependencies/README.md).
+  those `projects` names) with the repository's `dotnet` into a private folder,
+  returning the projects it `Restored` and the limitations naming those it
+  skipped, with why. Both check what they're given as `inputs.assetsPaths`,
+  `inputs.projects` and `inputs.dotnet` are checked, and are described in the
+  [built-in's README](../nuget-dependencies/README.md).
 - `parse_assets(text)` reads an assets file's JSON as both do: as strictly as
   any JSON input, except that a feed URL NuGet records twice under
   `project.restore.sources` with the same value (a `nuget.config` that lists one
   feed under two names) is read once. Any other duplicate key fails.
 - `options(definition)` reads the definition's inputs once into `Options`, whose
   `Assets` is either `Import(paths)` or `Restore { projects, dotnet }`.
-  `requires_trust(inputs)` says whether they restore, so need `--trust`;
-  `extract` checks that before it reads them.
+  `runs_tools(inputs)` says whether they restore, and so run `dotnet` with the
+  repository's NuGet configuration and MSBuild.
 - A `Project` is one project's assets: its `path` (what identifies it), the
   `file` its project references are relative to, the `source` its assets came
   from, and the `assets` as NuGet wrote them. `name()` checks they are a
@@ -73,7 +73,7 @@ context (`cx`), whether the assets were `restored`, the `projects`, the
 
 | Stage                            | What it does                                                                                                                          |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `nuget-dependencies/assets`      | Imports `inputs.assetsPaths`, or restores each project (with trust) and keeps the limitations naming those it skipped.                |
+| `nuget-dependencies/assets`      | Imports `inputs.assetsPaths`, or restores each project and keeps the limitations naming those it skipped.                             |
 | `nuget-dependencies/graph`       | Draws each project, its target frameworks, the packages and project references each resolves, their dependencies and the direct ones. |
 | `nuget-dependencies/limitations` | `metadata.limitations`: how the assets were read, then each project the restore skipped, with why.                                    |
 
@@ -158,9 +158,9 @@ variables its restore needs:
 }
 ```
 
-It runs a command, so it requires `--trust` whatever its inputs: every custom
-extractor does. That differs from the built-in, which requires trust only to
-restore and imports `inputs.assetsPaths` without it.
+It runs a command whatever its inputs, as every custom extractor does. That
+differs from the built-in, which runs `dotnet` only to restore and imports
+`inputs.assetsPaths` as files.
 
 [`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
 test: it composes these conventions on top of the default over the built-in's

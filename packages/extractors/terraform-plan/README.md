@@ -33,7 +33,7 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 
 ## The core
 
-- `native(root, terraform, run, cx)` runs the user's Terraform (with trust):
+- `native(root, terraform, run, cx)` runs the user's Terraform:
   `terraform show -json` of a saved plan, or `terraform plan` then
   `terraform show -json`.
 - `infrastructure(document)` draws a `terraform show -json` document (a plan's,
@@ -48,10 +48,10 @@ A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the plan or state `document`, and the `entities`,
 `relationships` and `metadata`. `defaults(options)` is, in order:
 
-| Stage                            | What it does                                                                                                |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `terraform-infrastructure/plan`  | Reads `inputs.planJsonPath`'s document, or runs Terraform with trust; a revision without the plan has none. |
-| `terraform-infrastructure/graph` | Draws each resource after apply, its module and the references between them.                                |
+| Stage                            | What it does                                                                                     |
+| -------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `terraform-infrastructure/plan`  | Reads `inputs.planJsonPath`'s document, or runs Terraform; a revision without the plan has none. |
+| `terraform-infrastructure/graph` | Draws each resource after apply, its module and the references between them.                     |
 
 Each stage has a factory that makes it: `plan_stage(plan)` and `graph_stage()`.
 `defaults(options)` builds the pipeline from them, giving the plan stage its

@@ -180,7 +180,7 @@ can turn a multi-second comparison into a fraction of a second
 ## 3. Show the extraction
 
 ```sh
-projections show -p feature-flags --trust
+projections show -p feature-flags
 ```
 
 Projections runs the extractor against your working tree, validates its output
@@ -201,15 +201,15 @@ browse the TypeScript samples in
 flags, HTTP routes, message handlers, and Redux slices, each targeting a
 built-in renderer.
 
-> **Why `--trust`?** A custom extractor executes code from your repository with
+> **Running code.** A custom extractor executes code from your repository with
 > access to your files. Extractors—including built-ins that run your build or
 > application startup code—aren't sandboxed from the filesystem or network; they
-> run with your privileges. Projections therefore asks for explicit permission
-> first. In a comparison, `--trust` covers _both_ revisions. Comparators never
-> need `--trust` because they run in a sandbox, and built-in extractors that
-> only read files (like `workspace-dependencies`) don't need it either. Run
-> `projections list` to see which projections require trust, or read
-> [Trust](how-it-works.md#trust) for details.
+> run with your privileges, as your tests do. Projections runs them as a test
+> runner runs tests, so run it only where you'd run the repository's tests. In a
+> comparison, the extractor runs on _both_ revisions. Comparators run in a
+> sandbox, and built-in extractors that only read files (like
+> `workspace-dependencies`) run no code at all. Read
+> [Running code](how-it-works.md#running-code) for details.
 
 For a tight feedback loop with the extraction, diagnostics, and rendered view
 side by side, open the repository in VS Code (in a trusted workspace, since the
@@ -226,7 +226,7 @@ projection's checks.
 Once the extraction looks right, compare how it changes across revisions:
 
 ```sh
-projections compare main..HEAD -p feature-flags --trust
+projections compare main..HEAD -p feature-flags
 ```
 
 A comparison evaluates both revisions using a single projection definition—by
@@ -314,8 +314,8 @@ top-level `line` is rejected). Because the default comparator ignores
 `evidence`, shifting lines won't show up as a change. To help catch noisy fields
 early, `projections check` warns about count-, list-, and line-like `data`
 fields in custom extractor output unless the definition reads them or marks them
-`volatile`, and `projections explore --sweep -p <id> --trust` flags any
-projection that changes on nearly every recent commit.
+`volatile`, and `projections explore --sweep -p <id>` flags any projection that
+changes on nearly every recent commit.
 
 ## 5. Make it correct in place
 
@@ -323,9 +323,9 @@ Projections extracts your working tree directly in place inside your checkout,
 just like running a test suite. That means `request.repository.root` is your
 working directory and contains ignored files—installed dependencies, build
 artifacts, editor files—that aren't part of the Git revision. A clean commit at
-`HEAD` (such as in CI) is extracted in place too, unless a trusted run's prepare
-steps haven't run in your working tree, while other commits are read from Git
-objects (for file-only built-ins) or checked out in a managed workspace. To stay
+`HEAD` (such as in CI) is extracted in place too, unless its prepare steps
+haven't run in your working tree, while other commits are read from Git objects
+(for file-only built-ins) or checked out in a managed workspace. To stay
 accurate in both cases:
 
 - List the revision's files with `request.files()` from the Python or JavaScript
@@ -369,10 +369,10 @@ accurate in both cases:
 ## 6. Declare its environment (when it needs dependencies)
 
 An extractor that Node or Bun runs needs no environment file to get its
-packages: other commits borrow your installed packages, or, with `--trust` and
-`--remote`, install their own when their JavaScript lockfile differs (see the
-end of this section). Declare prepare steps only when the project needs more,
-such as a build or install scripts.
+packages: other commits borrow your installed packages, or, with `--remote`,
+install their own when their JavaScript lockfile differs (see the end of this
+section). Declare prepare steps only when the project needs more, such as a
+build or install scripts.
 
 If your extractor runs a project toolchain (`tsc`, `go list`, a build step, or
 the project's own code), it needs installed dependencies. In your working tree,
@@ -393,19 +393,19 @@ in CI:
 Before running a toolchain extractor in a managed workspace, Projections runs
 each prepare step—but only when the hash of its `key` files has changed since
 the last run in that workspace. Switching between commits with the same lockfile
-skips installation completely. Prepare steps are repository code, so they
-require `--trust`, may access the network, run under a timeout (`timeoutMs`, ten
+skips installation completely. Prepare steps are repository code, so they run as
+your tests do, may access the network, run under a timeout (`timeoutMs`, ten
 minutes by default), and write a log whose path is shown if a step fails.
 
 Projections never runs prepare steps in your working tree automatically; run
-`projections prepare --trust` when you want to execute them locally, and use
+`projections prepare` when you want to execute them locally, and use
 `projections doctor` to see what's declared, prepared, or stale. If you don't
 provide an environment file, other commits borrow your working tree's installed
 dependencies, and any extraction whose lockfile differs is marked _approximate_.
 An extractor that Node or Bun runs (`node extract.mjs`) is the exception: with
-`--trust` and `--remote`, a commit whose JavaScript lockfile differs installs
-its own packages in its workspace, with scripts disabled; with `--trust` alone,
-it fails, unless `--hold-extractor` lends it yours. See
+`--remote`, a commit whose JavaScript lockfile differs installs its own packages
+in its workspace, with scripts disabled; without it, it fails, unless
+`--hold-extractor` lends it yours. See
 [environments and workspaces](../runner/environments.md#environments-and-workspaces)
 for all available fields and workspace strategies.
 
@@ -433,8 +433,8 @@ SDK: [`projections-extractor-sdk`](../../packages/extractors/sdk/README.md).
 Every built-in extractor is built on this exact library, and built-ins get no
 special privileges—they run as processes reading the same request and writing
 the same extraction. The SDK handles request parsing, listing revision files,
-checking trust before running external tools, supervising child processes,
-reading files safely without following symlinks, and generating stable IDs:
+supervising child processes, reading files safely without following symlinks,
+and generating stable IDs:
 
 ```rust
 use projections_extractor_sdk::{Context, extraction, key, relationship};

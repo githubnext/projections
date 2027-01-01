@@ -5,7 +5,7 @@ each scenario inside its own card using its built-in renderer. The
 [`renderer-scenarios`](../extractors/renderer-scenarios.md) extractor reads
 these from the `scenarios.json` documents renderer authors already maintain.
 Because everything runs on synthetic fixture data, viewing a gallery executes no
-repository code and doesn't require `--trust`.
+repository code.
 
 <!-- generated: facts -->
 

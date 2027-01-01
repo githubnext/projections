@@ -11,7 +11,7 @@ downgraded for each framework, and what pulls them in.
 - ID: `nuget-dependencies`
 - Extraction schema: [`graph/v0`](../../reference/schemas/graph.md)
 - Drawn by default with: [`dependencies`](../renderers/graph.md)
-- Needs `--trust`: When it runs ecosystem tools or repository code
+- Runs tools: When an input asks for them: ecosystem tools or repository code
   (`when-executing-tools`)
 - Default timeout: 7 minutes (`execution.timeoutMs` 420000)
 - Suggested when the repository has: `**/*.csproj`, `**/*.fsproj`, `**/*.vbproj`
@@ -25,29 +25,28 @@ changes as a dependency graph instead of a project-file diff. It makes it easy
 to see a new `PackageReference` and the transitive packages it brings along, a
 downstream upgrade triggered by bumping a direct reference, or a new entry in
 `TargetFrameworks` with everything it resolves. By default it restores each
-revision with your repository's `dotnet` CLI (requiring `--trust`), or it can
-read committed restore assets without `--trust` (see below). This extractor
-covers NuGet packages only; for Node workspaces use
-[`workspace-dependencies`](workspace-dependencies.md), and for Rust use
-[`cargo-dependencies`](cargo-dependencies.md).
+revision with your repository's `dotnet` CLI, or it can read committed restore
+assets, running nothing (see below). This extractor covers NuGet packages only;
+for Node workspaces use [`workspace-dependencies`](workspace-dependencies.md),
+and for Rust use [`cargo-dependencies`](cargo-dependencies.md).
 
 ## What it reads
 
 The extractor reads the `project.assets.json` file produced by `dotnet restore`
 for each project (assets format versions 3 and 4), from one of two sources:
 
-- **Restored per revision** (the default, requiring `--trust`): runs
-  `dotnet restore` for every `.csproj`, `.fsproj`, and `.vbproj` in the revision
-  (or just those listed in `projects`), using `dotnet` (via the `dotnet` input,
-  defaulting to `dotnet` on `PATH`) and your repository's NuGet feeds and
-  configuration. Each restore targets a single project and writes to an isolated
-  folder rather than `obj/`, leaving your working tree's build output untouched.
-  Windows-only projects (a `-windows` target framework, `UseWPF` or
-  `UseWindowsForms`), which the .NET SDK refuses to restore off Windows, are
-  restored again with `EnableWindowsTargeting` set, so their packages are read
-  on Linux and macOS too; other projects are restored without it, so they never
-  need the Windows targeting packs. A project that can't be restored on its own
-  where the extraction runs—one needing a .NET workload that isn't installed, a
+- **Restored per revision** (the default): runs `dotnet restore` for every
+  `.csproj`, `.fsproj`, and `.vbproj` in the revision (or just those listed in
+  `projects`), using `dotnet` (via the `dotnet` input, defaulting to `dotnet` on
+  `PATH`) and your repository's NuGet feeds and configuration. Each restore
+  targets a single project and writes to an isolated folder rather than `obj/`,
+  leaving your working tree's build output untouched. Windows-only projects (a
+  `-windows` target framework, `UseWPF` or `UseWindowsForms`), which the .NET
+  SDK refuses to restore off Windows, are restored again with
+  `EnableWindowsTargeting` set, so their packages are read on Linux and macOS
+  too; other projects are restored without it, so they never need the Windows
+  targeting packs. A project that can't be restored on its own where the
+  extraction runs—one needing a .NET workload that isn't installed, a
   Windows-only project that fails even with `EnableWindowsTargeting`, one whose
   package feed is unreachable or refuses access, or one that restores only with
   properties your build script passes (a package version from
@@ -58,12 +57,12 @@ for each project (assets format versions 3 and 4), from one of two sources:
   as added or removed; the limitation says why. `projections explore` names the
   projects it can tell need such a property, one that nothing in the repository
   sets, in the proposal's needs.
-- **Imported from the revision**: reads the paths listed in `assetsPaths`
-  without requiring `--trust`. Only tracked files in each revision are
-  read—never Git-ignored files. Since `obj/` is usually ignored, this mode is
-  meant for assets committed or exported into each revision. If a path in
-  `assetsPaths` exists locally but is ignored by Git, extraction fails with a
-  clear message instead of treating it as missing.
+- **Imported from the revision**: reads the paths listed in `assetsPaths`,
+  running nothing. Only tracked files in each revision are read—never
+  Git-ignored files. Since `obj/` is usually ignored, this mode is meant for
+  assets committed or exported into each revision. If a path in `assetsPaths`
+  exists locally but is ignored by Git, extraction fails with a clear message
+  instead of treating it as missing.
 
 Assets files that contain restore errors are rejected.
 
@@ -227,9 +226,9 @@ projections init <id> --language node --renderer dependencies
 ```
 
 An extractor is any program that prints an extraction. Run
-`projections show -p <id> --trust` while you iterate—an open projection tab
-picks up your uncommitted edits ("Your edits") and flags stale results, and the
-Testing view runs your projection's checks. Walk through
+`projections show -p <id>` while you iterate—an open projection tab picks up
+your uncommitted edits ("Your edits") and flags stale results, and the Testing
+view runs your projection's checks. Walk through
 [Write your first extractor](../../guides/first-extractor.md) to get started,
 and check [Extraction schema](../../guides/schemas.md#extraction-schema) for the
 output format.

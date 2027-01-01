@@ -198,10 +198,10 @@ the runner executes each prepare step in order — skipping any step whose key
 hash (covering matched file paths and contents, argv, directory, and environment
 variable names) matches the last successful run in that workspace. Each run logs
 its key, duration, exit status, and up to the last 4 MiB of output. Because
-prepare steps run repository code, they require `--trust` just like extractors
-and never run when untrusted. Unlike extractors, they may access the network.
-Each step honors its timeout, cancels with the parent operation, and names both
-the failing step and its log on error.
+prepare steps run repository code, they run wherever the repository's
+projections run, just like extractors. Unlike extractors, they may access the
+network. Each step honors its timeout, cancels with the parent operation, and
+names both the failing step and its log on error.
 
 We always use the **examined** revision's environment file — just as CI uses
 each commit's own workflow — so an older commit with a different package manager

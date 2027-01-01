@@ -14,7 +14,7 @@ The package is unpublished. Use Node.js 22.18 or later and Projections 0.14.0.
 From a Projections checkout with dependencies installed, run
 `npm run tools -- build packages/extractors/drizzle-typescript`. Save the
 example below as `.github/projections/schema/projection.json` and run
-`projections show -p schema --trust` to see the library fixture.
+`projections show -p schema` to see the library fixture.
 
 ```json
 {
@@ -36,13 +36,12 @@ a development dependency alongside the
 
 The `drizzle-schema` built-in is this package's snapshot reader: Projections
 ships it bundled with the CLI and runs it with the machine's Node.js 20.19 or
-newer (22.12 or newer on Node.js 22, as Drizzle Kit requires), without
-`--trust`, until the package publishes to npm. Use it as is with
-`"extractor": "drizzle-schema"`. To compose stages of your own, run the package
-from a program of your own instead ([Extending](#extending)): keep your
-projection ID, `database` renderer and any `out` or `config` input, replace the
-extractor with the command above, and include your migrations in the scope. For
-the default folder, use these fields:
+newer (22.12 or newer on Node.js 22, as Drizzle Kit requires), until the package
+publishes to npm. Use it as is with `"extractor": "drizzle-schema"`. To compose
+stages of your own, run the package from a program of your own instead
+([Extending](#extending)): keep your projection ID, `database` renderer and any
+`out` or `config` input, replace the extractor with the command above, and
+include your migrations in the scope. For the default folder, use these fields:
 
 ```json
 {
@@ -51,9 +50,8 @@ the default folder, use these fields:
 }
 ```
 
-Both Node commands require `--trust` because Projections runs an installed
-package. They read the same as the built-in: the same entity IDs and source
-locations.
+Both Node commands run an installed package, as the project's own scripts do.
+They read the same as the built-in: the same entity IDs and source locations.
 
 ## Read migrations
 
@@ -86,11 +84,11 @@ Replace the command, inputs and scope in the library example with these fields.
 }
 ```
 
-This command **executes the module and its imports**. Use `--trust` only with
-code you trust. Export tables by name and include the files they import in the
-scope. If the project needs a TypeScript loader, pass it to Node (for example,
-`node --import tsx`). Drizzle returns no declaration lines, so the diagram links
-to the entry module.
+This command **executes the module and its imports**, so run it only where you'd
+run the project's tests. Export tables by name and include the files they import
+in the scope. If the project needs a TypeScript loader, pass it to Node (for
+example, `node --import tsx`). Drizzle returns no declaration lines, so the
+diagram links to the entry module.
 
 For drizzle-orm 0.x, install the matching drizzle-kit 0.x in the app. If your
 Drizzle config sets `casing`, set `inputs.casing` to the same value

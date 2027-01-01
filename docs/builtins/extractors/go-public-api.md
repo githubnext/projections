@@ -11,7 +11,7 @@ importers and whether any change breaks compatibility.
 - ID: `go-public-api`
 - Extraction schema: [`api/v0`](../../reference/schemas/api.md)
 - Drawn by default with: [`api`](../renderers/api.md)
-- Needs `--trust`: When it runs ecosystem tools or repository code
+- Runs tools: When an input asks for them: ecosystem tools or repository code
   (`when-executing-tools`)
 - Default timeout: 10 minutes (`execution.timeoutMs` 600000)
 - Suggested when the repository has: `go.mod`, `**/go.mod`
@@ -27,10 +27,11 @@ receiver, a struct losing comparability, or an interface gaining a new method.
 Pairing it with the [`api-compatibility`](#classify-changes-as-breaking)
 comparator file classifies each change using the Go team's `apidiff` rules.
 
-Extraction requires `--trust` (see [What it reads](#what-it-reads)). Packages
-under `internal/`, `main` packages and directories that hold only `_test.go`
-files cannot be imported, so they are excluded from the public API. For
-TypeScript use [`typescript-public-api`](typescript-public-api.md), for Rust use
+Extraction runs your Go toolchain over the module (see
+[What it reads](#what-it-reads)). Packages under `internal/`, `main` packages
+and directories that hold only `_test.go` files cannot be imported, so they are
+excluded from the public API. For TypeScript use
+[`typescript-public-api`](typescript-public-api.md), for Rust use
 [`rust-public-api`](rust-public-api.md), and for .NET use
 [`dotnet-public-api`](dotnet-public-api.md).
 
@@ -74,8 +75,8 @@ tries per extractor tries them first.
 - **The project's own Go toolchain** (1.24 or newer, found as `go` on `PATH` or
   configured via `goPath`). It runs `go list -export -compiled -deps` to resolve
   packages and build export data for dependencies, then type-checks the matched
-  packages from source. Running the toolchain over your module (including any
-  cgo) is why `--trust` is required.
+  packages from source. It runs the toolchain over your module (including any
+  cgo), as your build does.
 - **A small standard-library program**, the Go SDK's `cmd/go-public-api`,
   shipped as source with Projections and executed with `go run` (or a prebuilt
   binary at `goHelperPath`), so nothing needs to be downloaded to run it. Build
@@ -310,10 +311,9 @@ projections init <id> --language go --renderer api
 ```
 
 Any extractor that emits `api/v0` declarations with a `data.signature` works
-with the `api` renderer. Run `projections show -p <id> --trust` while you
-iterate—an open projection tab picks up your uncommitted edits ("Your edits")
-and flags stale results, and the Testing view runs your projection's checks.
-Walk through [Write your first extractor](../../guides/first-extractor.md) to
-get started, and check
-[Extraction schema](../../guides/schemas.md#extraction-schema) for the output
-format.
+with the `api` renderer. Run `projections show -p <id>` while you iterate—an
+open projection tab picks up your uncommitted edits ("Your edits") and flags
+stale results, and the Testing view runs your projection's checks. Walk through
+[Write your first extractor](../../guides/first-extractor.md) to get started,
+and check [Extraction schema](../../guides/schemas.md#extraction-schema) for the
+output format.

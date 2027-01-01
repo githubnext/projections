@@ -13,20 +13,18 @@ one jar of first-party code by
 JDK alone. The built-in's Rust crate describes it and runs that jar, the request
 on stdin and the extraction on stdout, in one of two ways:
 
-- `program`, for a built-in that runs the repository's code (`spring-di`), once
-  it has required trust: with the repository's own JDK (`JAVA_HOME`, else `java`
-  on PATH, as the project's own build finds it), `JAVA_HOME` and
-  `GRADLE_USER_HOME` passed on beside the definition's grants, and the JVM's
-  temporary directory the one extraction runs with.
-- `run_machine_program`, for a built-in that only reads files (`jpa-schema`),
-  without trust: with the machine's Java, the first `java` on PATH outside the
-  examined repository (a link into it, or one in another working tree of its Git
-  directory, is passed over), in a directory of its own, with the extractor's
-  base environment and none of its grants, so no `JAVA_TOOL_OPTIONS`,
-  `JDK_JAVA_OPTIONS` or `CLASSPATH` reaches it, and a PATH without the
-  repository's directories, which the `git` the Java SDK reads Git objects with
-  is found on. The revision's files are listed for it as the built-in's context
-  lists them.
+- `program`, for a built-in that runs the repository's code (`spring-di`): with
+  the repository's own JDK (`JAVA_HOME`, else `java` on PATH, as the project's
+  own build finds it), `JAVA_HOME` and `GRADLE_USER_HOME` passed on beside the
+  definition's grants, and the JVM's temporary directory the one extraction runs
+  with.
+- `run_machine_program`, for a built-in that only reads files (`jpa-schema`):
+  with the machine's Java, the first `java` on PATH, in a directory of its own,
+  with the extractor's base environment and none of its grants, so no
+  `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS` or `CLASSPATH` reaches it, and a PATH
+  of only its absolute directories, which the `git` the Java SDK reads Git
+  objects with is found on. The revision's files are listed for it as the
+  built-in's context lists them.
 
 The program reports its own failures, in its library's words. This crate says
 only what it can say before the program runs, or when the program couldn't say

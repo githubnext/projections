@@ -31,7 +31,7 @@ explore proposes it with, classifies changes from them; see
 | `features`, `allFeatures`, `noDefaultFeatures` | Cargo feature selection                                                                                                                                      |
 | `rustflags`, `rustdocflags`                    | Flags for rustc (every crate built) and rustdoc, such as `["--cfg", "tokio_unstable"]`, passed as `CARGO_ENCODED_RUSTFLAGS` and `CARGO_ENCODED_RUSTDOCFLAGS` |
 | `cargoPath`                                    | Cargo executable; default `cargo`                                                                                                                            |
-| `rustdocJson`                                  | A rustdoc JSON file generated elsewhere; nothing is run, and no trust is needed                                                                              |
+| `rustdocJson`                                  | A rustdoc JSON file generated elsewhere; nothing is run                                                                                                      |
 
 `projections explore` proposes a crate with the configuration docs.rs documents
 it with: a `[package.metadata.docs.rs]` table's `features`, `all-features` and
@@ -103,8 +103,8 @@ example its extension conformance test runs.
 - rustdoc JSON **format 61** (rustdoc from nightly-2026-09-17). The format
   changes often; another version fails with the supported range rather than
   being misread.
-- `--trust`: `cargo rustdoc` compiles the crate's build scripts and procedural
-  macros. Importing `rustdocJson` needs no trust.
+- `cargo rustdoc` compiles and runs the crate's build scripts and procedural
+  macros, as the crate's own build does. Importing `rustdocJson` runs nothing.
 
 ## Model
 

@@ -20,8 +20,8 @@ with `dotnet restore helper/Projections.Dotnet.csproj --force-evaluate` and
 
 ## Validation and CI
 
-Ordinary tests exercise validated pre-exported imports, trust checks, the bridge
-to the built-ins' C# programs and the `dotnet` the extractors share with
+Ordinary tests exercise validated pre-exported imports, the bridge to the
+built-ins' C# programs and the `dotnet` the extractors share with
 `nuget-dependencies`:
 
 ```sh

@@ -30,7 +30,7 @@ for the
 | `profiles` | Spring profiles to activate (`spring.profiles.active`), including their profile-specific configuration files |
 | `properties` | Extra Spring properties, name to value; they take precedence over the application's own configuration and over the [properties spring-di sets](#without-services) |
 | `include` | `application` (default): beans defined in the application's packages, plus the beans they inject. `all`: every bean, including Spring's infrastructure |
-| `snapshot` | A pre-exported `architecture/v0` state to import instead (no trust or JDK needed) |
+| `snapshot` | A pre-exported `architecture/v0` state to import instead (no JDK needed, nothing runs) |
 
 Builds download dependencies the first time, as the project's own builds do, so
 grant `execution.network`. A build and a JVM start outlast the 30 seconds other
@@ -170,9 +170,9 @@ without the lint the build enables (`-Xlint` arguments and
 `options.deprecation`), which javac would report anyway.
 
 Running `main` and refreshing the context run application code (constructors,
-`@PostConstruct`, `@Bean` methods, auto-configuration), so the extractor
-requires `--trust`. The working directory is the project directory, and
-application output never reaches stdout.
+`@PostConstruct`, `@Bean` methods, auto-configuration), as the application's
+tests do. The working directory is the project directory, and application output
+never reaches stdout.
 
 ## What it writes
 
@@ -218,13 +218,12 @@ parameter name reflection made up (`arg0`, when the class was compiled without
 - Spring Boot 3.0 or newer (`SpringApplicationHook`); Spring Boot 3.x and 4.x
   are tested.
 
-`spring-di` always needed the repository's JDK and `--trust`, so running it
-needs nothing new. Building Projections now needs a JDK 17 or newer too, to
-build the program its CLI embeds
-(`node packages/extractors/sdk-java/scripts/publish.mjs`, which `npm run build`
-runs): a build without one omits the program, with a warning, and `spring-di`
-then reports that the distribution was built without it (a snapshot still reads
-without it).
+`spring-di` always needed the repository's JDK, so running it needs nothing new.
+Building Projections now needs a JDK 17 or newer too, to build the program its
+CLI embeds (`node packages/extractors/sdk-java/scripts/publish.mjs`, which
+`npm run build` runs): a build without one omits the program, with a warning,
+and `spring-di` then reports that the distribution was built without it (a
+snapshot still reads without it).
 
 ## Limitations
 
@@ -332,17 +331,16 @@ is the Gradle build's extraction, imported by the Rust tests.
 
 `tests/output.rs` pins what the built-in writes in `tests/fixtures/goldens`,
 byte for byte: the extraction or failure, and the diagnostics, for what this
-crate answers itself (a snapshot, trust, an invalid input, a revision without
-the project, a distribution without the program). With
-`PROJECTIONS_NATIVE_SPRING=1` it also runs the program: on a project that's a
-file or has no build, and building and running the fixture application with
-Gradle and Maven, with and without the overlays, pinning each extraction or
-failure. Those goldens were written by the built-in's Rust implementation,
-before it moved to the Java library, and the program writes them byte for byte.
-How the program's own failures read, each tool answering as the real one does,
-and how the stages draw a bean model without a JDK, are the library's tests to
-pin (its `LiveTest` and `GoldenTest`). `PROJECTIONS_UPDATE_GOLDEN=1` rewrites
-them:
+crate answers itself (a snapshot, an invalid input, a revision without the
+project, a distribution without the program). With `PROJECTIONS_NATIVE_SPRING=1`
+it also runs the program: on a project that's a file or has no build, and
+building and running the fixture application with Gradle and Maven, with and
+without the overlays, pinning each extraction or failure. Those goldens were
+written by the built-in's Rust implementation, before it moved to the Java
+library, and the program writes them byte for byte. How the program's own
+failures read, each tool answering as the real one does, and how the stages draw
+a bean model without a JDK, are the library's tests to pin (its `LiveTest` and
+`GoldenTest`). `PROJECTIONS_UPDATE_GOLDEN=1` rewrites them:
 
 ```sh
 cargo test -p projections-extractor-spring-di

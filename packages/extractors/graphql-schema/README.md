@@ -6,8 +6,8 @@ description: "The types, fields, arguments and directives a committed GraphQL sc
 
 `graphql-schema` reads the schema a repository's committed GraphQL SDL files
 define: every type, field, argument, enum value and directive. It runs nothing
-(no server, no code generator, no network) and needs no `--trust`. It is drawn
-by the [api renderer](../../renderers/api/README.md), and its template names the
+(no server, no code generator, no network). It is drawn by the
+[api renderer](../../renderers/api/README.md), and its template names the
 [`api-compatibility`](../../comparators/api-compatibility/README.md) comparator,
 whose GraphQL rules mark the changes that break clients.
 
@@ -88,8 +88,8 @@ of this built-in, in a small custom extractor: see
 **Without Rust (experimental):** the same stages can be a
 [Starlark script](../../../docs/guides/starlark-scripts.md#graphql-schemas) the
 CLI runs itself, with no toolchain or build. The definition names the built-in
-and the script, and runs with `--trust`. A script reads the directives applied
-to each declaration, with their arguments:
+and the script. A script reads the directives applied to each declaration, with
+their arguments:
 
 ```python
 load("@projections/graphql", "graphql")

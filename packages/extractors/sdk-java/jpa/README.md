@@ -9,7 +9,7 @@ the database schema that JPA (`javax.persistence` or `jakarta.persistence`) and
 Hibernate annotations on Java and Kotlin entity classes describe, read
 statically and drawn as `database/v0`, as named stages a team composes its own
 schema conventions on rather than fork it. It parses Java and Kotlin itself, so
-extraction needs no build, no compiled classes and no trust. Its package is
+extraction needs no build and no compiled classes. Its package is
 `com.githubnext.projections.extractors.jpa`, and it depends on the SDK and the
 JDK alone, from Java 17.
 
@@ -20,10 +20,10 @@ It isn't published to a Maven repository yet; when it is, its artifact will be
 The `jpa-schema` built-in is this library's default composition: its program,
 [`cmd/jpa-schema`](../cmd/jpa-schema), is `JpaSchema.run(JpaSchema::defaults)`,
 which the CLI embeds as a jar (`../scripts/publish.mjs`) and runs with the
-machine's Java, needing no trust ([`jpa-schema`](../../jpa-schema/README.md)
-describes the built-in). It draws exactly what the built-in's Rust
-implementation drew before it moved here, byte for byte: `GoldenTest` holds it
-to that output.
+machine's Java, running none of the repository's code
+([`jpa-schema`](../../jpa-schema/README.md) describes the built-in). It draws
+exactly what the built-in's Rust implementation drew before it moved here, byte
+for byte: `GoldenTest` holds it to that output.
 
 ## The core
 

@@ -60,12 +60,10 @@ definition's project:
 `inputs` holds the built-in's own inputs, checked as usual, and any the script
 reads for its own settings (`includeInternal` here), passed through untouched.
 
-A script runs only with **`--trust`**, like any custom extractor. It's code from
-the repository, and the evaluator isn't a security boundary: its maintainers say
-it shouldn't be considered secure against malicious code, and its memory
-management uses `unsafe` Rust. Running scripts in a sandbox the operating system
-enforces is what would let them run without `--trust`
-([0053](../../.decisions/0053-a-definition-names-its-script-and-built-in.md)).
+A script runs like any custom extractor. It's code from the repository, so run
+it only where you'd run the repository's tests, and the evaluator isn't a
+sandbox: its maintainers say it shouldn't be considered secure against malicious
+code, and its memory management uses `unsafe` Rust.
 
 Otherwise the CLI treats a scripted definition as its built-in:
 `projections doctor` checks the programs the built-in runs with the definition's
@@ -488,8 +486,8 @@ script's line and column and a code that says what kind it is:
 The script is checked when it loads, before anything runs: a misspelled name of
 a module it loads (`openapi.defualts`) fails there, even in a function no stage
 calls yet. A misspelled key of a declaration (`operation["data"]["verb"]`) fails
-when the stage reads it. `projections check -p <id> --trust` runs the
-projection's extraction, so it shows either before CI does.
+when the stage reads it. `projections check -p <id>` runs the projection's
+extraction, so it shows either before CI does.
 
 ## Where it fits
 

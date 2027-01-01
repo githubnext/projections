@@ -232,9 +232,9 @@ composition, run by
 [`cmd/django-migrations/main.py`](../cmd/django-migrations/main.py):
 `run(defaults)`. It reads a project's committed migrations as text, never
 importing them or the project, so it needs only Python 3.9 or newer and its
-standard library, and no `--trust`. It reads them as the Rust built-in did
-before it, with a reader of its own rather than `ast`, so a migration reads the
-same on every Python and one it can't read fails with the same words.
+standard library. It reads them as the Rust built-in did before it, with a
+reader of its own rather than `ast`, so a migration reads the same on every
+Python and one it can't read fails with the same words.
 
 - `discover(files)` finds the apps (directories with a `migrations/` package)
   and their migration modules, `label` an app's label (its `apps.py`

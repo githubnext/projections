@@ -84,9 +84,9 @@ Some points to keep in mind:
   expose it, ask them. They are often glad to add a function that returns the
   model, and the built-in can call it instead of rebuilding it.
 - **Offer more than one source when users need them.** `django-schema` loads the
-  application by default, which needs `--trust`, and reads a pre-exported
-  `snapshot` without it. Say in each input's description whether that way of
-  reading needs `--trust`.
+  application by default, which runs its code, and reads a pre-exported
+  `snapshot` instead, which runs nothing. Say in each input's description
+  whether that way of reading runs the project's code or tools.
 - **Never fall back to a guess.** When the authoritative source fails (a missing
   toolchain, a compile error, an unknown file version), fail with a clear error.
   Don't quietly return an approximation or an empty extraction. A revision that
@@ -136,7 +136,7 @@ rule, and the
 plans the tiers in full:
 
 <!-- prettier-ignore -->
-| Level | What a team writes | Needs `--trust` | Today |
+| Level | What a team writes | Runs code | Today |
 |---|---|---|---|
 | 1. Configuration | The built-in's `inputs` in a projection definition (the configuration that runs the extractor), such as `openapi-spec`'s `extensions` or how the framework it reads is configured, never expressions and never a team's own conventions ([0117](../../.decisions/0117-conventions-are-code.md)) | No | Available. Each built-in declares its own inputs |
 | 2. Code | A custom extractor that composes the built-in's public library with a ready-made stage the library exports for a common convention, or a named stage of its own (see [stages](built-in-extractor-library.md#the-library-and-its-stages)) | Yes | Available for every built-in with public parts |
@@ -194,7 +194,7 @@ Every built-in's entry is a Rust crate under `packages/extractors/`. Look at
 <!-- prettier-ignore -->
 | Path | Holds |
 |---|---|
-| `packages/extractors/<id>/` | The built-in itself, crate `projections-extractor-<id>`: `src/lib.rs` (its descriptor, trust rule, relevance and `collect`), `README.md` and `tests/`, with its end-to-end cases in `tests/cases/` and shared fixtures in `tests/fixtures/` |
+| `packages/extractors/<id>/` | The built-in itself, crate `projections-extractor-<id>`: `src/lib.rs` (its descriptor, `runs_tools`, relevance and `collect`), `README.md` and `tests/`, with its end-to-end cases in `tests/cases/` and shared fixtures in `tests/fixtures/` |
 | Its public library | The reader (the code that reads the source), the typed model it returns, the named stages and the default pipeline, with an extension conformance test: a Rust crate under `packages/extractors/<library>/` (with `tests/extend.rs`), a Go package in the [Go SDK module](../../packages/extractors/sdk-go/README.md), or an export of `@githubnext/projections-sdk` |
 | `packages/extractors/<id>/helper/`, or a shared `*-support` crate | A program in the ecosystem's language, when the source of truth is the ecosystem's runtime |
 | `.built-ins/extractors/<id>.yaml` | Its declaration: library, entry, composition and conformance test |
@@ -338,24 +338,25 @@ those extractors and their libraries. Exceptions need a documented reason in the
 check.
 
 Some answers only a live service has: `azure-what-if`'s `templateFile` mode asks
-Azure what a deployment would change. A mode like that runs only with `--trust`
-and a definition that says `"execution": {"network": true}`, so the repository
-says so in review. Say in its input's description that it contacts the service,
-and offer a mode beside it that reads a saved result instead
+Azure what a deployment would change. A mode like that runs only with a
+definition that says `"execution": {"network": true}`, so the repository says so
+in review. Say in its input's description that it contacts the service, and
+offer a mode beside it that reads a saved result instead
 ([its page](../builtins/extractors/azure-what-if.md)).
 
-`--trust` isn't network permission, so a built-in that runs a tool says what the
-tool reaches, given its inputs: a `network(inputs)` beside its
-`requires_trust(inputs)`, returning a `Network` (from the extractor SDK) or
-`None`, and an entry beside its `programs` in the catalog's `TOOLS`
-([`catalog/src/lib.rs`](../../packages/extractors/catalog/src/lib.rs)), which a
-catalog test requires of every built-in that runs a tool. Its `kind` says
-whether it reaches a registry, a live service or the application's own services,
-and its `offline` whether the tool has an offline mode. With one, `--offline`
-runs the extractor with the ecosystems' offline variables (`OFFLINE_VARIABLES`),
-and the extractor runs its tools offline when `cx.network_allowed()` is false.
-Without one, `--offline` refuses it, saying what to read instead. `explore`,
-`doctor` and hosts show the declaration ([network use](../runner/network.md)).
+Running a tool isn't network permission, so a built-in that runs a tool says
+what the tool reaches, given its inputs: a `network(inputs)` beside its
+`runs_tools(inputs)`, returning a `Network` (from the extractor SDK) or `None`,
+and an entry beside its `programs` in the catalog's `TOOLS`
+([`catalog/src/tools.rs`](../../packages/extractors/catalog/src/tools.rs)),
+which a catalog test requires of every built-in that runs a tool. Its `kind`
+says whether it reaches a registry, a live service or the application's own
+services, and its `offline` whether the tool has an offline mode. With one,
+`--offline` runs the extractor with the ecosystems' offline variables
+(`OFFLINE_VARIABLES`), and the extractor runs its tools offline when
+`cx.network_allowed()` is false. Without one, `--offline` refuses it, saying
+what to read instead. `explore`, `doctor` and hosts show the declaration
+([network use](../runner/network.md)).
 
 ### Caches and limits
 
@@ -495,8 +496,8 @@ before you ask for review.
    before you write much code. Say what users would see, where the
    [source of truth](#step-one-find-the-source-of-truth) is and why, which
    schema it writes (or the schema you propose), its inputs and ID scheme, and
-   whether it needs `--trust`. For Ruby, Elixir, PHP or Swift, open it before
-   any code while that ecosystem's SDK isn't released
+   whether it runs the project's toolchain or code. For Ruby, Elixir, PHP or
+   Swift, open it before any code while that ecosystem's SDK isn't released
    ([Ruby, Elixir, PHP and Swift](#ruby-elixir-php-and-swift)).
 2. **Open a draft pull request early**, even with a single fixture, so direction
    can be settled before the details.
@@ -527,8 +528,8 @@ A pull request that adds a built-in extractor merges when it has:
 - [ ] Inputs that are sugar over stages, each with a description and default.
 - [ ] An existing domain schema, or a new one agreed in an issue first.
 - [ ] Stable, prefixed IDs; `previousIds` only for declared renames.
-- [ ] A truthful descriptor: trust, access, determinism, detection, relevance
-      and the programs it runs.
+- [ ] A truthful descriptor: access, determinism, detection, relevance, whether
+      it runs tools, and the programs it runs.
 - [ ] Deterministic output, with anything that varies declared (its determinism
       class, `volatile` data, generated values); no network access by default
       and no silent fallbacks: clear failures, warnings for what it skipped and

@@ -209,46 +209,36 @@ separation means a comparator never needs to know which renderer will draw its
 output, and a general-purpose renderer can present domain-specific comparisons
 without understanding the domain itself.
 
-### Trust
+### Running code
 
-Projections only runs code from your repository when you explicitly trust it.
-One rule governs every component: **Projections' own code and declarative data
-run freely; repository code needs explicit trust, whichever revision supplies
-it.**
+Projections runs a repository's projections as a test runner runs its tests, so
+run it only where you'd run that repository's tests. Whether to run it at all is
+the host's choice: VS Code runs nothing in Restricted Mode, the Copilot app's
+canvas follows the app's repository trust, and CI runs Projections on pull
+requests as it runs their tests (see [security architecture](security.md)).
 
 <!-- prettier-ignore -->
-| Component | Runs | Needs trust |
-|---|---|---|
-| Built-in extractor that only reads files | Projections' own code | Never |
-| Custom extractor, or a built-in one that runs your toolchain | Repository code, with access to your files | Always: `--trust` covers both revisions |
-| Custom comparators (comparator files) | Data, interpreted in a sandbox with no files, network, clock or randomness | Never |
-| Custom renderer, on any revision (the default branch's included) | A sandboxed frame | Always, like a custom extractor |
+| Component | Runs |
+|---|---|
+| Built-in extractor that only reads files | Projections' own code |
+| Custom extractor, or a built-in one that runs your toolchain | Repository code, with access to your files |
+| Custom comparators (comparator files) | Data, interpreted in a sandbox with no files, network, clock or randomness |
+| Custom renderer, on any revision | Repository code, in a sandboxed frame |
 
-You might wonder why renderers need trust if they already run in a sandboxed
-frame (`sandbox="allow-scripts"`, plus a content security policy with no origin
-and `connect-src 'none'`). That sandbox stops a renderer from reading your
-files, calling APIs, or fetching anything, and the pages that embed it don't let
-it navigate itself to another site. However, it still receives the
-extraction—which can describe private source code—and the sandbox doesn't close
-every way out: browsers ship no directive that governs WebRTC, for example. A
-malicious renderer could encode extraction data into one of them.
+A renderer's frame (`sandbox="allow-scripts"`, plus a content security policy
+with no origin and `connect-src 'none'`) stops it from reading your files,
+calling APIs, or fetching anything, and the pages that embed it don't let it
+navigate itself to another site. It still receives the extraction, which can
+describe private source code, so a custom renderer is repository code like a
+custom extractor: it runs where the host runs the repository's projections.
 
-For that reason, a custom renderer is treated as repository code, just like a
-custom extractor, and requires trust before it runs, whichever revision supplies
-it: the working tree, a checked-out pull request, or the default branch.
-
-When a custom renderer isn't trusted, Projections falls back to the built-in
-renderer for the extraction's schema (or its table and text views) and explains
-why. In practice:
-
-- `projections list --json` includes `rendererRequiresTrust` for each projection
-  so you can see which custom renderers need trust.
 - The Inspector, the viewer, `show`/`compare --png`, and `check`'s renderer
-  checks only run a custom renderer when `--trust` is passed (or in a trusted
-  workspace in VS Code, which passes `--trust` to its backend), so authoring a
-  renderer requires trust too.
-- Hosted views draw nothing from a pull request. A repository's merged renderer
-  may draw there, from the base branch's push run when that run granted trust.
+  checks draw with a projection's custom renderer, and a renderer package's
+  `build` runs in the working tree, as a build step does.
+- Shared surfaces draw nothing from a pull request. A repository's merged
+  renderer may draw there, from the base branch's push run.
+- The `--trust` flag is deprecated and ignored, and `rendererRequiresTrust` in
+  `projections list --json` is always `false`.
 
 ### Determinism
 
@@ -411,7 +401,7 @@ const summary = await store.generate('/data/summary', summaryBasis, () => model.
 An extractor that calls a language model is repository code that needs network
 access and credentials. Declare `execution.network` and any required credential
 variables in `execution.environment`, mark it `environmental` (`check` warns if
-a `pure` extraction contains generated values), and run it with `--trust`.
+a `pure` extraction contains generated values).
 
 Hosts badge every generated field as **Generated**. When a value was reworded
 from the same inputs, hosts show the After text with a toggle to inspect Before;
@@ -470,10 +460,10 @@ which every custom comparator builds on.
 
 **Renderer** — The visual or textual presentation of an extraction or
 comparison, such as an interactive graph, a table, or a text outline. Custom
-renderers run in a sandboxed frame without network access, and require explicit
-trust on every revision, like any other repository code. Projections' built-in
-table and text views stay available alongside every renderer, so every
-projection works without relying on vision or motion.
+renderers run in a sandboxed frame without network access; they are repository
+code, like a custom extractor. Projections' built-in table and text views stay
+available alongside every renderer, so every projection works without relying on
+vision or motion.
 
 **Runner** — The part of Projections that executes extractors: preparing each
 revision, enforcing time and output limits, validating the output, and recording

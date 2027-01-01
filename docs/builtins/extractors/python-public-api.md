@@ -12,7 +12,7 @@ library.
 - ID: `python-public-api`
 - Extraction schema: [`api/v0`](../../reference/schemas/api.md)
 - Drawn by default with: [`api`](../renderers/api.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `pyproject.toml`, `**/pyproject.toml`
 
@@ -28,13 +28,13 @@ property losing its setter or a name dropping out of `__all__` all stand out at
 a glance.
 
 It needs Python 3.9 or newer to parse with, and nothing else: no virtual
-environment, no installed dependencies and no `--trust`. Applications, such as a
-Django site or a service, usually publish no package to import, so
-`projections explore` doesn't propose it for them. Nor does it yet propose a
-setuptools project whose packages only `setup.py` lists
-(`packages=find_packages()`), which these rules don't read: it lists it under
-`notProposed`, naming the `setup.py` line, and `packages` reads it. For
-TypeScript use [`typescript-public-api`](typescript-public-api.md), for Go use
+environment, and no installed dependencies. Applications, such as a Django site
+or a service, usually publish no package to import, so `projections explore`
+doesn't propose it for them. Nor does it yet propose a setuptools project whose
+packages only `setup.py` lists (`packages=find_packages()`), which these rules
+don't read: it lists it under `notProposed`, naming the `setup.py` line, and
+`packages` reads it. For TypeScript use
+[`typescript-public-api`](typescript-public-api.md), for Go use
 [`go-public-api`](go-public-api.md), and for Rust use
 [`rust-public-api`](rust-public-api.md).
 
@@ -74,14 +74,13 @@ interpreter (`python3`, then `python`, then `py -3`, or the one `python` names)
 runs only its standard library, isolated (`-I -S -B`) in Projections' own helper
 directory, and receives the sources on its standard input. It never imports or
 runs your package. `python` names an interpreter on `PATH` (`python3.12`) or by
-its absolute path. An interpreter inside the repository, such as
-`.venv/bin/python`, never runs, because the repository controls it: named, it is
-refused, and on `PATH` (an activated virtual environment) it is passed over for
-the next one, following links. The extractor itself is a Python program that
-Projections ships and runs with the machine's Python 3.9 or newer on `PATH`
-(`python3`, `python` or `py -3`), never an interpreter inside the repository; it
-needs nothing installed, and a revision without `pyproject.toml` needs no Python
-at all.
+its absolute path. One on `PATH` is found as your shell finds it, an activated
+virtual environment's included; a relative path such as `.venv/bin/python` is
+refused, since it would name a file from wherever the extractor runs: give an
+absolute path instead. The extractor itself is a Python program that Projections
+ships and runs with the machine's Python 3.9 or newer on `PATH` (`python3`,
+`python` or `py -3`); it needs nothing installed, and a revision without
+`pyproject.toml` needs no Python at all.
 
 A revision without `pyproject.toml` (before the project was added) has an
 absent, empty API. A `pyproject.toml` from which none of the rules finds a

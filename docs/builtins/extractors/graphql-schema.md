@@ -10,7 +10,7 @@ the schema clients query, and does it break any of them?
 - ID: `graphql-schema`
 - Extraction schema: [`api/v0`](../../reference/schemas/api.md)
 - Drawn by default with: [`api`](../renderers/api.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `**/*.graphql`, `**/*.graphqls`, `**/*.gql`
 
@@ -24,10 +24,10 @@ printed from server code (code-first) and checked in. A raw diff of a printed
 schema reorders and rewraps lines; this lists the fields and types that actually
 changed, each as a signature, and marks the changes that break clients.
 
-It reads only the files at each revision: no server, no code generator, no
-network and no `--trust`, so it is quick on any commit in your history. It shows
-what the files say, so a schema printed from code has to be printed and
-committed for a code change to show up.
+It reads only the files at each revision: no server, no code generator and no
+network, so it is quick on any commit in your history. It shows what the files
+say, so a schema printed from code has to be printed and committed for a code
+change to show up.
 
 ## What it reads
 
@@ -169,7 +169,7 @@ Consider writing a custom extractor if the committed files don't capture what
 you need:
 
 - **A schema that isn't committed**, built at run time by a code-first server.
-  Print it with `--trust` in a command extractor, or commit it in CI.
+  Print it in a command extractor, or commit it in CI.
 - **A supergraph**, composed from several subgraphs before listing.
 - **Breaking-change rules for your schema**, a comparator file classifying each
   change by your own compatibility policy.
@@ -186,7 +186,7 @@ projections init <id> --language node --renderer api
 ```
 
 An extractor can be any program that prints an extraction. Test your changes as
-you go with `projections show -p <id> --trust`.
+you go with `projections show -p <id>`.
 [Write your first extractor](../../guides/first-extractor.md) walks through a
 complete example, and the [`api/v0` schema](../../reference/schemas/api.md)
 documents the fields the `api` renderer expects.

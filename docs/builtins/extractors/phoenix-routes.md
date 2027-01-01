@@ -12,7 +12,7 @@ plugs?
 - ID: `phoenix-routes`
 - Extraction schema: [`api/v0`](../../reference/schemas/api.md)
 - Drawn by default with: [`api`](../renderers/api.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `lib/*_web/router.ex`,
   `**/lib/*_web/router.ex`
@@ -38,12 +38,12 @@ saying what it found.
 
 Projections evaluates the router's macros itself, the way `Phoenix.Router` does,
 reading the router as text and never compiling or running your application, so
-it needs no Mix, no dependencies, no compile and no `--trust`. It runs quickly
-on any revision in your history, even old commits whose dependencies you no
-longer have. It reads the revision's files from a copy with no links in it,
-which the runner makes for it on every operating system, since Erlang can't open
-a file without following a link; a link or special file the copy leaves out is
-named in the extraction's limitations.
+it needs no Mix, no dependencies and no compile. It runs quickly on any revision
+in your history, even old commits whose dependencies you no longer have. It
+reads the revision's files from a copy with no links in it, which the runner
+makes for it on every operating system, since Erlang can't open a file without
+following a link; a link or special file the copy leaves out is named in the
+extraction's limitations.
 
 It only sees what the router module declares, not routes another library's
 macros add (see [what it can't see](#what-it-cant-see)). Pair it with
@@ -206,9 +206,9 @@ Consider writing a custom extractor if the router file doesn't capture what you
 need:
 
 - **The compiled route table**, including routes other libraries' macros add, by
-  running `mix phx.routes --info` or calling `Phoenix.Router.routes/1` with
-  `--trust`. Comparing history then requires an environment that fetches and
-  compiles each revision's dependencies.
+  running `mix phx.routes --info` or calling `Phoenix.Router.routes/1`.
+  Comparing history then requires an environment that fetches and compiles each
+  revision's dependencies.
 - **Routes grouped by what protects them**, as an architecture graph of
   pipelines, `on_mount` hooks and the routes behind each.
 - **Route callers**, matching verified routes (`~p"/orders"`) in templates and
@@ -226,7 +226,7 @@ projections init <id> --language node --renderer api
 ```
 
 An extractor can be any program that prints an extraction. Test your changes as
-you go with `projections show -p <id> --trust`.
+you go with `projections show -p <id>`.
 [Write your first extractor](../../guides/first-extractor.md) walks through a
 complete example, and the [`api/v0` schema](../../reference/schemas/api.md)
 documents the fields the `api` renderer expects.

@@ -53,7 +53,7 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 - `Expressions { template }.evaluate(text)` evaluates the literal template
   expressions Bicep emits in names and `dependsOn`: string literals, `format`,
   `concat`, `parameters` with literal defaults, `variables` and `resourceId`.
-- `native(root, native, cx)` runs the user's Azure CLI (with trust):
+- `native(root, native, cx)` runs the user's Azure CLI:
   `az deployment <scope> what-if`, and `az bicep build` for a Bicep template.
 - `listed`, `contain`, `references`, `template_dependencies` and
   `reference_edges` are what the stages run, over the `Resources` (each with its
@@ -76,7 +76,7 @@ context (`cx`), the what-if `document` and compiled `template`, and the
 
 | Stage                        | What it does                                                                                                         |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `azure-what-if/what-if`      | Reads `inputs.whatIfJsonPath`'s result and `inputs.templateJsonPath`'s template, or runs `az` with trust.            |
+| `azure-what-if/what-if`      | Reads `inputs.whatIfJsonPath`'s result and `inputs.templateJsonPath`'s template, or runs `az`.                       |
 | `azure-what-if/resources`    | Lists the resources the changes leave, each with its change and its values read with its secrets, and those deleted. |
 | `azure-what-if/containment`  | Draws each resource's entity inside its nearest listed ancestor, else its resource group, with the groups it needs.  |
 | `azure-what-if/references`   | Joins resources by the resource IDs in their payloads, except back-references; counts those outside the deployment.  |

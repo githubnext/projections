@@ -113,10 +113,13 @@ export const ExtractorRequestSchema = define(
       ),
       capabilities: Closed(
         {
-          trusted: Type.Boolean({description: 'Whether the run is trusted (`--trust`).'}),
+          trusted: Type.Boolean({
+            description:
+              "Always true: Projections runs a repository's projections as a test runner runs its tests. Kept so SDKs before 0.17 keep working.",
+          }),
           network: Type.Boolean({description: 'Whether the run may use the network.'}),
         },
-        {description: 'Whether the run is trusted and may use the network.'},
+        {description: 'Whether the run is trusted (always true) and may use the network.'},
       ),
       ...ExtractorRunInputs,
       result: Type.Optional(

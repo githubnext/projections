@@ -1,0 +1,5 @@
+---
+section: authoring
+---
+
+- **The docs describe the test-runner model** (#0). [Security architecture](docs/guides/security.md) now says what runs and where: Projections runs a repository's projections as a test runner runs its tests, so run it only where you'd run that repository's tests, and whether to run it at all is the host's choice (VS Code's Workspace Trust and Restricted Mode, the Copilot app's repository trust, a CI workflow on `pull_request` with read-only permissions and no secrets). The renderer sandbox, the network flags, verified CI artifacts, hosted views that never run extractors and comparisons judged by the base revision's definition stay as they were. How it works, the contracts, the extractor safety guide, the built-ins' pages and READMEs, and the examples no longer pass `--trust` or describe runs without it. The built-in extractors reference's "Needs `--trust`" column is now "Runs tools", and the sweep schemas no longer describe projections skipped for `--trust` (their `trust` status stays readable in v0, and is no longer written).

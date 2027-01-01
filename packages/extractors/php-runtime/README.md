@@ -37,11 +37,9 @@ writes them, and checked against its schema and `validate`.
 
 ## Requirements
 
-- PHP 8.3 or newer on `PATH`, outside the examined repository: `php`, found as
-  the Python built-ins find their Python
-  ([`python-support`](../python-support/README.md)'s lookup). One the repository
-  holds or links to is passed over, since the repository controls what it runs.
-  Nothing is installed.
+- PHP 8.3 or newer on `PATH`: the first `php` there, found as the runner finds
+  any program ([program search](../../../docs/runner/program-search.md)), never
+  in a relative `PATH` directory. Nothing is installed.
 - Nothing else. A distribution of Projections ships the PHP SDK, the built-ins'
   libraries and their programs (`helpers/php-extractors`); a source checkout
   runs them from `packages/extractors/sdk-php`.

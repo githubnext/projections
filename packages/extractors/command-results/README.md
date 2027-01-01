@@ -42,8 +42,8 @@ serde_json = "1"
 - `run_command(cx, command)` runs a command in the revision's checkout without a
   shell, with the extractor's standard environment, the variables the definition
   grants and `ENVIRONMENT` (`NO_COLOR=1`, `TERM=dumb`), and returns what it
-  printed. It needs trust; a command that exits nonzero or can't start is an
-  error, and its stderr is a diagnostic.
+  printed. A command that exits nonzero or can't start is an error, and its
+  stderr is a diagnostic.
 - `check_output(id, output)` fails unless the output is at most
   `MAX_OUTPUT_BYTES` (256 KiB) of text: `is_control` is the test for the control
   characters that aren't (C0 controls other than tabs and line breaks, DEL and
@@ -57,11 +57,11 @@ context (`cx`), the `commands` to run, what each printed in `captured` (each a
 `entities`, `limitations` and more `metadata` drawn. `defaults(options)` is, in
 order:
 
-| Stage                     | What it does                                                                                                   |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `command-output/commands` | Reads the commands the definition names.                                                                       |
-| `command-output/run`      | Fails unless trusted, then runs each command in order and checks what it prints; the first failure stops them. |
-| `command-output/entities` | Draws an entity for each output, `output:<id>`, with its text, presentation and data.                          |
+| Stage                     | What it does                                                                          |
+| ------------------------- | ------------------------------------------------------------------------------------- |
+| `command-output/commands` | Reads the commands the definition names.                                              |
+| `command-output/run`      | Runs each command in order and checks what it prints; the first failure stops them.   |
+| `command-output/entities` | Draws an entity for each output, `output:<id>`, with its text, presentation and data. |
 
 Each stage has a factory that makes it: `commands(commands)`, `run_stage()` and
 `entities()`. `defaults(options)` builds the pipeline from them, giving the

@@ -137,7 +137,7 @@ export const ScriptedExtractorSchema = define(
       }),
       script: Type.Unsafe<string>({
         description:
-          "The Starlark script, relative to the definition's project, such as `.github/projections/<id>/extract.star`: its `pipeline(options, inputs)` returns the built-in's pipeline with stages of its own. Experimental: it runs only with `--trust`, and its surface may change in any release.",
+          "The Starlark script, relative to the definition's project, such as `.github/projections/<id>/extract.star`: its `pipeline(options, inputs)` returns the built-in's pipeline with stages of its own. Experimental: its surface may change in any release.",
         allOf: [RepositoryPath],
       }),
       sources: Type.Optional(Sources),

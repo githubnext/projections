@@ -15,7 +15,7 @@ first.
 <!-- prettier-ignore -->
 | Directory | Contents |
 | --- | --- |
-| `<id>/` | One built-in extractor: `src/lib.rs` (descriptor, trust rule, `collect`), `README.md`, `tests/cases/` (its [end-to-end cases](#end-to-end-cases)), `tests/fixtures/` and, when it runs an ecosystem program, `helper/` |
+| `<id>/` | One built-in extractor: `src/lib.rs` (descriptor, `runs_tools`, `collect`), `README.md`, `tests/cases/` (its [end-to-end cases](#end-to-end-cases)), `tests/fixtures/` and, when it runs an ecosystem program, `helper/` |
 | `<library>/` | A composable built-in's public library, its core and stages: each one is named under `library:` in `.built-ins/extractors/<id>.yaml` and linked from the built-in's README |
 | `sdk/` | The public Rust [extractor SDK](sdk/README.md), the only Projections library extractors depend on |
 | `sdk-go/` | The public [Go extractor SDK](sdk-go/README.md), a Go module for custom extractors written in Go |
@@ -60,7 +60,7 @@ outcome with the files the case expects, byte for byte. A case is a directory
 <!-- prettier-ignore -->
 | File | What it holds |
 | --- | --- |
-| `case.yaml` | `description` (what the case shows, and why its outcome is right), and optionally `requires`, `trust`, `inputs`, `execution`, `repository` and `expected` |
+| `case.yaml` | `description` (what the case shows, and why its outcome is right), and optionally `requires`, `inputs`, `execution`, `repository` and `expected` |
 | `repo/` | The repository it examines; or `before/` and `after/`, two revisions it compares |
 | `expected.json` | The extraction, as `projections show --json` gives it |
 | `expected-failure.json` | Instead, the failure: the CLI's error `code`, the extractor's `summary` and its `first` error |
@@ -76,7 +76,8 @@ In `case.yaml`:
   that install it set it), the case fails instead. The Rust tests of the bridges
   to Python, PHP and Node read it the same way
   (`projections_extractor_sdk::testing::skip_without`).
-- `trust: true` runs it with `--trust`.
+- `trust`, which older cases set, is ignored: the CLI runs every case's
+  extractor, as it runs every projection.
 - `inputs` and `execution` go into the definition, over the extractor's template
   (`projections extractor view <id> --json`).
 - `repository` names another directory under the extractor's `tests/`, relative
@@ -148,11 +149,10 @@ for `go-orm-schema`, PHP 8.3 or newer for `php-public-api`, `laravel-schema` and
 `prisma-schema` (Node.js 20 or newer for `nestjs-routes`, and 20.19 or newer, or
 22.12 or newer on Node.js 22, for `drizzle-schema`). Projections assumes the
 runtime is already there, on CI machines and dev boxes, and never installs it. A
-moved built-in that still only reads files still needs no `--trust`. It's a
-deliberate trade: a team customizes the extractor in the language it already
-writes
-([decision 0092](../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
-The table below says what each needs in this release.
+moved built-in that still only reads files runs only its own program, never the
+project's code. It's a deliberate trade: a team customizes the extractor in the
+language it already writes. The table below says what each needs in this
+release.
 
 <!-- prettier-ignore -->
 | Extractors | Requires |
@@ -160,31 +160,31 @@ The table below says what each needs in this release.
 | `typescript-public-api` | Node.js 20+ and the repository's own installed `typescript` 5.x/6.x (or `@typescript/typescript6` beside TypeScript 7) ([TypeScript support](typescript-support/README.md)) |
 | `effect-di` | Node.js 20+, the repository's own installed `typescript` 5.x/6.x and Effect 3 declarations ([Effect](effect-di/README.md)) |
 | `nestjs-di` | Node.js 20+, the repository's own installed `typescript` 5.x/6.x and `@nestjs/core` 9.3+ ([NestJS](nestjs-di/README.md)) |
-| `swift-public-api` | Swift 6.4+ on `PATH`, outside the repository, which builds and runs its program (not at a revision without the package or the graphs it reads), and, to dump the graphs, the package's Swift toolchain 5.9+. Before this release, importing graphs needed nothing ([Swift public API](swift-public-api/README.md), [0092][0092]) |
+| `swift-public-api` | Swift 6.4+ on `PATH`, which builds and runs its program (not at a revision without the package or the graphs it reads), and, to dump the graphs, the package's Swift toolchain 5.9+. Before this release, importing graphs needed nothing ([Swift public API](swift-public-api/README.md), [0092][0092]) |
 | `go-public-api` | Go 1.24+ ([Go public API](go-public-api/README.md), [Go support](go-support/README.md)) |
 | `go-request-flows` | Go 1.24+; it type-checks the module and never runs it ([Go request flows](go-request-flows/README.md), [Go support](go-support/README.md)) |
 | `rust-public-api` | The project's Cargo with a nightly toolchain for rustdoc JSON format 61 ([Rust public API](rust-public-api/README.md)) |
 | `dotnet-public-api`, `dotnet-di`, `efcore-schema` | .NET SDK 8.0.100+; the slim helper ships prebuilt and uses the SDK's Roslyn and the application's own dependency injection and EF Core ([.NET support](dotnet-support/README.md)) |
-| `aspire-app-model` | The .NET 10 runtime (no SDK) on `PATH`, outside the repository, which runs its prebuilt program, except at a revision without C#: it reads the AppHost's C# and project files as text and never builds or runs them, so it needs no `--trust` ([Aspire app model](aspire-app-model/README.md)). Before this release it needed nothing ([0092][0092]) |
-| `django-schema` | Python with the project's Django, and Python 3.9 or newer on `PATH`, outside the repository, which runs its program ([Django](django-schema/README.md)) |
-| `django-migrations` | Python 3.9 or newer on `PATH`, outside the repository, which runs its program, except at a revision without migrations: it reads the migrations as text and never imports them or the project, so it needs no `--trust` ([Django migrations](django-migrations/README.md)). Before this release it needed nothing ([0092][0092]) |
-| `jpa-schema` | Java 17 or newer (a JDK or a JRE) on `PATH`, outside the repository, which runs its program, except for a snapshot: it reads the sources as text, so it needs no `--trust` ([JPA schema](jpa-schema/README.md), [Java support](java-support/README.md)). Before this release it needed nothing ([0092][0092]) |
+| `aspire-app-model` | The .NET 10 runtime (no SDK) on `PATH`, which runs its prebuilt program, except at a revision without C#: it reads the AppHost's C# and project files as text and never builds or runs them ([Aspire app model](aspire-app-model/README.md)). Before this release it needed nothing |
+| `django-schema` | Python with the project's Django, and Python 3.9 or newer on `PATH`, which runs its program ([Django](django-schema/README.md)) |
+| `django-migrations` | Python 3.9 or newer on `PATH`, which runs its program, except at a revision without migrations: it reads the migrations as text and never imports them or the project ([Django migrations](django-migrations/README.md)). Before this release it needed nothing |
+| `jpa-schema` | Java 17 or newer (a JDK or a JRE) on `PATH`, which runs its program, except for a snapshot: it reads the sources as text ([JPA schema](jpa-schema/README.md), [Java support](java-support/README.md)). Before this release it needed nothing |
 | `spring-di` | A JDK 17+ with `javac`, which runs its prebuilt program and compiles the helper, and the project's Gradle or Maven (wrapper or on PATH); Spring Boot 3.0+ ([Spring](spring-di/README.md), [Java support](java-support/README.md)) |
-| `php-public-api` | PHP 8.3 or newer on `PATH`, outside the repository, which runs its program (`php -n`), except at a revision without `composer.json`. It reads the sources as text, so it needs no `--trust`; on macOS and Windows from a copy with no links in it ([PHP public API](php-public-api/README.md)). Before this release it needed nothing ([0092][0092]) |
-| `laravel-schema` | PHP 8.3 or newer on `PATH`, outside the repository, which runs its program (`php -n`), except at a revision without migrations or a schema dump. It reads them as text, so it needs no `--trust`; on macOS and Windows from a copy with no links in it ([Laravel schema](laravel-schema/README.md)). Before this release it needed nothing ([0092][0092]) |
-| `laravel-routes` | PHP 8.3 or newer on `PATH`, outside the repository, which runs its program (`php -n`), except at a revision without route files or a routing registration. It reads them as text, so it needs no `--trust`; on macOS and Windows from a copy with no links in it ([Laravel routes](laravel-routes/README.md)). Before this release it needed nothing ([0092][0092]) |
+| `php-public-api` | PHP 8.3 or newer on `PATH`, which runs its program (`php -n`), except at a revision without `composer.json`. It reads the sources as text, on macOS and Windows from a copy with no links in it ([PHP public API](php-public-api/README.md)). Before this release it needed nothing |
+| `laravel-schema` | PHP 8.3 or newer on `PATH`, which runs its program (`php -n`), except at a revision without migrations or a schema dump. It reads them as text, on macOS and Windows from a copy with no links in it ([Laravel schema](laravel-schema/README.md)). Before this release it needed nothing |
+| `laravel-routes` | PHP 8.3 or newer on `PATH`, which runs its program (`php -n`), except at a revision without route files or a routing registration. It reads them as text, on macOS and Windows from a copy with no links in it ([Laravel routes](laravel-routes/README.md)). Before this release it needed nothing |
 | `cargo-dependencies`, `nuget-dependencies`, `terraform-infrastructure`, `azure-what-if` | The ecosystem's tool when not importing a pre-exported model |
 | `swift-package-dependencies` | Nothing; a Swift toolchain only with `manifest: "dump-package"` ([Swift package dependencies](swift-package-dependencies/README.md)) |
 | `python-public-api` | Python 3.9 or newer, only its standard library: it parses the sources with `ast` and never imports them ([Python public API](python-public-api/README.md)) |
 | `python-dependencies` | Nothing: it reads `pyproject.toml` and the lockfile or requirements files, with no Python and no installs ([Python dependencies](python-dependencies/README.md)) |
 | `bundler-dependencies`, `go-dependencies`, `mix-dependencies` | Nothing: they read `Gemfile.lock`, `go.mod`, or `mix.lock` and `mix.exs`, with no Ruby, Go or Elixir and no network ([Bundler](bundler-dependencies/README.md), [Go](go-dependencies/README.md), [Mix](mix-dependencies/README.md)) |
 | `composer-dependencies` | Nothing: it reads every `composer.json` and the `composer.lock` beside it, with no PHP, Composer or network ([Composer](composer-dependencies/README.md)) |
-| `ecto-schema` | Elixir 1.16 or newer on Erlang/OTP 25 or newer, on `PATH` outside the repository, unless the revision has no Elixir sources or migrations. It reads them as text, never compiling or running the application, so it needs no `--trust`, Mix or database ([Ecto schema](ecto-schema/README.md)). It used to need nothing ([0092][0092]) |
-| `phoenix-routes` | Elixir 1.16 or newer on Erlang/OTP 25 or newer, on `PATH` outside the repository, unless the revision has no router to discover. It reads the router as text, never compiling the application, so it needs no `--trust`, Mix or dependencies ([Phoenix routes](phoenix-routes/README.md)). It used to need nothing ([0092][0092]) |
-| `prisma-schema` | Node.js 20+ and, for a Prisma 5, 6 or 7 schema, the repository's own installed `prisma`. A Prisma 8 schema is read from its committed `contract.json`, and a snapshot needs nothing. No `--trust` ([Prisma schema](prisma-schema/README.md), [0116](../../.decisions/0116-prisma-read-by-the-prisma-package.md)). It used to need nothing |
-| `nestjs-routes` | Node.js 20+: it reads the controllers' TypeScript source as files, with no TypeScript compiler, `node_modules` or `--trust` ([NestJS routes](nestjs-routes/README.md)). Before this release it needed nothing ([0092][0092]) |
+| `ecto-schema` | Elixir 1.16 or newer on Erlang/OTP 25 or newer, on `PATH`, unless the revision has no Elixir sources or migrations. It reads them as text, never compiling or running the application, so it needs no Mix or database ([Ecto schema](ecto-schema/README.md)). It used to need nothing |
+| `phoenix-routes` | Elixir 1.16 or newer on Erlang/OTP 25 or newer, on `PATH`, unless the revision has no router to discover. It reads the router as text, never compiling the application, so it needs no Mix or dependencies ([Phoenix routes](phoenix-routes/README.md)). It used to need nothing |
+| `prisma-schema` | Node.js 20+ and, for a Prisma 5, 6 or 7 schema, the repository's own installed `prisma`. A Prisma 8 schema is read from its committed `contract.json`, and a snapshot needs nothing ([Prisma schema](prisma-schema/README.md), [0116](../../.decisions/0116-prisma-read-by-the-prisma-package.md)). It used to need nothing |
+| `nestjs-routes` | Node.js 20+: it reads the controllers' TypeScript source as files, with no TypeScript compiler or `node_modules` ([NestJS routes](nestjs-routes/README.md)). Before this release it needed nothing |
 | `go-orm-schema` | Nothing: it reads the xorm and GORM models' struct tags from Go source, with no Go toolchain, build or database ([Go ORM schema](go-orm-schema/README.md)) |
-| `drizzle-schema` | Node.js 20.19+ or 22.12+, as Drizzle Kit requires, on `PATH` outside the repository, unless there's no Drizzle config or migrations: it reads the committed snapshots as files, with Drizzle Kit's history reading bundled in, and needs no `node_modules`, database or `--trust` ([Drizzle schema](drizzle-schema/README.md)). Before this release it needed nothing ([0092][0092]) |
+| `drizzle-schema` | Node.js 20.19+ or 22.12+, as Drizzle Kit requires, on `PATH`, unless there's no Drizzle config or migrations: it reads the committed snapshots as files, with Drizzle Kit's history reading bundled in, and needs no `node_modules` or database ([Drizzle schema](drizzle-schema/README.md)). Before this release it needed nothing |
 | `xcode-modules` | Nothing: it reads project files and sources without Xcode ([Xcode modules](xcode-modules/README.md)) |
 | `openrewrite-data-tables` | Nothing: it reads the CSV data tables an OpenRewrite or Moderne run exported, with no JVM and no downloads ([OpenRewrite data tables](openrewrite-data-tables/README.md)) |
 | `scip-file-references` | The project's own SCIP indexer (`scip-typescript`, `rust-analyzer`, `scip-go`, `scip-python`, …) when not reading an existing index ([SCIP](scip-file-references/README.md)) |
@@ -210,11 +210,11 @@ way, with a TypeScript scanner of its own run in Node.js, instead of booting the
 application, which is the only place NestJS computes its routes
 ([NestJS routes](nestjs-routes/README.md)). `django-migrations` likewise reads a
 Django project's committed migrations itself, as text, replaying their
-operations without importing them, so it needs neither the project's environment
-nor trust, only the machine's Python
-([Django migrations](django-migrations/README.md)). `go-orm-schema` reads the
-struct tags of the models a Go application registers with xorm or GORM, without
-building it or running the ORM ([Go ORM schema](go-orm-schema/README.md)).
+operations without importing them, so it needs not the project's environment,
+only the machine's Python ([Django migrations](django-migrations/README.md)).
+`go-orm-schema` reads the struct tags of the models a Go application registers
+with xorm or GORM, without building it or running the ORM
+([Go ORM schema](go-orm-schema/README.md)).
 
 The examined project's installed Node packages are resolved from the repository
 checkout, because materialized revisions omit ignored files such as
@@ -222,8 +222,8 @@ checkout, because materialized revisions omit ignored files such as
 toolchain on `PATH` does. For `typescript-public-api` this includes the types of
 installed dependencies, while workspace packages linked there are read from the
 examined revision; `nestjs-di` loads the application's packages from there too.
-Loading a package installed in the repository runs repository code, so these
-three need `--trust`. The project's own dependencies (its NuGet packages, Go
+Loading a package installed in the repository runs repository code, as the
+project's tests do. The project's own dependencies (its NuGet packages, Go
 modules) remain the project's. .NET restores follow the repository's NuGet
 configuration and otherwise reuse your NuGet global packages folder; grant a
 prepared cache through `execution.environment` to extract offline.
@@ -231,21 +231,21 @@ prepared cache through `execution.environment` to extract offline.
 Extractors are **not** network or filesystem sandboxed. Built-in and custom
 extractors, the ecosystem tools they run and the repository code those tools
 execute have your user's privileges: they can read and write files, reach the
-network and use any credentials in the granted environment. `--trust` is the
-control; an environment allowlist limits what is passed along, not what the
-process can do. Optional container isolation (`--container-image`) is the only
-stronger boundary.
+network and use any credentials in the granted environment. Run Projections only
+where you'd run the repository's tests; an environment allowlist limits what is
+passed along, not what the process can do. Optional container isolation
+(`--container-image`) is the only stronger boundary.
 
 ## Ecosystem extractors
 
 `cargo-dependencies`, `nuget-dependencies`, `terraform-infrastructure`,
 `azure-what-if`, `github-actions-jobs` and `scip-file-references` share these
 rules. All imported JSON/YAML paths are repository-relative regular files,
-disallow traversal and symlinks, and are limited to 32 MiB. Imports do **not**
-require trust. Native tools require `--trust`, run without a shell, and honor
-the projection execution timeout. Tool failure, malformed input, unknown schema
-versions, and unresolved required dependencies are errors—not empty or
-source-regex-derived approximations.
+disallow traversal and symlinks, and are limited to 32 MiB. Imports run no
+tools. Native tools run without a shell and honor the projection execution
+timeout. Tool failure, malformed input, unknown schema versions, and unresolved
+required dependencies are errors—not empty or source-regex-derived
+approximations.
 
 Configure these keys inside a projection's `inputs`. Paths to executable tools
 can be absolute, including portable SDK installations. SDK environment variables
@@ -253,8 +253,8 @@ must be listed in `execution.environment` (for example `RUSTUP_HOME`,
 `CARGO_HOME`, `GOMODCACHE`, `GOOS`, `GOARCH`, `GOFLAGS`); the runner gives every
 extractor Projections' own Go build cache in `GOCACHE` and a Cargo target
 directory in `CARGO_TARGET_DIR`. Tool execution can compile repository code and
-download dependencies; only trust reviewed repositories. Normal fixture tests do
-not execute ecosystem tools.
+download dependencies; run it only where you'd run the repository's tests.
+Normal fixture tests do not execute ecosystem tools.
 
 ### Verification and CI
 
@@ -285,12 +285,11 @@ caches. Tests create and clean scratch repositories under
 test requires the .NET 8 SDK (or a newer SDK with the .NET 8 targeting pack). It
 creates a small project, actually executes `dotnet restore` with
 `Microsoft.Extensions.DependencyInjection` 8.0.1, then collects the generated
-`obj/project.assets.json` without trust. Assertions cover the direct package,
-its transitive Abstractions dependency, resolved versions and graph
-relationships. Restore uses the existing NuGet cache or the official NuGet feed;
-`NUGET_PACKAGES` can select a prepopulated CI cache. Package vulnerability
-auditing is disabled for this bounded restore test. Missing SDKs or failed
-restores fail the native suite.
+`obj/project.assets.json`. Assertions cover the direct package, its transitive
+Abstractions dependency, resolved versions and graph relationships. Restore uses
+the existing NuGet cache or the official NuGet feed; `NUGET_PACKAGES` can select
+a prepopulated CI cache. Package vulnerability auditing is disabled for this
+bounded restore test. Missing SDKs or failed restores fail the native suite.
 
 These suites were ported from the former TypeScript extractor tests to Rust,
 which now runs the shipped extractors. The Cargo, Go and NuGet suites were

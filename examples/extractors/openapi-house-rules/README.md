@@ -43,10 +43,10 @@ The script's path is relative to the project, not to the definition, like a
 custom extractor's program. So `projection.json` is written for the place it's
 copied to, and doesn't run from this folder as it stands.
 
-Like any custom extractor, it runs only with `--trust`:
+Check it like any projection:
 
 ```sh
-projections check -p public-api --trust
+projections check -p public-api
 ```
 
 [`openapi.yaml`](openapi.yaml) is a small document to try it on: `listPets` and

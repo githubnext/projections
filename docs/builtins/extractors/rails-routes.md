@@ -11,7 +11,7 @@ remove, or send somewhere else?
 - ID: `rails-routes`
 - Extraction schema: [`api/v0`](../../reference/schemas/api.md)
 - Drawn by default with: [`api`](../renderers/api.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `config/routes.rb`, `**/config/routes.rb`
 
@@ -25,18 +25,18 @@ changes as the actual routes they produce rather than deciphering DSL diffs. A
 a route pointed at a different controller all show up as concrete endpoints.
 
 Because Projections evaluates the routing DSL without running it, the way Rails'
-router does, it needs no gems, no app boot, and no `--trust`. It runs quickly on
-any revision in your Git history—even old commits whose gems you no longer have
-installed, where `bin/rails routes` would fail.
+router does, it needs no gems and no app boot. It runs quickly on any revision
+in your Git history—even old commits whose gems you no longer have installed,
+where `bin/rails routes` would fail.
 
-It needs Ruby 3.3 or newer on `PATH`, outside the repository: the built-in is a
-Ruby program that reads the routes with Ruby's standard library and its own
-parser, so you customize it in the language your application is written in. Your
-CI job and your machine have Ruby already for a Rails application; Projections
-never installs it. Earlier releases needed no Ruby
+It needs Ruby 3.3 or newer on `PATH`: the built-in is a Ruby program that reads
+the routes with Ruby's standard library and its own parser, so you customize it
+in the language your application is written in. Your CI job and your machine
+have Ruby already for a Rails application; Projections never installs it.
+Earlier releases needed no Ruby
 ([0092](../../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
 `projections doctor` and `projections explore` say when the Ruby it would run is
-missing, older than 3.3 or only inside the repository.
+missing or older than 3.3.
 
 Keep in mind that it only sees what the routes file declares, not routes added
 at runtime (see [what it can't see](#what-it-cant-see)). Pair it with
@@ -230,9 +230,9 @@ Consider writing a custom extractor if the static routes file doesn't capture
 what you need:
 
 - **The live route table**, including routes from gems and mounted engines—for
-  example, running `bin/rails runner` with `--trust` to dump
-  `Rails.application.routes.routes` as JSON. Keep in mind that comparing history
-  then requires an environment that installs each revision's gems.
+  example, running `bin/rails runner` to dump `Rails.application.routes.routes`
+  as JSON. Keep in mind that comparing history then requires an environment that
+  installs each revision's gems.
 - **Route callers**, matching front-end or client requests to routes as an
   architecture graph.
 - **Authorization coverage**, pairing each route with the policies or
@@ -250,7 +250,7 @@ projections init <id> --language node --renderer api
 ```
 
 An extractor can be any program that prints an extraction. Test your changes as
-you go with `projections show -p <id> --trust`.
+you go with `projections show -p <id>`.
 [Write your first extractor](../../guides/first-extractor.md) walks through a
 complete example, and the [`api/v0` schema](../../reference/schemas/api.md)
 documents the fields the `api` renderer expects.

@@ -15,9 +15,10 @@ itself. It renders manifests with the user's own tool:
 - `kustomize_build` runs `kustomize build` on the directory `inputs.kustomize`
   names.
 
-Both run without a shell, in the examined revision, and only with trust, because
-Helm post-renderers and Kustomize plugins run code. Neither installs anything.
-Each returns nothing for a revision without the chart or kustomization.
+Both run without a shell, in the examined revision, and run the repository's
+code: Helm post-renderers and Kustomize plugins are code. Neither installs
+anything. Each returns nothing for a revision without the chart or
+kustomization.
 
 When a chart's `charts/` directory lacks dependencies its `Chart.yaml` lists
 (`needs` says which), `helm dependency build` puts them there first, as

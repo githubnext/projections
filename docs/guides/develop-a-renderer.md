@@ -249,8 +249,8 @@ a watcher yourself: saving a renderer source file while the tab is open starts
 Problems). The Definition view's **Renderer** row shows whether it is building,
 built, or failed, and the tab reloads as soon as the new bundle is ready. The
 watcher stops automatically once you close the projection's tabs. The CLI viewer
-(`projections view --trust`) works the same way, displaying **Building
-renderer…** in its status line while a rebuild is in progress.
+(`projections view`) works the same way, displaying **Building renderer…** in
+its status line while a rebuild is in progress.
 
 ## 3. Run the checks
 
@@ -271,7 +271,7 @@ the command that reruns just its failed checks:
 ```text
   fail Renderer checks, scenarios.json core-edit: 27 passed, 1 failed, 4 skipped
          - Neutral endpoints: At Before, "core" is emphasized: …
-         Rerun just this: projections check -p turn-cost --scenario core-edit --only neutral-endpoints --trust
+         Rerun just this: projections check -p turn-cost --scenario core-edit --only neutral-endpoints
 ```
 
 The full run stays the default, and it's what CI should run.

@@ -23,7 +23,7 @@ that reads files, and three to five minutes for one that runs a toolchain, enoug
 timeout that applies.
 
 ${table(
-  ['Extractor', 'Schema', 'Default renderer', 'Needs `--trust`'],
+  ['Extractor', 'Schema', 'Default renderer', 'Runs tools'],
   entries.map(entry => [
     `[${code(entry.id)}](#${entry.id})`,
     code(entry.schema),
@@ -40,7 +40,7 @@ ${entries
 
 - Schema: ${code(entry.schema)}
 - Default renderer: ${code(entry.renderer)}
-- Needs \`--trust\`: ${trustText[entry.trust] ?? code(entry.trust)}
+- Runs tools: ${trustText[entry.trust] ?? code(entry.trust)}
 - Default timeout: ${timeoutText(entry.timeoutMs)}
 
 ${

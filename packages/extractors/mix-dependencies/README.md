@@ -7,9 +7,8 @@ description: "The packages a mix.lock locks and each mix.exs declares, read with
 Reads an Elixir project's `mix.lock` and `mix.exs` (an umbrella's applications'
 too) from the revision's files: the Hex and Git packages it locks, what Hex
 records each depending on, and the dependencies each project declares. Nothing
-runs: no Elixir, no Mix, no network, so it needs no `--trust` and reads any
-history revision. The user guide is
-[its page](../../../docs/builtins/extractors/mix-dependencies.md).
+runs: no Elixir, no Mix, no network, so it reads any history revision. The user
+guide is [its page](../../../docs/builtins/extractors/mix-dependencies.md).
 
 The built-in is composable: it is the default composition of the public
 [`mix`](../mix/README.md) library's stages, and this crate only describes it. A
@@ -148,7 +147,7 @@ the CLI runs itself, with no toolchain or build. Its stage goes after the graph
 stage and gets the shared graph context: it reads the project and its packages,
 sets values of its own, removes a package with every relationship to it, and
 reports warnings. What `mix.lock` says about a package stays as it says it. The
-definition names the built-in and the script, and runs with `--trust`:
+definition names the built-in and the script:
 
 ```python
 load("@projections/mix", "mix")

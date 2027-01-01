@@ -128,12 +128,15 @@
       }
     },
     "capabilities": {
-      "description": "Whether the run is trusted and may use the network.",
+      "description": "Whether the run is trusted (always true) and may use the network.",
       "type": "object",
       "additionalProperties": false,
       "required": ["trusted", "network"],
       "properties": {
-        "trusted": {"description": "Whether the run is trusted (`--trust`).", "type": "boolean"},
+        "trusted": {
+          "description": "Always true: Projections runs a repository's projections as a test runner runs its tests. Kept so SDKs before 0.17 keep working.",
+          "type": "boolean"
+        },
         "network": {"description": "Whether the run may use the network.", "type": "boolean"}
       }
     },

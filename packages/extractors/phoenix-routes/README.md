@@ -56,20 +56,19 @@ without it. Nothing is installed, and a missing or older Elixir fails the
 extraction, saying what it found.
 
 It reads the router as text and never runs the application, so it needs no
-`--trust`, no network, no Mix, no dependencies and no compile. Because Erlang
-can't open a file without following a link, it reads the revision's files from a
-copy with no links in it that the runner makes on every operating system; a link
-or special file the copy leaves out is named in the extraction's limitations.
+network, no Mix, no dependencies and no compile. Because Erlang can't open a
+file without following a link, it reads the revision's files from a copy with no
+links in it that the runner makes on every operating system; a link or special
+file the copy leaves out is named in the extraction's limitations.
 
 ## How routes are read
 
 The library evaluates the router's macros itself, the way `Phoenix.Router`
 evaluates them, reading the source with
 [`githubnext_projections_elixir`](../sdk-elixir/elixir/README.md)'s reader, the
-same whichever Elixir runs it: no Mix, dependencies or compile, and no trust, so
-it is quick and works on every revision. `mix phx.routes` needs the revision's
-dependencies fetched and the application compiled, which history comparisons
-can't afford.
+same whichever Elixir runs it: no Mix, dependencies or compile, so it is quick
+and works on every revision. `mix phx.routes` needs the revision's dependencies
+fetched and the application compiled, which history comparisons can't afford.
 
 - The verb macros (`get`, `post`, `put`, `patch`, `delete`, `options`, `head`,
   `connect`, `trace`) and `match` (`:*` for every verb), with `as:`,

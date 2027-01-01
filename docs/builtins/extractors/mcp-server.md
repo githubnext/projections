@@ -12,7 +12,7 @@ definitions take, and whether the change breaks a client that calls it.
 - ID: `mcp-server`
 - Extraction schema: [`api/v0`](../../reference/schemas/api.md)
 - Drawn by default with: [`api`](../renderers/api.md)
-- Needs `--trust`: When it runs ecosystem tools or repository code
+- Runs tools: When an input asks for them: ecosystem tools or repository code
   (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Suggested when the repository has: `.vscode/mcp.json`, `.mcp.json`,
@@ -32,14 +32,14 @@ resource and template with its inputs, description and estimated tokens, and
 classifies every change as breaking, additive or compatible for a client that
 calls it.
 
-Because it starts the server, it always requires `--trust`; review both
-revisions before comparing them. `projections explore` proposes it only for a
-project that depends on an MCP SDK (TypeScript, Python, Go, Rust, C# or Java) or
-publishes a server manifest (`server.json`), and only where it can identify a
-stdio entry point that runs the repository's own code: a server the project's
-`.vscode/mcp.json`, `.mcp.json` or `.cursor/mcp.json` starts from the repository
-(its command, a script it runs, or a directory `go run` or `dotnet run` builds;
-not a configuration file or directory it's given to read), else a Node package's
+Because it starts the server, run it only where you'd run both revisions' tests.
+`projections explore` proposes it only for a project that depends on an MCP SDK
+(TypeScript, Python, Go, Rust, C# or Java) or publishes a server manifest
+(`server.json`), and only where it can identify a stdio entry point that runs
+the repository's own code: a server the project's `.vscode/mcp.json`,
+`.mcp.json` or `.cursor/mcp.json` starts from the repository (its command, a
+script it runs, or a directory `go run` or `dotnet run` builds; not a
+configuration file or directory it's given to read), else a Node package's
 committed `bin`, when the package's own sources (not its tests) start a stdio
 server, or a uv-managed Python package's script. A package that uses the SDK
 only as a client, or serves MCP over HTTP, isn't proposed. When a script `node`
@@ -178,7 +178,7 @@ under the same IDs. See
   framing of the definitions, and its system prompt, aren't counted.
 - A change inside an input that is an object or an array, or to a schema keyword
   the rules don't model, is classified as unknown.
-- `--trust` is not a sandbox, and the server runs with network access if the
+- Projections is not a sandbox, and the server runs with network access if the
   machine has it.
 
 ## Related

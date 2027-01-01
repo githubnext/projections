@@ -23,7 +23,7 @@ which the CLI wrote for [the polyglot example](../polyglot/README.md) with
 [`services.after.json`](test/fixtures/services.after.json):
 
 ```sh
-projections compare HEAD~1..HEAD -p services-node --trust --output services.comparison.json
+projections compare HEAD~1..HEAD -p services-node --output services.comparison.json
 ```
 
 It checks that the guide shows the script as it is and the diagram it prints.

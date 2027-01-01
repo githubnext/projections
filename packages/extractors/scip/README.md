@@ -37,10 +37,10 @@ serde_json = "1"
 - `Index`, `Document`, `Occurrence` and `SymbolRole` are the SCIP project's own
   Rust bindings, re-exported so an extension uses the same version.
 - `run_indexer(root, files, prefix, argv, cx)` runs the project's indexer
-  (`inputs.indexer`'s argv, with trust) in the revision, with the checkout's
-  installed `node_modules` linked in, and returns the index it wrote: to a
-  private path for `{output}` (`OUTPUT`), else to `index.scip`
-  (`DEFAULT_INDEX`), which it never overwrites.
+  (`inputs.indexer`'s argv) in the revision, with the checkout's installed
+  `node_modules` linked in, and returns the index it wrote: to a private path
+  for `{output}` (`OUTPUT`), else to `index.scip` (`DEFAULT_INDEX`), which it
+  never overwrites.
 - `symbol_key(symbol)` is a symbol's identity without its package version, so a
   version bump alone changes nothing.
 - `document_root(bytes, candidates, files, listed)` finds the directory a
@@ -65,7 +65,7 @@ context (`cx`), `inputs.root` (`prefix`), the `index`, where it came from
 
 | Stage                              | What it does                                                                                    |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `scip-file-references/index`       | Reads `inputs.index`, or runs `inputs.indexer` with trust.                                      |
+| `scip-file-references/index`       | Reads `inputs.index`, or runs `inputs.indexer`.                                                 |
 | `scip-file-references/documents`   | Keeps each document of a file the revision has; a committed index naming another file fails.    |
 | `scip-file-references/definitions` | Finds the files that define each symbol that isn't local.                                       |
 | `scip-file-references/references`  | Connects each file to the files whose definitions it refers to; counts the external references. |

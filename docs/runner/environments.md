@@ -34,7 +34,7 @@ as a projection definition—see the
 | `prepare[].directory` | Working directory relative to the checkout (defaults to `.`) |
 | `prepare[].environment` | Extra environment variables to pass through. Every step also receives `PATH`, home, cache, temp-directory, and proxy variables so package managers can reach their global stores |
 | `prepare[].timeoutMs` | Step timeout in milliseconds (default 600000, or ten minutes; maximum 3600000) |
-| `toolchain` | Commands whose output identifies the toolchain; their hashed output becomes part of the environment fingerprint that keys cached `environmental` extractions. Runs only with `--trust` |
+| `toolchain` | Commands whose output identifies the toolchain; their hashed output becomes part of the environment fingerprint that keys cached `environmental` extractions |
 | `workspace.strategy` | Default workspace strategy for the repository (see below) |
 | `devcontainer` | Reported by `doctor`; not executed |
 
@@ -57,41 +57,36 @@ temporary copy and in place. A generated file the extractor should treat as
 input belongs in the definition's
 [`execution.buildOutputs`](execution.md#build-outputs).
 
-Because prepare steps run repository code, they execute only with `--trust` and
-are allowed to access the network. Without `--trust`, a toolchain extractor in a
-workspace runs without the steps it needs: the extraction is approximate and not
-cached, a limitation names the steps that didn't run, and if it fails, the error
-says they didn't run before the extractor's own words. `projections explore`
-marks such a proposal `requiresTrust`, naming the steps in `prepares`, and an
-untrusted sweep skips a projection that runs prepare steps, as it skips one
-whose extractor runs repository code: its row's `status` is `trust`, naming the
-steps in `prepares`. On timeout or cancellation, the runner stops the entire
-process tree. Projections reads the environment file from the definition's
-revision. By default that is the commit being examined, just as CI uses each
-commit's own workflow. When `--definition-revision` is set, Projections reads it
-from that revision instead (for example `working-tree`, to try an uncommitted
-environment on past commits). A proposal that isn't adopted yet, which `show`
-and `compare` use when no revision defines the projection, is the working
-tree's, so it runs the working tree's prepare steps, as an adopted definition
-not yet committed does. The runner records the steps and keys that ran in
+Prepare steps run repository code, as the repository's tests do, and are allowed
+to access the network, so run Projections only where you'd run the repository's
+tests. `projections explore` names the steps a proposal runs in its `prepares`.
+On timeout or cancellation, the runner stops the entire process tree.
+Projections reads the environment file from the definition's revision. By
+default that is the commit being examined, just as CI uses each commit's own
+workflow. When `--definition-revision` is set, Projections reads it from that
+revision instead (for example `working-tree`, to try an uncommitted environment
+on past commits). A proposal that isn't adopted yet, which `show` and `compare`
+use when no revision defines the projection, is the working tree's, so it runs
+the working tree's prepare steps, as an adopted definition not yet committed
+does. The runner records the steps and keys that ran in
 `provenance.execution.prepared`.
 
 **Nothing runs automatically in your working tree**—that environment belongs to
 you, just as it does for tests. So a commit that is your checkout's clean
 `HEAD`, which is otherwise extracted in place, is extracted in a prepared
-workspace like any other commit when a trusted run's prepare steps aren't
-current in the working tree; once `projections prepare --trust` has run them
-there, it is read in place again. `--in-place` reads the checkout as it is. You
-can run prepare steps on demand with `projections prepare --trust` (recorded
-under `prepared/<checkout>/` in the per-user cache, for each checkout of a
-repository: what they install is in that checkout alone), or prepare a commit's
-workspace ahead of time with `projections prepare --revision REV --trust`. Run
-`projections doctor` to see what the environment declares, each step's status in
-the working tree (`current`, `stale`, `failed`, or never run), any missing
-tools, and which workspace strategy is active and why.
+workspace like any other commit when its prepare steps aren't current in the
+working tree; once `projections prepare` has run them there, it is read in place
+again. `--in-place` reads the checkout as it is. You can run prepare steps on
+demand with `projections prepare` (recorded under `prepared/<checkout>/` in the
+per-user cache, for each checkout of a repository: what they install is in that
+checkout alone), or prepare a commit's workspace ahead of time with
+`projections prepare --revision REV`. Run `projections doctor` to see what the
+environment declares, each step's status in the working tree (`current`,
+`stale`, `failed`, or never run), any missing tools, and which workspace
+strategy is active and why.
 
-**Without an environment file** (or without `--trust`), a toolchain extraction
-of another commit borrows your working tree's installed dependencies
+**Without an environment file**, a toolchain extraction of another commit
+borrows your working tree's installed dependencies
 (`request.repository.checkout` points to your checkout). If any well-known
 lockfile (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `Cargo.lock`,
 `go.sum`, `packages.lock.json`, `poetry.lock`, `uv.lock`, `Pipfile.lock`,
@@ -150,8 +145,8 @@ next run refuses that workspace until `projections workspace clean` removes it.
 Where links can't be made (Windows without Developer Mode or the privilege to
 create them), the run says so in its limitations.
 
-Extractors that read the project's Node packages install a commit's own instead,
-when you pass `--trust` (see
+Extractors that read the project's Node packages install a commit's own instead
+(see
 [Node packages a commit installs itself](#node-packages-a-commit-installs-itself)).
 
 **Workspace strategies** control how Projections checks out another commit:
@@ -254,14 +249,14 @@ Extractors that read the project's installed Node packages are the exception:
 the built-in `typescript-public-api` and `nestjs-di`, which use the project's
 own TypeScript compiler and the types it resolves, and custom extractors run by
 `node`, `npx`, `tsx`, `ts-node`, `bun` or `bunx`. When the projection runs no
-prepare steps and you pass `--trust`, Projections looks at the JavaScript
-lockfiles that govern such an extraction: for the project's directory and each
-file or directory its `inputs` name, the nearest `bun.lock`, `bun.lockb`,
-`pnpm-lock.yaml`, `yarn.lock`, `package-lock.json` or `npm-shrinkwrap.json` at
-or above it. A projection runs no prepare steps when the environment declares
-none, or its definition selects none (`execution.prepare: []`, or names only
-steps a revision doesn't declare); a custom extractor that declares
-`extractor.access: "files"` gets no install either.
+prepare steps, Projections looks at the JavaScript lockfiles that govern such an
+extraction: for the project's directory and each file or directory its `inputs`
+name, the nearest `bun.lock`, `bun.lockb`, `pnpm-lock.yaml`, `yarn.lock`,
+`package-lock.json` or `npm-shrinkwrap.json` at or above it. A projection runs
+no prepare steps when the environment declares none, or its definition selects
+none (`execution.prepare: []`, or names only steps a revision doesn't declare);
+a custom extractor that declares `extractor.access: "files"` gets no install
+either.
 
 - If they all match your working tree's, the commit borrows your installation,
   as above, with no install and no cost.
@@ -323,18 +318,17 @@ get it (for Yarn or pnpm, `corepack enable`, which provides the version
 it. Such an extraction isn't cached, so the next run tries the install again.
 
 Installing runs the package manager on the commit's lockfile and may download
-what it names from your registry, so it happens only with `--trust` and
-`--remote` (or `"remote": true` in your user configuration; see
-[network use](network.md#--remote)); a trusted run reuses an install its
-workspace already holds without `--remote`. Otherwise an extraction whose
-lockfile differs borrows your installation and its limitation says what to pass.
-The TypeScript built-ins load these packages, which runs repository code, so
-they run only with `--trust` in any case. `--hold-extractor` borrows it on
-purpose, installing nothing, and says so. A commit installed this way uses its
-own TypeScript, which can print an unchanged declaration differently from your
-working tree's version. Declared prepare steps replace this install entirely:
-declare them when the project needs its install scripts, a build, or other
-setup.
+what it names from your registry, so it happens only with `--remote` (or
+`"remote": true` in your user configuration; see
+[network use](network.md#--remote)); a run reuses an install its workspace
+already holds without `--remote`. Otherwise an extraction whose lockfile differs
+borrows your installation and its limitation says what to pass. The TypeScript
+built-ins load these packages, which runs repository code. `--hold-extractor`
+borrows it on purpose, installing nothing, and says so. A commit installed this
+way uses its own TypeScript, which can print an unchanged declaration
+differently from your working tree's version. Declared prepare steps replace
+this install entirely: declare them when the project needs its install scripts,
+a build, or other setup.
 
 ### A Python virtual environment
 
@@ -373,7 +367,7 @@ Declare a prepare step that creates `.venv` and installs the project into it
 ## Optional container isolation
 
 ```sh
-projections -C /path/to/repository compare HEAD~1..HEAD -p services --trust \
+projections -C /path/to/repository compare HEAD~1..HEAD -p services \
   --container-engine docker \
   --container-image registry.example/extractors@sha256:REPLACE_WITH_64_HEX_DIGEST
 ```

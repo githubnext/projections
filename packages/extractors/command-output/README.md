@@ -68,8 +68,8 @@ The viewer's one-column/two-column layout is a presentation control, not a
 extractor input. The host's native control uses unified/split diff rows; a host
 without that control shows stacked/side-by-side text endpoints instead.
 
-Use `projections compare <base>..<head> -p parcel-output --trust` only after
-reviewing **both** revisions and their subprocesses. Trust is not a sandbox;
+`projections compare <base>..<head> -p parcel-output` runs **both** revisions'
+commands, so run it only where you'd run their tests. It is not a sandbox;
 `execution.network: false` is a declaration, not network isolation. External
 state, locale, dependencies, and tool versions can alter output, so pin them or
 use the optional isolated container runner for reproducible results. Stdout is
@@ -116,7 +116,7 @@ fn main() -> std::process::ExitCode {
 }
 ```
 
-Like the built-in, it runs commands, so it needs `--trust`. The
+Like the built-in, it runs the repository's commands. The
 [`command-results` README](../command-results/README.md) describes the command
 reader and runner, the stages and the complete example its extension conformance
 test runs.
@@ -129,8 +129,8 @@ whitespace and Unicode output, the checkout commands run in, their argv and
 environment (granted or not), stderr as diagnostics, the most commands and the
 longest ID, every failure while running (control characters, invalid UTF-8, too
 much output, a nonzero exit, a missing tool and the first failure stopping the
-rest), an empty revision, every invalid input, and running untrusted. The cases
-that run commands use small `/bin/sh` scripts, as the CLI's tests do, so they
-run only on Unix. After an intentional change, regenerate them with
+rest), an empty revision and every invalid input. The cases that run commands
+use small `/bin/sh` scripts, as the CLI's tests do, so they run only on Unix.
+After an intentional change, regenerate them with
 `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-command-output`
 and review the diff.

@@ -950,7 +950,7 @@
         },
         "executionAuthorized": {
           "type": "boolean",
-          "description": "Whether the runner may run the repository's extractor code (`--trust`)."
+          "description": "Whether the runner runs the repository's projections: true for a repository-backed runner, false for one that presents a saved document."
         },
         "setup": {
           "type": "object",

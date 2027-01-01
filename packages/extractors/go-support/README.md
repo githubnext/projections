@@ -13,13 +13,13 @@ does. The legacy helper (`internal/helper`), whose `packages` mode reports the
 loaded packages, is a smoke test of loading that no built-in runs.
 
 A built-in that runs none of the repository's code (`go-orm-schema`) runs its
-program with `run_machine_program` instead, without `--trust`: the first `go` on
-`PATH` outside the repository, at least 1.24, in the Go SDK module's directory,
-with the extractor's base environment and none of the user's Go settings
-(`GOWORK=off`, `GOTOOLCHAIN=local`, `GOENV=off`, an empty `GOFLAGS`, no proxy,
-checksum database or cgo, a private `GOPATH` and temporary directory). The
-program gets the revision's files listed, as the runner lists them, and reads
-them through the Go SDK, from the directory or the Git objects the runner gives.
+program with `run_machine_program` instead: the first `go` on `PATH`, at least
+1.24, in the Go SDK module's directory, with the extractor's base environment
+and none of the user's Go settings (`GOWORK=off`, `GOTOOLCHAIN=local`,
+`GOENV=off`, an empty `GOFLAGS`, no proxy, checksum database or cgo, a private
+`GOPATH` and temporary directory). The program gets the revision's files listed,
+as the runner lists them, and reads them through the Go SDK, from the directory
+or the Git objects the runner gives.
 
 ```rust
 // A built-in: its program, with the request on stdin.
@@ -39,7 +39,7 @@ let output = projections_extractor_go_support::run_helper(cx, "packages", patter
 | `goPath`       | Go executable, default `go`. An absolute override also adds its directory to the helper's PATH for the `go list` it runs.                                                        |
 | `goHelperPath` | Optional already-built program, bypassing `go run`.                                                                                                                              |
 
-Running the helper requires `--trust`.
+The helper runs the project's Go toolchain in the repository.
 
 ## Requirements
 

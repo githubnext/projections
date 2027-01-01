@@ -24,9 +24,10 @@ Each release attaches both packages, at the CLI's version
 version=$(projections --version | cut -d' ' -f2)
 release="https://github.com/githubnext/projections/releases/download/v$version"
 npm install --save-dev "$release/githubnext-projections-prisma-$version.tgz" "$release/githubnext-projections-sdk-$version.tgz"
-projections show -p schema --trust
+projections show -p schema
 ```
 
-A custom extractor is the repository's own code, so Projections runs it only
-with `--trust`. The package's own tests run this script on a shop's contract:
+A custom extractor is the repository's own code, which Projections runs as a
+test runner runs tests. The package's own tests run this script on a shop's
+contract:
 [`example.test.ts`](../../../packages/extractors/prisma-typescript/test/example.test.ts).

@@ -11,10 +11,10 @@ hosting, including an isolated-worker Azure Functions app's
 `FunctionsApplication.CreateBuilder`) and its complete service collection is
 captured while the host is built, without starting it. This runs application
 startup code (in the `Development` environment by default, where hosts can read
-your user secrets), so it requires `--trust`; an explicit factory overrides the
-convention. Dependency injection itself is the application's own version, read
-by reflection. This extractor shares the .NET helper, configuration, application
-adapter contract and validation described in
+your user secrets), as the application's tests do; an explicit factory overrides
+the convention. Dependency injection itself is the application's own version,
+read by reflection. This extractor shares the .NET helper, configuration,
+application adapter contract and validation described in
 [.NET support](../dotnet-support/README.md).
 
 It requires the **.NET 10 runtime** beside the repository's SDK: its program,

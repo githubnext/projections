@@ -56,8 +56,7 @@ The core component fields work as follows:
   `{bundle, sources?}`. `source` is the renderer's package directory, whose own
   `renderer.json` gives the renderer's manifest and where its output comes from:
   `output`, already there (a built directory, or one HTML file), or
-  `build: {command, output}`, a command the CLI runs in the package, with trust,
-  to build it
+  `build: {command, output}`, a command the CLI runs in the package to build it
   ([say where a renderer's output comes from](../guides/renderer-source.md)).
   `bundle` is a built directory containing `index.html` and `renderer.json`
   (plus an optional `THIRD_PARTY_NOTICES.txt`, which hosts ignore). For a

@@ -94,11 +94,11 @@ context (`cx`), the `launch`, the `timeouts`, what the server listed
 (`surface`), and the `entities`, `limitations` and more `metadata` drawn.
 `defaults(options)` is, in order:
 
-| Stage                 | What it does                                                                                              |
-| --------------------- | --------------------------------------------------------------------------------------------------------- |
-| `mcp-server/launch`   | Reads how the definition starts the server.                                                               |
-| `mcp-server/list`     | Fails unless trusted, then starts the server, lists its surface and stops it; its stderr is a diagnostic. |
-| `mcp-server/entities` | Draws a declaration for each tool, prompt, resource and template, with its tokens and contract.           |
+| Stage                 | What it does                                                                                    |
+| --------------------- | ----------------------------------------------------------------------------------------------- |
+| `mcp-server/launch`   | Reads how the definition starts the server.                                                     |
+| `mcp-server/list`     | Starts the server, lists its surface and stops it; its stderr is a diagnostic.                  |
+| `mcp-server/entities` | Draws a declaration for each tool, prompt, resource and template, with its tokens and contract. |
 
 Each stage has a factory that makes it: `launch(server)`, `list_stage()` and
 `entities()`. `defaults(options)` builds the pipeline from them, giving the

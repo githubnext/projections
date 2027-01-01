@@ -13,7 +13,7 @@ shift.
 - ID: `django-migrations`
 - Extraction schema: [`database/v0`](../../reference/schemas/database.md)
 - Drawn by default with: [`database`](../renderers/database.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `**/migrations/0*.py`
 
@@ -31,15 +31,15 @@ Django. When the project's settings set `AUTH_USER_MODEL`, the proposal sets
 Use this extractor in any Django project or reusable Django library to review
 model changes as an entity-relationship diagram. Every app commits its
 migrations, so the schema is already in the repository: Projections reads it
-without your project's dependencies, its settings or a database, and without
-`--trust`. It runs in seconds, works safely on pull requests from forks, and
-reads any commit in your history, even one whose dependencies no longer install.
+without your project's dependencies, its settings or a database, and runs none
+of your code. It runs in seconds and reads any commit in your history, even one
+whose dependencies no longer install.
 
-It needs Python 3.9 or newer on `PATH`, outside the repository: the built-in is
-a Python program that reads the migrations as text with Python's standard
-library, so you customize it in the language your project already uses. Your CI
-job and your machine have Python already for a Django project; Projections never
-installs it. Earlier releases needed no Python
+It needs Python 3.9 or newer on `PATH`: the built-in is a Python program that
+reads the migrations as text with Python's standard library, so you customize it
+in the language your project already uses. Your CI job and your machine have
+Python already for a Django project; Projections never installs it. Earlier
+releases needed no Python
 ([0092](../../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
 
 A library's own apps are read and its test apps left out by default, so the
@@ -229,7 +229,7 @@ projections init <id> --language python --renderer database
 ```
 
 An extractor can be any program that prints an extraction. Test it as you go
-with `projections show -p <id> --trust`.
+with `projections show -p <id>`.
 [Write your first extractor](../../guides/first-extractor.md) walks through a
 complete example, and the
 [`database/v0` schema](../../reference/schemas/database.md) documents the fields

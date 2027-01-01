@@ -17,62 +17,62 @@ that reads files, and three to five minutes for one that runs a toolchain, enoug
 `execution.timeoutMs` (at most 3600000, an hour) overrides it, and `projections doctor` and `projections explore` show the
 timeout that applies.
 
-| Extractor | Schema | Default renderer | Needs `--trust` |
+| Extractor | Schema | Default renderer | Runs tools |
 |---|---|---|---|
-| [`workspace-dependencies`](#workspace-dependencies) | `graph/v0` | `dependencies` | No (`none`) |
-| [`repository-map`](#repository-map) | `graph/v0` | `file-packing` | No (`none`) |
-| [`typescript-public-api`](#typescript-public-api) | `api/v0` | `api` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
-| [`rust-public-api`](#rust-public-api) | `api/v0` | `api` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
-| [`go-public-api`](#go-public-api) | `api/v0` | `api` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
-| [`go-request-flows`](#go-request-flows) | `architecture/v0` | `architecture` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
-| [`swift-public-api`](#swift-public-api) | `api/v0` | `api` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
-| [`python-public-api`](#python-public-api) | `api/v0` | `api` | No (`none`) |
-| [`php-public-api`](#php-public-api) | `api/v0` | `api` | No (`none`) |
-| [`cargo-dependencies`](#cargo-dependencies) | `graph/v0` | `dependencies` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
-| [`swift-package-dependencies`](#swift-package-dependencies) | `graph/v0` | `dependencies` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
-| [`xcode-modules`](#xcode-modules) | `graph/v0` | `dependencies` | No (`none`) |
-| [`nuget-dependencies`](#nuget-dependencies) | `graph/v0` | `dependencies` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
-| [`python-dependencies`](#python-dependencies) | `graph/v0` | `dependencies` | No (`none`) |
-| [`bundler-dependencies`](#bundler-dependencies) | `graph/v0` | `dependencies` | No (`none`) |
-| [`go-dependencies`](#go-dependencies) | `graph/v0` | `dependencies` | No (`none`) |
-| [`mix-dependencies`](#mix-dependencies) | `graph/v0` | `dependencies` | No (`none`) |
-| [`composer-dependencies`](#composer-dependencies) | `graph/v0` | `dependencies` | No (`none`) |
-| [`terraform-infrastructure`](#terraform-infrastructure) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
-| [`terraform-modules`](#terraform-modules) | `architecture/v0` | `infrastructure` | No (`none`) |
-| [`azure-what-if`](#azure-what-if) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
-| [`kubernetes-resources`](#kubernetes-resources) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
-| [`aspire-app-model`](#aspire-app-model) | `architecture/v0` | `architecture` | No (`none`) |
-| [`github-actions-jobs`](#github-actions-jobs) | `dag/v0` | `github-actions` | No (`none`) |
-| [`github-agentic-workflows`](#github-agentic-workflows) | `architecture/v0` | `agentic-workflows` | No (`none`) |
-| [`tetragon-policies`](#tetragon-policies) | `architecture/v0` | `runtime-policy` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
-| [`dotnet-public-api`](#dotnet-public-api) | `api/v0` | `api` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
-| [`dotnet-di`](#dotnet-di) | `architecture/v0` | `dependency-injection` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
-| [`effect-di`](#effect-di) | `architecture/v0` | `dependency-injection` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
-| [`nestjs-di`](#nestjs-di) | `architecture/v0` | `dependency-injection` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
-| [`spring-di`](#spring-di) | `architecture/v0` | `dependency-injection` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
-| [`openrewrite-data-tables`](#openrewrite-data-tables) | `graph/v0` | `architecture` | No (`none`) |
-| [`efcore-schema`](#efcore-schema) | `database/v0` | `database` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
-| [`django-migrations`](#django-migrations) | `database/v0` | `database` | No (`none`) |
-| [`django-schema`](#django-schema) | `database/v0` | `database` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
-| [`code-statistics`](#code-statistics) | `metrics/v0` | `code-statistics` | No (`none`) |
-| [`prisma-schema`](#prisma-schema) | `database/v0` | `database` | No (`none`) |
-| [`drizzle-schema`](#drizzle-schema) | `database/v0` | `database` | No (`none`) |
-| [`jpa-schema`](#jpa-schema) | `database/v0` | `database` | No (`none`) |
-| [`rails-schema`](#rails-schema) | `database/v0` | `database` | No (`none`) |
-| [`rails-routes`](#rails-routes) | `api/v0` | `api` | No (`none`) |
-| [`ecto-schema`](#ecto-schema) | `database/v0` | `database` | No (`none`) |
-| [`phoenix-routes`](#phoenix-routes) | `api/v0` | `api` | No (`none`) |
-| [`laravel-schema`](#laravel-schema) | `database/v0` | `database` | No (`none`) |
-| [`laravel-routes`](#laravel-routes) | `api/v0` | `api` | No (`none`) |
-| [`nestjs-routes`](#nestjs-routes) | `api/v0` | `api` | No (`none`) |
-| [`go-orm-schema`](#go-orm-schema) | `database/v0` | `database` | No (`none`) |
-| [`sql-schema`](#sql-schema) | `database/v0` | `database` | No (`none`) |
-| [`openapi-spec`](#openapi-spec) | `api/v0` | `api` | No (`none`) |
-| [`graphql-schema`](#graphql-schema) | `api/v0` | `api` | No (`none`) |
-| [`renderer-scenarios`](#renderer-scenarios) | `graph/v0` | `gallery` | No (`none`) |
-| [`scip-file-references`](#scip-file-references) | `graph/v0` | `graph` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
-| [`command-output`](#command-output) | `graph/v0` | `text-diff` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
-| [`mcp-server`](#mcp-server) | `api/v0` | `api` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
+| [`workspace-dependencies`](#workspace-dependencies) | `graph/v0` | `dependencies` | No: it reads files only (`none`) |
+| [`repository-map`](#repository-map) | `graph/v0` | `file-packing` | No: it reads files only (`none`) |
+| [`typescript-public-api`](#typescript-public-api) | `api/v0` | `api` | When an input asks for them: ecosystem tools or repository code (`when-executing-tools`) |
+| [`rust-public-api`](#rust-public-api) | `api/v0` | `api` | When an input asks for them: ecosystem tools or repository code (`when-executing-tools`) |
+| [`go-public-api`](#go-public-api) | `api/v0` | `api` | When an input asks for them: ecosystem tools or repository code (`when-executing-tools`) |
+| [`go-request-flows`](#go-request-flows) | `architecture/v0` | `architecture` | When an input asks for them: ecosystem tools or repository code (`when-executing-tools`) |
+| [`swift-public-api`](#swift-public-api) | `api/v0` | `api` | When an input asks for them: ecosystem tools or repository code (`when-executing-tools`) |
+| [`python-public-api`](#python-public-api) | `api/v0` | `api` | No: it reads files only (`none`) |
+| [`php-public-api`](#php-public-api) | `api/v0` | `api` | No: it reads files only (`none`) |
+| [`cargo-dependencies`](#cargo-dependencies) | `graph/v0` | `dependencies` | When an input asks for them: ecosystem tools or repository code (`when-executing-tools`) |
+| [`swift-package-dependencies`](#swift-package-dependencies) | `graph/v0` | `dependencies` | When an input asks for them: ecosystem tools or repository code (`when-executing-tools`) |
+| [`xcode-modules`](#xcode-modules) | `graph/v0` | `dependencies` | No: it reads files only (`none`) |
+| [`nuget-dependencies`](#nuget-dependencies) | `graph/v0` | `dependencies` | When an input asks for them: ecosystem tools or repository code (`when-executing-tools`) |
+| [`python-dependencies`](#python-dependencies) | `graph/v0` | `dependencies` | No: it reads files only (`none`) |
+| [`bundler-dependencies`](#bundler-dependencies) | `graph/v0` | `dependencies` | No: it reads files only (`none`) |
+| [`go-dependencies`](#go-dependencies) | `graph/v0` | `dependencies` | No: it reads files only (`none`) |
+| [`mix-dependencies`](#mix-dependencies) | `graph/v0` | `dependencies` | No: it reads files only (`none`) |
+| [`composer-dependencies`](#composer-dependencies) | `graph/v0` | `dependencies` | No: it reads files only (`none`) |
+| [`terraform-infrastructure`](#terraform-infrastructure) | `architecture/v0` | `infrastructure` | When an input asks for them: ecosystem tools or repository code (`when-executing-tools`) |
+| [`terraform-modules`](#terraform-modules) | `architecture/v0` | `infrastructure` | No: it reads files only (`none`) |
+| [`azure-what-if`](#azure-what-if) | `architecture/v0` | `infrastructure` | When an input asks for them: ecosystem tools or repository code (`when-executing-tools`) |
+| [`kubernetes-resources`](#kubernetes-resources) | `architecture/v0` | `infrastructure` | When an input asks for them: ecosystem tools or repository code (`when-executing-tools`) |
+| [`aspire-app-model`](#aspire-app-model) | `architecture/v0` | `architecture` | No: it reads files only (`none`) |
+| [`github-actions-jobs`](#github-actions-jobs) | `dag/v0` | `github-actions` | No: it reads files only (`none`) |
+| [`github-agentic-workflows`](#github-agentic-workflows) | `architecture/v0` | `agentic-workflows` | No: it reads files only (`none`) |
+| [`tetragon-policies`](#tetragon-policies) | `architecture/v0` | `runtime-policy` | When an input asks for them: ecosystem tools or repository code (`when-executing-tools`) |
+| [`dotnet-public-api`](#dotnet-public-api) | `api/v0` | `api` | When an input asks for them: ecosystem tools or repository code (`when-executing-tools`) |
+| [`dotnet-di`](#dotnet-di) | `architecture/v0` | `dependency-injection` | When an input asks for them: ecosystem tools or repository code (`when-executing-tools`) |
+| [`effect-di`](#effect-di) | `architecture/v0` | `dependency-injection` | When an input asks for them: ecosystem tools or repository code (`when-executing-tools`) |
+| [`nestjs-di`](#nestjs-di) | `architecture/v0` | `dependency-injection` | When an input asks for them: ecosystem tools or repository code (`when-executing-tools`) |
+| [`spring-di`](#spring-di) | `architecture/v0` | `dependency-injection` | When an input asks for them: ecosystem tools or repository code (`when-executing-tools`) |
+| [`openrewrite-data-tables`](#openrewrite-data-tables) | `graph/v0` | `architecture` | No: it reads files only (`none`) |
+| [`efcore-schema`](#efcore-schema) | `database/v0` | `database` | When an input asks for them: ecosystem tools or repository code (`when-executing-tools`) |
+| [`django-migrations`](#django-migrations) | `database/v0` | `database` | No: it reads files only (`none`) |
+| [`django-schema`](#django-schema) | `database/v0` | `database` | When an input asks for them: ecosystem tools or repository code (`when-executing-tools`) |
+| [`code-statistics`](#code-statistics) | `metrics/v0` | `code-statistics` | No: it reads files only (`none`) |
+| [`prisma-schema`](#prisma-schema) | `database/v0` | `database` | No: it reads files only (`none`) |
+| [`drizzle-schema`](#drizzle-schema) | `database/v0` | `database` | No: it reads files only (`none`) |
+| [`jpa-schema`](#jpa-schema) | `database/v0` | `database` | No: it reads files only (`none`) |
+| [`rails-schema`](#rails-schema) | `database/v0` | `database` | No: it reads files only (`none`) |
+| [`rails-routes`](#rails-routes) | `api/v0` | `api` | No: it reads files only (`none`) |
+| [`ecto-schema`](#ecto-schema) | `database/v0` | `database` | No: it reads files only (`none`) |
+| [`phoenix-routes`](#phoenix-routes) | `api/v0` | `api` | No: it reads files only (`none`) |
+| [`laravel-schema`](#laravel-schema) | `database/v0` | `database` | No: it reads files only (`none`) |
+| [`laravel-routes`](#laravel-routes) | `api/v0` | `api` | No: it reads files only (`none`) |
+| [`nestjs-routes`](#nestjs-routes) | `api/v0` | `api` | No: it reads files only (`none`) |
+| [`go-orm-schema`](#go-orm-schema) | `database/v0` | `database` | No: it reads files only (`none`) |
+| [`sql-schema`](#sql-schema) | `database/v0` | `database` | No: it reads files only (`none`) |
+| [`openapi-spec`](#openapi-spec) | `api/v0` | `api` | No: it reads files only (`none`) |
+| [`graphql-schema`](#graphql-schema) | `api/v0` | `api` | No: it reads files only (`none`) |
+| [`renderer-scenarios`](#renderer-scenarios) | `graph/v0` | `gallery` | No: it reads files only (`none`) |
+| [`scip-file-references`](#scip-file-references) | `graph/v0` | `graph` | When an input asks for them: ecosystem tools or repository code (`when-executing-tools`) |
+| [`command-output`](#command-output) | `graph/v0` | `text-diff` | When an input asks for them: ecosystem tools or repository code (`when-executing-tools`) |
+| [`mcp-server`](#mcp-server) | `api/v0` | `api` | When an input asks for them: ecosystem tools or repository code (`when-executing-tools`) |
 
 ## `workspace-dependencies`
 
@@ -80,7 +80,7 @@ timeout that applies.
 
 - Schema: `graph/v0`
 - Default renderer: `dependencies`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -111,7 +111,7 @@ A definition to start from:
 
 - Schema: `graph/v0`
 - Default renderer: `file-packing`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -137,7 +137,7 @@ A definition to start from:
 
 - Schema: `api/v0`
 - Default renderer: `api`
-- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Runs tools: When an input asks for them: ecosystem tools or repository code (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |
@@ -169,7 +169,7 @@ A definition to start from:
 
 - Schema: `api/v0`
 - Default renderer: `api`
-- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Runs tools: When an input asks for them: ecosystem tools or repository code (`when-executing-tools`)
 - Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 
 | Input | Meaning |
@@ -219,7 +219,7 @@ A definition to start from:
 
 - Schema: `api/v0`
 - Default renderer: `api`
-- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Runs tools: When an input asks for them: ecosystem tools or repository code (`when-executing-tools`)
 - Default timeout: 10 minutes (`execution.timeoutMs` 600000)
 
 | Input | Meaning |
@@ -263,7 +263,7 @@ A definition to start from:
 
 - Schema: `architecture/v0`
 - Default renderer: `architecture`
-- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Runs tools: When an input asks for them: ecosystem tools or repository code (`when-executing-tools`)
 - Default timeout: 10 minutes (`execution.timeoutMs` 600000)
 
 | Input | Meaning |
@@ -303,7 +303,7 @@ A definition to start from:
 
 - Schema: `api/v0`
 - Default renderer: `api`
-- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Runs tools: When an input asks for them: ecosystem tools or repository code (`when-executing-tools`)
 - Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 
 | Input | Meaning |
@@ -331,7 +331,7 @@ A definition to start from:
 
 - Schema: `api/v0`
 - Default renderer: `api`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -362,7 +362,7 @@ A definition to start from:
 
 - Schema: `api/v0`
 - Default renderer: `api`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -387,7 +387,7 @@ A definition to start from:
 
 - Schema: `graph/v0`
 - Default renderer: `dependencies`
-- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Runs tools: When an input asks for them: ecosystem tools or repository code (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |
@@ -426,7 +426,7 @@ A definition to start from:
 
 - Schema: `graph/v0`
 - Default renderer: `dependencies`
-- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Runs tools: When an input asks for them: ecosystem tools or repository code (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |
@@ -460,7 +460,7 @@ A definition to start from:
 
 - Schema: `graph/v0`
 - Default renderer: `dependencies`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -494,7 +494,7 @@ A definition to start from:
 
 - Schema: `graph/v0`
 - Default renderer: `dependencies`
-- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Runs tools: When an input asks for them: ecosystem tools or repository code (`when-executing-tools`)
 - Default timeout: 7 minutes (`execution.timeoutMs` 420000)
 
 | Input | Meaning |
@@ -533,7 +533,7 @@ A definition to start from:
 
 - Schema: `graph/v0`
 - Default renderer: `dependencies`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -565,7 +565,7 @@ A definition to start from:
 
 - Schema: `graph/v0`
 - Default renderer: `dependencies`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -600,7 +600,7 @@ A definition to start from:
 
 - Schema: `graph/v0`
 - Default renderer: `dependencies`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -632,7 +632,7 @@ A definition to start from:
 
 - Schema: `graph/v0`
 - Default renderer: `dependencies`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -662,7 +662,7 @@ A definition to start from:
 
 - Schema: `graph/v0`
 - Default renderer: `dependencies`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -697,7 +697,7 @@ A definition to start from:
 
 - Schema: `architecture/v0`
 - Default renderer: `infrastructure`
-- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Runs tools: When an input asks for them: ecosystem tools or repository code (`when-executing-tools`)
 - Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 
 | Input | Meaning |
@@ -728,7 +728,7 @@ A definition to start from:
 
 - Schema: `architecture/v0`
 - Default renderer: `infrastructure`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -753,7 +753,7 @@ A definition to start from:
 
 - Schema: `architecture/v0`
 - Default renderer: `infrastructure`
-- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Runs tools: When an input asks for them: ecosystem tools or repository code (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |
@@ -790,13 +790,13 @@ A definition to start from:
 
 - Schema: `architecture/v0`
 - Default renderer: `infrastructure`
-- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Runs tools: When an input asks for them: ecosystem tools or repository code (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |
 |---|---|
 | `exclude` | Array of globs to skip. |
-| `helm` | {chart, values?, releaseName?, namespace?, helmPath?}: render a chart in the repository with helm template --include-crds (requires trust), and read paths only when it is set too. values lists files or globs of them. Dependencies its charts/ directory lacks are fetched as Chart.lock pins them only with --remote. |
+| `helm` | {chart, values?, releaseName?, namespace?, helmPath?}: render a chart in the repository with helm template --include-crds (which runs Helm), and read paths only when it is set too. values lists files or globs of them. Dependencies its charts/ directory lacks are fetched as Chart.lock pins them only with --remote. |
 | `namespace` | Namespace of the objects that name none, by default helm.namespace; custom resources are left without one. |
 | `paths` | Array of globs selecting the manifests to read; default every .yaml and .yml file. Files without Kubernetes objects, and Helm charts' templates, are skipped. |
 | `renderedManifestsPath` | A file of rendered manifests (helm template or kustomize build output) to read instead of paths: a committed one, or one CI writes that execution.buildOutputs declares. |
@@ -818,7 +818,7 @@ A definition to start from:
 
 - Schema: `architecture/v0`
 - Default renderer: `architecture`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -844,7 +844,7 @@ A definition to start from:
 
 - Schema: `dag/v0`
 - Default renderer: `github-actions`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -880,7 +880,7 @@ A definition to start from:
 
 - Schema: `architecture/v0`
 - Default renderer: `agentic-workflows`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -907,7 +907,7 @@ A definition to start from:
 
 - Schema: `architecture/v0`
 - Default renderer: `runtime-policy`
-- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Runs tools: When an input asks for them: ecosystem tools or repository code (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |
@@ -915,9 +915,9 @@ A definition to start from:
 | `agentValuesPath` | The Tetragon Helm chart values file the repository deploys the agent with. |
 | `crdPath` | A file, or array of files, holding the TracingPolicy CRDs the repository deploys; policies are checked against them. |
 | `exclude` | Array of globs to skip. |
-| `helm` | {chart, values?, releaseName?, namespace?, helmPath?}: render a chart in the repository with helm template (requires trust). values lists files or globs of them. Dependencies its charts/ directory lacks are fetched as Chart.lock pins them only with --remote. |
+| `helm` | {chart, values?, releaseName?, namespace?, helmPath?}: render a chart in the repository with helm template (which runs Helm). values lists files or globs of them. Dependencies its charts/ directory lacks are fetched as Chart.lock pins them only with --remote. |
 | `kernelProfilesPath` | A YAML or JSON file of kernel profiles ({profiles: [{name, kernel?, config?, symbols?, errorInjection?}]}) of the nodes policies load on. |
-| `kustomize` | {path, kustomizePath?}: render a kustomization in the repository with kustomize build (requires trust). |
+| `kustomize` | {path, kustomizePath?}: render a kustomization in the repository with kustomize build (which runs Kustomize). |
 | `namespace` | Namespace for TracingPolicyNamespaced resources and workloads that name none. |
 | `paths` | Array of globs selecting YAML files to read; default every .yaml and .yml file (none when helm or kustomize is set). Files that don't mention TracingPolicy are skipped. |
 | `renderedManifestsPath` | A file of already rendered manifests (for example helm template output from CI) to read instead of paths. |
@@ -946,7 +946,7 @@ A definition to start from:
 
 - Schema: `api/v0`
 - Default renderer: `api`
-- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Runs tools: When an input asks for them: ecosystem tools or repository code (`when-executing-tools`)
 - Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 
 | Input | Meaning |
@@ -991,7 +991,7 @@ A definition to start from:
 
 - Schema: `architecture/v0`
 - Default renderer: `dependency-injection`
-- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Runs tools: When an input asks for them: ecosystem tools or repository code (`when-executing-tools`)
 - Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 
 | Input | Meaning |
@@ -1033,7 +1033,7 @@ A definition to start from:
 
 - Schema: `architecture/v0`
 - Default renderer: `dependency-injection`
-- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Runs tools: When an input asks for them: ecosystem tools or repository code (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |
@@ -1057,7 +1057,7 @@ A definition to start from:
 
 - Schema: `architecture/v0`
 - Default renderer: `dependency-injection`
-- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Runs tools: When an input asks for them: ecosystem tools or repository code (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |
@@ -1085,7 +1085,7 @@ A definition to start from:
 
 - Schema: `architecture/v0`
 - Default renderer: `dependency-injection`
-- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Runs tools: When an input asks for them: ecosystem tools or repository code (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |
@@ -1123,7 +1123,7 @@ A definition to start from:
 
 - Schema: `graph/v0`
 - Default renderer: `architecture`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -1151,7 +1151,7 @@ A definition to start from:
 
 - Schema: `database/v0`
 - Default renderer: `database`
-- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Runs tools: When an input asks for them: ecosystem tools or repository code (`when-executing-tools`)
 - Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 
 | Input | Meaning |
@@ -1193,7 +1193,7 @@ A definition to start from:
 
 - Schema: `database/v0`
 - Default renderer: `database`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -1222,7 +1222,7 @@ A definition to start from:
 
 - Schema: `database/v0`
 - Default renderer: `database`
-- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Runs tools: When an input asks for them: ecosystem tools or repository code (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |
@@ -1254,7 +1254,7 @@ A definition to start from:
 
 - Schema: `metrics/v0`
 - Default renderer: `code-statistics`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -1282,7 +1282,7 @@ A definition to start from:
 
 - Schema: `database/v0`
 - Default renderer: `database`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -1309,7 +1309,7 @@ A definition to start from:
 
 - Schema: `database/v0`
 - Default renderer: `database`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -1334,7 +1334,7 @@ A definition to start from:
 
 - Schema: `database/v0`
 - Default renderer: `database`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -1361,7 +1361,7 @@ A definition to start from:
 
 - Schema: `database/v0`
 - Default renderer: `database`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -1388,7 +1388,7 @@ A definition to start from:
 
 - Schema: `api/v0`
 - Default renderer: `api`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -1413,7 +1413,7 @@ A definition to start from:
 
 - Schema: `database/v0`
 - Default renderer: `database`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -1438,7 +1438,7 @@ A definition to start from:
 
 - Schema: `api/v0`
 - Default renderer: `api`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -1462,7 +1462,7 @@ A definition to start from:
 
 - Schema: `database/v0`
 - Default renderer: `database`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -1488,7 +1488,7 @@ A definition to start from:
 
 - Schema: `api/v0`
 - Default renderer: `api`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -1512,7 +1512,7 @@ A definition to start from:
 
 - Schema: `api/v0`
 - Default renderer: `api`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -1537,7 +1537,7 @@ A definition to start from:
 
 - Schema: `database/v0`
 - Default renderer: `database`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -1564,7 +1564,7 @@ A definition to start from:
 
 - Schema: `database/v0`
 - Default renderer: `database`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -1593,7 +1593,7 @@ A definition to start from:
 
 - Schema: `api/v0`
 - Default renderer: `api`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -1621,7 +1621,7 @@ A definition to start from:
 
 - Schema: `api/v0`
 - Default renderer: `api`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -1647,7 +1647,7 @@ A definition to start from:
 
 - Schema: `graph/v0`
 - Default renderer: `gallery`
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 
 | Input | Meaning |
@@ -1672,13 +1672,13 @@ A definition to start from:
 
 - Schema: `graph/v0`
 - Default renderer: `graph`
-- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Runs tools: When an input asks for them: ecosystem tools or repository code (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |
 |---|---|
 | `index` | Repository-relative SCIP index to read instead of running an indexer; it must match the revision. |
-| `indexer` | SCIP indexer argv run at each revision, such as ["scip-typescript","index","--output","{output}"]; {output} names a private index path, otherwise the indexer writes index.scip in its working directory. Requires --trust. |
+| `indexer` | SCIP indexer argv run at each revision, such as ["scip-typescript","index","--output","{output}"]; {output} names a private index path, otherwise the indexer writes index.scip in its working directory. |
 | `root` | Repository-relative directory the indexer runs in and the index's document paths are relative to; default ".". |
 
 A definition to start from:
@@ -1706,7 +1706,7 @@ A definition to start from:
 
 - Schema: `graph/v0`
 - Default renderer: `text-diff`
-- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Runs tools: When an input asks for them: ecosystem tools or repository code (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |
@@ -1730,7 +1730,7 @@ A definition to start from:
 
 - Schema: `api/v0`
 - Default renderer: `api`
-- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Runs tools: When an input asks for them: ecosystem tools or repository code (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |

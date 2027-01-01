@@ -11,7 +11,7 @@ which matrix runs were added or removed.
 - ID: `github-actions-jobs`
 - Extraction schema: [`dag/v0`](../../reference/schemas/dag.md)
 - Drawn by default with: [`github-actions`](../renderers/github-actions.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `.github/workflows/*.yml`,
   `.github/workflows/*.yaml`
@@ -26,9 +26,8 @@ build, test, and deploy stages, or a release workflow with approval gates.
 Instead of tracing changes through a YAML diff, you can immediately spot a new
 job and its prerequisites, a dropped `needs` entry that lets deploy run before
 tests pass, a trigger that now fires on another branch, or a matrix that quietly
-stops testing a runtime. Because it only reads the workflow file, it runs safely
-on any pull request without `--trust`, and edits to other files reuse the cached
-extraction.
+stops testing a runtime. Because it only reads the workflow file, it runs
+nothing, and edits to other files reuse the cached extraction.
 
 Each definition tracks a single workflow, so add one definition per workflow you
 want to monitor. It models what the YAML declares rather than what happened
@@ -217,9 +216,9 @@ projections init <id> --language node --renderer dag
 
 Emit `dag/v0` with `job` entities and `precedes` relationships, and the `dag`
 renderer will draw it the same way. An extractor is any program that prints an
-extraction. Run `projections show -p <id> --trust` while you iterate—an open
-projection tab picks up your uncommitted edits ("Your edits") and flags stale
-results, and the Testing view runs your projection's checks. Walk through
+extraction. Run `projections show -p <id>` while you iterate—an open projection
+tab picks up your uncommitted edits ("Your edits") and flags stale results, and
+the Testing view runs your projection's checks. Walk through
 [Write your first extractor](../../guides/first-extractor.md) to get started,
 and check [Extraction schema](../../guides/schemas.md#extraction-schema) for the
 output format.

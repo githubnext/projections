@@ -38,7 +38,7 @@ npm run test:installed --workspace @githubnext/projections-cli
 This packs the seven public browser and SDK packages, installs their tarballs
 into a clean temporary directory without workspace links, copies the standalone
 CLI binary into a separate directory, and exercises Python/Node extractors, the
-native engine, saved documents, comparisons, batch/bookmark runs, untrusted
+native engine, saved documents, comparisons, batch/bookmark runs,
 controlled-transport PRs, and the Inspector. Installation uses an empty temp npm
 cache and the workspace's registry (the package feed proxy) for third-party
 dependencies, with lifecycle scripts disabled and no root overrides or cached
@@ -286,9 +286,9 @@ but missing tools or broken native tests fail explicitly when enabled.
   scopes, version skew, and templated values; deterministic across file order;
   CRD validation (checked against Tetragon's published CRDs in an opt-in test),
   agent values, kernel profile findings, workload coverage, and Helm/Kustomize
-  rendering through a recording runner with trust enforced; rejecting malformed
-  YAML, duplicate keys or identities, undefined lists/macros, Tetragon's
-  selector/action limits, and unrendered templates.
+  rendering through a recording runner; rejecting malformed YAML, duplicate keys
+  or identities, undefined lists/macros, Tetragon's selector/action limits, and
+  unrendered templates.
 - `dotnet-public-api`, `dotnet-di`, `efcore-schema`: Validated pre-exported
   imports plus live Roslyn, service composition, relational EF model execution,
   and host/design-time conventions.
@@ -536,11 +536,11 @@ non-root HTTP prefix. Backend API and asset-serving tests alone never count as
 proof of page rendering.
 
 Batch and scenario regressions use real Git and native Engine validation,
-covering historical implementations, per-item unknown/trust/tool failures,
+covering historical implementations, per-item unknown/tool failures,
 working-tree bookmarks, sibling mutation isolation, and cancellation. PR tests
 pair real local Git with controlled metadata and fetch transports, verifying
 exact commit/merge-base binding and checkout/index preservation. A separate
 authenticated operator-`gh` acceptance run also verified default metadata and
 HTTPS acquisition, immutable revision binding, and a nonempty `code-statistics`
-comparison under untrusted execution with zero failed projections — though that
-run does not establish fork or SSO coverage.
+comparison with zero failed projections — though that run does not establish
+fork or SSO coverage.

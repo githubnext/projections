@@ -243,62 +243,61 @@ backtick markers using `plainProse`, while plain-text outputs like the CLI's
 text view keep them. `@githubnext/projections-sdk/schemas` exports `proseSpans`,
 `plainProse`, and `codeSpan` (which escapes a string into a single span).
 
-## Trust
+## Running code
 
-Running code that comes from a repository requires explicit trust (`--trust` on
-the CLI, or the trust confirmation in the Inspector). **Projections' own code
-and declarative data run freely; repository code needs explicit trust, whichever
-revision supplies it—a comparison's base, its head, or the working tree.**
-Granting trust doesn't change whose definition applies: a comparison applies the
-base revision's definition to both sides unless `--definition head` picks the
-head's.
+Projections runs a repository's projections as a test runner runs its tests:
+repository code runs whichever revision supplies it (a comparison's base, its
+head, or the working tree), with the rights of whoever runs Projections. Whether
+to run a repository's projections at all is the host's choice: the CLI runs them
+whenever it's run, VS Code only in a trusted workspace, the Copilot app's canvas
+only where the app trusts the repository, and the Action only on events that run
+a pull request's code as its tests run
+([security architecture](guides/security.md)). A comparison applies the base
+revision's definition to both sides unless `--definition head` picks the head's.
 
-- An **extractor** needs trust whenever it runs a custom command or a built-in
-  extractor that invokes a toolchain (surfaced as `requiresTrust` in
-  `projections list` and in the Inspector's `policies`). Granting trust covers
-  both compared revisions. Built-in extractors that only read files never need
-  trust.
-- A **comparator** never needs trust, because comparator files are declarative
+- An **extractor** that runs a custom command, or a built-in extractor that
+  invokes a toolchain or loads packages installed in the repository, runs
+  repository code. The catalog's `trust` (`when-executing-tools`) says which
+  built-ins may. Built-in extractors that only read files run Projections' own
+  code.
+- A **comparator** runs no repository code: comparator files are declarative
   data executed inside a sandboxed interpreter.
 - A **custom renderer**, a bundle or a renderer package (`{source}`), is
-  repository code, so it always requires trust (`rendererRequiresTrust`),
-  whichever revision supplies it—the working tree, `HEAD`, a base, a head, or
-  the default branch—just like an extractor that runs repository code. One grant
-  (`--trust`) covers a projection's extractor and renderer. Without trust, the
-  host draws with the built-in renderer for the extraction's schema and says
-  why. Every host enforces this rule: the Inspector and viewer, VS Code (where a
-  trusted workspace passes `--trust`), `show`/`compare --png`, the `screenshot`
-  tool, and `check`'s renderer checks. Because a renderer development server
-  serves live package sources rather than the committed bundle, the Inspector
-  only connects to one with `--trust`. A renderer package's build command
-  (`renderer.json`'s `build`) runs repository code too, so it runs only with the
-  same grant, and only in the working tree: another revision's built renderer
-  isn't built locally, so the host draws that side with the built-in renderer
-  and says why (`rendererUnavailable`). On a shared surface, the grant is the
-  repository's own instead: the pull request workflow draws a projection with
-  the custom renderer the **base branch's push run** packaged in its artifact
-  (version 3), only when that run's manifest records `trust: true`, and never
-  one from the pull request's run. The comment names the renderer that drew, and
-  the page's Renderer menu switches to the built-in one;
-  `custom-renderers: false` turns it off. Bundles referenced by a scenarios
-  document follow [the scenarios rule](contracts/scenarios.md).
+  repository code, drawn in a sandboxed frame by every host that runs the
+  repository's projections: the Inspector and viewer, VS Code, `show`/
+  `compare --png`, the `screenshot` tool, and `check`'s renderer checks. The
+  Inspector connects to a renderer development server, which serves live package
+  sources rather than the committed bundle. A renderer package's build command
+  (`renderer.json`'s `build`) runs only in the working tree: another revision's
+  built renderer isn't built locally, so the host draws that side with the
+  built-in renderer and says why (`rendererUnavailable`). On a shared surface,
+  the renderer is the repository's merged one: the pull request workflow draws a
+  projection with the custom renderer the **base branch's push run** packaged in
+  its artifact (version 3), when that run's manifest records `trust: true` (as
+  every run from Projections 0.17 does), and never one from the pull request's
+  run. The comment names the renderer that drew, and the page's Renderer menu
+  switches to the built-in one; `custom-renderers: false` turns it off. Bundles
+  referenced by a scenarios document follow
+  [the scenarios rule](contracts/scenarios.md).
+
+The `--trust` flag is deprecated and ignored, and `requiresTrust` and
+`rendererRequiresTrust` in `projections list` are always `false`.
 
 Renderer iframes run with `sandbox="allow-scripts"` and a content security
 policy that grants no origin (not even the host's) and sets
 `connect-src 'none'`. That prevents a renderer from reading files, calling host
 APIs, or fetching anything. Hosts embed renderer frames from pages whose
 `frame-src` admits no remote origin, so a frame can't navigate itself to another
-site. Even so, a malicious renderer could exfiltrate the data it receives:
-browsers ship no directive that governs WebRTC, and WebKit opens `preconnect`
-connections
-([security, Layer 4](guides/security.md#layer-4-renderers-run-in-sandboxed-frames)).
-That is why renderer source remains a trust boundary. Without trust, hosts fall
-back to the built-in renderer for the extraction's schema (whichever renderer is
-named for or handles that schema family), or to their table and text views,
-along with a notice explaining why. Hosted views draw nothing from a pull
-request: only a repository's merged renderer, from the base branch's push run
-when it granted trust
-([security, Layer 6](guides/security.md#layer-6-nothing-from-a-pull-request-runs-in-a-hosted-view)).
+site. Even so, a renderer could pass on the data it receives: browsers ship no
+directive that governs WebRTC, and WebKit opens `preconnect` connections
+([renderers run in sandboxed frames](guides/security.md#renderers-run-in-sandboxed-frames)).
+That is why shared surfaces draw only a merged renderer. Where a host draws no
+custom renderer, it falls back to the built-in renderer for the extraction's
+schema (whichever renderer is named for or handles that schema family), or to
+its table and text views, along with a notice explaining why. Hosted views draw
+nothing from a pull request: only a repository's merged renderer, from the base
+branch's push run
+([hosted views run nothing from a pull request](guides/security.md#hosted-views-run-nothing-from-a-pull-request)).
 
 ## One implementation, native and browser
 

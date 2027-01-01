@@ -11,7 +11,7 @@ produce.
 - ID: `command-output`
 - Extraction schema: [`graph/v0`](../../reference/schemas/graph.md)
 - Drawn by default with: [`text-diff`](../renderers/text-diff.md)
-- Needs `--trust`: When it runs ecosystem tools or repository code
+- Runs tools: When an input asks for them: ecosystem tools or repository code
   (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Never suggested by `projections explore`: add it yourself
@@ -26,11 +26,10 @@ framework route tables, or rendered configuration templates. A whitespace tweak
 in source code that leaves the output untouched shows nothing, while even a
 single-character change in the output stands out immediately.
 
-Because it executes your commands, it always requires `--trust`; make sure you
-review both revisions before comparing them. Projections never suggests this
-extractor automatically, so add the definition yourself. If your commands output
-structured data that would be better compared item by item, see
-[Build your own](#build-your-own).
+Because it executes your commands, run it only where you'd run both revisions'
+tests. Projections never suggests this extractor automatically, so add the
+definition yourself. If your commands output structured data that would be
+better compared item by item, see [Build your own](#build-your-own).
 
 ## What it reads
 
@@ -141,7 +140,7 @@ changes.
   clock. Pin what you can and keep commands focused on what the revision itself
   determines.
 - `execution.network: false` is a declaration recorded with the extraction, not
-  network isolation, and `--trust` is not a sandbox.
+  network isolation, and Projections is not a sandbox.
 - Standard output is saved inside the extraction, so make sure your commands
   never print secrets.
 - Each output displays at most 2,000 diff rows.
@@ -199,9 +198,9 @@ projections init <id> --language node --renderer text-diff
 ```
 
 An extractor is any program that prints an extraction. Run
-`projections show -p <id> --trust` while you iterate—an open projection tab
-picks up your uncommitted edits ("Your edits") and flags stale results, and the
-Testing view runs your projection's checks. Walk through
+`projections show -p <id>` while you iterate—an open projection tab picks up
+your uncommitted edits ("Your edits") and flags stale results, and the Testing
+view runs your projection's checks. Walk through
 [Write your first extractor](../../guides/first-extractor.md) to get started,
 and check [Extraction schema](../../guides/schemas.md#extraction-schema) for the
 output format.

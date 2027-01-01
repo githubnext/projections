@@ -21,7 +21,7 @@ export const cases = sample => JSON.parse(readFileSync(path.join(here, sample, '
 
 /**
  * Runs `sample` against `root` with `repository.checkout` set to `options.checkout`
- * (omitted when null, as for an untrusted extractor); resolves to the normalized
+ * (omitted when null); resolves to the normalized
  * extraction or rejects with stderr. NODE_PATH is never set.
  */
 export async function run(sample, root, inputs = {}, options = {}) {

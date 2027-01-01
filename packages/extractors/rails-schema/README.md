@@ -42,8 +42,8 @@ The built-in is composable: it is the default composition of the public
 [`githubnext-projections-rails`](../sdk-ruby/rails/README.md) library's stages,
 a Ruby program
 ([`cmd/rails-schema/main.rb`](../sdk-ruby/cmd/rails-schema/main.rb)) the CLI
-bundles and runs with the machine's Ruby 3.3 or newer, outside the repository
-and isolated from its Ruby settings
+bundles and runs with the machine's Ruby 3.3 or newer, isolated from its Ruby
+settings
 ([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
 This crate describes it, reads `inputs.snapshot` itself (which needs no Ruby),
 and runs the program with [`ruby-support`](../ruby-support/README.md)'s runner.
@@ -64,11 +64,11 @@ again.
 ## How schemas are read
 
 The library parses `db/schema.rb` with Prism, Ruby's own parser, and never runs
-it: no Bundler, gems, Rails boot or database, and no trust. The file is Active
-Record's schema dumper's output, so it is a small, regular part of Ruby, and
-reading it statically works on every revision, including those whose gems are no
-longer installed. Evaluating it against a stub of Active Record's DSL would run
-the repository's code for no more information.
+it: no Bundler, gems, Rails boot or database. The file is Active Record's schema
+dumper's output, so it is a small, regular part of Ruby, and reading it
+statically works on every revision, including those whose gems are no longer
+installed. Evaluating it against a stub of Active Record's DSL would run the
+repository's code for no more information.
 
 It reads `ActiveRecord::Schema.define` and `ActiveRecord::Schema[7.1].define`,
 and inside them:

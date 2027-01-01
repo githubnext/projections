@@ -2,8 +2,8 @@
 
 Status: **decisions taken; `openapi-spec` offers scripts, experimentally.**
 Built-ins with no programming language of their own to be customized in offer
-Starlark scripts, `openapi-spec` first, experimental and only with `--trust`,
-once a built-in's library exports a factory for each stage
+Starlark scripts, `openapi-spec` first, experimentally, once a built-in's
+library exports a factory for each stage
 ([0120](../../../.decisions/0120-every-built-in-can-be-customized.md));
 [customize a built-in with a Starlark script](../../guides/starlark-scripts.md)
 documents what's implemented, and
@@ -962,13 +962,14 @@ from:
   starlark-rust's own limits are best effort, so the process is the hard bound
   on resources; the extractor's reader, its stages and the script run together
   in that worker, so nothing crosses a process boundary between stages.
-- **Trust.** A script is the repository's code, so it runs only with `--trust`,
-  like any custom or local extractor, in any language. Projections runs code as
-  a test runner does, and keeps its conservative trust model rather than adding
-  machinery to avoid it. Hermeticity (no I/O, an execution budget, memory and
-  time limits) is there for determinism and robustness: the same script gives
-  the same extraction everywhere, and a runaway one fails its extraction, not
-  the CLI. It isn't a trust exemption, and starlark-rust's maintainers
+- **Trust.** A script is the repository's code, so it runs as any custom or
+  local extractor does, in any language (before 0.17, only with `--trust`).
+  Projections runs code as a test runner does, and keeps its conservative trust
+  model rather than adding machinery to avoid it. Hermeticity (no I/O, an
+  execution budget, memory and time limits) is there for determinism and
+  robustness: the same script gives the same extraction everywhere, and a
+  runaway one fails its extraction, not the CLI. It isn't a trust exemption, and
+  starlark-rust's maintainers
   [say plainly](https://github.com/meta/starlark-rust/blob/1a230c6a80d68965592546414d70028bfbd786e8/starlark/src/eval/runtime/evaluator.rs#L982-L988)
   it shouldn't be considered secure against malicious code. A mode that runs a
   script without `--trust`, in an OS-sandboxed worker with no filesystem or
@@ -1085,9 +1086,8 @@ One at a time, in order; each later one assumes the earlier ones. All are taken:
    stage factory, not an expression in its options.
 4. **Extractors in code ecosystems.** **Taken**: the built-in ones don't offer
    scripts; a team customizes them in its own language, on the native SDK.
-5. **Trust.** **Taken**: a script runs only with `--trust`, in a worker process
-   under the extractor's limits; running scripts in an OS-sandboxed worker is
-   the condition for lifting it.
+5. **Trust.** **Taken**: a script runs as repository code (before 0.17, only
+   with `--trust`), in a worker process under the extractor's limits.
 
 6. **Versioning.** **Taken**: the script surface is under the extractor's
    semantic version, and a script may name the major version it was written for

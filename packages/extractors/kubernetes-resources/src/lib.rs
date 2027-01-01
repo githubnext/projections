@@ -37,7 +37,7 @@ pub fn descriptor() -> Descriptor {
             "paths": "Array of globs selecting the manifests to read; default every .yaml and .yml file. Files without Kubernetes objects, and Helm charts' templates, are skipped",
             "exclude": "Array of globs to skip",
             "renderedManifestsPath": "A file of rendered manifests (helm template or kustomize build output) to read instead of paths: a committed one, or one CI writes that execution.buildOutputs declares",
-            "helm": "{chart, values?, releaseName?, namespace?, helmPath?}: render a chart in the repository with helm template --include-crds (requires trust), and read paths only when it is set too. values lists files or globs of them. Dependencies its charts/ directory lacks are fetched as Chart.lock pins them only with --remote",
+            "helm": "{chart, values?, releaseName?, namespace?, helmPath?}: render a chart in the repository with helm template --include-crds (which runs Helm), and read paths only when it is set too. values lists files or globs of them. Dependencies its charts/ directory lacks are fetched as Chart.lock pins them only with --remote",
             "namespace": "Namespace of the objects that name none, by default helm.namespace; custom resources are left without one"
         }),
         template_inputs: None,
@@ -48,7 +48,7 @@ pub fn descriptor() -> Descriptor {
     }
 }
 
-/// Reading files needs no trust; running Helm does.
+/// Reading files runs nothing; rendering a chart runs Helm.
 pub fn runs_tools(inputs: &Value) -> bool {
     inputs.get("helm").is_some_and(|value| !value.is_null())
 }

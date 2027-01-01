@@ -16,7 +16,7 @@ drop a guardrail.
   [`architecture/v0`](../../reference/schemas/architecture.md)
 - Drawn by default with:
   [`agentic-workflows`](../renderers/agentic-workflows.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `.github/workflows/*.md`
 
@@ -31,8 +31,7 @@ diffs. In raw YAML, an extra network domain, a second repository in
 `allowed-repos`, or `bash: true` is easy to miss—and a widened allowlist can
 even sneak in through a shared import without touching the workflow file at all.
 Because this extractor only parses checked-in Markdown and lock headers, it
-executes nothing and needs no `--trust`, so a projection defined on the base
-branch can safely inspect pull requests from forks.
+executes nothing, so it is quick on any pull request.
 
 It models what the repository declares rather than what happened in a specific
 run: actual tool calls, outputs written, and credits spent belong to run
@@ -155,9 +154,9 @@ It keeps the default comparator's matching and statuses while adding:
 - **Risk-first ordering**, sorting steps by their widest change with dropped
   gates at the top.
 
-Comparator rules run sandboxed without requiring trust in the CLI, VS Code, and
-hosted views. In hosted views, the comparator file is loaded from the pull
-request's base branch, so a PR cannot alter the rules judging it.
+Comparator rules run sandboxed in the CLI, VS Code, and hosted views. In hosted
+views, the comparator file is loaded from the pull request's base branch, so a
+PR cannot alter the rules judging it.
 
 ## Start from this definition
 
@@ -244,7 +243,7 @@ projections init <id> --language node --renderer agentic-workflows
 An extractor is any program that prints an extraction—in this case, an
 `architecture/v0` extraction declaring the
 [`agentic-workflows/v0` vocabulary](../../reference/schemas/vocabularies-agentic-workflows.md).
-Run `projections show -p <id> --trust` as you iterate. Walk through
+Run `projections show -p <id>` as you iterate. Walk through
 [Write your first extractor](../../guides/first-extractor.md) to get started,
 and check [Extraction schema](../../guides/schemas.md#extraction-schema) for the
 output format.

@@ -46,9 +46,9 @@ the exceptions, below):
   already evaluated the template against the live deployment scope and
   determined each resource's change type.
 
-You can feed either extractor a pre-exported JSON file without trust, or let it
-run your local tool (`terraform`/`tofu`, `az`) under `--trust` using your own
-credentials and state. Neither extractor ever applies or deploys anything.
+You can feed either extractor a pre-exported JSON file, or let it run your local
+tool (`terraform`/`tofu`, `az`) using your own credentials and state. Neither
+extractor ever applies or deploys anything.
 
 Both are deterministic for a given revision and deployed environment: planning
 the same configuration against the same state yields the same extraction. We

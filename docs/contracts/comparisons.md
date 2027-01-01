@@ -269,9 +269,9 @@ and must remain inside the repository both lexically and after symlink
 resolution. Fixtures can be raw extractions or `projections.extraction`
 documents (using their `extraction` field), while `{revision: R}` extracts the
 projection at `R` (or the working tree for `working-tree`) using the working
-tree's definition under the usual trust policy. The Engine normalizes every
-extraction, and the comparator runs identically to production—inside the
-sandboxed interpreter, validated by the Engine.
+tree's definition. The Engine normalizes every extraction, and the comparator
+runs identically to production—inside the sandboxed interpreter, validated by
+the Engine.
 
 Expectations are partial: objects match on the keys they specify (an expected
 `null` also matches an absent key), while arrays, strings, and numbers match

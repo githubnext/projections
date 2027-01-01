@@ -227,7 +227,7 @@ with nine services, changed in one commit: `api` moved from Python to Go and
 gained a dependency on a new `payments` service, and `reports` went away.
 
 ```sh
-projections compare HEAD~1..HEAD -p services-node --trust --output services.comparison.json
+projections compare HEAD~1..HEAD -p services-node --output services.comparison.json
 node comparison-to-mermaid.mjs services.comparison.json
 ```
 

@@ -56,13 +56,12 @@ partial graphs.
 public
 [`Aspire`](../sdk-dotnet/GitHubNext.Projections.Extractors.Aspire/README.md)
 library reads the AppHost's C# and project files itself, with no SDK, build or
-helper. This crate starts that program with the machine's `dotnet` (found as the
-Python built-ins' interpreter is, never one the examined repository holds),
-outside the repository and without `--trust`, on the .NET 10 runtime alone, and
-gives it the revision's files (or Git objects) as the CLI lists them. Explore
-proposes `aspire-app-model` before any program runs, so the `aspire` module here
-reads AppHosts as the library does: whether C# declares one and what a
-projection of one reads. Both are interim, with the bridge.
+helper. This crate starts that program with the `dotnet` found on `PATH`
+([program search](../../../docs/runner/program-search.md)), on the .NET 10
+runtime alone, and gives it the revision's files (or Git objects) as the CLI
+lists them. Explore proposes `aspire-app-model` before any program runs, so the
+`aspire` module here reads AppHosts as the library does: whether C# declares one
+and what a projection of one reads. Both are interim, with the bridge.
 
 The rest of this documentation is in topic pages:
 
@@ -78,7 +77,7 @@ The rest of this documentation is in topic pages:
 - [Building and testing the helper](development.md): publishing the helper and
   its native test suites.
 
-## Requirements and trust
+## Requirements
 
 Extraction needs only the Projections CLI and the repository's own .NET SDK,
 **8.0.100 or newer** (the SDK the CI already uses to build the project; a
@@ -97,12 +96,11 @@ their referenced projects; select one target framework explicitly for
 multi-targeted projects. A single entry in `TargetFrameworks` needs no
 selection.
 
-**All native collection requires `--trust`.** MSBuild targets, source
+**All native collection runs the repository's code.** MSBuild targets, source
 generators, module initializers, application startup code and factories are
-executable repository code. **Extractors are not network or filesystem
-sandboxed:** they run with your user's privileges, can read and write files,
-reach the network, and use whatever credentials the granted environment and the
-application's own configuration provide. Trust is the control. Review the
-repository before trusting it, and do not run unreviewed application composition
-in privileged CI jobs. The helper independently checks `capabilities.trusted`,
-even when invoked directly rather than by the CLI.
+executable repository code, so run it only where you'd run the repository's
+tests. **Extractors are not network or filesystem sandboxed:** they run with
+your user's privileges, can read and write files, reach the network, and use
+whatever credentials the granted environment and the application's own
+configuration provide. Do not run unreviewed application composition in
+privileged CI jobs.

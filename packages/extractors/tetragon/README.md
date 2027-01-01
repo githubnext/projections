@@ -35,9 +35,9 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 
 - `sources(root, files, selection, cx)` finds the manifests to read: an already
   rendered file, a chart or kustomization rendered with the user's own `helm` or
-  `kustomize` (with trust), or the YAML files the globs select that mention
-  `TracingPolicy`. Each is a `Source` with its `label`, `text` and whether a
-  glob selected it. `matching` reads a definition's globs.
+  `kustomize`, or the YAML files the globs select that mention `TracingPolicy`.
+  Each is a `Source` with its `label`, `text` and whether a glob selected it.
+  `matching` reads a definition's globs.
 - `read(cx, model, sources, crds, namespace)` adds every policy in the sources
   to a `Model`, skipping (and recording) broken ones in files a glob selected;
   `add(model, document, namespace)` adds one `Document`. The `Model` holds the

@@ -13,7 +13,7 @@ or rewired, and whether any service lifetime changed.
   [`architecture/v0`](../../reference/schemas/architecture.md)
 - Drawn by default with:
   [`dependency-injection`](../renderers/dependency-injection.md)
-- Needs `--trust`: When it runs ecosystem tools or repository code
+- Runs tools: When an input asks for them: ecosystem tools or repository code
   (`when-executing-tools`)
 - Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 - Suggested when the repository has: `**/Program.cs`, `**/Startup.cs`
@@ -35,8 +35,8 @@ second registration that now takes precedence. Because it inspects the
 application's actual container, registrations added indirectly by extension
 methods and libraries (`AddDbContext`, `AddHttpClient`) show up accurately.
 
-Because extraction runs your application's startup registration code, it
-requires `--trust` (see [What it reads](#what-it-reads)). For NestJS use
+Extraction runs your application's startup registration code, as its tests do
+(see [What it reads](#what-it-reads)). For NestJS use
 [`nestjs-di`](nestjs-di.md), and for Spring Boot use
 [`spring-di`](spring-di.md)—all three emit the same model.
 
@@ -71,8 +71,8 @@ project:
   (`WebApplication.CreateBuilder`). A final `ConfigureServices` callback
   captures the complete service collection and stops before creating a service
   provider. **The host never starts**, though your registration code (and, in
-  minimal hosting, top-level code up to building the host) does execute—which is
-  why `--trust` is required.
+  minimal hosting, top-level code up to building the host) does execute, as it
+  does in your tests.
 - **One environment**, configured via `environment` (default `Development`, or a
   granted `DOTNET_ENVIRONMENT` or `ASPNETCORE_ENVIRONMENT`). Just like under
   `dotnet ef`, a `Development` host can load your local user secrets; set a
@@ -115,7 +115,7 @@ project:
   production registration helper) instead of discovering the host. If you omit
   `project`, `assembly` lets you point at a prebuilt adapter in the repository.
 - **Or a file.** Pass `snapshot` to read a previously exported
-  extraction—nothing runs, and neither `--trust` nor the .NET SDK is required.
+  extraction—nothing runs, and the .NET SDK isn't required.
 
 Each `ServiceDescriptor` becomes a `service` (its type and key), a
 `registration` (its lifetime, its position among registrations for that service,
@@ -283,9 +283,9 @@ capture the wiring you need to review:
   follow from the registrations, attributes or types the built-in reads, compose
   a pass on top of it instead
   ([Extending it with your conventions](#extending-it-with-your-conventions)).
-- **No code execution**, if CI cannot run startup code under `--trust`. You can
-  export the service collection from a test and load it via `snapshot`, or write
-  a static extractor that parses registrations from source.
+- **No code execution**, if CI cannot run startup code. You can export the
+  service collection from a test and load it via `snapshot`, or write a static
+  extractor that parses registrations from source.
 
 Check the built-in options first: `environment` selects the host environment,
 `factoryType` and `factoryMethod` target just the registrations you care about,
@@ -308,9 +308,9 @@ what you want to see.
 projections init <id> --language node --renderer dependency-injection
 ```
 
-Run `projections show -p <id> --trust` while you iterate—an open projection tab
-picks up your uncommitted edits ("Your edits") and flags stale results, and the
-Testing view runs your projection's checks. Walk through
+Run `projections show -p <id>` while you iterate—an open projection tab picks up
+your uncommitted edits ("Your edits") and flags stale results, and the Testing
+view runs your projection's checks. Walk through
 [Write your first extractor](../../guides/first-extractor.md) to get started,
 and check [Extraction schema](../../guides/schemas.md#extraction-schema) for the
 output format.

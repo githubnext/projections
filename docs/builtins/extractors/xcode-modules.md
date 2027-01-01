@@ -12,7 +12,7 @@ package dependencies changed or upgraded.
 - ID: `xcode-modules`
 - Extraction schema: [`graph/v0`](../../reference/schemas/graph.md)
 - Drawn by default with: [`dependencies`](../renderers/graph.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `**/*.xcodeproj/project.pbxproj`
 
@@ -23,7 +23,7 @@ package dependencies changed or upgraded.
 Use this extractor in repositories with Xcode projects (`.xcodeproj`), such as
 an iOS or macOS app split into frameworks, extensions, and Swift packages.
 Because it parses the project files and Swift sources directly without invoking
-Xcode, it needs no `--trust` and runs on Linux and Windows as well as macOS.
+Xcode, it runs none of your code and runs on Linux and Windows as well as macOS.
 
 For a Swift package's own dependency graph (`Package.swift`), use
 [`swift-package-dependencies`](swift-package-dependencies.md); for a module's
@@ -197,6 +197,6 @@ what you want to see.
 projections init <id> --language swift --renderer dependencies
 ```
 
-Test changes as you go with `projections show -p <id> --trust`.
+Test changes as you go with `projections show -p <id>`.
 [Write your first extractor](../../guides/first-extractor.md) walks through a
 complete example.

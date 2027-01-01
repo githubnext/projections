@@ -21,7 +21,7 @@ defaults, and nullability changed.
 - ID: `prisma-schema`
 - Extraction schema: [`database/v0`](../../reference/schemas/database.md)
 - Drawn by default with: [`database`](../renderers/database.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `*.prisma`, `**/*.prisma`
 
@@ -39,10 +39,10 @@ within the repository checkout: never above it, globally or through a link out
 of it. The engine runs in V8's WebAssembly sandbox with no imports beyond
 building errors and messages, so it can't read files, start programs or reach
 the network. V8 is that boundary, and the run's timeout (`execution.timeoutMs`)
-limits how long it runs. So it needs no database and no `--trust`. A Prisma 8
-schema is read from the contract your project commits, with nothing installed.
-Moving or reformatting schema files, editing comments, or renaming a model or
-field while keeping its `@map` or `@@map` produces no diff.
+limits how long it runs. So it needs no database. A Prisma 8 schema is read from
+the contract your project commits, with nothing installed. Moving or
+reformatting schema files, editing comments, or renaming a model or field while
+keeping its `@map` or `@@map` produces no diff.
 
 Keep in mind that this models what your schema files declare, not a live
 database. It never connects, reads migrations, or detects drift against
@@ -73,12 +73,12 @@ use [`django-schema`](django-schema.md).
   contract instead of parsing them: the one Prisma writes beside them by default
   (`prisma/contract.prisma` emits `prisma/contract.json`), else the revision's
   only `contract.json` outside `migrations/` and `node_modules/` (one a config's
-  `output` puts elsewhere). Reading it runs nothing, and needs no `--trust`. It
-  reads SQL contracts (PostgreSQL, MySQL and SQLite) of format version 1, and
-  refuses a MongoDB contract. Without the contract, it fails and says to commit
-  it. An explicit `execution.scope` must include both the schema and its
-  contract. Default relevance hints include possible contract files, so
-  contract-only changes are sampled by `explore --sweep`.
+  `output` puts elsewhere). Reading it runs nothing. It reads SQL contracts
+  (PostgreSQL, MySQL and SQLite) of format version 1, and refuses a MongoDB
+  contract. Without the contract, it fails and says to commit it. An explicit
+  `execution.scope` must include both the schema and its contract. Default
+  relevance hints include possible contract files, so contract-only changes are
+  sampled by `explore --sweep`.
 - `datasource` (its `provider`), `model`, `view`, `enum`, and composite `type`
   blocks, along with field types, modifiers, and database-shaping attributes:
   `@id`, `@unique`, `@default`, `@relation`, `@map`, `@updatedAt`, `@ignore`,
@@ -151,8 +151,7 @@ the first; give it another `map:` name, or drop its `map:`.
 Prisma accepts no attributes of your own, so teams write conventions in
 documentation comments: `/// @pii` above a field that holds personal data,
 `/// @owner payments` above a model. `inputs.conventions` turns them into data
-on the tables, views, columns and enums they document, with no code and no
-`--trust`:
+on the tables, views, columns and enums they document, with no code:
 
 ```json
 {
@@ -241,15 +240,15 @@ Because IDs come from database names, changing a table's or column's mapped name
   in TypeScript (`contract.ts`) has no `.prisma` file, so it isn't detected: run
   `@githubnext/projections-prisma` with `inputs.contract` instead.
 - A Prisma 5–7 schema is read with the project's installed `prisma`, so a
-  comparison of another commit needs that commit's packages: with `--trust` and
-  `--remote`, the runner installs a commit's own when its JavaScript lockfile
-  differs from the working tree's. A commit whose schemas are all Prisma 8 reads
-  no installed package, so it needs no install, and a lockfile that differs
-  doesn't make its extraction approximate. Since what it reads depends on the
-  installed `prisma`, its results are cached, and reused by `adopt` after an
-  `explore --sweep`, only in the same environment. Prisma's schema engine
-  interface is undocumented: a Prisma release that changes it fails clearly
-  until a Projections release reads it.
+  comparison of another commit needs that commit's packages: with `--remote`,
+  the runner installs a commit's own when its JavaScript lockfile differs from
+  the working tree's. A commit whose schemas are all Prisma 8 reads no installed
+  package, so it needs no install, and a lockfile that differs doesn't make its
+  extraction approximate. Since what it reads depends on the installed `prisma`,
+  its results are cached, and reused by `adopt` after an `explore --sweep`, only
+  in the same environment. Prisma's schema engine interface is undocumented: a
+  Prisma release that changes it fails clearly until a Projections release reads
+  it.
 - A Prisma 8 contract records no source lines or documentation comments, so
   evidence names the contract without a line, and documentation-tag conventions
   find nothing. It can't tell a native type that restates its scalar's default
@@ -326,9 +325,9 @@ projections init <id> --language node --renderer database
 ```
 
 An extractor is any program that prints an extraction. Run
-`projections show -p <id> --trust` while you iterate—an open projection tab
-picks up your uncommitted edits ("Your edits") and flags stale results, and the
-Testing view runs your projection's checks. Walk through
+`projections show -p <id>` while you iterate—an open projection tab picks up
+your uncommitted edits ("Your edits") and flags stale results, and the Testing
+view runs your projection's checks. Walk through
 [Write your first extractor](../../guides/first-extractor.md) to get started,
 check [Extraction schema](../../guides/schemas.md#extraction-schema) for the
 output format, and see the

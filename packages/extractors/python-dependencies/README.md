@@ -13,8 +13,7 @@ presents, the same graph `workspace-dependencies`, `cargo-dependencies` and
 
 It reads `uv.lock`, `poetry.lock`, `pdm.lock` and requirements files straight
 from the revision's files, and a setuptools project's `install_requires` from
-`setup.cfg` or `setup.py`. It runs no Python, installs nothing and does not
-require `--trust`.
+`setup.cfg` or `setup.py`. It runs no Python and installs nothing.
 
 The built-in is composable: it is the default composition of the public
 [`python-packages`](../python-packages/README.md) library's stages, and this
@@ -302,7 +301,7 @@ the CLI runs itself, with no toolchain or build. Its stage goes after the graph
 stage and gets the shared graph context: it reads the project and its packages,
 sets values of its own, removes a package with every relationship to it, and
 reports warnings. What the lockfile says about a package stays as it says it.
-The definition names the built-in and the script, and runs with `--trust`:
+The definition names the built-in and the script:
 
 ```python
 load("@projections/python", "python")

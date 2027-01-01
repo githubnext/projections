@@ -33,7 +33,7 @@ export const SweepChangeSchema = Type.Object({
 })
 
 /**
- * A swept projection: `ready`, or skipped because it needs `--trust`, or failed to prepare, or `blocked`: a candidate
+ * A swept projection: `ready`, or failed to prepare, or `blocked` (`trust` is no longer written): a candidate
  * with a need explore reports as unmet, not swept, its `needs` saying what (each message naming what meets it).
  */
 export const SweepProjectionSchema = Type.Object({
@@ -417,7 +417,10 @@ export const DefinitionsResponseSchema = Type.Object({
   invalid: Type.Array(InvalidDefinitionSchema),
   ref: Type.String(),
   commit: Type.Optional(Type.String({description: 'The commit a symbolic revision (`HEAD`, a branch) names now.'})),
-  executionAuthorized: Type.Boolean({description: "Whether the runner may run the repository's extractor code (`--trust`)."}),
+  executionAuthorized: Type.Boolean({
+    description:
+      "Whether the runner runs the repository's projections: true for a repository-backed runner, false for one that presents a saved document.",
+  }),
   setup: Type.Optional(
     Type.Object(
       {command: Type.String(), prompt: Type.String()},
@@ -540,7 +543,7 @@ export type RunnerResponse<N extends RunnerResponseName> = Static<(typeof runner
 
 /** A change a history sweep tries: a revision against the one before it. */
 export type SweepChange = Static<typeof SweepChangeSchema>
-/** A swept projection: `ready`, or skipped because it needs `--trust`, or failed to prepare. */
+/** A swept projection: `ready`, or failed to prepare, or `blocked`. */
 export type SweepProjection = Static<typeof SweepProjectionSchema>
 /** One projection on one change of a history sweep. */
 export type SweepCell = Static<typeof SweepCellSchema>

@@ -7,10 +7,9 @@ description: "Tables, columns, keys and indexes of a Go application's xorm and G
 Reads the models a Go application registers with [xorm](https://xorm.io) or
 [GORM](https://gorm.io), and the tables, columns, keys, indexes and foreign keys
 their struct tags declare, from the revision's Go source: no build and no
-database. It runs its program with the machine's Go, 1.24 or newer on `PATH`
-outside the repository, and reads the source as text, running none of the
-repository's code, so it needs no `--trust`. The user guide is
-[its page](../../../docs/builtins/extractors/go-orm-schema.md).
+database. It runs its program with the machine's Go, 1.24 or newer on `PATH`,
+and reads the source as text, running none of the repository's code. The user
+guide is [its page](../../../docs/builtins/extractors/go-orm-schema.md).
 
 ## Inputs
 
@@ -132,10 +131,10 @@ ORMs (`framework`), the registering files (`sources`), what wasn't resolved
 Tables named by the ORM's naming follow its defaults: a GORM
 `NamingStrategy{TablePrefix: "shop_"}` isn't applied, since the reader doesn't
 run the Go that configures it. State it instead in `inputs.conventions`, with no
-code and no `--trust` ([Conventions](../../../docs/contracts/conventions.md)).
-The shared database `naming` convention names the tables the ORM derives; a
-table a `TableName()` names keeps its name, and foreign keys, declared or
-inferred, follow the renamed tables. `inputs.conventions` is deprecated
+code ([Conventions](../../../docs/contracts/conventions.md)). The shared
+database `naming` convention names the tables the ORM derives; a table a
+`TableName()` names keeps its name, and foreign keys, declared or inferred,
+follow the renamed tables. `inputs.conventions` is deprecated
 ([decision 0117](../../../.decisions/0117-conventions-are-code.md)): GORM's
 naming strategy describes the framework, so once `go-orm-schema` moves out of
 the CLI as a Go module, `goorm` takes it as an option of its own.

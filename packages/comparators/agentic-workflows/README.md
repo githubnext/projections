@@ -70,9 +70,9 @@ one option, `gates`, lists the classes whose removal is a warning (default
 }
 ```
 
-Rules run sandboxed and need no trust, everywhere comparisons are viewed,
-including hosted views, which run the comparator file from the pull request's
-base, so a pull request can't change how it is judged; see
+Rules run sandboxed, everywhere comparisons are viewed, including hosted views,
+which run the comparator file from the pull request's base, so a pull request
+can't change how it is judged; see
 [where custom comparators run today](../../../docs/guides/comparators.md#where-custom-comparators-run-today).
 
 ## Tests

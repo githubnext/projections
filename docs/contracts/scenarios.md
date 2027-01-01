@@ -42,11 +42,9 @@ Each scenario entry follows these rules:
   used).
 - `renderer` takes either a built-in renderer name or
   `{"bundle": "<directory>"}` relative to the document, defaulting to the
-  document-level `renderer`. Because a bundle is repository code, hosts only
-  serve it when it is explicitly named (via `serve --fixtures … --renderer DIR`,
-  or the projection's own bundle during `check`) or when `--trust` is active (a
-  trusted workspace in VS Code). Without trust, the host falls back to the
-  built-in renderer for the scenario's schema and displays a notice.
+  document-level `renderer`. A bundle is repository code, so hosts serve it
+  where they run the repository's projections: VS Code only in a trusted
+  workspace, and in Restricted Mode it serves no scenarios.
 - `comparator` (allowed on comparisons only) accepts `{"options"}` for the
   default comparator, or a comparator file path—either as a bare string or as
   `{"file", "options"}`—resolved relative to the document, just like in

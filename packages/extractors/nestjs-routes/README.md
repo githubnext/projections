@@ -46,12 +46,12 @@ database or configuration a CI job doesn't have, which history comparisons can't
 afford. So, like `rails-routes`, `phoenix-routes` and `laravel-routes`, this
 built-in reads the controllers' source itself, with a small TypeScript scanner
 run in Node.js: no TypeScript compiler, no `node_modules`, nothing of the
-application loaded and no `--trust`. It reads files alone, so it reads a commit
-from Git objects without checking it out. It evaluates nothing: a controller's
-or handler's path built from static values (string enum members, `const` strings
-and template literals of them, followed through the repository's own modules) is
-read, and any other argument that isn't a literal is listed as unresolved rather
-than guessed. The
+application loaded. It reads files alone, so it reads a commit from Git objects
+without checking it out. It evaluates nothing: a controller's or handler's path
+built from static values (string enum members, `const` strings and template
+literals of them, followed through the repository's own modules) is read, and
+any other argument that isn't a literal is listed as unresolved rather than
+guessed. The
 [docs page](../../../docs/builtins/extractors/nestjs-routes.md#limitations)
 lists what that misses.
 
@@ -254,15 +254,14 @@ Declare the script as a custom extractor run with `node`, with the SDK
 installed. Running a `.ts` file directly needs Node.js 22.18 or newer, which
 strips its types; on Node.js 20, compile it to JavaScript first, or write it in
 JavaScript. Like the built-in, it reads the source as files
-(`"access": "files"`), and it takes the same inputs. Unlike the built-in, it
-needs `--trust`, as every custom command does: Projections runs a command it
-doesn't know. It declares `"linkFree": ["windows"]`, as the built-in does: on
-Windows Node can't open a file relative to its folder, so without the runner's
-copy with no links in it, a junction another process swaps in while a file is
-opened can't be ruled out
-([a copy with no links in it](../../../docs/runner/link-free.md)). `run` reports
-the subject's presence as the built-in does: a revision without a controller it
-discovers is absent.
+(`"access": "files"`), and it takes the same inputs. Unlike the built-in, it is
+a command of the repository's own, which Projections runs as it finds it. It
+declares `"linkFree": ["windows"]`, as the built-in does: on Windows Node can't
+open a file relative to its folder, so without the runner's copy with no links
+in it, a junction another process swaps in while a file is opened can't be ruled
+out ([a copy with no links in it](../../../docs/runner/link-free.md)). `run`
+reports the subject's presence as the built-in does: a revision without a
+controller it discovers is absent.
 [`nestjs-routes.test.ts`](../../sdk/test/nestjs-routes.test.ts) composes the
 same stage with the conformance harness: it keeps the built-in's extraction and
 adds only its own routes.
@@ -270,9 +269,9 @@ adds only its own routes.
 ## Requirements
 
 Node.js 20 or newer on `PATH`, which runs the library. It reads the TypeScript
-source as files: it needs no TypeScript compiler, no installed packages and no
-`--trust`. On Windows it reads the runner's copy of those files with no links in
-it ([a copy with no links in it](../../../docs/runner/link-free.md)), since Node
+source as files: it needs no TypeScript compiler and no installed packages. On
+Windows it reads the runner's copy of those files with no links in it
+([a copy with no links in it](../../../docs/runner/link-free.md)), since Node
 can't refuse a link at every folder of a path there itself.
 
 ## Tests

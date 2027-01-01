@@ -69,8 +69,8 @@ Out of the box, the starter maps your top-level directories so you can verify
 the whole loop before writing custom logic:
 
 ```sh
-projections show -p service-map --trust
-projections view show -p service-map --trust --open
+projections show -p service-map
+projections view show -p service-map --open
 ```
 
 `projections show` prints a text summary, while `projections view show` opens
@@ -167,9 +167,9 @@ renderer satisfies the host's checks out of the box. The definition names the
 package (`"renderer": {"source": ".github/projections/<id>/renderer"}`), and the
 package's own `renderer.json` holds the renderer's manifest (its name, title and
 comparison modes) and `build`, the command that builds it: `npm run build`,
-which writes `dist/`. Nobody commits `dist/`: with trust (`--trust`, or a
-trusted workspace in VS Code) the viewer, images and `projections check` run the
-build when the sources change
+which writes `dist/`. Nobody commits `dist/`: the viewer, images and
+`projections check` run the build when the sources change (in VS Code, once you
+trust the workspace)
 ([say where a renderer's output comes from](../guides/renderer-source.md)).
 
 You only write the view itself, not the surrounding chrome. `src/view.tsx`
@@ -231,19 +231,19 @@ against commits where the system actually changed—applying your uncommitted
 projection code to both sides:
 
 ```sh
-projections compare v1..v2 -p service-map --trust --definition-revision working-tree
+projections compare v1..v2 -p service-map --definition-revision working-tree
 ```
 
 While editing the definition, extractor, or comparator, run the checks that do
 not need a browser:
 
 ```sh
-projections check -p service-map --trust --no-render
+projections check -p service-map --no-render
 ```
 
-Run `projections check -p service-map --trust` before committing to include the
-renderer checks. When working on a renderer, use `--scenario working-tree` to
-check the current revision without running every saved scenario.
+Run `projections check -p service-map` before committing to include the renderer
+checks. When working on a renderer, use `--scenario working-tree` to check the
+current revision without running every saved scenario.
 
 Save any revision pairs worth revisiting in `.projections-bookmarks.json` (see
 [bookmarks](../runner/commands.md)), then run `projections bookmark run` to
@@ -252,6 +252,6 @@ renderer-only cases that don't exist in your Git history yet.
 
 Once everything looks good, commit the definition, its source files, and (for a
 custom renderer) `dist/`. From then on, running
-`projections compare main...HEAD -p service-map --trust` shows how any branch
-reshapes your system, and [adding Projections to CI](ci.md) brings that view to
-every pull request.
+`projections compare main...HEAD -p service-map` shows how any branch reshapes
+your system, and [adding Projections to CI](ci.md) brings that view to every
+pull request.

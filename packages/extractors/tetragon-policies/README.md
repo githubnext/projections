@@ -31,20 +31,20 @@ to have changes interpreted (newly enforced, scope broadened, coverage lost).
 | `exclude` | Globs to skip |
 | `namespace` | The namespace of `TracingPolicyNamespaced` resources and workloads that name none; otherwise namespaced policies apply to "the namespace the policy is applied to" and workloads to `default` |
 | `renderedManifestsPath` | One file of already rendered manifests (for example `helm template` output that CI wrote) to read instead of everything else |
-| `helm` | `{chart, values?, releaseName?, namespace?, helmPath?}`: render a chart in the repository with `helm template` (**requires trust**) |
-| `kustomize` | `{path, kustomizePath?}`: render a kustomization in the repository with `kustomize build` (**requires trust**) |
+| `helm` | `{chart, values?, releaseName?, namespace?, helmPath?}`: render a chart in the repository with `helm template`, the user's own |
+| `kustomize` | `{path, kustomizePath?}`: render a kustomization in the repository with `kustomize build`, the user's own |
 | `crdPath` | A file, or a list of files, holding the `TracingPolicy` CRDs the repository deploys |
 | `agentValuesPath` | The values file the repository deploys the Tetragon Helm chart with |
 | `kernelProfilesPath` | Kernel profiles of the nodes policies load on (below) |
 | `workloadPaths` | Globs selecting Kubernetes workload manifests |
 
-Reading YAML runs nothing and needs **no trust**, so a base-defined projection
-can examine an untrusted fork's pull request. Only `helm` and `kustomize` run a
-tool: the user's own `helm` or `kustomize`, without a shell, in the examined
-revision, never `helm dependency update` or anything that installs. Chart
-dependencies must be in the repository (`charts/`). Grant tool settings such as
-`HELM_CACHE_HOME` through `execution.environment`. Helm post-renderers and
-Kustomize plugins execute code, which is why both need `--trust`.
+Reading YAML runs nothing, so it reads any revision as it is. Only `helm` and
+`kustomize` run a tool: the user's own `helm` or `kustomize`, without a shell,
+in the examined revision, never `helm dependency update` or anything that
+installs. Chart dependencies must be in the repository (`charts/`). Grant tool
+settings such as `HELM_CACHE_HOME` through `execution.environment`. Helm
+post-renderers and Kustomize plugins execute the repository's code, as its own
+deploy does.
 
 The built-in is composable: it is the default composition of the public
 [`tetragon`](../tetragon/README.md) library's stages, and this crate only
@@ -125,9 +125,8 @@ what changes what a policy means in practice. Each is described in the
 ## What fails
 
 Rather than guessing, extraction fails on a deployment input that names no CRD,
-a malformed values flag or kernel version, workload paths that match nothing, a
-`helm` chart or `kustomize` path outside the repository, and `helm` or
-`kustomize` without trust.
+a malformed values flag or kernel version, workload paths that match nothing,
+and a `helm` chart or `kustomize` path outside the repository.
 
 A policy is read only if it is valid: valid YAML without duplicate keys, fields
 of the expected types, a unique identity, no reference to an undefined list or

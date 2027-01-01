@@ -36,9 +36,10 @@ watches the results in the viewer, a local page that you drive.
    `projections help agents ci` to propose where Projections fits in their
    workflows. Never edit CI files without their go-ahead.
 
-Any code that comes from the repository itself (custom extractors and some
-built-in ones) only runs when you pass `--trust`. Review what it will execute
-and ask the person before trusting it.
+Projections runs a repository's projections as a test runner runs its tests:
+custom extractors, built-ins that run the project's toolchain, and custom
+renderers run the repository's code. Run it only in a repository whose tests
+you'd run, and don't pass `--trust`: it is deprecated and ignored.
 
 ## More
 

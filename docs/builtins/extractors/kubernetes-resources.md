@@ -8,8 +8,7 @@ across a pull request, it shows which resources change, which fields changed on
 each, and which connections appear or break.
 
 **It shows what the manifests declare, not what a cluster runs.** It doesn't
-contact a cluster. It runs your own Helm only when you name a chart to render,
-and only with `--trust`.
+contact a cluster. It runs your own Helm only when you name a chart to render.
 
 <!-- generated: facts -->
 
@@ -17,7 +16,7 @@ and only with `--trust`.
 - Extraction schema:
   [`architecture/v0`](../../reference/schemas/architecture.md)
 - Drawn by default with: [`infrastructure`](../renderers/graph.md)
-- Needs `--trust`: When it runs ecosystem tools or repository code
+- Runs tools: When an input asks for them: ecosystem tools or repository code
   (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Suggested when the repository has: `**/*.yaml`, `**/*.yml`
@@ -71,7 +70,7 @@ names in other objects, passwords in URLs and secret-sounding flags read
 | Input | Meaning |
 |---|---|
 | `exclude` | Array of globs to skip. |
-| `helm` | {chart, values?, releaseName?, namespace?, helmPath?}: render a chart in the repository with helm template --include-crds (requires trust), and read paths only when it is set too. values lists files or globs of them. Dependencies its charts/ directory lacks are fetched as Chart.lock pins them only with --remote. |
+| `helm` | {chart, values?, releaseName?, namespace?, helmPath?}: render a chart in the repository with helm template --include-crds (which runs Helm), and read paths only when it is set too. values lists files or globs of them. Dependencies its charts/ directory lacks are fetched as Chart.lock pins them only with --remote. |
 | `namespace` | Namespace of the objects that name none, by default helm.namespace; custom resources are left without one. |
 | `paths` | Array of globs selecting the manifests to read; default every .yaml and .yml file. Files without Kubernetes objects, and Helm charts' templates, are skipped. |
 | `renderedManifestsPath` | A file of rendered manifests (helm template or kustomize build output) to read instead of paths: a committed one, or one CI writes that execution.buildOutputs declares. |
@@ -94,12 +93,12 @@ globs of them:
 }
 ```
 
-It runs your installed `helm template --include-crds`, without a shell, so it
-needs `--trust`: a chart's post-renderers run code. `helmPath` names another
-`helm`. Only `chart` is required. A values file that a revision doesn't have is
-left out there. A glob in `values`, such as `charts/shop/ci/*-values.yaml`,
-gives Helm each file it matches, in path order; one that matches nothing at a
-revision is left out there, as a missing file is.
+It runs your installed `helm template --include-crds`, without a shell, in your
+repository: a chart's post-renderers run code, as your deploy does. `helmPath`
+names another `helm`. Only `chart` is required. A values file that a revision
+doesn't have is left out there. A glob in `values`, such as
+`charts/shop/ci/*-values.yaml`, gives Helm each file it matches, in path order;
+one that matches nothing at a revision is left out there, as a missing file is.
 
 Helm reads only the chart and the values files you name, each as a path in the
 repository: a name can't be an option or a URL, a values file's name can't hold
@@ -158,14 +157,14 @@ Chart-testing renders each of those files on its own, so they're rendered
 together only when none sets a value another sets differently; otherwise only
 the first is, and the proposal's note says which file conflicts. The proposal's
 ID ends in `-ci` when it uses them, and its title names the values. It needs
-`--trust`, and `--remote` when the chart lacks dependencies (above).
+`--remote` when the chart lacks dependencies (above).
 
 Each chart is a per-project candidate, so in a repository of 44 charts,
 `explore` lists the first 5 and counts the rest, and `explore --sweep` tries the
 5 charts the swept changes touched most, listing the others as not swept;
 `--all` or `-p ID` sweeps them.
 
-### Kustomize, or Helm without `--trust`
+### Kustomize, or Helm rendered in CI
 
 Render to a file in an earlier step of the job, and name it:
 

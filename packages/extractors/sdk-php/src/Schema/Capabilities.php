@@ -8,11 +8,14 @@ namespace GitHubNext\Projections\Extractor\Schema;
 
 use GitHubNext\Projections\Extractor\Json;
 
-/** Whether the run is trusted and may use the network. */
+/** Whether the run is trusted (always true) and may use the network. */
 final readonly class Capabilities implements \JsonSerializable
 {
     public function __construct(
-        /** Whether the run is trusted (`--trust`). Required. */
+        /**
+         * Always true: Projections runs a repository's projections as a test runner runs its tests. Kept so SDKs before
+         * 0.17 keep working. Required.
+         */
         public bool $trusted,
         /** Whether the run may use the network. Required. */
         public bool $network,

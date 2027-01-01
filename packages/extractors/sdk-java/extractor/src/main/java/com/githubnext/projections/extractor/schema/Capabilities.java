@@ -5,7 +5,7 @@ import com.githubnext.projections.extractor.json.Codec;
 import com.githubnext.projections.extractor.json.JsonObject;
 import com.githubnext.projections.extractor.json.JsonRecord;
 
-/** Whether the run is trusted and may use the network. */
+/** Whether the run is trusted (always true) and may use the network. */
 public final class Capabilities extends JsonRecord {
     /** Reads and writes a JSON object as this record. */
     public static final Codec<Capabilities> CODEC = Codec.record(Capabilities::of);
@@ -29,12 +29,18 @@ public final class Capabilities extends JsonRecord {
         return new Capabilities(json);
     }
 
-    /** Whether the run is trusted (<code>--trust</code>). Required. Null when it is absent. */
+    /**
+     * Always true: Projections runs a repository's projections as a test runner runs its tests. Kept so SDKs before
+     * 0.17 keep working. Required. Null when it is absent.
+     */
     public Boolean trusted() {
         return get("trusted", Codec.BOOLEAN);
     }
 
-    /** Sets whether the run is trusted (<code>--trust</code>). Required. Null removes it. */
+    /**
+     * Sets always true: Projections runs a repository's projections as a test runner runs its tests. Kept so SDKs
+     * before 0.17 keep working. Required. Null removes it.
+     */
     public Capabilities trusted(Boolean value) {
         set("trusted", value, Codec.BOOLEAN);
         return this;

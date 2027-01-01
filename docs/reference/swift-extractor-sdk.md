@@ -82,7 +82,7 @@ without holding the inputs. Its `digest` names it.
 struct Capabilities
 ```
 
-Whether the run is trusted and may use the network.
+Whether the run is trusted (always true) and may use the network.
 
 | Member | Signature | Description |
 |---|---|---|
@@ -90,7 +90,7 @@ Whether the run is trusted and may use the network.
 | `init(from:)` | `init(from decoder: any Decoder) throws` |  |
 | `init(trusted:network:)` | `init(trusted: Bool, network: Bool)` | A `Capabilities` of these fields. |
 | `network` | `var network: Bool` | Whether the run may use the network. Required. |
-| `trusted` | `var trusted: Bool` | Whether the run is trusted (`--trust`). Required. |
+| `trusted` | `var trusted: Bool` | Always true: Projections runs a repository's projections as a test runner runs its tests. Kept so SDKs before 0.17 keep working. Required. |
 | `unknownFields` | `var unknownFields: JSONObject` | Fields this release doesn't know, kept so that what is read is written back unchanged. |
 
 ### `ChainedError`
@@ -374,7 +374,7 @@ The document an extractor receives on stdin.
 | Member | Signature | Description |
 |---|---|---|
 | `cache` | `var cache: ExtractorCache?` | A custom extractor's cache for what it builds and downloads, such as a harness it compiles against the examined revision; never its extractions, which must not depend on what it holds. Absent for built-in extractors and under container isolation. |
-| `capabilities` | `var capabilities: Capabilities` | Whether the run is trusted and may use the network. Required. |
+| `capabilities` | `var capabilities: Capabilities` | Whether the run is trusted (always true) and may use the network. Required. |
 | `encode(to:)` | `func encode(to encoder: any Encoder) throws` |  |
 | `generations` | `var generations: GenerationSnapshot?` | Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates. |
 | `init(from:)` | `init(from decoder: any Decoder) throws` |  |

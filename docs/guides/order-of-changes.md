@@ -50,8 +50,8 @@ first, and your file adds what only your domain knows:
 Expressions use [CEL](https://cel.dev), the same expression language behind
 Kubernetes admission policies: small, side-effect free, and guaranteed to
 terminate. Because comparator files are data rather than code, they run
-sandboxed everywhere comparisons are viewed, behave identically on every
-machine, and never require `--trust`.
+sandboxed everywhere comparisons are viewed and behave identically on every
+machine.
 
 ### Write a custom comparator
 

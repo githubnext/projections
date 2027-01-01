@@ -59,16 +59,16 @@ definition such as `.github/projections/http-routes/projection.json`:
 }
 ```
 
-Custom extractors run only with `--trust`. Projections examines revisions
-without their ignored files, so `node_modules` isn't part of
-`request.repository.root`. The samples resolve `typescript` from
-`request.repository.checkout` instead: your working checkout, where your package
-manager installed it. One installation examines every compared revision. Install
-dependencies, then run:
+A custom extractor is your repository's code, and Projections runs it as a test
+runner runs tests. Projections examines revisions without their ignored files,
+so `node_modules` isn't part of `request.repository.root`. The samples resolve
+`typescript` from `request.repository.checkout` instead: your working checkout,
+where your package manager installed it. One installation examines every
+compared revision. Install dependencies, then run:
 
 ```sh
 npm ci
-projections show -p http-routes --trust
+projections show -p http-routes
 ```
 
 ## Shared inputs

@@ -13,7 +13,7 @@ and which keys or relationships move.
 - ID: `efcore-schema`
 - Extraction schema: [`database/v0`](../../reference/schemas/database.md)
 - Drawn by default with: [`database`](../renderers/database.md)
-- Needs `--trust`: When it runs ecosystem tools or repository code
+- Runs tools: When an input asks for them: ecosystem tools or repository code
   (`when-executing-tools`)
 - Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 - Suggested when the repository has: `**/*.cs`
@@ -78,8 +78,8 @@ Use `context` to disambiguate when a step finds more than one context. You can
 also point `factoryType` and `factoryMethod` at your own static factory that
 returns either a `DbContext` or its design-time `IModel`. Because discovering
 the context runs application startup code (`Main`, host builder, `Startup`, or a
-design-time factory), extraction requires `--trust`. It defaults to the
-`Development` environment unless `environment` overrides it—just like
+design-time factory), extraction runs your code, as your tests do. It defaults
+to the `Development` environment unless `environment` overrides it—just like
 `dotnet ef`, a `Development` host loads local user secrets. Reading the model
 never connects to a database.
 
@@ -94,9 +94,9 @@ rather than CLR types or file paths, renaming an entity class or moving a file
 without changing its mapping produces no diff.
 
 If you prefer not to build the project during extraction, pass `snapshot` to
-read a previously exported `database/v0` extraction with no build, SDK, or
-`--trust` required. Snapshot files are read from each revision being extracted,
-so every compared revision needs its own.
+read a previously exported `database/v0` extraction with no build or SDK,
+running nothing. Snapshot files are read from each revision being extracted, so
+every compared revision needs its own.
 
 ## Options
 
@@ -180,9 +180,9 @@ or `HasColumnName` appears as a removal and an addition. Declare the old ID in
   metadata) can fail when index or check-constraint details are missing; return
   `context.GetService<IDesignTimeModel>().Model` instead.
 - Startup code runs with your user's privileges, meaning it can read files,
-  access the network, and use whatever credentials its configuration finds. Only
-  trust repositories you have reviewed, and prefer an explicit factory or a
-  non-`Development` environment in CI.
+  access the network, and use whatever credentials its configuration finds. Run
+  it only where you'd run the repository's tests, and prefer an explicit factory
+  or a non-`Development` environment in CI.
 - Large schemas open at a readable scale (text at least 8 px) and scroll instead
   of shrinking to fit the viewport.
 
@@ -243,9 +243,9 @@ projections init <id> --language node --renderer database
 ```
 
 An extractor is any program that prints an extraction. Run
-`projections show -p <id> --trust` while you iterate—an open projection tab
-picks up your uncommitted edits ("Your edits") and flags stale results, and the
-Testing view runs your projection's checks. Walk through
+`projections show -p <id>` while you iterate—an open projection tab picks up
+your uncommitted edits ("Your edits") and flags stale results, and the Testing
+view runs your projection's checks. Walk through
 [Write your first extractor](../../guides/first-extractor.md) to get started,
 check [Extraction schema](../../guides/schemas.md#extraction-schema) for the
 output format, and see the

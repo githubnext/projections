@@ -12,7 +12,7 @@ updated, replaced, destroyed, or moved—and what depends on them.
 - Extraction schema:
   [`architecture/v0`](../../reference/schemas/architecture.md)
 - Drawn by default with: [`infrastructure`](../renderers/graph.md)
-- Needs `--trust`: When it runs ecosystem tools or repository code
+- Runs tools: When an input asks for them: ecosystem tools or repository code
   (`when-executing-tools`)
 - Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 - Suggested when the repository has: `*.tf`, `**/*.tf`
@@ -42,11 +42,11 @@ The extractor reads plan JSON (from `terraform show -json`) in one of three
 ways:
 
 <!-- prettier-ignore -->
-| Inputs         | What runs                                                                                  | Trust                                          |
+| Inputs         | What runs                                                                                  | Needs                                          |
 | -------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------- |
-| `planJsonPath` | Nothing: it reads a plan JSON (or a state's) that CI or you exported                       | None                                           |
-| `planPath`     | `terraform show -json` on a saved binary plan                                              | `--trust`                                      |
-| Neither        | `terraform plan` in `directory` (default the repository root), then `terraform show -json` | `--trust` and `"execution": {"network": true}` |
+| `planJsonPath` | Nothing: it reads a plan JSON (or a state's) that CI or you exported                       | Nothing                                        |
+| `planPath`     | `terraform show -json` on a saved binary plan                                              | Terraform                                      |
+| Neither        | `terraform plan` in `directory` (default the repository root), then `terraform show -json` | Terraform and `"execution": {"network": true}` |
 
 When running plans directly, it uses **your** Terraform binary (`terraformPath`,
 which also supports OpenTofu's `tofu`), your backend, and your cloud
@@ -246,9 +246,9 @@ An extractor can be any program that prints an extraction; to use the
 `infrastructure` presentation, emit an `architecture/v0` extraction declaring
 the
 [`infrastructure/v0` vocabulary](../../reference/schemas/vocabularies-infrastructure.md).
-Test changes as you go with `projections show -p <id> --trust`. An open
-projection tab picks up your uncommitted edits ("Your edits") and flags stale
-results, and the Testing view runs your projection's checks.
+Test changes as you go with `projections show -p <id>`. An open projection tab
+picks up your uncommitted edits ("Your edits") and flags stale results, and the
+Testing view runs your projection's checks.
 [Write your first extractor](../../guides/first-extractor.md) walks through a
 complete example, and
 [Extraction schema](../../guides/schemas.md#extraction-schema) documents the

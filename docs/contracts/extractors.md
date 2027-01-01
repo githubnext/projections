@@ -19,8 +19,10 @@ Repository URLs are inert: nothing fetches, opens or links them.
 }
 ```
 
-`capabilities.trusted` is `--trust`. `capabilities.network` says whether the
-extractor may use the network: true when its definition says so
+`capabilities.trusted` is always `true`: Projections runs a repository's
+projections as a test runner runs its tests. It stays in the request so SDKs
+before 0.17 keep working. `capabilities.network` says whether the extractor may
+use the network: true when its definition says so
 (`"execution": {"network": true}`) or a built-in declares a need for its inputs,
 and the run isn't offline ([network use](../runner/network.md)). An extractor
 whose tools have an offline mode runs them in it when it is false.
@@ -48,7 +50,7 @@ revision (see [why](../design/local-execution.md)):
 <!-- prettier-ignore -->
 | Mode | `root` | The revision's files | When |
 |---|---|---|---|
-| `in-place` | The user's checkout | What Git lists there: tracked files and untracked ones it doesn't ignore | The working tree, and a commit that is the checkout's clean `HEAD` (when a trusted run's prepare steps are current in the working tree) |
+| `in-place` | The user's checkout | What Git lists there: tracked files and untracked ones it doesn't ignore | The working tree, and a commit that is the checkout's clean `HEAD` (when its prepare steps are current in the working tree) |
 | `materialized` | A temporary copy | Everything under `root` | A toolchain on another commit, a custom extractor declaring `access: files` on another commit, and container isolation |
 | `git-objects` | Absent | The Git tree named by `repository.git` (`directory`, `tree`) | A built-in that declares `access: files`, on a commit |
 
@@ -545,10 +547,10 @@ gaps.
 Built-in extractors use the exact same interface as custom ones. Each runs as
 its own process, `projections __extract <id>`, reading the same stdin request
 and writing one extraction to stdout under identical supervision, environment,
-limits, trust gating, and provenance. A definition can invoke a built-in either
-way: with the same binary, `"extractor": "repository-map"` and
+limits, and provenance. A definition can invoke a built-in either way: with the
+same binary, `"extractor": "repository-map"` and
 `"extractor": {"command": ["projections", "__extract", "repository-map"]}` yield
-the same extraction. The only difference is trust: a custom command is always
-repository code and requires `--trust`, whereas a built-in that runs no external
-tools or repository code does not, because its code ships inside the CLI
+the same extraction. The difference is whose code runs: a custom command is
+always repository code, whereas a built-in that runs no external tools or
+repository code runs only Projections' own, which ships inside the CLI
 executable itself.

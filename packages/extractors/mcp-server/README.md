@@ -35,20 +35,20 @@ project's root by default):
 "inputs": {"command": ["node", "dist/server.js"], "directory": "servers/notes"}
 ```
 
-It runs the repository's code, so it needs `--trust`, like every extractor that
-does: review both revisions before comparing them. The server runs with only the
-extractor's standard environment (`PATH`, a UTF-8 locale, `TZ=UTC`),
-`NO_COLOR=1` and `TERM=dumb`, the variables its configuration sets, and those
-the definition grants in `execution.environment`, which is also where a
-configuration's `${NAME}` and `${env:NAME}` come from. Whatever it needs to
-start (its dependencies installed, its build run) must be there in both
-revisions: run that in the projection's prepare steps. It must answer
-`initialize` within 150 seconds and each list request within 30; once listed,
-its input closes, and a server that hasn't exited three seconds later is asked
-to (`SIGTERM`), then stopped. Its stderr is a diagnostic, never compared; when
-the server stops before it answers, the failure quotes the line of it that says
-why (`Error [ERR_MODULE_NOT_FOUND]: …`), credentials removed and paths relative
-to the project.
+It runs the repository's code, as the repository's tests do, so run it only
+where you'd run both revisions' tests. The server runs with only the extractor's
+standard environment (`PATH`, a UTF-8 locale, `TZ=UTC`), `NO_COLOR=1` and
+`TERM=dumb`, the variables its configuration sets, and those the definition
+grants in `execution.environment`, which is also where a configuration's
+`${NAME}` and `${env:NAME}` come from. Whatever it needs to start (its
+dependencies installed, its build run) must be there in both revisions: run that
+in the projection's prepare steps. It must answer `initialize` within 150
+seconds and each list request within 30; once listed, its input closes, and a
+server that hasn't exited three seconds later is asked to (`SIGTERM`), then
+stopped. Its stderr is a diagnostic, never compared; when the server stops
+before it answers, the failure quotes the line of it that says why
+(`Error [ERR_MODULE_NOT_FOUND]: …`), credentials removed and paths relative to
+the project.
 
 | Item                | ID                                | Kind                | Data                                                                                                |
 | ------------------- | --------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------- |

@@ -3,8 +3,7 @@
 Status: **design; the main questions are decided** (see [Decided](#decided)).
 Nothing here is built yet beyond the parts noted. Revised on 2026-12-18: the CLI
 doesn't embed a bundler. A renderer's output comes from the team's own build,
-and Projections supplies the runtime and the trust and artifact rules around it
-(see
+and Projections supplies the runtime and the artifact rules around it (see
 [Considered and rejected: an embedded bundler](#considered-and-rejected-an-embedded-bundler)).
 
 It covers three problems together because they share one answer:
@@ -17,7 +16,7 @@ It covers three problems together because they share one answer:
    projection with the built-in renderer for its schema
    ([pull request comments](../setup/pull-request-comments.md)).
 3. A hosted view of CI artifacts never loads a repository's renderer
-   ([security architecture, Layer 6](../guides/security.md#layer-6-nothing-from-a-pull-request-runs-in-a-hosted-view)).
+   ([security architecture, hosted views](../guides/security.md#hosted-views-run-nothing-from-a-pull-request)).
 
 File references are to this repository at `60dce36a` unless noted.
 
@@ -29,10 +28,11 @@ File references are to this repository at `60dce36a` unless noted.
   plain HTML file, or `build: {command, output}`, a command the team's own
   toolchain runs (`npm run build:renderer`, say) and the directory it writes.
   Nobody has to commit `dist/`.
-- **Building is the team's code, so it needs trust.** Running `build.command`
-  runs repository code, under the same rule as a custom extractor or an
-  extension running team code: only with `--trust`. Drawing a custom renderer
-  needs trust too, as today. Projections never installs anything; the command
+- **Building is the team's code, so it runs where the team's code runs.**
+  Running `build.command` runs repository code, as a custom extractor or an
+  extension running team code does: wherever the repository's projections run,
+  as a test runner runs tests (before 0.17, only with `--trust`). Drawing a
+  custom renderer is the same. Projections never installs anything; the command
   uses what the team installed.
 - **Any framework, or none.** Projections doesn't bundle, so it doesn't care how
   the output was made: the kit's React half, the framework-free kit, Lit,
@@ -53,12 +53,12 @@ File references are to this repository at `60dce36a` unless noted.
   content-addressed. For a pull request, the **base branch's push run** supplies
   the renderer, as it supplies the comparator: only code already merged ever
   draws, and a pull request can't change how its own changes are drawn.
-- **The grant is the repository's, recorded.** A consumer draws the base run's
-  renderer only when that run had `trust: true`, which its manifest already
-  records. Every surface labels which renderer drew and offers a switch to the
-  built-in one.
-- **Custom renderers draw by default.** Wherever the grant exists, every surface
-  draws the repository's renderer without being asked.
+- **Only merged code draws.** A consumer draws only the base branch's push run's
+  renderer. (Before 0.17 it also required that run's `trust: true`; since then
+  every run's manifest records it.) Every surface labels which renderer drew and
+  offers a switch to the built-in one.
+- **Custom renderers draw by default.** Wherever the base's renderer is
+  available, every surface draws it without being asked.
 - **Hosted views follow the same rule.** A hosted view may draw a repository's
   renderer from a verified base push artifact under the conditions in
   [Hosted views](#hosted-views). Nothing from a pull request ever runs in one.
@@ -87,19 +87,21 @@ optional: a renderer can depend only on the SDK, use the framework-free kit
 ([develop a renderer, with or without React](../guides/develop-a-renderer.md#with-or-without-react);
 [`examples/renderers/minimal`](../../examples/renderers/minimal)).
 
-**Renderers are already built by the CLI, with trust.** The CLI service runs a
-renderer package's `watch` or `build` script when its sources are saved, so
-edits reach VS Code and the viewer without a separate terminal
+**Renderers are already built by the CLI.** The CLI service runs a renderer
+package's `watch` or `build` script when its sources are saved, so edits reach
+VS Code and the viewer without a separate terminal
 (`packages/cli/src/renderer_builds/mod.rs`;
 [VS Code, renderer builds](../guides/vscode-side-bar.md#renderer-builds)). That
-runs npm scripts, which are repository code, so it runs only with `--trust`.
+runs npm scripts, which are repository code, so it runs wherever the
+repository's projections run.
 
-**A custom renderer needs trust to run, everywhere.** It's repository code
-whichever revision supplies it, the default branch's included
-([trust contract](../contracts.md#trust); [renderer trust](renderer-trust.md)).
-The decision reads only the definition (`Runner::renderer_requires_trust`,
-`packages/cli/src/runtime/components.rs:111`). Without trust every host draws
-with the built-in renderer for the extraction's schema and says why.
+**A custom renderer runs wherever the repository's projections run.** It's
+repository code whichever revision supplies it, the default branch's included,
+and Projections runs it as a test runner runs tests: the host decides whether to
+run the repository at all
+([contract for running code](../contracts.md#running-code);
+[renderer trust](renderer-trust.md)). Before 0.17 it needed `--trust`, and
+without it every host drew with the built-in renderer for the schema.
 
 **The sandbox is uniform.** Every host loads a renderer in
 `<iframe sandbox="allow-scripts">` under `RENDERER_CSP`
@@ -107,8 +109,8 @@ with the built-in renderer for the extraction's schema and says why.
 `connect-src 'none'`, `frame-src 'none'`, `form-action 'none'`,
 `sandbox allow-scripts`. The frame gets an opaque origin and can't read files,
 call APIs or fetch anything. It can still navigate itself
-([Layer 4](../guides/security.md#layer-4-renderers-run-in-sandboxed-frames)),
-which is why choosing a renderer is a trust decision.
+([renderer frames](../guides/security.md#renderers-run-in-sandboxed-frames)),
+which is why shared surfaces draw only merged renderers.
 
 **CI artifacts carry data, not code.** The producer (the root Action) projects
 the commit it checked out and uploads a `projections` artifact; since
@@ -142,15 +144,15 @@ Goals:
 - Pull request comments, interactive viewers, the Artifacts tab and hosted views
   draw with the repository's merged renderer, forks included, without running
   anything from the pull request.
-- One trust story across surfaces, consistent with "repository code needs
-  explicit trust".
+- One story across surfaces: a renderer is repository code, run where the
+  repository's projections run, and shared surfaces draw only merged code.
 
 Non-goals:
 
 - Owning a bundler. Teams already have one, and one bundler wouldn't fit them
   all.
 - Drawing a pull request's own (unmerged) renderer on any shared surface.
-- Making renderers safe to run without anyone's grant. The sandbox contains a
+- Making renderers safe to run when nobody merged them. The sandbox contains a
   renderer; it isn't a reason to run code nobody vouched for.
 
 ## Getting a renderer's output
@@ -206,17 +208,17 @@ Paths are relative to the package and stay inside it. The file's schema is
 
 ### Building runs the team's code
 
-Running `build.command` is running repository code, so it needs `--trust` (a
-trusted workspace in VS Code, `trust: true` in the Action): the same rule as a
-custom extractor, or an extension running the team's code. The CLI runs it as it
-runs a custom extractor: from an argv array, never through a shell, with `PATH`,
-a fixed locale and the environment variables the definition grants, under a
-timeout and an output cap
-([Layer 1](../guides/security.md#layer-1-extractors-run-in-your-ci-with-your-toolchain)).
+Running `build.command` is running repository code, so it runs wherever the
+repository's projections run (in VS Code, once the workspace is trusted): the
+same rule as a custom extractor, or an extension running the team's code. Before
+0.17 it needed `--trust`. The CLI runs it as it runs a custom extractor: from an
+argv array, never through a shell, with `PATH`, a fixed locale and the
+environment variables the definition grants, under a timeout and an output cap
+([extractors run on your compute](../guides/security.md#extractors-run-on-your-compute)).
 
-Without trust, nothing runs. Output that's already there can still be read, for
-`check` to validate its manifest, but a custom renderer draws only with trust,
-as today ([trust contract](../contracts.md#trust)).
+Output that's already there is read without running anything, for `check` to
+validate its manifest and for any host to draw
+([contract for running code](../contracts.md#running-code)).
 
 Projections doesn't download or install anything for a build (decided; see
 [Decided](#decided), the downloads rule). The command uses whatever the team
@@ -368,7 +370,7 @@ compatibility we don't test. Revisit it at 1.0.
 | Surface                                             | Where the runtimes come from | How the frame gets its document                                                              |
 | --------------------------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------- |
 | The viewer, Inspector and VS Code (the CLI service) | The output                   | Composed by the service and served at `/custom-renderers/…` with `RENDERER_CSP`, as today    |
-| The team's dev server                               | The installed SDK, as today  | Served by the dev server, under the development policy, with `--trust`                       |
+| The team's dev server                               | The installed SDK, as today  | Served by the dev server, under the development policy                                       |
 | `--png`, `--apng`, the `screenshot` tool, `check`   | The output                   | The same composed document                                                                   |
 | `--html`                                            | Embedded in the page, once   | Composed in the page into the `blob:` documents it already uses                              |
 | `--pr-artifact`                                     | Embedded in the page, once   | Composed in the page into `srcdoc` frames, as built-ins are                                  |
@@ -405,16 +407,15 @@ the invariant: a producer processes only its own commit
 ([AGENTS.md](../../AGENTS.md#invariants)).
 
 When the output isn't there and the renderer declares `build`, the Action runs
-`build.command` itself if the run has `trust: true`, as it runs a custom
-extractor. Without trust, or without `build`, the renderer's entry is
-`not-produced`, naming the output and the command, as a projection whose build
-outputs weren't produced is (`BUILD_OUTPUTS_UNAVAILABLE`), and consumers draw
-with the built-in renderer.
+`build.command` itself, as it runs a custom extractor. Without `build`, the
+renderer's entry is `not-produced`, naming the output and the command, as a
+projection whose build outputs weren't produced is
+(`BUILD_OUTPUTS_UNAVAILABLE`), and consumers draw with the built-in renderer.
 
-Packaging output that's already there reads files and needs no trust; whether
-anything draws it is decided by consumers ([The grant](#the-grant)). This is the
-path that matters for everything a reviewer sees: comments, the Artifacts tab
-and hosted views draw what the producer packaged, never a build a consumer
+Packaging output that's already there reads files; whether anything draws it is
+decided by consumers ([Only merged code draws](#only-merged-code-draws)). This
+is the path that matters for everything a reviewer sees: comments, the Artifacts
+tab and hosted views draw what the producer packaged, never a build a consumer
 makes.
 
 ### Artifact version 3
@@ -488,90 +489,83 @@ merges into). The renderer comes from the second, as the comparator does. It
 never comes from the pull request's artifact: a fork's run uploads whatever the
 fork's workflow wants, and even a same-repository pull request would be choosing
 how its own changes are drawn
-([Layer 5](../guides/security.md#layer-5-artifacts-are-verified-before-theyre-shown)).
+([verified artifacts](../guides/security.md#artifacts-are-verified-before-theyre-shown)).
 
 Which renderer draws, case by case:
 
-| Case                                                                                     | Draws with                                      | The comment and page say                                                                        |
-| ---------------------------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| The base packaged the renderer, its run had `trust: true`, and it accepts the extraction | The base's renderer                             | Its title, as every host labels the active renderer                                             |
-| The pull request changes the renderer (`inputs` differ)                                  | The base's renderer                             | That the pull request changes the renderer, which draws once merged; `--trust` shows it locally |
-| The pull request adds a custom renderer (the base names none)                            | The built-in renderer for the schema            | The same, for a new renderer                                                                    |
-| The base's renderer is `not-produced` or `error`                                         | The built-in renderer                           | That the base's renderer wasn't built, with its first diagnostic                                |
-| The base's renderer doesn't accept the head's extraction                                 | The built-in renderer                           | What the renderer accepts, as hosts say today                                                   |
-| The base run had `trust: false`                                                          | The built-in renderer                           | That the base run didn't grant trust (see [The grant](#the-grant))                              |
-| The base artifact is v0 to v2                                                            | The built-in renderer                           | Nothing new: that version carries no renderers                                                  |
-| A file is missing or its digest doesn't match                                            | The built-in renderer, for that projection only | That the renderer failed verification                                                           |
-| The page or image would exceed a limit with the renderer                                 | The built-in renderer                           | That the custom renderer made the page too large                                                |
+| Case                                                                                      | Draws with                                      | The comment and page say                                                                         |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| The base packaged the renderer, and it accepts the extraction                             | The base's renderer                             | Its title, as every host labels the active renderer                                              |
+| The pull request changes the renderer (`inputs` differ)                                   | The base's renderer                             | That the pull request changes the renderer, which draws once merged; a local comparison shows it |
+| The pull request adds a custom renderer (the base names none)                             | The built-in renderer for the schema            | The same, for a new renderer                                                                     |
+| The base's renderer is `not-produced` or `error`                                          | The built-in renderer                           | That the base's renderer wasn't built, with its first diagnostic                                 |
+| The base's renderer doesn't accept the head's extraction                                  | The built-in renderer                           | What the renderer accepts, as hosts say today                                                    |
+| The base run predates 0.17 and didn't set `trust: true` (its manifest's `trust` is false) | The built-in renderer                           | That the base run predates Projections 0.17 and didn't set `trust: true`                         |
+| The base artifact is v0 to v2                                                             | The built-in renderer                           | Nothing new: that version carries no renderers                                                   |
+| A file is missing or its digest doesn't match                                             | The built-in renderer, for that projection only | That the renderer failed verification                                                            |
+| The page or image would exceed a limit with the renderer                                  | The built-in renderer                           | That the custom renderer made the page too large                                                 |
 
 A comparator works the other way: a missing comparator is an error, because
 substituting another judges differently. A built-in renderer draws the same
 comparison, so falling back is safe and only needs saying. It never falls back
 to the head's renderer.
 
-Locally, `projections compare --remote --trust` draws with the renderer the
-checkout builds, as any local comparison does. Given only artifact directories
+Locally, `projections compare --remote` draws with the renderer the checkout
+builds, as any local comparison does. Given only artifact directories
 (`--before-extraction`, `--after-extraction`), it draws with the base artifact's
-renderer under `--trust`.
+renderer.
 
 A head shown alone (the pull request changes the projection's definition) is
 drawn by the base's renderer when it accepts the extraction, and by the built-in
 one otherwise. That matches `--side`, where "a pull request's head is drawn by
 the base's renderer" ([commands, images](../runner/commands.md)).
 
-### The grant
+### Only merged code draws
 
-Drawing is still running repository code, so someone has to have granted trust.
-On a shared surface the person looking can't grant trust for the repository's
-code, and shouldn't have to. The grant (decided) is the repository's own: **the
-base branch's push run had `trust: true`**, recorded in its manifest's `trust`
-field and verified as the rest of the manifest is.
+Drawing is still running repository code. On a shared surface the person looking
+doesn't choose to run the repository's code, and shouldn't have to. So a shared
+surface draws only code the repository's maintainers merged (decided): **the
+base branch's push run's renderer**, from its verified artifact.
 
-- It's made by the maintainers, in the workflow on the base branch, which a pull
-  request can't change: `workflow_run` runs the default branch's workflow, and
-  the push run ran the base branch's.
-- It's already the grant for that commit's extractors; "one grant covers a
-  projection's extractor and renderer" is the existing rule
-  ([trust contract](../contracts.md#trust)).
+- The push run ran the base branch's workflow, which a pull request can't
+  change: `workflow_run` runs the default branch's workflow, and the push run
+  ran the base branch's.
+- That run already ran the commit's projections, extractors included, as a test
+  runner runs tests; its renderer is the same commit's code.
 - It's established by GitHub: the run's event, branch, repository and commit,
   which consumers already verify, not by `refs/remotes/origin/HEAD` or by what
   `origin` happens to be. That answers the objections that retired the earlier
   default-branch exception
-  ([renderer trust, a subtle guarantee](renderer-trust.md#why-we-simplified)).
+  ([renderer trust](renderer-trust.md#why-we-simplified)).
+
+Before 0.17 the base run also had to have `trust: true`, recorded in its
+manifest's `trust` field. Since then every run records `trust: true`, and a base
+run from an older Action without it supplies no renderer.
 
 Drawing is the default (decided). Custom renderers are the norm, so no consumer
 asks anyone to opt in: the comment's images, the `--html` viewers, the Artifacts
-tab page and hosted views all draw the base's renderer whenever the grant
-exists. What a consumer adds is an off switch: the pull request workflow's and
-compare command's `custom-renderers` input (default `true`; `false` always draws
+tab page and hosted views all draw the base's renderer whenever it's available.
+What a consumer adds is an off switch: the pull request workflow's and compare
+command's `custom-renderers` input (default `true`; `false` always draws
 built-ins), and the built-in switch on every view.
 
-Local surfaces keep the same stance within the existing trust rule: the viewer,
-VS Code, images and `check` draw a custom renderer by default whenever trust is
-granted (`--trust`, or a trusted workspace in VS Code, which passes it). They
-still need that grant on every revision, because locally the person running the
-CLI is the one granting.
+Local surfaces draw a custom renderer by default wherever the repository's
+projections run: the viewer, images and `check` with no flag, and VS Code once
+the workspace is trusted. Locally the person running the CLI chooses to run the
+repository.
 
-This brings back an exception, in the form
-[renderer trust](renderer-trust.md#when-to-bring-an-exception-back) asked for:
-it's decided lazily, per drawn projection, from data already in hand; it runs no
-Git; and its conditions are visible in the artifact. It combines options (a),
-provenance (here from CI rather than Git), and (d), per-host policy (the
-consumer's switch).
+This is provenance from CI rather than from Git, decided lazily, per drawn
+projection, from data already in hand; it runs no Git; and its conditions are
+visible in the artifact
+([renderer trust, since 0.17](renderer-trust.md#since-017)).
 
 Alternatives considered:
 
-- **A renderer-only producer input** (`renderers: true`) instead of reusing
-  `trust`, for a repository that pairs built-in extractors with a custom
-  renderer and doesn't want `trust: true` on its push runs. Cheap to add later;
-  it would be a second grant to explain.
-- **No grant: any merged renderer draws.** Simpler, and the base push run is
-  merged code either way. But it would draw code in readers' browsers that no
-  one ever trusted with `--trust` or `trust: true`, which the trust contract
-  rules out.
-- **Pinned digests** (option (c) in
-  [renderer trust](renderer-trust.md#c-a-pinned-or-signed-digest)). Robust, but
-  every rebuild changes the digest, including one with a new SDK version.
+- **Any renderer in the artifact draws,** the pull request's included. Rejected:
+  a pull request would choose how its own changes are drawn.
+- **Pinned digests:** draw a renderer only when its digest is on a list the
+  person controls. Robust, but every rebuild changes the digest, including one
+  with a new SDK version.
 
 ### The comment's images
 
@@ -581,8 +575,7 @@ table above picks, composed with the runtimes the base artifact's entry names.
 The compare job holds no write token, and only its first step gets a token at
 all ([pull request comments](../setup/pull-request-comments.md)), so a renderer
 running there reaches no credential; it does run on a runner with network
-access, the same exposure as the producer's own snapshots with `trust: true`
-today.
+access, the same exposure as the producer's own snapshots today.
 
 ### The Artifacts tab page
 
@@ -611,7 +604,7 @@ the renderer:
   and says what to do, for example: "The custom renderer Service map (5.2 MiB)
   would make this page 17.1 MiB, over GitHub's 16 MiB limit for an artifact.
   Keep the renderer's build under 4 MiB, or view this comparison locally with
-  projections compare --trust. Showing the built-in Graph renderer instead." The
+  projections compare. Showing the built-in Graph renderer instead." The
   comment's images say the same in one line. Nothing else about the renderer
   goes in the banner: a page drawn with the custom renderer as expected shows
   only its usual label.
@@ -705,25 +698,24 @@ These are the package's constants, with a comment each, when they're built.
 
 The base push run is never a fork's, so a fork's pull request is drawn by the
 base's renderer exactly as a same-repository one is, with nothing from the fork
-running anywhere but its own `pull_request` run. This gives back what
-[renderer trust](renderer-trust.md#what-we-gave-up) gave up for forks, without
-`trust: true` on the fork's run.
+running anywhere but its own `pull_request` run
+([renderer trust, since 0.17](renderer-trust.md#since-017)).
 
 ## Hosted views
 
 Hosted views are separate services built on the published artifact contract;
 none is part of this repository
-([Layer 6](../guides/security.md#layer-6-nothing-from-a-pull-request-runs-in-a-hosted-view)).
+([hosted views](../guides/security.md#hosted-views-run-nothing-from-a-pull-request)).
 This is what any of them needs to draw a repository's renderer.
 
 ### What the reader trusts
 
 When a repository's renderer runs in a reader's browser, the reader relies on:
 
-- **The repository's maintainers,** who merged that renderer and granted trust
-  to its commit's code. What it could misuse is the repository's own data, which
-  the reader can already read, and which those maintainers could leak in many
-  other ways.
+- **The repository's maintainers,** who merged that renderer, and whose push run
+  ran its commit's code. What it could misuse is the repository's own data,
+  which the reader can already read, and which those maintainers could leak in
+  many other ways.
 - **The frame sandbox,** for everything that isn't the repository's: the
   reader's session, cookies and storage, the host page, other origins and their
   machine. The renderer gets an opaque origin, no fetches, no forms, no
@@ -744,7 +736,7 @@ already keep available ([domain model](../models/domain-model.md)).
 
 - Draw only a renderer from a **verified base push artifact**: the base branch's
   push run in the same repository, never a fork's, whose manifest passes every
-  existing check and records `trust: true`.
+  existing check (and, for an artifact from before 0.17, records `trust: true`).
 - Verify each renderer file's size and SHA-256 against its entry, and compose it
   only with the runtimes its entry names, from the same artifact.
 - Run it in `<iframe sandbox="allow-scripts">`, never with `allow-same-origin`,
@@ -756,14 +748,14 @@ already keep available ([domain model](../models/domain-model.md)).
   origins, so a frame navigating itself can't load another site in the view (see
   [Sandbox gaps](#sandbox-gaps)).
 - Respect the repository's choice: draw nothing custom when the artifact has no
-  renderer or the base run had no trust, and offer the built-in switch always.
+  renderer, and offer the built-in switch always.
 - Publish its own artifact profile with renderer limits, so the Action refuses
   an artifact it would reject.
 
 The contract's "hosted views never load artifact-supplied code" becomes:
 **nothing from a pull request runs in a hosted view; a repository's merged
-renderer may draw, sandboxed, when the base branch's run granted trust.**
-Comparator files stay data.
+renderer may draw, sandboxed, from the base branch's push run.** Comparator
+files stay data.
 
 ## Sandbox gaps
 
@@ -785,10 +777,10 @@ WebKit. What it measured:
 The spec records what each browser allows, so a change in browsers fails it.
 
 **The design doesn't depend on closing them.** Every renderer it draws was
-merged and granted trust by the repository's maintainers, and the data it could
-leak through them is that repository's. That is the same bargain as running a
-trusted extractor in CI. Closing them would matter for drawing code nobody
-granted, such as a pull request's renderer, which this design rules out.
+merged by the repository's maintainers, and the data it could leak through them
+is that repository's. That is the same bargain as running the repository's
+extractors in CI. Closing them would matter for drawing code nobody merged, such
+as a pull request's renderer, which this design rules out.
 
 They're still worth hardening, as defence in depth, before hosted views draw
 custom renderers:
@@ -823,11 +815,10 @@ acceptable before 1.0. So is replacing #1302's build fields.
   `output: "dist"` otherwise. It doesn't delete `dist/`. With `build`, which
   regenerates it, it says the committed copy can go; with `output`, the
   committed `dist/` is the renderer, so it stays.
-- `check` validates the package's `renderer.json` and its output's manifest
-  without trust. With `--trust` it runs `build.command` when the output is
-  missing or older than its `sources`, then runs the renderer checks, which gain
-  the constrained Artifacts tab profile. Its stale-bundle rule applies to
-  `output` without `build`.
+- `check` validates the package's `renderer.json` and its output's manifest,
+  runs `build.command` when the output is missing or older than its `sources`,
+  then runs the renderer checks, which gain the constrained Artifacts tab
+  profile. Its stale-bundle rule applies to `output` without `build`.
 - `doctor` reports each renderer's source, its command, whether its output is
   there, and the runtimes it names.
 - The VS Code extension and the viewer run `build.command` through
@@ -841,9 +832,9 @@ acceptable before 1.0. So is replacing #1302's build fields.
   [renderer frames](../contracts/renderer-frames.md),
   [CI artifacts](../contracts/saved-documents.md#ci-artifacts),
   [pull request comments](../setup/pull-request-comments.md), the pull request
-  artifacts page, [security](../guides/security.md) Layers 4 to 6,
-  [how it works](../guides/how-it-works.md#trust), the
-  [trust contract](../contracts.md#trust) and the skill
+  artifacts page, [security](../guides/security.md)'s renderer, artifact and
+  hosted-view sections, [how it works](../guides/how-it-works.md#running-code),
+  the [contract for running code](../contracts.md#running-code) and the skill
   (`packages/cli/templates/SKILL.md`).
 
 This repository's `built-ins` self-projection can then use its own table
@@ -864,35 +855,34 @@ renderer harness, including the constrained Artifacts tab profile:
 - the minimal renderer built self-contained (`none`);
 - a raw HTML renderer with `output: "index.html"` and no build.
 
-Each must draw with `--trust` and pass the checks every built-in passes; the
-harness checks that an `sdk` or `none` frame loads no React. A build whose
-command fails must fall back to the built-in renderer with the command's output.
+Each must draw and pass the checks every built-in passes; the harness checks
+that an `sdk` or `none` frame loads no React. A build whose command fails must
+fall back to the built-in renderer with the command's output.
 
 ## Phasing
 
 1. **`output` and `build` locally** (#996, the smallest useful slice): the
    package's `renderer.json` with `output` or `build: {command, output}`
    (replacing #1302's build fields), `{source}`, `renderer_builds` running
-   `build.command` under trust, `check`, `doctor`, `init`, `migrate`, docs.
-   Trust rules unchanged. Everyone who views a repository stops needing its
-   committed output.
+   `build.command`, `check`, `doctor`, `init`, `migrate`, docs. Everyone who
+   views a repository stops needing its committed output.
 2. **The runtime and the plugin:** the `sdk` and `react` runtimes in the SDK
    package, the Vite plugin's runtime builds and output layout, the
    other-bundler contract, hosts composing builds with their runtimes, `pack`,
    and the [conformance renderers](#conformance).
 3. **Renderers in CI artifacts:** artifact version 3, the producer packaging
-   outputs (and running `build` under `trust: true`), compare drawing the base's
-   renderer for the comment's images, `--html` and `--pr-artifact`, the
-   `custom-renderers` switch, the constrained check profile, and the trust
-   contract's new wording for consumers. The same pull request updates the pull
-   request artifacts page, `docs/setup/pull-request-artifacts.md`
+   outputs (and running `build`), compare drawing the base's renderer for the
+   comment's images, `--html` and `--pr-artifact`, the `custom-renderers`
+   switch, the constrained check profile, and the contract's wording for
+   consumers. The same pull request updates the pull request artifacts page,
+   `docs/setup/pull-request-artifacts.md`
    ([#1242](https://github.com/githubnext/projections/pull/1242)), whose "Custom
    renderers" bullet under "What's left out" and the matching sentence in "What
    a reader sees" change to say the page draws with the base's renderer when the
-   base run granted trust, and with the built-in one otherwise, with the label
-   and switch.
+   base push run supplies one, and with the built-in one otherwise, with the
+   label and switch.
 4. **Hosted views:** the requirements above, the sandbox-gap tests, and the
-   contract's Layer 6 rewrite.
+   contract's hosted-views rewrite.
 5. **Later:** built-in renderers on the shared runtime (the CLI embeds about a
    dozen bundles that each carry their own React and kit), and a versioned
    runtime API at 1.0.
@@ -905,7 +895,7 @@ artifacts first.
 The first revision of this design had the CLI build renderers from source
 itself, with a bundler linked into its binary (Rolldown, or Oxc and Lightning
 CSS), from build declarations in `renderer.json` (entry, JSX settings,
-stylesheets). It would have needed no install and no trust to build. The
+stylesheets). It would have needed no install and run no team code to build. The
 project's owner rejected it on 2026-12-18:
 
 - **Dev-server parity.** A team with a dev server wants the build that draws to
@@ -917,9 +907,9 @@ project's owner rejected it on 2026-12-18:
   separately from the team's own (declarations in `renderer.json` beside a Vite
   config) is a smell that drifts.
 - **Some renderers have nothing to bundle:** raw HTML.
-- **Building without trust bought little.** Running a renderer always needs
-  trust, so a trust-free build only let `check` report compile errors and the
-  producer package a renderer nobody could draw without trust anyway.
+- **Building without running team code bought little.** Drawing a renderer runs
+  the team's code anyway, so such a build only let `check` report compile errors
+  and the producer package a renderer that runs as team code regardless.
 
 The measurements behind it stay as evidence.
 
@@ -1016,16 +1006,17 @@ The project's owner settled these on 2026-12-16 unless marked.
    or from `build: {command, output}`, run by the team's toolchain; the SDK's
    Vite plugin supplies the runtime and works with the team's dev server. See
    [Considered and rejected](#considered-and-rejected-an-embedded-bundler). This
-   replaces two earlier decisions: that building is trust-free, and that
+   replaces two earlier decisions: that building runs no team code, and that
    Rolldown is the bundler to start with.
-2. **Building runs the team's code, so it needs trust** (2026-12-18), the same
-   rule as a custom extractor or an extension.
-3. **The base push run's `trust: true` is the grant** that lets a renderer draw
-   in CI and on any consumer of its artifact.
+2. **Building runs the team's code** (2026-12-18), under the same rule as a
+   custom extractor or an extension: since 0.17, wherever the repository's
+   projections run.
+3. **Only the base push run's renderer draws** in CI and on any consumer of its
+   artifact. (Before 0.17 that run also needed `trust: true`.)
 4. **Custom renderers draw by default, everywhere.** Custom renderers are the
    norm, not an opt-in. The pull request workflow defaults
    `custom-renderers: true`, and every surface draws the repository's renderer
-   whenever the grant exists, with a switch back to the built-in one.
+   whenever it's available, with a switch back to the built-in one.
 5. **No per-reader opt-in.** Every view labels which renderer drew it and offers
    the built-in switch.
 6. **Exact runtimes, no compatibility promise until 1.0** (a coordinator

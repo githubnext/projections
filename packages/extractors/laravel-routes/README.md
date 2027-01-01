@@ -28,13 +28,12 @@ settings and conditions it has.
 
 ## Requirements
 
-- **PHP 8.3 or newer on `PATH`**, outside the examined repository. It runs the
-  built-in's program with PHP's built-in extensions alone (`php -n`, without
-  php.ini); nothing is installed, and a `php` the repository holds is passed
-  over. A revision without route files or a routing registration (and without
+- **PHP 8.3 or newer on `PATH`**. It runs the built-in's program with PHP's
+  built-in extensions alone (`php -n`, without php.ini); nothing is installed. A
+  revision without route files or a routing registration (and without
   `inputs.application`) needs no PHP.
-- **No `--trust`.** PHP runs only the built-in's own program, which reads the
-  route files as text and runs none of them.
+- **No repository code runs.** PHP runs only the built-in's own program, which
+  reads the route files as text and runs none of them.
 - **macOS and Windows** read the working tree from a copy with no links in it:
   PHP can't tell a file it opened from one a link led to there, so the runner
   copies the files the built-in may read (its scope's, at most 50,000 files and
@@ -48,9 +47,9 @@ settings and conditions it has.
 
 Projections evaluates the route files itself, reading them as text with a PHP
 reader written in PHP, the way Laravel's router evaluates them: no Laravel,
-Composer, `vendor/` or database, and no trust, so it is quick and works on every
-revision. `php artisan route:list` needs the revision's dependencies installed
-and the application booted, which history comparisons can't afford.
+Composer, `vendor/` or database, so it is quick and works on every revision.
+`php artisan route:list` needs the revision's dependencies installed and the
+application booted, which history comparisons can't afford.
 
 - **Registration**: `withRouting(...)` in `bootstrap/app.php` (`web` files in
   the `web` group, `api` files in the `api` group under `apiPrefix`, the

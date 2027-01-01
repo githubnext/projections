@@ -9,7 +9,9 @@ build `react-native-modules` gets an answer to every detail. It recommends how
 one extractor, in TypeScript, reads the native side of a React Native project;
 [decision 0096](../../../.decisions/0096-foreign-source-read-with-pinned-parsers.md)
 records the general rule that answer implies. The
-[open questions](#open-questions) remain open.
+[open questions](#open-questions) remain open. Before 0.17, running repository
+code needed `--trust`, which the trust reasoning below assumes; Projections now
+runs projections as a test runner runs tests.
 
 ## The recommendation
 
@@ -828,7 +830,7 @@ changed.
 |---|---|
 | Runtime | Node.js 20 or newer, and, when it has specs, the `@react-native/codegen` its installed `react-native` (0.76 or newer) depends on ([which codegen](#the-spec-side)); never installed by Projections |
 | Grammars | `web-tree-sitter` and five grammar builds, pinned exactly, inside the package (and the CLI's helper while bundled) |
-| Trust | none by default (`Trust::None`): it parses, and runs nothing of the project's; `codegen: "run"` requires `--trust` |
+| Trust | none by default (`Trust::None`): it parses, and runs nothing of the project's; `codegen: "run"` runs the project's tooling |
 | Network | none, in every mode; no `execution.network`, nothing for `--offline` to refuse |
 | Access | `checkout`: it needs the installed codegen, so it can't be served from Git objects |
 | Determinism | `environmental`: the installed codegen decides how specs parse |
@@ -867,7 +869,7 @@ Each input is sugar over a stage
 | `platforms` | Which of `ios`, `android` and `cpp` to read | all three |
 | `exclude` | Globs of native files to leave out, beyond `node_modules`, `Pods`, build outputs and generated code | none |
 | `macros` | A team's wrappers of React Native's macros, each mapped to the macro it stands for (`{"MY_EXPORT": "RCT_EXPORT_METHOD"}`) | none |
-| `codegen` | `table` derives generated names; `committed` reads a library's committed generated code; `run` runs the project's codegen into a temporary directory, with `--trust` | `table` |
+| `codegen` | `table` derives generated names; `committed` reads a library's committed generated code; `run` runs the project's codegen into a temporary directory | `table` |
 
 ### Detection
 

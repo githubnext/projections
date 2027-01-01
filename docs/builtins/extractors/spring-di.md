@@ -13,7 +13,7 @@ removed, or rewired, and whether any scope or `@Primary` selection changed.
   [`architecture/v0`](../../reference/schemas/architecture.md)
 - Drawn by default with:
   [`dependency-injection`](../renderers/dependency-injection.md)
-- Needs `--trust`: When it runs ecosystem tools or repository code
+- Runs tools: When an input asks for them: ecosystem tools or repository code
   (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Suggested when the repository has: `**/*Application.java`,
@@ -41,7 +41,7 @@ switched to a singleton, or `@Primary` moving to another bean and rewiring every
 consumer of that type. Instead of guessing from source annotations, it inspects
 the real bean graph Spring builds, including auto-configuration.
 
-Because it runs your application's main method, it requires `--trust` (see
+It runs your application's main method, as your tests do (see
 [What it reads](#what-it-reads)). For .NET use [`dotnet-di`](dotnet-di.md) and
 for NestJS use [`nestjs-di`](nestjs-di.md); all three produce the same model.
 
@@ -78,9 +78,9 @@ extractor uses:
   lists each setting). Once the context refreshes and every resolved dependency
   is recorded, the process exits—no web server starts and no `CommandLineRunner`
   executes. Constructors, `@PostConstruct`, `@Bean` methods, and
-  auto-configuration still run, which is why `--trust` is required.
+  auto-configuration still run, as they do in your tests.
 - **A saved snapshot.** Setting `snapshot` imports a previously exported
-  extraction instead—nothing runs and neither `--trust` nor a JDK is needed.
+  extraction instead—nothing runs and no JDK is needed.
 
 Each bean is modeled as three linked pieces: a `service` (its name and
 registered type, either the `@Bean` return type or component class), a
@@ -242,7 +242,7 @@ graph you need:
   built-in instead (see
   [Extending it with your conventions](#extending-it-with-your-conventions)).
 - **No code execution in CI**, by exporting the bean graph during your test
-  suite and loading it via `snapshot` without `--trust`.
+  suite and loading it via `snapshot`.
 
 Check the built-in options first: `profiles` and `properties` select the active
 configuration, `include` widens or narrows the graph, and `snapshot` imports
@@ -264,9 +264,9 @@ want to see.
 projections init <id> --language node --renderer dependency-injection
 ```
 
-Test changes as you go with `projections show -p <id> --trust`. An open
-projection tab picks up your uncommitted edits ("Your edits") and flags stale
-results, and the Testing view runs your projection's checks.
+Test changes as you go with `projections show -p <id>`. An open projection tab
+picks up your uncommitted edits ("Your edits") and flags stale results, and the
+Testing view runs your projection's checks.
 [Write your first extractor](../../guides/first-extractor.md) walks through a
 complete example, and
 [Extraction schema](../../guides/schemas.md#extraction-schema) documents the

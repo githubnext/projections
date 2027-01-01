@@ -82,8 +82,8 @@ Analysis, composition and serialization errors are surfaced with context;
 invalid data, missing stages and invalid namespaces never become empty,
 successful output. Absent subject and failed analysis are distinct, following
 the [extractor contract](../contracts/extractors.md). Custom extensions run
-under its trust and cache rules: declare their source and pinned dependencies in
-the extractor definition, and require `--trust` when executing repository code.
+under its execution and cache rules: declare their source and pinned
+dependencies in the extractor definition, and run as repository code.
 
 ## Conformance
 

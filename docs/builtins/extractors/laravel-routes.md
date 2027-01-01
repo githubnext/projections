@@ -12,7 +12,7 @@ change add, remove, send somewhere else, or put behind different middleware?
 - ID: `laravel-routes`
 - Extraction schema: [`api/v0`](../../reference/schemas/api.md)
 - Drawn by default with: [`api`](../renderers/api.md)
-- Needs `--trust`: No (`none`)
+- Runs tools: No: it reads files only (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `routes/*.php`, `**/routes/*.php`
 
@@ -27,13 +27,13 @@ its `auth` middleware, a controller method being renamed or a middleware group
 gaining a member all show up as concrete changes.
 
 Because Projections evaluates the route files itself, the way Laravel's router
-does, it needs no Composer, no `vendor/` directory, no database and no
-`--trust`, and never runs the application. It runs quickly on any revision in
-your history, even old commits whose dependencies you no longer have.
+does, it needs no Composer, no `vendor/` directory, and no database, and never
+runs the application. It runs quickly on any revision in your history, even old
+commits whose dependencies you no longer have.
 
-It needs PHP 8.3 or newer on `PATH`, outside the repository, which runs its
-program with PHP's built-in extensions alone (`php -n`); it installs nothing. A
-revision without route files or a routing registration needs no PHP.
+It needs PHP 8.3 or newer on `PATH`, which runs its program with PHP's built-in
+extensions alone (`php -n`); it installs nothing. A revision without route files
+or a routing registration needs no PHP.
 
 It only sees what the application's own route files declare, not routes a
 package registers (see [what it can't see](#what-it-cant-see)). Pair it with
@@ -43,9 +43,9 @@ you depend on.
 
 ## Requirements
 
-- **PHP 8.3 or newer** on `PATH`, outside the repository: `projections doctor`
-  checks it. Before this release it needed nothing; it moved to PHP so a team
-  extends it in the language it writes
+- **PHP 8.3 or newer** on `PATH`: `projections doctor` checks it. Before this
+  release it needed nothing; it moved to PHP so a team extends it in the
+  language it writes
   ([0092](../../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
 - **macOS and Windows** read the working tree from a copy with no links in it,
   which the runner makes in a private directory, because PHP there can't tell a
@@ -233,8 +233,8 @@ Consider writing a custom extractor if the route files don't capture what you
 need:
 
 - **The booted route table**, including packages' routes, by running
-  `php artisan route:list --json` with `--trust`. Comparing history then
-  requires an environment that installs each revision's dependencies.
+  `php artisan route:list --json`. Comparing history then requires an
+  environment that installs each revision's dependencies.
 - **Routes grouped by what protects them**, as an architecture graph of
   middleware groups, policies and the routes behind each.
 - **Route callers**, matching `route('tickets.show')` calls in Blade views and
@@ -252,7 +252,7 @@ projections init <id> --language node --renderer api
 ```
 
 An extractor can be any program that prints an extraction. Test your changes as
-you go with `projections show -p <id> --trust`.
+you go with `projections show -p <id>`.
 [Write your first extractor](../../guides/first-extractor.md) walks through a
 complete example, and the [`api/v0` schema](../../reference/schemas/api.md)
 documents the fields the `api` renderer expects.

@@ -67,12 +67,12 @@ public final class Request extends JsonRecord {
         return this;
     }
 
-    /** Whether the run is trusted and may use the network. Required. Null when it is absent. */
+    /** Whether the run is trusted (always true) and may use the network. Required. Null when it is absent. */
     public Capabilities capabilities() {
         return get("capabilities", Capabilities.CODEC);
     }
 
-    /** Sets whether the run is trusted and may use the network. Required. Null removes it. */
+    /** Sets whether the run is trusted (always true) and may use the network. Required. Null removes it. */
     public Request capabilities(Capabilities value) {
         set("capabilities", value, Capabilities.CODEC);
         return this;

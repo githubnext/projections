@@ -20,7 +20,7 @@ general-purpose framework. Doing that is clean and supported:
 - no environment variables, monkey-patching or other hacks.
 
 The extension is ordinary typed code that is easy to read. It runs under the
-same trust rules as a custom extractor, keeps the built-in's identity,
+same execution rules as a custom extractor, keeps the built-in's identity,
 determinism and caching guarantees (its source is part of the cache key), and
 picks up fixes to the core automatically, because it composes the core rather
 than copying it.
@@ -153,8 +153,9 @@ An extension is a custom extractor (see the
 [extractor contract](../contracts/extractors.md)), so it keeps the guarantees
 custom extractors already have:
 
-- **Trust.** It is repository code, so it runs only with `--trust`, like any
-  command extractor and like a built-in that runs the project's toolchain.
+- **Trust.** It is repository code, so it runs where the repository's
+  projections run, like any command extractor and like a built-in that runs the
+  project's toolchain.
 - **Identity.** It writes the same schema and the same item IDs as the built-in,
   because the default stages write them. Items a stage adds use an ID prefix of
   their own (`tool:` beside the built-in's `route:` and `func:`), so they never
@@ -258,9 +259,9 @@ Every built-in is either declared or pending. The `pending` list is a ratchet:
   each new convention waits for a release. We keep inputs, but only as sugar.
 - **Plugins loaded by the built-in.** The built-in could compile a team's code
   into itself (a Go package path in an input). This would make the built-in run
-  repository code that its trust rule doesn't describe, and couple its build to
-  the team's module graph. A custom extractor that composes the library gets the
-  same result under rules that already exist.
+  repository code that its execution rules don't describe, and couple its build
+  to the team's module graph. A custom extractor that composes the library gets
+  the same result under rules that already exist.
 - **Composition through upstream extractions.** A custom extractor could receive
   a built-in's finished extraction (`extractor.upstream`, since
   [removed](extractor-composition.md)) and add facts to its items. A convention

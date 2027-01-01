@@ -30,8 +30,8 @@ answers in offline review or fixtures mode.
   has no conforming witness, `{"rule", "problems": [text], "location"}`, at the
   rule's `id` in the rules file. A rules or tests file that doesn't load has no
   cases, and its `diagnostics` are at their places in that file. Rule tests run
-  in the sandboxed rules interpreter and read only the two files, so they need
-  no `--trust`. They have no snapshots: `update` is refused (400).
+  in the sandboxed rules interpreter and read only the two files. They have no
+  snapshots: `update` is refused (400).
 - `POST /api/enforce` takes `{"projection"?, "strict"?}` and starts a job
   (`202`, as `POST /api/jobs` does: poll `GET /api/jobs/:id`, cancel with
   `POST /api/jobs/:id/cancel`), since extracting can take far longer than a
@@ -49,8 +49,8 @@ answers in offline review or fixtures mode.
   rule that errs (`error`) or is inconclusive (`note`) at the rule; a stale or
   loose exception (`error`) at the exception; and rules that don't load
   (`unenforceable-rules`) at each diagnostic's place. Excepted violations are
-  accepted, so they aren't problems. Extracting runs a repository extractor only
-  with `--trust`; without it, that projection's `error` says so.
+  accepted, so they aren't problems. Extracting runs the projection's extractor,
+  as `show` does; when it fails, that projection's `error` says why.
 
 `projections check`'s Structural rules step (`rules`) carries the same
 `problems` beside its `verification`, and its Rule tests step (`rule-tests`)

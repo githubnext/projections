@@ -12,7 +12,7 @@ or removed, and how types, nullability, constraints, and relations shift.
 - ID: `django-schema`
 - Extraction schema: [`database/v0`](../../reference/schemas/database.md)
 - Drawn by default with: [`database`](../renderers/database.md)
-- Needs `--trust`: When it runs ecosystem tools or repository code
+- Runs tools: When an input asks for them: ecosystem tools or repository code
   (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Suggested when the repository has: `**/models.py`, `**/models/__init__.py`
@@ -106,15 +106,14 @@ which defaults to `python3` and also checks `python` or `py -3` on Windows).
 Your project's version of Django (4.2 or 5) and its database backend need to be
 installed in that environment—ideally the project's locked virtual environment.
 The extractor itself is a Python program that Projections ships and runs with
-the machine's Python 3.9 or newer on `PATH` (`python3`, `python` or `py -3`),
-never an interpreter inside the repository; it needs nothing installed. The
-helper imports your settings module (`settings`, or a granted
-`DJANGO_SETTINGS_MODULE`), calls `django.setup()`, and inspects every model's
-`_meta`. Because that imports and runs project code (settings, apps, and
-`AppConfig.ready()`), it requires `--trust`. Database connections and cursors
-are blocked before setup, so startup code that queries the database will fail
-the extraction rather than hitting a live server, though other side effects are
-not blocked.
+the machine's Python 3.9 or newer on `PATH` (`python3`, `python` or `py -3`); it
+needs nothing installed. The helper imports your settings module (`settings`, or
+a granted `DJANGO_SETTINGS_MODULE`), calls `django.setup()`, and inspects every
+model's `_meta`. Because that imports and runs project code (settings, apps, and
+`AppConfig.ready()`), run it only where you'd run your project's tests. Database
+connections and cursors are blocked before setup, so startup code that queries
+the database will fail the extraction rather than hitting a live server, though
+other side effects are not blocked.
 
 Because it imports the project, every revision it reads needs Python with the
 project's dependencies. When a sweep or comparison reads a commit other than
@@ -145,8 +144,8 @@ Because IDs are built from database names (`db_table`, `db_column`), renaming a
 Python model or field without changing its database mapping shows no change.
 
 If you prefer not to run Python, pass `snapshot` to read a previously exported
-`database/v0` extraction with no `--trust` required. Snapshot files are read
-from each revision being extracted, so every compared revision needs its own.
+`database/v0` extraction, running nothing. Snapshot files are read from each
+revision being extracted, so every compared revision needs its own.
 
 ## Options
 
@@ -254,8 +253,8 @@ instead.
   code raises an error while the value is serialized (in `deconstruct()`, for
   example), the limitation names only the error's type.
 - Importing your project executes its code with your user's privileges—blocking
-  ORM queries is not a sandbox. Use a settings module with safe startup behavior
-  and only trust repositories you have reviewed.
+  ORM queries is not a sandbox. Use a settings module with safe startup
+  behavior, and run it only where you'd run the project's tests.
 - Large schemas open at a readable scale (text at least 8 px) and scroll instead
   of shrinking to fit the viewport.
 
@@ -264,7 +263,8 @@ instead.
 - [`database`](../renderers/database.md) is the renderer that draws these
   schemas.
 - [`django-migrations`](django-migrations.md) reads the same schema from the
-  project's committed migrations, without Python or `--trust`.
+  project's committed migrations, without your project's Python or running its
+  code.
 - [`efcore-schema`](efcore-schema.md) and [`prisma-schema`](prisma-schema.md)
   provide the same model for EF Core and Prisma.
 - [The default comparator](../comparators/default.md) determines what changed
@@ -311,9 +311,9 @@ projections init <id> --language python --renderer database
 ```
 
 An extractor is any program that prints an extraction. Run
-`projections show -p <id> --trust` while you iterate—an open projection tab
-picks up your uncommitted edits ("Your edits") and flags stale results, and the
-Testing view runs your projection's checks. Walk through
+`projections show -p <id>` while you iterate—an open projection tab picks up
+your uncommitted edits ("Your edits") and flags stale results, and the Testing
+view runs your projection's checks. Walk through
 [Write your first extractor](../../guides/first-extractor.md) to get started,
 check [Extraction schema](../../guides/schemas.md#extraction-schema) for the
 output format, and see the

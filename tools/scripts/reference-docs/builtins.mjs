@@ -83,7 +83,7 @@ export async function builtins() {
         `- ID: ${code(entry.id)}`,
         `- Extraction schema: ${schemaLink(entry.schema, file)}`,
         `- Drawn by default with: ${rendererLink(entry.renderer, file)}`,
-        `- Needs \`--trust\`: ${trustText[entry.trust] ?? code(entry.trust)}`,
+        `- Runs tools: ${trustText[entry.trust] ?? code(entry.trust)}`,
         `- Default timeout: ${timeoutText(entry.timeoutMs)}`,
         entry.detects?.length
           ? `- Suggested when the repository has: ${entry.detects.map(code).join(', ')}`

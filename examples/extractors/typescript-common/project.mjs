@@ -8,14 +8,13 @@ import {compareIds, inputs, QUIET_COMPILER_OPTIONS, slash, sourceExtension} from
  * The examined project's own `typescript` package, resolved as Node would from
  * the user's working checkout (`request.repository.checkout`), where the
  * project's dependencies are installed. Examined revisions omit ignored files
- * such as `node_modules`, so they can't supply it themselves. The checkout is
- * present only for trusted extractors.
+ * such as `node_modules`, so they can't supply it themselves.
  */
 export function loadTypeScript(request) {
   const {checkout} = request.repository
   if (checkout === undefined) {
     throw new Error(
-      "This extractor uses the project's own `typescript` package from your working checkout, which Projections provides only to trusted extractors; run with --trust.",
+      "This extractor uses the project's own `typescript` package from your working checkout, and the request names no checkout (`repository.checkout`).",
     )
   }
   const require = createRequire(path.join(checkout, 'package.json'))

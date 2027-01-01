@@ -19,18 +19,17 @@ identity (`declared`, `split`, `merge`) changed; expected variation alone
 counts in `review`: `{reviewable, content, identity, variation}` (see the
 engine's [`review`](../contracts.md#one-implementation-native-and-browser)).
 
-Individual failures—such as unknown selected IDs, trust denials, or tool
-errors—never discard successful siblings. The CLI writes the complete bounded
-result first and then exits with a nonzero status if any item failed. By
-contrast, invalid authored definitions, duplicate selected IDs, and cancellation
-fail the entire operation, and aborting stops any remaining work. Each item that
-needs a materialized copy gets its own.
+Individual failures—such as unknown selected IDs or tool errors—never discard
+successful siblings. The CLI writes the complete bounded result first and then
+exits with a nonzero status if any item failed. By contrast, invalid authored
+definitions, duplicate selected IDs, and cancellation fail the entire operation,
+and aborting stops any remaining work. Each item that needs a materialized copy
+gets its own.
 
 If a revision has no authored definitions at all, the CLI falls back to the
 read-only built-in default `workspace-dependencies` when the revision has a root
 `package.json`; otherwise the batch is empty. The engine itself does not own a
-built-in catalog. Malformed definition files never trigger this fallback, and
-single operations follow the same explicit trust rules.
+built-in catalog. Malformed definition files never trigger this fallback.
 
 To inspect what a revision defines without running any extractors, run
 `list [--revision REF] [--json]`. It reads only the definition directories and
@@ -39,10 +38,10 @@ prints
 ([schema](../reference/schemas/cli-list.md)): `invalid` lists the definition
 files that don't load, with their diagnostics, and `defaults` says whether the
 projections are the built-in defaults because the working tree defines none.
-Here `requiresTrust` indicates that the extractor runs repository code, while
-`rendererRequiresTrust` means the projection has a custom renderer, which is
-repository code (see [trust](../contracts.md#trust)). The Inspector reports the
-same policy.
+Here `requiresTrust` and `rendererRequiresTrust` are deprecated and always
+`false`, as every command runs projections' code (see
+[Running code](../contracts.md#running-code)). The Inspector reports the same
+policy.
 
 You can also save reusable comparison scenarios in `.projections-bookmarks.json`
 at the project root (not inside a definition directory):
@@ -77,7 +76,7 @@ You can save extractions to disk, validate them, and compare them later without
 re-running extractors:
 
 ```sh
-projections show HEAD -p services --trust --output /tmp/services.extraction.json
+projections show HEAD -p services --output /tmp/services.extraction.json
 projections validate /tmp/services.extraction.json
 projections compare --before-extraction /tmp/before.json --after-extraction /tmp/after.json
 ```

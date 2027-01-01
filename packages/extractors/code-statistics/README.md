@@ -8,7 +8,7 @@ description: Files and lines per language, via tokei (metrics/v0)
 [tokei](https://github.com/XAMPPRocky/tokei) recognizes in the repository at a
 commit, and splits each language's counts into test and other files. It is a
 **pure** extractor: it reads the checked out files the runtime already lists,
-executes nothing, and therefore never requires `--trust`.
+and executes nothing.
 
 Unlike the other extractors, this one does not claim to model a design. It
 reports a measurement, and its value is that the measurement is comparable

@@ -77,7 +77,7 @@ export const EnvironmentSchema = define(
         Type.Array(PrepareStepSchema, {
           maxItems: maxPrepareSteps,
           description:
-            'Run in order in a workspace before a toolchain extractor runs there, and in the working tree only on demand (`projections prepare`). They are repository code, so they need `--trust`.',
+            'Run in order in a workspace before a toolchain extractor runs there, and in the working tree only on demand (`projections prepare`). They are repository code, as a build step is.',
         }),
       ),
       toolchain: Type.Optional(

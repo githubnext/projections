@@ -28,8 +28,8 @@ and database-backend dependencies installed in a compatible Python environment.
 Prefer the project's locked environment for reproducibility; the requirements
 range alone is not a lockfile. Declare a prepare step that installs it in the
 repository's [environment file](../../../docs/runner/environments.md), which
-runs in each revision's workspace (with `--trust`), and point `inputs.python` at
-the interpreter it installs:
+runs in each revision's workspace, and point `inputs.python` at the interpreter
+it installs:
 
 ```json
 {
@@ -83,9 +83,10 @@ the interpreter it installs:
   inherited; explicitly forward required project variables.
 - `database`: configured database alias, default `default`. Selects backend
   **type metadata only**, never connects.
-- `--trust` is mandatory for native Django, even when network is disabled.
-  Missing settings, missing packages, import/setup errors, unsupported metadata,
-  and database access attempted during startup are explicit errors. The helper
+- Native Django imports the project's settings and apps, so it runs the
+  project's code, as its tests do, even when network is disabled. Missing
+  settings, missing packages, import/setup errors, unsupported metadata, and
+  database access attempted during startup are explicit errors. The helper
   reports a Python without Django, an `inputs.apps` label no installed app has
   and database access during startup itself, as a failure report whose summary
   says what to do; any other error it raises is summarized as the failed Python.
@@ -275,8 +276,8 @@ backend. These are separate from the runtime's collection provenance/cache
 policy.
 
 Either extractor accepts `inputs.snapshot`, a repository-relative, pre-exported
-`database/v0` extraction JSON file. This bypasses native execution, requires no
-trust, validates graph structure and column types, and labels its authority
+`database/v0` extraction JSON file. This skips native execution, runs nothing,
+validates graph structure and column types, and labels its authority
 `pre-exported database schema`. A pre-exported file's freshness/claims are the
 producer's responsibility; it is not relabeled as a fresh framework inspection.
 

@@ -17,7 +17,7 @@ The rules, in short:
   Pull request… choice).
 - **R1 switch**: behind `--remote` or `projections.remote`.
 - **R1 clone**: the fetches a partial clone makes anyway, batched and said.
-- **R2**: repository code or an ecosystem tool that runs with `--trust`, whose
+- **R2**: repository code or an ecosystem tool that a projection runs, whose
   network need is declared rather than gated.
 - **Outside**: not started by the CLI, so outside its gate.
 
@@ -40,23 +40,24 @@ refused under `--offline` (R3 and R4). Every R2 row is shown by `explore`,
 | 7 | `packages/cli/src/history/pulls.rs:136-153` (`git fetch origin refs/pull/N/head`), served as `POST /api/pulls/pair` (`packages/cli/src/service/routes/mod.rs:116-123`) | The person's `origin` | R1 remote (choosing a pull request) | `network::git_fetch` |
 | 8 | `packages/cli/src/runtime/partial.rs:189-224` (`git fetch --filter=blob:none --stdin`) | A partial clone's promisor remote | R1 clone | `network::git_fetch`, announced with the remote and the count; skipped under `--offline` |
 | 9 | Every Git read the runner makes in a partial clone (`packages/cli/src/runtime/process.rs:336-379`, `git_supervised`) | The promisor remote, through Git's own lazy fetches | R1 clone | Not a call site of its own: `GIT_NO_LAZY_FETCH=1` under `--offline` |
-| 10 | `packages/cli/src/runtime/install.rs:150-171` (`npm ci`, `pnpm install`, `yarn install`, `bun install`), run from `packages/cli/src/runtime/placement.rs:346-395` | The package registry | R1 switch: needs `--remote` as well as `--trust` | `network::install`; see [deferred](#deferred) |
+| 10 | `packages/cli/src/runtime/install.rs:150-171` (`npm ci`, `pnpm install`, `yarn install`, `bun install`), run from `packages/cli/src/runtime/placement.rs:346-395` | The package registry | R1 switch: needs `--remote` | `network::install`; see [deferred](#deferred) |
 | 11 | `packages/cli/src/environment/run.rs:329` (declared prepare steps, by `projections prepare` and implicitly by a workspace extraction) | Whatever a step runs | R1 remote for `prepare`; R2 otherwise | Steps run with the offline variables under `--offline` |
 | 12 | `packages/cli/src/renderer_builds/run.rs:106-124` (a renderer's `build.command`, or `npm run <script>`) | Whatever the build runs | R2 (the repository's own build) | Offline variables under `--offline` |
 | 13 | `packages/cli/src/runtime/container.rs:140-145` (`--pull never`, `--network none`) | Nothing | None | Kept: the model for enforcement |
 
 ## What repository code and ecosystem tools contact
 
-None of these run without `--trust`. A request's `capabilities.network`
-(`packages/cli/src/runtime/extract.rs:272`) carries the definition's
-`execution.network` today, and nothing reads it outside container isolation.
+Each runs as the projection that declares it runs, as a test runner runs tests.
+A request's `capabilities.network` (`packages/cli/src/runtime/extract.rs:272`)
+carries the definition's `execution.network` today, and nothing reads it outside
+container isolation.
 
-The built-ins that run a program of their own without `--trust` contact nothing:
-`aspire-app-model`'s C# program on the machine's `dotnet`
-(`packages/extractors/dotnet-support/src/lib.rs`, `reading_program`), like the
-Python programs of `python-public-api` and `django-migrations`, only reads the
-revision's files the request lists, outside the repository, and restores, builds
-and installs nothing.
+The built-ins that run a program of their own to read files, rather than the
+project's toolchain, contact nothing: `aspire-app-model`'s C# program on the
+machine's `dotnet` (`packages/extractors/dotnet-support/src/lib.rs`,
+`reading_program`), like the Python programs of `python-public-api` and
+`django-migrations`, only reads the revision's files the request lists, outside
+the repository, and restores, builds and installs nothing.
 
 <!-- prettier-ignore -->
 | # | Where | Contacts | Rule | Declares |
@@ -105,11 +106,11 @@ that isn't checked out.
 ## Deferred
 
 Row 10, the runner's install of a revision's Node packages, moves behind
-`--remote` as well as `--trust`. Without `--remote`, the side keeps today's
-fallback: it borrows the working tree's packages, is labelled `approximate`, and
-its remedy names `--remote`. The proposal goes further and fails the comparison
-instead, offering "hold the extractor fixed" as the way out. That is the
-local-comparison rule decided in
+`--remote`. Without `--remote`, the side keeps today's fallback: it borrows the
+working tree's packages, is labeled `approximate`, and its remedy names
+`--remote`. The proposal goes further and fails the comparison instead, offering
+"hold the extractor fixed" as the way out. That is the local-comparison rule
+decided in
 [the extractor SDKs proposal](proposals/extractor-sdks.md#comparisons-pin-each-side)
 (its decided point 21), and the mode isn't built yet, so it is tracked apart in
 [#1567](https://github.com/githubnext/projections/issues/1567).

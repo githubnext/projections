@@ -32,9 +32,9 @@ The built-in is composable: it is the default composition of the Go SDK's public
 `publicapi.Run(publicapi.Default)`, and this crate only describes it and starts
 that program with the project's Go, passing it the extractor request (see
 [Extending](#extending)). Inputs (`module`, `patterns`, `goPath`,
-`goHelperPath`), requirements (Go 1.24 or newer, `--trust`) and cache handling
-are those of [Go support](../go-support/README.md). A `goHelperPath` program is
-built with the project's Go from the Go SDK module:
+`goHelperPath`), requirements (Go 1.24 or newer) and cache handling are those of
+[Go support](../go-support/README.md). A `goHelperPath` program is built with
+the project's Go from the Go SDK module:
 `go build -o <destination> ./cmd/go-public-api`.
 
 `module` names a module below the repository root, such as

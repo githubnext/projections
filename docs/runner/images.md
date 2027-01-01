@@ -61,9 +61,9 @@ any width (tables) gets 1280. The summary bar widens it up to 1280, then wraps.
 `--apng` and `--frames` are one size for every frame; `--entity` keeps 1280×800.
 
 On `show`, `--from FILE` renders a saved extraction or comparison without
-running any extractor; `--definition`, `--trust`, and the container options
-behave as usual. `projections check --png FILE` renders a projection the same
-way, 1280 pixels wide and at most 800 tall.
+running any extractor; `--definition` and the container options behave as usual.
+`projections check --png FILE` renders a projection the same way, 1280 pixels
+wide and at most 800 tall.
 
 **Animations.** `--apng FILE` captures an animated comparison exactly as the
 viewer loops it at 1× speed (forward from base to head, a hold, backward, and a
@@ -120,8 +120,8 @@ off, a custom renderer from the repository still runs in its sandboxed frame,
 but without the browser's process isolation, so a renderer that exploits a
 browser bug reaches the machine with the rights of the user running projections
 (root, here). Turn it off only where the container or virtual machine is itself
-the isolation, and pair it with `--trust` only for code you have reviewed.
-`projections doctor` warns if run as root, or when the variable is set.
+the isolation. `projections doctor` warns if run as root, or when the variable
+is set.
 
 The browser launches with a clean temporary profile, no extensions, sync,
 first-run UI, or background networking, and blocks DNS resolution for every host
@@ -152,13 +152,12 @@ and the Inspector service in document mode for `/api/`, `/renderers/`, and
 the shared Engine and renders it through the host stage—legend included—under
 the Inspector's normal policies: built-in renderers come from the executable and
 run inside `sandbox="allow-scripts"` frames with a strict content security
-policy (no network). Custom renderers are served from their definition revision
-under the same [trust rule](../contracts.md#trust) as the Inspector: a custom
-renderer is repository code and requires `--trust` (also accepted with `--from`
-and `--before-extraction`, where it authorizes only the renderer); without
-`--trust`, the CLI falls back to the built-in renderer for that schema and notes
-it on stderr. Custom comparator comparisons are displayed as computed once both
-extractions pass verification.
+policy (no network). Custom renderers are served from their definition revision,
+as the Inspector serves them (see [Running code](../contracts.md#running-code)):
+a custom renderer is repository code, and it draws the image, with `--from` and
+`--before-extraction` too; when it can't be built, the CLI falls back to the
+built-in renderer for that schema and notes it on stderr. Custom comparator
+comparisons are displayed as computed once both extractions pass verification.
 
 **Same input, same image.** The snapshot page signals readiness only after every
 pane has acknowledged painting the requested progress (via the renderer's
@@ -172,7 +171,7 @@ dimensions and pixels, aside from minor one-level anti-aliasing variations
 Chrome's software rasterizer occasionally produces on rounded corners across
 launches; different machines, browser versions, or system fonts can vary more.
 
-**Not SVG.** Image output is raster-only. Because renderers are untrusted code
-running inside sandboxed frames, an SVG they emit could contain scripts,
-external references, or markup that escapes its frame. Safe vector export would
-need a sanitizer and a dedicated vector renderer contract, which is future work.
+**Not SVG.** Image output is raster-only. Because renderers are code running
+inside sandboxed frames, an SVG they emit could contain scripts, external
+references, or markup that escapes its frame. Safe vector export would need a
+sanitizer and a dedicated vector renderer contract, which is future work.

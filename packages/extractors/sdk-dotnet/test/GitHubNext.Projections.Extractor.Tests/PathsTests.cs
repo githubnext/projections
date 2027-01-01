@@ -51,6 +51,24 @@ public sealed class PathsTests : IDisposable
     }
 
     [Theory]
+    [InlineData("src/D:cache")]
+    [InlineData("src/file.txt:stream")]
+    public void OnWindowsAColonInAnySegmentLeavesTheRepository(string relative)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            var refused = Assert.Throws<ExtractorInputException>(() => RepositoryPaths.Join("app", relative));
+            Assert.Equal($"Path must stay within the repository: {relative}", refused.Message);
+            Assert.Throws<ExtractorInputException>(() => RepositoryPaths.Normalize(relative));
+        }
+        else
+        {
+            Assert.Equal($"app/{relative}", RepositoryPaths.Join("app", relative));
+            Assert.Equal(relative, RepositoryPaths.Normalize(relative));
+        }
+    }
+
+    [Theory]
     [InlineData("src/index.ts", null)]
     [InlineData("src/a:b.ts", "Windows doesn't allow ':' in file names")]
     [InlineData("a\u001bb", "Windows doesn't allow '\\u{1b}' in file names")]

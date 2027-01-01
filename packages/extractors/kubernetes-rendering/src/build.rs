@@ -228,19 +228,11 @@ fn copied(cx: &Context, relative: &str, listed: &[Dependency], values: &[String]
     Ok(Built { dir, copy: Some(copy) })
 }
 
-/// `path`, relative to the directory `base`, as a path from the root: `None` when it leaves the root.
+/// `path`, relative to the directory `base`, as a path from the root, joined by their text as the SDK joins a path in a
+/// project ([`projections_extractor_sdk::project_path`]): `None` when it leaves the root, is absolute, or on Windows
+/// has a drive in any segment (`../D:cache`), which would replace the root it is joined to.
 pub(crate) fn joined(base: &str, path: &str) -> Option<String> {
-    let mut parts: Vec<&str> = vec![];
-    for part in base.split('/').chain(path.split('/')) {
-        match part {
-            "" | "." => {}
-            ".." => {
-                parts.pop()?;
-            }
-            part => parts.push(part),
-        }
-    }
-    Some(parts.join("/"))
+    projections_extractor_sdk::project_path(base, path).ok()
 }
 
 /// The directory Git keeps a repository's metadata and objects in, never part of a chart.
@@ -341,6 +333,8 @@ mod tests {
         }
         assert_eq!(joined("charts/app", "../common").as_deref(), Some("charts/common"));
         assert_eq!(joined("charts/app", "../../../outside"), None);
+        assert_eq!(joined("charts/app", "/srv/common"), None);
+        assert_eq!(joined("charts/app", "../D:cache").is_none(), cfg!(windows));
     }
 
     #[test]

@@ -193,7 +193,9 @@ impl Links {
             }
         }
         for directory in directories {
-            if directory.split('/').any(|segment| segment == "node_modules") {
+            // Only a directory the SDK's checks keep in the repository is joined to it: on Windows one with a drive in
+            // a segment (`a/D:cache`) would replace the root.
+            if directory.split('/').any(|segment| segment == "node_modules") || repository_path(&directory).is_err() {
                 continue;
             }
             let installed = checkout.join(&directory).join("node_modules");

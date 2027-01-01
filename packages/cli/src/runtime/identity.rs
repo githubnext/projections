@@ -188,9 +188,9 @@ impl Runner {
         let root = self.repository_root()?;
         let mut hasher = Sha256::new();
         let declared = effective_scope(definition).unwrap_or_default();
-        if declared.iter().any(|path| super::scope::is_glob(path)) {
+        if declared.iter().any(super::scope::Entry::is_glob) {
             for glob in &declared {
-                hasher.update(glob.as_bytes());
+                hasher.update(glob.as_str().as_bytes());
                 hasher.update(b"\0");
             }
         }
@@ -266,7 +266,7 @@ impl Runner {
         let runner = self.uncached();
         let full = runner.extract(&working, &definition, &working)?;
         // Only the scope, as the working tree holds it, materialized; the definition's program from the working tree.
-        let held = working.scope(&definition).unwrap_or_else(|| scope.clone());
+        let held = working.scope(&definition).unwrap_or_else(|| super::scope::paths(&scope));
         let copy = self.materialize_paths("working-tree", Some(&held))?;
         let digest = self.definition_digest(&definition, &working)?;
         let key = digest.clone();
@@ -287,7 +287,7 @@ impl Runner {
         lending.extend(build_outputs.iter().filter_map(|output| output["path"].as_str().map(str::to_owned)));
         let lent = super::lending::lend(&repository, copy.root(), &lending, None)?;
         let own = super::own_files::extractor_code(&definition);
-        let linked = lent.linked_source(|path| super::scope::within(&held, path) || super::own_files::is_own(&own, path));
+        let linked = lent.linked_source(|path| super::scope::holds(&held, path) || super::own_files::is_own(&own, path));
         let mut placement = Placement {
             mode: "materialized",
             root: Some(copy.root().to_path_buf()),
@@ -334,7 +334,7 @@ impl Runner {
             }
             fs::write(&file, crate::json_text::pretty(&recorded)?)?;
         }
-        Ok(Some((scope, variation, linked)))
+        Ok(Some((super::scope::paths(&scope), variation, linked)))
     }
 
     /// The environment an extractor of `definition` runs in, as a `sha256:`

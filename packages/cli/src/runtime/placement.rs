@@ -99,7 +99,7 @@ impl Runner {
             let wanted = examined
                 .entries
                 .iter()
-                .filter(|(path, _)| placement.scope.as_deref().is_none_or(|scope| super::scope::within(scope, path)))
+                .filter(|(path, _)| placement.scope.as_deref().is_none_or(|scope| super::scope::holds(scope, path)))
                 .filter_map(|(_, (_, blob))| blob.as_deref())
                 .collect();
             self.prefetch(tree, &wanted);

@@ -5,6 +5,7 @@ export type {ViewKind, VscodeProjectionFeatures} from './features.js'
 export type {PopoverControl} from './toolbar-popover.js'
 export {MoreMenu, Toolbar} from './toolbar.js'
 export type {MoreMenuItem} from './toolbar.js'
+// eslint-disable-next-line @typescript-eslint/no-deprecated -- stays exported for hosts that send only a label's text, until its removal.
 export {PairPicker, ProjectionPicker, shortRevisionLabel} from './pickers.js'
 export type {PairForm, ProjectionChoice} from './pickers.js'
 export {

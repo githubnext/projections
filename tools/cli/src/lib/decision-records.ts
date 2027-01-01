@@ -1,6 +1,6 @@
-// Decision records: the repository's settled decisions, invariants and principles, one Markdown file each under
-// .decisions/ (see .decisions/README.md). This module reads a directory of them and checks them against each other;
-// decision-format.ts reads one, and decisions.ts chooses the relevant ones and lists the invariants.
+// Decision records: the repository's settled decisions, one Markdown file each under .decisions/ (see
+// .decisions/README.md). This module reads a directory of them and checks them against each other; decision-format.ts
+// reads one, and decisions.ts chooses the relevant ones.
 import {existsSync, readdirSync} from 'node:fs'
 import {dirname, join, relative, resolve} from 'node:path'
 import {decisionsDirectory, extraDecisionsVariable, readRecord, type Decision, type DecisionSource} from './decision-format.ts'

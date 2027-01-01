@@ -1,4 +1,4 @@
-// The failures family's verdict on a report's `words` (decision 0119): checked where a case expects them, never part
+// The failures family's verdict on a report's `words` (decision 0222): checked where a case expects them, never part
 // of the rest of the comparison, and never a way past the case's secrets.
 import assert from 'node:assert/strict'
 import {isDeepStrictEqual} from 'node:util'

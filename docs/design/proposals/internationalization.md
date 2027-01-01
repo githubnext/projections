@@ -1,9 +1,8 @@
 # Proposal: internationalization
 
 Status: **proposed.** The architecture is decided in
-[0099](../../../.decisions/0099-catalogs-are-typed-data.md) (which superseded
-[0095](../../../.decisions/0095-viewers-words-resolved-at-the-edge.md)); this
-page designs the steps that follow
+[0222](../../../.decisions/0222-words-chosen-at-the-edge.md); this page designs
+the steps that follow
 [#1699](https://github.com/githubnext/projections/pull/1699), each a pull
 request that can be reviewed on its own. They are tracked in
 [#1903](https://github.com/githubnext/projections/issues/1903). Nothing here
@@ -13,52 +12,53 @@ beyond #1699 is implemented.
 kit's `DataTable` Change heading and its change words to be localizable. They
 are only the first of many: one pull request view mixes words from the kit, a
 renderer, the definition, the Engine and comparators, an extractor SDK and the
-host, some written by GitHub and some by a customer. Decision 0099 settles how
+host, some written by GitHub and some by a customer. Decision 0222 settles how
 all of them reach a viewer in the viewer's language. This page says what to
 build, in order.
 
 ## Settled decisions this touches
 
-- [0099](../../../.decisions/0099-catalogs-are-typed-data.md): the architecture.
-  Viewers of rendered projections are the audience, and authors' tooling stays
-  English. Producers emit structured messages `{id, args, English fallback}`,
-  and the Engine and CLI never translate. Messages are MessageFormat 2 (MF2),
-  formatted by `messageformat` until browsers ship `Intl.MessageFormat`.
-  Catalogs are typed data passed by the host, typed by their English, an
-  override beats a catalog, and a noun carries every grammatical form
-  translation needs. A repository may reword built-in English. Interactive views
-  follow the browser's locale; shared artifacts take a `locale` input and a
-  `--locale` flag. English is the only official language, with per-message
-  fallback. Fonts and full right-to-left layout are open. Every slice below
-  stays within it.
-- [0012](../../../.decisions/0012-additive-schemas.md): every new field in a
-  schema or the renderer protocol is additive, and the English text stays
+- [0222](../../../.decisions/0222-words-chosen-at-the-edge.md): producers emit
+  structured messages with stable IDs, and typed catalogs word them in the
+  viewer's language only at the presentation edge, falling back to English. The
+  rest of the architecture, as a since-retired record set it out: viewers of
+  rendered projections are the audience, and authors' tooling stays English.
+  Producers emit structured messages `{id, args, English fallback}`, and the
+  Engine and CLI never translate. Messages are MessageFormat 2 (MF2), formatted
+  by `messageformat` until browsers ship `Intl.MessageFormat`. Catalogs are
+  typed data passed by the host, typed by their English, an override beats a
+  catalog, and a noun carries every grammatical form translation needs. A
+  repository may reword built-in English. Interactive views follow the browser's
+  locale; shared artifacts take a `locale` input and a `--locale` flag. English
+  is the only official language, with per-message fallback. Fonts and full
+  right-to-left layout are open. Every slice below stays within it.
+- [0212](../../../.decisions/0212-schemas-evolve-additively.md): every new field
+  in a schema or the renderer protocol is additive, and the English text stays
   required beside it.
-- [0022](../../../.decisions/0022-renderers-from-source.md): a custom renderer
-  is built by its team. The kit offers catalogs and resolved messages, but a
-  renderer may word its own text with any library.
-- [0040](../../../.decisions/0040-no-surprise-network-use.md): a renderer's
+- [0202](../../../.decisions/0202-runs-last-on-the-teams-setup.md): a custom
+  renderer is built by its team. The kit offers catalogs and resolved messages,
+  but a renderer may word its own text with any library.
+- [0214](../../../.decisions/0214-network-never-a-surprise.md): a renderer's
   frame never fetches a catalog. Messages arrive in its bundle or from the host.
-- [0034](../../../.decisions/0034-failure-summaries-are-the-sdks-words.md): a
+- [0216](../../../.decisions/0216-shared-summaries-hold-authored-words.md): a
   structured failure summary's arguments are only what a summary may already
   say.
-- [0032](../../../.decisions/0032-extractors-get-the-machine.md): extractors
-  keep their fixed locale, so an extraction is the same in every language.
-- [0074](../../../.decisions/0074-presentation-data.md) and
-  [0049](../../../.decisions/0049-written-declarations.md): presentation data
-  and written declarations are shown as written, so they are arguments, never
-  translated.
-- [0076](../../../.decisions/0076-status-is-one-icon-and-one-string.md): a
-  status is one icon and one string. Joining its parts becomes a message of the
+- [0215](../../../.decisions/0215-extractors-get-the-machine-not-the-user.md):
+  extractors keep their fixed locale, so an extraction is the same in every
+  language.
+- [0211](../../../.decisions/0211-only-structured-facts-are-compared.md):
+  presentation data and written declarations are shown as written, so they are
+  arguments, never translated.
+- [change marks](../../../packages/renderers/README.md#change-marks): a status
+  is one icon and one string. Joining its parts becomes a message of the
   viewer's language ([slice 1](#1-messageformat-2-in-the-kit)).
-- [0057](../../../.decisions/0057-subsets-follow-their-kind.md): the order of
-  counts never depends on their words.
-- [0013](../../../.decisions/0013-committed-registry.md): `messageformat` is
-  installed through the committed registry.
-- [0006](../../../.decisions/0006-browser-safe-packages.md) and
-  [0008](../../../.decisions/0008-downward-dependencies.md): the resolver and
-  the noun functions live in the renderer SDK, a browser-safe package below both
-  the kit and host core, which both call it; neither imports the other.
+- [summary bar order](../../guides/summary-bar-order.md): the order of counts
+  never depends on their words.
+- [package sources](../../../CONTRIBUTING.md#package-sources): `messageformat`
+  is installed through the committed registry.
+- [boundaries](../../../CONTRIBUTING.md#boundaries-and-changes): the resolver
+  and the noun functions live in the renderer SDK, a browser-safe package below
+  both the kit and host core, which both call it; neither imports the other.
 
 ## Where things are today
 
@@ -127,15 +127,16 @@ MF2 messages in `kitMessages`, each a whole sentence.
   (`variant=definite`), for any other form a language builds its sentences with.
   Until slice 3 gives nouns more forms, a noun's `{singular, plural}` maps to
   CLDR's `one` and `other`, in every case.
-- A status joined from several parts (0076) is joined by a message
-  (`status.joined`), with `:kit:list` (`Intl.ListFormat`) and `:kit:case` (see
-  [functions](#functions)). Its English keeps today's text exactly: sentence
-  case, and no serial comma (`Moved, minor upgrade and superseded`), so it
-  passes `serial=false`, since `Intl.ListFormat('en')` adds one, and
-  `:kit:case style=sentence`. Another language's message joins the list with its
-  own punctuation, and leaves `:kit:case` out to keep each part's own case,
-  since lower-casing every part after the first is English's rule (German
-  capitalizes nouns).
+- A status joined from several parts
+  ([change marks](../../../packages/renderers/README.md#change-marks)) is joined
+  by a message (`status.joined`), with `:kit:list` (`Intl.ListFormat`) and
+  `:kit:case` (see [functions](#functions)). Its English keeps today's text
+  exactly: sentence case, and no serial comma
+  (`Moved, minor upgrade and superseded`), so it passes `serial=false`, since
+  `Intl.ListFormat('en')` adds one, and `:kit:case style=sentence`. Another
+  language's message joins the list with its own punctuation, and leaves
+  `:kit:case` out to keep each part's own case, since lower-casing every part
+  after the first is English's rule (German capitalizes nouns).
 - `MountOptions.messages` takes MF2 for the messages with arguments. A
   replacement whose arguments differ from the English, or that isn't MF2, is
   reported as an error (on the console, and by `kitMessageProblems` for a
@@ -188,7 +189,7 @@ parser.
 One catalog format for every owner, a resolver that falls back to English per
 message, and a protocol field that brings a renderer its resolved messages.
 
-**The format** ([0099](../../../.decisions/0099-catalogs-are-typed-data.md)). A
+**The format** ([0222](../../../.decisions/0222-words-chosen-at-the-edge.md)). A
 catalog is typed data: one language's messages by ID, each MF2, whose type comes
 from its owner's English catalog (`kitMessages`, `hostMessages`, a renderer's
 `defineMessages`), so an ID the English doesn't have fails to type-check, and
@@ -236,9 +237,10 @@ that locale (its plurals, its nouns' forms and its numbers), so a fallback reads
 as correct English rather than English words under another language's rules.
 
 - The resolver lives in the renderer SDK, below both the kit and host core
-  (0008), and negotiates locales with `Intl.Locale` and the chain above, nothing
-  more. Host core calls it for the host's words and the producers', and the kit
-  calls it inside the frame, so there is one implementation of the rule.
+  ([boundaries](../../../CONTRIBUTING.md#boundaries-and-changes)), and
+  negotiates locales with `Intl.Locale` and the chain above, nothing more. Host
+  core calls it for the host's words and the producers', and the kit calls it
+  inside the frame, so there is one implementation of the rule.
 - An ID that no owner defines, or a replacement whose arguments differ from the
   English, is an error the
   [completeness check](#6-a-completeness-check-per-language) reports. At run
@@ -336,12 +338,11 @@ contract and the protocol schema describe `messages`; an `init` with and without
 
 ### 3. Catalog files for definitions
 
-> Landed. Where a definition keeps its catalogs is
-> [0115](../../../.decisions/0115-definition-catalogs-are-files-beside-it.md):
-> one file per language beside it, as below, with `projection.json` unchanged.
-> The CLI reads them with the definition (folder layout only), checks them
-> against it (unknown pointers, nouns without `other`, text and nouns swapped,
-> file names that aren't locale tags), reports a bad one as an
+> Landed. A definition keeps its catalogs in one file per language beside it, as
+> below, with `projection.json` unchanged. The CLI reads them with the
+> definition (folder layout only), checks them against it (unknown pointers,
+> nouns without `other`, text and nouns swapped, file names that aren't locale
+> tags), reports a bad one as an
 > [invalid definition](../../contracts/definitions.md#catalogs-a-definition-in-other-languages),
 > and records them as data in each extraction's `provenance.definitionCatalogs`,
 > outside the definition digest; hosts pass the after extraction's to the view.
@@ -417,11 +418,11 @@ English: an ID and its arguments.
 - **Which texts.** Those a viewer reads: a rule's violations and the messages of
   its comparator, the Engine's diagnostics that reach a comparison or the PR
   comment, a comparison's notes (such as a changed extractor configuration), and
-  an extractor's failure summary, whose arguments are only what 0034 already
+  an extractor's failure summary, whose arguments are only what 0216 already
   lets a summary say. The CLI's own terminal output stays English.
 - **Producer catalogs.** Each producer's English catalog, in MF2, is data that
   both its Rust tests and the hosts read, typed for the hosts as every catalog
-  is ([0099](../../../.decisions/0099-catalogs-are-typed-data.md)). A test
+  is ([0222](../../../.decisions/0222-words-chosen-at-the-edge.md)). A test
   formats every English message with sample arguments and compares it with
   Rust's fallback, so the two can't drift.
 - **A rule's own message.** A `message` a team writes as a CEL expression is the
@@ -435,6 +436,18 @@ English: an ID and its arguments.
   the comment's own words move into a catalog of the Action's.
 - **No parsing back.** `parseRevisionLabel` is replaced by labels whose parts
   travel as data, so a localized age (`hace 2 días`) never needs to be read.
+
+  > Landed. A revision's parts are a `RevisionFacts` (its kind, name, commit,
+  > subject, date and whether the working tree has uncommitted changes), set on
+  > an `ExtractionChoice` as its `revision` beside its `label`, exposed by
+  > `useComparisonPair` as `subjectRevisions`, and given to the views as
+  > `beforeRevision` and `afterRevision`. Pane chips and the pair picker draw
+  > the facts' parts and never read a label back; the label is still what the
+  > views say of each side. `revisionLabelText(facts, messages)` words a label
+  > from the facts in the host's `revision.*` messages (the working tree, the
+  > subject's quotes, the age by unit, the separator), and the Inspector words
+  > its own labels so. `parseRevisionLabel` and `revisionLabelName` are
+  > deprecated, kept for hosts that send only a label's text.
 
 Every extractor SDK gains structured failure summaries, held to the same output
 by shared conformance cases.
@@ -539,7 +552,7 @@ and no others.
 
 ## Open questions
 
-These are open within 0099; none reopens it.
+These are open within 0222; none reopens it.
 
 - **Where a repository's own overrides live** before a repository-level
   configuration exists. `.github/projections/messages/` would collide with a
@@ -558,9 +571,10 @@ These are open within 0099; none reopens it.
 - **Layout under longer words.** A pseudo-locale and a right-to-left run of the
   renderer harness's layout checks, and measuring words by their font rather
   than counting characters for status cells and graph cards.
-- **Fonts and right-to-left layout** stay open in 0099: system fonts for
-  non-Latin scripts for now, and CSS logical properties (decision 0094, in
-  progress) as the base for right-to-left.
+- **Fonts and right-to-left layout** stay open: system fonts for non-Latin
+  scripts for now, and CSS logical properties
+  ([linting](../../maintainers/linting.md), in progress) as the base for
+  right-to-left.
 
 ## Not in scope
 

@@ -13,6 +13,7 @@ import type {
   ProjectionSelection,
   RendererDocuments,
   RendererEntry,
+  RevisionFacts,
   TargetAnnotation,
   ViewSubject,
 } from '@githubnext/projections-host'
@@ -58,6 +59,13 @@ export interface VscodeProjectionViewProps {
   definitionCatalogs?: ProjectionOptions['definitionCatalogs']
   beforeLabel?: string
   afterLabel?: string
+  /**
+   * The before and after revisions' parts as data (`RevisionFacts`, `ComparisonPair.subjectRevisions`), beside their
+   * labels: a pane chip draws a side's name and subject from them rather than reading its label back. The labels stay
+   * what the view says of each side (accessible names, tooltips, the details' columns).
+   */
+  beforeRevision?: RevisionFacts | undefined
+  afterRevision?: RevisionFacts | undefined
   /** Overrides the color mode resolved from the VS Code theme. */
   colorMode?: ColorMode | 'auto'
   /** Theme token overrides, applied over the tokens resolved from VS Code's variables. */

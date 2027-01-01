@@ -64,8 +64,8 @@ on the class path of a custom extractor whose command starts with `java`, after
 any class path the command names, so a build that pins the SDK runs with its own
 copy. `projections __java-class-path` prints the jar's path, to run the
 extractor by hand. Until the SDK publishes to Maven Central, this is interim
-([0091](../../../.decisions/0091-sdks-bundled-until-their-registry-publishes.md)):
-the starter will then depend on the SDK from Maven Central instead.
+([extractor contract](../../../docs/contracts/extractors.md)): the starter will
+then depend on the SDK from Maven Central instead.
 
 For a build of your own, a Maven or Gradle project, add the release's Maven
 repository instead.
@@ -124,8 +124,8 @@ attaches it (`scripts/check-maven.mjs`).
   Windows), and on Windows and macOS with Java 17 to 21 a read is refused rather
   than risked, unless the runner gives a
   [copy with no links in it](#reading-on-windows-and-macos-with-java-17-to-21)
-  ([0072](../../../.decisions/0072-runner-gives-a-link-free-copy.md)). From Java
-  22 the JDK warns once that the SDK calls the operating system:
+  ([0218](../../../.decisions/0218-declared-paths-stay-in-the-repository.md)).
+  From Java 22 the JDK warns once that the SDK calls the operating system:
   `--enable-native-access=ALL-UNNAMED` quiets it; pipelines of named stages and
   the items they draw (`Pipeline`, `Stage`, `Graph`, `ExtensionNamespace`);
   canonical JSON and generated values (`CanonicalJson`, `Basis`, `Generations`);
@@ -213,7 +213,7 @@ is given:
 The runner copies the extractor's scope for each run on those systems, whatever
 Java the command starts
 ([a copy with no links in it](../../../docs/runner/link-free.md),
-[0072](../../../.decisions/0072-runner-gives-a-link-free-copy.md)).
+[0218](../../../.decisions/0218-declared-paths-stay-in-the-repository.md)).
 
 ## Generated and hand-written
 
@@ -256,7 +256,7 @@ reads files, with the machine's Java, untrusted.
 ## Why it is built this way
 
 Every extractor SDK follows
-[decision 0111](../../../.decisions/0111-extractor-sdks-language-alone-and-idiomatic.md):
+[decision 0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md):
 it depends on its language alone, generates its types with `tools/sdkgen`, and
 follows its language's idioms. What that means here:
 
@@ -292,7 +292,7 @@ Java's idioms where they differ from the other SDKs':
   `instanceof` patterns. CI builds and tests on 17, so nothing newer creeps in.
 - **No Maven or Gradle in our build.** Our builds install packages only through
   the committed registry
-  ([0013](../../../.decisions/0013-committed-registry.md)), and its Maven
+  ([package sources](../../../CONTRIBUTING.md#package-sources)), and its Maven
   endpoint isn't live. A build with no dependencies needs only `javac`, and a
   test runner of 100 lines replaces JUnit. Any contributor with a JDK builds and
   tests it.

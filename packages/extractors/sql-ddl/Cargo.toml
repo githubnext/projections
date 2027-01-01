@@ -18,7 +18,7 @@ sqlparser = { version = "0.64", default-features = false, features = ["std", "vi
 starlark = { version = "0.14.3", optional = true }
 
 [features]
-# Starlark scripts that compose the built-in's pipeline (experimental, decision 0100): the `@projections/sql` module.
+# Starlark scripts that compose the built-in's pipeline (experimental, decision 0210): the `@projections/sql` module.
 scripts = ["dep:allocative", "dep:projections-extractor-starlark", "dep:starlark"]
 
 [dev-dependencies]

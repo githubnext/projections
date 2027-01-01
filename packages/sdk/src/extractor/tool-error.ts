@@ -1,6 +1,6 @@
 // A tool the SDK's runner ran (tool-runner.ts) that couldn't run to a usable result, and what a failure's summary
 // (failure.ts) says of it: which tool and how, in the SDK's own words, never what it was given or wrote
-// (.decisions/0034-failure-summaries-are-the-sdks-words.md), led by the purpose the extractor gave the run. The words
+// (.decisions/0216-shared-summaries-hold-authored-words.md), led by the purpose the extractor gave the run. The words
 // are kept in one registry for the process, under a registered symbol, as a stage's failure's are (stage-failure.ts):
 // a copy of this module knows them too, and an error can't carry words of its own into it.
 import {constants} from 'node:os'

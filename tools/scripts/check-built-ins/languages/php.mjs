@@ -3,7 +3,7 @@
 // from source without PHP. An entry is a built-in's program, `cmd/<id>/main.php`, which loads the SDK and its library
 // and runs their composition. A conformance test is a test class of the library's own runner (a public `test…` method),
 // in another namespace than its library's. Interim, as the bridge that runs a PHP built-in is
-// (.decisions/0102-built-ins-bundled-until-their-package-publishes.md), but for where its libraries live.
+// (docs/builtins/README.md#interim-bundling), but for where its libraries live.
 import {posix} from 'node:path'
 import {reachable} from '../bodies.mjs'
 import {languages, phpSdk, phpSdkNamespace} from '../names.mjs'

@@ -3,7 +3,6 @@ id: '0002'
 title: Indent with tabs
 status: superseded
 date: 2026-12-02
-kind: decision
 supersedes: []
 superseded_by: ['0004']
 keywords: [indentation, tabs, whitespace, formatting]

@@ -3,7 +3,6 @@ id: '0003'
 title: Documentation is Markdown in the repository
 status: accepted
 date: 2026-12-03
-kind: principle
 supersedes: []
 superseded_by: []
 keywords: [docs, markdown]

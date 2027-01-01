@@ -1,6 +1,6 @@
 {
   "$schema": "./advisory-allowances.schema.json",
-  "description": "The dependency advisories the repository accepts (decision 0123): each with its reason, what lets it go and the Projections release by which it's revisited. The scheduled OSV scan and a pull request's dependency checks pass these; remove an allowance once its fix lands. See docs/maintainers/dependency-advisories.md.",
+  "description": "The dependency advisories the repository accepts (decision 0227): each with its reason, what lets it go and the Projections release by which it's revisited. The scheduled OSV scan and a pull request's dependency checks pass these; remove an allowance once its fix lands. See docs/maintainers/dependency-advisories.md.",
   "allowances": [
     {
       "ids": ["RUSTSEC-2020-0163"],

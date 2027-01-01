@@ -36,7 +36,7 @@ test('a job holds credentials through an environment, a token that can or may wr
   assert.match(credentials({permissions: {}, env: {ALL: expression('toJSON(secrets)')}}), /reads secrets$/u)
   assert.match(credentials({permissions: {}, env: {ANY: expression('secrets.*')}}), /reads secrets\.\*/u)
   assert.match(credentials({permissions: {}, env: {ONE: expression('secrets[inputs.name]')}}), /reads secrets\[…\]/u)
-  const quoted = {permissions: {}, env: {TEXT: expression("format('secrets.{0}', inputs.secrets)")}}
+  const quoted = {permissions: {}, env: {TEXT: expression("format('secrets.{0}', inputs.secrets, inputs . secrets)")}}
   const braces = {permissions: {}, env: {KEY: expression("format('}}{0}', secrets.DEPLOY_KEY)")}}
   assert.match(credentials(braces), /reads secrets\.DEPLOY_KEY/u)
   for (const token of ["secrets['GITHUB_TOKEN']", 'secrets.github_token', "Secrets['github_token']"]) {

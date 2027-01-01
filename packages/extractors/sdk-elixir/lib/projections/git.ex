@@ -4,6 +4,27 @@ defmodule Projections.Git do
   # configuration, hooks, pager, filesystem monitor, replacement objects, optional locks, prompts or fetching of
   # missing objects.
 
+  # Why the SDK starts Git, as the record of the programs it started says it (Projections.Launch).
+  @purpose "Reading the revision with Git"
+
+  @doc false
+  @spec purpose() :: String.t()
+  def purpose, do: @purpose
+
+  @doc false
+  # The Git found on `PATH`; raises, recorded as not started, when there is none.
+  @spec executable!() :: String.t()
+  def executable! do
+    case System.find_executable("git") do
+      nil ->
+        Projections.Launch.not_started("git", @purpose, nil, "No git was found on PATH")
+        raise "Could not start git, which reading the revision needs"
+
+      git ->
+        git
+    end
+  end
+
   # The file Git reads as an empty configuration on this platform.
   defp no_configuration, do: if(match?({:win32, _}, :os.type()), do: "NUL", else: "/dev/null")
 
@@ -40,11 +61,13 @@ defmodule Projections.Git do
   def run!(directory, arguments) do
     {argv, environment} = command(directory, arguments)
 
-    git =
-      System.find_executable("git") ||
-        raise "Could not start git, which reading the revision needs"
+    git = executable!()
 
-    case System.cmd(git, argv, env: environment, stderr_to_stdout: false) do
+    case Projections.Launch.cmd(git, argv,
+           purpose: @purpose,
+           env: environment,
+           stderr_to_stdout: false
+         ) do
       {output, 0} -> output
       {_output, status} -> raise "git exited with exit code #{status}"
     end

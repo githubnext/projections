@@ -183,6 +183,32 @@ class ToolsTest < Minitest::Test
     end
   end
 
+  def test_a_tool_is_recorded_with_how_it_ended
+    program, arguments = Fixtures.ruby("exit 3")
+
+    assert_raises(Projections::ToolFailedError) { Fixtures.request(@root).run(program, arguments, purpose: " Checking ") }
+    assert_raises(Projections::ToolNotStartedError) { Fixtures.request(@root).run(File.join(@root, "missing")) }
+    failed, missing = Projections.started.last(2)
+    assert_equal({"program" => program, "purpose" => "Checking", "directory" => @root, "outcome" => "exited",
+                  "exitCode" => 3}, failed)
+    assert_equal "not-started", missing["outcome"]
+    refute_empty missing["reason"]
+  end
+
+  def test_the_record_is_reported_only_when_the_runner_asks
+    program, arguments = Fixtures.ruby("exit 0")
+    reported = [nil, "1"].map do |asked|
+      with_environment(Projections::Launch::REPORT_STARTED => asked) do
+        _, stdout, = Fixtures.run(@root) { |request| request.run(program, arguments) && {} }
+        Projections::Json.parse(stdout)["started"]
+      end
+    end
+
+    assert_nil reported.first
+    assert_equal({"program" => program, "directory" => @root, "outcome" => "exited", "exitCode" => 0},
+                 reported.last.last)
+  end
+
   private
 
   # `error`'s failure summary, as `summaries` shares it.

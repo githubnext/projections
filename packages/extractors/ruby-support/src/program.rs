@@ -12,7 +12,7 @@ mod interpreter;
 pub use interpreter::LAUNCHER;
 
 use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Context, Diagnostic, Failed, Scratch, exported, fail, numbers, programs, take_warnings};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Scratch, exported, fail, launch, numbers, programs, take_warnings};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -77,7 +77,7 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     let (main, path) = located(cx, program)?;
     // The program runs in its own directory, never the repository.
     let scratch = Scratch::temporary("ruby")?;
-    let (environment, search) = confined(cx)?;
+    let (mut environment, search) = confined(cx)?;
     let ruby = machine_ruby(cx, program.id, &scratch.0, search.as_deref(), &environment)?;
     let mut request = cx.request().clone();
     // A revision on disk is listed as this context lists it, whoever made the request, and so is any whose files the
@@ -92,6 +92,11 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     // The program writes its extraction to stdout, which this reads: the request's result file is this process's own.
     if let Some(fields) = request.as_object_mut() {
         fields.remove("result");
+    }
+    // The program reports what it started (its Git and tools) beside its extraction or failure report when this extractor
+    // does.
+    if launch::reporting() {
+        environment.insert(launch::REPORT_STARTED.to_owned(), "1".to_owned());
     }
     let output = cx
         .tool(ruby.to_string_lossy())
@@ -110,6 +115,7 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
         for warning in take_warnings(object) {
             cx.warn(warning);
         }
+        launch::adopt_reported(object);
     }
     numbers::read_written(&mut value);
     let value = exported(value, program.schema)?;

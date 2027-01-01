@@ -32,6 +32,11 @@ own output, and the built-in adds them to its record (`launch::adopt_reported`).
 The Go SDK starts them through `extractor.NewLaunch`, the Java SDK through
 `Launch.start` and the .NET SDK through `Launch.Start`, each of which its tool
 runner (`request.Run`), its own Git and the built-ins' programs use; the Go,
-Java and C# programs the Rust built-ins run report theirs the same way. The
-failure report they travel beside is in
+Java and C# programs the Rust built-ins run report theirs the same way. The Ruby
+SDK starts them through `Launch.spawn`, `Launch.capture3` and `Launch.popen2`,
+the PHP SDK through `Launch::start`, the Elixir SDK through `Projections.Launch`
+(`cmd/3` and `open/3`) and the Swift SDK through `Launch.start`, each of which
+its tool runner and its own Git use; the Ruby, PHP, Elixir and Swift programs
+the Rust built-ins run report theirs the same way. The failure report they
+travel beside is in
 [failures and warnings](extractors.md#failures-and-warnings).

@@ -7,7 +7,7 @@ and warnings, tools, paths and reads, token estimates, generated values and the 
 `swift-public-api` extractor, the same way it shows your packages' APIs; descriptions are the sources' documentation
 comments. Start with [the guide](../../packages/extractors/sdk-swift/README.md).
 
-> It reads the request on stdin, runs the extractor, and writes its extraction (finished: items checked and in order, the subject's presence filled in, the warnings beside it) on stdout, or to the result file the request names. Every error is a failure report, with the warnings so far: an `ExtractorFailure` (`fail`) as it says, any other in the SDK's words alone (which stage failed, how a tool `Request.run` ran ended, or the error's type), never its message, which can hold a tool's output or a secret. The whole error goes to stderr, the run's log, and the extractor exits with status 1. **To share why, throw `fail` with a reason in your own words**, keeping tool output and secrets out of it.
+> It reads the request on stdin, runs the extractor, and writes its extraction (finished: items checked and in order, the subject's presence filled in, the warnings beside it) on stdout, or to the result file the request names, with the programs it started (`Launch`) beside it or its failure report when the runner asks. Every error is a failure report, with the warnings so far: an `ExtractorFailure` (`fail`) as it says, any other in the SDK's words alone (which stage failed, how a tool `Request.run` ran ended, or the error's type), never its message, which can hold a tool's output or a secret. The whole error goes to stderr, the run's log, and the extractor exits with status 1. **To share why, throw `fail` with a reason in your own words**, keeping tool output and secrets out of it.
 
 ## Extractor (`ProjectionsExtractor`)
 
@@ -300,7 +300,8 @@ struct Files {
 ```
 
 It reads the request on stdin, runs the extractor, and writes its extraction (finished: items checked and in order,
-the subject's presence filled in, the warnings beside it) on stdout, or to the result file the request names. Every
+the subject's presence filled in, the warnings beside it) on stdout, or to the result file the request names, with
+the programs it started (`Launch`) beside it or its failure report when the runner asks. Every
 error is a failure report, with the warnings so far: an `ExtractorFailure` (`fail`) as it says, any
 other in the SDK's words alone (which stage failed, how a tool `Request.run` ran ended, or the
 error's type), never its message, which can hold a tool's output or a secret. The whole error goes to stderr, the
@@ -642,6 +643,49 @@ One run of a label, in one format.
 | `init(text:format:)` | `init(text: String, format: LabelFormat)` | A `LabelPart` of these fields. |
 | `text` | `var text: String` | The run's text; never empty. Required. |
 | `unknownFields` | `var unknownFields: JSONObject` | Fields this release doesn't know, kept so that what is read is written back unchanged. |
+
+### `Launch`
+
+```swift
+final class Launch
+```
+
+A program started for a purpose, recorded. The Swift SDK starts programs through one recorded place, so a run lists
+what that code started: `start`, the only place it makes a
+`Process`. The tool runner (`Request.run`) and the SDK's own
+Git start their programs through it, and it records each (`started`). When the runner asks (`reportStarted`),
+the extractor reports the record beside its extraction or failure report as `started`
+(docs/contracts/extractor-started.md), which the runner adds to its own. The record is an audit trail of that code,
+not a guarantee: what those programs start, and what third-party libraries start internally, is invisible to it.
+
+Run a tool with `Request.run`: it checks trust, gives the tool its environment and bounds its
+output. Use `start` itself only for what that can't run, such as a
+program the extractor speaks to while it runs:
+
+```swift
+let input = Pipe()
+let output = Pipe()
+let server = try Launch.start(program, ["--stdio"], purpose: "Reading the schema from its server") { process in
+    process.standardInput = input
+    process.standardOutput = output
+}
+// ... speak to it ...
+server.wait()
+```
+
+| Member | Signature | Description |
+|---|---|---|
+| `Launch.Outcome` | `enum Outcome` | How a start went, as far as the code that started it saw. |
+| `Launch.Started` | `struct Started` | One program started, as the protocol's `started` carries it. |
+| `maxStarted` | `static let maxStarted: Int` | The most starts one extraction reports: the latest, as a run's log keeps the latest. |
+| `process` | `let process: Process` | The process, started. |
+| `reporting` | `static var reporting: Bool { get }` | Whether the runner asked for `started`: `reportStarted` is `1`. |
+| `reportStarted` | `static let reportStarted: String` | The variable the runner sets, to `1`, when it reads `started` beside the extraction or failure report: without it, an extractor reports nothing, as a runner that doesn't read the name would reject it. |
+| `start(_:_:directory:environment:purpose:configure:)` | `static func start(_ program: String, _ arguments: [String] = [], directory: String? = nil, environment: [String : String]? = nil, purpose: String? = nil, configure: (Process) throws -> Void = { _ in }) throws -> Launch` | Starts `program` with `arguments`, as `Process.run()` does, for `purpose`, recorded as started: the program as given (find it first, the way your code finds it), in `directory`, this process's when nil, with exactly `environment`, this process's when nil. `configure` sets the rest of the process before it starts, such as its standard input, output and error; a `terminationHandler` it sets still runs, and its end is recorded when it comes. A program that doesn't start is recorded with why, and its error thrown. |
+| `started` | `static var started: [Started] { get }` | The programs this process started, oldest first, as `started` carries them: at most `maxStarted`, the latest. |
+| `stop()` | `func stop()` | Stops the process, recorded as stopped: `stopped`, then `Process.terminate()` when it is still running. |
+| `stopped()` | `func stopped()` | Records that the code that started it stopped it (it wrote too much, or wasn't needed any more): how it ends after this stays unsaid. |
+| `wait()` | `func wait()` | Waits until the process has ended, which the record says. |
 
 ### `LinkFreeCopy`
 

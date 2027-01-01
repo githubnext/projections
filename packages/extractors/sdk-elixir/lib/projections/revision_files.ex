@@ -78,7 +78,12 @@ defmodule Projections.RevisionFiles do
   end
 
   defp git(directory, arguments, environment) do
-    case System.cmd("git", arguments, cd: directory, env: environment, stderr_to_stdout: false) do
+    case Projections.Launch.cmd("git", arguments,
+           purpose: Projections.Git.purpose(),
+           cd: directory,
+           env: environment,
+           stderr_to_stdout: false
+         ) do
       {output, 0} ->
         output
 

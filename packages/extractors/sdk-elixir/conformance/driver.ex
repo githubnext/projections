@@ -1,9 +1,10 @@
 defmodule Projections.Conformance.Driver do
   @moduledoc false
   # The Elixir SDK's conformance driver (docs/contracts/extractors.md#conformance): reads one case, `{"family",
-  # "case"}`, on stdin and writes `{"value"}` or `{"error"}` on stdout. Every case runs in this process, through the
-  # SDK's public API alone: the SDK reads a request from any text, writes to any device, and returns its exit status
-  # when asked to. Built only for the suite (MIX_ENV=conformance), never shipped.
+  # "case"}`, on stdin and writes `{"value"}` or `{"error"}` on stdout. Every case but a started one, whose extractor is
+  # a process of its own, runs in this process, through the SDK's public API alone: the SDK reads a request from any
+  # text, writes to any device, and returns its exit status when asked to. Built only for the suite
+  # (MIX_ENV=conformance), never shipped.
 
   alias Projections.{Extractor, JSON, Pipeline, Request, Stage, StageFailedError}
 
@@ -17,6 +18,7 @@ defmodule Projections.Conformance.Driver do
     "contract" => :contract,
     "failures" => :failures,
     "result" => :result,
+    "started" => :started,
     "tokens" => :tokens,
     "composition" => :composition,
     "preservation" => :preservation,
@@ -356,6 +358,54 @@ defmodule Projections.Conformance.Driver do
 
     {:ok, {_, printed}} = StringIO.close(stdout)
     %{"exit" => status, "stdout" => printed}
+  end
+
+  # A started case: its extractor run as a process of its own (`starting/0`), as the runner runs one, with the runner's
+  # PROJECTIONS_REPORT_STARTED when the case reports, and its request in PROJECTIONS_CONFORMANCE_CASE with the case.
+  # Its answer is the extractor's exit status and the document it wrote.
+  def started(test_case) do
+    elixir = System.find_executable("elixir") || raise "elixir isn't on PATH"
+    ebin = __MODULE__ |> :code.which() |> to_string() |> Path.dirname()
+    report = Projections.Launch.report_variable()
+
+    {stdout, status} =
+      System.cmd(elixir, ["-pa", ebin, "-e", "Projections.Conformance.Driver.starting()"],
+        env: [
+          {"PROJECTIONS_CONFORMANCE_CASE", IO.iodata_to_binary(JSON.encode!(test_case))},
+          {report, if(test_case["report"], do: "1")}
+        ]
+      )
+
+    document =
+      try do
+        JSON.decode!(stdout)
+      rescue
+        error ->
+          raise "the extractor wrote no document: #{Exception.message(error)} (#{inspect(stdout)})"
+      end
+
+    %{"exit" => status, "document" => document}
+  end
+
+  # A started case's extractor: it runs each tool with the SDK's tool runner, in the project's directory, with no trust
+  # check, given its purpose when it has one, then writes an extraction with no items; the first tool that fails fails
+  # it. An Erlang port can't close the stdin it writes a program's request to, so it reads the request from the case.
+  def starting do
+    test_case = JSON.decode!(System.fetch_env!("PROJECTIONS_CONFORMANCE_CASE"))
+
+    Extractor.run(
+      fn request ->
+        for %{"command" => [program | arguments]} = tool <- test_case["tools"] do
+          Request.run(request, program, arguments,
+            purpose: tool["purpose"],
+            require_trust: false
+          )
+        end
+
+        %{}
+      end,
+      stdin: IO.iodata_to_binary(JSON.encode!(test_case["stdin"]))
+    )
   end
 
   # A tokens case: the estimate, and the pieces the pre-tokenizer splits the text into.

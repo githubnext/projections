@@ -2,14 +2,18 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   csharpTestFile,
+  elixirTestFile,
   findings,
   goTestFile,
   javaTestFile,
   languages,
+  phpTestFile,
   pythonTestFile,
+  rubyTestFile,
   rustTestFile,
   rustWithoutTests,
   scriptTestFile,
+  swiftTestFile,
 } from './check-processes.mjs'
 
 const rust = languages.find(language => language.name === 'Rust')
@@ -18,6 +22,10 @@ const python = languages.find(language => language.name === 'Python')
 const go = languages.find(language => language.name === 'Go')
 const csharp = languages.find(language => language.name === 'C#')
 const java = languages.find(language => language.name === 'Java')
+const ruby = languages.find(language => language.name === 'Ruby')
+const php = languages.find(language => language.name === 'PHP')
+const elixir = languages.find(language => language.name === 'Elixir')
+const swift = languages.find(language => language.name === 'Swift')
 
 test('a Rust process start outside the chokepoint is found', () => {
   assert.deepEqual(findings('let output = Command::new("git").output();', rust), [1])
@@ -231,4 +239,154 @@ test('a Java process start outside the chokepoint is found, and a builder or a t
     assert.equal(java.read(path), false, path)
   }
   assert.equal(javaTestFile('packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/Launch.java'), false)
+})
+
+test('a Ruby process start outside the chokepoint is found', () => {
+  const text = [
+    'output, status = Open3.capture2e("git", "status")',
+    'system("git", "status", exception: true)',
+    'pid = Process.spawn(environment, "git", chdir: root)',
+    'listing = `git ls-files`',
+    'listing = %x(git ls-files)',
+    'IO.popen(["git", "status"]) { |io| io.read }',
+    'exec "git", "status"',
+    'Kernel.spawn("git")',
+  ].join('\n')
+  assert.deepEqual(findings(text, ruby), [1, 2, 3, 4, 5, 6, 7, 8])
+})
+
+test('a Ruby comment, string, regular expression, heredoc or method of the same name starts nothing', () => {
+  const text = [
+    '# `git` runs with Open3.capture3(command)',
+    'advice = "use Launch, not system(\'git\') or `git`"',
+    'FORBIDDEN = /[<>:"|?*`]/',
+    'text = <<~TEXT',
+    '  Process.spawn("git") in a heredoc',
+    'TEXT',
+    'def exec(query) = query',
+    'connection.exec("SELECT 1")',
+    'options = {spawn: true, system: nil}',
+    '=begin',
+    'system("git")',
+    '=end',
+    'words = %w[system spawn exec]',
+  ].join('\n')
+  assert.deepEqual(findings(text, ruby), [])
+})
+
+test('a PHP process start outside the chokepoint is found', () => {
+  const text = [
+    '$process = proc_open([$git, "status"], $descriptors, $pipes);',
+    '$listing = shell_exec("git ls-files");',
+    'exec("git status", $output, $status);',
+    '\\passthru("git status");',
+    '$listing = `git ls-files`;',
+    'pcntl_exec("/usr/bin/git", ["status"]);',
+    "$handle = popen('git status', 'r');",
+    'system("git status");',
+  ].join('\n')
+  assert.deepEqual(findings(text, php), [1, 2, 3, 4, 5, 6, 7, 8])
+})
+
+test('a PHP comment, string, heredoc, attribute or method of the same name starts nothing', () => {
+  const text = [
+    '// proc_open([$git]) would start it unrecorded',
+    '# shell_exec("git")',
+    '#[Attribute] final class Launch {}',
+    '$advice = "use Launch::start, not proc_open(\'git\') or `git`";',
+    '$statement->exec("SELECT 1");',
+    'public static function exec(array $command): void {}',
+    '$text = <<<TEXT',
+    '    system("git") in a heredoc',
+    '    TEXT;',
+  ].join('\n')
+  assert.deepEqual(findings(text, php), [])
+})
+
+test('an Elixir process start outside the chokepoint is found', () => {
+  const text = [
+    '{output, 0} = System.cmd("git", ["status"])',
+    'port = Port.open({:spawn_executable, git}, [:binary])',
+    'listing = :os.cmd(~c"git ls-files")',
+    'System.shell("git status")',
+    'port = :erlang.open_port({:spawn, ~c"git"}, [])',
+  ].join('\n')
+  assert.deepEqual(findings(text, elixir), [1, 2, 3, 4, 5])
+})
+
+test('an Elixir comment, string, heredoc, sigil or character starts nothing', () => {
+  const text = [
+    '# System.cmd("git") would start it unrecorded',
+    'advice = "use Projections.Launch, not System.cmd"',
+    '@doc """',
+    'Port.open({:spawn_executable, git}) in a heredoc',
+    '"""',
+    'pattern = ~r/System\\.cmd|"/',
+    'hash = ?#',
+    'quote = ?"',
+    'Projections.Launch.cmd("Reading the revision with Git", git, ["ls-files"])',
+  ].join('\n')
+  assert.deepEqual(findings(text, elixir), [])
+})
+
+test('a Swift process start outside the chokepoint is found', () => {
+  const text = [
+    'let process = Process()',
+    'let other = Foundation.Process()',
+    'try Process.run(url, arguments: ["status"])',
+    'let task = NSTask()',
+    'posix_spawn(&pid, path, nil, nil, argv, envp)',
+    'let pipe = popen("git status", "r")',
+  ].join('\n')
+  assert.deepEqual(findings(text, swift), [1, 2, 3, 4, 5, 6])
+})
+
+test('a Swift comment, string or name that holds Process starts nothing', () => {
+  const text = [
+    '// let process = Process() would start it unrecorded',
+    '/* outer /* Process() nested */ still a comment: Process() */',
+    'let advice = "use Launch, not Process()"',
+    'let raw = #"a "Process()" raw string"#',
+    'let block = """',
+    '    Process() in a multiline string',
+    '    """',
+    'let pid = ProcessInfo.processInfo.processIdentifier',
+    'func isProcess(_ value: Any) -> Bool { false }',
+    'let process: Process? = nil',
+  ].join('\n')
+  assert.deepEqual(findings(text, swift), [])
+})
+
+test('the Ruby, PHP, Elixir and Swift sources read are the SDKs and the built-ins, tests, drivers and scripts aside', () => {
+  assert.equal(ruby.read('packages/extractors/sdk-ruby/lib/githubnext/projections/tools.rb'), true)
+  assert.equal(ruby.read('packages/extractors/sdk-ruby/rails/lib/githubnext/projections/rails/routes.rb'), true)
+  assert.equal(php.read('packages/extractors/sdk-php/src/ToolRunner.php'), true)
+  assert.equal(php.read('packages/extractors/sdk-php/cmd/laravel-routes/main.php'), true)
+  assert.equal(elixir.read('packages/extractors/sdk-elixir/lib/projections/git.ex'), true)
+  assert.equal(elixir.read('packages/extractors/sdk-elixir/cmd/ecto-schema/main.exs'), true)
+  assert.equal(swift.read('packages/extractors/sdk-swift/Sources/ProjectionsExtractor/Platform/ToolRunner.swift'), true)
+  assert.equal(swift.read('packages/extractors/swift-api/Sources/ProjectionsSwiftAPI/Build.swift'), true)
+  for (const [language, path] of [
+    [ruby, 'packages/extractors/sdk-ruby/test/tools_test.rb'],
+    [ruby, 'packages/extractors/sdk-ruby/conformance/driver.rb'],
+    [php, 'packages/extractors/sdk-php/tests/GitTreeTest.php'],
+    [php, 'packages/extractors/sdk-php/scripts/lint.php'],
+    [php, 'packages/extractors/php-public-api/tests/fixtures/corpus/packages/sdk/src/TokenWeights.php'],
+    [elixir, 'packages/extractors/sdk-elixir/test/tool_test.exs'],
+    [elixir, 'packages/extractors/sdk-elixir/conformance/driver.ex'],
+    [swift, 'packages/extractors/sdk-swift/Tests/ProjectionsExtractorTests/Watchdog.swift'],
+    [swift, 'packages/extractors/sdk-swift/Conformance/Sources/ProjectionsConformance/ResultFamily.swift'],
+    [swift, 'packages/extractors/sdk-swift/Package.swift'],
+    [swift, 'packages/cli/templates/swift/Extract.swift'],
+  ]) {
+    assert.equal(language.read(path), false, path)
+  }
+  for (const [testFile, path] of [
+    [rubyTestFile, 'packages/extractors/sdk-ruby/lib/githubnext/projections/launch.rb'],
+    [phpTestFile, 'packages/extractors/sdk-php/src/Launch.php'],
+    [elixirTestFile, 'packages/extractors/sdk-elixir/lib/projections/launch.ex'],
+    [swiftTestFile, 'packages/extractors/sdk-swift/Sources/ProjectionsExtractor/Platform/Launch.swift'],
+  ]) {
+    assert.equal(testFile(path), false, path)
+  }
 })

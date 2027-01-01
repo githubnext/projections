@@ -21,9 +21,6 @@ final class ToolRunner
     /** How long one wait for a pipe to be ready lasts, in microseconds, before the tool is asked whether it ended. */
     private const int WAIT_MICROSECONDS = 200_000;
 
-    /** How long to wait between asking whether a tool whose pipes closed has ended, in microseconds. */
-    private const int POLL_MICROSECONDS = 1_000;
-
     /** The signal that stops a tool at once. */
     private const int SIGKILL = 9;
 
@@ -36,7 +33,8 @@ final class ToolRunner
      * Runs `tool` with `arguments` in `directory` with exactly `environment`, writing `stdin` to it, and waits for it.
      * Its stdout is bounded to `limit` bytes (at most `Contract::MAX_STDOUT`): a tool that writes more fails, saying how
      * much it wrote, counted up to `Contract::MAX_STDOUT`. Only the end of its stderr is kept. `extractionLimit` is the
-     * extraction's limit when `limit` is the run's own, lower `maxStdout`.
+     * extraction's limit when `limit` is the run's own, lower `maxStdout`. It starts through `Launch`, recorded for
+     * `startedFor` when given (the SDK's own Git, whose failures its caller says), else for `purpose`.
      *
      * @param list<string> $arguments
      * @param array<string, string> $environment
@@ -52,6 +50,7 @@ final class ToolRunner
         int $limit,
         ?string $purpose,
         ?int $extractionLimit = null,
+        ?string $startedFor = null,
     ): ToolOutput {
         foreach ([$tool, ...$arguments] as $part) {
             if (!is_string($part) || str_contains($part, "\0")) {
@@ -66,17 +65,25 @@ final class ToolRunner
             self::checkBatchArguments($tool, $arguments);
         }
         $limit = min(max($limit, 0), Contract::MAX_STDOUT);
-        if (!is_dir($directory) || ($windows ? false : !self::found($tool, $directory, $environment['PATH'] ?? ''))) {
+        $startedFor ??= $purpose;
+        if (!is_dir($directory)) {
+            Launch::notStarted($tool, $startedFor, $directory, "The directory {$directory} doesn't exist");
+            throw new ToolNotStartedException($tool, $purpose);
+        }
+        $program = $windows ? $tool : self::found($tool, $directory, $environment['PATH'] ?? '');
+        if ($program === null) {
+            Launch::notStarted($tool, $startedFor, $directory, "No program {$tool} was found to run");
             throw new ToolNotStartedException($tool, $purpose);
         }
         // Windows selects on sockets alone, so the tool's output reaches the SDK through socket pairs there.
         $output = $windows ? ['socket'] : ['pipe', 'w'];
         $descriptors = [0 => $windows ? ['socket'] : ['pipe', 'r'], 1 => $output, 2 => $output];
-        $process = @proc_open([$tool, ...$arguments], $descriptors, $pipes, $directory, $environment, ['bypass_shell' => true]);
-        if (!is_resource($process)) {
+        try {
+            $launch = Launch::start([$tool, ...$arguments], $descriptors, $pipes, $startedFor, $directory, $environment, program: $program);
+        } catch (\RuntimeException) {
             throw new ToolNotStartedException($tool, $purpose);
         }
-        [$stdout, $written, $stderr, $status] = self::communicate($process, $pipes, $stdin, $limit);
+        [$stdout, $written, $stderr, $status] = self::communicate($launch, $pipes, $stdin, $limit);
         $stderr = ToolFailedException::tail($stderr, Contract::MAX_STDERR);
         if ($written > $limit) {
             throw new ToolOutputTooLargeException($tool, $limit, $written <= Contract::MAX_STDOUT ? $written : null, $purpose, $extractionLimit);
@@ -99,12 +106,11 @@ final class ToolRunner
      * stdout kept up to `limit` bytes, how much it wrote (counted up to past `Contract::MAX_STDOUT`, where it is
      * stopped), the end of its stderr, and how it ended.
      *
-     * @param resource $process
      * @param array<int, resource> $pipes
      *
      * @return array{string, int, string, array{signaled: bool, termsig: int, exitcode: int}}
      */
-    private static function communicate($process, array $pipes, string $stdin, int $limit): array
+    private static function communicate(Launch $launch, array $pipes, string $stdin, int $limit): array
     {
         foreach ($pipes as $pipe) {
             stream_set_blocking($pipe, false);
@@ -121,7 +127,7 @@ final class ToolRunner
         while ($pipes !== []) {
             if (!isset($pipes[1]) && !isset($pipes[2])) {
                 // Its output closed, it may still read its input; ended with its input unread, the rest has no reader.
-                $status = proc_get_status($process);
+                $status = $launch->status();
                 if (!$status['running']) {
                     break;
                 }
@@ -154,7 +160,7 @@ final class ToolRunner
                         }
                         if ($written > Contract::MAX_STDOUT) {
                             // Stop the tool rather than read on: what it wrote is already too much.
-                            proc_terminate($process, self::SIGKILL);
+                            $launch->stop(self::SIGKILL);
                             $ended = true;
                         }
                     }
@@ -179,38 +185,32 @@ final class ToolRunner
         foreach ($pipes as $pipe) {
             fclose($pipe);
         }
-        // How it ended is known only from the first status that says it isn't running.
-        while ($status === null || $status['running']) {
-            $status = proc_get_status($process);
-            if ($status['running']) {
-                usleep(self::POLL_MICROSECONDS);
-            }
-        }
-        proc_close($process);
+        $status = $launch->wait();
+        $launch->close();
 
         return [$stdout, $written, $stderr, $status];
     }
 
     /**
-     * Whether `tool` is a program to start in `directory`: a path to an executable file, relative to it, or one a
-     * directory of `path` holds.
+     * The program `tool` starts in `directory`: a path to an executable file, relative to it, or one a directory of
+     * `path` holds; null when there is none.
      */
-    private static function found(string $tool, string $directory, string $path): bool
+    private static function found(string $tool, string $directory, string $path): ?string
     {
         if (str_contains($tool, '/')) {
             // A relative path is the tool's own directory's.
             $program = str_starts_with($tool, '/') ? $tool : "{$directory}/{$tool}";
 
-            return is_file($program) && is_executable($program);
+            return is_file($program) && is_executable($program) ? $program : null;
         }
-        foreach (explode(PATH_SEPARATOR, $path) as $directory) {
-            $candidate = ($directory === '' ? '.' : $directory) . '/' . $tool;
+        foreach (explode(PATH_SEPARATOR, $path) as $entry) {
+            $candidate = ($entry === '' ? '.' : $entry) . '/' . $tool;
             if (is_file($candidate) && is_executable($candidate)) {
-                return true;
+                return $candidate;
             }
         }
 
-        return false;
+        return null;
     }
 
     /**

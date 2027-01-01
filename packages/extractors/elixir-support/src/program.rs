@@ -9,7 +9,7 @@
 
 use anyhow::{Context as _, Result};
 use projections_extractor_sdk::programs::{self, repository_directories as repositories};
-use projections_extractor_sdk::{Context, Diagnostic, Failed, Scratch, exported, fail, numbers, take_warnings};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Scratch, exported, fail, launch, numbers, take_warnings};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -140,7 +140,7 @@ pub struct Program {
 pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     let (main, directories) = located(cx, program)?;
     let scratch = Scratch::temporary("elixir")?;
-    let (environment, path) = environment(cx)?;
+    let (mut environment, path) = environment(cx)?;
     let elixir = machine_elixir(cx, program.id, &scratch.0, &environment, path.as_deref())?;
     // The program lists the revision's files as this context does, whoever made the request.
     let listing = scratch.0.join(LISTING);
@@ -153,6 +153,11 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     }
     let bootstrap = scratch.0.join(BOOTSTRAP_FILE);
     std::fs::write(&bootstrap, BOOTSTRAP)?;
+    // The program reports what it started (its Git and tools) beside its extraction or failure report when this extractor
+    // does.
+    if launch::reporting() {
+        environment.insert(launch::REPORT_STARTED.to_owned(), "1".to_owned());
+    }
     let output = cx
         .tool(elixir.to_string_lossy())
         .arg(bootstrap.to_string_lossy())
@@ -171,6 +176,7 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
         for warning in take_warnings(object) {
             cx.warn(warning);
         }
+        launch::adopt_reported(object);
     }
     numbers::read_written(&mut value);
     let value = exported(value, program.schema)?;

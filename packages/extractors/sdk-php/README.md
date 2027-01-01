@@ -96,6 +96,17 @@ the base environment and the variables the definition grants:
 Its stdout is bounded by the definition's `execution.maxOutputBytes` and the end
 of its stderr is kept; a failure is a `ToolException`.
 
+The PHP SDK starts programs through one recorded place, so a run lists what that
+code started: `Launch::start`, which `$request->run` and the SDK's own Git start
+through. Use it directly only for what `$request->run` can't run, such as a
+program the extractor speaks to while it runs. Each start is recorded (program,
+purpose, directory, how it ended; `Launch::started()` reads the record), and the
+extractor reports them as `started` beside its extraction or failure report when
+the runner asks
+([the programs an extractor started](../../../docs/contracts/extractor-started.md)).
+The list is an audit trail of that code, not a guarantee: what those programs
+start, and what third-party libraries start internally, is invisible to it.
+
 ## Reading the revision
 
 `$request->files()` lists the project's files: the runner's listing, a commit's

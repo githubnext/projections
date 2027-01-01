@@ -314,7 +314,21 @@ Left out:
   `start()` in the Java SDK's, and `Process.Start` and a `new Process` in the
   .NET SDK's, each outside its `Launch` and the tests and conformance drivers. A
   `ProcessBuilder` or `ProcessStartInfo` only configures a program, which
-  `Launch` starts.
+  `Launch` starts. The Ruby, PHP, Elixir and Swift SDKs start programs through
+  one recorded place each too: `Launch`
+  (`sdk-ruby/lib/githubnext/projections/launch.rb`), `Launch::start`
+  (`sdk-php/src/Launch.php`), `Projections.Launch`
+  (`sdk-elixir/lib/projections/launch.ex`) and `Launch.start`
+  (`sdk-swift/Sources/ProjectionsExtractor/Platform/Launch.swift`). The script
+  flags Open3, `Kernel#system`, `spawn` and `exec`, `Process.spawn`, `IO.popen`,
+  backticks and `%x` in Ruby; `proc_open`, `exec`, `shell_exec`, `passthru`,
+  `system`, `popen`, `pcntl_exec` and backticks in PHP; `System.cmd`,
+  `System.shell`, `Port.open`, `:os.cmd` and `:erlang.open_port` in Elixir; and
+  a `Process()`, `NSTask`, `posix_spawn` and the C library's `exec*`, `popen`
+  and `system` in Swift, each in the extractors' sources outside its `Launch`
+  and the tests, conformance drivers and the PHP SDK's lint script. A Swift
+  `Process` is made only in `Launch.start`, which takes the program, its
+  arguments and a block that configures the rest.
 - `no-restricted-properties` forbids Playwright's `waitForTimeout`: a fixed
   sleep is too long on a fast machine and too short on a slow one. Wait for what
   the test needs instead: a web-first assertion, `expect.poll` or

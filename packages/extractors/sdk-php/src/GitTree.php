@@ -41,7 +41,7 @@ final class GitTree
     private readonly array $entries;
 
     /** The running `git cat-file --batch`, started by the first read. */
-    private mixed $batch = null;
+    private ?Launch $batch = null;
 
     /**
      * The batch's standard input and output.
@@ -67,7 +67,7 @@ final class GitTree
         $this->entries = $this->listed();
     }
 
-    /** Ends the `git cat-file --batch`, if a read started one. */
+    /** Ends the `git cat-file --batch`, if a read started one: stopped by this reader, as the record says. */
     public function __destruct()
     {
         if ($this->batch === null) {
@@ -76,8 +76,8 @@ final class GitTree
         foreach ($this->pipes as $pipe) {
             fclose($pipe);
         }
-        proc_terminate($this->batch);
-        proc_close($this->batch);
+        $this->batch->stop();
+        $this->batch->close();
         $this->batch = null;
         $this->pipes = [];
     }
@@ -161,7 +161,7 @@ final class GitTree
         $process = $this->started(['ls-tree', '-r', '-z', '--full-tree', $this->tree], $descriptors, $pipes);
         $listing = stream_get_contents($pipes[1]);
         fclose($pipes[1]);
-        $code = proc_close($process);
+        $code = $process->close();
         if ($code !== 0) {
             // What Git wrote is the run's log, never the failure the extractor reports.
             rewind($stderr);
@@ -223,10 +223,8 @@ final class GitTree
      * @param list<string> $arguments
      * @param array<int, mixed> $descriptors
      * @param array<int, resource>|null $pipes
-     *
-     * @return resource
      */
-    private function started(array $arguments, array $descriptors, ?array &$pipes): mixed
+    private function started(array $arguments, array $descriptors, ?array &$pipes): Launch
     {
         $command = [Git::program(), '--git-dir', $this->directory, '--no-pager', '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', ...$arguments];
         $environment = [
@@ -238,12 +236,11 @@ final class GitTree
             'GIT_TERMINAL_PROMPT' => '0',
             'GIT_NO_LAZY_FETCH' => '1',
         ];
-        $process = @proc_open($command, $descriptors, $pipes, null, $environment, ['bypass_shell' => true]);
-        if (!is_resource($process)) {
+        try {
+            return Launch::start($command, $descriptors, $pipes, Git::PURPOSE, null, $environment);
+        } catch (\RuntimeException) {
             throw new \RuntimeException(self::NOT_STARTED);
         }
-
-        return $process;
     }
 
     /** Up to `count` bytes of `stream`, fewer only when it ends first. */

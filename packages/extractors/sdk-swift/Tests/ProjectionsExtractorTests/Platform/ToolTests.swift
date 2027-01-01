@@ -120,6 +120,27 @@
             #expect(text == Limits.omitted + "third")
         }
 
+        @Test func recordsALaunchWithHowItEndedAndReportsItOnlyWhenAsked() throws {
+            // Found by purpose: other tests start programs at the same time.
+            let purpose = "Exiting \(UUID().uuidString)"
+            _ = try? request.run(ToolCommand("sh", ["-c", "exit 3"], purpose: purpose))
+            let missing = "Missing \(UUID().uuidString)"
+            _ = try? request.run(ToolCommand("no-such-tool-anywhere", purpose: missing))
+            let exited = try #require(Launch.started.last { $0.purpose == purpose })
+            #expect(exited.program == "/bin/sh" || exited.program.hasSuffix("/sh"))
+            #expect(exited.outcome == .exited && exited.exitCode == 3 && exited.reason == nil)
+            let notStarted = try #require(Launch.started.last { $0.purpose == missing })
+            #expect(notStarted.outcome == .notStarted && notStarted.reason != nil)
+
+            let document = Data("{\"protocolVersion\":0}".utf8)
+            #expect(Launch.reported(in: document, reporting: false) == document)
+            for written in [document, Data("{}".utf8)] {
+                let reported = try JSONValue.parse(Launch.reported(in: written, reporting: true)).objectValue
+                let starts = reported?.array("started")?.compactMap(\.objectValue) ?? []
+                #expect(starts.contains { $0.string("purpose") == purpose && $0.string("outcome") == "exited" })
+            }
+        }
+
         @Test func refusesAnUntrustedRun() throws {
             var json = try JSONValue.parse(ProjectionsExtractorTests.request()).objectValue ?? [:]
             json["capabilities"] = ["trusted": false, "network": false]

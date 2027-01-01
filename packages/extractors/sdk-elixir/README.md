@@ -59,6 +59,17 @@ the failure report as `words`, messages of the SDKs' catalog
 language; one from `Projections.Extractor.fail/2`, or with
 `summaries: :messages`, has none.
 
+The Elixir SDK starts programs through one recorded place, so a run lists what
+that code started: `Projections.Launch` (`cmd/3` and `open/3`), which
+`Projections.Request.run/4` and the SDK's own Git start through. Use it directly
+only for what `Projections.Request.run/4` can't run. Each start is recorded
+(program, purpose, directory, how it ended; `Projections.Launch.started/0`), and
+the extractor reports them as `started` beside its extraction or failure report
+when the runner asks
+([the programs an extractor started](../../../docs/contracts/extractor-started.md)).
+The list is an audit trail of that code, not a guarantee: what those programs
+start, and what third-party libraries start internally, is invisible to it.
+
 ## Installing
 
 Until it is on Hex
@@ -98,6 +109,8 @@ tar -xOf githubnext_projections-VERSION.tar contents.tar.gz | tar -xz -C deps-lo
   output (`run/4`), token estimates (`estimate_tokens/3`), and the finished
   extraction (`finish/2`, `write/3`). A request keeps what the extractor reports
   to it, so any process may read it and warn through it.
+- `Projections.Launch`: the one place the SDK starts programs (`cmd/3`,
+  `open/3`), and the record of those it started (`started/0`).
 - `Projections.Diagnostic`: a located message, for a warning or the first error
   of a failure.
 - `Projections.Pipeline`, `Projections.Stage`, `Projections.Graph` and

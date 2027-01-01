@@ -21,6 +21,9 @@ final class Git
     /** What a step that needs Git fails with when the bridge found none. */
     public const NEEDED = 'git is needed on PATH, outside the repository: install Git';
 
+    /** Why the SDK starts Git, as the record of the programs it started says it (`Launch`). */
+    public const PURPOSE = 'Reading the revision with Git';
+
     private function __construct() {}
 
     /**
@@ -50,7 +53,7 @@ final class Git
     public static function output(array $arguments, string $directory): string
     {
         try {
-            return ToolRunner::run(self::program(), $arguments, $directory, '', getenv(), Contract::MAX_STDOUT, null)->stdout;
+            return ToolRunner::run(self::program(), $arguments, $directory, '', getenv(), Contract::MAX_STDOUT, null, startedFor: self::PURPOSE)->stdout;
         } catch (ToolException $failed) {
             throw new \RuntimeException("Git couldn't list the revision's files in {$directory}: {$failed->getMessage()}", 0, $failed);
         }

@@ -33,6 +33,32 @@ final class Publishing
     }
 
     /**
+     * `document` (an extraction or a failure report, a JSON object) with `started`, the programs this process started
+     * (`Launch::started`), when the runner asks for it (`Launch::REPORT_STARTED`) and there is any; otherwise as it
+     * is, as a runner that doesn't ask would reject the name.
+     */
+    public static function withStarted(string $document): string
+    {
+        $started = Launch::started();
+        if (!Launch::reporting() || $started === []) {
+            return $document;
+        }
+        $body = rtrim($document, " \t\r\n");
+        if (!str_ends_with($body, '}')) {
+            return $document;
+        }
+        $open = rtrim(substr($body, 0, -1), " \t\r\n");
+        $separator = $open === '{' ? '' : ',';
+        $joined = $open . $separator . '"started":' . Json::encode($started) . '}' . substr($document, strlen($body));
+        // A JSON object still: the record is what the runner reads, never what breaks the document.
+        if (!json_validate($joined)) {
+            return $document;
+        }
+
+        return $joined;
+    }
+
+    /**
      * Publishes `document`, whole: to `target`'s file, written to `<file>.tmp` (which must not exist), closed, then
      * renamed to it; else to `stdout`.
      *

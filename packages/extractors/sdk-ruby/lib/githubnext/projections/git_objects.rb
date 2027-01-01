@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "open3"
-
 module GitHubNext
   module Projections
     # The examined revision read from Git's object store, with nothing on disk (`repository.mode` `git-objects`): its
@@ -66,13 +64,18 @@ module GitHubNext
         @lock.synchronize do
           next unless @batch
 
-          input, output, thread = @batch
+          input, output, thread, start = @batch
+          # Git ended on its own, or this reader ends it by closing its input.
+          ended = !thread.alive?
           [input, output].each { |io| io.close unless io.closed? }
-          thread.join
+          status = thread.value
+          ended ? start.ended(status) : start.stopped
           @batch = nil
         end
       end
 
+      # Why the SDK starts Git, as the record of the programs started says it (`Projections.started`).
+      GIT_PURPOSE = "Reading the revision with Git"
       # The variable a Projections bridge sets to the absolute path of the Git it found outside the examined repository,
       # and its value when it found none.
       GIT_VARIABLE = "PROJECTIONS_GIT"
@@ -119,8 +122,8 @@ module GitHubNext
       # Each file of the tree, by its repository-relative path: its mode and blob.
       def listed
         begin
-          output, error, status = Open3.capture3(*GitObjects.git(@directory, "ls-tree", "-r", "-z", "--full-tree", @tree),
-                                                 stdin_data: "", binmode: true)
+          output, error, status = Launch.capture3(*GitObjects.git(@directory, "ls-tree", "-r", "-z", "--full-tree", @tree),
+                                                  purpose: GIT_PURPOSE, stdin_data: "", binmode: true)
         rescue SystemCallError
           raise RequestError, "Could not start git, which reading the revision needs"
         rescue IOError => error
@@ -179,9 +182,10 @@ module GitHubNext
       # The `git cat-file --batch` that reads blob IDs from its standard input, started when first needed.
       def started
         @batch ||= begin
-          input, output, thread = Open3.popen2(*GitObjects.git(@directory, "cat-file", "--batch"), err: File::NULL)
+          input, output, thread, start = Launch.popen2(*GitObjects.git(@directory, "cat-file", "--batch"),
+                                                       purpose: GIT_PURPOSE, err: File::NULL)
           [input, output].each(&:binmode)
-          [input, output, thread]
+          [input, output, thread, start]
         rescue SystemCallError
           raise IOError, "Could not start git, which reading the revision needs"
         end

@@ -5,7 +5,7 @@ import Foundation
 final class GitBlobs: @unchecked Sendable {
     private let tree: GitTree
     private let lock = NSLock()
-    private var process: Process?
+    private var launch: Launch?
     private var input: FileHandle?
     private var output: FileHandle?
     private var buffer: [UInt8] = []
@@ -15,8 +15,8 @@ final class GitBlobs: @unchecked Sendable {
     }
 
     deinit {
-        if let process, process.isRunning {
-            process.terminate()
+        if let launch, launch.process.isRunning {
+            launch.stop()
         }
     }
 
@@ -62,28 +62,28 @@ final class GitBlobs: @unchecked Sendable {
 
     /// The `git cat-file --batch` that reads blob IDs from its stdin, started when first needed.
     private func start() throws {
-        guard process == nil else { return }
+        guard launch == nil else { return }
         guard let program = ToolPath.resolved("git", environment: ProcessInfo.processInfo.environment, directory: ".")
         else {
+            Launch.notStarted("git", purpose: Launch.gitPurpose, directory: "", reason: "No program named git on PATH")
             throw ExtractorInputError(message: "Could not start git, which reading the revision needs", path: "")
         }
         // A batch that ends early fails the read writing to it, rather than ending the extractor by SIGPIPE.
         ToolRunner.ignoreBrokenPipes()
-        let started = Process()
-        started.executableURL = URL(fileURLWithPath: program)
-        started.arguments = GitTree.arguments(tree.directory, ["cat-file", "--batch"])
-        started.environment = GitTree.environment
         let stdin = Pipe()
         let stdout = Pipe()
-        started.standardInput = stdin
-        started.standardOutput = stdout
-        started.standardError = FileHandle.nullDevice
         do {
-            try started.run()
+            launch = try Launch.start(
+                program, GitTree.arguments(tree.directory, ["cat-file", "--batch"]), environment: GitTree.environment,
+                purpose: Launch.gitPurpose
+            ) { process in
+                process.standardInput = stdin
+                process.standardOutput = stdout
+                process.standardError = FileHandle.nullDevice
+            }
         } catch {
             throw ExtractorInputError(message: "Could not start git, which reading the revision needs", path: "")
         }
-        process = started
         input = stdin.fileHandleForWriting
         output = stdout.fileHandleForReading
     }

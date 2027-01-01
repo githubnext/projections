@@ -46,7 +46,7 @@ module GitHubNext
       # one that can't be published (its file unwritable, say) is said on `log`, and the failure still ends the
       # extractor.
       def publish(target, report, io, log = $stderr)
-        Publishing.publish(target, Json.generate(report), io)
+        Publishing.publish(target, Json.generate(Starts.reported(report)), io)
       rescue StandardError => error
         begin
           log.write("error: the failure report could not be published: #{error.message}\n")

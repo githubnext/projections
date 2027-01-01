@@ -6,10 +6,13 @@ import Foundation
 final class ProcessExit: @unchecked Sendable {
     private let exited = DispatchSemaphore(value: 0)
 
-    /// Watches `process`, which mustn't have started yet.
-    init(_ process: Process) {
+    /// Watches `process`, which mustn't have started yet, running `ended` when it exits, before ``wait()`` returns.
+    init(_ process: Process, then ended: (@Sendable (Process) -> Void)? = nil) {
         let exited = exited
-        process.terminationHandler = { _ in exited.signal() }
+        process.terminationHandler = { process in
+            ended?(process)
+            exited.signal()
+        }
     }
 
     /// Waits until the process has exited.

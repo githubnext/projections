@@ -140,11 +140,19 @@ defmodule Projections.Tool do
     if windows?(), do: check_batch_arguments(tool, arguments)
     environment = Keyword.fetch!(options, :environment)
     program = executable(tool, cwd, environment["PATH"])
-    unless program && File.dir?(cwd), do: raise(ToolNotStartedError, tool: tool, purpose: purpose)
+    unstarted(tool, program, cwd, purpose)
     limit = options |> Keyword.fetch!(:limit) |> max(0) |> min(Contract.max_stdout())
 
     {output, counted, status, stderr} =
-      Projections.ToolProcess.run(program, arguments, cwd, environment, options[:stdin], limit)
+      Projections.ToolProcess.run(
+        program,
+        arguments,
+        cwd,
+        environment,
+        options[:stdin],
+        limit,
+        purpose
+      )
 
     cond do
       status == :not_started ->
@@ -180,6 +188,20 @@ defmodule Projections.Tool do
   end
 
   defp windows?, do: match?({:win32, _}, :os.type())
+
+  # Raises for `tool` when it found no program, or its directory `cwd` isn't one, recorded as not started
+  # (Projections.Launch).
+  defp unstarted(tool, nil, cwd, purpose) do
+    Projections.Launch.not_started(tool, purpose, cwd, "No program #{tool} was found")
+    raise ToolNotStartedError, tool: tool, purpose: purpose
+  end
+
+  defp unstarted(tool, program, cwd, purpose) do
+    unless File.dir?(cwd) do
+      Projections.Launch.not_started(program, purpose, cwd, "No directory #{cwd}")
+      raise ToolNotStartedError, tool: tool, purpose: purpose
+    end
+  end
 
   # The program `tool` names: a path (relative to `cwd`), or a name found on the tool's `PATH`.
   defp executable(tool, cwd, path) do

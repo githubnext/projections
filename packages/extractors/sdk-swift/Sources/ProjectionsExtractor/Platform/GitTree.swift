@@ -86,23 +86,24 @@ struct GitTree: Sendable {
     private static func git(_ directory: String, _ arguments: [String]) throws -> Data {
         guard let program = ToolPath.resolved("git", environment: ProcessInfo.processInfo.environment, directory: ".")
         else {
+            Launch.notStarted("git", purpose: Launch.gitPurpose, directory: "", reason: "No program named git on PATH")
             throw ProtocolError("Could not start git, which reading the revision needs")
         }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: program)
-        process.arguments = GitTree.arguments(directory, arguments)
-        process.environment = environment
-        process.standardInput = FileHandle.nullDevice
         let output = Pipe()
-        process.standardOutput = output
-        let ended = ProcessExit(process)
+        let launch: Launch
         do {
-            try process.run()
+            launch = try Launch.start(
+                program, GitTree.arguments(directory, arguments), environment: environment, purpose: Launch.gitPurpose
+            ) { process in
+                process.standardInput = FileHandle.nullDevice
+                process.standardOutput = output
+            }
         } catch {
             throw ProtocolError("Could not start git, which reading the revision needs")
         }
         let data = output.fileHandleForReading.readDataToEndOfFile()
-        ended.wait()
+        launch.wait()
+        let process = launch.process
         guard process.terminationReason == .exit, process.terminationStatus == 0 else {
             throw ProtocolError("git exited with exit code \(process.terminationStatus)")
         }

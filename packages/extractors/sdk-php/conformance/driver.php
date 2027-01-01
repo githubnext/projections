@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 // The PHP SDK's conformance driver (docs/contracts/extractors.md#conformance): reads one case, `{"family", "case"}`, on
 // stdin and writes `{"value"}` or `{"error"}` on stdout. Every case runs in this process through the SDK's public API,
-// but a result case, whose extractor runs as a process of its own (`--result`) as the runner runs one. Not part of the
-// package the SDK ships.
+// but a result case and a started case, whose extractor runs as a process of its own (`--result`, `--started`) as the
+// runner runs one. Not part of the package the SDK ships.
 
 require __DIR__ . '/../autoload.php';
 
@@ -14,6 +14,7 @@ use GitHubNext\Projections\Extractor\ExactNumber;
 use GitHubNext\Projections\Extractor\Extractor;
 use GitHubNext\Projections\Extractor\Generations;
 use GitHubNext\Projections\Extractor\Json;
+use GitHubNext\Projections\Extractor\Launch;
 use GitHubNext\Projections\Extractor\Pipeline;
 use GitHubNext\Projections\Extractor\Request;
 use GitHubNext\Projections\Extractor\Schema\Extraction;
@@ -390,8 +391,54 @@ function publishing(): never
     exit($exit);
 }
 
+/**
+ * A started case: its extractor run as a process of its own, as `Extractor::run` runs one, with the runner's
+ * `PROJECTIONS_REPORT_STARTED` only when the case reports. Its answer is its exit status and the document it wrote.
+ */
+function started(stdClass $case): mixed
+{
+    $environment = getenv();
+    unset($environment[Launch::REPORT_STARTED]);
+    $environment[CASE_VARIABLE] = Json::encode($case);
+    if ($case->report) {
+        $environment[Launch::REPORT_STARTED] = '1';
+    }
+    $process = proc_open([PHP_BINARY, '-n', __FILE__, '--started'], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => STDERR], $pipes, null, $environment);
+    fwrite($pipes[0], Json::encode($case->stdin));
+    fclose($pipes[0]);
+    $stdout = stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+    $exit = proc_close($process);
+    try {
+        $document = Json::decode($stdout);
+    } catch (JsonException $error) {
+        throw new RuntimeException("the extractor wrote no document: {$error->getMessage()} ({$stdout})", 0, $error);
+    }
+
+    return (object) ['exit' => $exit, 'document' => $document];
+}
+
+/**
+ * A started case's extractor, run as this process: it runs each tool with the tool runner, in the project's directory,
+ * given its purpose when it has one, then returns an extraction with no items; the first tool that fails fails it.
+ */
+function starting(): never
+{
+    $case = Json::decode(getenv(CASE_VARIABLE));
+    Extractor::run(static function (Request $request) use ($case): array {
+        foreach ($case->tools as $tool) {
+            $request->run($tool->command[0], array_slice($tool->command, 1), purpose: $tool->purpose ?? null, requireTrust: false);
+        }
+
+        return ['entities' => []];
+    });
+}
+
 if (in_array('--result', $argv, true)) {
     publishing();
+}
+if (in_array('--started', $argv, true)) {
+    starting();
 }
 
 $given = Json::decode(stream_get_contents(STDIN));
@@ -402,6 +449,7 @@ $families = [
     'contract' => contract(...),
     'failures' => failures(...),
     'result' => result(...),
+    'started' => started(...),
     'tokens' => tokens(...),
     'composition' => composition(...),
     'preservation' => preservation(...),

@@ -416,3 +416,37 @@ def generated(context):
         if directory["label"] == "generated" and context.entity(directory["id"]):
             context.remove(directory["id"])
 ```
+
+## Renderer scenarios
+
+`renderer-scenarios` offers the same, as `@projections/scenario-catalog`:
+`"extractor": {"builtin": "renderer-scenarios", "script": "<path>.star"}`. Its
+`options` are `include` and `exclude`, as the definition gives them. The CLI
+runs a script as the built-in, so scenarios with a before and after keep their
+comparisons.
+
+- **`load("@projections/scenario-catalog", "scenarios")`** gives
+  `scenarios.defaults(options)`; the stage names `scenarios.FILES`,
+  `scenarios.DOCUMENTS` and `scenarios.ENTITIES`; a factory for each
+  (`scenarios.files(include = None, exclude = None)`, `scenarios.documents()`,
+  `scenarios.entities()`); and `scenarios.VERSION`. The files stage's factory
+  reads its options as the definition's inputs of the same names.
+- **The context** is the graph context the lockfile readers share (above), over
+  the documents (`kind = "scenarios"`) and their scenarios
+  (`kind = "scenario"`), after `scenarios.ENTITIES`. What the documents say of
+  each (a scenario's `renderer`, `group`, `description`, `extraction`,
+  `comparison` and the rest) stays as they say it, and only the entities stage
+  draws a `contains` relationship. Removing a document removes its scenarios.
+
+```python
+load("@projections/scenario-catalog", "scenarios")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return scenarios.defaults(options).after(scenarios.ENTITIES, stage("acme/drafts", drafts))
+
+def drafts(context):
+    for scenario in context.entities(kind = "scenario"):
+        if scenario["label"].startswith("Draft: "):
+            context.remove(scenario["id"])
+```

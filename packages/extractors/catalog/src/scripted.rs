@@ -140,6 +140,11 @@ const SCRIPTED: &[Scripted] = &[
         module: projections_extractor_repository_map::SCRIPT_MODULE,
         collect: projections_extractor_repository_map::collect_script,
     },
+    Scripted {
+        id: projections_extractor_renderer_scenarios::ID,
+        module: projections_extractor_renderer_scenarios::SCRIPT_MODULE,
+        collect: projections_extractor_renderer_scenarios::collect_script,
+    },
 ];
 
 /// The IDs of the built-in extractors that offer scripts.

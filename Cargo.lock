@@ -3191,11 +3191,14 @@ dependencies = [
 name = "projections-extractor-scenario-catalog"
 version = "0.16.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-engine",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "regex",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 

@@ -94,6 +94,40 @@ The [`scenario-catalog` README](../scenario-catalog/README.md) describes the
 reader, the document and scenario model, the stages and the complete example its
 extension conformance test runs.
 
+**Without Rust (experimental):** a convention can be a
+[Starlark script](../../../docs/guides/starlark-modules.md#renderer-scenarios)
+the CLI runs itself, with no toolchain or build. It runs as the built-in does,
+so scenarios with a before and after keep their comparisons. Its stage goes
+after the entities stage and gets the shared graph context: it reads the
+documents and scenarios, sets values of its own, removes a scenario or a
+document with its scenarios, and reports warnings. What the documents say (a
+scenario's renderer, group, extraction or comparison) stays as they say it, and
+only the entities stage draws which document contains which scenario. The
+definition names the built-in and the script, and runs with `--trust`:
+
+```python
+load("@projections/scenario-catalog", "scenarios")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return scenarios.defaults(options).after(scenarios.ENTITIES, stage("acme/reviewers", reviewers))
+
+def reviewers(context):
+    for scenario in context.entities(kind = "scenario"):
+        context.value(scenario["id"], "reviewer", "design")
+```
+
+```json
+{
+  "id": "renderer-gallery",
+  "extractor": { "builtin": "renderer-scenarios", "script": ".github/projections/renderer-gallery/extract.star" },
+  "renderer": "gallery"
+}
+```
+
+[`tests/script.rs`](tests/script.rs) checks that a script's convention gives
+exactly the extraction the same stage in Rust does.
+
 ## Tests
 
 `tests/scenarios.rs` checks what each scenario's entity holds: its renderer and

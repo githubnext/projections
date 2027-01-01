@@ -109,8 +109,13 @@ jobs:
             --jq '.actions_caches[] | select(.ref | test("^refs/pull/[0-9]+/(merge|head)$")) | .id')
           deleted=0
           for id in $ids; do
-            gh cache delete "$id"
-            deleted=$((deleted + 1))
+            # One evicted since it was listed is gone already; any other failure stops the step.
+            if output=$(gh cache delete "$id" 2>&1); then
+              deleted=$((deleted + 1))
+            elif [[ "$output" != *"Could not find a cache matching"* ]]; then
+              echo "$output" >&2
+              exit 1
+            fi
           done
           echo "Deleted $deleted pull request CodeQL dependency caches"
       - name: Delete main's superseded caches
@@ -135,7 +140,12 @@ jobs:
             replacement="${BASH_REMATCH[2]}"
             grep -qx "$id" <<< "$main" || continue
             grep -qx "$replacement" <<< "$main" || continue
-            gh cache delete "$id"
-            deleted=$((deleted + 1))
+            # One evicted since it was listed is gone already; any other failure stops the step.
+            if output=$(gh cache delete "$id" 2>&1); then
+              deleted=$((deleted + 1))
+            elif [[ "$output" != *"Could not find a cache matching"* ]]; then
+              echo "$output" >&2
+              exit 1
+            fi
           done
           echo "Deleted $deleted of main's superseded caches"

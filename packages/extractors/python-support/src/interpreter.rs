@@ -3,7 +3,7 @@
 //! through `PATH` and symlinks, before it runs, and one inside the repository is passed over ([`resolve`]).
 
 use anyhow::{Result, bail};
-use projections_extractor_sdk::programs;
+use projections_extractor_sdk::programs::{self, NoInterpreter};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
@@ -11,31 +11,21 @@ use std::path::{Path, PathBuf};
 /// `py -3` launcher on Windows.
 pub const DEFAULT_LAUNCHERS: [&[&str]; 3] = [&["python3"], &["python"], &["py", "-3"]];
 
-/// The first file named `program` on `path` outside `repositories` (canonical directories), found as the runner finds a
-/// program it starts without trust ([`programs::search`]): never in a relative directory of `path`, which names a
-/// different directory from each place a program runs, nor in, or linking into, one of `repositories` or another place
-/// their repository holds code (its other worktrees, its main checkout, its common Git directory).
+/// The first file `program` names on `path` outside `repositories` (canonical directories), by the SDK's rule for an
+/// interpreter ([`programs::interpreter`]): `program` itself, on Windows `program.exe`, whether the name is dotted
+/// (`python3.12`) or not, approved as the runner approves a program it starts without trust ([`programs::admissible`]).
+/// Never in a relative directory of `path`, which names a different directory from each place a program runs, nor in, or
+/// linking into, one of `repositories` or another place their repository holds code (its other worktrees, its main
+/// checkout, its common Git directory).
 pub fn resolve(program: &str, path: Option<&str>, repositories: &[PathBuf]) -> Result<PathBuf> {
     let excluded: Vec<&Path> = repositories.iter().map(PathBuf::as_path).collect();
-    let path = OsStr::new(path.unwrap_or_default());
-    // On Windows an interpreter is an `.exe`, never a batch file of its name earlier on `PATH` (a version manager's
-    // shim), which the bridge doesn't start and `projections doctor` never asks its version.
-    let name = if cfg!(windows) && programs::is_bare(program) {
-        format!("{program}.exe")
-    } else {
-        program.to_owned()
-    };
-    if let Some(file) = programs::search(&name, path, cfg!(windows), Some(&excluded)) {
-        return Ok(file);
-    }
-    // Why not: one of its name in an absolute directory of `path` is inside, else there is none.
-    let absolute = std::env::join_paths(std::env::split_paths(path).filter(|directory| directory.is_absolute()))?;
-    match programs::search(&name, &absolute, cfg!(windows), None) {
-        Some(file) => bail!(
+    match programs::interpreter(program, OsStr::new(path.unwrap_or_default()), cfg!(windows), &excluded) {
+        Ok(file) => Ok(file),
+        Err(NoInterpreter::OnlyExcluded(file)) => bail!(
             "{program} is on PATH only inside the repository ({}), which controls what it runs",
             file.display()
         ),
-        None => bail!("{program} isn't on PATH"),
+        Err(NoInterpreter::Missing) => bail!("{program} isn't on PATH"),
     }
 }
 

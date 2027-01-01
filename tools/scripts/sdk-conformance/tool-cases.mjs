@@ -4,6 +4,7 @@ import {existsSync} from 'node:fs'
 import {basename} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
 import {RAN_SUFFIX} from './prepare.mjs'
+import {wordsVerdict} from './words.mjs'
 
 /**
  * Why a failures case whose tools were given and wrote `secrets` fails: its report repeats one, or isn't a failure with
@@ -43,9 +44,12 @@ export function failuresVerdict(testCase, answer, matched) {
   const {words: _expectedWords, ...expected} = testCase.expected
   const judged = {...testCase, expected}
   // Secrets are kept out of the whole report, its words' arguments included.
-  if (testCase.secrets || testCase.summaryStartsWith || testCase.summaryOfType || testCase.summaryIncludes) {
-    return keptSecrets(judged, {...answer, value})
-  } else return matched({...answer, value: worded}, judged)
+  const rest =
+    testCase.secrets || testCase.summaryStartsWith || testCase.summaryOfType || testCase.summaryIncludes
+      ? keptSecrets(judged, {...answer, value})
+      : matched({...answer, value: worded}, judged)
+  // Then any words say the summary, in the catalog's English, and a case says where the summary has them.
+  return rest ?? wordsVerdict(testCase, words, worded.report?.failure?.summary)
 }
 
 /** `value`'s report without its failure's `words`, and those words: the rest of the case judges the report without them. */

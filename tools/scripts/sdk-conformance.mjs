@@ -133,7 +133,7 @@ function runSdk(sdk, selected) {
   const failures = []
   let ran = 0
   const runnable = selected.cases.filter(({given}) => !unrunnable(given))
-  const unrun = selected.cases.length - runnable.length
+  let unrun = selected.cases.length - runnable.length
   try {
     if (sdk.driver.build) {
       const build = command(sdk.driver.build, places)
@@ -145,6 +145,11 @@ function runSdk(sdk, selected) {
     const run = command(sdk.driver.run, places)
     for (const {family, given} of runnable) {
       const {testCase, cleanup} = prepared(family.name, given, sdk)
+      // A case this system can't make ready, such as a file link where Windows grants no privilege to make one.
+      if (!testCase) {
+        unrun++
+        continue
+      }
       try {
         const answered = spawnSync(run.argv[0], run.argv.slice(1), {
           cwd: run.cwd,

@@ -57,6 +57,9 @@ function linked(directory, outside, links = {}) {
   }
 }
 
+/** Whether `error` is Windows refusing a file link: it grants the privilege only to administrators and Developer Mode. */
+const refusedLink = error => process.platform === 'win32' && error?.code === 'EPERM'
+
 /** This system as a definition's `extractor.linkFree` names it. */
 const SYSTEM = {darwin: 'macos', win32: 'windows'}[process.platform] ?? process.platform
 
@@ -64,7 +67,8 @@ const SYSTEM = {darwin: 'macos', win32: 'windows'}[process.platform] ?? process.
  * A declared-paths case ready for `sdk`'s driver: a protocol case whose revision, under a fresh directory, also holds
  * files with text (`contents`) and `links`, some to files beside it (`outside`); the revision's file list as the runner
  * writes it, when it is `listed` (its files and links, in byte order); and, where the SDK reads only from the runner's
- * copy with no links in it (its `linkFree` systems), that copy, holding the revision's files and none of its links.
+ * copy with no links in it (its `linkFree` systems), that copy, holding the revision's files and none of its links. It
+ * is no case at all where this system won't make one of its links.
  */
 function preparedDeclaredPaths(testCase, sdk) {
   const names = [...(testCase.files ?? []), ...Object.keys(testCase.contents ?? {})]
@@ -75,7 +79,13 @@ function preparedDeclaredPaths(testCase, sdk) {
   written(directory, testCase.files)
   filled(directory, testCase.contents)
   filled(outside, testCase.outside)
-  linked(directory, outside, testCase.links)
+  try {
+    linked(directory, outside, testCase.links)
+  } catch (error) {
+    cleanup()
+    if (refusedLink(error)) return {}
+    throw error
+  }
   const named = testCase.stdin.repository.root
   const repository = {...moved(testCase.stdin.repository, named, directory), root: directory}
   if (testCase.listed) {

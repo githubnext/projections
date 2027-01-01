@@ -15,8 +15,8 @@ import {RAN_SUFFIX} from './prepare.mjs'
  */
 export const unrunnable = given => Boolean(given.tools || given.child || given.posix) && process.platform === 'win32'
 
-/** What a summary line adds for `unrun` cases left out for want of a POSIX system. */
-export const unrunNote = unrun => (unrun > 0 ? ` (${unrun} more need a POSIX system, which Windows isn't)` : '')
+/** What a summary line adds for `unrun` cases left out: they need a POSIX system, or links Windows won't make here. */
+export const unrunNote = unrun => (unrun > 0 ? ` (${unrun} more can't run on this system)` : '')
 
 /** What follows the shared words in a summary that names an error's type: ` with ` and a name, without spaces or colons. */
 const TYPE_NAMED = /^ with [^\s:]{1,256}$/u

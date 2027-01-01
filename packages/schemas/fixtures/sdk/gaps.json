@@ -1,7 +1,7 @@
 {
   "version": 0,
   "description": "Per SDK, each conformance case it does not run (<family>/<case>) and why: a case about values its types rule out, or behaviour it does not implement yet. The runner (tools/scripts/sdk-conformance.mjs) fails a gap for a case that no longer exists. ceiling is how many there are: a gap can only be removed, lowering it.",
-  "ceiling": 416,
+  "ceiling": 427,
   "gaps": {
     "go": {
       "protocol/items-that-are-a-string": "Extraction.Entities is a slice",
@@ -61,7 +61,8 @@
       "declared-paths/a-declared-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
       "declared-paths/a-declared-anchor-climbing-with-backslashes-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
       "declared-paths/a-declared-anchor-rooted-at-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
-      "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says"
+      "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
+      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where .decisions/0112 lets one leave the project, never the repository"
     },
     "rust": {
       "protocol/items-that-are-a-string": "The Rust SDK leaves an extraction's items to the Engine, which checks their shape when the runner reads them",
@@ -129,7 +130,9 @@
       "declared-paths/a-declared-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
       "declared-paths/a-declared-anchor-climbing-with-backslashes-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
       "declared-paths/a-declared-anchor-rooted-at-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
-      "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says"
+      "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
+      "declared-paths/a-glob-anchor-is-resolved-lexically": "Matches a glob anchor as written rather than resolving its `..` steps by text, as .decisions/0112 says",
+      "declared-paths/a-glob-anchor-may-not-leave-the-repository": "Matches a glob anchor that climbs above the repository against the project's files, rather than refusing it, as .decisions/0112 says"
     },
     "dotnet": {
       "protocol/items-that-are-a-string": "Extraction.Entities is a List<Entity>",
@@ -189,7 +192,8 @@
       "declared-paths/a-declared-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
       "declared-paths/a-declared-anchor-climbing-with-backslashes-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
       "declared-paths/a-declared-anchor-rooted-at-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
-      "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says"
+      "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
+      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where .decisions/0112 lets one leave the project, never the repository"
     },
     "python": {
       "well-formed/an-unknown-field": "The harness says its own words: Extraction is not well formed: an extraction has no field owner",
@@ -226,7 +230,8 @@
       "declared-paths/a-declared-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
       "declared-paths/a-declared-anchor-climbing-with-backslashes-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
       "declared-paths/a-declared-anchor-rooted-at-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
-      "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says"
+      "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
+      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where .decisions/0112 lets one leave the project, never the repository"
     },
     "typescript": {
       "well-formed/an-unknown-field": "The harness reports another problem first: Extraction is not well formed: /owner schema is false",
@@ -270,7 +275,8 @@
       "declared-paths/a-declared-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
       "declared-paths/a-declared-anchor-climbing-with-backslashes-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
       "declared-paths/a-declared-anchor-rooted-at-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
-      "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says"
+      "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
+      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where .decisions/0112 lets one leave the project, never the repository"
     },
     "java": {
       "failures/failed-tools-held-together": "Java has no error that holds several: an exception holds one cause, and its suppressed ones aren't in its message",
@@ -319,7 +325,8 @@
       "declared-paths/a-declared-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
       "declared-paths/a-declared-anchor-climbing-with-backslashes-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
       "declared-paths/a-declared-anchor-rooted-at-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
-      "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says"
+      "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
+      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where .decisions/0112 lets one leave the project, never the repository"
     },
     "swift": {
       "failures/failed-tools-held-together": "Swift has no error that holds several: an error wraps at most one underlying error, by the SDK's ChainedError or Foundation's NSUnderlyingErrorKey",
@@ -333,7 +340,8 @@
       "declared-paths/a-declared-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
       "declared-paths/a-declared-anchor-climbing-with-backslashes-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
       "declared-paths/a-declared-anchor-rooted-at-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
-      "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says"
+      "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
+      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where .decisions/0112 lets one leave the project, never the repository"
     },
     "elixir": {
       "failures/failed-tools-held-together": "Elixir has no error that holds several: an exception is a struct, and one that holds others is a library's own",
@@ -376,7 +384,8 @@
       "declared-paths/a-declared-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
       "declared-paths/a-declared-anchor-climbing-with-backslashes-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
       "declared-paths/a-declared-anchor-rooted-at-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
-      "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says"
+      "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
+      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where .decisions/0112 lets one leave the project, never the repository"
     },
     "php": {
       "failures/failed-tools-held-together": "PHP has no error that holds several: an exception holds one previous error, and its message is its own",
@@ -412,7 +421,8 @@
       "declared-paths/a-declared-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
       "declared-paths/a-declared-anchor-climbing-with-backslashes-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
       "declared-paths/a-declared-anchor-rooted-at-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
-      "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says"
+      "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
+      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where .decisions/0112 lets one leave the project, never the repository"
     },
     "ruby": {
       "failures/failed-tools-held-together": "Ruby has no error that holds several: an error has one cause, and the standard library has no aggregate of errors",
@@ -437,7 +447,8 @@
       "declared-paths/a-declared-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
       "declared-paths/a-declared-anchor-climbing-with-backslashes-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
       "declared-paths/a-declared-anchor-rooted-at-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
-      "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says"
+      "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it, as .decisions/0112 says",
+      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where .decisions/0112 lets one leave the project, never the repository"
     }
   }
 }

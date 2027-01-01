@@ -663,6 +663,88 @@
       "error": "The anchor \"../../../x.txt\" isn't within the repository; name it relative to the project"
     },
     {
+      "id": "a-glob-anchor-is-resolved-lexically",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "packages/app",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "packages/app/a.txt": "a",
+        "packages/app/src/c.txt": "c",
+        "packages/shared/b.txt": "b",
+        "x.txt": "x"
+      },
+      "checks": [
+        [
+          "subjectMatches",
+          "src/../*.txt"
+        ]
+      ],
+      "expected": [
+        true
+      ]
+    },
+    {
+      "id": "a-glob-anchor-may-not-leave-the-repository",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "packages/app",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "packages/app/a.txt": "a",
+        "packages/app/src/c.txt": "c",
+        "packages/shared/b.txt": "b",
+        "x.txt": "x"
+      },
+      "checks": [
+        [
+          "subjectMatches",
+          "../../../*.txt"
+        ]
+      ],
+      "error": "The anchor \"../../../*.txt\" isn't within the repository; name it relative to the project"
+    },
+    {
       "id": "dot-dot-after-a-link-is-resolved-by-text",
       "stdin": {
         "protocolVersion": 0,

@@ -128,7 +128,7 @@ impl Runner {
                 self.artifacts.extracted_instead(reason);
                 Ok(document)
             }
-            (Some(reason), Err(error)) => Err(error.context(reason.clone())),
+            (Some(reason), Err(error)) => Err(error.context(reason.to_string())),
             (None, document) => document,
         }
     }
@@ -547,32 +547,26 @@ pub fn determinism(definition: &Value) -> projections_extractor_sdk::Determinism
 /// built-in's scope, so a script that changes nothing reads what the built-in
 /// does; one that reads more declares it. Its paths are relative to the project;
 /// one that resolves to the repository's root means the whole revision (`None`).
+/// Loading a definition checks its paths ([`crate::project::check`]), so one
+/// still refused here ([`crate::project::implied_scope`]) reads nothing rather
+/// than everything: an empty scope, which each revision names by a path it
+/// doesn't hold ([`super::scope::expand`]).
 pub fn effective_scope(definition: &Value) -> Option<Vec<String>> {
-    let builtin = extractors::builtin(definition);
-    if definition_scope(definition).is_none() && builtin.is_some_and(|id| extractors::reads_beyond_project(id, &definition["inputs"])) {
+    let resolved: Result<Vec<String>> = match definition_scope(definition) {
+        Some(paths) => paths.iter().map(|path| crate::project::resolve(path)).collect(),
+        None => match crate::project::implied_scope(definition) {
+            Ok(_) if extractors::builtin(definition).is_some_and(|id| extractors::reads_beyond_project(id, &definition["inputs"])) => {
+                return None;
+            }
+            // Else the nested project itself, or at the repository's root the whole revision.
+            implied => implied.map(|implied| implied.unwrap_or_else(|| vec![crate::project::prefix().to_owned()])),
+        },
+    };
+    let Ok(mut resolved) = resolved else {
+        return Some(Vec::new());
+    };
+    if resolved.iter().any(String::is_empty) {
         return None;
-    }
-    let paths = definition_scope(definition)
-        .or_else(|| {
-            let builtin = builtin?;
-            let scope = extractors::scope(builtin, &definition["inputs"])?;
-            artifact::scope(&json!(scope)).ok().map(|value| {
-                value
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|path| path.as_str().map(str::to_owned))
-                    .collect()
-            })
-        })
-        .or_else(|| (!crate::project::prefix().is_empty()).then(|| vec![".".to_owned()]))?;
-    let mut resolved = Vec::new();
-    for path in paths {
-        let path = crate::project::resolve(&path).ok()?;
-        if path.is_empty() {
-            return None;
-        }
-        resolved.push(path);
     }
     resolved.sort();
     resolved.dedup();

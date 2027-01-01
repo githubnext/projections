@@ -437,6 +437,18 @@ English: an ID and its arguments.
 - **No parsing back.** `parseRevisionLabel` is replaced by labels whose parts
   travel as data, so a localized age (`hace 2 días`) never needs to be read.
 
+  > Landed. A revision's parts are a `RevisionFacts` (its kind, name, commit,
+  > subject, date and whether the working tree has uncommitted changes), set on
+  > an `ExtractionChoice` as its `revision` beside its `label`, exposed by
+  > `useComparisonPair` as `subjectRevisions`, and given to the views as
+  > `beforeRevision` and `afterRevision`. Pane chips and the pair picker draw
+  > the facts' parts and never read a label back; the label is still what the
+  > views say of each side. `revisionLabelText(facts, messages)` words a label
+  > from the facts in the host's `revision.*` messages (the working tree, the
+  > subject's quotes, the age by unit, the separator), and the Inspector words
+  > its own labels so. `parseRevisionLabel` and `revisionLabelName` are
+  > deprecated, kept for hosts that send only a label's text.
+
 Every extractor SDK gains structured failure summaries, held to the same output
 by shared conformance cases.
 
@@ -454,6 +466,28 @@ every report's words with the renderer SDK's formatter and fails a case whose
 words don't say its summary exactly; a case's `worded` says whether its summary
 must have words (the SDK's own) or none (the author's or the error's messages),
 and its `expected.words` holds them where every SDK's are the same.
+
+**Landed for an extraction's limitations.** The CLI's catalog is
+`packages/cli/messages/en.json` (`cli.*`), and a saved extraction's
+`provenance.limitationEntries` gives each limitation its English and its words
+beside `provenance.limitations`, which is deprecated for it in three steps
+([replacing a field](../../maintainers/schema-publishing.md#replacing-a-field)).
+A warning the extractor reported is `cli.extractor-warned`, its words an
+argument. The Engine's formatter selects on a count (`.match` on `:integer`: an
+exact number, then `one` or `other`), as English's plurals and "and 3 more"
+need.
+
+**Landed for a comparison's notices.** A saved comparison's `noticeEntries`, and
+the CLI's output that carries notices (a batch result's, a pull request's
+changed projection's, `validate --json`'s), give each notice its English and its
+words beside `notices`, which is deprecated for them in the same three steps.
+The CLI words each notice it says itself (`cli.other-revision-changes-code`,
+`cli.extracted-here`, …), a side or a revision as a closed set it selects on.
+The notices worded from a comparison's own data, its `attribution` lead and note
+and the declared inputs a side lacks, are English alone: their clauses vary
+independently, which one message could only say in fragments or in hundreds of
+variants, and hosts word them from that data themselves. The Action and the
+hosts read the entries' English, falling back to `notices`.
 
 ### 5. The locale for shared artifacts
 

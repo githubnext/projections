@@ -246,7 +246,7 @@ nesting them introduces no new trust requirement.
 A custom renderer declares the built-in renderers it nests in its manifest's
 `nests` (by name, or a name one handles; `rendererConfig`'s `nests` writes it).
 A page that carries a custom renderer for a pull request's Artifacts tab, which
-GitHub limits to 16 MiB, carries only those built-in renderers besides the one
+GitHub limits to 1 MiB, carries only those built-in renderers besides the one
 for the extraction's schema, so a request for an undeclared one gets an `error`
 there. An `--html` page, and the CLI's own hosts, still carry and supply every
 built-in renderer.

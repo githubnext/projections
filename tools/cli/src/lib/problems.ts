@@ -182,11 +182,13 @@ const isConsideredReport = shape({
   violations: optional(arrayOf(shape({subject: isString, metric: isString, actual: isNumber, standard: isBounds}))),
   // Added by tools/scripts/considered.mjs: variances above their file's actual value, or that no longer apply.
   stale: optional(arrayOf(shape({subject: isString, metric: isString, actual: optional(isNumber), approved: isBounds}))),
+  // Added by tools/scripts/considered.mjs when .considered.yaml isn't laid out: what's wrong and the command that fixes it.
+  layout: optional(isString),
 })
 
 /**
- * Considered's `check --json` report: one problem per violation and per variance above its file's actual value
- * (warnings don't fail).
+ * Considered's `check --json` report: one problem per violation and per variance above its file's actual value, and
+ * one when .considered.yaml isn't laid out (warnings don't fail).
  */
 export function parseConsidered(output: string): Problem[] {
   const start = output.indexOf('{')
@@ -216,6 +218,7 @@ export function parseConsidered(output: string): Problem[] {
           ? `its ${variance.metric} variance no longer applies; remove it with ${lower}`
           : `${variance.metric} is ${variance.actual}, but its variance allows ${variance.approved.max ?? variance.approved.min}; step it down with ${lower}`,
     })),
+    ...[report.layout].filter(isString).map(message => ({file: '.considered.yaml', line: undefined, message})),
   ]
 }
 

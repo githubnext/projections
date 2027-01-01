@@ -129,6 +129,7 @@ fn extract(cx: &Context, case: &Value) -> Result<Value> {
             "subjectExists" => Value::Bool(cx.subject_exists(argument)?),
             "subjectMatches" => Value::Bool(cx.subject_matches(argument, cx.files()?)?),
             "readText" => Value::String(cx.read_source(argument)?),
+            "readDeclared" => Value::String(cx.read_source(&cx.declared_path(argument)?)?),
             other => bail!("no check {other}"),
         });
     }

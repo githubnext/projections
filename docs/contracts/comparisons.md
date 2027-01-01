@@ -416,15 +416,37 @@ of the interpreter's identity and is not bundled into `rules.wasm`.
     "differences": [{"part": "configuration", "changed": ["rewrite.yml"], "added": [], "removed": []}],
     "unrecorded": []
   },
-  "notices": ["The extractor's configuration changed (`rewrite.yml`): these 52 changes may come from it rather than from the code."]
+  "notices": ["The head revision changes the definition of projection `api`. …"],
+  "noticeEntries": [
+    {
+      "message": "The head revision changes the definition of projection `api`. …",
+      "words": [{"id": "cli.other-revision-changes-definition", "args": {"side": "base", "projection": "api"}}]
+    }
+  ]
 }
 ```
 
-`notices` is optional (at most 20 nonempty strings of up to 4,096 characters,
-omitted when empty). Notices inform viewers when the compared revisions define
-the projection differently—for example, when the other revision edits the
-definition or its declared sources, or doesn't define the projection at all.
-They are informational only, never verified or used during comparison.
+`noticeEntries` is optional (at most 20, omitted when empty). Notices inform
+viewers when the compared revisions define the projection differently—for
+example, when the other revision edits the definition or its declared sources,
+or doesn't define the projection at all. They are informational only, never
+verified or used during comparison. Each entry is a notice's English (`message`,
+a nonempty string of up to 4,096 characters) and, where the CLI wrote it, its
+words (`words`): a message of the CLI's catalog
+([`packages/cli/messages/en.json`](../../packages/cli/messages/en.json)) with
+its arguments, which hosts word in the viewer's language
+([0222](../../.decisions/0222-words-chosen-at-the-edge.md)). The notices worded
+from the comparison's own data, its [attribution](#attribution)'s lead and note
+and the declared inputs a side lacks (`missingInputs`), have no words: hosts
+word them from that data.
+
+`notices` says the same notices in English alone, in the same order. It is
+deprecated for `noticeEntries`
+([replacing a field](../maintainers/schema-publishing.md#replacing-a-field)):
+the CLI writes both, and a reader prefers the entries, reading `notices` only in
+a comparison saved before Projections recorded them. When the CLI validates a
+saved comparison, it keeps the forms it was saved with, and refuses entries
+whose English isn't its `notices`.
 
 For a custom comparator, `id` is the comparator file path as written in the
 definition, and `digest` is the custom comparator digest defined above.

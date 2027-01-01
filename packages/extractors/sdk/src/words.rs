@@ -21,6 +21,7 @@ pub(crate) const TOOL_NOT_STARTED: &str = "sdk.tool-not-started";
 /// A tool that exited with an exit code other than 0.
 pub(crate) const TOOL_EXITED: &str = "sdk.tool-exited";
 /// A tool a signal stopped: `by` says whether by its name (`name`) or only its number (`number`).
+#[cfg(any(unix, test))]
 pub(crate) const TOOL_STOPPED: &str = "sdk.tool-stopped";
 /// A tool that ended otherwise, as the platform says its status.
 pub(crate) const TOOL_ENDED: &str = "sdk.tool-ended";

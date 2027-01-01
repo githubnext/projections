@@ -367,7 +367,7 @@ impl Runner {
     /// What to say about the commits CI hasn't projected (with `--remote` or `--artifact`) that were extracted here
     /// instead since this was last called: each once, such as ``CI hasn't projected `files` at `abc1234`: run 7 is
     /// in_progress, so it may not be produced yet. It was extracted here instead.``
-    pub fn take_ci_notices(&self) -> Vec<String> {
+    pub fn take_ci_notices(&self) -> Vec<crate::notice::Notice> {
         self.artifacts.take_notices()
     }
 

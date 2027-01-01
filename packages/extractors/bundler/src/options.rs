@@ -37,7 +37,8 @@ pub fn options(definition: &Value) -> Result<Options> {
 /// the repository. The files stage reads `gemspec` and `lockfile` so.
 pub(crate) fn file(path: &str, label: &str) -> Result<String> {
     text(&json!(path), label)
-        .and_then(repository_path)
+        // A declared path separates its folders with `/` alone, on every system.
+        .and_then(|path| projections_extractor_sdk::declared(path).and_then(|()| repository_path(path)))
         .map_err(|error| invalid(label, &error))
 }
 

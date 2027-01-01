@@ -107,6 +107,30 @@ test("a crash outside the package's sources keeps what ran before it and the cra
   assert.equal(crashBacktrace('✘ Test run with 72 tests failed.'), undefined)
 })
 
+test("a gate whose toolchain crashed shows the crash's backtrace beside its reason", async () => {
+  const {runGate} = await import('../src/lib/gates.ts')
+  const {workspaceRoot} = await import('../src/lib/repo.ts')
+  const printed = [
+    'Building for debugging...',
+    '*** Program crashed: Bad pointer dereference at 0x0000000000000000 ***',
+    'Thread 0 crashed:',
+    '0 0x00005600000000a1 BuildPlan.plan() + 52 in swift-build at /swiftpm/BuildPlan.swift:42:7',
+    'Registers:',
+  ]
+  const script = `console.log(${JSON.stringify(printed.join('\n'))}); process.exit(1)`
+  const result = await runGate(
+    {
+      name: 'crashes',
+      description: 'A toolchain that crashes',
+      plan: () => ({commands: [{argv: [process.execPath, '-e', script]}]}),
+      parse: () => [{file: undefined, line: undefined, message: 'Program crashed: Bad pointer dereference at 0x0000000000000000'}],
+    },
+    {root: workspaceRoot, units: []},
+  )
+  assert.equal(result.status, 'fail')
+  assert.deepEqual(result.tail, printed.slice(0, -1))
+})
+
 test('ESLint stylish output', () => {
   const output =
     "/repo/renderers/graph/src/x.ts\n  3:9  error  Expected '===' and instead saw '=='  eqeqeq\n\n✖ 1 problem (1 error, 0 warnings)\n"
@@ -271,6 +295,13 @@ test('considered violations', () => {
     {file: 'b.ts', line: undefined, message: 'x.coverage is 3, under the minimum of 5'},
   ])
   assert.deepEqual(parseConsidered('considered v0.1.6 is not installed.'), [])
+})
+
+test('considered variances not laid out', () => {
+  const layout = 'its variances must be sorted by path'
+  assert.deepEqual(parseConsidered(`${JSON.stringify({violations: [], stale: [], layout})}\n`), [
+    {file: '.considered.yaml', line: undefined, message: layout},
+  ])
 })
 
 test('considered variances above their file’s actual value', () => {

@@ -1,8 +1,10 @@
 // `tools version --at <commit>`: prepares a release at a known good commit (docs/maintainers/releasing.md). It checks
 // the commit's own CI runs (lib/last-known-good.ts), switches to a new `release/<version>` branch there, and undoes
 // that when the bump stops before changing anything.
+import {parse} from 'yaml'
 import {shortCommitLength} from '../constants.ts'
 import {workspaceVersion} from '../lib/ci-release.ts'
+import {isRecord} from '../lib/guards.ts'
 import {commitVerdict, type CommitRun} from '../lib/last-known-good.ts'
 import {ghCommitRuns} from '../lib/last-known-good-github.ts'
 import {git} from '../lib/repo.ts'
@@ -26,8 +28,20 @@ export interface PreparedAt {
   pushRuns?: boolean
 }
 
-/** A workflow's push trigger that includes release branches, in the cut's `ci.yml`. */
-const releaseBranchTrigger = /^\s*branches:.*release\/\*/mu
+/** A value's property, when the value is an object. */
+const field = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined)
+
+/** Whether a workflow's push trigger (`on.push.branches`) includes release branches, read as YAML. */
+export function pushesReleaseBranches(workflow: string): boolean {
+  let parsed: unknown
+  try {
+    parsed = parse(workflow)
+  } catch {
+    return false
+  }
+  const branches = field(field(field(parsed, 'on'), 'push'), 'branches')
+  return Array.isArray(branches) && branches.some(branch => typeof branch === 'string' && branch.startsWith('release/'))
+}
 
 /** The commit's CI runs, read with `gh`, or a usage error saying why they couldn't be. */
 function commitRuns(root: string, commit: string, options: AtOptions): CommitRun[] {
@@ -86,7 +100,7 @@ export function prepareAt(root: string, at: string, version: string, options: At
   if (git(root, ['switch', '--quiet', '--create', branch, commit]) === undefined) {
     throw new UsageError(`Couldn't create ${branch} at ${short}`, 'Check git status, then prepare again')
   }
-  const pushRuns = releaseBranchTrigger.test(git(root, ['show', `${commit}:.github/workflows/ci.yml`]) ?? '')
+  const pushRuns = pushesReleaseBranches(git(root, ['show', `${commit}:.github/workflows/ci.yml`]) ?? '')
   return {commit, branch, runs: verdict.passed, pushRuns, ...(from === undefined ? {} : {from})}
 }
 

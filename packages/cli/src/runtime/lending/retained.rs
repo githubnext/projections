@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 use super::cleanup;
 use crate::{
     environment::Records,
+    limitation::{self, Limitation},
     runtime::{Runner, install::LOCKFILES, revision::Revision},
 };
 
@@ -47,13 +48,10 @@ type Sorted = (Vec<(String, String)>, Stale, Vec<String>);
 
 impl Settled {
     /// What a run's limitations say about the installs kept, and the revision's own `node_modules` cleared.
-    pub(in crate::runtime) fn limitations(&self) -> Vec<String> {
+    pub(in crate::runtime) fn limitations(&self) -> Vec<Limitation> {
         let mut limitations = Vec::new();
         if !self.cleared.is_empty() {
-            limitations.push(format!(
-                "This commit tracks files in {}: packages an earlier run left there were removed.",
-                self.cleared.join(", ")
-            ));
+            limitations.push(limitation::retained_cleared(self.cleared.clone()));
         }
         if self.kept.is_empty() {
             return limitations;
@@ -63,10 +61,7 @@ impl Settled {
             .iter()
             .map(|(modules, lockfile)| format!("{modules} ({lockfile})"))
             .collect();
-        limitations.push(format!(
-            "Node packages in {} are this workspace's own, installed by an earlier run with scripts disabled from a lockfile identical to this commit's and the working tree's; elsewhere they were borrowed from the working tree.",
-            named.join(", ")
-        ));
+        limitations.push(limitation::retained_kept(named));
         limitations
     }
 }
@@ -323,7 +318,7 @@ impl Runner {
         root: &Path,
         files: &[String],
         records: Option<&Records>,
-    ) -> Result<Vec<String>> {
+    ) -> Result<Vec<Limitation>> {
         let Some(records) = records else {
             return Ok(Vec::new());
         };

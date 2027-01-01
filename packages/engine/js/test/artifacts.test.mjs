@@ -140,6 +140,23 @@ test('unknown fields, version 1 documents, malformed envelopes and invalid extra
   await rejects({...saved, projection: {...saved.projection, id: 'other'}}, 'ARTIFACT_PROVENANCE')
   await rejects({...saved, projection: {...saved.projection, title: 'Other'}}, 'ARTIFACT_PROVENANCE')
   await rejects({...saved, provenance: {...saved.provenance, extractor: {id: 'different', version: '1'}}}, 'ARTIFACT_PROVENANCE')
+  // Limitations in both forms say the same ones, in the same order, as the CLI requires.
+  const limited = (limitations, messages) => ({
+    ...saved,
+    provenance: {...saved.provenance, limitations, limitationEntries: messages.map(message => ({message}))},
+  })
+  const agreeing = limited(['A', 'B'], ['A', 'B'])
+  assert.deepEqual(await loadArtifact(encode(agreeing), {engine}), agreeing)
+  for (const [limitations, messages] of [
+    [['A'], ['B']],
+    [
+      ['A', 'B'],
+      ['B', 'A'],
+    ],
+    [['A', 'B'], ['A']],
+  ]) {
+    await rejects(limited(limitations, messages), 'ARTIFACT_PROVENANCE')
+  }
   await rejects({...saved, provenance: {...saved.provenance, definitionDigest: 'd'.repeat(64)}}, 'ARTIFACT_SCHEMA')
   await rejects({...saved, provenance: {...saved.provenance, revision: {...saved.provenance.revision, dirty: true}}}, 'ARTIFACT_SCHEMA')
   await rejects({...saved, provenance: {...saved.provenance, definition: {...definition, collector: 'custom'}}}, 'ARTIFACT_SCHEMA')

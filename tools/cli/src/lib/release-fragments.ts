@@ -4,9 +4,11 @@
 // left for the next one. A release branch cut from an earlier commit (`tools version --at`) merges back with a merge
 // commit, so fragments that merged to main after the cut stay behind for the next release: there, only a fragment at a
 // path the release branch folded is left over.
-import {fragmentDirectory} from './changelog.ts'
+import {fragmentDirectory, fragmentFiles} from './changelog.ts'
 import {isFragmentPath} from './fragment-path.ts'
 import {cargoVersion} from './release.ts'
+import type {Plan} from './gates.ts'
+import {TOOLS} from './invocation.ts'
 import {git, readText} from './repo.ts'
 
 export interface VersionChange {
@@ -89,4 +91,40 @@ function foldedOnSide(root: string, side: string, other: string): Set<string> | 
   if (deleted === undefined || kept === undefined) return undefined
   // Paths relative to the repository's top; changelog.d/ sits there, as in fragmentFiles.
   return new Set([...deleted.split('\n'), ...kept.split('\n')].filter(isFragmentPath))
+}
+
+/** A release (the release version differs from the base's) leaves no fragment in changelog.d/; any other change passes. */
+/**
+ * What to do about a fragment left over: on a release branch merging back, one its version commit folded came back in a
+ * merge of main, so delete it there (folding again would pull in the fragments merged after the cut); otherwise it
+ * merged after the bump, so fold it.
+ */
+function leftOverMessage(release: VersionChange, mergingBack: boolean): string {
+  if (mergingBack) {
+    return `This merge keeps a fragment from the release ${release.to}'s cut, which its version commit folds: likely one kept while resolving a merge of main into the release branch, or one the fold missed. Delete it there (git rm), with its note in CHANGELOG.md, keeping the fragments merged after the cut, and don't fold again: ${TOOLS} version ${release.to} would pull those into this release`
+  } else {
+    return `This change releases ${release.to} (from ${release.from}), but this fragment is still in ${fragmentDirectory}/: it merged after the release's bump, so its change would ship in ${release.to} without its note. Run ${TOOLS} version ${release.to} again on the release branch to fold it into CHANGELOG.md`
+  }
+}
+
+export function releaseFragmentsPlan(root: string, base: string | undefined): Plan {
+  if (!base) return {skip: 'no base commit to compare the release version with'}
+  const release = releaseSince(root, base)
+  if (!release) return {skip: 'not a release: the release version is unchanged'}
+  // A merge with a version commit on one side is a release branch coming back: fragments merged after its cut stay for
+  // the next release, and only one at a path it folded is left over. Otherwise every fragment still here is, and so is
+  // every one under a bump not committed yet, which the merge at HEAD says nothing about.
+  const committed = cargoVersion(git(root, ['show', 'HEAD:./Cargo.toml']) ?? '') === release.to
+  if (committed && mergedSideOutOfReach(root)) {
+    return {skip: "a merge whose release side this shallow checkout doesn't hold: the release-fragments job reads it"}
+  }
+  const folded = committed ? foldedOnMergedSide(root) : undefined
+  const mergingBack = folded !== undefined
+  const leftOver = (file: string) => !mergingBack || folded.has(file)
+  return {
+    internal: () =>
+      fragmentFiles(root)
+        .filter(leftOver)
+        .map(file => ({file, line: undefined, message: leftOverMessage(release, mergingBack)})),
+  }
 }

@@ -1,12 +1,14 @@
 # Proposal: moving `last-known-good`, and pinning a release
 
 Status: **in progress**. Moving the branch and the release cut are implemented:
-the nightly workflow that moves the branch, `tools version --at`, the release
-set on a version commit, the `release-fragments` rule for a merge back, the
-merge settings, and
+the nightly workflow that says when the branch can move and gives the command
+that moves it, `tools version --at`, the release set on a version commit, the
+release approval's acceptance of that set when its cut is known good, the
+`release-fragments` rule for a merge back, the merge settings, and
 [releasing](../../maintainers/releasing.md#cutting-a-release) and
-[merging](../../maintainers/merging.md) to match. `tools version --from`,
-`--tag`'s fragment check and the release approval's new checks aren't yet.
+[merging](../../maintainers/merging.md) to match. `tools version --from` and
+`--tag`'s fragment check, and the rest of the release approval's check (the
+tagged commit on `main`'s history, and no failed run of it) aren't yet.
 [The `last-known-good` branch](../../maintainers/last-known-good.md) says what
 the branch is and how to use it. This proposal designs two parts it leaves open:
 
@@ -337,20 +339,23 @@ them) before approving again.
 
 ### This repository
 
-- [x] Add `last-known-good.yml` (the nightly fast-forward above), which creates
-      the branch on the first good nightly.
+- [x] Add `last-known-good.yml` (the nightly check above), whose summary gives
+      the command that creates the branch on the first good nightly and
+      fast-forwards it after.
 - [x] A ruleset for `refs/heads/last-known-good` that blocks deletion and
       non-fast-forward updates, with no bypass actors (an admin created it).
 - [x] For pinning a release: [merging](../../maintainers/merging.md) and
       [releasing](../../maintainers/releasing.md#cutting-a-release) say how it
       works; the `release-fragments` rule; `tools version --at`; the release set
       on a version commit, and full CI on any other push to a `release/*`
-      branch; the merge settings (merge commits allowed, and `merge` in the
-      `main` ruleset's methods), with a check on `main` that fails any merge
-      commit that isn't a release branch's; and
+      branch; the release approval accepting a version commit's release set when
+      its cut is known good; the merge settings (merge commits allowed, and
+      `merge` in the `main` ruleset's methods), with a check on `main` that
+      fails any merge commit that isn't a release branch's; and
       [releasing](../../maintainers/releasing.md#cutting-a-release).
 - [ ] The rest of [what changes](#what-changes): `tools version --from` and
-      `--tag`'s fragment check, and the `release-approval.yml` check.
+      `--tag`'s fragment check, and the rest of the `release-approval.yml`
+      check: the tagged commit on `main`'s history, and no failed run of it.
 - [ ] Update
       [the `last-known-good` branch](../../maintainers/last-known-good.md) as
       each part lands.

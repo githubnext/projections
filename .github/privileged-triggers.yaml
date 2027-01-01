@@ -1,0 +1,8 @@
+# The workflows that run on pull_request_target or workflow_run: the default branch's workflow, run with the base
+# repository's token and secrets on a pull request's behalf, a fork's included (tools/scripts/check-workflow-triggers.mjs,
+# run by npm run check:workflow-triggers; decision 0128). Each entry names the workflow, the trigger and why it needs
+# one; any other workflow that takes one fails, and so does an entry that no longer matches.
+allow:
+  - workflow: .github/workflows/projections-pull-request.yml
+    trigger: workflow_run
+    reason: It comments this repository's own projections on a pull request, a fork's included, which needs pull-requests write that a fork's pull_request run never gets. It runs from main after Own projections, checks out nothing, reads only that run's artifacts, and grants pull-requests write to its comment job alone.

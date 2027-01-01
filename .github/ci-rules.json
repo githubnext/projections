@@ -85,6 +85,7 @@
         ".silent-failures.yaml",
         "rustfmt.toml",
         ".github/actionlint.yaml",
+        ".github/privileged-triggers.yaml",
         ".github/dependabot.yml",
         ".dollarlint.toml",
         ".github/projections/**",

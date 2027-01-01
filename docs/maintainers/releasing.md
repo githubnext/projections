@@ -455,16 +455,18 @@ squash-merges ([merging](merging.md)).
    releases — advance the major-version tag (`v0`) that
    `uses: githubnext/projections@v0` tracks.
 
-   Before any of them acts on the tag, a `provenance` job
+   Before each workflow that acts on the tag does so, a `provenance` job
    (`.github/actions/release-provenance`,
    `tools/scripts/release-provenance.mjs`) checks that the tag's commit is on
    the default branch or a `release/*` branch, and that the `release`
    environment has a successful deployment of that tag at that commit: **Release
-   approval / Approve and attest** approved it. Otherwise the job fails and
-   nothing is published. It catches mistakes, such as a publish started by hand
-   for the wrong tag. It isn't a security boundary: it runs from the workflow
-   files at the tag's own commit, so the environments' protection rules are what
-   guard a publish.
+   approval / Approve and attest** approved it. Otherwise that workflow's job
+   fails and it publishes nothing. Schemas on GitHub Pages (`schemas-pages.yml`)
+   has no such job: it builds on the default branch from the published releases,
+   not from the tag. The check catches mistakes, such as a publish started by
+   hand for the wrong tag. It isn't a security boundary: it runs from the
+   workflow files at the tag's own commit, so the environments' protection rules
+   are what guard a publish.
 
    Go versions a module in a subdirectory by tags prefixed with its directory,
    so `tag-go-module.yml` creates `packages/extractors/sdk-go/v0.2.0` at the

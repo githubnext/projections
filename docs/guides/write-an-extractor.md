@@ -19,6 +19,10 @@ and draws its task graph: each task, and the tasks it depends on. The same shape
 fits any tool whose configuration you can read: an ORM's schema, a job queue's
 definitions, a router's routes.
 
+This guide uses the TypeScript SDK. The Ruby, Elixir, PHP and Swift SDKs are in
+progress: to contribute an extractor for one of those ecosystems, read
+[share an extractor](share-an-extractor.md#contribute-it-to-projections) first.
+
 You need Node.js 22.18 or later (it runs `.ts` files directly), npm, the
 [Projections CLI](../setup/install.md), and a Git repository with at least one
 commit, since Projections reads revisions through Git.
@@ -37,7 +41,7 @@ project's:
 tools/turbo-extractor/
   package.json
   tsconfig.json
-  src/turbo.ts      the extractor: options, read, stages, defaults, extract, main
+  src/turbo.ts      the extractor: options, read, stages, defaults, extract, run
   src/main.ts       the process Projections runs
   test/turbo.test.ts
   test/fixtures/
@@ -155,8 +159,6 @@ The read step turns the revision's files into the typed model your stages share.
 Keep it to reading: no items yet.
 
 ```ts
-import {readFileSync} from 'node:fs'
-import {join} from 'node:path'
 import type {Request} from '@githubnext/projections-sdk/extractor'
 import {parse, printParseErrorCode, type ParseError} from 'jsonc-parser'
 
@@ -180,7 +182,7 @@ export function readTurbo(request: Request, options: Options): Turbo | undefined
   if (!request.subjectExists(options.file)) return undefined
   // turbo.json may hold comments and trailing commas, which JSON.parse rejects.
   const errors: ParseError[] = []
-  const json = parse(readFileSync(join(request.root, options.file), 'utf8'), errors, {allowTrailingComma: true}) as {
+  const json = parse(request.readText(options.file), errors, {allowTrailingComma: true}) as {
     tasks?: Record<string, {dependsOn?: string[]; cache?: boolean; persistent?: boolean; outputs?: string[]}>
   }
   if (errors.length > 0) {
@@ -200,14 +202,22 @@ export function readTurbo(request: Request, options: Options): Turbo | undefined
 What the request gives you:
 
 - `request.root` is the project's directory in the revision being extracted,
-  your working tree or another commit's copy. Read files by path under it, never
-  relative to the current directory or to your script, which in a comparison
-  belong to only one of the two revisions.
+  your working tree or another commit's copy. Paths you give the request are
+  relative to it, never to the current directory or to your script, which in a
+  comparison belong to only one of the two revisions.
 - `request.files()` lists the revision's own files, relative to `root`. Use it
   to find files rather than walking `root`, which also holds `node_modules` and
   other files Git ignores. `request.checkout` is where the project's
   dependencies are installed, when your read step needs to load the project's
   own packages.
+- `request.readText(path)` and `request.readBytes(path)` read one of those
+  files: within the definition's scope, never through a symbolic link, and only
+  a file of the revision, so a file Git ignores isn't read. Read the revision
+  only through them, never `readFileSync`, which follows links
+  ([keep an extractor safe](extractor-safety.md)). A built-in that declares
+  `access: files` may be given a commit as Git objects, with nothing on disk:
+  `request.files()` lists its tree and these read its blobs with `git`, while
+  `request.root` says the request has none.
 - `request.subjectExists(path)` (and `request.subjectMatches(glob)`) checks
   whether the file your projection describes is in this revision. When it isn't,
   return no items: the extraction is then `absent`, with the path in
@@ -227,6 +237,7 @@ read step can load it from the examined revision and ask the library about it,
 as its own tools do, rather than parse the source:
 
 ```ts
+import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 
 const schema: Record<string, unknown> = await import(pathToFileURL(join(request.root, options.schema)).href)
@@ -395,24 +406,24 @@ extraction's `presence` from the subject checks. A domain schema has a renderer
 made for it, and that renderer's page says the shape it reads: for a database
 schema, `database/v0` drawn by the
 [`database` renderer](../builtins/renderers/database.md#the-extraction-it-reads),
-with tables, their columns, keys, foreign keys and enums. Last, `main` runs
+with tables, their columns, keys, foreign keys and enums. Last, `run` runs
 `extract` as the process Projections starts: the request on stdin, the
-extraction on stdout, or a failure report that Projections shows as the reason.
+extraction or failure report to a file (stdout is only log; use `log()`).
 
 ```ts
 import {request as stdinRequest, result} from '@githubnext/projections-sdk/extractor'
 
-/** Runs as an extractor process: the request on stdin, the extraction (or a failure report) on stdout. */
-export async function main(compose: Compose = defaults, request: Request = stdinRequest): Promise<void> {
+/** Runs as an extractor process: the request on stdin, the extraction (or a failure report) published. */
+export async function run(compose: Compose = defaults, request: Request = stdinRequest): Promise<void> {
   result(await extract(request, compose))
 }
 ```
 
 ```ts
 // src/main.ts
-import {main} from './turbo.ts'
+import {run} from './turbo.ts'
 
-await main()
+await run()
 ```
 
 ### Say why it failed
@@ -453,7 +464,7 @@ A projection runs your extractor as a command. Define one in
   (the SDK, TypeBox). For another commit, Projections runs it with the packages
   installed in your working tree. If the lockfile nearest the project's
   directory, or nearest a path its `inputs` name, differs at that commit,
-  `--trust` installs that commit's own packages instead
+  `--trust` with `--remote` installs that commit's own packages instead
   ([Node packages a commit installs itself](../runner/environments.md#node-packages-a-commit-installs-itself)).
   That's why the extractor is a workspace of the repository: the root lockfile
   is that nearest one, so a commit's install includes the extractor's packages
@@ -501,7 +512,7 @@ that adds the tasks:
 
 ```ts
 // .github/projections/turbo-tasks/extract.mts
-import {defaults, main, taskId, TURBO, type TurboStage} from '../../../tools/turbo-extractor/src/turbo.ts'
+import {defaults, run, taskId, TURBO, type TurboStage} from '../../../tools/turbo-extractor/src/turbo.ts'
 
 /** Each deploy task's owner, from the definition's `inputs.owners`: `{"web#deploy": "web"}`. */
 function owners(owned: Readonly<Record<string, string>>): TurboStage {
@@ -519,7 +530,7 @@ function owners(owned: Readonly<Record<string, string>>): TurboStage {
   }
 }
 
-await main((options, inputs) =>
+await run((options, inputs) =>
   defaults(options).after(TURBO.TASKS, owners((inputs.owners ?? {}) as Record<string, string>)),
 )
 ```
@@ -563,20 +574,9 @@ this extractor.
 
 ## 9. Share it
 
-To use the extractor in more than one repository, publish it as a package that
-exports `extract`, `main`, `defaults`, each stage factory, the stage names, the
-options schema and the model's types. Node doesn't run TypeScript inside
-`node_modules`, so build it to JavaScript with declarations (`tsc` with
-`rewriteRelativeImportExtensions` and `declaration`) and point `exports` at the
-build. Depend on `@githubnext/projections-sdk` as a peer dependency, so a
-repository installs the version that matches its CLI, and move what the
-extractor imports when it runs (`jsonc-parser`, `typebox`) to `dependencies`. A
-repository then writes the two-line `main.ts` of step 5, or step 7's
-composition, against your package.
-
-Your stage names, the stage factories' options and the model's types are your
-package's public API: renaming or removing one is a breaking change under its
-semantic version.
+To use the extractor in more than one repository, publish it as a package, or
+contribute it to Projections as a built-in:
+[share an extractor](share-an-extractor.md) covers both.
 
 ## See also
 

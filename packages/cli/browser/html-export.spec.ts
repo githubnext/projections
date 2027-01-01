@@ -227,11 +227,11 @@ const loadingLabel = 'Loading projection…'
 const previewPolicy =
   "object-src 'none'; style-src 'unsafe-inline'; default-src 'none'; base-uri 'none'; child-src 'none'; media-src 'none'; form-action 'none'; frame-src 'none'; img-src data: blob:; manifest-src 'none'; worker-src 'none'; connect-src 'none'; font-src data:; script-src 'unsafe-inline'; sandbox allow-scripts"
 
-test("a pull request artifact page starts its viewer when GitHub's preview inserts it as HTML, where its scripts don't run", async ({
-  page: tab,
-}) => {
-  const html = readFileSync(artifact, 'utf8')
-  // As the preview does: the page's HTML set as the body's, once the frame has loaded, then a DOMContentLoaded of its own.
+/**
+ * Opens `html` in `tab` as GitHub's preview does: in a document of its own under the preview's policy, the page's HTML
+ * set as the body's once that document has loaded, then a DOMContentLoaded of its own.
+ */
+async function openInPreview(tab: Page, html: string): Promise<void> {
   const preview = `<!doctype html><html><head><meta charset="utf-8"></head><body><script>
     addEventListener('load', () => {
       document.body.innerHTML = ${JSON.stringify(html).replaceAll('<', '\\u003c')}
@@ -242,6 +242,12 @@ test("a pull request artifact page starts its viewer when GitHub's preview inser
     route.fulfill({contentType: 'text/html; charset=utf-8', headers: {'content-security-policy': previewPolicy}, body: preview}),
   )
   await tab.goto('http://preview.test/')
+}
+
+test("a pull request artifact page starts its viewer when GitHub's preview inserts it as HTML, where its scripts don't run", async ({
+  page: tab,
+}) => {
+  await openInPreview(tab, readFileSync(artifact, 'utf8'))
   const frames = tab.locator('iframe.ph-frame')
   await expect(frames.first()).toHaveAttribute('srcdoc', /.+/u, {timeout: 30_000})
   await expect(frames.first().contentFrame().locator('[data-entity-id^="package:"]').first()).toBeVisible({timeout: 30_000})
@@ -250,7 +256,7 @@ test("a pull request artifact page starts its viewer when GitHub's preview inser
 test('a pull request artifact page shows its loading indicator from its first paint, with no script, until the renderer has drawn', async ({
   browser,
 }) => {
-  // Before any script runs, the indicator is there in the page's HTML, below the toolbar's band.
+  // Before any script runs, the indicator is there in the page's HTML.
   const scriptless = await browser.newContext({javaScriptEnabled: false})
   const first = await scriptless.newPage()
   await first.goto(pathToFileURL(artifact).href)
@@ -300,6 +306,90 @@ test('a pull request artifact page shows its loading indicator from its first pa
   await expect(tab.locator('iframe.ph-frame')).toHaveCount(2)
   await expect(tab.locator('.projections-loading')).toHaveCount(0)
   await context.close()
+})
+
+/** The view's toolbar band, CSS px: what a reader sees of the page's chrome above its stage. */
+const toolbarBand = 41
+
+/** One frame of a page in GitHub's preview: its loading indicator's opacity and top, and the toolbar a reader sees. */
+interface PreviewFrame {
+  opacity: number
+  top: number
+  toolbar: string | null
+}
+
+function previewFrame(frame: unknown): frame is PreviewFrame {
+  return typeof frame === 'object' && frame !== null && 'opacity' in frame && 'top' in frame && 'toolbar' in frame
+}
+
+test("in GitHub's preview, a pull request artifact page goes from its loading indicator to the drawn view in one fade, its toolbar never changing in sight", async ({
+  browser,
+}) => {
+  const html = readFileSync(artifact, 'utf8')
+  for (const colorScheme of ['light', 'dark'] as const) {
+    for (const viewport of [
+      {width: 1066, height: 620},
+      {width: 390, height: 700},
+    ]) {
+      const context = await browser.newContext({colorScheme, viewport})
+      const tab = await context.newPage()
+      // Each frame once the page is in: how opaque the indicator is and where its top is, and the toolbar's controls
+      // as a reader can see them (none while an opaque indicator covers them).
+      await tab.addInitScript(band => {
+        const seen: {opacity: number; top: number; toolbar: string | null}[] = []
+        Reflect.set(globalThis, 'previewFrames', seen)
+        const toolbar = () =>
+          [...document.querySelectorAll<HTMLElement>('button, [role="radio"], [role="button"]')]
+            .filter(control => {
+              const box = control.getBoundingClientRect()
+              return box.width > 0 && box.height > 0 && box.bottom <= band && control.closest('.projections-loading') === null
+            })
+            .map(
+              control =>
+                `${control.getAttribute('aria-label') ?? control.textContent.trim()}@${Math.round(control.getBoundingClientRect().left)}`,
+            )
+            .join(' | ')
+        const sample = () => {
+          const layer = document.querySelector<HTMLElement>('.projections-loading')
+          if (layer !== null || document.querySelector('.ph') !== null) {
+            const style = layer === null ? undefined : getComputedStyle(layer)
+            const opacity = style?.visibility === 'visible' ? Number(style.opacity) : 0
+            const top = layer?.getBoundingClientRect().top ?? Number.POSITIVE_INFINITY
+            seen.push({opacity, top, toolbar: opacity === 1 && top <= 0 ? null : toolbar()})
+          }
+          if (seen.length < 5000) requestAnimationFrame(sample)
+        }
+        requestAnimationFrame(sample)
+      }, toolbarBand)
+      await openInPreview(tab, html)
+      await expect(tab.locator('iframe.ph-frame').first().contentFrame().locator('[data-entity-id^="package:"]').first()).toBeVisible({
+        timeout: 30_000,
+      })
+      await expect(tab.locator('.projections-loading')).toHaveCount(0)
+      const frames = (
+        await tab.evaluate(() => {
+          const seen: unknown = Reflect.get(globalThis, 'previewFrames')
+          return Array.isArray(seen) ? Array.from<unknown>(seen) : []
+        })
+      ).filter(previewFrame)
+      // The toolbar as the drawn view has it, the indicator gone.
+      const settled = frames.at(-1)?.toolbar ?? ''
+      const at = `${colorScheme} ${viewport.width}px`
+      expect(settled, at).not.toBe('')
+      // From the first frame the page paints, the indicator covers the whole frame, toolbar included.
+      expect(frames[0], at).toMatchObject({opacity: 1, top: 0})
+      // It then fades once, never coming back, ...
+      const opacities = frames.map(frame => frame.opacity)
+      expect(
+        opacities.every((opacity, index) => index === 0 || opacity <= (opacities[index - 1] ?? 1)),
+        `${at}: ${opacities.join(' ')}`,
+      ).toBe(true)
+      // ... and whatever of the toolbar shows through it is the toolbar as the drawn view has it.
+      const changed = frames.filter(frame => frame.toolbar !== null && frame.toolbar !== settled).map(frame => frame.toolbar)
+      expect(changed, `${at}: settled on ${settled}`).toEqual([])
+      await context.close()
+    }
+  }
 })
 
 test('a pull request artifact page shows a still indicator under reduced motion', async ({browser}) => {
@@ -562,16 +652,7 @@ test("a pull request artifact's renderer shares the page script's fonts, and its
     expect(document).not.toContain('data:font/woff2')
   }
   // In GitHub's preview frame, the renderer's frame has them back, and draws with them.
-  const preview = `<!doctype html><html><head><meta charset="utf-8"></head><body><script>
-    addEventListener('load', () => {
-      document.body.innerHTML = ${JSON.stringify(html).replaceAll('<', '\\u003c')}
-      document.dispatchEvent(new Event('DOMContentLoaded'))
-    })
-  </script></body></html>`
-  await tab.route('http://preview.test/', route =>
-    route.fulfill({contentType: 'text/html; charset=utf-8', headers: {'content-security-policy': previewPolicy}, body: preview}),
-  )
-  await tab.goto('http://preview.test/')
+  await openInPreview(tab, html)
   const frame = tab.locator('iframe.ph-frame').first()
   await expect(frame).toHaveAttribute('srcdoc', /data:font\/woff2/u, {timeout: 30_000})
   await expect(frame).not.toHaveAttribute('srcdoc', /projections-font:/u)
@@ -585,4 +666,176 @@ test("a pull request artifact's renderer shares the page script's fonts, and its
       drawing.evaluate(() => [...document.fonts].some(face => face.family.includes('Projector Sans') && face.status === 'loaded')),
     )
     .toBe(true)
+})
+
+test.describe('an --html page with a theme', () => {
+  /** A seed in both color modes, each told apart by its surface and text, with a family every browser has. */
+  const seed = {
+    light: {background: '#f7f6f3', text: '#2f2e2b', muted: '#75736d', border: '#e4e2dd', accent: '#c96442', sans: 'Georgia, serif'},
+    dark: {background: '#1f1e1c', text: '#ecebe7', border: '#3a3935', accent: '#d97757', sans: 'Georgia, serif'},
+  }
+  let seeded: string
+
+  test.beforeAll(() => {
+    seeded = join(root, 'seeded.html')
+    const written = spawnSync(
+      cli,
+      [
+        'compare',
+        '--before-extraction',
+        join(fixtures, 'npm-workspace-v1.json'),
+        '--after-extraction',
+        join(fixtures, 'npm-workspace-v2.json'),
+        '-p',
+        'deps',
+        '--html',
+        seeded,
+        '--theme',
+        JSON.stringify(seed),
+      ],
+      {cwd: join(root, 'repo'), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024},
+    )
+    if (written.status !== 0) throw new Error(`projections compare --html --theme failed: ${written.stderr}`)
+  })
+
+  /** The page's surface, its text color and its family, as its chrome draws them, once the renderer has drawn. */
+  async function drawn(tab: Page) {
+    await expect(tab.locator('iframe.ph-frame').first().contentFrame().locator('[data-entity-id^="package:"]').first()).toBeVisible({
+      timeout: 30_000,
+    })
+    return tab.evaluate(() => {
+      const style = getComputedStyle(document.querySelector('.pj-root') ?? document.body)
+      return {
+        themed: document.documentElement.classList.contains('pi-app-theme'),
+        background: style.backgroundColor,
+        text: style.getPropertyValue('--pj-foreground').trim(),
+        family: style.getPropertyValue('--pj-font-family').trim(),
+      }
+    })
+  }
+
+  /** The renderer frame's own surface: the seed reaches the stage, not only the chrome around it. */
+  const stage = (tab: Page) =>
+    tab
+      .locator('iframe.ph-frame')
+      .first()
+      .contentFrame()
+      .locator('body')
+      .evaluate(body => getComputedStyle(body).backgroundColor)
+
+  test("it takes the seed written into it in the reader's color mode, on its chrome and its renderer's stage", async ({page: tab}) => {
+    const errors: string[] = []
+    tab.on('pageerror', error => errors.push(error.message))
+    await tab.emulateMedia({colorScheme: 'dark'})
+    await tab.goto(pathToFileURL(seeded).href)
+    expect(await drawn(tab)).toEqual({themed: true, background: 'rgb(31, 30, 28)', text: '#ecebe7', family: 'Georgia, serif'})
+    await expect.poll(() => stage(tab)).toBe('rgb(31, 30, 28)')
+    // The reader's preference still chooses the mode, and the seed colors it too.
+    await tab.emulateMedia({colorScheme: 'light'})
+    await expect.poll(async () => (await drawn(tab)).background).toBe('rgb(247, 246, 243)')
+    expect((await drawn(tab)).text).toBe('#2f2e2b')
+    await expect.poll(() => stage(tab)).toBe('rgb(247, 246, 243)')
+    expect(errors).toEqual([])
+  })
+
+  test("a theme in its URL overrides the written one, mode by mode, and one that isn't valid is ignored", async ({page: tab}) => {
+    const linked = {dark: {background: '#000000', text: '#f5f5f5', accent: '#346bf1'}}
+    await tab.emulateMedia({colorScheme: 'dark'})
+    await tab.goto(`${pathToFileURL(seeded).href}?theme=${encodeURIComponent(JSON.stringify(linked))}`)
+    const linkedLook = await drawn(tab)
+    expect(linkedLook).toMatchObject({background: 'rgb(0, 0, 0)', text: '#f5f5f5'})
+    // The URL's seed replaces the written one in its mode whole: its family is the page's own again.
+    expect(linkedLook.family).not.toBe(seed.dark.sans)
+    // The mode the URL's seed leaves out keeps the written seed's.
+    await tab.emulateMedia({colorScheme: 'light'})
+    await expect.poll(async () => (await drawn(tab)).background).toBe('rgb(247, 246, 243)')
+    await tab.goto(`${pathToFileURL(seeded).href}?theme=${encodeURIComponent('{"dark": {"background": "url(x)"}}')}`)
+    await tab.emulateMedia({colorScheme: 'dark'})
+    await expect.poll(async () => (await drawn(tab)).background).toBe('rgb(31, 30, 28)')
+    // A built-in theme's name covers both modes: GitHub's dark default background, `bgColor-default`, over the seed's.
+    await tab.goto(`${pathToFileURL(seeded).href}?theme=github`)
+    await expect.poll(async () => (await drawn(tab)).background).toBe('rgb(13, 17, 23)')
+    await tab.emulateMedia({colorScheme: 'light'})
+    await expect.poll(async () => (await drawn(tab)).background).toBe('rgb(255, 255, 255)')
+  })
+
+  test('it opens in the color mode written into it, under the one its URL names', async ({page: tab}) => {
+    const pinned = join(root, 'pinned.html')
+    const written = spawnSync(
+      cli,
+      [
+        'compare',
+        '--before-extraction',
+        join(fixtures, 'npm-workspace-v1.json'),
+        '--after-extraction',
+        join(fixtures, 'npm-workspace-v2.json'),
+        '-p',
+        'deps',
+        '--html',
+        pinned,
+        '--theme',
+        JSON.stringify(seed),
+        '--color-mode',
+        'dark',
+      ],
+      {cwd: join(root, 'repo'), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024},
+    )
+    if (written.status !== 0) throw new Error(`projections compare --html --color-mode failed: ${written.stderr}`)
+    // The written mode over the reader's system's.
+    await tab.emulateMedia({colorScheme: 'light'})
+    await tab.goto(pathToFileURL(pinned).href)
+    expect((await drawn(tab)).background).toBe('rgb(31, 30, 28)')
+    await expect(tab.locator('.pj-root').first()).toHaveAttribute('data-color-mode', 'dark')
+    // The URL's over the written one.
+    await tab.goto(`${pathToFileURL(pinned).href}?color-mode=light`)
+    await expect.poll(async () => (await drawn(tab)).background).toBe('rgb(247, 246, 243)')
+    // A page with none written takes the URL's, and anything but light or dark is ignored.
+    await tab.emulateMedia({colorScheme: 'dark'})
+    await tab.goto(`${pathToFileURL(seeded).href}?color-mode=light`)
+    await expect.poll(async () => (await drawn(tab)).background).toBe('rgb(247, 246, 243)')
+    await tab.goto(`${pathToFileURL(seeded).href}?color-mode=sepia`)
+    await expect.poll(async () => (await drawn(tab)).background).toBe('rgb(31, 30, 28)')
+  })
+
+  test("a framing page's theme message overrides the page's color mode and seed, keeping its families where it gives none", async ({
+    page: tab,
+  }) => {
+    const embedder = `<!doctype html><html><body style="margin:0">
+<iframe id="artifact" sandbox="allow-scripts" src="https://artifact.test/page.html?theme=${encodeURIComponent(JSON.stringify({light: {background: '#eef6ff'}}))}" style="width:1000px;height:700px;border:0"></iframe>
+</body></html>`
+    await tab.route('https://embedder.test/**', route => route.fulfill({contentType: 'text/html; charset=utf-8', body: embedder}))
+    await tab.route(/^https:\/\/artifact\.test\/page\.html/u, route =>
+      route.fulfill({contentType: 'text/html; charset=utf-8', body: readFileSync(seeded, 'utf8')}),
+    )
+    await tab.emulateMedia({colorScheme: 'light'})
+    await tab.goto('https://embedder.test/')
+    const framed = tab.frameLocator('#artifact')
+    await expect(framed.locator('iframe.ph-frame').first().contentFrame().locator('[data-entity-id^="package:"]').first()).toBeVisible({
+      timeout: 30_000,
+    })
+    const frame = tab.frames().find(candidate => candidate.url().startsWith('https://artifact.test/'))
+    if (!frame) throw new Error('The artifact frame is missing')
+    const shown = () =>
+      frame.evaluate(() => {
+        const style = getComputedStyle(document.querySelector('.pj-root') ?? document.body)
+        return {background: style.backgroundColor, seedFamily: style.getPropertyValue('--pj-font-family').trim() === 'Georgia, serif'}
+      })
+    // The URL's light seed, over the written one.
+    await expect.poll(shown).toEqual({background: 'rgb(238, 246, 255)', seedFamily: false})
+    const send = (message: Record<string, unknown>) =>
+      tab.evaluate(
+        posted => document.querySelector('iframe')?.contentWindow?.postMessage({protocol: 'projections-embed', version: 1, ...posted}, '*'),
+        message,
+      )
+    await send({type: 'hello'})
+    // A color mode alone: the page shows that mode, in the seed's colors for it.
+    await send({type: 'theme', colorMode: 'dark'})
+    await expect.poll(shown).toEqual({background: 'rgb(31, 30, 28)', seedFamily: true})
+    // A seed too: it replaces the written one in the modes it lists, and the written families stay where it gives none.
+    await send({type: 'theme', colorMode: 'dark', seed: {dark: {background: '#102030', text: '#e0e8f0'}}})
+    await expect.poll(shown).toEqual({background: 'rgb(16, 32, 48)', seedFamily: true})
+    // Its own font families win in its modes.
+    await send({type: 'theme', colorMode: 'dark', seed: {dark: {background: '#102030', sans: 'Menlo'}}})
+    await expect.poll(shown).toEqual({background: 'rgb(16, 32, 48)', seedFamily: false})
+  })
 })

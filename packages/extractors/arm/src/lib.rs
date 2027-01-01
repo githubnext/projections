@@ -14,7 +14,7 @@
 //! joins them by the resource IDs in their payloads and [`dependencies`] ([`STAGE_DEPENDENCIES`]) adds the template's
 //! `dependsOn`. A team's conventions are its own: the names it gives secrets are [`Secrets`] the resources stage it
 //! makes in place of the built-in's reads ([`STAGE_RESOURCES`]); a stage after [`STAGE_REFERENCES`] can add the
-//! references its naming or tags imply. [`main`] runs a composition as an extractor.
+//! references its naming or tags imply. [`run`] runs a composition as an extractor.
 //!
 //! ```no_run
 //! use projections_extractor_arm::{STAGE_REFERENCES, Stage, defaults, lookup};
@@ -31,7 +31,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_arm::main(|options| defaults(options).after(STAGE_REFERENCES, [vaults]))
+//!     projections_extractor_arm::run(|options| defaults(options).after(STAGE_REFERENCES, [vaults]))
 //! }
 //! ```
 
@@ -44,6 +44,8 @@ mod options;
 mod payload;
 mod pipeline;
 mod resource_id;
+#[cfg(feature = "scripts")]
+pub mod script;
 
 pub use constants::MAX_EXPRESSION_DEPTH;
 pub use expressions::{Evaluated, Expressions};
@@ -69,7 +71,7 @@ use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use std::process::ExitCode;
 
-/// The built-in's name, which [`main`] reports its failures under.
+/// The built-in's name, which [`run`] reports its failures under.
 pub const EXTRACTOR: &str = "azure-what-if";
 
 /// The vocabulary every extraction declares, defined in `docs/models/infrastructure-model.md`.
@@ -204,7 +206,11 @@ impl<'c> Database<'c> {
 
     /// The containment stage: each resource's entity, inside its nearest listed ancestor or else its resource group.
     pub fn contain(&mut self) -> Result<()> {
-        let (entities, edges) = contain(&self.resources);
+        let (mut entities, edges) = contain(&self.resources);
+        // What the what-if result says is drawn as it says it, never as a number.
+        for entity in entities.values_mut() {
+            projections_extractor_sdk::numbers::mark_data(std::slice::from_mut(entity));
+        }
         self.entities.extend(entities);
         self.relationships.extend(edges);
         Ok(())
@@ -288,9 +294,9 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

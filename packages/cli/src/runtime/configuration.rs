@@ -9,7 +9,8 @@
 use std::collections::BTreeSet;
 
 use anyhow::{Result, bail};
-use globset::{GlobBuilder, GlobSetBuilder};
+use globset::GlobSetBuilder;
+use projections_extractor_sdk::runner_globs::or_literal;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -109,13 +110,13 @@ impl Runner {
         let declared = declared(definition);
         let mut globs = GlobSetBuilder::new();
         for glob in &declared {
-            globs.add(GlobBuilder::new(glob).literal_separator(true).build()?);
+            globs.add(or_literal(glob)?);
         }
         let globs = globs.build()?;
         // Build output (`execution.buildOutputs`) is what a build produced, which `execution` records, not configuration.
         let mut outputs = GlobSetBuilder::new();
         for glob in super::build_outputs::declared(definition) {
-            outputs.add(GlobBuilder::new(&glob).literal_separator(true).build()?);
+            outputs.add(or_literal(&glob)?);
         }
         let outputs = outputs.build()?;
         let files: Vec<&String> = examined
@@ -147,9 +148,14 @@ impl Runner {
         let Some(root) = examined.directory().filter(|_| !files.is_empty()) else {
             return Ok(Vec::new());
         };
-        let mut arguments = vec!["--literal-pathspecs", "ls-files", "-s", "-z", "--"];
-        arguments.extend(files.iter().map(String::as_str));
-        let listed = self.git(root, &arguments, None, INDEX_LISTING_BYTES)?;
+        let files: Vec<&str> = files.iter().map(String::as_str).collect();
+        let listed = self.git_paths(
+            root,
+            &["--literal-pathspecs", "ls-files", "-s", "-z"],
+            &files,
+            INDEX_LISTING_BYTES,
+            &[],
+        )?;
         // Each entry is `<mode> <blob> <stage>\t<path>`.
         let indexed: Vec<(String, String)> = listed
             .split(|byte| *byte == 0)

@@ -49,6 +49,35 @@ fn objects(root: &Path, tree: &str, scope: Option<Value>) -> Context {
 }
 
 #[test]
+fn git_objects_are_listed_only_when_first_needed() {
+    let (root, tree) = repository();
+    let directory = root.path().join(".git");
+    let repository = json!({"mode": "git-objects", "git": {"directory": directory, "tree": tree}});
+    // Without its Git directory, the context still opens, as nothing has listed the tree yet; a listing then fails.
+    fs::rename(&directory, root.path().join("moved.git")).unwrap();
+    let cx = Context::new("t", request(repository)).unwrap();
+    assert!(cx.files().is_err());
+    // A failed listing isn't kept: once the directory is back, the same context lists the tree.
+    fs::rename(root.path().join("moved.git"), &directory).unwrap();
+    assert_eq!(cx.read_source("a.txt").unwrap(), "alpha");
+    assert_eq!(
+        objects(root.path(), &tree, None).files().unwrap(),
+        [".gitignore", "a.txt", "src/b.json"]
+    );
+}
+
+#[test]
+fn given_files_replace_a_listing_already_made() {
+    let (root, tree) = repository();
+    let cx = objects(root.path(), &tree, None);
+    assert_eq!(cx.files().unwrap(), [".gitignore", "a.txt", "src/b.json"]);
+    let cx = cx.with_files(vec!["a.txt".to_owned()]);
+    assert!(cx.files_given());
+    assert_eq!(cx.repository_files().unwrap(), ["a.txt"]);
+    assert_eq!(cx.files().unwrap(), ["a.txt"]);
+}
+
+#[test]
 fn git_objects_list_and_read_the_tree_with_nothing_on_disk() {
     let (root, tree) = repository();
     // Changing the working tree changes nothing: the tree is read from objects.
@@ -356,7 +385,7 @@ fn alternative_anchors_outside_the_scope_are_left_out_unless_every_one_is() {
 }
 
 #[test]
-fn a_subject_some_of_whose_anchors_exist_is_present_and_names_the_rest() {
+fn a_subject_some_of_whose_anchors_exist_is_present_and_names_only_its_auxiliary_inputs() {
     let (root, _) = repository();
     let cx = checkout(root.path());
     assert!(cx.subject_exists("a.txt").unwrap());
@@ -369,9 +398,11 @@ fn a_subject_some_of_whose_anchors_exist_is_present_and_names_the_rest() {
     assert!(!cx.input_exists("values.yaml").unwrap());
     let mut items = empty();
     items["entities"] = json!([{"id": "a", "kind": "entity", "label": "a"}]);
+    // A fallback anchor checked beside one that exists isn't missing.
+    assert_eq!(cx.missing_inputs(), ["values.yaml"]);
     let present = cx.finish(items).unwrap();
     assert_eq!(present["presence"], "present");
-    assert_eq!(present["missingInputs"], json!(["b.txt", "values.yaml"]));
+    assert_eq!(present["missingInputs"], json!(["values.yaml"]));
     // Present and empty is present too.
     assert_eq!(cx.finish(empty()).unwrap()["presence"], "present");
 }

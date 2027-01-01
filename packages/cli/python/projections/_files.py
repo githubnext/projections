@@ -5,6 +5,7 @@ import os
 import subprocess
 
 from ._messages import _say
+from ._objects import _git_program
 
 
 def _listed_before(file):
@@ -32,7 +33,7 @@ def _walk(directory, prefix=""):
 def _listed(directory):
     """What Git lists in the checkout directory `directory`, relative to it: tracked files and untracked ones it doesn't ignore."""
     output = subprocess.run(
-        ["git", "-c", "core.fsmonitor=false", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        [_git_program(), "-c", "core.fsmonitor=false", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
         cwd=directory,
         stdin=subprocess.DEVNULL,
         capture_output=True,

@@ -26,12 +26,30 @@ pub fn structured(failure: &super::ProcessFailure) -> Option<projections_extract
 /// The failure an extractor reported itself, when `error` is a process that did, with what the runner knows about the
 /// run ([`Circumstance`]).
 pub fn reported_failure(error: &anyhow::Error) -> Option<String> {
-    let failed = error
+    Some(with_circumstances(error, reported_failed(error)?.to_string()))
+}
+
+/// The failure an extractor reported itself, when `error` is a process that did.
+fn reported_failed(error: &anyhow::Error) -> Option<projections_extractor_sdk::Failed> {
+    error
         .chain()
         .filter_map(|cause| cause.downcast_ref::<super::ProcessFailure>())
         .find(|failure| !failure.is_git())
-        .and_then(structured)?;
-    Some(with_circumstances(error, failed.to_string()))
+        .and_then(structured)
+}
+
+/// The words of the failure an extractor reported itself, as a report carries them, when its SDK said it in its own
+/// (decision 0119): the summary's messages, which a viewer words in its language. None for a summary in the
+/// extractor's own words.
+pub fn reported_words(error: &anyhow::Error) -> Option<serde_json::Value> {
+    let failed = reported_failed(error).filter(|failed| !failed.words.is_empty())?;
+    Some(
+        failed
+            .words
+            .iter()
+            .map(projections_extractor_sdk::StructuredMessage::json)
+            .collect(),
+    )
 }
 
 /// What the runner knows about a failed run that the extractor can't: what the revision borrowed (the working tree's
@@ -48,17 +66,33 @@ impl std::fmt::Display for Circumstance {
 
 impl std::error::Error for Circumstance {}
 
-/// `error` with `circumstance` when it is an extractor that ran and failed (not one that timed out or couldn't start,
-/// which what it borrowed doesn't explain).
+/// `error` with `circumstance` when it is an extractor that ran and failed (not one that timed out or couldn't start, or
+/// whose toolchain is older than the project requires ([`toolchain_shortfall`]), which what it borrowed doesn't explain).
 pub(super) fn with_circumstance(circumstance: Option<&str>, error: anyhow::Error) -> anyhow::Error {
     let ran_and_failed = error
         .chain()
         .filter_map(|cause| cause.downcast_ref::<super::ProcessFailure>())
         .any(|failure| !failure.timed_out() && !failure.is_git());
     match circumstance {
-        Some(circumstance) if ran_and_failed => error.context(Circumstance(circumstance.to_owned())),
+        Some(circumstance) if ran_and_failed && !toolchain_shortfall(&error) => error.context(Circumstance(circumstance.to_owned())),
         _ => error,
     }
+}
+
+/// Whether `error` is an extractor that failed because the toolchain it ran is older than the project requires: a Go
+/// built-in that says so, or Go's own `go.mod requires go >= …` in what any extractor reported or wrote. Its own advice
+/// (install that toolchain, or let Go switch to it) is what to do, not anything about the packages it borrowed.
+fn toolchain_shortfall(error: &anyhow::Error) -> bool {
+    use projections_extractor_catalog::candidacy::go_toolchain;
+    error
+        .chain()
+        .filter_map(|cause| cause.downcast_ref::<super::ProcessFailure>())
+        .filter(|failure| !failure.is_git())
+        .any(|failure| {
+            structured(failure).is_some_and(|failed| {
+                failed.summary == go_toolchain::NEWER_GO_NEEDED || go_toolchain::reported(&failed.to_string()).is_some()
+            }) || go_toolchain::reported(&failure.stderr()).is_some()
+        })
 }
 
 /// `reason`, then the [`Circumstance`] of `error`, if it has one.
@@ -410,6 +444,7 @@ done";
             overflow: None,
             runner_git: false,
             log: None,
+            printed: Vec::new(),
         };
         let error = super::with_circumstance(
             Some("This commit's lockfiles differ from the working tree's (package-lock.json), and it used the working tree's packages."),
@@ -433,6 +468,73 @@ done";
             anyhow::Error::from(super::super::ProcessFailure::timeout("projections")),
         );
         assert!(!format!("{timed_out:#}").contains("borrowed"));
+    }
+
+    #[test]
+    fn a_toolchain_older_than_the_project_requires_isnt_blamed_on_the_borrowed_lockfiles() {
+        let borrowed = "This commit's lockfiles differ from the working tree's (go.sum), and it used the working tree's packages: declare prepare steps in .github/projections/environment.json so a workspace installs its own.";
+        let failed = |report: &str, stderr: &str| super::super::ProcessFailure {
+            message: "Extractor go-public-api exited with exit status: 1".into(),
+            stdout: report.as_bytes().to_vec(),
+            stderr: stderr.as_bytes().to_vec(),
+            timed_out: false,
+            overflow: None,
+            runner_git: false,
+            log: None,
+            printed: Vec::new(),
+        };
+        let go = "go: go.mod requires go >= 1.27.5 (running go 1.27.4; GOTOOLCHAIN=local)";
+        // The Go built-ins' own diagnosis is the whole reason.
+        let advice = projections_extractor_catalog::candidacy::go_toolchain::advice("1.27.5", "1.27.4");
+        let report = serde_json::json!({"protocolVersion": 0, "failure": {
+            "summary": projections_extractor_catalog::candidacy::go_toolchain::NEWER_GO_NEEDED, "first": {"message": advice}}});
+        let error = super::with_circumstance(Some(borrowed), anyhow::Error::from(failed(&report.to_string(), go)));
+        let reason = super::reported_failure(&error).unwrap();
+        assert!(reason.starts_with("The module needs a newer Go than the one that ran"), "{reason}");
+        assert!(
+            reason.contains("install Go 1.27.5") && reason.contains("GOTOOLCHAIN=auto"),
+            "{reason}"
+        );
+        assert!(!reason.contains("lockfiles"), "{reason}");
+        // So is Go's own error, as an extractor built on the Go SDK reports it.
+        let report = serde_json::json!({"protocolVersion": 0, "failure": {"summary": "go list failed", "first": {"message": go}}});
+        let error = super::with_circumstance(Some(borrowed), anyhow::Error::from(failed(&report.to_string(), go)));
+        assert_eq!(super::reported_failure(&error).unwrap(), format!("go list failed. First: {go}"));
+        // Any other failure still says what it borrowed.
+        let report = r#"{"protocolVersion":0,"failure":{"summary":"go list failed","first":{"message":"go: missing go.sum entry"}}}"#;
+        let error = super::with_circumstance(Some(borrowed), anyhow::Error::from(failed(report, "")));
+        assert!(super::reported_failure(&error).unwrap().ends_with(borrowed));
+    }
+
+    #[test]
+    fn a_summary_in_its_sdks_words_carries_them_to_the_failure_report() {
+        let failed = |report: serde_json::Value| {
+            anyhow::Error::from(super::super::ProcessFailure {
+                message: "Extractor api exited with exit status: 1".into(),
+                stdout: report.to_string().into_bytes(),
+                stderr: Vec::new(),
+                timed_out: false,
+                overflow: None,
+                runner_git: false,
+                log: None,
+                printed: Vec::new(),
+            })
+        };
+        let words = serde_json::json!([
+            {"id": "sdk.purpose-failed", "args": {"purpose": "Reading the packages"}},
+            {"id": "sdk.tool-exited", "args": {"tool": "npm", "code": "1"}},
+        ]);
+        let summary = "Reading the packages failed: npm exited with exit code 1";
+        let error = failed(serde_json::json!({"protocolVersion": 0, "failure": {"summary": summary, "words": words}}));
+        let report = crate::diagnostics::report(&error);
+        assert_eq!(
+            (&report["code"], &report["words"]),
+            (&serde_json::json!("EXTRACTOR_FAILED"), &words)
+        );
+        assert!(report["message"].as_str().unwrap().contains(summary), "{report}");
+        // An extractor's own summary has none.
+        let error = failed(serde_json::json!({"protocolVersion": 0, "failure": {"summary": "Nothing to read"}}));
+        assert!(crate::diagnostics::report(&error).get("words").is_none());
     }
 
     #[test]

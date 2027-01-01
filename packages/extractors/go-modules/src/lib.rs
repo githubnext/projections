@@ -8,7 +8,7 @@
 //! ([`Requirement`]), and [`graph`] ([`STAGE_GRAPH`]) draws the module and what it requires. The definition's inputs are
 //! read once, into [`Options`], and a stage gets its part when it's made. A team's conventions are stages of
 //! its own: one after [`STAGE_REQUIREMENTS`] can leave requirements out or add to what each one's package shows
-//! ([`Requirement::data`]). [`main`] runs a composition as an extractor.
+//! ([`Requirement::data`]). [`run`] runs a composition as an extractor.
 //!
 //! ```no_run
 //! use projections_extractor_go_modules::{STAGE_REQUIREMENTS, Stage, defaults};
@@ -23,7 +23,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_go_modules::main(|options| defaults(options).after(STAGE_REQUIREMENTS, [ours]))
+//!     projections_extractor_go_modules::run(|options| defaults(options).after(STAGE_REQUIREMENTS, [ours]))
 //! }
 //! ```
 
@@ -31,6 +31,8 @@ mod failure;
 mod gomod;
 mod options;
 mod pipeline;
+#[cfg(feature = "scripts")]
+pub mod script;
 
 pub use gomod::{GoMod, Replace, Require, parse};
 pub use options::{Options, options};
@@ -162,6 +164,8 @@ impl<'c> Modules<'c> {
         if self.absent {
             return Ok(());
         }
+        // What this draws is appended, then sorted in with what earlier stages drew.
+        let relationships = self.relationships.len();
         let (gomod, path) = (&self.gomod, self.manifest.as_str());
         let directory = if self.directory.is_empty() { "." } else { &self.directory };
         let evidence = |line: usize| json!([{"kind": "manifest", "source": path, "location": {"line": line}}]);
@@ -182,7 +186,7 @@ impl<'c> Modules<'c> {
             root["exclude"] = json!(excludes);
         }
         self.entities.push(json!({
-            "id": ROOT, "kind": "project", "label": gomod.module.as_deref().unwrap_or(directory), "data": root,
+            "id": ROOT, "kind": "project", "label": gomod.module.as_deref().unwrap_or(directory), "data": marked(root),
             "confidence": "authoritative", "evidence": [{"kind": "manifest", "source": path}]
         }));
         for requirement in &self.requirements {
@@ -197,6 +201,8 @@ impl<'c> Modules<'c> {
                     None => replace.new.clone(),
                 });
             }
+            // What go.mod says is marked; what a stage of a team's own put in the requirement's data already is.
+            let mut data = marked(data);
             for (field, value) in &requirement.data {
                 data[field] = value.clone();
             }
@@ -212,6 +218,7 @@ impl<'c> Modules<'c> {
             };
             self.relationships.push(relationship);
         }
+        projections_extractor_sdk::numbers::mark_data(&mut self.relationships[relationships..]);
         self.entities.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
         self.relationships.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
         Ok(())
@@ -271,9 +278,15 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
+}
+
+/// `data`, literal JSON go.mod's own text gave, in the form the extraction's writer reads: what go.mod says is drawn as
+/// it says it, never as a number.
+fn marked(data: Value) -> Value {
+    projections_extractor_sdk::numbers::parse(&data.to_string()).unwrap_or(data)
 }
 
 #[cfg(test)]

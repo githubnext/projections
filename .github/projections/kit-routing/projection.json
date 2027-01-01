@@ -11,6 +11,7 @@
       ".github/projections/kit-routing/geometry.mjs",
       ".github/projections/kit-routing/page.mjs",
       ".github/projections/kit-routing/rows.mjs",
+      "packages/renderers/kit/browser/invariants/course-level.ts",
       "packages/renderers/kit/browser/invariants/scrub.ts"
     ]
   },

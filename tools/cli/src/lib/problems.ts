@@ -1,10 +1,11 @@
 // Turning tool output into `{file, line, message}` problems: TypeScript, ESLint, oxfmt, rustc/clippy, rustfmt, cargo
-// test, node:test, the repository's check scripts, and a generic `path:line` fallback.
+// test, node:test, dotnet test, the repository's check scripts, and a generic `path:line` fallback.
+import {dotnetTestFailure} from './dotnet-test-problems.ts'
 import {nodeTestFailure} from './node-test-problems.ts'
 import {posix} from './repo.ts'
 import {panicMessageReach, problemMessageLength, rustcLocationReach, tailLines, tailLineWidth} from '../constants.ts'
 import {arrayOf, isNumber, isString, optional, parseJson, shape} from './guards.ts'
-import {msbuildProblem} from './msbuild-problems.ts'
+import {toolchainProblem} from './swift-problems.ts'
 
 /** An ESLint stylish error line, `  12:5  error  message  rule`: the message ends where the last run of 2+ spaces starts. */
 function stylishError(line: string): {line: number; message: string; rule: string} | undefined {
@@ -24,6 +25,11 @@ export interface Problem {
 
 // eslint-disable-next-line no-control-regex -- ANSI escape sequences start with ESC.
 const ansi = /\x1b\[[0-9;]*[A-Za-z]/gu
+
+/** `output` without ANSI escape sequences, its lines ending in LF: text for line-anchored patterns to read. */
+export function plain(output: string): string {
+  return output.replaceAll(ansi, '').replaceAll('\r\n', '\n')
+}
 
 /** Paths relative to the workspace root: strips the root, `file://` and a workspace directory prefix. */
 export function normalizePath(path: string, root: string, cwd = ''): string {
@@ -66,7 +72,7 @@ export function parseProblems(output: string, root: string, cwd = ''): Problem[]
       push(problems, seen, {file: normalizePath(located.file, root, directory), line: located.line, message: located.message})
       continue
     }
-    const built = msbuildProblem(line)
+    const built = toolchainProblem(line, root, directory)
     if (built?.file !== undefined) {
       push(problems, seen, {...built, file: normalizePath(built.file, root, directory)})
       continue
@@ -126,6 +132,11 @@ export function parseProblems(output: string, root: string, cwd = ''): Problem[]
         line: failure.line,
         message: failure.message,
       })
+      continue
+    }
+    const dotnet = dotnetTestFailure(lines, index, path => normalizePath(path, root))
+    if (dotnet) {
+      push(problems, seen, dotnet)
       continue
     }
     // ESLint stylish: a path line, then `  12:5  error  message  rule`

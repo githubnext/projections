@@ -29,10 +29,11 @@
   gap: 4px 8px;
   min-width: 0;
   min-height: 35px;
-  padding: 4px 6px;
+  padding-block: 4px;
+  padding-inline: 6px;
   /* Like VS Code's own editor toolbars (the integrated browser's): the active tab's surface, continuous with it, and a
      hairline between it and the stage. */
-  border-bottom: 1px solid var(--phv-divider);
+  border-block-end: 1px solid var(--phv-divider);
   background: var(--vscode-tab-activeBackground, var(--vscode-editor-background, var(--phv-surface-canvas)));
   color: var(--vscode-foreground, #cccccc);
   white-space: nowrap;
@@ -63,13 +64,13 @@
   grid-area: end;
   justify-self: end;
 }
-/* A centred mode region (`toolbarGrid`): the picker at the row's start, truncated within its half, and the actions at
+/* A centered mode region (`toolbarGrid`): the picker at the row's start, truncated within its half, and the actions at
    its end; the mode region keeps its place, whatever the regions beside it draw. */
-.phv-toolbar[data-cluster='centre'] > .phv-toolbar-start {
+.phv-toolbar[data-cluster='center'] > .phv-toolbar-start {
   justify-self: start;
   max-width: 100%;
 }
-.phv-toolbar[data-cluster='centre'] > .phv-toolbar-mode {
+.phv-toolbar[data-cluster='center'] > .phv-toolbar-mode {
   justify-self: center;
   /* It keeps 24px (with the row's gap) from the regions beside it: the layout changes before they come closer. */
   padding-inline: 16px;
@@ -81,18 +82,19 @@
 /* Row 2 is the playback group from edge to edge, under a hairline: 4px around its 22px controls, at its ends too. */
 .phv-toolbar[data-rows='2'] > .phv-playback {
   margin-inline: -6px;
-  padding: 4px 4px 0;
-  border-top: 1px solid var(--phv-divider);
+  padding-block: 4px 0;
+  padding-inline: 4px;
+  border-block-start: 1px solid var(--phv-divider);
 }
 /* A start region that draws nothing (a consumer's slot with nothing to show, as a VS Code tab's for an ordinary
    result) takes no room: what follows it takes back the gap after it. */
-.phv-toolbar:not([data-cluster='centre']) > .phv-toolbar-start:not(:has(> :not(:empty))) + :not(.phv-toolbar-end) {
+.phv-toolbar:not([data-cluster='center']) > .phv-toolbar-start:not(:has(> :not(:empty))) + :not(.phv-toolbar-end) {
   margin-inline-start: -8px;
 }
 /* A 26px group leading the row sits 4px from its start, as from its top and bottom. */
 .phv-toolbar > .phv-toolbar-start:first-child > .phv-pair-picker:first-child,
-.phv-toolbar:not([data-cluster='centre']) > .phv-toolbar-mode:first-child > .phv-mode-switch,
-.phv-toolbar:not([data-cluster='centre'])
+.phv-toolbar:not([data-cluster='center']) > .phv-toolbar-mode:first-child > .phv-mode-switch,
+.phv-toolbar:not([data-cluster='center'])
   > .phv-toolbar-start:first-child:not(:has(> :not(:empty)))
   + .phv-toolbar-mode
   > .phv-mode-switch {

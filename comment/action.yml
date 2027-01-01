@@ -1,8 +1,10 @@
 name: Projections comment
 description: >-
-  Post the compare command's comparison as one sticky pull request comment, updated on each run and deleted when the
-  pull request changes no projection, with the images the publish command committed, else a link to the comparison
-  artifact. Skips a run the pull request has moved on from. The only command that needs pull-requests: write.
+  Post the compare command's comparison as one sticky pull request comment, updated on each run and deleted when every
+  projection was compared and none changed (a projection neither side produced isn't compared and doesn't keep it),
+  with the images the publish command committed, else a link to the comparison artifact. If an extraction is unavailable
+  at the base or was not produced at the head, the comment stays visible and identifies the missing side. Skips a run
+  the pull request has moved on from. The only command that needs pull-requests: write.
 author: GitHub Next
 branding:
   icon: message-square
@@ -33,6 +35,11 @@ inputs:
     description: >-
       The artifact command's artifacts output, for the comment to link each projection's pull request artifact in the
       Artifacts tab. Empty links none.
+    default: ''
+  pr-artifacts-unpublished:
+    description: >-
+      The artifact command's unpublished output, for the comment to say which projections' pull request artifacts
+      couldn't be published this time, and why. Empty says nothing.
     default: ''
   images-only:
     description: >-
@@ -71,5 +78,6 @@ runs:
         PROJECTIONS_ARTIFACT_URL: ${{ inputs.artifact-url }}
         PROJECTIONS_HTML_ARTIFACT_URL: ${{ inputs.html-artifact-url }}
         PROJECTIONS_PR_ARTIFACTS: ${{ inputs.pr-artifacts }}
+        PROJECTIONS_PR_ARTIFACTS_UNPUBLISHED: ${{ inputs.pr-artifacts-unpublished }}
         PROJECTIONS_IMAGES_ONLY: ${{ inputs.images-only }}
       run: node "$GITHUB_ACTION_PATH/../packages/integrations/github-action/src/pull-request/post.mjs"

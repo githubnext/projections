@@ -13,7 +13,7 @@
 //! [`groups_stage`] ([`STAGE_GROUPS`]) puts it in its group, and [`graph`] ([`STAGE_GRAPH`]) draws the workflows, their
 //! groups and the workflows each one dispatches. A team's
 //! conventions are stages of its own: one after [`STAGE_CAPABILITIES`] can add to what each workflow shows
-//! ([`Workflow::data`]) or what is said about it ([`Workflow::findings`]). [`main`] runs a composition as an extractor.
+//! ([`Workflow::data`]) or what is said about it ([`Workflow::findings`]). [`run`] runs a composition as an extractor.
 //!
 //! ```no_run
 //! use projections_extractor_agentic_workflows::{STAGE_CAPABILITIES, Stage, defaults, finding};
@@ -28,7 +28,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_agentic_workflows::main(|options| defaults(options).after(STAGE_CAPABILITIES, [open_network]))
+//!     projections_extractor_agentic_workflows::run(|options| defaults(options).after(STAGE_CAPABILITIES, [open_network]))
 //! }
 //! ```
 
@@ -59,7 +59,7 @@ pub use fields::{connected as connector_outputs, default_max, known, migrate, re
 pub use groups::{Groups, groups as read_groups};
 pub use hash::{Hashes, Read, hashes, imports_of};
 pub use imports::{Classes, Import, Skill, imports as read_imports, skills as read_skills};
-pub use lock::{Lock, LockStatus, finding, lock as check_lock, lock_path};
+pub use lock::{Lock, LockStatus, finding, finding_with, lock as check_lock, lock_path};
 pub use options::{Options, options};
 pub use outputs::{Handler, SafeOutputs, outputs as safe_outputs};
 pub use paths::{clean, dir, github_folder, join, resolve_import, runtime_candidates, within};
@@ -69,7 +69,7 @@ pub use pipeline::{
 };
 pub use settings::{Budget, Engine, concurrency, custom, engine, limits, limits_data, secrets};
 pub use triggers::{Activation, DEFAULT_ROLES, Trigger, activation, triggers};
-pub use workflow::{Kind, Workflow, classify, stem};
+pub use workflow::{Kind, Workflow, classify, is_workflow, selectable, stem};
 
 use anyhow::Result;
 use projections_extractor_sdk::{Context, extraction, globs, relationship, unique_relationships};
@@ -251,8 +251,9 @@ pub fn reader(cx: &Context) -> impl Fn(&str) -> Option<String> + '_ {
 
 /// The workflow files `paths` (default [`DEFAULT_PATHS`]) select without those `exclude` matches ([`Options::paths`],
 /// [`Options::exclude`], each checked as its input is), in path order, README.md files left out. Its globs are the
-/// anchors of the extraction's subject: one that selects none of them is missing, and with every one missing (before
-/// the first workflow was added) the workflows are absent.
+/// anchors of the extraction's subject: one that selects no workflow ([`is_workflow`]) is missing, and with every one
+/// missing (before the first workflow was added, or beside documentation and shared components alone) the workflows
+/// are absent.
 pub fn workflow_files(cx: &Context, paths: Option<&[String]>, exclude: &[String]) -> Result<Vec<String>> {
     let patterns = match paths {
         Some(paths) => {
@@ -265,18 +266,29 @@ pub fn workflow_files(cx: &Context, paths: Option<&[String]>, exclude: &[String]
     let candidates: Vec<String> = cx
         .files()?
         .iter()
-        .filter(|file| file.ends_with(".md") && !stem(file).eq_ignore_ascii_case("readme"))
+        .filter(|file| selectable(file))
         .filter(|file| !exclude.iter().any(|glob| glob.is_match(file)))
         .cloned()
         .collect();
-    for pattern in &patterns {
-        cx.subject_matches(pattern, &candidates)?;
-    }
     let paths = globs(Some(&json!(patterns)), "inputs.paths").map_err(|error| options::invalid_paths(&error))?;
-    Ok(candidates
+    let selected: Vec<String> = candidates
         .into_iter()
         .filter(|file| paths.iter().any(|glob| glob.is_match(file)))
-        .collect())
+        .collect();
+    // The subject is the workflows: markdown that is none (documentation, shared components) leaves them absent. A
+    // file that can't be read counts, so reading it fails as it would without this check.
+    let workflows: Vec<String> = selected
+        .iter()
+        .filter(|file| cx.read_source(file).map_or(true, |content| is_workflow(file, &content)))
+        .cloned()
+        .collect();
+    for pattern in &patterns {
+        // A declared one the revision lacks is a missing input even when another is there.
+        if !cx.subject_matches(pattern, &workflows)? {
+            cx.missing_input(pattern);
+        }
+    }
+    Ok(selected)
 }
 
 /// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into [`Options`]
@@ -292,7 +304,7 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }

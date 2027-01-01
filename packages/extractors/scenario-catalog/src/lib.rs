@@ -9,7 +9,7 @@
 //! their extractions and comparisons ([`Content`]), and [`STAGE_ENTITIES`] ([`entities`]) draws each document and the
 //! scenarios it lists. A team's conventions are stages of its own: one
 //! after [`STAGE_FILES`] can leave documents out, and one after [`STAGE_DOCUMENTS`] can leave scenarios out or add to what
-//! each scenario's or document's entity shows ([`Scenario::data`], [`Document::data`]). [`main`] runs a composition as
+//! each scenario's or document's entity shows ([`Scenario::data`], [`Document::data`]). [`run`] runs a composition as
 //! an extractor.
 //!
 //! ```no_run
@@ -23,7 +23,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_scenario_catalog::main(|options| defaults(options).after(STAGE_DOCUMENTS, [without_wip]))
+//!     projections_extractor_scenario_catalog::run(|options| defaults(options).after(STAGE_DOCUMENTS, [without_wip]))
 //! }
 //! ```
 
@@ -32,12 +32,14 @@ mod failure;
 mod options;
 mod pipeline;
 
-pub use documents::{Source, is_comparator_file, is_renderer_identifier, is_renderer_name, is_scenario_id, optional_text, read_document};
+pub use documents::{
+    Source, declares_document, is_comparator_file, is_renderer_identifier, is_renderer_name, is_scenario_id, optional_text, read_document,
+};
 pub use options::{Options, options};
 pub use pipeline::{Catalogs, Pipeline, STAGE_DOCUMENTS, STAGE_ENTITIES, STAGE_FILES, Stage, defaults, documents, entities, files};
 
 use anyhow::Result;
-use projections_extractor_sdk::{Context, LabelFormat, extraction, key, label_format, relationship};
+use projections_extractor_sdk::{Context, LabelFormat, extraction, key, label_format, numbers, relationship};
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
 
@@ -183,17 +185,20 @@ impl Scenario {
         if let Some(presentation) = &self.presentation {
             data.insert("presentation".into(), presentation.clone());
         }
+        // Documents a writer wrote, read back so the extraction's own writer writes them again as they were: an exact
+        // number stays one, never escaped as a real object.
+        let embedded = |document: &Value| numbers::read_written_value(document.clone());
         match &self.content {
             Content::Extraction(extraction) => {
                 data.insert("mode".into(), json!("extraction"));
-                data.insert("extraction".into(), extraction.clone());
+                data.insert("extraction".into(), embedded(extraction));
             }
             Content::Comparison(comparison) => {
                 data.insert("mode".into(), json!("comparison"));
-                data.insert("before".into(), comparison.before.clone());
-                data.insert("after".into(), comparison.after.clone());
-                data.insert("review".into(), comparison.review.clone());
-                data.insert("comparison".into(), comparison.comparison.clone());
+                data.insert("before".into(), embedded(&comparison.before));
+                data.insert("after".into(), embedded(&comparison.after));
+                data.insert("review".into(), embedded(&comparison.review));
+                data.insert("comparison".into(), embedded(&comparison.comparison));
                 data.insert("comparator".into(), json!(comparison.comparator));
             }
         }
@@ -360,8 +365,8 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`; an extension's is
-/// `main(|options| defaults(options)…)` with stages of its own.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`; an extension's is
+/// `run(|options| defaults(options)…)` with stages of its own.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }

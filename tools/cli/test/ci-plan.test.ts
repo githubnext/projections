@@ -158,16 +158,19 @@ test("public-product's output is the workflow's matrix.include: each chosen entr
   ]
   // A Rust source runs the Rust suites offline too.
   const offline = [{name: 'ubuntu-latest, Rust offline', os: 'ubuntu-latest', part: 'rust-offline'}]
+  // So does the code that extracts and compares: the upgrade test.
+  const upgrade = [{name: 'ubuntu-latest, upgrade', os: 'ubuntu-latest', part: 'upgrade'}]
   const macos = [
     {name: 'macos-latest, Rust 1/2', os: 'macos-latest', part: 'rust', partition: 'slice:1/2'},
     {name: 'macos-latest, Rust 2/2', os: 'macos-latest', part: 'rust', partition: 'slice:2/2'},
-    {name: 'macos-latest, Node', os: 'macos-latest', part: 'checks node'},
+    {name: 'macos-latest, checks', os: 'macos-latest', part: 'checks'},
+    {name: 'macos-latest, Node', os: 'macos-latest', part: 'node'},
   ]
   assert.deepEqual(include(['README.md']), [])
   assert.deepEqual(include(['packages/renderers/database/src/styles.css']), linux)
-  assert.deepEqual(include(['packages/engine/src/lib.rs']), [...linux, ...offline])
-  assert.deepEqual(include(['packages/engine/src/lib.rs'], 'pull_request', ['ci:platforms']), [...linux, ...offline, ...macos])
-  assert.deepEqual(include([], 'schedule'), [...linux, ...offline, ...macos])
+  assert.deepEqual(include(['packages/engine/src/lib.rs']), [...linux, ...offline, ...upgrade])
+  assert.deepEqual(include(['packages/engine/src/lib.rs'], 'pull_request', ['ci:platforms']), [...linux, ...offline, ...upgrade, ...macos])
+  assert.deepEqual(include([], 'schedule'), [...linux, ...offline, ...upgrade, ...macos])
   // A job's decision is a string GitHub Actions compares with 'true'.
   assert.equal(planOutputs(ciPlan(facts, rules, {paths: ['README.md']})).docs, 'true')
 })
@@ -175,7 +178,7 @@ test("public-product's output is the workflow's matrix.include: each chosen entr
 test("the workflow cancels only a pull request's older run, and ci-ok needs every job", () => {
   const workflow = readFileSync(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8')
   const [triggers = '', body = ''] = workflow.split(/^jobs:$/mu)
-  // A pull request's newer commit cancels its older run; nothing else is cancelled.
+  // A pull request's newer commit cancels its older run; nothing else is canceled.
   assert.match(triggers, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/u)
   assert.match(triggers, /group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.event\.pull_request\.number \|\| github\.sha \}\}/u)
   const jobs = [...body.matchAll(/^ {2}([\w-]+):$/gmu)].map(match => match[1] ?? '')

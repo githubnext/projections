@@ -1,5 +1,8 @@
-/** Where the helper's options (`--only`) start in `process.argv`: after Node.js, the helper, the extractor and the checkout. */
-export const HELPER_OPTIONS_START = 4
+/**
+ * Where the checkout is in `process.argv`, after Node.js, the helper and the extractor: when it is given, the helper's
+ * options (`--only`) follow it, else they start there.
+ */
+export const HELPER_CHECKOUT_ARGUMENT = 3
 
 /** TypeScript's "Cannot find module '{0}' or its corresponding type declarations." */
 export const TS_CANNOT_FIND_MODULE = 2307
@@ -32,6 +35,8 @@ export const MINIMUM_NODE = 20
 export const MAX_REQUEST_BYTES = 2 * 1024 * 1024
 /** The largest input file the helper reads; a larger one is a generated or vendored file, not one to extract. */
 export const MAX_INPUT_FILE_BYTES = 32 * 1024 * 1024
+/** How many links one installed package's path may go through before it is refused as a loop, as the system's own limit. */
+export const MAX_INSTALLED_LINKS = 40
 /** How deeply the helper's JSON parser lets a document nest before it refuses it, so none can exhaust the stack. */
 export const MAX_JSON_DEPTH = 64
 
@@ -46,6 +51,20 @@ export const OLDEST_TYPESCRIPT_MAJOR = 5
 export const NEWEST_TYPESCRIPT_API_MAJOR = 6
 /** The first TypeScript major that is the native compiler, which takes the TypeScript 6 API package beside it. */
 export const NATIVE_TYPESCRIPT_MAJOR = 7
+
+/**
+ * The compiler options that make TypeScript report on its own work (module resolution traces, timings and file lists),
+ * which it writes to stdout. The helper's stdout carries only the extraction, so every program it builds has them off,
+ * whatever the tsconfig says.
+ */
+export const QUIET_COMPILER_OPTIONS = {
+  traceResolution: false,
+  diagnostics: false,
+  extendedDiagnostics: false,
+  explainFiles: false,
+  listFiles: false,
+  listEmittedFiles: false,
+} as const
 
 /** TypeScript's "No inputs were found in config file." */
 export const TS_NO_INPUTS = 18003

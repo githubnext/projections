@@ -1,17 +1,17 @@
 // One row of a `DataTable`: a selectable unit, its cells in the version the frame shows (both in the diff), its
 // changed cells as value changes and, in a comparison, its change in words.
 import type {ReactNode} from 'react'
-import {identifier as identifierAttributes, stripeAttribute} from '@githubnext/projections-renderer-sdk/presentation'
+import {declaredFont, identifier as identifierAttributes, stripeAttribute} from '@githubnext/projections-renderer-sdk/presentation'
 import {shownSide} from '@githubnext/projections-renderer-sdk/crossover'
 import {changeMark} from '../diff/model.js'
 import {isChanged} from '../emphasis.js'
 import {useDrawnItem} from './drawn-report.js'
-import {sortedVersion, type TableRow, type TableValue} from '../table.js'
+import {sameTableValue, sortedVersion, tableValueText, type TableRow, type TableValue} from '../table.js'
 import {toneAttributes, type Tone} from '../tone.js'
 import {ChangeGlyph, ChangeStatus} from './components.js'
 import {aliasesMark} from './aliases-mark.js'
 import type {DataTableColumn, TableAlign} from './data-table.js'
-import {codeCell, wrapping} from './data-table-font.js'
+import {codeCell, declaredCellFont, wrapping} from './data-table-font.js'
 import {absentAt, rowPresence} from './data-table-presence.js'
 import {CellChange, CellReserve, ValuePill, columnMarks, plainText, wrapMark} from './data-table-cell.js'
 
@@ -27,7 +27,7 @@ function formatted(value: TableValue, locale: string | undefined): string | unde
   if (value === undefined || value === null || value === '' || (typeof value === 'number' && Number.isNaN(value))) return undefined
   if (typeof value === 'number') return value.toLocaleString(locale)
   if (typeof value === 'boolean') return value ? 'yes' : 'no'
-  return value
+  return tableValueText(value)
 }
 
 /** Whether a row's cell is a change: only a changed row's are, as an unchanged one may differ within a volatile value's tolerance. */
@@ -38,7 +38,7 @@ function cellDiffers<T>(row: TableRow<T>, column: DataTableColumn<T>): boolean {
     row.after !== undefined &&
     (column.changed
       ? column.changed(row.before, row.after)
-      : column.value !== undefined && !Object.is(column.value(row.before), column.value(row.after)))
+      : column.value !== undefined && !sameTableValue(column.value(row.before), column.value(row.after)))
   )
 }
 
@@ -48,6 +48,7 @@ export function Row<T>({
   statusColumn,
   headingStatus,
   framed,
+  fitsFirst,
   diff,
   progress,
   emphasis,
@@ -66,6 +67,8 @@ export function Row<T>({
   headingStatus: boolean
   /** Its last column reaches the frame's right edge: no Change column or spare track follows it (`tableTracks`). */
   framed: boolean
+  /** Its first column fits its content (`firstColumnFits`): its heading cell wraps as a fitted column's cells do. */
+  fitsFirst: boolean
   diff: boolean
   progress: number
   emphasis: number
@@ -122,7 +125,7 @@ export function Row<T>({
           return rendered.get(version)
         }
         // A cell's own text is a label, centred on its capitals with whole line heights (table.css): its value, or the
-        // plain text (or nothing) its column's `render` returns for every version (`plainText`). Rendered content (a `ValueList`, a
+        // plain text, `BreakableText` or nothing its column's `render` returns for every version (`plainText`). Rendered content (a `ValueList`, a
         // link) keeps its own lines, which a label would set with none.
         const textLabel =
           column.render === undefined || [row.before, row.after].every(version => version === undefined || plainText(read(version)))
@@ -186,14 +189,19 @@ export function Row<T>({
           )
         }
         const align = column.align ?? (column.sort === 'number' ? 'end' : 'start')
-        const marks = {...wrapMark(column), ...columnMarks(column, index, framed && index === columns.length - 1)}
+        // A font the column gives is declared (`declaredFont`): the `code-font` check takes its cells at their word.
+        const marks = {
+          ...wrapMark(column),
+          ...columnMarks(column, index, framed && index === columns.length - 1),
+          ...declaredFont(declaredCellFont(column, row)),
+        }
         if (index === 0) {
           return (
             <HeadingCell
               key={column.id}
               row={row}
               align={align}
-              marks={marks}
+              marks={{...marks, ...(fitsFirst ? {'data-fit': ''} : {})}}
               status={headingStatus}
               emphasis={emphasis}
               selected={selected}
@@ -211,8 +219,8 @@ export function Row<T>({
       })}
       {statusColumn && (
         <div role="cell" className="pk-table-cell pk-table-status">
-          {/* Centred on whole pixels in a row as tall as its wrapped lines. */}
-          <ChangeStatus change={row} emphasis={emphasis} className="pk-pixel-centred" />
+          {/* Centered on whole pixels in a row as tall as its wrapped lines. */}
+          <ChangeStatus change={row} emphasis={emphasis} className="pk-pixel-centered" />
         </div>
       )}
     </div>
@@ -236,7 +244,7 @@ function HeadingCell<T>({
 }: {
   row: TableRow<T>
   align: TableAlign
-  /** The column's marks on its cells: `data-wrap`, `data-tint` and `data-divider`. */
+  /** The column's marks on its cells: `data-wrap`, `data-fit`, `data-tint`, `data-divider` and its declared font. */
   marks: Record<string, string>
   status: boolean
   emphasis: number
@@ -247,7 +255,7 @@ function HeadingCell<T>({
   const heading = status ? (
     <>
       {children}
-      <ChangeGlyph change={row} emphasis={emphasis} className="pk-table-glyph pk-pixel-centred" />
+      <ChangeGlyph change={row} emphasis={emphasis} className="pk-table-glyph pk-pixel-centered" />
     </>
   ) : (
     children

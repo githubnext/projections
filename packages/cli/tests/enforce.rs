@@ -100,8 +100,8 @@ fn repository(relationships: &[(&str, &str)]) -> tempfile::TempDir {
     let root = directory.path();
     git(root, &["init", "--template=", "--quiet"]);
     fs::create_dir_all(root.join(".github/projections")).unwrap();
-    fs::write(
-        root.join(".github/projections/deps.json"),
+    crate::support::write(
+        root.join(".github/projections/deps/projection.json"),
         json!({"id": "deps", "renderer": "graph", "extractor": {"command": ["node", "extract.mjs"]}}).to_string(),
     )
     .unwrap();
@@ -111,8 +111,8 @@ fn repository(relationships: &[(&str, &str)]) -> tempfile::TempDir {
     )
     .unwrap();
     fs::write(root.join("extraction.json"), extraction(relationships).to_string()).unwrap();
-    fs::write(root.join(".github/projections/deps.rules.yaml"), RULES).unwrap();
-    fs::write(root.join(".github/projections/deps.rules.test.yaml"), TESTS).unwrap();
+    crate::support::write(root.join(".github/projections/deps/rules.yaml"), RULES).unwrap();
+    crate::support::write(root.join(".github/projections/deps/rules.test.yaml"), TESTS).unwrap();
     git(root, &["add", "."]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
     directory
@@ -141,7 +141,7 @@ fn a_required_rule_fails_until_its_violation_is_fixed_or_excepted() {
     assert_eq!(report["format"], "projections.enforce");
     let verification = &report["projections"][0];
     assert_eq!(verification["format"], "projections.verification");
-    assert_eq!(verification["rules"]["path"], ".github/projections/deps.rules.yaml");
+    assert_eq!(verification["rules"]["path"], ".github/projections/deps/rules.yaml");
     assert_eq!(verification["extraction"]["canonicalInputs"], true);
     assert_eq!(verification["results"][0]["violations"][0]["from"], "ui");
     let text = String::from_utf8(cli(root, &["enforce", "--trust"]).stdout).unwrap();
@@ -165,7 +165,7 @@ fn a_required_rule_fails_until_its_violation_is_fixed_or_excepted() {
     // An exception with a reason accepts it.
     let excepted =
         format!("{RULES}    exceptions:\n      - {{from: ui, to: db, reason: The UI reads reports directly until they move.}}\n");
-    fs::write(root.join(".github/projections/deps.rules.yaml"), &excepted).unwrap();
+    crate::support::write(root.join(".github/projections/deps/rules.yaml"), &excepted).unwrap();
     let (report, output) = enforce(root, &[]);
     assert!(output.status.success(), "{report:#}");
     assert_eq!(report["projections"][0]["results"][0]["outcome"], "violation");
@@ -181,7 +181,7 @@ fn a_required_rule_fails_until_its_violation_is_fixed_or_excepted() {
     );
     let (report, output) = enforce(root, &["--record"]);
     assert!(output.status.success(), "{report:#}{}", String::from_utf8_lossy(&output.stderr));
-    assert_eq!(fs::read_to_string(root.join(".github/projections/deps.rules.yaml")).unwrap(), RULES);
+    assert_eq!(fs::read_to_string(root.join(".github/projections/deps/rules.yaml")).unwrap(), RULES);
 }
 
 #[test]
@@ -191,7 +191,7 @@ fn record_add_writes_an_entry_whose_reason_someone_must_write() {
     let (report, output) = enforce(root, &["--record", "--add"]);
     // The file doesn't load until the added entry has a reason.
     assert_eq!(output.status.code(), Some(1), "{report:#}");
-    let rules = fs::read_to_string(root.join(".github/projections/deps.rules.yaml")).unwrap();
+    let rules = fs::read_to_string(root.join(".github/projections/deps/rules.yaml")).unwrap();
     assert!(
         rules.ends_with("    exceptions:\n      - from: ui\n        to: db\n        reason: ''\n"),
         "{rules}"
@@ -207,7 +207,7 @@ fn excepting(rules: &str, entry: &str) -> String {
 
 /// The rules file's text, which recording rewrites.
 fn rules_text(root: &Path) -> String {
-    fs::read_to_string(root.join(".github/projections/deps.rules.yaml")).unwrap()
+    fs::read_to_string(root.join(".github/projections/deps/rules.yaml")).unwrap()
 }
 
 #[test]
@@ -215,7 +215,7 @@ fn record_moves_an_exception_to_the_ids_a_committed_rename_declares_and_keeps_it
     let directory = repository(&[("ui", "db")]);
     let root = directory.path();
     let excepted = excepting(RULES, "{from: ui, to: db, reason: The UI reads reports directly until they move.}");
-    fs::write(root.join(".github/projections/deps.rules.yaml"), &excepted).unwrap();
+    crate::support::write(root.join(".github/projections/deps/rules.yaml"), &excepted).unwrap();
     git(root, &["commit", "--quiet", "-am", "Except"]);
     let (report, output) = enforce(root, &[]);
     assert!(output.status.success(), "{report:#}");
@@ -224,8 +224,8 @@ fn record_moves_an_exception_to_the_ids_a_committed_rename_declares_and_keeps_it
     let mut renamed = extraction(&[("ui", "store")]);
     renamed["entities"][2]["id"] = json!("store");
     fs::write(root.join("extraction.json"), renamed.to_string()).unwrap();
-    fs::write(
-        root.join(".github/projections/deps.json"),
+    crate::support::write(
+        root.join(".github/projections/deps/projection.json"),
         json!({"id": "deps", "renderer": "graph", "extractor": {"command": ["node", "extract.mjs"]}, "correspondence": {"store": ["db"]}})
             .to_string(),
     )
@@ -244,7 +244,7 @@ fn record_moves_an_exception_to_the_ids_a_committed_rename_declares_and_keeps_it
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{report:#}{stderr}");
     assert!(
-        stderr.contains("Recorded .github/projections/deps.rules.yaml: 0 removed, 1 moved, 0 lowered, 0 added.\n"),
+        stderr.contains("Recorded .github/projections/deps/rules.yaml: 0 removed, 1 moved, 0 lowered, 0 added.\n"),
         "{stderr}"
     );
     assert_eq!(rules_text(root), excepted.replace("to: db,", "to: store,"));
@@ -272,7 +272,7 @@ fn record_brings_exceptions_recorded_with_another_identity_version_up_to_date() 
         ),
         ("packages/db/package.json", json!({"name": "db", "version": "1.0.0"})),
         (
-            ".github/projections/deps.json",
+            ".github/projections/deps/projection.json",
             json!({"id": "deps", "extractor": "workspace-dependencies", "renderer": "dependencies"}),
         ),
     ] {
@@ -290,11 +290,11 @@ fn record_brings_exceptions_recorded_with_another_identity_version_up_to_date() 
             "{from: 'workspace:./packages/ui', to: 'workspace:./packages/db', reason: The UI reads reports directly until they move.}",
         )
     };
-    fs::write(root.join(".github/projections/deps.rules.yaml"), recorded_with("0")).unwrap();
+    crate::support::write(root.join(".github/projections/deps/rules.yaml"), recorded_with("0")).unwrap();
     git(root, &["add", "."]);
     git(root, &["commit", "--quiet", "-m", "Recorded with version 0"]);
 
-    // The extractor is at identity version 1: the exception still accepts its violation, but isn't current.
+    // The extractor is at identity version 2: the exception still accepts its violation, but isn't current.
     let (report, output) = enforce(root, &[]);
     assert!(output.status.success(), "{report:#}");
     let verification = &report["projections"][0];
@@ -302,7 +302,7 @@ fn record_brings_exceptions_recorded_with_another_identity_version_up_to_date() 
     assert_eq!(verification["exceptions"]["current"], false);
     assert_eq!(
         verification["exceptions"]["extractor"],
-        json!({"extractor": "workspace-dependencies", "version": "1"})
+        json!({"extractor": "workspace-dependencies", "version": "2"})
     );
     let message = verification["exceptions"]["message"].as_str().unwrap();
     assert!(message.contains("re-record them with `projections enforce --record`"), "{message}");
@@ -312,10 +312,10 @@ fn record_brings_exceptions_recorded_with_another_identity_version_up_to_date() 
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{report:#}{stderr}");
     assert!(
-        stderr.contains("Recorded .github/projections/deps.rules.yaml: 0 removed, 0 moved, 0 lowered, 0 added.\n"),
+        stderr.contains("Recorded .github/projections/deps/rules.yaml: 0 removed, 0 moved, 0 lowered, 0 added.\n"),
         "{stderr}"
     );
-    assert_eq!(rules_text(root), recorded_with("1"));
+    assert_eq!(rules_text(root), recorded_with("2"));
     let (report, output) = enforce(root, &[]);
     assert!(output.status.success(), "{report:#}");
     let verification = &report["projections"][0];
@@ -336,7 +336,7 @@ fn record_leaves_violations_an_entry_matches_but_rejects_for_a_person_to_decide(
         .push(json!({"id": "reports", "kind": "package", "label": "reports", "data": {"name": "db"}}));
     fs::write(root.join("extraction.json"), two.to_string()).unwrap();
     let budgeted = excepting(RULES, "{from: ui, max: 1, reason: One direct read while reports move.}");
-    fs::write(root.join(".github/projections/deps.rules.yaml"), &budgeted).unwrap();
+    crate::support::write(root.join(".github/projections/deps/rules.yaml"), &budgeted).unwrap();
     git(root, &["commit", "--quiet", "-am", "Budget"]);
 
     // Even with --add, a violation an entry matches but doesn't accept gets no entry: a person decides it.
@@ -344,7 +344,7 @@ fn record_leaves_violations_an_entry_matches_but_rejects_for_a_person_to_decide(
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "{report:#}{stderr}");
     assert!(
-        stderr.contains("Recorded .github/projections/deps.rules.yaml: 0 removed, 0 moved, 0 lowered, 0 added.\n"),
+        stderr.contains("Recorded .github/projections/deps/rules.yaml: 0 removed, 0 moved, 0 lowered, 0 added.\n"),
         "{stderr}"
     );
     for to in ["db", "reports"] {
@@ -370,7 +370,7 @@ fn record_refuses_a_rule_that_errs_and_leaves_the_file_as_it_was() {
         "{}  - id: names-are-lists\n    description: No package name lists db.\n    enforcement: required\n    values: {{select: {{kind: package}}, field: data.name, none-of: [db]}}\n",
         excepting(RULES, "{from: ui, to: db, reason: The UI reads reports directly until they move.}")
     );
-    fs::write(root.join(".github/projections/deps.rules.yaml"), &rules).unwrap();
+    crate::support::write(root.join(".github/projections/deps/rules.yaml"), &rules).unwrap();
     git(root, &["commit", "--quiet", "-am", "Erring rule"]);
     let (report, output) = enforce(root, &["--record"]);
     let stderr = String::from_utf8_lossy(&output.stderr);
@@ -406,7 +406,7 @@ fn check_runs_the_rule_tests_and_the_rules_and_show_all_carries_the_verification
 
     // A rule test that expects the wrong thing fails the step, and says what the rule found.
     let wrong = TESTS.replace("{outcome: pass}", "{outcome: violation, violations: [{from: u, to: a}]}");
-    fs::write(root.join(".github/projections/deps.rules.test.yaml"), wrong).unwrap();
+    crate::support::write(root.join(".github/projections/deps/rules.test.yaml"), wrong).unwrap();
     let output = cli(root, &["check", "-p", "deps", "--no-render", "--trust"]);
     let text = String::from_utf8(output.stdout).unwrap();
     assert!(text.contains("fail Rule tests"), "{text}");
@@ -480,7 +480,7 @@ fn sarif_puts_each_violation_on_the_code_its_evidence_cites_and_keeps_its_finger
 
     // Excepted, it is no result, and the alert closes.
     let excepted = format!("{RULES}    exceptions:\n      - {{from: ui, to: db, reason: Reports read the database until they move.}}\n");
-    fs::write(root.join(".github/projections/deps.rules.yaml"), excepted).unwrap();
+    crate::support::write(root.join(".github/projections/deps/rules.yaml"), excepted).unwrap();
     let (log, output) = sarif(root, &["enforce"], "excepted.sarif");
     assert!(output.status.success());
     assert_eq!(log["runs"][0]["results"], json!([]));
@@ -542,7 +542,7 @@ fn symlinks_resolve_as_the_file_system_does_before_a_later_parent_and_never_leav
     let (log, _) = sarif(root, &["enforce"], "outside.sarif");
     assert_eq!(
         location(&log["runs"][0]["results"][0]),
-        (".github/projections/deps.rules.yaml", Some(8))
+        (".github/projections/deps/rules.yaml", Some(8))
     );
 }
 
@@ -550,13 +550,13 @@ fn symlinks_resolve_as_the_file_system_does_before_a_later_parent_and_never_leav
 fn rules_that_cant_be_read_are_reported_at_their_file_and_the_other_projections_still_enforced() {
     let directory = repository(&[("ui", "db")]);
     let root = directory.path();
-    fs::write(
-        root.join(".github/projections/other.json"),
+    crate::support::write(
+        root.join(".github/projections/other/projection.json"),
         json!({"id": "other", "renderer": "graph", "extractor": {"command": ["node", "extract.mjs"]}}).to_string(),
     )
     .unwrap();
-    fs::write(root.join(".github/projections/other.rules.yaml"), RULES).unwrap();
-    fs::write(root.join(".github/projections/other.rules.yml"), RULES).unwrap();
+    crate::support::write(root.join(".github/projections/other/rules.yaml"), RULES).unwrap();
+    crate::support::write(root.join(".github/projections/other/rules.yml"), RULES).unwrap();
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Two rules files"]);
     for (args, name) in [(&["enforce"][..], "enforce.sarif"), (&["show", "--all", "HEAD"][..], "batch.sarif")] {
@@ -569,8 +569,8 @@ fn rules_that_cant_be_read_are_reported_at_their_file_and_the_other_projections_
         assert_eq!(
             summary,
             [
-                ("deps/ui-never-uses-db", ".github/projections/deps.rules.yaml"),
-                ("unenforceable-rules", ".github/projections/other.rules.yaml"),
+                ("deps/ui-never-uses-db", ".github/projections/deps/rules.yaml"),
+                ("unenforceable-rules", ".github/projections/other/rules.yaml"),
             ],
             "{args:?}"
         );
@@ -626,7 +626,7 @@ fn a_parent_after_a_missing_directory_a_file_or_a_dangling_link_locates_nothing(
             // At its rule, not at the unrelated root `report.ts`.
             assert_eq!(
                 location(&log["runs"][0]["results"][0]),
-                (".github/projections/deps.rules.yaml", Some(8)),
+                (".github/projections/deps/rules.yaml", Some(8)),
                 "{source} at {revision}"
             );
         }
@@ -644,8 +644,8 @@ fn enforce_from(root: &Path, file: &str) -> (Option<i32>, Value, String) {
 fn from_takes_a_saved_extraction_or_extractor_output_and_any_other_file_is_an_input_error() {
     let directory = repository(&[("ui", "api")]);
     let root = directory.path();
-    fs::write(
-        root.join(".github/projections/other.json"),
+    crate::support::write(
+        root.join(".github/projections/other/projection.json"),
         json!({"id": "other", "renderer": "graph", "extractor": {"command": ["node", "extract.mjs"]}}).to_string(),
     )
     .unwrap();
@@ -694,12 +694,12 @@ fn from_takes_a_saved_extraction_or_extractor_output_and_any_other_file_is_an_in
     // The saved extraction is judged by its commit's rules, not the working tree's; extractor output by the working
     // tree's.
     let forbidding_api = RULES.replace("to: {name: db}", "to: {name: api}");
-    fs::write(root.join(".github/projections/deps.rules.yaml"), &forbidding_api).unwrap();
+    crate::support::write(root.join(".github/projections/deps/rules.yaml"), &forbidding_api).unwrap();
     let (status, report, stderr) = enforce_from(root, "saved.json");
     assert_eq!(status, Some(0), "{report:#}{stderr}");
     fs::write(root.join("raw.json"), extraction(&[("ui", "api")]).to_string()).unwrap();
     assert_eq!(enforce_from(root, "raw.json").0, Some(1));
-    fs::write(root.join(".github/projections/deps.rules.yaml"), RULES).unwrap();
+    crate::support::write(root.join(".github/projections/deps/rules.yaml"), RULES).unwrap();
     // A commit this clone doesn't have has no rules to read, and says so.
     let mut elsewhere = saved.clone();
     for field in ["commit", "ref"] {

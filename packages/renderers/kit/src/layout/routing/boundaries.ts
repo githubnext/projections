@@ -44,8 +44,9 @@ export function layoutBoundaries(
     if (!point || !size) continue
     const x = point.x - size.width / 2,
       y = point.y - size.height / 2
-    const heading = byId.get(id)?.heading
-    const width = heading === undefined ? undefined : Math.max(0, heading)
+    // `headingWidth` holds the heading between the boundary's insets; the heading itself starts after the first.
+    const needed = byId.get(id)?.headingWidth
+    const width = needed === undefined ? undefined : Math.max(0, needed - 2 * boundaryHeadingInset)
     result.set(id, {
       x,
       y,

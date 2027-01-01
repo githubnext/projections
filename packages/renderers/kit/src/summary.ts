@@ -13,6 +13,7 @@ import type {ComparisonModel} from './model.js'
 import {boundaryKinds, moduleGroups} from './layout/groups.js'
 import {compareIds, type LayoutEdge, type LayoutNode} from './layout/model.js'
 import {summaryEnvelopeBytes} from './constants.js'
+import {definitionNouns, nounEntry, withNounReferences} from './summary-nouns.js'
 
 /** What a renderer's summary facts are computed from (`MountOptions.facts`): the document and its control values. */
 export interface SummaryFactContext {
@@ -68,13 +69,6 @@ function withoutIds({ids: _ids, ...fact}: SummaryFactItem): SummaryFactItem {
   return fact
 }
 
-/** One kind's entry in `nouns`: its collection's key (`entities:index`) first, then the bare kind. */
-function nounEntry(nouns: SummaryNouns, kind: string, collection: 'entities' | 'relationships') {
-  if (typeof nouns === 'function') return nouns(kind, collection)
-  const key = [`${collection}:${kind}`, kind].find(name => Object.hasOwn(nouns, name))
-  return key === undefined ? undefined : nouns[key]
-}
-
 /**
  * `refined` over `base`: each kind's entry in `refined` where it has one, else in `base`. A renderer's static
  * `declaredNouns` is the base its document's words (`nounsOf`) refine.
@@ -87,11 +81,12 @@ export function refinedNouns(base: SummaryNouns | undefined, refined: SummaryNou
 /**
  * A kind's declared words: the definition's noun (`presentation.kinds.<kind>.noun`), else the renderer's
  * (`SummaryNouns`); `undefined` when neither declares one. What the kit draws counts a kind in them, never in words
- * it derives (`kindCountText`).
+ * it derives (`kindCountText`). The definition's noun is given whole, with the forms, grammar and locale a catalog of
+ * the frame's language gave it (`localizedProjection`), so a message says its form for each count.
  */
 export function declaredKindNoun(kind: string, kinds?: RendererProjection['kinds'], nouns?: SummaryNouns): SummaryNoun | undefined {
   const defined = kinds !== undefined && Object.hasOwn(kinds, kind) ? kinds[kind]?.noun : undefined
-  if (defined !== undefined) return {singular: defined.singular, plural: defined.plural}
+  if (defined !== undefined) return defined
   // An entity kind's key names its collection (`entities:index`) where a relationship kind shares its name.
   const entry = nouns === undefined ? undefined : nounEntry(nouns, kind, 'entities')
   const entryWords = () => {
@@ -119,15 +114,24 @@ export function withDefinitionNouns<T extends SummaryItem>(items: T[], kinds: Re
 
 /**
  * The summary a kit renderer posts for a document: a figure per extraction kind with its counts, worded with the
- * renderer's `nouns` (see `SummaryNouns`) and the host's words for the rest, then the renderer's domain `facts`
- * (see `SummaryFacts`), together at most `rendererLimits.summaryItems`. The shell posts it whenever the document, the
- * nouns or the facts change, so a renderer only names its kinds and states its facts.
+ * definition's nouns where it gives them and the renderer's `nouns` (see `SummaryNouns`) and the host's words for the
+ * rest, in the order `summaryItems` places them, then the renderer's domain `facts` (see `SummaryFacts`), together at
+ * most `rendererLimits.summaryItems`. The shell posts it whenever the document, the nouns or the facts change, so a
+ * renderer only names its kinds and states its facts.
  */
 export function rendererSummary(init: InitPayload, nouns?: SummaryNouns, facts: readonly SummaryFactItem[] = []): RendererSummary {
   // Tolerates a payload without `projection`, as tests and older hosts may build one.
-  const counts = withDefinitionNouns(summaryItems(init, nouns), (init.projection as InitPayload['projection'] | undefined)?.kinds)
-  const stated = boundedFacts(facts, JSON.stringify(counts).length)
-  return {items: [...counts.slice(0, Math.max(0, rendererLimits.summaryItems - stated.length)), ...stated]}
+  const kinds = (init.projection as InitPayload['projection'] | undefined)?.kinds
+  // The counts worded in the definition's noun, which alone may name it (`withNounReferences`).
+  const fromDefinition = new Set<string>()
+  const worded = summaryItems(init, definitionNouns(nouns, kinds, fromDefinition))
+  const stated = boundedFacts(facts, JSON.stringify(worded).length)
+  const kept = worded.slice(0, Math.max(0, rendererLimits.summaryItems - stated.length))
+  // To a host that reads them, each noun that is the definition's says so, unless the summary would no longer fit:
+  // the references go before any of the figures or the facts' filters do.
+  const referenced = init.extendedNouns === true ? withNounReferences(kept, fromDefinition) : kept
+  const counts = JSON.stringify(referenced).length + JSON.stringify(stated).length > summaryBudget ? kept : referenced
+  return {items: [...counts, ...stated]}
 }
 
 /**

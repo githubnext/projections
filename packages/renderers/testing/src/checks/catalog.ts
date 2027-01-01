@@ -36,6 +36,7 @@ export const checkTitles: Record<CheckId, string> = {
   'stage-frame': 'Nothing frames the stage',
   'foot-clear': "Content scrolls clear of the stage's foot",
   'opens-fitted': 'Opens fitted, or at the readable text floor',
+  'opens-at-start': 'Opens at its start, unless asked for a focus',
   relationships: 'Relationships drawn',
   palette: 'Colors from the theme',
   'stage-surface': 'Content on the stage surface',
@@ -45,8 +46,8 @@ export const checkTitles: Record<CheckId, string> = {
   'dashes-removed': 'Dashes mean removed',
   'frame-edges': 'Rounded edges drawn over what fills their corners',
   'region-insets': 'Room between a change region and its lines',
-  'label-centring': 'Labels centred on their capitals',
-  'centred-pixels': 'Centred on whole pixels',
+  'label-centering': 'Labels centered on their capitals',
+  'centered-pixels': 'Centered on whole pixels',
   'text-breaks': 'Lines break between words',
   'kind-lines': 'Kind labels cut at their end, after their note',
   'subject-icons': 'Subject icons beside their words, never in rows',
@@ -109,11 +110,11 @@ export const checkDescriptions: Record<CheckId, string> = {
   'stable-layout':
     "Change status appears in reserved space: at every sampled progress, and in the diff, each entity has the same box with highlighting on and off, or the same place in what scrolls around it (highlighting that scrolls a change into view moves nothing). While an animated comparison plays, a growing mark, such as a chip's sign growing in (`data-projections-grows`, its growth 0 to 1 in `--projections-grow`), may change its width and slide what shares its line along it, but the rows, lines and cards holding it keep the box they have with every mark at its widest, and nothing moves up or down.",
   'status-text':
-    'While a change is emphasized, its entity states its status as text (Added, Removed, Modified, Renamed or Moved), visibly or for assistive technology, never by color alone.',
+    "While a change is emphasized, its entity states its status as text (Added, Removed, Modified, Renamed or Moved, in any case, as in `Superseded and modified`, or in a renderer's own words in a status part it marks `data-change-status`, as the kit's do), visibly or for assistive technology, never by color alone.",
   'card-insets':
     'In a single extraction and, for a comparison whose renderer draws one, in the diff, at full and phone width, every kit card (EntityCard) holds its content as far from its bottom edge as from its top, within 2px (lines of different styles sit a pixel or so off their boxes): ' +
     'from its inner top edge to the first thing it draws (a line box of text, or a box it paints), and from the last to its inner bottom edge (or, where a status footer ends the card, to the top of its band), less any room a row of cards stretched it by. ' +
-    "A line's box is read from the block that lays it out, not centred on its glyphs (a monospace face's glyphs sit off their line's middle): where the block's lines are all one height, by the line the text falls in; where they aren't, a first or last line ends at the block's edge within half a line height of its text. " +
+    "A line's box is read from the block that lays it out, not centered on its glyphs (a monospace face's glyphs sit off their line's middle): where the block's lines are all one height, by the line the text falls in; where they aren't, a first or last line ends at the block's edge within half a line height of its text. " +
     "The room a row reserves for its change status (`ChangeStatus`, `ChangeGlyph`) is the row's, drawn or not, as the card's own band is. " +
     "Nothing blank sits at its foot, and no last line, the kit's or a renderer's own (a note under its facts), sits on its edge; the kit keeps both at --pk-card-inset-block.",
   'header-counts':
@@ -134,21 +135,23 @@ export const checkDescriptions: Record<CheckId, string> = {
   'extraction-status':
     "A single extraction, as a host shows a projection's current state, reserves no room for change status: nothing marked as status room (data-change-footer: the kit's card footer band, status cell or glyph) takes space, at full and phone width. Nothing has a status there, so reserved room is only a blank strip at the foot of each card. The kit's EntityCard and Group reserve it only in a comparison; DataTable takes comparing.",
   'quiet-endpoints':
-    "In animated mode, at both endpoints, with the host's default highlighting, no entity shows status text: no status word (Added, Removed, Modified, Renamed or Moved) in a part that states status (data-change-status, or the kit's badges, status lines and tabs), nor elsewhere in its text unless a name it draws holds the word: its own ID, label or data (a route /Movies/Added), its parts', or those of the items it relates (a relationship row drawn with its target's name, \"enqueues Send Recipient Removed Email\").",
+    "In animated mode, at both endpoints, with the host's default highlighting, no entity shows status text: no status word (Added, Removed, Modified, Renamed or Moved) in a part that states status (data-change-status, or the kit's badges, status lines and tabs), nor elsewhere in its text unless a name it draws holds the word, as a word or as a segment of an identifier (UseFileCreationTimeForDateAdded, which a code cell breaks before Added): its own ID, label or data (a route /Movies/Added), its parts', or those of the items it relates (a relationship row drawn with its target's name, \"enqueues Send Recipient Removed Email\").",
   'pane-marks':
     "In each held pane of side by side or swipe, with highlighting, the pane marks only its side's changes: Before its removals and changes, After its additions and changes, so nothing in Before is marked added and nothing in After removed (in status words shown or said to assistive technology, edge or band). " +
-    "A status word counts as shown when it is a status mark's (data-change-status) or the whole of its run of text, so one inside a name (\"Send Recipient Removed Email\") is no mark. A changed card (taller than a chip or tag) carries its status the diff's way: its edge all the way round and the band behind its status words (and its tint) in one change hue, or all neutral when it holds changes; never a tinted band on a neutral edge, or a stripe beside the edge for one. Use the kit's `EntityCard` (or a graph card), which draws a pane so. Skipped for a renderer without side-by-side or swipe mode.",
+    'A status word counts as shown when it is a status mark\'s (data-change-status) or the whole of its run of text, so one inside a name ("Send Recipient Removed Email") is no mark.' +
+    " A changed card (taller than a chip or tag) carries its status the diff's way: its edge all the way round and the band behind its status words (and its tint) in one change hue; one that holds changes has a neutral body, its edge and band neutral too, or amber when it is modified, and a modified one with no band of its own (a `DataTable` row, its status in the Change column) keeps its amber edge alone." +
+    " Never a tinted band on a neutral edge, or a stripe beside the edge for one. Use the kit's `EntityCard`, `DataTable` (or a graph card), which draw a pane so. Skipped for a renderer without side-by-side or swipe mode.",
   'content-top':
-    "The renderer draws no header of its own (the host shows the title, schema and counts): its first entity, canvas or marked content region (data-projections-content) starts within the stage padding of the frame top (the host's stage-inset, else 12 px, or its stage-inset-top where that is more), at full and phone width. A zoomable canvas (a scroll container marked data-zoom) counts as a whole, since it opens fitted (or at the text floor) and centres what it draws.",
+    "The renderer draws no header of its own (the host shows the title, schema and counts): its first entity, canvas or marked content region (data-projections-content) starts within the stage padding of the frame top (the host's stage-inset, else 12 px, or its stage-inset-top where that is more), at full and phone width. A zoomable canvas (a scroll container marked data-zoom) counts as a whole, since it opens fitted (or at the text floor) and centers what it draws.",
   'stage-insets':
     "The cards, panels and tables a renderer stands on its stage sit evenly in the frame: the space between their union and the frame's top, left and right, and the end of the content (where a host that sizes the frame to the content ends it), is the same, within 1 px, at full and phone width, except that where the host overlays the frame's top (stage-inset-top) the top is the larger of that and the other sides' inset. " +
-    "Pad the content root by the stage padding on all four sides (the kit's ContentView or class pk-stage: the host's stage-inset, else 12 px) and give the outer cards no margins. Skipped for a renderer that centres a fitted drawing (a zoomable canvas, data-zoom, or a kit renderer that fills its frame) and for one that stands no cards on its stage." +
+    "Pad the content root by the stage padding on all four sides (the kit's ContentView or class pk-stage: the host's stage-inset, else 12 px) and give the outer cards no margins. Skipped for a renderer that centers a fitted drawing (a zoomable canvas, data-zoom, or a kit renderer that fills its frame) and for one that stands no cards on its stage." +
     "A card in a CSS grid reaches the end of its column tracks, empty ones too, so a row of fewer cards than an auto-fill grid's columns (the kit's CardGrid) sits as evenly as a last row partly filled does.",
   'stage-frame':
     "The host's frame is the stage's only edge and the document its only vertical scroller. In a frame of fixed height (full width by 650px), in the diff or the extraction: " +
     'no element draws an edge (a border, an outline or a solid spread shadow, measured at its outermost) along both sides of the frame inside its stage padding, a box around the whole stage, at rest or with the tallest item selected by the host; ' +
     "no element but the document scrolls vertically (the body counts as the document only while the root's overflow is visible), apart from a zoomable canvas (data-zoom); " +
-    "and an item taller than the frame, selected by the host while the document is scrolled to its end, is revealed from its start, its first element within the stage's top padding, never centred with its header and foot out of view so that only its sides show.",
+    "and an item taller than the frame, selected by the host while the document is scrolled to its end, is revealed from its start, its first element within the stage's top padding, never centered with its header and foot out of view so that only its sides show.",
   'foot-clear':
     "Content scrolls clear of what the host overlays at the stage's foot (a floating legend and summary, which it sends as stage-inset-bottom and stage-cover). In a frame of fixed height (1280 by 650px, and phone width by 700px) under such a band, in the diff (or the extraction): " +
     "a document's last content (an entity, a card, the content box of a region marked data-projections-content, or a line of text), scrolled to the end, ends at or above the frame's height less the stage-inset-bottom, within 1 px (the kit's ContentView or class pk-stage pads the content's end by the larger of the stage padding and the stage-inset-bottom); " +
@@ -157,9 +160,13 @@ export const checkDescriptions: Record<CheckId, string> = {
   'opens-fitted':
     `A renderer whose canvas zooms (a scroll container marked data-zoom) opens fitted in a frame of fixed size, as a tab or pane shows it: at full and phone width, in the diff and a progress mode when it declares them and for one revision, every entity it draws lies inside the visible canvas at zoom 1, so nothing needs scrolling to be seen. When fitting would draw its smallest text below ${openingFloorPx}px, it opens at that floor instead: zoomed until the smallest text is ${openingFloorPx}px, never further, with the start of its content (the top row's leftmost entity) in view, ` +
     `or, where that row lies beyond the view's width (a layout left to right), the drawing's left side and the top of what the view reaches across, and no entity cut off at the visible canvas's left or top edge. ` +
-    `A diff may open on its changes (marked data-change) instead: one at least in view, zoomed past the floor only when every change is wholly in view. Opening text below ${openingFloorPx}px fails unless all of the content fits; the smallest text is reported. Document-style renderers (lists, tables, text), with no zoomable canvas, scroll naturally and are skipped.`,
+    `A diff opens the same way: only a focus the host asks for moves the opening view. Opening text below ${openingFloorPx}px fails unless all of the content fits; the smallest text is reported. Document-style renderers (lists, tables, text), with no zoomable canvas, scroll naturally and are skipped (opens-at-start checks where they open).`,
+  'opens-at-start':
+    'A view opens at its start unless the host asks for a focus (RendererFocus): in a frame of fixed size (full width by 650px, and phone width by 700px), in the diff and a progress mode at its start when it declares them, with no focus and again in the Changes scope, or for one revision, ' +
+    'the document is scrolled to its top left and no other scroll container (but a zoomable canvas, data-zoom, which opens-fitted checks) is scrolled away from its start: a diff, the Changes scope or the frame being short never moves the view. In the Changes scope, which opens-fitted does not load, a zoomable canvas opens as opens-fitted requires. ' +
+    "Asked to focus on a comparison's changes (focus on: 'changes', as --focus changes and an agent's focus ask), the diff opens with at least one changed entity (marked data-change) in view, as the viewport and every box that clips or scrolls round it shows it.",
   relationships:
-    'When the extraction has relationships the presentation draws between entities the renderer draws, it draws at least one of them, marked with its ID in data-entity-id, unless it declares drawsRelationships: false because it deliberately draws none. A presentation that asks for one relationship kind (the renderer option relationships) expects only that kind; one with showRelationships: false expects none.',
+    'When the extraction has relationships the presentation draws between entities the renderer draws, it draws at least one of them, marked with its ID in data-entity-id or presented by a card in data-entity-aliases, unless it declares drawsRelationships: false because it deliberately draws none. A presentation that asks for one relationship kind (the renderer option relationships) expects only that kind; one with showRelationships: false expects none.',
   identifiers:
     'Code identifiers and symbols the renderer marks with data-projections-identifier (names, paths, routes, event names, IDs) compute a monospace font; human-language labels stay sans.',
   palette:
@@ -188,12 +195,12 @@ export const checkDescriptions: Record<CheckId, string> = {
   'region-insets':
     "A change region (an element marked `data-change`, filled and edged all round, as the kit's `pk-region`) whose text runs to several lines keeps room between the edge's inside and the text's line boxes: at least 2px above and below, and 4px before its lines, so they read as set in from the tint rather than pressed against its edge. " +
     "A row or band that paints a surface and draws a line above and below it (`role=\"row\"`, `tr`, a band surface: a table's header and rows) keeps the same room above and below, so a heading wrapped onto several lines doesn't touch the header's lines. " +
-    "A region drawn as one row of text, whose label is centred in its height, isn't checked, nor is the end of a line, which an ellipsis may cut, nor an inline-level region (a chip or pill wrapping in its line), nor text on a surface of its own inside the region (a status band), nor a label's words, trimmed to their capitals and centred, which label-centring measures, unless the label wraps in a row or band. " +
+    "A region drawn as one row of text, whose label is centered in its height, isn't checked, nor is the end of a line, which an ellipsis may cut, nor an inline-level region (a chip or pill wrapping in its line), nor text on a surface of its own inside the region (a status band), nor a label's words, trimmed to their capitals and centered, which label-centering measures, unless the label wraps in a row or band. " +
     'Checked in the diff (or at progress 1) at full and phone width.',
-  'label-centring':
-    "A chip, bar or button's text is centred on its capitals: a capital E has as much room above it as below it, within half a pixel. A line of text centred by its line height sits a little high or low, by how its font's ascent, descent and cap height compare; the kit's `pk-label` trims the text's box to its capitals and baseline and pads it back to its line height, so whatever centres the box centres the capitals. Measured from the font's metrics on every HTML element up to 48px tall that paints a background (or edges above and below) under one line of its own text, by its main text (its largest font size; in a `pk-label`, at least the label's own); text in SVG is not checked. Checked at full width in the light theme.",
-  'centred-pixels':
-    "A painted box centred in a bar, chip or button (an icon, a pill, a mark) sits at equal, whole-pixel gaps either side: a half pixel either side, or a pixel more on one side, is drawn unevenly once snapped to device pixels. A box centres on whole pixels in whole, even room: the kit's `pk-label` gives a label a whole line box, and icons are even squares. Measured on every painted HTML box centred in its nearest painted ancestor at most 48px across that way (at equal gaps, or a pixel apart in a table cell), with at most 16px either side; a collapsed table rule counts half to each cell. Checked at full width in the diff (or the extraction).",
+  'label-centering':
+    "A chip, bar or button's text is centered on its capitals: a capital E has as much room above it as below it, within half a pixel. A line of text centered by its line height sits a little high or low, by how its font's ascent, descent and cap height compare; the kit's `pk-label` trims the text's box to its capitals and baseline and pads it back to its line height, so whatever centers the box centers the capitals. Measured from the font's metrics on every HTML element up to 48px tall that paints a background (or edges above and below) under one line of its own text, by its main text (its largest font size; in a `pk-label`, at least the label's own); text in SVG is not checked. Checked at full width in the light theme.",
+  'centered-pixels':
+    "A painted box centered in a bar, chip or button (an icon, a pill, a mark) sits at equal, whole-pixel gaps either side: a half pixel either side, or a pixel more on one side, is drawn unevenly once snapped to device pixels. A box centers on whole pixels in whole, even room: the kit's `pk-label` gives a label a whole line box, and icons are even squares. Measured on every painted HTML box centered in its nearest painted ancestor at most 48px across that way (at equal gaps, or a pixel apart in a table cell), with at most 16px either side; a collapsed table rule counts half to each cell. Checked at full width in the diff (or the extraction).",
   'text-breaks':
     'A line breaks only between words: after a space or one of `, . _ / - :`, before a capital starting a word in a camelCase name (`order|Service`), or before a `(`, `[` or `<` opening arguments, an index or a generic (`categorize|(transactions)`); never inside a word or just inside a bracket. A word longer than its line is cut with an ellipsis, whole in the tooltip or details.' +
     "Read on each pair of lines of an SVG value marked data-projections-wrap (as the kit's `wrapText` cards are) and on HTML identifiers, the kit's `ValueList` items, separators included, and its chips' labels, each item on its own (a list may wrap between two items with no space), as the browser wraps them (the kit's `BreakableText`). " +
@@ -221,8 +228,8 @@ export const checkDescriptions: Record<CheckId, string> = {
   'link-shape':
     'Every link a renderer routes between cards (data-projections-route) is drawn square, read ' +
     "from its path data: horizontal and vertical runs joined by quarter turns of 20px (the kit's `routeRadius`), " +
-    "smaller only where a turn meets the next, the route's start or its straight lead-in. The one named exception " +
-    '(decision 0047): a sideways shift under two turns is a brief S, two matching bends and a slant of at most 10px, ' +
+    "smaller only where a turn meets the next, the route's start or its straight lead-in. The one named exception: " +
+    'a sideways shift under two turns is a brief S, two matching bends and a slant of at most 10px, ' +
     'no longer than two turns (`briefSpline`), never two quarter turns. ' +
     "Fails for a diagonal run, a swoop (a small shift stretched longer), a curve that isn't a quarter turn square to " +
     'the page, a turn of any other radius and a kink (a join where the tangents either side differ: a corner without ' +
@@ -260,11 +267,12 @@ export const checkDescriptions: Record<CheckId, string> = {
   'unchecked-surfaces':
     "Edges, bands and labels are drawn with the kit's marked primitives (data-projections-surface, data-projections-route), so the checks that read those markers see them. Fails for an SVG line or open path with a visible stroke at least 24px long outside a marked route or card (an edge), text on a surface at most 48px tall across its unit's top or bottom outside a marked primitive (a band), and text on any other such surface outside a marked primitive and `pk-label` (a label). A renderer declares reviewed exceptions in one place, the kit's `MountOptions.uncheckedSurfaces` (CSS selectors, each with its reason): what they match passes, listed with its reason. Checked at full width in the diff (or the extraction).",
   'chip-density':
-    "Advice: chips are rare. Reported for a unit with more than six boxed values that aren't change marks, or with at least four and one for every 15 characters of its text; a selectable chip counts half. Show values, settings and versions as text (the kit's `Facts` and `ValueList`) and keep chips for a few items a reader picks out or selects.",
+    "Advice: chips are rare. Reported for a unit with more than six boxed values that aren't change marks or a route's method pill (the kit's `HttpMethod`, part of the route), or with at least four and one for every 15 characters of its text; a selectable chip counts half. Show values, settings and versions as text (the kit's `Facts` and `ValueList`) and keep chips for a few items a reader picks out or selects.",
   'mixed-treatments':
     "Advice: one emphasis per line. Reported for a line of a unit (text on one baseline in one block) that adds a decorative color (a hue that isn't a change's or a category's, such as the accent) to code or bold, or that uses all three of code, bold and color. Muted text is plain, and change marks and status words are left out. Pick one emphasis, and keep color for changes, focus and categories.",
   'changes-shown':
-    "In diff mode, every modified item the renderer draws, entity or relationship, shows what changed in it, not only that it changed: a visible part of its own (not of an item drawn inside it) shows an old and a new value, or a list member gained, lost or changed. The kit's `ValueChange`, `ValueText`, `SvgValueChange`, `ValueList`, `ChangePills`, a graph card's field lines and a relationship's change label mark theirs (`data-projections-changed-value`, the SDK's `changedValue`); `<del>` and `<ins>` count too. Only changes to what a person reads count: the label, the kind and each data field changed beyond its tolerance. Items the diff doesn't draw are passed by.",
+    "In diff mode, every modified item the renderer draws, entity or relationship, shows what changed in it, not only that it changed: a visible part of its own (not of an item drawn inside it) shows an old and a new value, or a list member gained, lost or changed. The kit's `ValueChange`, `ValueText`, `SvgValueChange`, `ValueList`, `ChangePills`, a graph card's field lines and a relationship's change label mark theirs (`data-projections-changed-value`, the SDK's `changedValue`); `<del>` and `<ins>` count too." +
+    " Only changes to what a person reads count: the label, the kind and each data field changed beyond its tolerance. Items the diff doesn't draw are passed by, as are bare marks without text, unless their status is drawn apart (the SDK's `statusOf`).",
   'change-values':
     "In diff mode, every changed value the renderer draws (an `<ins>` or `<del>`, a kit pill's side, a part marked `data-projections-changed-value`) reads as a value. " +
     'It is never serialized JSON (compact JSON of an object or of lists inside a list, `{"` or `[{`, or JSON holding a list or object inside another), and never a list or object written out (in brackets or braces) longer than 80 characters. ' +
@@ -276,13 +284,17 @@ export const checkDescriptions: Record<CheckId, string> = {
     '(`EmbedController@getPayload`, `actions/checkout@v5`), a flag (`--force`), an identifier (`snake_case`, ' +
     '`SCREAMING_CASE`, a dotted name starting with a lowercase word such as `user.currentLicenseId`, a call such as ' +
     '`getPayload()`, `Foo::bar`, `App\\Http\\Kernel`, `Order#total`), an expression (`throttle:60,1,embeds`, `node:22`, ' +
-    '`env=production`) or a version (`1.2.3`, `^18.2.0`, `v4`); and for text in the monospace font that reads as prose: ' +
-    'a sentence of four or more plain words (letters only, capitalized at most at the start, and no brackets or `=`) ' +
-    'with a word such as `the`, `of` or `for` among them, starting with a capital or ending in a full stop, or six or ' +
-    "more plain words. A run is the text laid out in one element in one font; a document's own text, quoted as written " +
-    "(`pre`, or text that keeps its spaces, as a text diff's lines do), is left out. Words joined by one slash " +
-    '(`and/or`), hyphenated words, camelCase and acronyms are not code. Set code in monospace (`Code`, `Identifier`, `Text variant="code"`, or a component\'s `font="code"`), and ' +
-    'labels, prose, counts and descriptions in the UI font. Checked at full width in the diff (or the extraction).',
+    '`env=production`), a version standing alone (`1.2.3`, `v4`) or a range (`^18.2.0`); and for text in the monospace ' +
+    'font that reads as prose: a sentence of four or more plain words (letters only, capitalized at most at the start, ' +
+    'and no brackets or `=`) with a word such as `the`, `of` or `for` among them, starting with a capital or ending in a ' +
+    'full stop, or six or more plain words, unless they are a list of names between commas (`region, group, status`, ' +
+    "`email: String!, password: String!`). A run is the text laid out in one element in one font; a document's own " +
+    "text, quoted as written (`pre`, or text that keeps its spaces, as a text diff's lines do), is left out, as is text " +
+    "whose font the renderer declared (a kit component's `font`, a `DataTable` column's included). Names people say are " +
+    'not code: words joined by one slash (`and/or`), hyphenated words, camelCase, acronyms, `Node.js`, a product named ' +
+    'for its domain (`fonio.ai`, `cal.com`) and a version mentioned among words ("introduced in v5.0"). Set code in ' +
+    'monospace (`Code`, `Identifier`, `Text variant="code"`, or a component\'s `font="code"`), and labels, prose, counts ' +
+    'and descriptions in the UI font. Checked at full width in the diff (or the extraction).',
 }
 
 /** The checks that advise rather than fail: what they find is a craft note to look at (`CheckResult.status` `advice`). */

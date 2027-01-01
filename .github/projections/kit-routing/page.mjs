@@ -75,7 +75,7 @@ export function readDrawing(spacing) {
     const [a, b] = corners
     return [
       {
-        id: node.getAttribute('data-entity-id') ?? '',
+        id: node.getAttribute('data-entity-id') ?? node.getAttribute('data-graph-synthetic') ?? '',
         drawing: svgs.indexOf(svg),
         left: Math.min(a.x, b.x),
         top: Math.min(a.y, b.y),

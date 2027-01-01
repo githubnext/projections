@@ -25,9 +25,14 @@ export type Hosts = ReturnType<typeof createHosts>
 /** Compiler hosts that read only loaded texts, recording what the compiler asks for that is not loaded yet. */
 export function createHosts(files: SourceFiles, libraries: Libraries) {
   const {root, texts, aliases, linkedDirectories, missing, requested, requestedDirectories, directoryCache, within} = files
+  /** A text already loaded, or one of the compiler's libraries; it records nothing and never reads the disk. */
+  const loaded = (name: string): string | undefined => {
+    const file = path.resolve(name)
+    return texts.get(file) ?? libraries.texts.get(file)
+  }
   const lookup = (name: string): string | undefined => {
     const file = path.resolve(name)
-    const text = texts.get(file) ?? libraries.texts.get(file)
+    const text = loaded(file)
     if (text === undefined && within(file) && !missing.has(file)) requested.add(file)
     return text
   }
@@ -110,6 +115,10 @@ export function createHosts(files: SourceFiles, libraries: Libraries) {
     readDirectory: (...args) => [...configHost.readDirectory(...args)],
     realpath,
     getCurrentDirectory: () => root,
+    // The compiler's own host traces to stdout, which carries only the extraction.
+    trace: message => {
+      process.stderr.write(`${message}\n`)
+    },
     getSourceFile(file, languageVersion) {
       const text = lookup(file)
       if (text === undefined) return undefined
@@ -128,5 +137,5 @@ export function createHosts(files: SourceFiles, libraries: Libraries) {
       throw new Error('TypeScript extractors never emit files')
     },
   })
-  return {lookup, configHost, compilerHost}
+  return {lookup, loaded, realpath, configHost, compilerHost}
 }

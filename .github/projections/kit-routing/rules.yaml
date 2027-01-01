@@ -9,7 +9,7 @@ version: 0
 
 selectors:
   entities:
-    labelled:
+    labeled:
       description: Relationships that carry an edge label, the names of their pair's kinds.
       kind: property
       where: has(item.data.label)
@@ -30,7 +30,7 @@ rules:
       removing the exception.
     enforcement: required
     values:
-      select: labelled
+      select: labeled
       field: data.label.hidden
       none-of: [drawn, before, after, diff, animated]
       message: >-
@@ -55,7 +55,7 @@ rules:
       A relationship an animated comparison draws at both ends stays fully drawn throughout: its opacity never falls
       below 0.999 at any 1% step of the animation (the kit's scrub suite's own bar), unless the kit's known fades list
       it (`knownFade`, its reason), or every drop is where the layouts held either side run it past a card both draw,
-      on opposite sides (`roundCard`, decision 0054): any route between would cross the card, so it fades instead.
+      on opposite sides (`roundCard`, the kit's round-card exception): any route between would cross the card, so it fades instead.
     enforcement: required
     must:
       select: drawn-throughout

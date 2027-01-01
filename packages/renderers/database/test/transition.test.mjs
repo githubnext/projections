@@ -361,7 +361,7 @@ test('endpoints carry no change decoration; the middle states each change as tex
   // A column row shows the icon; the word is there for assistive technology and as the cell's title.
   assert.match(
     middle,
-    /<span class="pk-change-glyph database-glyph" data-change-footer="" title="Added" data-projections-surface="status"><span class="pk-status-text"[^>]*><span class="pk-status-part added" data-change-status="added" aria-hidden="true"><span class="pk-icon" data-icon="added" aria-hidden="true"><\/span><\/span><span class="sr-only">Added<\/span>/u,
+    /<span class="pk-change-glyph database-glyph" data-change-footer="" title="Added" data-projections-surface="status"><span class="pk-status-text" data-change-status="added"[^>]*><span class="pk-status-part added" aria-hidden="true"><span class="pk-icon" data-icon="added" aria-hidden="true"><\/span><\/span><span class="sr-only">Added<\/span>/u,
   )
   assert.match(
     middle,
@@ -680,6 +680,42 @@ test('a morph that would carry a link through a card between two checked frames 
   assert.equal(clear(shape(0, 0), shape(732, 400), {x: 366, y: 274, width: 300, height: 71}), false)
   // A card the route never comes near is no reason to refuse it.
   assert.equal(clear(shape(0, 0), shape(732, 400), {x: 0, y: 1000, width: 300, height: 71}), true)
+})
+
+test('a crossing growing out of a moving end rises with it frame by frame, never jumping once its S has room for two turns', async () => {
+  const {blendAt, linkMorph} = await import('../node_modules/.cache/test/link-morph.js')
+  // As database/laravel-helpdesk's tickets.assignee_id → users.id: the dependent moves right, and the link gains a
+  // crossing of the rank it now has to pass, along the top lane, growing out of its start.
+  const shape = (start, route) => ({
+    mode: 'columns',
+    sides: ['left', 'right'],
+    route,
+    tracks: route.map(() => 0),
+    ports: {from: 0, to: 0},
+    start,
+    end: {x: 207.5, y: 74},
+    signature: route.map(point => `${point.x},${point.y}`).join(' '),
+  })
+  const lane = [
+    {x: 464, y: 6},
+    {x: 265, y: 6},
+  ]
+  // The S it grows in has 66 px along the axis at full room, as in the scenario, or 48: just two full turns' room once
+  // the S keeps its stub, where its shift is held to what bends make there to the very end.
+  for (const enter of [729, 747]) {
+    const morph = linkMorph(shape({x: 530, y: 148}, lane), shape({x: 795, y: 148}, [{x: enter, y: 6}, {x: 530, y: 6}, ...lane]))
+    assert.ok(morph)
+    const steps = 500
+    const rises = []
+    for (let step = 0; step <= steps; step += 1) {
+      const mix = step / steps
+      rises.push(blendAt(morph, mix, {x: 530 + 265 * mix, y: 148}, {x: 207.5, y: 74}).route[0].y)
+    }
+    const moves = rises.slice(1).map((y, index) => Math.abs(y - rises[index]))
+    assert.ok(Math.abs(rises.at(-1) - 6) < 0.5, `${enter}: the crossing reaches the lane: ${rises.at(-1)}`)
+    // Its start moves about half a pixel a step; the crossing rises with it, faster, but never in one leap.
+    assert.ok(Math.max(...moves) < 5, `${enter}: largest rise in one step: ${Math.max(...moves).toFixed(1)} px`)
+  }
 })
 
 test("diff mode's union draws every link as a revision does: legal ports, drafted S's on tracks, nothing crossed", async () => {

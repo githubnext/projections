@@ -3,6 +3,8 @@
 import {useLayoutEffect, useRef, useState, type RefObject} from 'react'
 import type {TransitionEdge, TransitionNode} from '../../graph-transition.js'
 import {Interactive, useStageInsetBottom} from '../shell/frame.js'
+import {useKitMessages} from '../messages.js'
+import {formatKitMessage} from '../../messages.js'
 import {displayed} from './cards.js'
 
 /**
@@ -37,6 +39,7 @@ export function GraphFooter(props: {
 }) {
   const {caption, strip, shared, nodeById, sharedOpen, setSharedOpen, onSelect, onRoom, picked, onPicked} = props
   const speaks = caption !== '' || shared.length > 0 || picked !== undefined
+  const messages = useKitMessages()
   const drawn = strip === 'reserved' || (strip === 'needed' && speaks)
   // A reserved strip with no shared dependencies to offer is blank until something is focused. An arrow's relationships
   // listed in it don't change that, so opening and closing the list never moves the drawing.
@@ -57,10 +60,10 @@ export function GraphFooter(props: {
         <Interactive>
           <div className="shared-routes">
             <button type="button" aria-expanded={sharedOpen} onClick={() => setSharedOpen(open => !open)} data-projections-control="">
-              <span className="pk-label">Inspect {shared.length} shared dependencies</span>
+              <span className="pk-label">{formatKitMessage('graph.inspect-shared', {count: shared.length}, messages)}</span>
             </button>
             {sharedOpen && (
-              <ul className="shared-routes-list" aria-label="Shared dependencies">
+              <ul className="shared-routes-list" aria-label={messages['graph.shared-dependencies']}>
                 {shared.map(edge => (
                   <li key={edge.key}>
                     <button
@@ -85,7 +88,7 @@ export function GraphFooter(props: {
         // Its choices select one relationship of an arrow a person picked, which no still image has.
         <Interactive>
           <div className="shared-routes picked-routes">
-            <ul ref={choices} className="shared-routes-list" aria-label="Relationships drawn as one arrow">
+            <ul ref={choices} className="shared-routes-list" aria-label={messages['graph.one-arrow-relationships']}>
               {picked.map(member => (
                 <li key={member.id}>
                   <button

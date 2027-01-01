@@ -39,29 +39,32 @@ function run(args, cwd, timeout = 300_000) {
 }
 
 /**
- * What the CLI says of a directory, from `projections mcp` started there: the tools' schemas and descriptions (its
- * `tools/list`), so the actions take exactly what the tools take, and the repository it answers for (its
- * `initialize`'s `_meta.repository`). The canvas asks the CLI, never Git. Without the CLI the actions still exist, and
+ * What the CLI says of a directory, from `projections mcp` started there (with `root`, `--root PROJECT`, for an action
+ * that names its project): the tools' schemas and descriptions (its
+ * `tools/list`), so the actions take exactly what the tools take, the repository it answers for (its
+ * `initialize`'s `_meta.repository`) and the built-in themes' names (`_meta.builtInThemes`). The canvas asks the CLI,
+ * never Git. Without the CLI the actions still exist, and
  * say how to install it.
  */
-function describe(cwd) {
+function describe(cwd, root = []) {
   return new Promise(resolve => {
     let child
     try {
-      child = spawn(cli, ['mcp'], {cwd, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true})
+      child = spawn(cli, [...root, 'mcp'], {cwd, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true})
     } catch {
-      resolve({tools: []})
+      resolve({tools: [], themes: []})
       return
     }
     let finished = false
     let answered
+    let themes = []
     const timer = setTimeout(() => done([]), 15_000)
     function done(tools) {
       if (finished) return
       finished = true
       clearTimeout(timer)
       child.stdin.end()
-      resolve({tools, ...(answered ? {repository: answered} : {})})
+      resolve({tools, themes, ...(answered ? {repository: answered} : {})})
     }
     child.on('error', () => done([]))
     child.stdin.on('error', noop)
@@ -69,6 +72,7 @@ function describe(cwd) {
       try {
         const message = JSON.parse(line)
         if (message.id === 1 && typeof message.result?._meta?.repository === 'string') answered = message.result._meta.repository
+        if (message.id === 1 && Array.isArray(message.result?._meta?.builtInThemes)) themes = message.result._meta.builtInThemes
         if (message.id === 2) done(message.result?.tools ?? [])
       } catch {
         // Not a protocol line.
@@ -147,14 +151,60 @@ function options(input, keys) {
 }
 const showKeys = ['projection', 'choice', 'before', 'after', 'mode', 'entity', 'scenario', 'viewer', 'document', 'projections']
 
-/** Calls one of the tools on the project's viewer, as the tool returns it: its text, and a screenshot's image. */
-async function call({cwd, root}, name, input) {
+/**
+ * The screenshot action's theme (decision 0122): a built-in theme's name (one of `names`, the CLI's) or a seed's JSON.
+ * The tool never takes a file, and `projections view screenshot --theme` reads anything else as one, so anything else
+ * is refused before the CLI runs; its color mode is `colorMode`.
+ */
+function screenshotTheme(input, names) {
+  if (typeof input.theme !== 'string') return undefined
+  const theme = input.theme.trim()
+  if (theme.startsWith('{') || names.includes(theme)) return theme
+  throw new CanvasError(
+    'projections_failed',
+    `theme names a built-in theme (${names.join(', ')}) or holds a theme seed's JSON, not ${theme}`,
+  )
+}
+
+/**
+ * Calls one of the tools on the project's viewer, as the tool returns it: its text, and a screenshot's image. `themes`
+ * are the built-in themes' names, as the CLI gives them.
+ */
+async function call({cwd, root}, name, input, themes) {
   if (name === 'screenshot') {
     const directory = await mkdtemp(join(tmpdir(), 'projections-canvas-'))
     try {
       const out = join(directory, 'view.png')
-      const keys = ['projection', 'before', 'after', 'mode', 'theme', 'progress', 'width', 'height', 'viewer']
-      const shot = await run([...root, 'view', 'screenshot', '--out', out, ...options(input, keys)], cwd)
+      const keys = ['projection', 'before', 'after', 'mode', 'progress', 'width', 'height', 'viewer']
+      // Started outside any repository, `projections mcp` named no themes; the project the action names has them.
+      let names = themes
+      if (!names.length && typeof input.theme === 'string') names = (await describe(cwd, root)).themes
+      const theme = screenshotTheme(input, names)
+      const colorMode = typeof input.colorMode === 'string' ? input.colorMode : undefined
+      // The color mode is `--color-mode`, which a CLI from before it refuses before doing anything, having named it
+      // `--theme`; such a CLI draws in no theme but its own, so a screenshot asking for one fails rather than drawing
+      // without it.
+      const screenshot = flag =>
+        run(
+          [
+            ...root,
+            'view',
+            'screenshot',
+            '--out',
+            out,
+            ...options(input, keys),
+            ...(colorMode ? [flag, colorMode] : []),
+            ...(theme ? ['--theme', theme] : []),
+          ],
+          cwd,
+        )
+      let shot = await screenshot('--color-mode')
+      if (shot.code === 2 && /unexpected argument '--color-mode'/u.test(shot.stderr ?? '')) {
+        if (theme) {
+          throw new CanvasError('projections_failed', 'This Projections CLI draws no theme in screenshots: update it to draw in one')
+        }
+        shot = await screenshot('--theme')
+      }
       if (shot.code !== 0) throw new CanvasError('projections_failed', failure(shot))
       const data = (await readFile(out)).toString('base64')
       return {
@@ -245,7 +295,7 @@ async function withViewer(ctx) {
 
 const started = await describe(process.cwd())
 const root = started.repository ?? process.cwd()
-const {tools} = started
+const {tools, themes: builtInThemes} = started
 const tool = name => tools.find(item => item.name === name)
 /**
  * A tool's input schema with the canvas's own `project` input. Without the catalog (no CLI, or a session outside any
@@ -269,7 +319,7 @@ const canvas = createCanvas({
     inputSchema: withProject(tool(name)?.inputSchema),
     handler: async ctx => {
       const input = await withViewer(ctx)
-      return call(await place(ctx.session?.workingDirectory ?? root, input), name, input)
+      return call(await place(ctx.session?.workingDirectory ?? root, input), name, input, builtInThemes)
     },
   })),
   // One viewer per repository and name: opening again, or rehydrating after a reload, returns the same page; the input

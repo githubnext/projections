@@ -114,7 +114,7 @@ queue. Teams also name secrets in ways the built-in can't recognize. A stage
 after `references` adds the references a convention implies; the `resources`
 stage made with your secret naming teaches the built-in the words in its
 secrets' names. The extension is a custom extractor: a small Rust program that
-runs the library's `main` with the default composition, your stage and the
+runs the library's `run` with the default composition, your stage and the
 resources stage made with your naming. It draws every resource, containment and
 reference the built-in draws, under the same IDs, plus what your stages add:
 
@@ -136,7 +136,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_arm::main(|options| {
+    projections_extractor_arm::run(|options| {
         defaults(options).replace(STAGE_RESOURCES, resources(peppers, back_references())).after(STAGE_REFERENCES, [vaults])
     })
 }
@@ -157,6 +157,42 @@ fn main() -> std::process::ExitCode {
 The [`arm` README](../arm/README.md) describes the core (resource IDs, payloads,
 secrets and template expressions), the stages and what each leaves in the
 `Database`, and the example its extension conformance test runs.
+
+**Without Rust (experimental):** a convention can be a
+[Starlark script](../../../docs/guides/starlark-scripts.md#azure-what-if-results)
+the CLI runs itself, with no toolchain or build. Its stage goes after the
+containment stage and gets the shared graph context: it reads the resources,
+their values with the properties that hold a secret already replaced, and the
+references drawn so far; sets values of its own; removes a resource with what it
+contains and every relationship to them, which the later stages then leave out
+too; and reports warnings. Which properties hold a secret is data the resources
+stage is given (`secret_words`, `identifiers`), and what the what-if result says
+stays as it says it. The definition names the built-in and the script, and runs
+with `--trust`:
+
+```python
+load("@projections/azure", "azure")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    peppers = azure.resources(secret_words = ["pepper"])
+    return azure.defaults(options).replace(azure.RESOURCES, peppers).after(azure.DEPENDENCIES, stage("acme/owners", owners))
+
+def owners(context):
+    for vault in context.entities(type = "Microsoft.KeyVault/vaults"):
+        context.value(vault["id"], "owner", "security")
+```
+
+```json
+{
+  "id": "azure",
+  "extractor": { "builtin": "azure-what-if", "script": ".github/projections/azure/extract.star" },
+  "inputs": { "whatIfJsonPath": ".projections/inputs/what-if.json" }
+}
+```
+
+[`tests/script.rs`](tests/script.rs) checks that a script's convention gives
+exactly the extraction the same stage in Rust does.
 
 ## Tests
 

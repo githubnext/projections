@@ -4,11 +4,18 @@
 //! with `--json`, as a `projections.error` document; the Inspector shows the
 //! same diagnostics.
 
-use crate::runtime::{InvalidDefinition, InvalidInput, ProcessFailure, TrustRequired};
+use crate::runtime::{InstallNeedsNetwork, InvalidDefinition, InvalidInput, ProcessFailure, TrustRequired};
 use serde_json::{Value, json};
 
 /// How an error carrying the Engine's diagnostics starts, the diagnostics as JSON after it.
 const ENGINE_REJECTED: &str = "Engine rejected input: ";
+
+/// The hint for a run a shutdown request (Ctrl+C, SIGTERM) stopped.
+const INTERRUPTED_HINT: &str = "A shutdown request (Ctrl+C or SIGTERM) stopped the command before it finished, so it concluded nothing. Nothing it ran failed; run it again to finish.";
+
+/// The hint for a run Projections cancelled itself, other than for a shutdown request.
+const CANCELLED_HINT: &str =
+    "Projections stopped the run before it finished, so it concluded nothing. Nothing it ran failed; the message says why it stopped.";
 
 /// Engine diagnostics carried by an error (`Engine rejected input: [...]`),
 /// normalized to `{severity, code, path, message, entityId?}`.
@@ -62,6 +69,14 @@ pub fn report(error: &anyhow::Error) -> Value {
             "diagnostics": [],
         });
     }
+    if let Some(blocked) = error.chain().find_map(|cause| cause.downcast_ref::<InstallNeedsNetwork>()) {
+        return json!({
+            "code": "INSTALL_NEEDS_NETWORK",
+            "message": message,
+            "hint": blocked.hint(),
+            "diagnostics": [],
+        });
+    }
     if let Some(invalid) = error.chain().find_map(|cause| cause.downcast_ref::<InvalidDefinition>()) {
         return json!({
             "code": "INVALID_DEFINITION",
@@ -84,6 +99,23 @@ pub fn report(error: &anyhow::Error) -> Value {
             .filter(|cause| !cause.starts_with(ENGINE_REJECTED))
             .collect();
         return invalid_input(invalid, said.join(": "), diagnostics);
+    }
+    if let Some(stopped) = error.downcast_ref::<crate::pull_request::AcquisitionStopped>() {
+        return json!({"code": "ERROR", "message": message, "hint": stopped.hint(), "diagnostics": []});
+    }
+    // A run cancelled from this side (a shutdown request, a bound the CLI enforces) stopped what it ran; that never
+    // failed, so it is never reported as an extractor's failure, with stderr that says nothing of why.
+    if crate::runtime::cancelled(error) {
+        let hint = match crate::signals::received_code() {
+            Some(_) => INTERRUPTED_HINT,
+            None => CANCELLED_HINT,
+        };
+        // What the stopped process wrote until then is still in the file the CLI wrote it to.
+        let message = match error.chain().find_map(|cause| cause.downcast_ref::<ProcessFailure>()) {
+            Some(failure) => crate::runtime::with_log_file(message, failure),
+            None => message,
+        };
+        return json!({"code": "ERROR", "message": message, "hint": hint, "diagnostics": []});
     }
     if let Some(failure) = error
         .chain()
@@ -116,6 +148,10 @@ pub fn report(error: &anyhow::Error) -> Value {
         let stderr = failure.stderr_without_credentials(64 * 1024);
         if !stderr.is_empty() {
             report["stderr"] = json!(stderr);
+        }
+        // Its summary as its SDK's messages, when the SDK said it in its own words.
+        if let Some(words) = crate::runtime::reported_words(error) {
+            report["words"] = words;
         }
         return report;
     }

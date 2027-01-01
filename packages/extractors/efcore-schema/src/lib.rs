@@ -54,7 +54,8 @@ pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
     requires_trust(inputs).then_some(Network {
         reaches: "NuGet feeds, and the services the application's startup names (it creates the application's DbContext)",
         kind: NetworkKind::Application,
-        offline: Offline::Unavailable(Some("read a saved snapshot with snapshot")),
+        offline: Offline::Unavailable(Some(projections_extractor_sdk::OFFLINE_FROM_SNAPSHOT)),
+        remote_only: false,
     })
 }
 
@@ -97,7 +98,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
 
 /// The built-in's program (`packages/extractors/sdk-dotnet/cmd/efcore-schema`), which composes
 /// `GitHubNext.Projections.Extractors.EfCore`'s `EfCoreSchema.Defaults()`. Interim, as the bridge that runs it is
-/// (`.decisions/0036-dotnet-extractors-bundled-until-nuget.md`).
+/// (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
 const PROGRAM: &str = "Projections.EfCoreSchema.dll";
 
 pub fn collect(cx: &Context) -> Result<Value> {

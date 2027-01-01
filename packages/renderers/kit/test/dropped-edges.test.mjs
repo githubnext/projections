@@ -13,7 +13,7 @@ const scrub = (before, after) => [
   {progress: 1, edges: [edge(after)], cardBoxes: [card]},
 ]
 
-test('a relationship whose two routes pass a card on opposite sides may fade (decision 0054)', () => {
+test('a relationship whose two routes pass a card on opposite sides may fade', () => {
   assert.deepEqual(droppedEdges(scrub(down(80), down(220))), [])
 })
 
@@ -22,6 +22,20 @@ test('a relationship that fades between routes on one side of a card, or that on
   // Ends level with the card on its right: the route never passes it end to end.
   const beside = [130, 135, 140].map(y => ({x: 220, y}))
   assert.equal(droppedEdges(scrub(down(80), beside)).length, 1)
+})
+
+test("a sparse course is judged where it crosses the card's span, not only at its points", () => {
+  // Two points each: down the card's left, then cutting diagonally through the card with no point level with it.
+  const sparseLeft = [
+    {x: 80, y: 0},
+    {x: 80, y: 250},
+  ]
+  const through = [
+    {x: 220, y: 0},
+    {x: 80, y: 250},
+  ]
+  assert.deepEqual(droppedEdges(scrub(sparseLeft, down(220))), [])
+  assert.equal(droppedEdges(scrub(down(220), through)).length, 1)
 })
 
 test('a known fade the rule covers must come off the list', () => {

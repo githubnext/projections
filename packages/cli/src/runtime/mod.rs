@@ -9,6 +9,7 @@ mod build_outputs;
 mod cache_key;
 mod cache_scope;
 mod capture;
+mod catalogs;
 mod compare;
 mod components;
 mod configuration;
@@ -24,15 +25,19 @@ mod executables;
 mod extract;
 mod extractor_output;
 mod failure_log;
+mod fallback;
 mod files_access;
 mod freshness;
+pub mod hold;
 mod identity;
 mod in_place;
 mod install;
 mod install_report;
 pub(crate) mod lending;
 pub mod limits;
+mod link_free;
 mod listing;
+mod node_dependencies;
 mod not_installed;
 mod output;
 mod own_files;
@@ -42,13 +47,18 @@ mod portable;
 pub(crate) mod process;
 mod reasons;
 mod remedies;
+mod request;
+mod result_file;
 mod revision;
 pub mod scope;
+mod scripted;
 mod shared;
 pub mod sizes;
 mod stale_outputs;
 mod supplied;
 mod temporary;
+mod trials;
+mod unbuilt;
 mod unprepared;
 mod verify;
 
@@ -65,11 +75,15 @@ pub use extract::{definition_scope, determinism, effective_scope, timeout_ms, ti
 pub(crate) use install::{LOCKFILES as JAVASCRIPT_LOCKFILES, reads_node_packages};
 pub(crate) use install_report::unavailable_for;
 pub use install_report::{InstallFailure, install_notices};
+pub use not_installed::{Blocked, InstallNeedsNetwork};
 pub use partial::{CloneShape, Partial};
+pub(crate) use process::{
+    Finding, admissible, batch_environment, is_bare, located, path_of, probe_directory, probe_path, runs_as_batch, spawned, trusted,
+};
 pub use process::{ProcessFailure, which, which_in};
-pub use reasons::{Circumstance, error_line, located_line, process_reason, reported_failure, with_circumstances};
+pub use reasons::{Circumstance, error_line, located_line, process_reason, reported_failure, reported_words, with_circumstances};
 pub use revision::read_regular;
-pub use shared::{shortened, with_log_file};
+pub use shared::{cancelled, shortened, with_log_file};
 pub use supplied::{Accepted, Edited, INVALID_INPUT_STATUS, InvalidInput};
 #[cfg(test)]
 pub(crate) use temporary::WINDOWS_USER_FOLDERS;
@@ -118,7 +132,10 @@ pub const GIT_INSTALLATION: [&str; 2] = ["GIT_EXEC_PATH", "GIT_TEMPLATE_DIR"];
 
 /// The variables every process the runner starts receives from this process, as
 /// they are: the program search path, and on Windows the Windows directory.
-const BASE: [&str; 2] = ["PATH", "SystemRoot"];
+pub(crate) const BASE: [&str; 2] = ["PATH", "SystemRoot"];
+
+/// The variables every process the runner starts receives with these values, the same for every user and run.
+pub(crate) const FIXED: [(&str, &str); 3] = [("LANG", "C.UTF-8"), ("LC_ALL", "C.UTF-8"), ("TZ", "UTC")];
 
 /// Windows' machine-wide locations and settings, which every process the runner
 /// starts on Windows receives from this process, as it receives `SystemRoot`:
@@ -228,6 +245,11 @@ pub struct Runner {
     clone_shape: Arc<std::sync::OnceLock<CloneShape>>,
     /// What network use the person allowed ([`crate::network`]).
     network: crate::network::Policy,
+    /// Hold the extractor fixed ([`hold`]), as `--hold-extractor` does for every runner.
+    hold_extractor: bool,
+    /// Where the command reads definitions, said after a projection it found defined nowhere it looked: `pr` reads
+    /// only a pull request's commits, never a working tree.
+    pub undefined_note: Option<String>,
 }
 
 /// How a runner chooses where extractions come from, set by command-line flags
@@ -274,6 +296,26 @@ pub struct Captured(Revision);
 pub struct ProcessOutput {
     pub stdout: String,
     pub stderr: String,
+    /// What it wrote to stdout as only log, beside a result it published in a file ([`result_file`]): its start and
+    /// end. `None` when stdout was its document.
+    pub printed: Option<String>,
+}
+
+impl ProcessOutput {
+    /// What the record keeps as its stderr: stderr, then what it printed to stdout as only log, as the run's log has
+    /// them. Its stdout, recorded as it is, is its document.
+    pub fn recorded_stderr(&self) -> String {
+        recorded_stderr(&self.stderr, self.printed.as_deref().unwrap_or_default())
+    }
+}
+
+/// `stderr`, then `printed`, what a process wrote to stdout as only log, after `[stdout]` when there is any.
+pub(crate) fn recorded_stderr(stderr: &str, printed: &str) -> String {
+    if printed.trim().is_empty() {
+        stderr.to_owned()
+    } else {
+        format!("{stderr}\n[stdout]\n{printed}")
+    }
 }
 
 impl Runner {
@@ -300,6 +342,8 @@ impl Runner {
             install_failures: Arc::new(Mutex::new(Vec::new())),
             clone_shape: Arc::new(std::sync::OnceLock::new()),
             network: crate::network::Policy::default(),
+            hold_extractor: false,
+            undefined_note: None,
         }
     }
 
@@ -466,36 +510,6 @@ impl Runner {
         self
     }
 
-    /// Adds trial definitions (each validated) that every revision defines
-    /// unless its own definitions use the same ID: explore's candidates.
-    pub fn with_trials(mut self, trials: Vec<Value>) -> Result<Self> {
-        let trials = trials
-            .iter()
-            .map(|trial| {
-                artifact::validate_definition(trial).with_context(|| {
-                    format!(
-                        "The trial definition {} is invalid",
-                        trial["id"].as_str().unwrap_or("without an ID")
-                    )
-                })
-            })
-            .collect::<Result<Vec<_>>>()?;
-        self.trials = Arc::new(trials);
-        Ok(self)
-    }
-
-    /// This runner without trial definitions: only what the repository defines.
-    pub fn without_trials(&self) -> Self {
-        let mut runner = self.clone();
-        runner.trials = Arc::new(Vec::new());
-        runner
-    }
-
-    /// The trial definitions this runner adds.
-    pub fn trials(&self) -> &[Value] {
-        &self.trials
-    }
-
     /// A runner like this one (repository, trust, cancellation, executable,
     /// trials) with its own revision state and no recorded output, for running
     /// extractions in parallel without sharing either.
@@ -509,8 +523,10 @@ impl Runner {
 
     /// Reads extractor environment variables other than `PATH`, `SystemRoot`
     /// and Windows' machine-wide ones ([`WINDOWS_MACHINE`]) from `variables`
-    /// instead of this process, for embedders and tests that
-    /// supply an extractor's environment explicitly. Absent names are unset.
+    /// instead of this process, for tests that supply an extractor's
+    /// environment explicitly. Absent names are unset. Only tests call it
+    /// (`variables_tests` checks): a granted value must always
+    /// be the user's own ([`Runner::environment`]).
     pub fn with_variables(mut self, variables: BTreeMap<String, String>) -> Self {
         self.variables = Some(Arc::new(variables));
         self
@@ -536,7 +552,11 @@ impl Runner {
     /// any subdirectory. A bare repository or a path Git doesn't recognize is used
     /// as given, and `repository_root` reports what is wrong with it.
     pub fn at_checkout(path: PathBuf, trust: bool) -> Self {
-        let probe = Self::new(path.clone(), false);
+        // Git, found as without trust, is never one in the checkout `path` is in, which isn't known until Git says: the
+        // nearest directory holding a `.git` stands for it, and stays the root when Git can't say, so no later lookup
+        // excludes less.
+        let boundary = process::enclosing_checkout(&path);
+        let probe = Self::new(boundary.clone(), false);
         let root = projections_extractor_sdk::canonical(&path)
             .ok()
             .and_then(|start| {
@@ -545,7 +565,7 @@ impl Runner {
                     .then(|| probe.git_text(&start, &["rev-parse", "--show-toplevel"]).ok())
                     .flatten()
             })
-            .map_or(path, PathBuf::from);
+            .map_or(boundary, PathBuf::from);
         Self::new(root, trust)
     }
 
@@ -572,12 +592,20 @@ impl Runner {
         Ok(())
     }
 
+    /// The environment a process the runner starts gets: the fixed (`FIXED`) locale and time zone, the machine's
+    /// variables, and those of `names` (what a definition or environment file grants) that are set. A repository chooses
+    /// the names, never the values: they always come from the user's own environment (this process's, or a test's
+    /// [`Runner::with_variables`]), never from repository data. Probes that run without `--trust` and take granted
+    /// variables are safe only because of that: a Python launcher's version probe
+    /// ([`crate::python::find_trusted_on`]) receives only allowlisted names (the prepare steps' common ones,
+    /// `VIRTUAL_ENV` and the version managers' selectors), never one that makes a shell, the loader or Python run
+    /// code, and only when no path in the value is in the repository; doctor's NuGet probe receives only those that
+    /// locate .NET's and NuGet's files.
     pub fn environment(&self, names: &[String]) -> Result<BTreeMap<String, String>> {
-        let mut environment = BTreeMap::from([
-            ("LANG".into(), "C.UTF-8".into()),
-            ("LC_ALL".into(), "C.UTF-8".into()),
-            ("TZ".into(), "UTC".into()),
-        ]);
+        let mut environment: BTreeMap<String, String> = FIXED
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+            .collect();
         let machine = machine().collect::<Vec<_>>();
         for name in machine.iter().copied().chain(names.iter().map(String::as_str)) {
             ensure!(environment_name(name), "Invalid environment name");
@@ -590,6 +618,16 @@ impl Runner {
             }
         }
         Ok(environment)
+    }
+
+    /// Adds this process's values of the variables the built-in `id` needs of the machine's runtime
+    /// ([`projections_extractor_catalog::machine_variables`]) to `environment`, unless it has them already.
+    pub fn add_machine_variables(id: &str, environment: &mut BTreeMap<String, String>) {
+        for name in projections_extractor_catalog::machine_variables(id) {
+            if let Ok(value) = std::env::var(name) {
+                environment.entry((*name).to_owned()).or_insert(value);
+            }
+        }
     }
 
     /// Adds this process's values of [`GIT_INSTALLATION`] to `environment`,
@@ -664,6 +702,9 @@ pub fn utc(seconds: i64) -> String {
         time % 60
     )
 }
+
+#[cfg(test)]
+mod variables_tests;
 
 #[cfg(test)]
 mod environment_tests {

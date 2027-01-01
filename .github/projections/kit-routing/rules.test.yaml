@@ -25,7 +25,7 @@ cases:
             scenario: graph/demo
             after: {turns: 2, length: 200, crossings: 1, arrows: 1}
             leastOpacity: 1
-        # Fades because its two layouts run it past a card on opposite sides (decision 0054).
+        # Fades because its two layouts run it past a card on opposite sides (the kit's round-card exception).
         - id: graph/demo/web-db
           kind: property
           label: web-db

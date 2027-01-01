@@ -1,20 +1,15 @@
 import {use, useMemo, useState} from 'react'
-import {
-  architectureIcon,
-  boundaryNouns,
-  countText,
-  entityKindLine,
-  kindCountText,
-  type SummaryNouns,
-} from '@githubnext/projections-renderer-kit'
+import {architectureIcon, countText, entityKindLine, kindCountWords} from '@githubnext/projections-renderer-kit'
 import {
   DefinedFieldPhrases,
   useKindLabel,
   useKindNoun,
+  useKitMessages,
   type GraphAnchor,
   type RendererProps,
 } from '@githubnext/projections-renderer-kit/react'
-import type {Entity} from '@githubnext/projections-schemas'
+import {presentationFields, type Entity} from '@githubnext/projections-schemas'
+import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {defineControls, type SubjectIconName} from '@githubnext/projections-renderer-sdk/protocol'
 import {FactGraph} from '../fact-graph.js'
 import {drawnKinds, withRelationships} from '../facts.js'
@@ -22,6 +17,7 @@ import {architectureView, boundaryKindsOf, boundaryRows, foldKey} from './collap
 import {collapseLimit} from './limits.js'
 import {loneAliases, standIn, withoutLoneBoundaries} from './lone-boundaries.js'
 import {aspireSubtitle, conditionFields} from './conditions.js'
+import {isAspireAppModel} from './nouns.js'
 import {replacement} from './replacement.js'
 import {ReachView, useReachTable} from './reach-view.js'
 import {boundaryKind} from './reach.js'
@@ -32,16 +28,6 @@ import {architectureStatus, comparisonOf} from './reasons.js'
 import {routeMethod} from './route-method.js'
 
 const isSource = (entity: Entity, subtitle: string) => sourceLine(entity) === subtitle
-
-/**
- * Containment is drawn as boundaries, so it is no figure of the summary bar, which counts the components by kind; nor
- * are the containers that are only boundaries round them (see `boundaryNouns`, `boundaryKindsOf`). This refines the
- * graph renderers' `declaredNouns`, which word every kind.
- */
-export const architectureNouns = (model: RendererProps['model']): SummaryNouns => ({
-  contains: false,
-  ...boundaryNouns(model, boundaryKindsOf(model)),
-})
 
 /**
  * The subject of each resource kind of an Aspire app model (`aspire-app-model`, whose kinds name what each `Add*` call
@@ -149,6 +135,7 @@ export function ArchitectureRenderer(props: RendererProps) {
   const focused = focusRequest?.id
   const pinned = useMemo(() => new Set(focused ? [focused] : []), [focused])
   const noun = useKindNoun()
+  const messages = useKitMessages()
   // What each entry point reaches is a fact of the whole document, not of the items the Changes scope lays out: the
   // reach view reads every item (`scope.all`), and a comparison lists the entry points whose reach changed.
   const whole = props.scope?.all ?? model
@@ -156,8 +143,8 @@ export function ArchitectureRenderer(props: RendererProps) {
   // What the reach view lists, the overview folds sooner (`listedKindFoldMinimum`).
   const listed = useMemo(() => new Set(reach ? [boundaryKind] : []), [reach])
   const view = useMemo(
-    () => architectureView(drawn, all ? 'all' : expanded, pinned, collapseLimit(drawn.mode), noun, locale, listed),
-    [drawn, all, expanded, pinned, noun, locale, listed],
+    () => architectureView(drawn, all ? 'all' : expanded, pinned, collapseLimit(drawn.mode), noun, messages, listed),
+    [drawn, all, expanded, pinned, noun, messages, listed],
   )
   // The cards and links the view adds are drawn compact, one quiet line that opens or folds what it stands for.
   const synthetic = useMemo(() => (id: string) => view.synthetic.has(id), [view])
@@ -167,12 +154,13 @@ export function ArchitectureRenderer(props: RendererProps) {
   const phrase = use(DefinedFieldPhrases)
   const comparison = comparisonOf(props.init)
   const diffing = props.diff && props.comparing
-  const aspire = useMemo(() => model.entities.some(row => (row.after ?? row.before)?.kind === 'app-host'), [model])
+  const aspire = useMemo(() => isAspireAppModel(model), [model])
   const leading = aspire ? conditionFields : undefined
-  const describeStatus = useMemo(
-    () => architectureStatus(phrase, comparison, {diff: diffing, bodyless: boundaryRows(view.model), leading}),
-    [phrase, comparison, diffing, leading, view.model],
-  )
+  const describeStatus = useMemo(() => {
+    const fields = presentationFields(model)
+    const presentation = (row: EntityChange<Entity>) => fields.of('entities', row.before, row.after)
+    return architectureStatus(phrase, comparison, {diff: diffing, bodyless: boundaryRows(view.model), leading, presentation})
+  }, [phrase, comparison, diffing, leading, view.model, model])
   const extraControls = useMemo(() => {
     const controls = [...(reach ? viewControls : []), ...(view.collapsible ? componentsControls : []), ...dossier.controls]
     return controls.length ? controls : undefined
@@ -246,7 +234,7 @@ export function ArchitectureRenderer(props: RendererProps) {
   const syntheticAction = (entity: Entity) => {
     const fold = view.folds.get(entity.id)
     if (fold) {
-      const counted = kindCountText(fold.count, fold.kind, noun(fold.kind), locale)
+      const counted = kindCountWords(fold.count, fold.kind, noun(fold.kind), messages)
       return {label: `${fold.open ? 'Hide' : 'Show'} ${counted}`, expanded: fold.open}
     }
     const card = view.cards.get(entity.id)

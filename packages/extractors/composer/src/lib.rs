@@ -11,7 +11,7 @@
 //! are stages of its own: one before
 //! [`STAGE_GRAPH`] can change the projects or lockfiles read; one after it can annotate what was drawn, with
 //! [`Database::project`] and [`Database::locked`] saying which manifest or locked package each entity is drawn from.
-//! [`main`] runs a composition as an extractor.
+//! [`run`] runs a composition as an extractor.
 //!
 //! ```no_run
 //! use projections_extractor_composer::{STAGE_GRAPH, Stage, defaults};
@@ -33,7 +33,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_composer::main(|options| defaults(options).after(STAGE_GRAPH, [owners]))
+//!     projections_extractor_composer::run(|options| defaults(options).after(STAGE_GRAPH, [owners]))
 //! }
 //! ```
 
@@ -47,6 +47,8 @@ mod options;
 mod paths;
 mod pipeline;
 mod resolve;
+#[cfg(feature = "scripts")]
+pub mod script;
 
 pub use graph::{Graph, graph};
 pub use identity::project as project_id;
@@ -64,7 +66,7 @@ use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use std::process::ExitCode;
 
-/// The built-in's name, which [`main`] reports its failures under.
+/// The built-in's name, which [`run`] reports its failures under.
 pub const EXTRACTOR: &str = "composer-dependencies";
 
 /// What the extraction can't tell, in its metadata: [`STAGE_GRAPH`] adds one for each name several projects share.
@@ -192,7 +194,7 @@ impl<'c> Database<'c> {
         for lock in &mut self.locks {
             lock.reindex(&self.projects);
         }
-        let graph = graph(&self.projects, &self.locks);
+        let mut graph = graph(&self.projects, &self.locks);
         let mut limitations: Vec<String> = LIMITATIONS.iter().map(|limitation| (*limitation).to_owned()).collect();
         for (name, directories) in &graph.shared_names {
             limitations.push(format!(
@@ -215,6 +217,9 @@ impl<'c> Database<'c> {
         if !self.skipped.is_empty() {
             self.metadata.insert("skipped".into(), json!(self.skipped));
         }
+        // What the lockfile says is drawn as it says it, never as a number: its data in the form the writer reads.
+        projections_extractor_sdk::numbers::mark_data(&mut graph.entities);
+        projections_extractor_sdk::numbers::mark_data(&mut graph.relationships);
         self.entities.extend(graph.entities);
         self.relationships.extend(graph.relationships);
         self.project_ids.extend(graph.projects);
@@ -265,7 +270,7 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }

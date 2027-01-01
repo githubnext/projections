@@ -91,12 +91,101 @@ test('reduced motion stops a glide under way, and one still waiting never starts
   expect(await playing(page, 'block'), 'lands at once').toBe(0)
 })
 
+/** How many paragraphs, and how tall, CSS px, fill the page past a screen for the reader to scroll into. */
+const paragraphs = 25
+const paragraphHeight = 100
+/** How far down the reader scrolls, CSS px, and how tall the content loading above them is. */
+const readerScroll = 1000
+const loadedHeight = 80
+/** How far, CSS px, what the reader looks at may move as content loads above it: rounding only. */
+const anchoredSlack = 2
+
+/** The glide root's inline `overflow-anchor`, and whether it is important. */
+const anchorStyle = (page: Page) =>
+  page.evaluate(() => {
+    const root = document.querySelector<HTMLElement>('.page')
+    return {value: root?.style.getPropertyValue('overflow-anchor'), priority: root?.style.getPropertyPriority('overflow-anchor')}
+  })
+
+test('scroll anchoring is restored after a reversed glide stops', async ({page}) => {
+  await page.evaluate(() => document.querySelector<HTMLElement>('.page')?.style.setProperty('overflow-anchor', 'auto', 'important'))
+  await switchToChanges(page)
+  await page.evaluate(() => globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}}))
+  expect(await anchorStyle(page), 'the glide holds the page out of scroll anchoring').toEqual({value: 'none', priority: 'important'})
+  // Reversed mid-glide: what the first glide draws leaving fades on as the second glides back.
+  await page.evaluate(() => {
+    globalThis.scopeGlide.send({type: 'filter', query: '', changesOnly: false, ids: null, scope: null})
+    globalThis.scopeGlide.render({scoped: false, reducedMotion: false, pending: {a: false, b: false}})
+  })
+  expect(await anchorStyle(page), 'still held while either glide plays').toEqual({value: 'none', priority: 'important'})
+  await page.evaluate(() => globalThis.scopeGlide.render({scoped: false, reducedMotion: true, pending: {a: false, b: false}}))
+  await expect
+    .poll(() => anchorStyle(page), 'the page anchors as it did once both are stopped')
+    .toEqual({value: 'auto', priority: 'important'})
+})
+
+test('ordinary content loading anchors the reader once a glide finishes', async ({page}) => {
+  await switchToChanges(page)
+  await page.evaluate(() => globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}}))
+  expect(await anchorStyle(page), 'held while the glide plays').toEqual({value: 'none', priority: 'important'})
+  await expect.poll(() => anchorStyle(page), 'the hold is gone once the glide finishes').toEqual({value: '', priority: ''})
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('.page') ?? document.body).overflowAnchor)).toBe('auto')
+  const moved = await page.evaluate(
+    async ({count, height, scrolled, loaded}) => {
+      const root = document.querySelector('.page')
+      if (!root) return Number.NaN
+      const paragraph = (tall: number) => {
+        const added = document.createElement('p')
+        added.style.cssText = `height: ${tall}px; margin: 0`
+        return added
+      }
+      for (let index = 0; index < count; index++) root.append(paragraph(height))
+      const frame = () =>
+        new Promise(resolve => {
+          requestAnimationFrame(resolve)
+        })
+      document.scrollingElement?.scrollTo(0, scrolled)
+      await frame()
+      const read = [...root.querySelectorAll(':scope > p')].find(added => added.getBoundingClientRect().top >= 0)
+      const before = read?.getBoundingClientRect().top ?? Number.NaN
+      // Content loading above the reader, as an image or a late part does.
+      root.prepend(paragraph(loaded))
+      await frame()
+      return Math.abs((read?.getBoundingClientRect().top ?? Number.NaN) - before)
+    },
+    {count: paragraphs, height: paragraphHeight, scrolled: readerScroll, loaded: loadedHeight},
+  )
+  expect(moved, 'what the reader looks at stays where it was').toBeLessThan(anchoredSlack)
+})
+
 test("the glide leaves a drawing's own move playing", async ({page}) => {
   await switchToChanges(page)
   await page.evaluate(() => globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}}))
   expect(await playing(page, 'block'), 'the page glides').toBe(1)
   expect(await playing(page, 'own'), 'the drawing moves its own view').toBe(1)
 })
+
+for (const scale of [0.75, 1, 1.25]) {
+  test(`a ghost layer under a fractional-width root at scale ${scale} does not widen the document`, async ({page}) => {
+    const {before, after, ghost} = await page.evaluate(scaleFactor => {
+      const root = document.querySelector<HTMLElement>('.page')
+      if (!root) throw new Error('The glide page is missing')
+      root.style.width = '199.5px'
+      root.style.transform = `scale(${scaleFactor})`
+      root.style.transformOrigin = '0 0'
+      const beforeWidth = document.documentElement.scrollWidth
+      globalThis.scopeGlide.send({type: 'filter', query: '', changesOnly: true, ids: null, scope: null})
+      globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}})
+      return {
+        before: beforeWidth,
+        after: document.documentElement.scrollWidth,
+        ghost: document.querySelector('[data-projections-glide-ghosts]') !== null,
+      }
+    }, scale)
+    expect(ghost, 'the departing blocks draw in a ghost layer').toBe(true)
+    expect(after, 'the ghost layer does not increase horizontal scroll').toBe(before)
+  })
+}
 
 test('a block only the old scope drew fades out where it was, then is gone', async ({page}) => {
   const was = await page.evaluate(() => document.getElementById('leaves')?.getBoundingClientRect().top ?? Number.NaN)
@@ -250,6 +339,58 @@ test('past the limit of blocks drawn leaving, those in view are drawn first', as
   expect(near, 'the block in view, after 400 out of it, is drawn leaving').toBe(true)
 })
 
+test('a page with more elements than a glide measures still glides each item, both ways', async ({page}) => {
+  // 4,500 elements holding no item below the rest: past the limit, each such block is measured without what it holds.
+  const drawn = (scoped: boolean) => ({scoped, reducedMotion: false, pending: {a: false, b: false}, crowded: true})
+  await page.evaluate(all => globalThis.scopeGlide.render(all), drawn(false))
+  await switchToChanges(page)
+  const leaving = await page.evaluate(changes => {
+    globalThis.scopeGlide.render(changes)
+    return (document.querySelector('[data-projections-glide-ghosts] [data-entity-id="leaves"]')?.getAnimations().length ?? 0) > 0
+  }, drawn(true))
+  expect(await playing(page, 'block'), 'glides to Changes').toBe(1)
+  expect(leaving, 'what only All drew fades out').toBe(true)
+  // Landed, so the switch back starts from Changes: an engine that hasn't drawn a frame of the glide still draws the
+  // block where All had it, with nowhere to move.
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) animation.finish()
+  })
+  await page.evaluate(() => globalThis.scopeGlide.send({type: 'filter', query: '', changesOnly: false, ids: null, scope: null}))
+  // The striped list held no item in Changes, so the glide measured it without what it holds, room allowing; in All it
+  // holds one again, which fades in, while what it held in both stays, the row below gliding down to make room.
+  const back = await page.evaluate(all => {
+    globalThis.scopeGlide.render(all)
+    const list = document.querySelector('.page .striped')
+    const plays = (element: Element | null | undefined, property: string) =>
+      element
+        ?.getAnimations()
+        .some(
+          animation => animation.effect instanceof KeyframeEffect && animation.effect.getKeyframes().some(frame => property in frame),
+        ) ?? false
+    const late = document.querySelector('.page .late')
+    return {
+      late: plays(late?.querySelector('[data-entity-id="late"]'), 'opacity'),
+      // Each row the late list held in Changes, pushed down a row by the item at its top: whether it moves or fades.
+      lateRows: [...(late?.querySelectorAll('li:not([data-entity-id])') ?? [])].filter(
+        item => plays(item, 'opacity') || plays(item, 'translate'),
+      ).length,
+      returning: plays(list?.querySelector('[data-entity-id="striped"]'), 'opacity'),
+      kept: [...(list?.querySelectorAll('li:not([data-entity-id])') ?? [])].map(item => [plays(item, 'opacity'), plays(item, 'translate')]),
+    }
+  }, drawn(false))
+  expect(await playing(page, 'block'), 'glides back to All').toBe(1)
+  expect(back.returning, 'what the list holds again fades in').toBe(true)
+  // The crowd left too little room to look inside the late list in Changes, so it was measured whole: the item All
+  // gives it fades in, and what it held moves with it, neither fading in nor moving on its own.
+  expect(back.late, 'the item the list measured whole gains fades in').toBe(true)
+  expect(back.lateRows, 'what that list held moves with it').toBe(0)
+  expect(back.kept, 'what the list held in both stays, the row below it gliding down').toEqual([
+    [false, false],
+    [false, false],
+    [false, true],
+  ])
+})
+
 test('a switch reversed mid-fade takes away the ghost of what comes back, and only that', async ({page}) => {
   await switchToChanges(page)
   const drawn = await page.evaluate(() => {
@@ -288,6 +429,33 @@ test('a scope that arrives before the page is first painted lands at once', asyn
     globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}})
   })
   expect(await playing(page, 'block'), 'lands at once').toBe(0)
+})
+
+test('a scope that arrives once only the placeholder is painted lands at once, and the opened view then glides', async ({page}) => {
+  // The shell paints a placeholder while its first document is modeled; a browser may paint it between the host's
+  // first message and its scope, replayed after it.
+  await page.evaluate(async () => {
+    globalThis.scopeGlide.remount({scoped: false, reducedMotion: false, pending: {a: false, b: false}, opened: false})
+    for (let frame = 0; frame < 3; frame++) {
+      await new Promise(resolve => {
+        requestAnimationFrame(resolve)
+      })
+    }
+    globalThis.scopeGlide.send({type: 'filter', query: '', changesOnly: true, ids: null, scope: null})
+    globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}, opened: true})
+  })
+  expect(await playing(page, 'block'), 'lands at once').toBe(0)
+  // Once the view itself is painted, a switch is one the person saw.
+  await page.evaluate(async () => {
+    for (let frame = 0; frame < 3; frame++) {
+      await new Promise(resolve => {
+        requestAnimationFrame(resolve)
+      })
+    }
+    globalThis.scopeGlide.send({type: 'filter', query: '', changesOnly: false, ids: null, scope: null})
+    globalThis.scopeGlide.render({scoped: false, reducedMotion: false, pending: {a: false, b: false}, opened: true})
+  })
+  expect(await playing(page, 'block'), 'glides').toBeGreaterThan(0)
 })
 
 test('a block drawn at its own scale starts its glide where it was, not part of the way', async ({page}) => {

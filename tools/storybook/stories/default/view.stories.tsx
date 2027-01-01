@@ -1,7 +1,7 @@
 import type {Meta, StoryObj} from '@storybook/react-vite'
 import {ProjectionView} from '@githubnext/projections-host/ui'
 import {withDefaultFrame} from '../../src/default-frame.js'
-import {themeOf} from '../../src/theme.js'
+import {colorModeOf} from '../../src/color-mode.js'
 import {
   mobile,
   preparedLoader,
@@ -33,7 +33,7 @@ interface ViewArgs extends ScenarioArgs {
 
 /** A host's caption, as a page might name what the stage shows. */
 const caption = (
-  <div style={{padding: '6px 12px', lineHeight: '20px'}}>
+  <div style={{paddingBlock: '6px', paddingInline: '12px', lineHeight: '20px'}}>
     <strong style={{display: 'block', fontSize: 14}}>The worker moves to its own queue</strong>
     <span style={{display: 'block', fontSize: 12, opacity: 0.75}}>Platform architecture · #128</span>
   </div>
@@ -73,7 +73,7 @@ const meta = {
           args.withoutRenderer ? 'No renderer bundle is available here, so the host offers its table and text views.' : resolution.notice
         }
         presentation={args.changesOnly === undefined ? presentation : {...presentation, changesOnly: args.changesOnly}}
-        colorMode={themeOf(globals)}
+        colorMode={colorModeOf(globals)}
         beforeLabel="Before"
         afterLabel="After"
         {...(args.notices

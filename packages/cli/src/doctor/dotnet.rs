@@ -8,11 +8,9 @@ use serde_json::Value;
 use std::{
     cmp::Ordering,
     collections::HashMap,
-    io::Read,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::Command,
     sync::{Mutex, OnceLock},
-    time::{Duration, Instant},
 };
 
 pub(crate) mod msbuild;
@@ -20,7 +18,7 @@ mod nuget;
 mod runtime;
 
 pub(crate) use nuget::need as nuget_need;
-pub(crate) use runtime::runtime_need;
+pub(crate) use runtime::{checks_its_own_dotnet, reads_no_csharp, runtime_need};
 
 /// The built-in extractors that run `dotnet`.
 pub(crate) const BUILTINS: [&str; 4] = ["dotnet-di", "dotnet-public-api", "efcore-schema", "nuget-dependencies"];
@@ -172,20 +170,20 @@ impl Pin {
 
 /// The SDK versions `dotnet --list-sdks` reports, or `None` when it can't tell: it fails or runs past a few seconds.
 /// The host lists every installed SDK, whatever `global.json` says.
-fn listed(dotnet: &Path) -> Option<Vec<String>> {
-    Some(sdks(&host_list(dotnet, "--list-sdks")?))
+fn listed(dotnet: &Path, root: &Path) -> Option<Vec<String>> {
+    Some(sdks(&host_list(dotnet, "--list-sdks", root)?))
 }
 
 /// What `dotnet <flag>` prints, or `None` when it fails or runs past a few seconds. Remembered for the life of the
 /// process.
-fn host_list(dotnet: &Path, flag: &'static str) -> Option<String> {
+fn host_list(dotnet: &Path, flag: &'static str, root: &Path) -> Option<String> {
     type Found = Mutex<HashMap<(PathBuf, &'static str), Option<String>>>;
     static FOUND: OnceLock<Found> = OnceLock::new();
     let key = (dotnet.to_owned(), flag);
     if let Some(found) = FOUND.get_or_init(Found::default).lock().expect("SDK lock").get(&key) {
         return found.clone();
     }
-    let found = run_host(dotnet, flag);
+    let found = run_host(dotnet, flag, root);
     FOUND
         .get_or_init(Found::default)
         .lock()
@@ -194,39 +192,33 @@ fn host_list(dotnet: &Path, flag: &'static str) -> Option<String> {
     found
 }
 
-fn run_host(dotnet: &Path, flag: &str) -> Option<String> {
-    let mut child = Command::new(dotnet)
-        .arg(flag)
-        // Away from any checkout, so no global.json is in the way.
-        .current_dir(std::env::temp_dir())
-        .env_clear()
-        .envs(
-            ["PATH", "SystemRoot"]
-                .into_iter()
-                .filter_map(|name| Some((name, std::env::var_os(name)?))),
-        )
-        .env("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
-        .env("DOTNET_NOLOGO", "1")
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
-    let start = Instant::now();
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) if start.elapsed() < Duration::from_secs(10) => std::thread::sleep(Duration::from_millis(5)),
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return None;
-            }
-        }
-    };
-    let mut output = String::new();
-    child.stdout.take()?.read_to_string(&mut output).ok()?;
-    status.success().then_some(output)
+/// What `dotnet <flag>` prints, asked in the temporary directory, with a `PATH` without the checkout at `root` or a
+/// relative directory ([`crate::runtime::probe_path`]); `None` for a batch-file `dotnet`, which doctor never runs
+/// ([`super::lookup::asked`]), or one that wouldn't start as named outside the checkout.
+fn run_host(dotnet: &Path, flag: &str, root: &Path) -> Option<String> {
+    // Only the file that starts as named, outside the checkout ([`crate::runtime::admissible`]), whoever found it: the
+    // aspire-app-model check's `dotnet` comes from another resolver.
+    if !crate::runtime::admissible(dotnet, &[root]) {
+        return None;
+    }
+    let environment: std::collections::BTreeMap<String, String> = ["PATH", "SystemRoot"]
+        .into_iter()
+        .filter_map(|name| Some((name.to_owned(), std::env::var(name).ok()?)))
+        .collect();
+    // Away from any checkout, so no global.json is in the way: in a fresh directory outside it, or not at all.
+    let away = crate::runtime::probe_directory(&[root])?;
+    // What it runs by a bare name is never found in the checkout, a relative directory or where it runs.
+    let searched = crate::runtime::probe_path(&environment, &[root, away.path()]);
+    super::lookup::asked(
+        Command::new(dotnet)
+            .arg(flag)
+            .current_dir(away.path())
+            .env_clear()
+            .envs(environment)
+            .envs(searched)
+            .env("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
+            .env("DOTNET_NOLOGO", "1"),
+    )
 }
 
 /// `dotnet --list-sdks` output, one `10.0.100 [/usr/share/dotnet/sdk]` per SDK: the versions.
@@ -283,25 +275,41 @@ fn unmet(pin: &Pin, shown: &str, dotnet: &str, host: impl Fn() -> Option<Vec<Str
 
 /// What the .NET built-in `definition` of the project at `project`, in the checkout at `root`, needs installed and
 /// doesn't have: the `dotnet` it runs (`inputs.dotnet`, else `dotnet` on `PATH`) and, when it builds or restores, an
-/// SDK that each `global.json` those commands resolve accepts. `None` when it has them, when it runs no `dotnet` (it
+/// SDK that each `global.json` those commands resolve accepts. `files` are the project's, relative to it, among which
+/// a NuGet restore that names no projects finds those it restores. `None` when it has them, when it runs no `dotnet` (it
 /// reads a snapshot or restored assets), or when telling would mean running the checkout's own `dotnet`. An extractor
 /// command that runs `dotnet` may need only its runtime, and doctor already looks for its program.
-pub(crate) fn need(root: &Path, project: &Path, definition: &Value) -> Option<String> {
-    let id = definition["extractor"].as_str()?;
-    if !BUILTINS.contains(&id) || !crate::extractors::requires_trust(definition) {
+pub(crate) fn need(root: &Path, project: &Path, files: &[String], definition: &Value) -> Option<String> {
+    let id = crate::extractors::builtin(definition)?;
+    if !BUILTINS.contains(&id) || !crate::extractors::builtin_requires_trust(definition) {
         return None;
     }
     let dotnet = match executable(root, &definition["inputs"])? {
         Ok(dotnet) => dotnet,
         Err(message) => return Some(message),
     };
-    // Builds and restores run from the project's directory, and NuGet is asked from each project file's: the SDK
-    // resolver starts from each.
-    let directories: Vec<PathBuf> = std::iter::once(project.to_owned())
+    // Builds run from the project's directory, and NuGet is asked from each project file's; a NuGet restore runs from
+    // each project file's alone. The SDK resolver starts from each.
+    let built = built(id, &definition["inputs"], &in_scope(files, definition))?;
+    let restores = id == "nuget-dependencies";
+    // A restore skips a project it names that the revision lacks, or that's outside its scope: no pin of its applies.
+    // One it finds itself is among the project's files, in scope already.
+    let named = definition["inputs"].get("projects").is_some();
+    let built: Vec<String> = if restores && named {
+        in_scope(&built, definition)
+            .into_iter()
+            .filter(|file| folded(&project.join(file)).is_file())
+            .collect()
+    } else {
+        built
+    };
+    let from_project = (!restores).then(|| project.to_owned());
+    let directories: Vec<PathBuf> = from_project
+        .into_iter()
         .chain(
-            built(id, &definition["inputs"])?
+            built
                 .into_iter()
-                .filter_map(|file| project.join(file).parent().map(Path::to_owned)),
+                .filter_map(|file| folded(&project.join(file)).parent().map(Path::to_owned)),
         )
         .collect();
     let mut seen = std::collections::BTreeSet::new();
@@ -311,13 +319,45 @@ pub(crate) fn need(root: &Path, project: &Path, definition: &Value) -> Option<St
         .filter(|pin| seen.insert(pin.file.clone()))
         .find_map(|pin| {
             let shown = pin.file.strip_prefix(project).unwrap_or(&pin.file).display().to_string();
-            unmet(&pin, &shown, &dotnet.display().to_string(), || listed(&dotnet))
+            unmet(&pin, &shown, &dotnet.display().to_string(), || listed(&dotnet, root))
         })
 }
 
-/// The project files the built-in `id` builds or restores with the SDK, given `inputs`; `None` when it runs only the
-/// prebuilt helper on the runtime (an EF Core or DI composition read from `inputs.assembly`).
-fn built(id: &str, inputs: &Value) -> Option<Vec<String>> {
+/// The project's `files` (relative to it) in `definition`'s scope, as extracting reads them: its globs expanded
+/// against those files, so a path that looks like one but names a directory they hold (`src/[AB]`) is that directory.
+fn in_scope(files: &[String], definition: &Value) -> Vec<String> {
+    let Some(scope) = crate::runtime::effective_scope(definition) else {
+        return files.to_vec();
+    };
+    let resolved: Vec<(String, String)> = files
+        .iter()
+        .filter_map(|file| Some((file.clone(), crate::project::resolve(file).ok()?)))
+        .collect();
+    let paths: Vec<String> = resolved.iter().map(|(_, path)| path.clone()).collect();
+    let expanded = crate::runtime::scope::expand(&scope, &paths);
+    let held = |path: &str| expanded.iter().any(|entry| path == entry || path.starts_with(&format!("{entry}/")));
+    resolved.into_iter().filter(|(_, path)| held(path)).map(|(file, _)| file).collect()
+}
+
+/// `path` with `.` and each `name/..` folded away, so the `global.json` above it is the one its directory resolves.
+fn folded(path: &Path) -> PathBuf {
+    let mut folded = PathBuf::new();
+    for component in path.components() {
+        match component {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                folded.pop();
+            }
+            other => folded.push(other),
+        }
+    }
+    folded
+}
+
+/// The project files the built-in `id` builds or restores with the SDK, given `inputs` and the project's `files`: for
+/// NuGet, those `inputs.projects` names, else every project file among `files`, as the restore finds them; `None`
+/// when it runs only the prebuilt helper on the runtime (an EF Core or DI composition read from `inputs.assembly`).
+fn built(id: &str, inputs: &Value, files: &[String]) -> Option<Vec<String>> {
     let named = |name: &str| -> Vec<String> {
         match &inputs[name] {
             Value::String(file) => vec![file.clone()],
@@ -326,7 +366,8 @@ fn built(id: &str, inputs: &Value) -> Option<Vec<String>> {
         }
     };
     match id {
-        "nuget-dependencies" => Some(named("projects")),
+        "nuget-dependencies" if inputs.get("projects").is_some() => Some(named("projects")),
+        "nuget-dependencies" => Some(crate::extractors::nuget_project_files(files)),
         _ => inputs.get("project").is_some().then(|| named("project")),
     }
 }
@@ -344,165 +385,18 @@ fn executable(root: &Path, inputs: &Value) -> Option<Result<PathBuf, String>> {
             .then(|| path.to_owned())
             .ok_or_else(|| format!("inputs.dotnet names {configured}, which doesn't exist"))
     } else {
-        crate::runtime::which_in(configured, &std::env::var_os("PATH")?).ok_or_else(|| {
+        // Found as the extractor starts it: on Windows, as an `.exe`, and never in the checkout or a relative directory.
+        super::lookup::built_in_program(configured, &std::env::var_os("PATH")?, root).ok_or_else(|| {
             format!("{configured} isn't on PATH: .NET extractors build with the project's own .NET SDK, which Projections never installs")
         })
     };
-    let checkout = root.canonicalize().ok()?;
+    // Named or found, only the file that starts as it is, outside the checkout ([`crate::runtime::admissible`]): on
+    // Windows, a path Rust would start `<path>.exe` for instead isn't probed.
     match &found {
-        Ok(path) if path.canonicalize().ok().is_none_or(|path| path.starts_with(&checkout)) => None,
+        Ok(path) if !crate::runtime::admissible(path, &[root]) => None,
         _ => Some(found),
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Pin, Version, sdks, unmet};
-    use serde_json::json;
-
-    fn pin(sdk: serde_json::Value) -> Pin {
-        Pin::read("/repo/global.json".into(), &json!({ "sdk": sdk })).unwrap()
-    }
-
-    fn accepts(sdk: serde_json::Value, version: &str) -> bool {
-        pin(sdk).accepts(&Version::parse(version).unwrap())
-    }
-
-    #[test]
-    fn roll_forward_policies_accept_what_the_sdk_resolver_does() {
-        // Without a policy, `patch`: later patches of the same feature band only.
-        let default = json!({"version": "10.0.100"});
-        assert!(accepts(default.clone(), "10.0.100"));
-        assert!(accepts(default.clone(), "10.0.105"));
-        assert!(!accepts(default.clone(), "10.0.200"));
-        assert!(!accepts(default.clone(), "11.0.100"));
-        assert!(!accepts(json!({"version": "10.0.104"}), "10.0.103"));
-        let feature = json!({"version": "10.0.104", "rollForward": "latestFeature"});
-        assert!(accepts(feature.clone(), "10.0.300"));
-        assert!(!accepts(feature.clone(), "10.0.103"));
-        assert!(!accepts(feature, "10.1.100"));
-        let minor = json!({"version": "8.0.100", "rollForward": "minor"});
-        assert!(accepts(minor.clone(), "8.1.100"));
-        assert!(!accepts(minor, "9.0.100"));
-        assert!(accepts(json!({"version": "8.0.100", "rollForward": "latestMajor"}), "11.0.100"));
-        assert!(!accepts(json!({"version": "8.0.100", "rollForward": "latestMajor"}), "7.0.400"));
-        assert!(!accepts(json!({"version": "8.0.302", "rollForward": "disable"}), "8.0.303"));
-        // Prereleases come before their release, and only count when allowed.
-        let preview = json!({"version": "10.0.100-rc.1.25451.107", "rollForward": "latestFeature"});
-        assert!(accepts(preview.clone(), "10.0.100"));
-        assert!(accepts(preview.clone(), "10.0.100-rc.2.25502.107"));
-        assert!(!accepts(preview, "10.0.100-preview.7.25380.108"));
-        assert!(!accepts(
-            json!({"version": "10.0.100", "rollForward": "latestMajor", "allowPrerelease": false}),
-            "11.0.100-preview.1.26104.118"
-        ));
-        // A version or policy the resolver would reject pins nothing this can judge.
-        assert!(Pin::read("g".into(), &json!({"sdk": {"version": "10.0"}})).is_none());
-        assert!(Pin::read("g".into(), &json!({"sdk": {"version": "10.0.100", "rollForward": "sideways"}})).is_none());
-        assert!(Pin::read("g".into(), &json!({"sdk": {"allowPrerelease": false}})).is_none());
-    }
-
-    #[test]
-    fn an_sdk_global_json_pins_that_isnt_installed_is_reported() {
-        let listed = sdks("11.0.100 [/usr/share/dotnet/sdk]\n");
-        assert_eq!(listed, ["11.0.100"]);
-        let pinned = pin(json!({"version": "10.0.100", "rollForward": "latestFeature"}));
-        let message = unmet(&pinned, "global.json", "/usr/bin/dotnet", || Some(listed.clone())).unwrap();
-        assert!(
-            message.contains(
-                "pins .NET SDK 10.0.100 (rollForward latestFeature: 10.0.100 or a later 10.0 SDK), but /usr/bin/dotnet has only 11.0.100"
-            ),
-            "{message}"
-        );
-        assert_eq!(
-            unmet(&pinned, "global.json", "dotnet", || Some(vec!["8.0.400".into(), "10.0.203".into()])),
-            None
-        );
-        // Unable to list the SDKs, it says nothing rather than guessing.
-        assert_eq!(unmet(&pinned, "global.json", "dotnet", || None), None);
-    }
-
-    #[test]
-    fn the_nearest_global_json_pins_the_sdk_and_its_paths_hold_sdks() {
-        let root = tempfile::tempdir().unwrap();
-        let project = root.path().join("src/App");
-        std::fs::create_dir_all(&project).unwrap();
-        std::fs::write(
-            root.path().join("global.json"),
-            "{\n  // as CI\n  \"sdk\": {\"version\": \"10.0.100\", \"rollForward\": \"latestFeature\", \"paths\": [\".dotnet\"],},\n}\n",
-        )
-        .unwrap();
-        let found = Pin::find(&project).unwrap();
-        assert_eq!(found.written, "10.0.100");
-        // Only `.dotnet` is searched, not the host's SDKs.
-        let host = || Some(vec!["10.0.100".to_owned()]);
-        assert!(unmet(&found, "global.json", "dotnet", host).unwrap().contains("has no SDK"));
-        std::fs::create_dir_all(root.path().join(".dotnet/sdk/10.0.102")).unwrap();
-        assert_eq!(unmet(&found, "global.json", "dotnet", host), None);
-        // A nearer global.json replaces it.
-        std::fs::write(project.join("global.json"), r#"{"sdk": {"version": "9.0.100"}}"#).unwrap();
-        assert_eq!(Pin::find(&project).unwrap().written, "9.0.100");
-    }
-
-    #[test]
-    fn only_definitions_that_run_dotnet_need_an_sdk() {
-        let root = tempfile::tempdir().unwrap();
-        let checkout = root.path();
-        std::fs::write(
-            checkout.join("global.json"),
-            r#"{"sdk": {"version": "1.0.100", "rollForward": "disable"}}"#,
-        )
-        .unwrap();
-        let need = |definition: serde_json::Value| super::need(checkout, checkout, &definition);
-        assert_eq!(
-            need(json!({"extractor": "efcore-schema", "inputs": {"snapshot": "schema.json"}})),
-            None
-        );
-        assert_eq!(need(json!({"extractor": "rails-schema"})), None);
-        // A command's dotnet may run an application on the runtime alone; doctor checks its program elsewhere.
-        assert_eq!(need(json!({"extractor": {"command": ["dotnet", "extractor.dll"]}})), None);
-        // The checkout's own dotnet isn't run to ask, however it is named.
-        std::fs::create_dir_all(checkout.join(".dotnet")).unwrap();
-        std::fs::write(checkout.join(".dotnet/dotnet"), "").unwrap();
-        for dotnet in ["./.dotnet/dotnet".to_owned(), checkout.join(".dotnet/dotnet").display().to_string()] {
-            let own = json!({"extractor": "dotnet-public-api", "inputs": {"project": "App.csproj", "dotnet": dotnet}});
-            assert_eq!(need(own), None);
-        }
-        let elsewhere = tempfile::tempdir().unwrap();
-        let missing = elsewhere.path().join("dotnet").display().to_string();
-        let absent = json!({"extractor": "dotnet-public-api", "inputs": {"project": "App.csproj", "dotnet": missing}});
-        assert!(need(absent).unwrap().contains("doesn't exist"));
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn the_pins_the_sdk_commands_resolve_are_checked() {
-        use std::os::unix::fs::PermissionsExt;
-        let tools = tempfile::tempdir().unwrap();
-        let dotnet = tools.path().join("dotnet");
-        std::fs::write(&dotnet, "#!/bin/sh\necho '11.0.100 [/opt/dotnet/sdk]'\n").unwrap();
-        std::fs::set_permissions(&dotnet, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let root = tempfile::tempdir().unwrap();
-        let checkout = root.path();
-        std::fs::create_dir_all(checkout.join("src/App")).unwrap();
-        std::fs::write(checkout.join("global.json"), r#"{"sdk": {"version": "10.0.100"}}"#).unwrap();
-        std::fs::write(checkout.join("src/App/global.json"), r#"{"sdk": {"version": "11.0.100"}}"#).unwrap();
-        let need = |inputs: serde_json::Value| {
-            let mut inputs = inputs;
-            inputs["dotnet"] = json!(dotnet.display().to_string());
-            super::need(checkout, checkout, &json!({"extractor": "efcore-schema", "inputs": inputs}))
-        };
-        // The build runs from the checkout, so its pin counts though the project's own is met.
-        let missing = need(json!({"project": "src/App/App.csproj"})).unwrap();
-        assert!(missing.starts_with("global.json pins .NET SDK 10.0.100"), "{missing}");
-        // A composition read from a built assembly runs only the helper, on the runtime.
-        assert_eq!(need(json!({"assembly": "bin/App.dll"})), None);
-        std::fs::write(checkout.join("global.json"), r#"{"sdk": {"version": "11.0.100"}}"#).unwrap();
-        assert_eq!(need(json!({"project": "src/App/App.csproj"})), None);
-        // NuGet is asked from the project's directory too.
-        std::fs::write(checkout.join("src/App/global.json"), r#"{"sdk": {"version": "9.0.100"}}"#).unwrap();
-        let restore = json!({"extractor": "nuget-dependencies", "inputs": {"projects": ["src/App/App.csproj"], "dotnet": dotnet.display().to_string()}});
-        let missing = super::need(checkout, checkout, &restore).unwrap();
-        assert!(missing.starts_with("src/App/global.json pins .NET SDK 9.0.100"), "{missing}");
-    }
-}
+mod tests;

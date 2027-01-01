@@ -4,7 +4,7 @@ using System.Text;
 namespace GitHubNext.Projections.Extractor;
 
 /// <summary>
-/// An extractor's entry point: <c>return Extractor.Main(request => …);</c>. It reads the request on stdin, runs the
+/// An extractor's entry point: <c>return Extractor.Run(request => …);</c>. It reads the request on stdin, runs the
 /// extractor, and writes its extraction (finished: items checked and in order, the subject's presence filled in, the
 /// warnings beside it) on stdout. Every error is a failure report on stdout, with the warnings so far: an
 /// <see cref="ExtractorFailedException"/> (<see cref="Fail"/>) as it says, any other with its messages as its summary
@@ -25,10 +25,10 @@ public static class Extractor
     /// What a failure's summary shares of an exception the extractor doesn't throw with <see cref="Fail"/>
     /// (<see cref="Summaries"/>): only the SDK's words by default.
     /// </param>
-    public static int Main(Func<Request, Extraction> extract, bool keepReceivedJson = false, Summaries summaries = Summaries.Sdk)
+    public static int Run(Func<Request, Extraction> extract, bool keepReceivedJson = false, Summaries summaries = Summaries.Sdk)
     {
         ArgumentNullException.ThrowIfNull(extract);
-        return MainAsync(request => Task.FromResult(extract(request)), keepReceivedJson, summaries).GetAwaiter().GetResult();
+        return RunAsync(request => Task.FromResult(extract(request)), keepReceivedJson, summaries).GetAwaiter().GetResult();
     }
 
     /// <summary>Runs <paramref name="extract"/> as the extractor and returns the process's exit code.</summary>
@@ -41,7 +41,7 @@ public static class Extractor
     /// What a failure's summary shares of an exception the extractor doesn't throw with <see cref="Fail"/>
     /// (<see cref="Summaries"/>): only the SDK's words by default.
     /// </param>
-    public static async Task<int> MainAsync(Func<Request, Task<Extraction>> extract, bool keepReceivedJson = false, Summaries summaries = Summaries.Sdk)
+    public static async Task<int> RunAsync(Func<Request, Task<Extraction>> extract, bool keepReceivedJson = false, Summaries summaries = Summaries.Sdk)
     {
         ArgumentNullException.ThrowIfNull(extract);
         using var stdout = Console.OpenStandardOutput();
@@ -49,8 +49,9 @@ public static class Extractor
     }
 
     /// <summary>
-    /// Runs <paramref name="extract"/> as <see cref="MainAsync"/> does, on the request <paramref name="read"/> reads,
-    /// writing to <paramref name="stdout"/> and <paramref name="stderr"/>, and returns the exit code.
+    /// Runs <paramref name="extract"/> as <see cref="RunAsync(Func{Request, Task{Extraction}}, bool, Summaries)"/>
+    /// does, on the request <paramref name="read"/> reads, writing to <paramref name="stdout"/> and
+    /// <paramref name="stderr"/>, and returns the exit code.
     /// </summary>
     internal static async Task<int> RunAsync(
         Func<Request, Task<Extraction>> extract,
@@ -64,22 +65,36 @@ public static class Extractor
         {
             request = read();
             var extraction = request.Finish(await extract(request).ConfigureAwait(false));
-            request.Write(extraction, stdout);
+            using var document = new MemoryStream();
+            request.Write(extraction, document);
+            var target = Publishing.Target(request);
+            if (target is not null && document.Length > target.MaxBytes)
+            {
+                // More than the runner reads: the extractor fails saying so instead, in the shared words.
+                throw Fail(Messages.Say(
+                    Messages.ResultTooLarge,
+                    ("bytes", Request.Number(document.Length)),
+                    ("maxBytes", Request.Number(target.MaxBytes))));
+            }
+
+            Publishing.Publish(target, document.ToArray(), stdout);
             return 0;
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
             // A stage's failure arrives wrapped in its stage's; the report is the failure's, stderr says which stage.
-            var failure = Failure(error) ?? Fail(Summary(error, summaries));
+            var failure = Failure(error) ?? Worded(error, summaries);
 
             // The report first, from the SDK's words alone: what logging the exception runs (its ToString, its
             // Message) is its own code, which mustn't keep the report from being written. A stream whose reader has
             // gone can't take what goes to it, and that mustn't stop the other or replace the failure.
             try
             {
-                Request.WriteJson(Request.Report(failure, request?.Warnings ?? []), stdout);
+                using var report = new MemoryStream();
+                Request.WriteJson(Request.Report(failure, request?.Warnings ?? []), report);
+                Publishing.Publish(Publishing.Target(request), report.ToArray(), stdout);
             }
-            catch (IOException)
+            catch (Exception unwritable) when (unwritable is IOException or UnauthorizedAccessException)
             {
             }
 
@@ -105,25 +120,65 @@ public static class Extractor
     /// failed tool's <see cref="ToolCommand.Purpose"/>, the author's words, leads it, once: <c>Building the application
     /// failed: dotnet exited with exit code 1</c>.
     /// </summary>
-    internal static string Summary(Exception error, Summaries summaries = Summaries.Sdk)
+    internal static string Summary(Exception error, Summaries summaries = Summaries.Sdk) => Said(error, summaries).Summary;
+
+    /// <summary>
+    /// <see cref="Summary"/> and, when it is all in the SDK's own words, those words as the SDKs' messages, shown in order
+    /// (.decisions/0119-producer-words-are-a-catalog-beside-it.md): none with <see cref="Summaries.Messages"/>, which are
+    /// the extractor's own.
+    /// </summary>
+    internal static (string Summary, IReadOnlyList<FailureMessage>? Words) Said(Exception error, Summaries summaries = Summaries.Sdk)
     {
-        var (summary, tool) = Unpurposed(error, summaries);
+        var (summary, tool, words) = Unpurposed(error, summaries);
         if (tool?.Purpose is not { } purpose)
         {
-            return summary;
+            return (summary, WordsOf(words));
         }
 
-        return Bounded(WellFormed(string.Create(CultureInfo.InvariantCulture, $"{purpose} failed: {summary}")));
+        var led = string.Create(CultureInfo.InvariantCulture, $"{purpose} failed: {summary}");
+        var purposed = Fitting(led, words is null ? null : [FailureMessage.Of(FailureMessage.PurposeFailed, ("purpose", purpose)), .. words]);
+        return (Bounded(WellFormed(led)), WordsOf(purposed));
     }
 
     /// <summary>
-    /// <see cref="Summary"/> without the purpose that leads it, and the failed tool it says, whose purpose that is.
+    /// The words of a summary whose whole text is <paramref name="text"/>: none when <see cref="Bounded"/> cuts it, as
+    /// they'd no longer say it.
     /// </summary>
-    private static (string Summary, ToolException? Tool) Unpurposed(Exception error, Summaries summaries)
+    private static IReadOnlyList<FailureMessage?>? Fitting(string text, IReadOnlyList<FailureMessage?>? words) =>
+        text.EnumerateRunes().Count() > Limits.MaxSummaryChars ? null : words;
+
+    /// <summary>The failure to report for <paramref name="error"/>: its summary in the SDK's words, with them as messages.</summary>
+    private static ExtractorFailedException Worded(Exception error, Summaries summaries)
+    {
+        var (summary, words) = Said(error, summaries);
+        return new ExtractorFailedException(summary) { FailureMessages = words ?? [] };
+    }
+
+    /// <summary>
+    /// <paramref name="parts"/> as a failure's words, each text argument bounded as a summary is: none when there are
+    /// none or more than <see cref="Limits.MaxWords"/>, or a part has none, as a summary partly in other words has none.
+    /// </summary>
+    private static IReadOnlyList<FailureMessage>? WordsOf(IReadOnlyList<FailureMessage?>? parts)
+    {
+        if (parts is null || parts.Count is 0 or > Limits.MaxWords || parts.Any(part => part is null))
+        {
+            return null;
+        }
+
+        return [.. parts.Select(part => part!.Bounded(text => Bounded(WellFormed(text))))];
+    }
+
+    /// <summary>
+    /// <see cref="Summary"/> without the purpose that leads it, the failed tool it says, whose purpose that is, and its
+    /// words as the SDKs' messages, <see langword="null"/> where one has none (<see langword="null"/> altogether with
+    /// <see cref="Summaries.Messages"/>).
+    /// </summary>
+    private static (string Summary, ToolException? Tool, IReadOnlyList<FailureMessage?>? Words) Unpurposed(Exception error, Summaries summaries)
     {
         // A failed tool's whole message, which ends with what it wrote: no other message may share it.
         var toolMessage = summaries == Summaries.Messages ? ToolText.WholeMessageIn(error) : "";
         var stages = new List<string>();
+        var staged = new List<FailureMessage>();
         var said = new List<string>();
         string? type = null;
         var seen = new HashSet<Exception>(ReferenceEqualityComparer.Instance);
@@ -134,13 +189,14 @@ public static class Extractor
             {
                 case ToolException tool:
                     // With messages shared, a tool's error follows the words around it, its own never.
-                    return (Bounded(WellFormed(string.Join(": ", [.. summaries == Summaries.Messages ? said : stages, ToolSummary(tool)]))), tool);
+                    var told = string.Join(": ", [.. summaries == Summaries.Messages ? said : stages, ToolSummary(tool)]);
+                    return (Bounded(WellFormed(told)), tool, summaries == Summaries.Messages ? null : Fitting(told, Ending(staged, ToolMessage(tool))));
                 case AggregateException aggregate when summaries == Summaries.Messages && ToolIn(aggregate) is (var held, var whole) && (held is not null || !whole):
                     // Its message holds each of its exceptions', a tool's output among them: the tool is said instead, and
                     // none of it past the search's bound, where a tool may be.
                     if (held is not null)
                     {
-                        return (Bounded(WellFormed(string.Join(": ", [.. said, ToolSummary(held)]))), held);
+                        return (Bounded(WellFormed(string.Join(": ", [.. said, ToolSummary(held)]))), held, null);
                     }
 
                     break;
@@ -150,6 +206,9 @@ public static class Extractor
                     {
                         stages.Add(words);
                         said.Add(words);
+                        // The name quoted as the words quote it.
+                        var quoted = string.Create(CultureInfo.InvariantCulture, $"`{stage.StageName}`");
+                        staged.Add(FailureMessage.Of(FailureMessage.CompositionStageFailed, ("stage", quoted)));
                     }
 
                     break;
@@ -176,19 +235,26 @@ public static class Extractor
         if (summaries == Summaries.Messages)
         {
             var shared = string.Join(": ", said);
-            return (shared.Length == 0 ? Messages.ExtractorFailed : Bounded(WellFormed(shared)), null);
+            return (shared.Length == 0 ? Messages.ExtractorFailed : Bounded(WellFormed(shared)), null, null);
         }
 
         var failed = Messages.ExtractorFailed;
+        var last = FailureMessage.Of(FailureMessage.ExtractorFailed);
         if (stages.Count > 0)
         {
             failed = stages[^1];
             stages.RemoveAt(stages.Count - 1);
+            last = staged[^1];
+            staged.RemoveAt(staged.Count - 1);
         }
 
         stages.Add(type is null ? failed : string.Create(CultureInfo.InvariantCulture, $"{failed} with {type}"));
-        return (Bounded(WellFormed(string.Join(": ", stages))), null);
+        var summary = string.Join(": ", stages);
+        return (Bounded(WellFormed(summary)), null, Fitting(summary, Ending(staged, last.WithType(type))));
     }
+
+    /// <summary>The messages of the stages that failed, outermost first, then <paramref name="last"/>.</summary>
+    private static IReadOnlyList<FailureMessage?> Ending(List<FailureMessage> staged, FailureMessage? last) => [.. staged, last];
 
     /// <summary>
     /// The first <see cref="ToolException"/> <paramref name="aggregate"/> holds, however deep among its exceptions and
@@ -258,6 +324,26 @@ public static class Extractor
             ToolNotStartedException => ToolNotStartedException.Unnamed,
             _ when named => string.Create(CultureInfo.InvariantCulture, $"{tool} failed"),
             _ => ToolFailedException.Unnamed,
+        };
+    }
+
+    /// <summary>
+    /// What <see cref="ToolSummary"/> says, as the SDKs' message: <see langword="null"/> for one made without the tool's
+    /// name, whose words are no message of the catalog's.
+    /// </summary>
+    private static FailureMessage? ToolMessage(ToolException failed)
+    {
+        if (failed.Tool is not { Length: > 0 } tool)
+        {
+            return null;
+        }
+
+        return failed switch
+        {
+            ToolFailedException exited => FailureMessage.Of(FailureMessage.ToolExited, ("tool", tool), ("code", (long)exited.ExitCode)),
+            ToolOutputTooLargeException over => ToolOutputTooLargeException.Worded(tool, over.Limit, over.Written, over.ExtractionLimit),
+            ToolNotStartedException => FailureMessage.Of(FailureMessage.ToolNotStarted, ("tool", tool)),
+            _ => FailureMessage.Of(FailureMessage.ToolFailed, ("tool", tool)),
         };
     }
 
@@ -379,6 +465,18 @@ public static class Extractor
     /// <paramref name="first"/>: <c>throw Extractor.Fail("The build failed with 2 errors", first);</c>.
     /// </summary>
     public static ExtractorFailedException Fail(string summary, Diagnostic? first = null) => new(summary, first);
+
+    /// <summary>
+    /// Writes <paramref name="args"/> to stderr, the run's log, separated by spaces, on a line of their own. The way to
+    /// write diagnostics: stdout isn't the extraction's any more, but stderr is always the log. A warning that should be
+    /// shown with the projection is <see cref="Request.Warn"/>'s, which reports it in the extraction.
+    /// </summary>
+    /// <param name="args">What to write, each as its <see cref="object.ToString"/> says, <see langword="null"/> as nothing.</param>
+    public static void Log(params object?[] args)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        Console.Error.WriteLine(string.Join(' ', args.Select(arg => Convert.ToString(arg, CultureInfo.InvariantCulture))));
+    }
 
     /// <summary>Writes <c>error: message</c> to <paramref name="stderr"/>, bounded as the runner reads it.</summary>
     private static void Error(TextWriter stderr, string message)

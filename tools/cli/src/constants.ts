@@ -42,6 +42,10 @@ export const decimalRadix = 10
  * repository, or a full log, fits with room to spare.
  */
 export const gitOutputBytes = 64 * 1024 * 1024
+/** The most output, in bytes, the OSV scan may print as JSON for `tools version`'s advisory listing. */
+export const advisoryListingBytes = 16 * 1024 * 1024
+/** How long `tools version` waits for the OSV scan, in milliseconds, before listing it as failed: two minutes. */
+export const advisoryListingTimeoutMs = 2 * 60 * 1000
 /** The most output, in bytes, `git archive` of the CI planner and its rules may write for `ci replay` (256 MiB). */
 export const plannerArchiveBytes = 1 << 28
 /**
@@ -82,6 +86,10 @@ export const buildProblemLimit = 8
 export const testFailureLimit = 8
 /** Lines of output shown for a failed install step, build or test run that no problem could be parsed from. */
 export const failedStepTailLines = 15
+/** Lines before a crash a failed test run shows with its backtrace: what was running when it crashed. */
+export const crashContextLines = 8
+/** The most lines of a crash's backtrace a failed test run shows: its reason and the crashed thread's frames. */
+export const crashBacktraceLines = 60
 /** Workspaces whose tests a passing check, build or `affected` suggests running next. */
 export const suggestedTestCommands = 3
 /** Commands a failed `tools check` lists under `next`. */
@@ -117,7 +125,7 @@ export const filesShownPerCommand = 4
 
 // Guards (lib/guards.ts)
 
-/** Characters of unexpected JSON an error quotes: enough to recognise it, not a whole file. */
+/** Characters of unexpected JSON an error quotes: enough to recognize it, not a whole file. */
 export const jsonPreviewLength = 120
 
 // Problems (lib/problems.ts)
@@ -136,12 +144,16 @@ export const panicMessageReach = 4
 export const nodeTestBlockReach = 40
 /** Where the search for a spec reporter failure's error and stack ends, in lines past its `test at` line. */
 export const specReporterBlockReach = 60
+/** Where the search for a `dotnet test` failure's message and stack ends, in lines past its `failed` line. */
+export const dotnetTestBlockReach = 60
+/** Lines of a `dotnet test` failure's message kept: an assertion's summary and its expected and actual values. */
+export const dotnetTestMessageLines = 3
 
 // Docs (lib/docs.ts, tools docs)
 
 /** Results `tools docs search` returns (`--limit`). */
 export const docsSearchResults = 8
-/** Lines `tools docs read` prints before summarising the rest by its headings (`--max-lines`). */
+/** Lines `tools docs read` prints before summarizing the rest by its headings (`--max-lines`). */
 export const docsReadMaxLines = 200
 /** The deepest heading level `tools docs read` lists for the part of a document it didn't print. */
 export const summaryHeadingLevel = 3
@@ -232,7 +244,12 @@ export const ciPrices = {
     // earlier bases.
     'public-product (macos-latest, Rust 1/2)': 12.4,
     'public-product (macos-latest, Rust 2/2)': 10.3,
-    'public-product (macos-latest, Node)': 22.4,
+    // The checks and Node parts it ran as one job until 2026-12-31, when a cold Rust cache on a slow runner took that
+    // job past its 90 minutes: each estimated from the phases of the 2026-12-30 nightly's combined job (59 minutes).
+    // The checks: setup 3 and `check:no-test` 21; the Node part: setup 3, the build 12, the suites 34.5 and the Action
+    // end to end 0.5.
+    'public-product (macos-latest, checks)': 24,
+    'public-product (macos-latest, Node)': 50,
     verus: 2,
     windows: 21.1,
     'windows-node': 19.9,
@@ -243,6 +260,8 @@ export const ciPrices = {
     coverage: 1.3,
     'renderer-coverage': rendererCoverageMinutes,
     'actions-lock': 0.2,
+    // zizmor's install from the package feed and its offline audits (2026-12-31, estimated from a local run).
+    'workflow-lint': 0.3,
     // A draft's cheap checks (2026-12-21, estimated): the install, then `tools check --fast`, whose cargo check of a
     // changed crate builds its dependencies' metadata from cold.
     quick: 8,
@@ -331,6 +350,12 @@ export const releaseBodyLimit = 125_000
 export const distAllowance = 5_000
 /** About how long the link that replaces a Fixes section is (tools/scripts/release-notes.mjs writes it). */
 export const fixesLinkLength = 300
+/** How many pull requests one GitHub GraphQL request looks up for changelog credit (lib/changelog-credit.ts). */
+export const creditBatchSize = 40
+/** How many co-authors of a merge commit the credit lookup reads; a squash merge lists each one once. */
+export const creditCoAuthors = 100
+/** How long one `gh` credit lookup may run, in milliseconds: one GraphQL request for a batch of pull requests. */
+export const creditLookupTimeoutMs = 120_000
 /** The heading level of a version's `### Fixes` section. */
 export const fixesHeadingLevel = 3
 /** Digits of a dirty dev version's timestamp: an ISO time's year to second (`YYYYMMDDhhmmss`). */

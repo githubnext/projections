@@ -1,7 +1,7 @@
 {
   "name": "projections-vscode",
   "displayName": "Projections",
-  "version": "0.12.0",
+  "version": "0.15.0",
   "private": true,
   "license": "MIT",
   "description": "See the systems in your codebase, and how a change reshapes them: the Projections Inspector, Explore, Adopt and Add to CI in VS Code, backed by the projections CLI",
@@ -49,9 +49,7 @@
     "workspaceContains:**/*.rules.test.yaml",
     "workspaceContains:**/*.rules.test.yml",
     "workspaceContains:.github/projections/*/projection.json",
-    "workspaceContains:.projections/*/projection.json",
-    "workspaceContains:.github/projections/*.json",
-    "workspaceContains:.projections/*.json"
+    "workspaceContains:.projections/*/projection.json"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -514,13 +512,16 @@
       {
         "fileMatch": [
           ".github/projections/*/projection.json",
-          ".projections/*/projection.json",
-          ".github/projections/*.json",
-          ".projections/*.json",
-          "!.github/projections/environment.json",
-          "!.projections/environment.json"
+          ".projections/*/projection.json"
         ],
         "url": "./dist/schemas/definition/v0.json"
+      },
+      {
+        "fileMatch": [
+          ".github/projections/*/messages/*.json",
+          ".projections/*/messages/*.json"
+        ],
+        "url": "./dist/schemas/definition-catalog/v0.json"
       },
       {
         "fileMatch": [
@@ -1395,7 +1396,7 @@
           "projections"
         ],
         "userDescription": "Render a projection as a PNG image with its real renderer in a headless browser, as projections compare --png does, and return the image: to see what the person sees, or to check a renderer's output.",
-        "modelDescription": "Render a projection as a PNG image with its real renderer in a headless browser, as projections compare --png does, and return the image: to see what the person sees, or to check a renderer's output. Without arguments it renders what the current view shows (its projection, revisions or scenario, comparison mode, playback position, theme and size), whether or not you can see the person's screen. Extracting runs the projection's extractor; one that is repository code needs trust. Needs Chrome, Chromium or Edge.",
+        "modelDescription": "Render a projection as a PNG image with its real renderer in a headless browser, as projections compare --png does, and return the image: to see what the person sees, or to check a renderer's output. Without arguments it renders what the current view shows (its projection, revisions or scenario, comparison mode, playback position, color mode and size), whether or not you can see the person's screen. Extracting runs the projection's extractor; one that is repository code needs trust. Needs Chrome, Chromium or Edge.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -1411,6 +1412,14 @@
               "minLength": 1,
               "type": "string"
             },
+            "colorMode": {
+              "description": "The color mode to draw in; default the current view's, else light",
+              "enum": [
+                "light",
+                "dark"
+              ],
+              "type": "string"
+            },
             "definitionRevision": {
               "description": "The revision whose definition extracts every side; default the current view's, else working-tree",
               "maxLength": 1024,
@@ -1418,7 +1427,7 @@
               "type": "string"
             },
             "entity": {
-              "description": "Open the image on one item, by its ID, centred with what it connects to",
+              "description": "Open the image on one item, by its ID, centered with what it connects to",
               "type": "string"
             },
             "fit": {
@@ -1426,7 +1435,7 @@
               "type": "boolean"
             },
             "focus": {
-              "description": "Open the image on a comparison's changes or on everything; default the renderer's choice (a diff opens on its changes when they don't all fit)",
+              "description": "Open the image on a comparison's changes or on everything; default the start of the view, a diff included",
               "enum": [
                 "changes",
                 "all"
@@ -1479,11 +1488,9 @@
               "type": "string"
             },
             "theme": {
-              "description": "Default the current view's, else light",
-              "enum": [
-                "light",
-                "dark"
-              ],
+              "description": "The theme to draw in, as projections view --theme takes one: a built-in theme's name (projector, Projections' own; github; claude; chatgpt; t3code) or a theme seed's JSON, {\"light\": {\"background\": …}, \"dark\": {…}}; default projector",
+              "maxLength": 4096,
+              "minLength": 1,
               "type": "string"
             },
             "viewer": {
@@ -1665,10 +1672,10 @@
     "screenshots:new-projection": "node scripts/screenshots/new-projection-screenshots.mjs"
   },
   "dependencies": {
-    "@githubnext/projections-host-vscode": "0.12.0",
-    "@githubnext/projections-inspector": "0.12.0",
-    "@githubnext/projections-machine": "0.12.0",
-    "@githubnext/projections-schemas": "0.12.0"
+    "@githubnext/projections-host-vscode": "0.15.0",
+    "@githubnext/projections-inspector": "0.15.0",
+    "@githubnext/projections-machine": "0.15.0",
+    "@githubnext/projections-schemas": "0.15.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0",

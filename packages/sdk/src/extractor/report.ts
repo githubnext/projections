@@ -5,13 +5,14 @@
 import {LONE_SURROGATE, MAX_WARNINGS} from './constants.ts'
 import {shown} from './log.ts'
 import {PROTOCOL_VERSION} from './constants/contract.generated.ts'
-import {failureSummary} from './failure.ts'
+import {failureSaid} from './failure.ts'
 import {shared} from './shared.ts'
+import {overBound, publish} from './publish.ts'
 import {writeAll} from './stdout.ts'
 import {described, isObject, quoted, say} from './messages.ts'
 
 export {MAX_WARNINGS} from './constants.ts'
-export {failureSummary, setSummaries} from './failure.ts'
+export {failureSaid, failureSummary, setSummaries} from './failure.ts'
 export type {Summaries} from './failure.ts'
 
 /**
@@ -109,7 +110,7 @@ export function fail(summary: string, first?: Diagnostic | string): never {
   }
   // Written at once, unless stdout already holds its one document: the process exits next.
   if (shared.stdout === undefined) {
-    writeAll(1, reportJson(report))
+    publishReport(reportJson(report))
     shared.stdout = 'failure'
   }
   const stop = /[.!?:]$/u.test(summary) ? '' : '.'
@@ -126,6 +127,28 @@ function reportJson(report: object): string {
   return JSON.stringify(report, (_key: string, value: unknown) =>
     typeof value === 'string' ? value.replace(LONE_SURROGATE, '\uFFFD') : value,
   )
+}
+
+/**
+ * Publishes `text`, the extraction: one larger than the runner reads ends the extractor instead, with the failure
+ * saying so in the shared words.
+ */
+export function publishExtraction(text: string): void {
+  const over = overBound(text)
+  if (over) fail(say('resultTooLarge', over))
+  publish(text)
+}
+
+/**
+ * Publishes `report`, a failure report, as far as it can: one that can't be published (its file unwritable, say) is
+ * said on stderr, and the failure still ends the extractor with status 1 and its own error on stderr.
+ */
+function publishReport(report: string): void {
+  try {
+    publish(report)
+  } catch (unpublished) {
+    writeAll(2, `error: the failure report could not be published: ${shown(unpublished)}\n`)
+  }
 }
 
 /** Whether stdout holds its one document: the extraction, or a failure report. */
@@ -152,10 +175,12 @@ function exitNow(): never {
 
 /** Reports an uncaught error: a failure report on stdout, unless it holds its one document, and the whole error on stderr. */
 function reportUncaught(error: unknown): void {
-  const summary = failureSummary(error)
+  const {summary, words} = failureSaid(error)
   if (shared.stdout === undefined) {
-    const written = {protocolVersion: PROTOCOL_VERSION, failure: {summary}, ...(reported.length ? {warnings: reported} : {})}
-    writeAll(1, reportJson(written))
+    // Its words, when it is all in the SDK's own (decision 0119), beside its summary.
+    const failure = {summary, ...(words ? {words} : {})}
+    const written = {protocolVersion: PROTOCOL_VERSION, failure, ...(reported.length ? {warnings: reported} : {})}
+    publishReport(reportJson(written))
     shared.stdout = 'failure'
   }
   // The whole thrown value, an error's causes included, for the log: the summary keeps only so much of it.

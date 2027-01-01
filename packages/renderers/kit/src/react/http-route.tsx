@@ -1,7 +1,9 @@
 // A route as the request it answers: its method in a pill, then its path (`HttpRoute`), `[GET] /api/orders/{id}`.
 import {Fragment, type ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
-import {statusLabels} from '../emphasis.js'
+import {densityCut} from '../cut.js'
+import {formatKitMessage} from '../messages.js'
+import {useKitMessages} from './messages.js'
 import {useHeldPane} from './shell/frame.js'
 import {Replacement} from './replacement.js'
 import {markTags} from './value-mark.js'
@@ -55,14 +57,13 @@ export interface HttpMethodProps {
  */
 export function HttpMethod({method, was}: HttpMethodProps): ReactNode {
   const pane = useHeldPane()
+  const messages = useKitMessages()
   if (was === undefined || was === method) return <Verbs method={method} />
   if (pane === 'before') return <Verbs method={was} />
   if (pane === 'after') return <Verbs method={method} />
   return (
     <>
-      <span className="sr-only">
-        {statusLabels.modified}: method {was} to {method},{' '}
-      </span>
+      <span className="sr-only">{formatKitMessage('route.method-changed', {before: was, after: method}, messages, {isolate: false})}</span>
       <Replacement was={<Verbs method={was} change="removed" />} now={<Verbs method={method} change="added" />} />
     </>
   )
@@ -77,15 +78,16 @@ export interface HttpRouteProps extends HttpMethodProps {
 /**
  * A route as the request it answers: its method in a pill (`HttpMethod`), then its path in the code font on one line,
  * cut short with an ellipsis where it is wider than its room, the whole route in its tooltip (in a held pane, as that
- * side has it). Its own change (added,
- * removed) is its container's (a `ValueList` item's, an `EntityCard`'s mark): the path takes it as the text around it
- * does, struck through when removed, and the pill keeps clear of its hue. Parse a route's label with
+ * side has it). The cut keeps a list of routes one line a row, so it is marked a density cut (`densityCut`), which the
+ * `wrap-before-cut` check passes by; for a path that wraps instead, compose `HttpMethod` with an `Identifier`. Its own
+ * change (added, removed) is its container's (a `ValueList` item's, an `EntityCard`'s mark): the path takes it as the
+ * text around it does, struck through when removed, and the pill keeps clear of its hue. Parse a route's label with
  * `parseHttpRoute`.
  */
 export function HttpRoute({method, path, was}: HttpRouteProps) {
   const shown = useHeldPane() === 'before' && was !== undefined ? was : method
   return (
-    <span className="pk-http-route" title={`${shown} ${path}`}>
+    <span className="pk-http-route" {...densityCut(`${shown} ${path}`)}>
       <HttpMethod method={method} was={was} />
       <span className="pk-http-path pk-truncate" {...identifierAttributes}>
         {path}

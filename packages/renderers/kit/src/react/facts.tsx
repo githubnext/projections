@@ -1,13 +1,15 @@
 // Quiet text for a card's facts: a key-value list with human labels (`Facts`, `Fact`). Lists of values marked inline
 // (`ValueList`) are in value-list.tsx, exported from here too.
 import {use, type ReactNode} from 'react'
-import {paneChange, statusLabels, type ChangeClassification} from '../emphasis.js'
+import {paneChange, statusMessageIds, type ChangeClassification} from '../emphasis.js'
+import {useKitMessages} from './messages.js'
 import {memberMark} from './changed-value.js'
 import {useHeldPane} from './shell/frame.js'
 import {emphasisStyle, markTags, ValueMark} from './value-mark.js'
 import type {TextFont} from './type.js'
 import {codeValue, DeclaredValueFontContext, LabelFontContext, labelIn, ValueFontContext} from './value-font.js'
 import {declaredFont} from '@githubnext/projections-renderer-sdk/presentation'
+import {shownValue, type ValueNode} from './shown-value.js'
 
 export {ValueList, type ValueItem} from './value-list.js'
 
@@ -58,14 +60,15 @@ export function Facts({
  */
 export function Fact({
   label,
-  children,
+  children: given,
   meta,
   font,
   change = 'unchanged',
   emphasis,
 }: {
   label: ReactNode
-  children?: ReactNode
+  /** The value: text or any node, or an exact number, drawn as its exact text (`shownValue`). */
+  children?: ValueNode
   meta?: ReactNode
   /** `code` for a value that is code (a path, a version, an expression), in monospace; left out, the list's `valueFont`. */
   font?: TextFont
@@ -73,12 +76,14 @@ export function Fact({
   /** How strongly `change` shows, 0 to 1; left out, the row follows the `--emphasis` of the item around it. */
   emphasis?: number
 }) {
+  const children = shownValue(given)
   const listFont = use(ValueFontContext)
   const listDeclared = use(DeclaredValueFontContext)
   const declared = font ?? listDeclared
   const value = (font ?? listFont) === 'code' && hasContent(children) ? codeValue(children) : children
   const name = labelIn(use(LabelFontContext), label)
   const pane = useHeldPane()
+  const messages = useKitMessages()
   const shown = paneChange(change, pane)
   const changed = shown !== 'unchanged'
   // A held pane shows one revision: its changes in their hue, never struck through (`del`) or underlined (`ins`).
@@ -88,7 +93,7 @@ export function Fact({
       <dt className="pk-type-label">
         {changed ? (
           <Label className="pk-value-mark" data-change={shown} {...memberMark(shown, pane)}>
-            <span className="sr-only">{statusLabels[shown]}: </span>
+            <span className="sr-only">{messages[statusMessageIds[shown]]}: </span>
             {name}
           </Label>
         ) : (

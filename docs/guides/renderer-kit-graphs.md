@@ -38,17 +38,17 @@ drawn as its old and new routes. Diff cards show their data in full
 (`diffCardText`), wrapped with `wrapText`, the card expanding to hold it. Lines
 break only between words: after a space or one of `, . _ / - :`, or before a
 capital inside a camelCase name or a `(`, `[` or `<` that opens an argument
-list, index or generic. Only a word longer than a line is cut with an ellipsis,
-whole in the card's tooltip; past six lines, the card says the full value is in
-the detail panel.
+list, index or generic. Only a word longer than a line is cut with an ellipsis
+(a title breaks it inside, `wrapTitle`), whole in the card's tooltip; past six
+lines, the card says the full value is in the detail panel.
 
 **Edge labels**: see [Renderer kit: edge labels](renderer-kit-edge-labels.md).
 
 Several props tailor how cards look and behave:
 
 - `compound` accepts `true` for module boundaries, or a list of entity kinds
-  that can act as boundaries; a card contained by another card is placed in
-  their nearest boundary.
+  that can be boundaries; a contained card is placed in their nearest boundary,
+  which is at least as wide as its heading, so a long name stays inside it.
 - `kindLine` replaces a card's kind line (and a boundary's heading prefix) with
   renderer-supplied text—drawn in monospace when it is an identifier, with an
   optional sans `note`. The kind is the more important label: when the two don't
@@ -61,9 +61,9 @@ Several props tailor how cards look and behave:
   revision's icon keeps the kind line's room. See
   [subject icons](renderer-kit-type.md#subject-icons).
 - `describeStatus` expresses a row's change in domain terms using `StatusPart`s
-  (glyph, word, and matching change color) for the status footer, while keeping
-  the comparison's standard wording in its accessible name
-  (`Modified, Replace`).
+  (glyph, word, matching change color), drawn as one icon and one string
+  (`statusLine`), keeping the comparison's standard wording in its accessible
+  name (`Modified, Replace`).
 - `focus` brings selected rows forward (`ids`), recedes everything else, and
   announces its `label` in the caption. Passing `focus` (even as `undefined`)
   reserves the caption strip up front so focusing never refits the graph. When
@@ -81,14 +81,14 @@ Several props tailor how cards look and behave:
 - `synthetic(id)` marks presentation-only summary cards and links for collapsed
   items, giving them `data-graph-synthetic` instead of a selection ID.
 - `compact(row)` draws a card as one quiet line (`compactCard`): its icon, its
-  label in sans and its expander, with no kind line and no status footer, on the
-  stage's fill with muted text. It is for a card that stands for items with no
-  change of their own, such as the Changes scope's group of unchanged neighbours
-  (`2 unchanged packages`), and is laid out at its own height and width
-  (`compactCardMetrics`), so its relationships meet its border. It is asked of
-  the row a card is drawn from, so a card fading out of a view that no longer
-  has it stays as it was drawn there. A renderer that draws its own SVG cards
-  draws the same card with `CompactCard` (a button at a given centre) or
+  label in sans and its expander, with no kind line or status footer, on the
+  stage's fill with muted text; a long label wraps after its words, dots and
+  hyphens onto up to three lines before it is cut. It stands for items with no
+  change of their own, such as the Changes scope's `2 unchanged packages`, and
+  is laid out at its own size (`compactCardMetrics`), so its relationships meet
+  its border. It is asked of the row a card is drawn from, so a card fading out
+  of a view that no longer has it stays as it was drawn there. Renderers drawing
+  their own SVG cards use `CompactCard` (a button at a given centre) or
   `CompactCardFace` (its surface and line) from the kit's React entry.
 
 `GraphCanvas` fills the frame height with its caption pinned at the bottom. By
@@ -107,13 +107,12 @@ or anchored to its reading start when it overflows. A focus on changes frames
 the changed cards and relationships with the cards at their ends; in the Changes
 scope, it adds the context cards one relationship away from a changed card, not
 the rest of the scope's context, which can be far wider than the change (a long
-path that pulls in a dependency, say). In diff mode, if the whole graph does not
-fit at the floor, the view opens on the changed region at the floor so a
-content-sized frame still matches the content's height. Where the changed region
-is larger than the view, it opens on the part that holds the most changed cards
-whole, then the most of the cards their changed relationships join, in the room
-the host's bands leave; its edges then move off cards they would cut, but never
-so far that a changed card it showed leaves the view.
+path that pulls in a dependency, say). Without a focus, a diff opens at its
+start like any other view. Where the changed region a focus asks for is larger
+than the view, it opens on the part that holds the most changed cards whole,
+then the most of the cards their changed relationships join, in the room the
+host's bands leave; its edges then move off cards they would cut, but never so
+far that a changed card it showed leaves the view.
 
 **Changing scope.** Switching between Changes and All moves the cards to the
 other layout, slowing as they land, longer the farther they go
@@ -226,7 +225,7 @@ entity row whose ID `isMassFold`), the items it presents (`aliases`). Draw the
 card in its status's style with its `label`, `data-fold`,
 `data-projections-action` and `data-entity-aliases`, and draw a fold's links
 without a `data-entity-id`, since they stand for no item of the host's. Pass
-`{byNeighbours: false}` as its third argument when the top-level items share one
+`{byNeighbors: false}` as its third argument when the top-level items share one
 namespace, as a schema's tables do, so they fold by status and kind alone rather
 than only when they share their neighbours.
 
@@ -369,170 +368,8 @@ change's hue: they say what happened to the card, beside what changed in it
 rather than around it. Boundaries containing changed cards or links stay neutral
 in the same way (`boundariesHoldingChanges`).
 
-**Edge routing.** Across every graph view (graph, DAG, architecture,
-infrastructure, dependencies) as well as dependency injection arrows and
-database links, each relationship is **drafted as one clean S** (`sBend`): a
-perpendicular stub leaves the source (at least `routeTail`, 8 units), a quarter
-circle turns sideways, a straight run crosses the gap perpendicular to the
-layers, a second quarter circle turns back, and a straight stub enters the
-target perpendicular to its face, finishing with the arrowhead's lead-in
-(`arrowHeadReach`). Joins are tangent-continuous, with one inflection and no
-doubling back. `orthogonalSpline` builds every route: horizontal and vertical
-runs joined by quarter turns of `routeRadius` (20), smaller only where a leg is
-too short. Its one named exception is a shift under two radii: a **brief S**
-(`briefSpline`), not two quarter turns
-([0047](../../.decisions/0047-brief-s.md)). `sTurn` only computes one.
-
-A route prefers to turn in the gap immediately after its source (its band to the
-next layer) so edges leaving the same card in the same direction share a single
-trunk before fanning out straight to their targets. If that band is blocked, it
-tries the full span or uses `gappedBend` in the widest gap between
-rows—whichever clears every card by at least 8 units. Its run stays centered in
-the band, shifted only for tracks and only as far as both turns keep their full
-radius. Only when no single S can reach the target does a route fall back to
-ELK's orthogonal path around cards (`smoothRoute`). It crosses a boundary only
-to leave its source's or enter its target's, never along an outline or over a
-heading, else goes round on the grid (`boundaryRoute`).
-
-Outgoing edges from a card share a single centered port on the exit face—unless
-the card has just one outgoing edge whose target port sits directly across on
-the exit face (clear of the corners), in which case it leaves straight across.
-Incoming edges distribute evenly across the entry face (two enter at the thirds)
-in the order of their source positions, inset at least `portInset` (16) from the
-corners so arrowheads stay well separated; a lone incoming edge enters at the
-center (`spreadPorts`, also used by dependency injection arrows and database
-rows at up to `portSpacing` (16) apart to fan links cleanly around a row's
-anchor).
-
-When multiple runs would overlap in the same gap, `routeTracks` assigns separate
-tracks `trackSpacing` (10) apart (`RouteOptions.track`), one trunk per track,
-ordered to minimize crossings (between two edges heading the same way, the one
-leaving later turns first) and kept clear of around-card routes. The default
-layer gap is `layerGap` (64.5: one tail, two full turns, and the lead-in). If
-tracks need more room, layout re-runs with the gap expanded by the deficit—up to
-three times, or once for compound graphs (`GraphLayout.layerGap`)—preserving
-card order and alignment. Transitions reuse the union's gap across every step
-(`GraphLayoutOptions.layerGap`) so cards never jump between steps.
-
-Converging routes are prevented from crossing: one turns earlier or later in its
-band, shifts to a later gap, or routes around via a card corridor or ELK's
-course. Corridor routes leaving one port the same way jog as one trunk, as
-direct routes do, so routes drawn differently out of the same card keep tracks
-of their own. Corridors are re-solved after sibling moves, crossing trunks swap
-runs, and ports swap only as a last resort; routes leaving the same card never
-cross either (`routesCross` and `routeCrossings` treat routes sharing a start or
-end point as touching only there). A card with one incoming route that cannot
-arrive straight takes it at the center. `GraphLayout.ports` stores each edge's
-ports and, for a single S, its band and track (`RoutePorts`), while `tidyRoute`
-strips floating-point slivers. Diff mode renders its union layout with the same
-routing pipeline.
-
-That polish has a budget for each pass (`passPolishSamples`): each routing pass
-weighs routes against the others they may cross only until it has walked its own
-budget of route samples testing for crossings. Around hubs hundreds of long
-routes share, that work grows with the square of their routes; past its budget,
-a pass leaves the rest of its routes as they are: routes it builds take one S
-where it is clear and ELK's course elsewhere, and runs sharing a gap still take
-tracks of their own in the rule's order. A pass that spends its budget never
-starves the passes after it. Every route is still drawn, and ordinary graphs
-stay well within every budget.
-
-**Splines and transition morphing.** The spline utilities—`splinePath`,
-`interpolateSpline`, `withSegments`, `followEndpoints`, `arrowEnding`,
-`inwardNormal`, `sampleSpline`, `cubicPoint`, `lineSpline`, `joinSplines`,
-`roundedSpline`, `inflections` (visible changes in turning direction), and
-`largestTurn`—drive smooth per-frame edge routing. At every progress value, a
-route that is a single S in both endpoints is recomputed live with `sBend`
-between the moving cards, carrying its ports, band, and track along. Other
-routes morph segment-by-segment by arc position while preserving tangent
-continuity; if morphing would clip a card, wiggle, bend further than either
-endpoint, or slant a straight run, the route crossfades out and in instead while
-anchoring its tail stub and lead-in to its cards so their lengths never distort.
-Only one passing a card on opposite sides may fade (0054); `drawnEdge` and
-`cardBox` give the rendered edge and card geometry.
-
-**Arrowheads.** Every kit renderer draws the same arrowhead via
-`arrowHead(tip, direction)` and `arrowHeadStyle(color)`: an equilateral triangle
-with gently rounded corners (`arrowHeadLength` 8.5 from tip to base,
-`arrowHeadCornerRadius` 1.25, drawn as an inner outline with round joins so the
-painted tip lands squarely on `tip`). The tip **touches** the outer edge of the
-target card's painted border without overlapping it. Because kit cards stroke
-their border centered on the box, the tip stops half a border width outside the
-box (`cardBorderOutset`, passed to `arrowEnding(points, box, outset)`,
-`drawnEdge(…, outset)`, and `boxEdge(…, outset)`, defaulting to the theme stroke
-width). Thicker change borders are inset by the difference (`emphasisInset`) so
-the border never expands into the arrowhead; `useBorderWidths(ref)` reads the
-theme's `--stroke` and `--stroke-strong` widths. Renderers whose cards use an
-outer ring pass that ring's width instead (for example, database tables pass the
-strong ring width for changed tables in diff mode and zero for a removed table's
-inset outline). In diff mode, an SVG item's strong change edge (`pk-diff-shape`)
-is inset by `emphasisInset` the same way.
-
-Each head points along the inward normal of the face it meets, and the shaft
-stops at the center of the flat base after a collinear straight lead-in
-(`arrowHeadLeadIn`, as long as the head itself); routes curve into that lead-in
-via `arrowEnding`, never directly into the head, so no route bends right behind
-its arrowhead. `GraphCanvas` layers shafts beneath cards and arrowheads in their
-own top layer (`.graph-arrowheads` > `.graph-link-head[data-edge-key]` >
-`.graph-arrowhead`, carrying `data-direction` and `data-base`) so tightly packed
-cards never clip an arrowhead. Change emphasis is applied directly to the shaft
-stroke and head fill, never as a duplicate line.
-
-**Card-to-card arrows (`boxEdge`).** For renderers that position cards
-themselves, `boxEdge` and `edgeArrowHeadLength` produce card-to-card arrows that
-stop at the arrowhead base after the same straight lead-in, with
-`EdgeArrowMarker` drawing the matching SVG marker. Downward arrows follow the
-same S-bend discipline as graph routes: a single S turning in the gap below the
-source (sharing a trunk with sibling arrows), or an S into the nearest clear
-corridor between cards, straight down, and an S above the target. The result's
-`turns` (and `boxEdgeTurn`) report the turn positions so a renderer can assign
-tracks with `routeTracks` and re-route with `tracks`, just as dependency
-injection's `routeLinks` does.
-
-**Boundaries round cards.** A renderer that draws regions round its cards (a
-dotted outline with a heading, say) passes them to `boxEdge` and `routeBoxEdge`
-as `boundaries`, in an options object in place of `style`
-(`boxEdge(from, to, obstacles, {style, ports, boundaries})`). Draw each with
-`boundaryAround(members, {heading})`, which pads its cards by `boundaryPadding`
-(room for an arrowhead, its lead-in and `boundaryGutter` inside the outline) and
-reserves the heading's row above them, and returns the outline and heading boxes
-to draw and to route by. Arrows then keep to them: they cross an outline only to
-leave their source's boundaries or enter their target's, square to it and at
-least `boundaryCornerClearance` from its corners; never run along an outline
-within `boundaryGutter`; never cross a heading; and go round a boundary that
-holds neither end. The renderer checks' `link-craft` measures the same rules in
-the drawn document, for any renderer that marks its regions
-`data-projections-surface="group"`.
-
-**Gap centring.** Where an arrow runs through the gap between two boundaries'
-facing outlines (`boundaryGaps`: one's right side and another's left, or one's
-bottom and another's top, with nothing between them), the run lies on the gap's
-centre line (`gapCentre`), as far from one outline as the other. Arrows drawn
-together that share a gap would lie on one another there. `boxEdge` reports each
-arrow's runs through gaps as `gaps`. Pass them to `gapLanes`, which spreads runs
-that overlap along a gap evenly about its centre line, `trackSpacing` apart
-(closer where the gap is narrower), ordered so their legs in and out cross each
-other least. Then re-route each arrow with its lanes as `gapLanes`:
-
-```ts
-const gaps = boundaryGaps(boundaries)
-const first = wires.map(w => boxEdge(w.from, w.to, obstacles, {ports: w.ports, boundaries}))
-const lanes = gapLanes(first.map(edge => edge.gaps), gaps)
-const edges = wires.map((w, i) => boxEdge(w.from, w.to, obstacles, {ports: w.ports, boundaries, gapLanes: lanes[i]}))
-```
-
-An arrow that drops down a gap onto a card below it should end on the gap's line
-too, or it jogs once it leaves the gap. Ports are the renderer's to choose, so
-`boxEdge` never moves one, and keeps the legs they fix: an arrow between ports
-in line keeps its straight shaft through a gap, centred only by aligning its
-ports. `gapAlignedPort(edge.gaps, target)` gives the point on the target's
-facing side in line with the arrow's last run through a gap, where that line
-meets the side at least `portInset` from its corners. Re-route with it as
-`ports.end`, after the lanes:
-
-```ts
-const ends = edges.map((edge, i) => gapAlignedPort(edge.gaps, wires[i].to))
-```
+**Edge routing and arrows**: see
+[Renderer kit: routes and arrows](renderer-kit-routes.md).
 
 ELK ([elkjs](https://github.com/kieler/elkjs), EPL-2.0) is roughly 1.6 MB of
 JavaScript. Because each renderer bundle is a self-contained single document,

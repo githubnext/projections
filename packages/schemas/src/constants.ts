@@ -43,8 +43,16 @@ export type LabelFormat = (typeof labelFormats)[number]
 /** The format of a label nothing declares one for: the item's own fields, nor its kind in a declared vocabulary. */
 export const undeclaredLabelFormat: LabelFormat = 'code'
 /**
+ * A number past ±(2^53 − 1), or an integer-valued double of that magnitude, written exactly: its canonical text, an
+ * integer's exact digits or a double in exponent form as ECMAScript's `toExponential()` writes it (`1e+308`). The protocol's first reserved form, and a
+ * `Json` object like any other: SDK output writers produce it, and a real one-key object whose key is `~*exactNumber` is
+ * escaped with one more `~`.
+ */
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- A type alias is a `Json` object; an interface, without an index signature, isn't.
+export type ExactNumber = {exactNumber: string}
+/**
  * A JSON value as the protocol carries it, such as `data` values and `parseJson` results. The engine rejects
- * nonfinite numbers and integers outside the safe range rather than rounding them.
+ * nonfinite numbers and integers outside the safe range rather than rounding them; such a number is an `ExactNumber`.
  */
 export type Json = null | boolean | number | string | Json[] | {[key: string]: Json}
 
@@ -205,6 +213,24 @@ export const minDurationMs = 500
 export const maxDurationMs = 120_000
 /** The most renderer controls a definition's `presentation.rendererOptions` sets. */
 export const maxRendererOptions = 32
+
+// Definition catalogs (`messages/<locale>.json` beside a definition). The renderer SDK's `frameMessageLimits` bounds a
+// frame's catalogs with these same values, and the CLI's reader of catalog files with its own copies of them.
+
+/** The most catalog files (languages) one definition has, each recorded with its extractions. */
+export const maxDefinitionCatalogs = 64
+/** The most entries one catalog holds. */
+export const maxCatalogEntries = 1024
+/** The longest key of a catalog entry (a JSON Pointer into the definition, or a message ID), in characters. */
+export const maxCatalogKeyLength = 512
+/** The longest text a catalog entry words, in characters. */
+export const maxCatalogTextLength = 2000
+/** The longest form of a catalog's noun, in characters: as long as a definition's own nouns. */
+export const maxCatalogNounWordLength = maxKindNounLength
+/** The longest name of a catalog noun's case, variant, gender or trait (`accusative`, `definite`), in characters. */
+export const maxGrammarNameLength = 32
+/** The most cases, variants or traits one catalog noun has. */
+export const maxGrammarNames = 16
 /** Maximum numeric metrics a graph card can show on its header line. */
 export const maxCardMetrics = 4
 /** Maximum characters in a graph header metric's unit. */
@@ -246,6 +272,8 @@ export const maxRelationships = 500_000
 export const maxExtractionBytes = 128 * 1024 * 1024
 /** The most `volatile` declarations an extraction makes: the engine's `MAX_DECLARATIONS`. */
 export const maxVolatileDeclarations = 256
+/** The most `presentation` declarations an extraction makes: the engine's `MAX_PRESENTATION_DECLARATIONS`. */
+export const maxPresentationDeclarations = 256
 /** The longest JSON Pointer a `volatile` declaration names, in characters, as the engine's `MAX_POINTER_BYTES` bounds its bytes. */
 export const maxPointerLength = 1024
 /** The most `missingInputs` an extraction lists: the engine's `MAX_MISSING_INPUTS`. */
@@ -336,8 +364,9 @@ export const maxArtifactVerificationBytes = 32 * mebibyte
 
 /**
  * The bounds of a definition's `inputs.conventions` (docs/contracts/conventions.md), as the built-ins check them
- * (`packages/extractors/conventions/src/constants.rs`): the most `fields` entries, the longest hook, and the longest
- * data key, tag, prefix or suffix, in characters.
+ * (`packages/extractors/conventions/src/constants.rs`): the most `fields` entries and the longest data key, tag, prefix
+ * or suffix, in characters. The longest hook bounds only the schema's removed hooks, which it keeps so it stays
+ * additive until they're removed before 1.0.
  */
 export const maxConventionFields = 256
 export const maxConventionHookLength = 4096
@@ -368,3 +397,19 @@ export const sdkMaxErrorBytes = 16 * kibibyte
  * letters, digits and underscores, optionally followed by a parenthesized suffix as in Windows' `ProgramFiles(x86)`.
  */
 export const environmentVariableName = String.raw`^[A-Za-z_][A-Za-z0-9_]*(\([A-Za-z0-9_]+\))?$`
+
+// Producers' structured messages (`words`, decision 0119): a message in a producer's catalog by its ID and arguments,
+// which hosts word in the viewer's language beside the English the producer wrote.
+
+/** The most messages one `words` list shows together, in order. */
+export const maxWordsMessages = 4
+/** The longest message ID (`rules.relation-forbidden`), in characters. */
+export const maxMessageIdLength = 128
+/** The most arguments one message takes. */
+export const maxMessageArguments = 32
+/** The longest argument name, in characters. */
+export const maxMessageArgumentNameLength = 64
+/** The most items a list argument holds: every item of an extraction, the most a list of its names can name. */
+export const maxMessageArgumentItems = maxRelationships
+/** A message ID: its producer, a dot and a kebab-case name (`rules.value-outside`, `engine.duplicate-id`). */
+export const messageIdPattern = String.raw`^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$`

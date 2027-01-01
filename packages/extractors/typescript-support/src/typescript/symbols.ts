@@ -1,4 +1,5 @@
 import ts from 'typescript'
+import {native} from './model.js'
 
 /** What `symbol` is, through re-exports and import aliases. */
 export function resolve(checker: ts.TypeChecker, symbol: ts.Symbol | undefined): ts.Symbol | undefined {
@@ -23,8 +24,31 @@ export function privateMember(symbol: ts.Symbol): boolean {
   })
 }
 
+/** Whether a member is named by a `#private` identifier. */
+export function hashPrivate(symbol: ts.Symbol): boolean {
+  return (symbol.declarations ?? []).some(declaration => {
+    const name = (declaration as ts.NamedDeclaration).name
+    return name !== undefined && ts.isPrivateIdentifier(name)
+  })
+}
+
 export function hasModifier(symbol: ts.Symbol, kind: ts.SyntaxKind): boolean {
   return (symbol.declarations ?? []).some(declaration => declares(declaration, kind))
+}
+
+/** A member written on a value or its literal type, not inherited from a callable interface. */
+export function writtenValueMember(declaration: ts.Declaration): boolean {
+  return (
+    ts.isTypeLiteralNode(declaration.parent) ||
+    ts.isObjectLiteralExpression(declaration.parent) ||
+    ts.isPropertyAccessExpression(declaration) ||
+    ts.isElementAccessExpression(declaration)
+  )
+}
+
+/** A written value member belongs to the project's sources rather than an installed library. */
+export function authoredValueMember(declaration: ts.Declaration | undefined, sources: ReadonlySet<string>): boolean {
+  return declaration !== undefined && writtenValueMember(declaration) && sources.has(native(declaration.getSourceFile().fileName))
 }
 
 /** A member with a getter and no setter is read-only. */

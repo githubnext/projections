@@ -54,9 +54,6 @@ pub const OFFLINE_VARIABLE: &str = "PROJECTIONS_OFFLINE";
 /// Whether `--offline` was passed to this process.
 static OFFLINE_FLAG: AtomicBool = AtomicBool::new(false);
 
-/// Whether `--ci`'s deprecation has been said in this process.
-static CI_DEPRECATION_SAID: AtomicBool = AtomicBool::new(false);
-
 /// What the person allowed: set by the command line, the user configuration and hosts' settings.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Policy {
@@ -79,22 +76,8 @@ pub fn offline() -> bool {
 }
 
 /// Whether a switch variable's `value` turns it on.
-fn truthy(value: &str) -> bool {
+pub(crate) fn truthy(value: &str) -> bool {
     !matches!(value.trim().to_ascii_lowercase().as_str(), "" | "0" | "false" | "no" | "off")
-}
-
-/// Says once that `--ci` (or the user configuration's `ci`, `source`) is deprecated for `--remote`.
-pub fn ci_deprecated(source: &str) {
-    if !CI_DEPRECATION_SAID.swap(true, Ordering::SeqCst) {
-        eprintln!(
-            "projections: warning: {source} is deprecated and will be removed in a later minor release: use {}",
-            if source == "--ci" {
-                "--remote"
-            } else {
-                "the configuration's \"remote\""
-            }
-        );
-    }
 }
 
 /// Why an access may happen.

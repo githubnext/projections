@@ -27,7 +27,12 @@ export const sdkTiers: readonly SdkTier[] = [
   {name: 'paths-and-processes', required: false, description: "Repository-contained paths, and tools run in the runner's supervision."},
   {name: 'generated-values', required: false, description: 'Bases, their digests and the generation store.'},
   {name: 'tokens', required: false, description: "The token estimator's ports, against the reference's answers."},
-  {name: 'pipeline', required: false, description: 'Pipelines of named stages, their composition and what an extension preserves.'},
+  {name: 'pipeline', required: false, description: 'Pipelines of named stages and their composition.'},
+  {
+    name: 'extension-harness',
+    required: false,
+    description: "The extension test harness: what an extension preserves of a built-in's items, and the extractions it reads.",
+  },
   {name: 'redaction', required: false, description: "#1179's shared Redaction utility."},
 ]
 
@@ -61,6 +66,13 @@ export const sdkFamilies: readonly SdkFamily[] = [
       'An extractor that ends with an error, raised as its language raises one; the failure report it writes and its exit status.',
   },
   {
+    name: 'result',
+    tier: 'core',
+    cases: 'sdk/result.json',
+    description:
+      'An extractor whose request names a result file, printing to stdout around publishing; the document it publishes there, which stdout never carries.',
+  },
+  {
     name: 'contract',
     tier: 'core',
     description: "A constant of the contract by name, and the value the SDK uses: the contract's, which every SDK echoes.",
@@ -80,9 +92,16 @@ export const sdkFamilies: readonly SdkFamily[] = [
   },
   {
     name: 'preservation',
-    tier: 'pipeline',
+    tier: 'extension-harness',
     cases: 'sdk/preservation.json',
     description:
       "A built-in's extraction and an extension's; the items the extension adds, or the shared message for one it lost or changed, another schema or another extraction when run again.",
+  },
+  {
+    name: 'well-formed',
+    tier: 'extension-harness',
+    cases: 'sdk/well-formed.json',
+    description:
+      "An extraction the harness reads, checked against the structure every harness promises: closed fields, number and nesting bounds, missingInputs, and the shape of volatile and presentation declarations; that it is well formed, or the shared message for the first problem, as the Engine finds it first. Generated from the Engine's reading.",
   },
 ]

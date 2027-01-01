@@ -3,13 +3,14 @@
 // named after the projection's title, `Code breakdown projection`, and tied to the compared head), updates them as the
 // pull request changes, and removes its own for projections the pull request no longer changes, and those a new name
 // replaces. It checks nothing out, runs nothing from the pull request, and
-// does nothing for a run the pull request has since moved on from.
+// does nothing for a run the pull request has since moved on from. A page GitHub refuses, or one too large for it, is
+// left out with a warning, and listed in the `unpublished` output for the comment to say so: the others still publish.
 import {appendFileSync, existsSync, readFileSync} from 'node:fs'
 import path from 'node:path'
-import {gitHub} from '../github.mjs'
+import {GitHubError, gitHub} from '../github.mjs'
 import {sha256} from '../lib.mjs'
 import {comparedRun, runPullRequest} from '../run-pull-request.mjs'
-import {artifactPlan, artifactsApiVersion, artifactNamePrefix, validArtifactSuffix} from './artifacts.mjs'
+import {artifactPlan, artifactsApiVersion, validArtifactSuffix} from './artifacts.mjs'
 import {checkIndex} from './comment.mjs'
 import {comparisonIndex, maxPrArtifactBytes} from './lib.mjs'
 
@@ -18,7 +19,6 @@ const directory = environment.PROJECTIONS_COMPARISON
 if (!directory) throw new Error('PROJECTIONS_COMPARISON must be set')
 const repository = environment.GITHUB_REPOSITORY ?? ''
 const server = environment.GITHUB_SERVER_URL || 'https://github.com'
-const prefix = environment.PROJECTIONS_PREFIX || 'projections'
 const suffix = (environment.PROJECTIONS_SUFFIX ?? '').trim()
 const creator = environment.PROJECTIONS_CREATOR || 'github-actions[bot]'
 const warn = message => console.log(`::warning title=Projections artifacts::${message}`)
@@ -26,7 +26,7 @@ const output = (name, value) => {
   if (environment.GITHUB_OUTPUT) appendFileSync(environment.GITHUB_OUTPUT, `${name}=${value}\n`)
 }
 output('artifacts', '[]')
-if (!artifactNamePrefix.test(prefix)) throw new Error(`The prefix ${prefix} can't start an artifact name`)
+output('unpublished', '[]')
 if (!validArtifactSuffix(suffix)) throw new Error(`The suffix ${suffix} can't end an artifact name`)
 if (!existsSync(path.join(directory, comparisonIndex))) {
   console.log(`There is no comparison to publish: ${directory} has no ${comparisonIndex}.`)
@@ -48,7 +48,11 @@ const artifacts = gitHub({
 const fail = why => {
   throw new Error(`The comparison can't be published: ${why}`)
 }
-const {run, problem: untriggered} = await comparedRun(client.request, event, index.head.run, repository)
+const {run, problem: untriggered, unreadable: unread} = await comparedRun(client.request, event, index.head.run, repository, index.number)
+if (unread) {
+  warn(unread)
+  process.exit(0)
+}
 if (untriggered) fail(untriggered)
 if (run.event !== 'pull_request' || run.head_sha !== index.head.head) fail(`it is not of a pull request at the head run ${run.id} ran for`)
 const {pull, problem: unbound} = await runPullRequest(client.request, run, index.number)
@@ -62,21 +66,61 @@ if (index.base.missing) {
   process.exit(0)
 }
 
+/**
+ * Whether `error` says the token can't write the pull request's artifacts at all, rejected (401) or without the
+ * permission (403, 404): nothing else would publish either.
+ */
+const forbidden = error => [401, 403, 404].includes(error.status)
+/**
+ * `write()`'s answer (`answer`), or, after a warning saying `what` failed, GitHub's refusal of that one request
+ * (`refused`: a 422 or a 429, say), so the rest still publish. A token that can't write artifacts at all stops them all
+ * (forbidden).
+ */
+async function attempt(what, write) {
+  try {
+    return {answer: await write()}
+  } catch (error) {
+    if (!(error instanceof GitHubError) || forbidden(error)) throw error
+    warn(`${what}: ${error.message}`)
+    return {refused: error}
+  }
+}
+
 const route = `/pulls/${index.number}/artifacts`
+/** Removes artifact `old`, saying `why`; one already gone (404) is removed, not a token that can't write. */
+async function remove(old, why) {
+  const {refused} = await attempt(`${old.name} (artifact ${old.number}) wasn't removed`, () =>
+    artifacts.request(`${route}/${old.number}`, {method: 'DELETE'}).catch(error => {
+      if (error.status !== 404) throw error
+    }),
+  )
+  if (!refused) console.log(`Removed ${old.name} (artifact ${old.number}): ${why}.`)
+}
+
+// What this run published and couldn't, as its outputs say even when a later request stops it.
+const published = []
+const unpublished = []
 try {
   const existing = await artifacts.list(`${route}?commit_oid=all`, {limit: 5})
-  const plan = artifactPlan(index, existing, {prefix, suffix, creator})
+  const plan = artifactPlan(index, existing, {suffix, creator})
   for (const skipped of plan.skipped) warn(skipped)
-  const published = []
   for (const item of plan.publish) {
     const bytes = readFileSync(path.join(directory, item.path))
     if (sha256(bytes) !== item.sha256) fail(`${item.path} doesn't match the comparison's index`)
     if (bytes.length > maxPrArtifactBytes) {
       warn(`${item.id}'s page is ${bytes.length} bytes, more than GitHub takes; it isn't published`)
+      const reason = `its page is ${bytes.length} bytes, more than the ${maxPrArtifactBytes} GitHub takes`
+      unpublished.push({id: item.id, name: item.name, reason})
       continue
     }
     const body = JSON.stringify({type: 'embedded_html', body: bytes.toString('utf8'), commit_oid: index.head.head})
-    const artifact = await artifacts.request(`${route}/${encodeURIComponent(item.name)}`, {method: 'PUT', body})
+    const {answer: artifact, refused} = await attempt(`${item.name} wasn't published`, () =>
+      artifacts.request(`${route}/${encodeURIComponent(item.name)}`, {method: 'PUT', body}),
+    )
+    if (refused) {
+      unpublished.push({id: item.id, name: item.name, reason: `GitHub answered ${refused.status}`})
+      continue
+    }
     published.push({
       id: item.id,
       name: item.name,
@@ -85,21 +129,24 @@ try {
     })
     console.log(`Published ${item.name} as artifact ${artifact.number} of pull request #${index.number}.`)
   }
-  for (const stale of plan.prune) {
-    await artifacts.request(`${route}/${stale.number}`, {method: 'DELETE'})
-    console.log(`Removed ${stale.name} (artifact ${stale.number}): the pull request no longer changes ${stale.id}.`)
-  }
+  for (const stale of plan.prune) await remove(stale, `the pull request no longer changes ${stale.id}`)
   // An old name goes once every projection it could be is published under its new one; never an artifact just
   // published, whatever its name's case.
   const done = new Set(published.map(item => item.id))
   const numbers = new Set(published.map(item => item.number))
   for (const old of plan.retire.filter(item => item.after.every(id => done.has(id)) && !numbers.has(item.number))) {
-    await artifacts.request(`${route}/${old.number}`, {method: 'DELETE'})
-    console.log(`Removed ${old.name} (artifact ${old.number}): replaced by the new artifacts of ${old.after.join(', ')}.`)
+    await remove(old, `replaced by the new artifacts of ${old.after.join(', ')}`)
   }
-  output('artifacts', JSON.stringify(published))
+  if (unpublished.length) {
+    console.log(
+      `${unpublished.length} of ${plan.publish.length} pages weren't published: ${unpublished.map(item => item.name).join(', ')}.`,
+    )
+  }
 } catch (error) {
-  if (error.status === 403 || error.status === 404) {
+  if (forbidden(error)) {
     warn(`Could not publish the pull request's artifacts (${error.message}). The job needs pull-requests: write.`)
   } else throw error
+} finally {
+  output('artifacts', JSON.stringify(published))
+  output('unpublished', JSON.stringify(unpublished))
 }

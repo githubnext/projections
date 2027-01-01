@@ -15,6 +15,11 @@ use serde_json::{Value, json};
 
 pub const ID: &str = "python-dependencies";
 
+/// Whether the setuptools files at the repository's root (`setup.py`, `setup.cfg`) list any dependency or extra, read
+/// statically or not: what `projections explore` proposes this extractor for, as their `detects` patterns match any
+/// `setup.py` or `setup.cfg`. `read` reads a repository file, `None` when the revision doesn't have it.
+pub use projections_extractor_python_packages::setuptools::lists_dependencies as setuptools_lists_dependencies;
+
 pub fn descriptor() -> Descriptor {
     Descriptor {
         id: ID,
@@ -39,6 +44,8 @@ pub fn descriptor() -> Descriptor {
             "pdm.lock",
             "requirements*.txt",
             "requirements/*.txt",
+            "setup.py",
+            "setup.cfg",
             "**/pyproject.toml",
             "**/uv.lock",
             "**/poetry.lock",
@@ -81,4 +88,12 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
 /// The default pipeline of the `python-packages` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults)
+}
+
+/// The module a Starlark script loads to compose the built-in (experimental).
+pub use projections_extractor_python_packages::script::SCRIPT_MODULE;
+
+/// The pipeline `script` composes from the `python-packages` library's stages, and its own (experimental).
+pub fn collect_script(cx: &Context, script: &projections_extractor_python_packages::script::Script) -> Result<Value> {
+    projections_extractor_python_packages::script::collect_script(cx, script)
 }

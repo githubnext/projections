@@ -1,5 +1,5 @@
-//! How much memory a process holds: what the runner watches a built-in extractor's process by, so a runaway one (a
-//! convention's hook, say) fails its extraction instead of exhausting the machine. On macOS, where the kernel enforces no
+//! How much memory a process holds: what the runner watches a built-in extractor's process by, so a runaway one fails
+//! its extraction instead of exhausting the machine. On macOS, where the kernel enforces no
 //! address-space limit, it is the process's physical footprint, the figure Activity Monitor shows; on Linux, its
 //! resident set; on Windows, its private bytes. Only that process, never the tools it starts, which run under their own.
 

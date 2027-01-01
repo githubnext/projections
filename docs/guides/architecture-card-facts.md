@@ -1,12 +1,13 @@
 # Architecture card facts
 
-The [`architecture`](../builtins/renderers/graph.md#architecture) presentation
-of request flows can say on each component's card what a reviewer asks of it,
-read from the document's own relationships, so any extraction with them gets the
-facts without extra data. Each is a control, off until the definition presets it
-in `presentation.rendererOptions` or a reader turns it on, and offered only when
-a revision can say it. A recessed band below the card's identity separates what
-the component touches from its name, source and measurements:
+The [`architecture`](../builtins/renderers/graph/presentations.md#architecture)
+presentation of request flows can say on each component's card what a reviewer
+asks of it, read from the document's own relationships, so any extraction with
+them gets the facts without extra data. Each is a control, off until the
+definition presets it in `presentation.rendererOptions` or a reader turns it on,
+and offered only when a revision can say it. A recessed band below the card's
+identity separates what the component touches from its name, source and
+measurements:
 
 - **Runs in**: the nearest entry point whose flows run the component, with its
   kind and how many more do (`go jobs.retry`, background loop +6). A route leads
@@ -73,7 +74,11 @@ intact. The numbers share the right edge of the kind line and keep their space
 during playback. In Diff, `9 → 14 tests` shows the old count struck through and
 the new count beside it. If the comparator records the difference as within
 tolerance, both numbers and the arrow stay neutral, without a strike or change
-colors. Volatile values beyond tolerance still show a change.
+colors. Volatile values beyond tolerance still show a change. A value that
+changes by less than its rounding gains the digits that tell its two values
+apart (`2.893K → 2.89K`) in every mode, at both endpoints too. While a
+comparison plays, a changed value fades out before the new one fades in, so the
+two are never drawn over each other, and the unit holds still.
 
 ## What changed
 

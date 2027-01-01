@@ -4,8 +4,8 @@
 //! `DistributedApplication.CreateBuilder`, as the extractor reads them. A web
 //! application's `Program.cs` calls `WebApplication.CreateBuilder` instead.
 //!
-//! The proposal reads only its AppHosts' projects ([`scope`]), so a sweep samples the changes that touch them rather
-//! than every change of the repository.
+//! The proposal reads only its AppHosts' projects, and wherever else an AppHost may be in another revision ([`scope`]),
+//! so a sweep samples the changes that touch them rather than every change of the repository.
 
 use super::policies::Policy;
 use serde_json::{Value, json};
@@ -31,7 +31,7 @@ pub(super) fn app_hosts<'a>(extractor: &str, root: &Path, matched: Vec<(&'a str,
     matched
         .into_iter()
         .filter(|(_, file)| {
-            super::files::read(&project.join(file)).is_some_and(|text| projections_extractor_catalog::declares_aspire_app_host(&text))
+            super::files::read(&project, file).is_some_and(|text| projections_extractor_catalog::declares_aspire_app_host(&text))
         })
         .collect()
 }
@@ -45,8 +45,7 @@ pub(super) fn scope(definition: &mut Value, extractor: &str, root: &Path, files:
     }
     let project = crate::project::directory(root);
     let app_hosts: Vec<&str> = matched.iter().map(|(_, file)| file.as_str()).collect();
-    if let Some(paths) =
-        projections_extractor_catalog::aspire_app_host_scope(&app_hosts, files, |file| super::files::read(&project.join(file)))
+    if let Some(paths) = projections_extractor_catalog::aspire_app_host_scope(&app_hosts, files, |file| super::files::read(&project, file))
     {
         definition["execution"]["scope"] = json!(paths);
     }
@@ -140,16 +139,18 @@ mod tests {
             &files,
             &[("**/AppHost.cs", &app_host), ("**/apphost.cs", &file_based)],
         );
-        // The AppHost's project and the shared project it reads constants from; of its resource projects, only the
-        // project files. Not the API's code, nor a project outside the repository.
+        // Wherever an AppHost may be (which holds this AppHost project and the file-based one), the shared project it
+        // reads constants from, and of its resource projects only the project files. Not the API's code, nor a project
+        // outside the repository.
         assert_eq!(
             definition["execution"]["scope"],
             json!([
-                "AppHost",
+                "**/*AppHost",
+                "**/AppHost.cs",
+                "**/apphost.cs",
                 "src/Api/Api.csproj",
                 "src/Names",
-                "src/Worker/Worker.csproj",
-                "tools/apphost.cs"
+                "src/Worker/Worker.csproj"
             ])
         );
 

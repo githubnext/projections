@@ -7,10 +7,35 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 pub use projections_extractor_catalog::{
-    Ecosystem, IDS, Packages, Program, catalog, configuration, default_definitions, default_timeout_ms, determinism, field_phrases,
-    network, noun, packages, per_file_input, programs, reads_files_only, reads_node_packages, relevance, requires_trust, scope,
-    unsupported_lockfile,
+    Ecosystem, IDS, Packages, Program, RevisionFiles, builtin, builtin_requires_trust, catalog, configuration, default_definitions,
+    default_timeout_ms, determinism, field_phrases, link_free, machine_variables, network, noun, nuget_project_files, packages,
+    per_file_input, programs, reads_beyond_project, reads_files_only, reads_node_packages, relevance, requires_trust, runs_no_tool, scope,
+    script_module, scripted, unsupported_lockfile,
 };
+
+/// When the built-in extractor a catalog entry describes needs `--trust`, in the reference docs' words
+/// (`trustText` in tools/scripts/reference-docs/shared.mjs). `when-executing-tools` is conditional: whether
+/// a definition runs tools depends on its inputs, so it never reads as always.
+pub fn trust_requirement(descriptor: &Value) -> &'static str {
+    if descriptor["trust"] == "none" {
+        "no"
+    } else {
+        "when it runs ecosystem tools or repository code"
+    }
+}
+
+/// Whether a catalog entry's definition template runs tools or repository code, and so needs `--trust`,
+/// as `explore` and a sweep decide it: `does` or `doesn't` for a conditional extractor, nothing for one
+/// that never needs trust.
+pub fn template_trust(descriptor: &Value) -> Option<&'static str> {
+    if descriptor["trust"] == "none" {
+        None
+    } else if requires_trust(&descriptor["template"]) {
+        Some("does")
+    } else {
+        Some("doesn't")
+    }
+}
 
 /// The hidden subcommand that runs one built-in extractor.
 pub const ENTRYPOINT: &str = "__extract";
@@ -33,6 +58,11 @@ pub fn command(runner: &Runner, id: &str) -> Result<Vec<String>> {
         argv.extend(["--cache-dir".into(), cache.to_string_lossy().into_owned()]);
     }
     Ok(argv)
+}
+
+/// The Starlark script that composes a definition's built-in extractor, as the definition names it (experimental).
+pub fn script(definition: &Value) -> Option<&str> {
+    definition["extractor"]["script"].as_str()
 }
 
 /// Runs a built-in extractor on `root` and returns its normalized extraction.

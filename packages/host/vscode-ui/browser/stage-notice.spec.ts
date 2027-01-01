@@ -1,11 +1,11 @@
 import {test, expect, type Locator, type Page} from '@playwright/test'
-import {capGaps, expectCentred} from './cap.js'
+import {capGaps, expectCentered} from './cap.js'
 import {contrast, ready, story, type ThemeId} from './harness.js'
 
 /**
  * The stage notice (a VS Code tab's "Out of date · N files changed" with Refresh): a pill floating over the stage's top
- * centre, 12px in, not a toolbar control. It overlaps no toolbar control, stays put while the view scrolls under it,
- * draws an edge of at least 3:1 against its tinted fill, centres its text by cap height, and keeps Refresh whole on a
+ * center, 12px in, not a toolbar control. It overlaps no toolbar control, stays put while the view scrolls under it,
+ * draws an edge of at least 3:1 against its tinted fill, centers its text by cap height, and keeps Refresh whole on a
  * narrow tab.
  */
 const pill = (page: Page) => page.locator('.phv-stage-notice')
@@ -93,7 +93,7 @@ const pillColors = (page: Page) =>
 test.use({viewport: {width: 1280, height: 800}, deviceScaleFactor: 2})
 
 for (const theme of ['dark-modern', 'light-modern', 'dark-high-contrast', 'light-high-contrast', 'solarized-dark'] as ThemeId[]) {
-  test(`${theme}: the notice floats over the stage's top centre, its edge and icon at least 3:1 against its fill`, async ({page}) => {
+  test(`${theme}: the notice floats over the stage's top center, its edge and icon at least 3:1 against its fill`, async ({page}) => {
     await page.goto(story('projection-view--out-of-date', theme))
     await ready(page)
     await settled(page)
@@ -121,15 +121,15 @@ for (const theme of ['dark-modern', 'light-modern', 'dark-high-contrast', 'light
   })
 }
 
-test('a capital E sits optically centred in the notice and in its Refresh button', async ({page}) => {
+test('a capital E sits optically centered in the notice and in its Refresh button', async ({page}) => {
   await page.goto(story('projection-view--out-of-date'))
   await ready(page)
   await settled(page)
   await page.mouse.move(0, 0)
   const notice = pill(page)
-  expectCentred(await capGaps(page, notice, notice.locator('.phv-stage-notice-label'), true), 'notice', true)
+  expectCentered(await capGaps(page, notice, notice.locator('.phv-stage-notice-label'), true), 'notice', true)
   const refresh = notice.locator('.phv-stage-notice-action')
-  expectCentred(await capGaps(page, refresh, refresh.locator('.phv-cap'), true), 'Refresh', true)
+  expectCentered(await capGaps(page, refresh, refresh.locator('.phv-cap'), true), 'Refresh', true)
 })
 
 test('the notice stays put while a document-style renderer scrolls under it', async ({page}) => {
@@ -202,7 +202,7 @@ for (const width of [320, 400]) {
 
 /**
  * With header bands over the panes (side by side and swipe), the pill covers no revision name: 12px below the bands
- * along the stage's top (the top pane's when side by side stacks them), still centred over the whole stage.
+ * along the stage's top (the top pane's when side by side stacks them), still centered over the whole stage.
  */
 for (const mode of ['side-by-side', 'swipe'] as const) {
   for (const width of [1280, 360]) {

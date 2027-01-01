@@ -1,8 +1,10 @@
 //! `never`: no selected relationship, or no path of them.
 
 use super::relations::explanation;
-use super::{Evaluation, MAX_VIOLATIONS, Subject, code};
+use super::words::{REACH_FORBIDDEN, RELATION_FORBIDDEN};
+use super::{Evaluation, MAX_VIOLATIONS, Subject};
 use crate::structural::model::*;
+use projections_engine::messages::Message;
 use projections_engine::utf16_cmp;
 use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
@@ -30,13 +32,10 @@ impl Subject<'_> {
     /// A direct violation in words: what relates the pair, as people say it, then the rule's description, which says
     /// why it shouldn't: `` `web` depends on `billing` directly (web-skips-billing). The web app reaches billing only
     /// through the API. ``
-    pub(super) fn never_message(&self, rule: &Rule, source: usize, target: usize, indexes: &[usize]) -> String {
-        format!(
-            "{} ({}). {}",
-            self.relation(source, target, indexes, " directly"),
-            rule.id,
-            explanation(&rule.description)
-        )
+    pub(super) fn never_message(&self, rule: &Rule, source: usize, target: usize, indexes: &[usize]) -> Message {
+        self.relation(RELATION_FORBIDDEN, source, target, indexes)
+            .arg("rule", rule.id.as_str())
+            .arg("description", explanation(&rule.description))
     }
 
     pub(super) fn transitive(
@@ -94,15 +93,13 @@ impl Subject<'_> {
                 nodes.push(source);
                 path.reverse();
                 nodes.reverse();
-                let hops: Vec<String> = nodes.iter().map(|&node| code(self.entity_name(node))).collect();
-                let message = format!(
-                    "{} reaches {} through {} ({}). {}",
-                    code(self.entity_name(source)),
-                    code(self.entity_name(target)),
-                    hops.join(" → "),
-                    rule.id,
-                    explanation(&rule.description)
-                );
+                let hops: Vec<&str> = nodes.iter().map(|&node| self.entity_name(node)).collect();
+                let message = Message::new(REACH_FORBIDDEN)
+                    .arg("source", self.entity_name(source))
+                    .arg("target", self.entity_name(target))
+                    .arg("path", hops)
+                    .arg("rule", rule.id.as_str())
+                    .arg("description", explanation(&rule.description));
                 let mut violation = self.pair_violation(rule, source, target, path.clone(), Some(&nodes), message)?;
                 let mut entities: Vec<String> = nodes.iter().map(|&node| self.entity_id(node).to_owned()).collect();
                 entities.dedup();

@@ -80,7 +80,7 @@ test("a changelog fragment's links resolve from the repository root, where CHANG
 
 test("a changelog fragment's anchor-only links wait for the assembled CHANGELOG.md", () => {
   using repo = repository({
-    'changelog.d/intro.md': '---\nsection: intro\n---\n\nRead [the behaviour changes](#behaviour-changes-in-032).\n',
+    'changelog.d/intro.md': '---\nsection: intro\n---\n\nRead [the behavior changes](#behavior-changes-in-032).\n',
   })
   assert.deepEqual(linkProblems(repo.root, repo.paths), [])
 })

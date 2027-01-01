@@ -14,11 +14,11 @@ projections_extractor_openapi::collect(cx, defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
-its own, run as an extractor process by `main`:
+its own, run as an extractor process by `run`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_openapi::main(|options| defaults(options).after(STAGE_SECURITY, [conventions()]))
+    projections_extractor_openapi::run(|options| defaults(options).after(STAGE_SECURITY, [conventions()]))
 }
 ```
 
@@ -116,13 +116,23 @@ fn conventions() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_openapi::main(|options| defaults(options).after(STAGE_SECURITY, [conventions()]))
+    projections_extractor_openapi::run(|options| defaults(options).after(STAGE_SECURITY, [conventions()]))
 }
 ```
 
 [`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
 test: it composes these conventions on top of the default and checks that every
 other declaration the built-in reads is there, unchanged.
+
+## Scripts
+
+With the `scripts` feature (experimental), [`script`](src/script.rs) is the
+module a [Starlark script](../../../docs/guides/starlark-scripts.md) loads,
+`@projections/openapi`: the stage names, a factory for each stage and
+`defaults(options)`, and the context a script's stage gets over the `Api`, whose
+methods (`declarations`, `object`, `remove`, `attribute`, `add`, `relate`,
+`warn`) are the operations above. `collect_script(cx, script)` runs the pipeline
+a script composes; `openapi-spec` runs it when a definition names a script.
 
 ## Tests
 

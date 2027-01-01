@@ -1,8 +1,9 @@
 // A grid over two axes (a matrix's runs by OS and compiler, flags by environment): headings on each axis once, and in
 // each cell only what its headings don't say, by default a mark that one exists there.
 import {isValidElement, type ReactNode} from 'react'
-import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
-import {paneChange, statusLabels, type ChangeClassification} from '../emphasis.js'
+import {declaredFont, identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
+import {paneChange, statusMessageIds, type ChangeClassification} from '../emphasis.js'
+import {useKitMessage, useKitMessages} from './messages.js'
 import {memberMark} from './changed-value.js'
 import {useHeldPane, useSelectable} from './shell/frame.js'
 import {useDrawnPart} from './drawn-report.js'
@@ -10,10 +11,16 @@ import {useSelectControl} from './select-control.js'
 import type {TextFont} from './type.js'
 import {BreakableText} from './breakable.js'
 import {LineLimitedText} from './line-limit.js'
+import {declaredFontOf} from './value-font.js'
 import {tableHeadingLines} from '../constants/react.js'
 
 /** Whether an axis sets its values as code: its `font`, or the older `code`. */
 const codeAxis = (axis: MatrixAxis | undefined) => (axis?.font ?? (axis?.code ? 'code' : 'text')) === 'code'
+/** The marks of an axis's values: an identifier's for code, and the font the renderer declared (`declaredFont`), if any. */
+const axisMarks = (axis: MatrixAxis | undefined) => ({
+  ...(codeAxis(axis) ? identifierAttributes : {}),
+  ...declaredFont(declaredFontOf(axis?.font, axis?.code ?? false)),
+})
 
 /** One value along a `MatrixGrid` axis. */
 export interface MatrixValue {
@@ -42,7 +49,10 @@ export interface MatrixAxis {
   name: ReactNode
   /** The axis's values, in the order their headings run. */
   values: readonly MatrixValue[]
-  /** `text` (the default) for values in words; `code` for values that are code (identifiers, versions), in monospace. */
+  /**
+   * `text` (the default) for values in words; `code` for values that are code (identifiers, versions), in monospace.
+   * Given (or `code`), it is declared (`declaredFont`): the `code-font` check takes the values at their word.
+   */
   font?: TextFont
   /** The older spelling of `font: 'code'`, kept for renderers written before `font`. */
   code?: boolean
@@ -111,21 +121,25 @@ function unitOf(
  */
 function Heading({
   value,
-  code,
+  axis,
   lines,
   onSelect,
   selectedId,
 }: {
   value: MatrixValue
-  code: boolean
+  /** The axis the value is on, whose font it is set in. */
+  axis: MatrixAxis | undefined
   lines?: number | null
   onSelect?: ((id: string) => void) | undefined
   selectedId?: string | null | undefined
 }) {
   const pane = useHeldPane()
   const shown = paneChange(value.change ?? 'unchanged', pane)
-  const status = said(shown) && <span className="sr-only">{statusLabels[shown]}: </span>
+  const word = useKitMessage(statusMessageIds[shown])
+  const status = said(shown) && <span className="sr-only">{word}: </span>
   const label = value.label ?? value.key
+  const code = codeAxis(axis)
+  const marks = axisMarks(axis)
   const {element: Value, selected, attributes} = unitOf(value.id, onSelect, selectedId, useSelectable(), useSelectControl())
   return (
     <Value
@@ -136,14 +150,14 @@ function Heading({
       {...memberMark(shown, pane)}
     >
       {lines !== undefined && typeof label === 'string' ? (
-        <span className="pk-matrix-heading" {...(code ? identifierAttributes : {})}>
+        <span className="pk-matrix-heading" {...marks}>
           {status}
           <LineLimitedText className="pk-diff-text" label text={label} lines={lines}>
             {code ? <BreakableText text={label} /> : label}
           </LineLimitedText>
         </span>
       ) : (
-        <span className="pk-label pk-diff-text" {...(code ? identifierAttributes : {})}>
+        <span className="pk-label pk-diff-text" {...marks}>
           {status}
           {label}
         </span>
@@ -184,8 +198,8 @@ export function MatrixGrid({
   columns,
   cell,
   caption,
-  vacant = 'None',
-  present = 'Present',
+  vacant: vacantSaid,
+  present: presentSaid,
   across = false,
   emphasis,
   onSelect,
@@ -224,6 +238,9 @@ export function MatrixGrid({
 }) {
   const style = emphasis === undefined ? undefined : ({'--emphasis': emphasis} as Record<string, number>)
   const pane = useHeldPane()
+  const messages = useKitMessages()
+  const vacant = vacantSaid ?? messages['matrix.vacant']
+  const present = presentSaid ?? messages['matrix.present']
   useDrawnPart(matrixDrawn(rows, columns, (row, column) => cell(row, column)?.change))
   const selectable = useSelectable()
   const selectControl = useSelectControl()
@@ -261,7 +278,7 @@ export function MatrixGrid({
             </span>
           )}
           <span className="sr-only">
-            {said(found.change) ? `${statusLabels[found.change]}: ` : ''}
+            {said(found.change) ? `${messages[statusMessageIds[found.change]]}: ` : ''}
             {found.title ?? (content ? '' : present)}
           </span>
         </Cell>
@@ -288,7 +305,7 @@ export function MatrixGrid({
               <th key={value.key} scope="col">
                 <Heading
                   value={value}
-                  code={codeAxis(line ? rows : columns)}
+                  axis={line ? rows : columns}
                   lines={value.headingLines === undefined ? headingLines : value.headingLines}
                   onSelect={onSelect}
                   selectedId={selectedId}
@@ -311,7 +328,7 @@ export function MatrixGrid({
             rows.values.map(row => (
               <tr key={row.key}>
                 <th scope="row">
-                  <Heading value={row} code={codeAxis(rows)} onSelect={onSelect} selectedId={selectedId} />
+                  <Heading value={row} axis={rows} onSelect={onSelect} selectedId={selectedId} />
                 </th>
                 {columns ? columns.values.map(column => body(row, column)) : body(row, undefined)}
               </tr>

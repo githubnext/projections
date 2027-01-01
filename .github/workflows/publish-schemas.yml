@@ -90,7 +90,7 @@ jobs:
           npm run build --workspace @githubnext/projections-schemas
           npm test --workspace @githubnext/projections-schemas
           node packages/schemas/scripts/publication.mjs --release "$TAG" --out "$RUNNER_TEMP/schemas"
-      - uses: azure/login@v3.1.0
+      - uses: azure/login@v3.1.1
         with:
           client-id: ${{ vars.SCHEMAS_AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.SCHEMAS_AZURE_TENANT_ID }}

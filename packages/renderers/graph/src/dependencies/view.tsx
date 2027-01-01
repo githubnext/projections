@@ -1,11 +1,20 @@
 import {useEffect, useMemo, useState} from 'react'
-import {countText, entityKindLine, statusGlyphs, statusIcons, stepEmphasis, type StatusPart} from '@githubnext/projections-renderer-kit'
+import {
+  countText,
+  entityKindLine,
+  joinStatusLabels,
+  statusGlyphs,
+  statusIcons,
+  stepEmphasis,
+  type StatusPart,
+} from '@githubnext/projections-renderer-kit'
 import {
   GraphCanvas,
   graphCanvasControls,
   KindNouns,
   useKindLabel,
   useKindNoun,
+  useKitMessages,
   type GraphAnchor,
   type RendererProps,
 } from '@githubnext/projections-renderer-kit/react'
@@ -18,12 +27,22 @@ import {foldedFramework} from './fold.js'
 import {namedGroups} from './groups.js'
 import {drawnNouns} from './drawn-nouns.js'
 import {packageFields} from './package-fields.js'
+import {dependencyFields} from './dependency-fields.js'
 import {sourceChange, sourceHosts, sourceStatus} from './sources.js'
 import {importNote} from './import-names.js'
 import {packageLabelLines, reachNoteNameLimit} from '../constants.js'
 import {graphKindLabel} from '../kind-labels.js'
 export {packageLabelLines} from '../constants.js'
 
+/**
+ * A source change's status with the version change beside it, as one part: the source's warning icon and words first,
+ * then the version's (`New source host and patch upgrade`). It explains the change, so the card fits it whole rather
+ * than cutting it (`statusFit`).
+ */
+function sourceWithVersion(source: StatusPart, version: readonly StatusPart[] | undefined): StatusPart {
+  if (version === undefined || version.length === 0) return source
+  else return {...source, label: joinStatusLabels([source.label, ...version.map(part => part.label)]), explainsChange: true}
+}
 /** The host draws these for the dependency graph: the canvas zoom and whether every transitive package is shown. */
 export const dependencyControls: readonly RendererControl[] = [
   ...graphCanvasControls,
@@ -67,7 +86,8 @@ export function DependencyGraph(props: RendererProps) {
   const frameNoun = useKindNoun()
   const nouns = useMemo(() => drawnNouns(whole, frameNoun), [whole, frameNoun])
   // The Changes scope's group cards count their members as the graph names them (`namedGroups`).
-  const named = useMemo(() => namedGroups(model, props.scope, nouns), [model, props.scope, nouns])
+  const messages = useKitMessages()
+  const named = useMemo(() => namedGroups(model, props.scope, nouns, messages), [model, props.scope, nouns, messages])
   const view = useMemo(
     () => dependencyView(named, schedule, all ? 'all' : expanded, paths, whole),
     [named, schedule, all, expanded, paths, whole],
@@ -129,7 +149,11 @@ export function DependencyGraph(props: RendererProps) {
   // The definition's word for a kind first, then the graph renderers' (`useKindLabel`).
   // The hosts the base revision's packages came from: a source change to any other is to a new host.
   const baseHosts = useMemo(() => sourceHosts(whole, 'before'), [whole])
-  const changedFields = useMemo(() => (row: Parameters<typeof packageFields>[0]) => packageFields(row, baseHosts), [baseHosts])
+  const changedFields = useMemo(
+    () => (row: Parameters<typeof packageFields>[0], context: {presentation?: ReadonlySet<string>}) =>
+      packageFields(row, baseHosts, context.presentation),
+    [baseHosts],
+  )
   const kindLabel = useKindLabel(graphKindLabel)
   const kindLine = useMemo(
     () => (entity: Entity) => {
@@ -177,17 +201,20 @@ export function DependencyGraph(props: RendererProps) {
         kindLabel={graphKindLabel}
         icon={kindIcon}
         focus={focus}
+        statusFit="fit"
         describeStatus={node => {
           // A card holding folded changes says how many, in place of a status of its own.
           const count = view.held.get(node.id)
           if (count !== undefined) return heldStatus(count, locale)
-          // A change of source comes first, beside any version change: it is what a lockfile review looks for.
+          // A change of source comes first, before any version change, with its warning icon: it is what a lockfile
+          // review looks for. One icon and one string, the two worded together (`New source host and patch upgrade`).
           const source = sourceChange(node, baseHosts)
           const version = versionStatus(node)
-          return source ? [sourceStatus(source), ...(version ?? [])] : version
+          return source ? [sourceWithVersion(sourceStatus(source), version)] : version
         }}
         holdsChanges={id => view.held.has(id)}
         changedFields={changedFields}
+        changedRelationshipFields={dependencyFields}
         labelLines={packageLabelLines}
         prose={entity => entity.kind === 'transitive'}
         compact={isCompactSummary}

@@ -9,12 +9,12 @@ you can pass `--definition-directory .projections` to use the alternative
 location. Discovery reads each folder's `projection.json` from **both**
 directories, sorts them by ID, and rejects a `projection.json` whose `id` isn't
 its folder's name, duplicate IDs (even if the files are identical), symlinked
-definitions or parent directories, and unknown configuration fields. For one
-release it also reads `.json` files directly in either directory, the deprecated
-flat layout, with a warning that names `projections migrate`; an ID defined in
-both layouts is a duplicate. Deeper directories are never searched for
-definitions. Projection IDs and renderer names must be filename-safe, while
-entity IDs can be any valid Unicode string allowed by the engine.
+definitions or parent directories, and unknown configuration fields. A `.json`
+file directly in either directory, other than `environment.json`, is in the flat
+layout, which is no longer read: it is an invalid definition that names
+`projections migrate`. Deeper directories are never searched for definitions.
+Projection IDs and renderer names must be filename-safe, while entity IDs can be
+any valid Unicode string allowed by the engine.
 
 When a repository has no definitions of its own, Projections falls back to the
 built-in default `workspace-dependencies` with a root `package.json`; otherwise
@@ -109,7 +109,8 @@ definition explicitly requires a skipped path—such as a declared source or
 extractor program inside a submodule—extraction fails and names the submodule.
 On Windows, symlinks are skipped the same way because creating them requires
 Developer Mode or administrator rights; extractors that depend on symlinks
-should run on Unix or inside a container.
+should run on Unix or inside a container. A runtime that can't read without
+following links gets [a copy with no links in it](link-free.md).
 
 File names follow the runner's platform. On macOS and Linux, any name Git can
 track is written as is, including names with `:` or `\`. On Windows, Projections
@@ -350,12 +351,12 @@ the tree if the CLI exits abruptly). Ctrl+C, Ctrl+Break, and console close
 cancel cleanly just like SIGINT and SIGTERM.
 
 Temporary copies are capped at 50,000 files and 256 MiB (override the byte limit
-with `PROJECTIONS_MAX_COPY_BYTES`) with no truncation-to-success. If a revision
-exceeds that cap, the runner copies only the definition's scope plus its own
-files (definition directories, declared sources, and command paths) when a scope
-is declared and records that in provenance; without a scope, the run fails and
-names `execution.scope`. Revisions read in place or from Git objects have no
-copy cap.
+with `PROJECTIONS_MAX_COPY_BYTES`; no setting raises the file limit) with no
+truncation-to-success. If a revision exceeds that cap, the runner copies only
+the definition's scope plus its own files (definition directories, declared
+sources, and command paths) when a scope is declared and records that in
+provenance; without a scope, the run fails and names `execution.scope`.
+Revisions read in place or from Git objects have no copy cap.
 
 ## Partial and shallow clones
 
@@ -366,8 +367,9 @@ extractor reads a commit from Git objects, and before the runner copies a commit
 out (for a fresh workspace or a container), the runner fetches the files the
 commit holds within the definition's scope that the clone lacks, in one request,
 and that time doesn't count against the extractor's timeout. If that fetch
-fails, each file is still fetched as it's read. A tool that reads other files,
-or reads them another way, still fetches them one at a time, within its timeout.
+fails, a Rust built-in still fetches each file as it reads it, but an SDK's
+extractor fails until the files are fetched as below. A tool that reads other
+files, or reads them another way, still fetches each one within its timeout.
 
 When an extractor in a partial clone times out, or fails because Git couldn't
 fetch a file, the error says the clone is partial and how to fetch everything at
@@ -428,11 +430,8 @@ CI runner or a laptop has, so a runaway extraction fails rather than the
 machine.
 
 The ceiling counts only that process, never the tools it starts, such as the Go,
-.NET or Node helpers some built-ins run, which their timeout bounds instead.
-It's what bounds a built-in's [conventions](../contracts/conventions.md): their
-CEL hooks run in that process, where a cost budget bounds the work they do and
-this ceiling bounds the memory. A custom extractor isn't measured: it relies on
-its own limits.
+.NET, Node, Python or Ruby programs some built-ins run, which their timeout
+bounds instead. A custom extractor isn't measured: it relies on its own limits.
 
 What an extractor writes to stderr never fails it, however long. The runner
 keeps the last 1 MiB, which errors show, and writes all of it to a log under the
@@ -440,7 +439,7 @@ per-user cache's `logs/` directory, which keeps the latest 32 logs and none
 older than 14 days; an error names the log. Outside CI, a failed extraction's
 whole error, its stderr with URL credentials removed, is a log of its own there
 too, which the failure names
-([the failure's log](../contracts/extractors.md#the-failures-log)).
+([the failure's log](../contracts/extractor-failure-log.md)).
 
 ## Scopes
 
@@ -460,7 +459,9 @@ matching file or directory added later is in scope, and everything below names
 those paths (`repository.scope`, a sparse workspace, `check`'s copy and the
 cache key), whichever SDK an extractor bundles. A directory a glob matches holds
 everything in it, as `packages/features/**/tasker/trigger` does. A glob that
-matches nothing reads nothing.
+matches nothing reads nothing. Alternatives (`{a,b}`) nest 124 deep at most, and
+a glob's regular expression 250 levels: the runner refuses a deeper one in a
+definition, and SDKs match one in `repository.declaredScope` as its path alone.
 
 A few built-ins infer a default scope from their inputs: `github-actions-jobs`
 scopes to its `workflowPath`, `prisma-schema` to the `schema`, `schemas`, or
@@ -488,7 +489,11 @@ enforced or verified:
   could read that source from your working tree, so `check` warns and names the
   package rather than verifying the scope, and drops any earlier verification.
   Its "Reads through repository.root" step warns the same way when such a
-  package is outside the extractor's own code. CI runs `check` as well.
+  package is outside the extractor's own code and that code (with what its
+  command evaluates or preloads) imports it, or a package it imports depends on
+  it; executables count when it names `npx`, `yarn` or `.bin`. What it can't
+  read (`import(name)`, `require.resolve`, a shell, a path through
+  `node_modules`, Node run another way) counts every such package. CI runs it.
 
 When a scope is enforced (a built-in reading through the SDK) or verified, the
 [extraction cache](caches.md#extraction-cache) keys the extraction by the

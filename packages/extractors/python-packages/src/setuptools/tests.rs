@@ -147,6 +147,67 @@ fn a_computed_install_requires_is_unread_where_it_is_passed() {
 }
 
 #[test]
+fn a_module_level_name_bound_once_to_a_literal_is_read_where_it_is_bound() {
+    let setup = "from setuptools import setup\n\nrequires = [\n    'botocore>=1.45.7,<1.46.0',\n    'jmespath>=0.7.1,<2.0.0',\n]\nEXTRAS = {'crt': ['awscrt==0.23.8']}; VERSION = '1.0'\n\nif __name__ == '__main__':\n    setup(\n        name='demo',\n        install_requires=requires,\n        extras_require=EXTRAS,\n    )\n";
+    let (declarations, declares, unread) = declared(None, &[("setup.py", setup)]);
+    assert_eq!(
+        declarations,
+        [
+            "dependencies - botocore >=1.45.7,<1.46.0 - @setup.py:4",
+            "dependencies - jmespath >=0.7.1,<2.0.0 - @setup.py:5",
+            "optionalDependencies crt awscrt ==0.23.8 - @setup.py:7",
+        ]
+    );
+    assert!(declares && unread.is_empty(), "{unread:?}");
+}
+
+#[test]
+fn a_name_bound_more_than_once_or_changed_stays_computed() {
+    let requires = "requires = ['numpy']\n";
+    for (case, around) in [
+        ("rebound", format!("{requires}requires = ['pandas']\n")),
+        ("augmented", format!("{requires}requires += ['pandas']\n")),
+        ("floor-divided", format!("{requires}requires //= 2\n")),
+        ("appended", format!("{requires}requires.append('pandas')\n")),
+        ("item assigned", format!("{requires}requires[0] = 'pandas'\n")),
+        ("unpacked", format!("{requires}other, requires = [], ['pandas']\n")),
+        ("chained", "requires = base = ['numpy']\n".to_owned()),
+        ("conditional", "if True:\n    requires = ['numpy']\n".to_owned()),
+        ("conditional too", format!("{requires}if WINDOWS:\n    requires = ['pywin32']\n")),
+        ("looped", format!("{requires}for requires in [[]]:\n    pass\n")),
+        ("imported", format!("{requires}from deps import requires\n")),
+        ("a parameter", format!("{requires}def build(requires):\n    pass\n")),
+        ("deleted", format!("{requires}del requires\n")),
+        (
+            "unpacked in a loop",
+            format!("{requires}for _, requires in [(None, ['pandas'])]:\n    pass\n"),
+        ),
+        ("aliased", format!("{requires}alias = requires\nalias.append('pandas')\n")),
+        ("passed to a call", format!("{requires}add_extras(requires)\n")),
+        ("after a semicolon", "VERSION = '1'; requires = ['numpy']\n".to_owned()),
+        (
+            "under a one-line if",
+            "if WINDOWS: VERSION = '1'; requires = ['numpy']\n".to_owned(),
+        ),
+        ("computed", "requires = load('requirements.txt')\n".to_owned()),
+        ("continued", "requires = \\\n    load()\n".to_owned()),
+        ("never bound", String::new()),
+    ] {
+        let setup = format!("from setuptools import setup\n{around}setup(\n    install_requires=requires,\n)\n");
+        let (declarations, declares, unread) = declared(None, &[("setup.py", &setup)]);
+        assert!(declarations.is_empty(), "{case}: {declarations:?}");
+        assert!(declares, "{case}");
+        assert!(
+            unread.len() == 1 && unread[0].contains("passes install_requires to setup() as a value it computes"),
+            "{case}: {unread:?}"
+        );
+    }
+    // A name metadata keywords pass isn't resolved: only requirements are.
+    let setup = "from setuptools import setup\nNAME = 'demo'\nsetup(name=NAME, install_requires=[])\n";
+    assert_eq!(metadata_of(None, &[("setup.py", setup)]), (None, None));
+}
+
+#[test]
 fn setup_cfg_lists_lines_or_semicolon_separated_items_and_file_directives() {
     let cfg = "[metadata]\nname = demo\n\n[options]\npackages = find:\nInstall-Requires =\n    numpy>=1.20\n    # a comment\n    pandas ; python_version >= '3.9'\n\n[options.extras_require]\nplot = matplotlib; seaborn\ndocs = file: docs/requirements.txt\n";
     let docs = "# for the docs\nsphinx>=7  # the builder\n-r base.txt\n";
@@ -284,4 +345,73 @@ fn setup_cfg_values_continue_only_deeper_than_their_option_past_comments() {
         declarations,
         ["dependencies - numpy - - @setup.cfg:3", "dependencies - pandas - - @setup.cfg:7"]
     );
+}
+
+/// The name and `requires-python` setuptools gives the project in `files`, beside the `pyproject.toml` `manifest`.
+fn metadata_of(manifest: Option<&str>, files: &[(&str, &str)]) -> (Option<String>, Option<String>) {
+    let files: BTreeMap<String, String> = files.iter().map(|(path, text)| (path.to_string(), text.to_string())).collect();
+    let manifest = manifest.map(|text| Manifest {
+        path: "pyproject.toml".into(),
+        document: toml::from_str(text).unwrap(),
+    });
+    let read = |path: &str| Ok(files.get(path).cloned());
+    let setuptools = read_setuptools(manifest.as_ref(), &read);
+    (setuptools.name, setuptools.requires_python)
+}
+
+#[test]
+fn a_literal_name_and_python_requires_are_read_from_setup_py_or_setup_cfg() {
+    let both = |name: &str, requires: &str| (Some(name.to_owned()), Some(requires.to_owned()));
+    let setup = "from setuptools import setup\nsetup(\n    name='Demo_Lib',\n    python_requires=\">=3.9\",\n)\n";
+    assert_eq!(metadata_of(Some(BUILD_SYSTEM), &[("setup.py", setup)]), both("Demo_Lib", ">=3.9"));
+    let cfg = "[metadata]\nname = demo\n\n[options]\npython-requires = >=3.8\n";
+    assert_eq!(metadata_of(None, &[("setup.cfg", cfg)]), both("demo", ">=3.8"));
+    // A keyword setup.py passes overrides setup.cfg's, unless it is empty, which setuptools fills from setup.cfg.
+    let setup = "from setuptools import setup\nsetup(name='from-py', python_requires='')\n";
+    assert_eq!(
+        metadata_of(None, &[("setup.py", setup), ("setup.cfg", cfg)]),
+        both("from-py", ">=3.8")
+    );
+}
+
+#[test]
+fn a_computed_name_or_python_requires_is_not_read() {
+    let cfg = "[metadata]\nname = demo\n\n[options]\npython_requires = >=3.8\n";
+    let setup = "from setuptools import setup\nNAME = 'demo'\nsetup(name=NAME, python_requires=f'>={MINIMUM}')\n";
+    assert_eq!(metadata_of(None, &[("setup.py", setup), ("setup.cfg", cfg)]), (None, None));
+    let setup = "from setuptools import setup\nsetup(name=['demo'], python_requires='>=' + '3.9')\n";
+    assert_eq!(metadata_of(None, &[("setup.py", setup)]), (None, None));
+}
+
+#[test]
+fn project_names_the_project_and_its_requires_python_unless_dynamic() {
+    let setup = "from setuptools import setup\nsetup(name='other', python_requires='>=3.9')\n";
+    let project = "[project]\nname = \"demo\"\nrequires-python = \">=3.10\"\n";
+    assert_eq!(metadata_of(Some(project), &[("setup.py", setup)]), (None, None));
+    let dynamic = "[project]\nname = \"demo\"\ndynamic = [\"requires-python\"]\n";
+    assert_eq!(metadata_of(Some(dynamic), &[("setup.py", setup)]), (None, Some(">=3.9".to_owned())));
+    let poetry = "[tool.poetry]\nname = \"demo\"\n";
+    assert_eq!(metadata_of(Some(poetry), &[("setup.py", setup)]), (None, None));
+}
+
+#[test]
+fn the_packages_setup_py_passes_are_read_without_running_it() {
+    let passed = |arguments: &str| {
+        packages(&format!(
+            "from setuptools import setup\nsetup(\n    name='x',\n    {arguments},\n)\n"
+        ))
+    };
+    assert_eq!(
+        passed("packages=find_packages()"),
+        Some((4, Packages::Found("find_packages".into())))
+    );
+    assert_eq!(
+        passed("packages=setuptools.find_namespace_packages(where='src', exclude=['tests*'])"),
+        Some((4, Packages::Found("setuptools.find_namespace_packages".into())))
+    );
+    assert_eq!(passed("packages=['acme', 'acme.client']"), Some((4, Packages::Listed(2))));
+    assert_eq!(passed("packages=find_packages() + ['extra']"), Some((4, Packages::Computed)));
+    assert_eq!(passed("packages=PACKAGES"), Some((4, Packages::Computed)));
+    assert_eq!(passed("packages=[]"), None);
+    assert_eq!(passed("py_modules=['acme']"), None);
 }

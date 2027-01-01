@@ -6,8 +6,10 @@ description: The Python extractor SDK, githubnext-projections, which the CLI als
 
 `githubnext-projections` is the Python library for writing a Projections
 [extractor](../../../docs/contracts/extractors.md): a process that reads one
-extractor request on stdin and writes one extraction on stdout. Its
-`projections` module does what
+extractor request on stdin and
+[publishes](../../../docs/contracts/extractor-result.md) one extraction to the
+file the request names, so stdout is free for any output (`log()` writes
+diagnostics to stderr). Its `projections` module does what
 [`@githubnext/projections-sdk/extractor`](../../sdk/README.md) does for
 TypeScript: it reads the request, with accessors for what extractors usually
 read, and writes the extraction with the protocol's fields filled in and its
@@ -32,13 +34,69 @@ which writes one in Python.
 ## Pin it
 
 Install the SDK in the environment your extractor runs in, at the release of the
-Projections that runs it (see [Versions](#versions)). It isn't on PyPI yet; pip
-and uv install it from the release's tag, `vX.Y.Z` for the version
-`projections --version` prints:
+Projections that runs it (see [Versions](#versions)): `X.Y.Z` below is the
+version `projections --version` prints. It isn't on PyPI yet, so take it from
+the release ([install it from a release](#install-it-from-a-release)), or have
+pip or uv install it from the release's tag:
 
 ```sh
 pip install "githubnext-projections @ git+https://github.com/githubnext/projections@vX.Y.Z#subdirectory=packages/cli/python"
 ```
+
+### Install it from a release
+
+Each release attaches the SDK's wheel and those of the built-ins' libraries
+([`githubnext-projections-django`](../../extractors/sdk-python/django/README.md)
+and
+[`githubnext-projections-python`](../../extractors/sdk-python/python/README.md)),
+with an sdist of each, at the CLI's version, each with a `.sha256` and the
+attestation the release's approval made. Keep the wheels in a directory of their
+own in your repository, such as `wheels/`, holding one release's and nothing
+else. This script downloads a release's into a fresh directory, checks that the
+release approval at that version's tag attested each one, and only then replaces
+`wheels/` with them, so upgrading leaves no older release's behind; at the first
+wheel that fails, it stops and leaves `wheels/` as it was:
+
+```sh
+#!/usr/bin/env bash
+set -euo pipefail
+version=X.Y.Z # the version of the CLI that runs your extractor
+repository=githubnext/projections
+signer="https://github.com/$repository/.github/workflows/release-approval.yml@refs/tags/v$version"
+download=$(mktemp -d)
+trap 'rm -rf "$download"' EXIT
+gh release download "v$version" --repo "$repository" --dir "$download" --pattern 'githubnext_projections*.whl'
+for wheel in "$download"/*.whl; do
+  # gh's --signer-workflow matches a prefix (up to gh 2.101.0), so the certificate's exact identity is checked too.
+  if ! gh attestation verify "$wheel" --repo "$repository" \
+    --signer-workflow "$repository/.github/workflows/release-approval.yml" --source-ref "refs/tags/v$version" \
+    --format json | jq -e --arg signer "$signer" --arg ref "refs/tags/v$version" \
+    'length > 0 and all(.[]; .verificationResult.signature.certificate
+      | .subjectAlternativeName == $signer and .sourceRepositoryRef == $ref)' > /dev/null; then
+    echo "$(basename "$wheel") isn't attested by the v$version release's approval; wheels/ is unchanged" >&2
+    exit 1
+  fi
+done
+rm -rf wheels
+mkdir wheels
+cp "$download"/*.whl wheels/
+```
+
+Then install them from there alone, at the release's version, with `--no-index`
+so pip never takes a same-named wheel from an index instead of the ones you
+verified (install your other requirements in a pip command of their own):
+
+```sh
+python3 -m pip install --no-index --find-links wheels "githubnext-projections==X.Y.Z"
+```
+
+A library requires the SDK at exactly its own version, which pip finds in the
+same directory:
+`python3 -m pip install --no-index --find-links wheels "githubnext-projections-django==X.Y.Z"`.
+Once they publish to PyPI, drop `--no-index --find-links wheels` and the
+downloads; then the CLI stops bundling the SDK and the Python extractors.
+Maintainers: [PyPI publishing](../../../docs/maintainers/pypi-publishing.md)
+says how the distributions are built, checked and published.
 
 Without one, the extractor still runs: the CLI bundles the same module and falls
 back to it when nothing installed provides `projections`, so a Python extractor
@@ -62,7 +120,31 @@ path may leave the project with `..`, but never the repository; a refused one
 raises `ExtractorInputError`, saying why. `request.run()` runs a tool with an
 argument list, never through a shell: trust checked first, the runner's
 environment, stdout bounded, and a failure the summary names in the SDK's words,
-led by the `purpose` you give it.
+led by the `purpose` you give it. A summary in the SDK's words is also in the
+failure report as `words`, messages of the SDKs' catalog
+(`packages/extractors/sdk/messages/en.json`), so a viewer can say it in their
+language; one from `fail()`, or with `set_summaries("messages")`, has none.
+
+To list a checkout or read a commit from Git objects, the SDK runs Git: the one
+the `PROJECTIONS_GIT` variable names, by its absolute path, when it is set, else
+`git` on `PATH`. The runner sets it, for a built-in it runs without `--trust`,
+to the Git it found on `PATH` outside the examined repository, or to `-` when it
+found none: then whatever needs Git fails ("git is needed on PATH, outside the
+repository: install Git") and never runs one by name. You don't set it.
+
+A built-in that declares `access: files` may be given a commit as Git objects,
+with nothing on disk (`repository.mode` `git-objects`): `request.files()` lists
+its tree and `request.read_text()` and `request.read_bytes()` read its blobs
+with `git`, as the Rust SDK does. A symbolic link is listed but never read, and
+a submodule isn't a file. `request.root` and `request.resolve_path()`, which
+need a directory, say the request has no `repository.root`.
+
+On Windows, a `.cmd` or `.bat` tool refuses arguments containing
+`" % & | < > ^ !` or a line break, identifying the argument's position without
+its contents: those characters cannot be passed literally to a batch file. Use a
+program rather than a batch file, or explicitly run `cmd.exe` with an authored
+command line. Python's shell-free tool lookup does not use `PATHEXT` to turn a
+bare tool name into a batch file.
 
 ## Build it from stages
 

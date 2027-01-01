@@ -3,7 +3,8 @@
   display: inline-flex;
   align-items: center;
   height: var(--projections-label-height);
-  padding: 0 var(--projections-label-padding-x);
+  padding-block: 0;
+  padding-inline: var(--projections-label-padding-x);
   font-size: var(--projections-label-font-size);
   font-weight: var(--projections-label-font-weight);
   line-height: 1;
@@ -13,7 +14,7 @@
   vertical-align: middle;
 }
 .badge + .badge {
-  margin-left: var(--projections-space-1);
+  margin-inline-start: var(--projections-space-1);
 }
 .badge.added {
   color: var(--green);
@@ -125,10 +126,11 @@
   padding-block: 0;
 }
 /*
- * Centred on whole pixels (`pk-pixel-centred`): a box its container centres down (`align-items: center`), whose
+ * Centered on whole pixels (`pk-pixel-centered`, or `pk-pixel-centred`, its earlier spelling, until 0.17.0:
+ * deprecations: renderer-uk-names): a box its container centres down (`align-items: center`), whose
  * container's height needn't be whole or even, such as a table row as tall as its wrapped lines, moves up to the whole
  * pixel at or above its centre, as a table cell centres an odd leftover, so the pills or icon in it are drawn on whole
- * pixels (the centred-pixels check) however tall the row and the box are. It lands the whole pixels below its
+ * pixels (the centered-pixels check) however tall the row and the box are. It lands the whole pixels below its
  * container's middle, rounded down, less the whole pixels above its own, rounded down: its container's half comes from
  * `top` (a percentage of the container's height), its own from `translate` (a percentage of its own box), so neither
  * height is declared, and a box as tall as its container stays where it is. Its container has a definite height (a grid
@@ -140,12 +142,14 @@
  * the change is as tall as its tallest pill, whole, where an arrow in another font on the pills' baseline would stick
  * out of their line by a fraction of a pixel and carry them off whole pixels.
  */
+.pk .pk-pixel-centered,
 .pk .pk-pixel-centred,
 .pk .pk-table-reserve > * {
   position: relative;
-  top: calc(round(down, 50%, 1px) - 50%);
+  inset-block-start: calc(round(down, 50%, 1px) - 50%);
   translate: 0 calc(50% - round(down, 50%, 1px));
 }
+.pk .pk-value-change.pk-pixel-centered,
 .pk .pk-value-change.pk-pixel-centred {
   align-items: center;
 }
@@ -165,7 +169,14 @@
  */
 .pk {
   --pk-footer-height: calc(var(--projections-font-size-xs) * 1.5);
-  --pk-status-width: 11ch;
+  /*
+   * Room for `~ Modified`, and for a renderer's longer status words (`--pk-status-extra`, set by the shell) up to a third
+   * of the frame's width, so a long word never crowds a narrow pane's names and values: past that it ends in an
+   * ellipsis, the whole status its tooltip (`StatusText`).
+   */
+  --pk-status-width: max(11ch, min(calc(11ch + var(--pk-status-extra, 0ch)), var(--pk-status-most)));
+  /* The most a renderer's own status words widen a status: a third of the frame. */
+  --pk-status-most: 33vi;
 }
 .pk-change-footer {
   display: flex;
@@ -206,10 +217,10 @@
   text-overflow: ellipsis;
 }
 /*
- * A status of several parts (Renamed, Modified) in a holder that grows with it (a table's Change column, a row) wraps
- * between its parts, each whole on its line, rather than running past its width, where its last parts would be cut off
- * unseen. A part never breaks inside: its icon stays with its word. A fixed-height strip (`.pk-change-footer`) keeps
- * one line instead, below.
+ * A status is one icon and one string (`statusLine`). In a holder that grows with it (a table's Change column, a row)
+ * a string wider than its width (`Renamed and modified`) wraps between its words beside its icon,
+ * rather than running past its width, where its last words would be cut off unseen. A fixed-height strip
+ * (`.pk-change-footer`) keeps one line instead, below.
  */
 .pk-change-status {
   white-space: normal;
@@ -221,6 +232,38 @@
 }
 .pk-status-part {
   white-space: nowrap;
+}
+/* Its words wrap beside its icon; a table's Change column widens instead (table.css). */
+.pk-change-status:not(.pk-table-status > *) .pk-status-part {
+  min-width: 0;
+  white-space: normal;
+}
+.pk-change-status .pk-status-part > .pk-icon {
+  flex: none;
+}
+/*
+ * A status cut short (`data-status-cut`: a renderer's word wider than the room, measured by `StatusText`) keeps each
+ * part's icon and ends its word in an ellipsis, the whole status its tooltip. Only then: clipping a word that fits would
+ * cut off its last glyph's overhang.
+ */
+.pk-change-status [data-status-cut] .pk-status-part {
+  min-width: 0;
+  max-width: 100%;
+}
+.pk-change-status [data-status-cut] .pk-status-part > .pk-icon {
+  flex: none;
+}
+.pk-change-status [data-status-cut] .pk-status-part > .pk-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/*
+ * A renderer's own words (`data-kit-words`) widen a table's Change column, a `max-content` track (table.css), only to `--pk-status-most`, so a long word never crowds a
+ * narrow pane's names and values: past that it ends in an ellipsis, the whole status its tooltip (`StatusText`).
+ */
+.pk[data-kit-words] .pk-table-status > .pk-change-status {
+  max-width: max(var(--pk-status-width), var(--pk-status-most));
 }
 /*
  * A footer strip is one line high, reserved whether or not it shows anything, so a status there never wraps. Where its
@@ -318,7 +361,7 @@
  */
 .pk-truncate-start {
   direction: rtl;
-  text-align: left;
+  text-align: start;
 }
 .pk-truncate-start > .pk-label-runs {
   direction: ltr;

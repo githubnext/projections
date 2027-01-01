@@ -65,3 +65,61 @@ test("a tag's slot moves from one wrap to the other; one only either wrap places
   assert.deepEqual(half.slots.get('a'), was.slots.get('a'), 'the leaving tag fades where it was')
   assert.deepEqual(movedTags(was, now, 1).slots.get('b'), now.slots.get('b'))
 })
+
+test("a link's shaft runs into its arrowhead in one straight piece, however short a stub its last turn leaves", async () => {
+  const {linkPath} = await import('../node_modules/.cache/test/link-geometry.js')
+  // database/expression-index's foreign key as switching to All moves its row from 54 to 86: partway, the S's shallow
+  // turns stop a unit or two short of the lead-in, a stub that drawn on its own reads as part of the turn.
+  const pieces = []
+  for (let step = 0; step <= 320; step++) {
+    const y = 54 + step / 10
+    const link = {
+      points: [
+        {x: 506, y},
+        {x: 440, y: 54},
+      ],
+      sides: ['left', 'right'],
+      shape: 'curved',
+      tracks: [0],
+    }
+    const numbers = linkPath(link)
+      .match(/-?\d+(\.\d+)?/gu)
+      .map(Number)
+    const points = []
+    for (let index = 0; index + 1 < numbers.length; index += 2) points.push({x: numbers[index], y: numbers[index + 1]})
+    // Cubics after the move to the first point, by their four points; those straight along the arrowhead's line.
+    const straight = []
+    for (let index = 0; index + 3 < points.length; index += 3) straight.push(points.slice(index, index + 4).every(point => point.y === 54))
+    const last = straight.lastIndexOf(false)
+    if (y > 54 && straight.length - 1 - last !== 1) pieces.push(`y ${y}: ${straight.length - 1 - last}`)
+  }
+  assert.deepEqual(pieces, [])
+})
+
+test("a link only one scope draws is as present at the move's end as its frame draws it, its turns' room counted once", async () => {
+  const {morphSchemaFrame} = await import('../node_modules/.cache/test/morph.js')
+  const card = (id, x) => ({...frame().tables[0], change: {id}, box: {x, y: 0, width: 200, height: 80}, columns: []})
+  // Two cards close side by side: the link between them has little room to turn, so its frame draws it faint.
+  const tables = [card('a', 0), card('b', 230)]
+  const link = {
+    key: 'b>a',
+    relationship: 'b>a',
+    dependent: 'b',
+    principal: 'a',
+    sides: ['left', 'right'],
+    shape: 'curved',
+    points: [
+      {x: 230, y: 40},
+      {x: 200, y: 60},
+    ],
+    tracks: [0],
+    opacity: 0.4,
+  }
+  const without = {...frame(), tables}
+  const withLink = {...frame(), tables, links: [link]}
+  const near = (value, expected) => Math.abs(value - expected) < 0.01
+  const arriving = morphSchemaFrame(without, withLink, 0.999).links[0].opacity
+  assert.ok(near(arriving, 0.4), `arrives at ${arriving}`)
+  const leaving = morphSchemaFrame(withLink, without, 0.001).links[0].opacity
+  assert.ok(near(leaving, 0.4), `leaves from ${leaving}`)
+})

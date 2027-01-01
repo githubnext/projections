@@ -1,6 +1,7 @@
 // What every CLI document shares: its kind and version, and the failure reports and diagnostics several carry.
 import Type, {type TProperties, type TSchema} from 'typebox'
 import {Closed, define} from './support.js'
+import {type StructuredMessage, wordsSchema} from './words.js'
 
 /** A non-negative safe integer. */
 export const Count = Type.Integer({minimum: 0, maximum: Number.MAX_SAFE_INTEGER})
@@ -11,9 +12,19 @@ export const Sha256Digest = Type.String({pattern: '^sha256:[0-9a-f]{64}$'})
 /** A value the CLI passes through from another component without shaping it here. */
 export const Passed = (description: string) => Type.Unknown({description})
 
-/** A CLI document's kind and version: `format` names it, `version` is its major version. */
+/** A CLI document's kind and version: `format` names it, and `version`, its major version, is 0. */
 export function Document<F extends string, P extends TProperties>(format: F, properties: P, options: {description: string}) {
-  return Closed({format: Type.Literal(format), version: Type.Literal(0), ...properties}, options)
+  return VersionedDocument(format, 0, properties, options)
+}
+
+/** A CLI document of a later major version: `format` names it, and `version` is that version, exactly. */
+export function VersionedDocument<F extends string, V extends number, P extends TProperties>(
+  format: F,
+  version: V,
+  properties: P,
+  options: {description: string},
+) {
+  return Closed({format: Type.Literal(format), version: Type.Literal(version), ...properties}, options)
 }
 
 // Errors ---------------------------------------------------------------------------------------------------------
@@ -52,11 +63,26 @@ export const CliErrorReportSchema = define(
   'report',
   Closed(
     {
-      code: Type.Enum(['TRUST_REQUIRED', 'EXTRACTOR_FAILED', 'INVALID_EXTRACTION', 'INVALID_INPUT', 'INVALID_DEFINITION', 'ERROR']),
+      code: Type.Enum([
+        'TRUST_REQUIRED',
+        'INSTALL_NEEDS_NETWORK',
+        'EXTRACTOR_FAILED',
+        'INVALID_EXTRACTION',
+        'INVALID_INPUT',
+        'INVALID_DEFINITION',
+        'ERROR',
+      ]),
       message: Type.String(),
       hint: Type.Optional(Type.String({description: 'What to do next.'})),
       diagnostics: Type.Array(CliDiagnosticSchema),
       stderr: Type.Optional(Type.String({description: "A failed extractor's standard error, for `EXTRACTOR_FAILED`."})),
+      words: Type.Optional(
+        Type.Unsafe<StructuredMessage[]>({
+          ...wordsSchema,
+          description:
+            "For `EXTRACTOR_FAILED`, the failure summary the extractor reported, as messages of the extractor SDKs' catalog (`packages/extractors/sdk/messages/en.json`), shown in order, when its SDK said it in its own words: a viewer words them in its language in place of the summary within `message`. Absent for a summary in the extractor's own words.",
+        }),
+      ),
     },
     {description: 'What failed (a stable code), where, the evidence and what to do next.'},
   ),

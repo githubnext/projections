@@ -8,7 +8,7 @@ import {scenarios} from './scenarios.js'
 
 // Every scenario's animation, scrubbed in 1% steps from Before to After and back, on a desktop and a phone: a
 // relationship drawn in full between the same two cards at both ends is drawn in full throughout (`droppedEdges`), but
-// for those `known-fades.json` lists and those passing a card on opposite sides (decision 0054). The same scenarios the kit-routing projection extracts, against the same list.
+// for those `known-fades.json` lists and those passing a card on opposite sides (the kit's round-card exception). The same scenarios the kit-routing projection extracts, against the same list.
 // One test per scenario, so each has its own time and its own page.
 for (const {key} of scenarios) {
   test(`${key}: a relationship drawn at both ends stays drawn while the cards move`, async ({page}, info) => {

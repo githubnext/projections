@@ -27,12 +27,12 @@ pub(super) fn declarations(value: &Value, path: &str) -> Result<Vec<Declaration>
     for (index, item) in items.iter().enumerate() {
         let item_path = pointer(path, &index.to_string());
         let declaration = declaration(item, &item_path)?;
-        let kinds = declaration.kinds.as_ref();
+        // The sorted kinds list itself, never a joined string: a kind may hold
+        // any character a separator could be.
         let key = (
             declaration.collection,
             declaration.path.as_str().to_owned(),
-            kinds.cloned().unwrap_or_default().join("\u{0}"),
-            kinds.is_some(),
+            declaration.kinds.clone(),
         );
         if !seen.insert(key) {
             return Err(fail(
@@ -127,7 +127,7 @@ fn generated_basis(item: &Value, item_path: &str, path: &[Segment]) -> Result<Op
 }
 
 /// A declaration's kinds, unique and sorted.
-fn kinds(value: &Value, kinds_path: &str) -> Result<Vec<String>, Failure> {
+pub(super) fn kinds(value: &Value, kinds_path: &str) -> Result<Vec<String>, Failure> {
     let values = array(value, kinds_path)?;
     if values.is_empty() {
         return Err(fail(

@@ -1,5 +1,6 @@
 import type {CardBox, EdgeMeasurement} from './edges.js'
 import type {FrameMeasurement} from './frame.js'
+import {levelWith} from './course-level.ts'
 
 /** An edge drawn at least this opaque is drawn in full. */
 const fullyDrawn = 0.999
@@ -40,12 +41,15 @@ const oppositeSides = new Map([
 
 /**
  * Which side of `card` a course passes: run from beyond one end of the card to beyond the other, every point level with
- * the card lying to one side of it. Undefined when it doesn't pass the card that way.
+ * the card lying to one side of it. The points level with it include where each step of the course crosses either end
+ * of the card's span, so a sparse course that cuts through the card between its points never reads as passing beside
+ * it. Undefined when it doesn't pass the card that way.
  */
 function sideOf(course: readonly Point[], card: CardBox): string | undefined {
   const along = (axis: 'x' | 'y', low: number, high: number, across: 'x' | 'y', before: number, after: number, names: [string, string]) => {
     if (!course.some(point => point[axis] < low) || !course.some(point => point[axis] > high)) return undefined
-    const level = course.filter(point => point[axis] >= low && point[axis] <= high)
+    // Never empty: running from beyond one end to beyond the other, the course crosses both.
+    const level = levelWith(course, axis, low, high)
     if (level.every(point => point[across] < before)) return names[0]
     if (level.every(point => point[across] > after)) return names[1]
     return undefined
@@ -57,7 +61,7 @@ function sideOf(course: readonly Point[], card: CardBox): string | undefined {
 }
 
 /**
- * The deliberate exception to a relationship staying drawn while it moves (decision 0054): where the two layouts a move
+ * The deliberate exception to a relationship staying drawn while it moves (the round-card exception in the kit routes guide): where the two layouts a move
  * runs between route it past a card both draw, but on opposite sides, any route between would cross the card, so it
  * fades out on one course and in on the other instead. True when, of the frames holding courses and cards (at progress
  * 0 and 1, and where the renderer holds still between), the nearest either side of `progress` that draw it in full
@@ -119,7 +123,7 @@ export function droppedEdges(frames: readonly EdgeFrame[], known: KnownFades = {
   for (const id of Object.keys(known)) {
     if (!dropping.has(id)) failures.push(`known drop ${id} is drawn in full throughout: take it off known-fades.json`)
     else if (!uncovered.has(id)) {
-      failures.push(`known drop ${id} passes a card on opposite sides (decision 0054): take it off known-fades.json`)
+      failures.push(`known drop ${id} passes a card on opposite sides: take it off known-fades.json`)
     }
   }
   return failures

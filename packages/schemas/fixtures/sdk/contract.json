@@ -6,7 +6,12 @@
     {"language":"python","title":"Python"},
     {"language":"rust","title":"Rust"},
     {"language":"go","title":"Go"},
-    {"language":"dotnet","title":"C#"}
+    {"language":"dotnet","title":"C#"},
+    {"language":"java","title":"Java"},
+    {"language":"swift","title":"Swift"},
+    {"language":"elixir","title":"Elixir"},
+    {"language":"php","title":"PHP"},
+    {"language":"ruby","title":"Ruby"}
   ],
   "constants": [
     {
@@ -204,6 +209,12 @@
       "placeholders": {"function":"the SDK's name for writing the extraction"}
     },
     {
+      "name": "resultTooLarge",
+      "when": "the extraction is larger than the request's `result.maxBytes`",
+      "template": "The extraction is {bytes} bytes, more than the {maxBytes} the runner reads; raise execution.maxOutputBytes or extract less",
+      "placeholders": {"bytes":"the extraction's size, in UTF-8 bytes","maxBytes":"the request's `result.maxBytes`"}
+    },
+    {
       "name": "anchorInvalid",
       "when": "a subject anchor is empty or not a path",
       "template": "An anchor of the subject is a nonempty project-relative path or glob, not {anchor}",
@@ -321,6 +332,51 @@
       "placeholders": {"id":"the value, quoted as JSON"}
     },
     {
+      "name": "wellFormedItemField",
+      "when": "an item of an extraction the harness reads has a field the extraction schema does not define",
+      "template": "Extraction is not well formed: {item} has no field {field}",
+      "placeholders": {
+        "item": "the item as a JSON Pointer, such as `/entities/0`",
+        "field": "the field's name, as text: the first in code point order when it has several"
+      }
+    },
+    {
+      "name": "wellFormedNesting",
+      "when": "an extraction the harness reads nests a value deeper than 50 levels, the document being level 0",
+      "template": "Extraction JSON nesting exceeds 50 levels",
+      "placeholders": {}
+    },
+    {
+      "name": "wellFormedNumber",
+      "when": "an extraction the harness reads holds a number beyond the safe integers outside free-form data, where none is written exactly",
+      "template": "Extraction is not well formed: {path} is a number beyond ±9007199254740991",
+      "placeholders": {"path":"the number as a JSON Pointer, such as `/entities/0/evidence/0/location/line`"}
+    },
+    {
+      "name": "wellFormedDeclarations",
+      "when": "an extraction the harness reads has `volatile` or `presentation` declarations that aren't an array of objects",
+      "template": "Extraction is not well formed: {path} must be an array of objects",
+      "placeholders": {"path":"`/volatile` or `/presentation`"}
+    },
+    {
+      "name": "wellFormedMissingInputCount",
+      "when": "an extraction the harness reads names more than 256 missing inputs",
+      "template": "Extraction is not well formed: /missingInputs names at most 256 paths, not {count}",
+      "placeholders": {"count":"how many it names"}
+    },
+    {
+      "name": "wellFormedMissingInput",
+      "when": "a missing input of an extraction the harness reads isn't a nonblank string of at most 1024 Unicode scalar values without NUL",
+      "template": "Extraction is not well formed: {path} must be a nonblank path of at most 1024 Unicode scalar values, without NUL",
+      "placeholders": {"path":"the first such entry, in input order, as a JSON Pointer, such as `/missingInputs/2`"}
+    },
+    {
+      "name": "wellFormedMissingInputTwice",
+      "when": "an extraction the harness reads names one missing input more than once",
+      "template": "Extraction is not well formed: /missingInputs names {input} more than once",
+      "placeholders": {"input":"the first entry, in input order, that an earlier one already names, quoted as JSON"}
+    },
+    {
       "name": "numberNotFinite",
       "when": "a value to write as JSON holds a number JSON cannot hold",
       "template": "JSON numbers are finite, not {value}",
@@ -353,7 +409,12 @@
         "python": ["read_request()","request"],
         "rust": ["Context::read"],
         "go": ["ReadRequest"],
-        "dotnet": ["Request.ReadStdin()","Request.Read()"]
+        "dotnet": ["Request.ReadStdin()","Request.Read()"],
+        "java": ["Request.readStdin()","Request.read()"],
+        "swift": ["Request.readStandardInput()"],
+        "elixir": ["Request.read_stdin!()","Request.read!()"],
+        "php": ["Request::readStdin()","Request::read()"],
+        "ruby": ["Request.read","Request.parse"]
       }
     },
     {
@@ -363,7 +424,12 @@
         "python": ["Request.root"],
         "rust": ["Context::root"],
         "go": ["Request.Root"],
-        "dotnet": ["Request.Root"]
+        "dotnet": ["Request.Root"],
+        "java": ["Request.root()"],
+        "swift": ["Request.root"],
+        "elixir": ["Request.root()"],
+        "php": ["Request::root()"],
+        "ruby": ["Request#root"]
       }
     },
     {
@@ -373,7 +439,12 @@
         "python": ["Request.repository_root"],
         "rust": ["Context::repository_root"],
         "go": ["Request.RepositoryRoot"],
-        "dotnet": ["Request.RepositoryRoot"]
+        "dotnet": ["Request.RepositoryRoot"],
+        "java": ["Request.repositoryRoot()"],
+        "swift": ["Request.repositoryRoot"],
+        "elixir": ["Request.repository_root()"],
+        "php": ["Request::repositoryRoot()"],
+        "ruby": ["Request#repository_root"]
       }
     },
     {
@@ -383,7 +454,12 @@
         "python": ["Request.project"],
         "rust": ["Context::project"],
         "go": ["Request.Project"],
-        "dotnet": ["Request.Project"]
+        "dotnet": ["Request.Project"],
+        "java": ["Request.project()"],
+        "swift": ["Request.project"],
+        "elixir": ["Request.project()"],
+        "php": ["Request::project()"],
+        "ruby": ["Request#project"]
       }
     },
     {
@@ -393,7 +469,12 @@
         "python": ["Request.files()"],
         "rust": ["Context::files"],
         "go": ["Request.Files"],
-        "dotnet": ["Request.Files()"]
+        "dotnet": ["Request.Files()"],
+        "java": ["Request.files()"],
+        "swift": ["Request.files()"],
+        "elixir": ["Request.files()"],
+        "php": ["Request::files()"],
+        "ruby": ["Request#files"]
       }
     },
     {
@@ -403,7 +484,12 @@
         "python": ["Request.definition"],
         "rust": ["Context::definition"],
         "go": ["Request.Definition"],
-        "dotnet": ["Request.Definition"]
+        "dotnet": ["Request.Definition"],
+        "java": ["Request.definition()"],
+        "swift": ["Request.definition"],
+        "elixir": ["Request.definition()"],
+        "php": ["Request::definition()"],
+        "ruby": ["Request#definition"]
       }
     },
     {
@@ -413,7 +499,12 @@
         "python": ["Request.inputs"],
         "rust": ["input"],
         "go": ["Request.Inputs","Request.DecodeInputs"],
-        "dotnet": ["Request.Inputs"]
+        "dotnet": ["Request.Inputs"],
+        "java": ["Request.inputs()"],
+        "swift": ["Request.inputs"],
+        "elixir": ["Request.inputs()"],
+        "php": ["Request::inputs()"],
+        "ruby": ["Request#inputs"]
       }
     },
     {
@@ -423,7 +514,12 @@
         "python": ["Request.checkout"],
         "rust": ["Context::checkout"],
         "go": ["Request.Checkout"],
-        "dotnet": ["Request.Checkout"]
+        "dotnet": ["Request.Checkout"],
+        "java": ["Request.checkout()"],
+        "swift": ["Request.checkout"],
+        "elixir": ["Request.checkout()"],
+        "php": ["Request::checkout()"],
+        "ruby": ["Request#checkout"]
       }
     },
     {
@@ -433,7 +529,12 @@
         "python": ["Request.cache_directory"],
         "rust": ["Context::cache_directory"],
         "go": ["Request.CacheDirectory"],
-        "dotnet": ["Request.CacheDirectory"]
+        "dotnet": ["Request.CacheDirectory"],
+        "java": ["Request.cacheDirectory()"],
+        "swift": ["Request.cacheDirectory"],
+        "elixir": ["Request.cache_directory()"],
+        "php": ["Request::cacheDirectory()"],
+        "ruby": ["Request#cache_directory"]
       }
     },
     {
@@ -443,7 +544,12 @@
         "python": ["Request.trusted"],
         "rust": ["Context::trusted"],
         "go": ["Request.Trusted"],
-        "dotnet": ["Request.Trusted"]
+        "dotnet": ["Request.Trusted"],
+        "java": ["Request.trusted()"],
+        "swift": ["Request.trusted"],
+        "elixir": ["Request.trusted?()"],
+        "php": ["Request::trusted()"],
+        "ruby": ["Request#trusted?"]
       }
     },
     {
@@ -453,7 +559,12 @@
         "python": ["Request.run()"],
         "rust": ["Context::tool","ToolCommand"],
         "go": ["Request.Run"],
-        "dotnet": ["Request.Run()"]
+        "dotnet": ["Request.Run()"],
+        "java": ["Request.run()","ToolCommand"],
+        "swift": ["Request.run()","ToolCommand"],
+        "elixir": ["Request.run()"],
+        "php": ["Request::run()"],
+        "ruby": ["Request#run"]
       }
     },
     {
@@ -463,7 +574,12 @@
         "python": ["Request.subject_exists()"],
         "rust": ["Context::subject_exists"],
         "go": ["Request.SubjectExists"],
-        "dotnet": ["Request.SubjectExists()"]
+        "dotnet": ["Request.SubjectExists()"],
+        "java": ["Request.subjectExists()"],
+        "swift": ["Request.subjectExists()"],
+        "elixir": ["Request.subject_exists?()"],
+        "php": ["Request::subjectExists()"],
+        "ruby": ["Request#subject_exists?"]
       }
     },
     {
@@ -473,7 +589,12 @@
         "python": ["Request.subject_matches()"],
         "rust": ["Context::subject_matches"],
         "go": ["Request.SubjectMatches"],
-        "dotnet": ["Request.SubjectMatches()"]
+        "dotnet": ["Request.SubjectMatches()"],
+        "java": ["Request.subjectMatches()"],
+        "swift": ["Request.subjectMatches()"],
+        "elixir": ["Request.subject_matches?()"],
+        "php": ["Request::subjectMatches()"],
+        "ruby": ["Request#subject_matches?"]
       }
     },
     {
@@ -483,7 +604,12 @@
         "python": ["extraction()"],
         "rust": ["Context::finish"],
         "go": ["Request.Finish"],
-        "dotnet": ["Request.Finish()"]
+        "dotnet": ["Request.Finish()"],
+        "java": ["Request.finish()"],
+        "swift": ["Request.finish()"],
+        "elixir": ["Request.finish()"],
+        "php": ["Request::finish()"],
+        "ruby": ["Request#finish"]
       }
     },
     {
@@ -493,7 +619,12 @@
         "python": ["extraction()"],
         "rust": ["extraction","normalize_extraction"],
         "go": ["Extraction","Normalize"],
-        "dotnet": ["Request.Finish()"]
+        "dotnet": ["Request.Finish()"],
+        "java": ["Request.finish()"],
+        "swift": ["Request.finish()"],
+        "elixir": ["Request.finish()"],
+        "php": ["Request::finish()"],
+        "ruby": ["Request#finish","Projections.normalize"]
       }
     },
     {
@@ -501,9 +632,14 @@
       "cells": {
         "typescript": ["result()"],
         "python": ["result()"],
-        "rust": ["main"],
+        "rust": ["run"],
         "go": ["Result","Write"],
-        "dotnet": ["Request.Write()"]
+        "dotnet": ["Request.Write()"],
+        "java": ["Request.write()"],
+        "swift": ["Extractor.run()"],
+        "elixir": ["Request.write()"],
+        "php": ["Request::write()"],
+        "ruby": ["Request#write"]
       }
     },
     {
@@ -511,13 +647,33 @@
       "cells": {
         "typescript": {"gap":"a script reads `request` and calls `result()`"},
         "python": {"gap":"a script reads `request` and calls `result()`"},
-        "rust": ["main","serve"],
-        "go": ["Main"],
-        "dotnet": ["Extractor.Main()","Extractor.MainAsync()"]
+        "rust": ["run","serve"],
+        "go": ["Run"],
+        "dotnet": ["Extractor.Run()","Extractor.RunAsync()"],
+        "java": ["Extractor.run()"],
+        "swift": ["Extractor.run()"],
+        "elixir": ["Extractor.run()"],
+        "php": ["Extractor::run()"],
+        "ruby": ["Projections.run"]
       }
     },
     {"concept":"The protocol's version","constants":["protocolVersion"]},
     {"concept":"The default schema","constants":["defaultSchema"]},
+    {
+      "concept": "A presentation declaration",
+      "cells": {
+        "typescript": ["Presentation"],
+        "python": ["Presentation"],
+        "rust": ["Presentation"],
+        "go": ["Presentation"],
+        "dotnet": ["Presentation"],
+        "java": ["Presentation"],
+        "swift": ["Presentation"],
+        "elixir": ["Presentation"],
+        "php": ["Presentation"],
+        "ruby": ["Schema::Presentation"]
+      }
+    },
     {
       "concept": "A generated value's basis",
       "cells": {
@@ -525,7 +681,12 @@
         "python": ["basis()"],
         "rust": ["Basis"],
         "go": ["NewBasis"],
-        "dotnet": ["Basis.Of()"]
+        "dotnet": ["Basis.Of()"],
+        "java": ["Basis.of()"],
+        "swift": ["Basis"],
+        "elixir": ["Basis.new()"],
+        "php": ["Basis::of()"],
+        "ruby": ["Projections.basis"]
       }
     },
     {
@@ -535,7 +696,12 @@
         "python": ["basis_digest()"],
         "rust": ["basis_digest"],
         "go": ["BasisDigest"],
-        "dotnet": ["Basis.Digest()"]
+        "dotnet": ["Basis.Digest()"],
+        "java": ["Basis.digest()"],
+        "swift": ["Basis.digest"],
+        "elixir": ["Basis.digest()"],
+        "php": ["Basis::digest()"],
+        "ruby": ["Projections.basis_digest"]
       }
     },
     {
@@ -545,7 +711,12 @@
         "python": ["generations()"],
         "rust": ["Context::generations"],
         "go": ["LoadGenerations"],
-        "dotnet": ["Generations.Read()"]
+        "dotnet": ["Generations.Read()"],
+        "java": ["Generations.read()"],
+        "swift": ["Generations.read()"],
+        "elixir": ["Generations.read()"],
+        "php": ["Generations::read()"],
+        "ruby": ["Generations.read"]
       }
     },
     {
@@ -555,7 +726,12 @@
         "python": ["Generations.generate"],
         "rust": ["Generations::generate"],
         "go": ["Generate"],
-        "dotnet": ["Generations.Generate()"]
+        "dotnet": ["Generations.Generate()"],
+        "java": ["Generations.generate()"],
+        "swift": ["Generations.generate()"],
+        "elixir": ["Generations.generate()"],
+        "php": ["Generations::generate()"],
+        "ruby": ["Generations#generate"]
       }
     },
     {
@@ -565,10 +741,45 @@
         "python": ["canonical_json()"],
         "rust": ["canonical_json"],
         "go": ["CanonicalJSON"],
-        "dotnet": ["CanonicalJson.Write()"]
+        "dotnet": ["CanonicalJson.Write()"],
+        "java": ["CanonicalJson.write()"],
+        "swift": ["JSONValue.canonicalJSON"],
+        "elixir": ["CanonicalJSON.encode!()"],
+        "php": ["CanonicalJson::encode()"],
+        "ruby": ["Projections.canonical_json"]
       }
     },
     {"concept":"The basis limits","constants":["maxBasisParts","maxBasisPartBytes"]},
+    {
+      "concept": "Write a declaration's written form",
+      "cells": {
+        "typescript": ["Written"],
+        "python": ["Written"],
+        "rust": ["Written"],
+        "go": ["Written"],
+        "dotnet": ["Written"],
+        "java": ["Written"],
+        "swift": ["Written"],
+        "elixir": ["Written"],
+        "php": ["Written"],
+        "ruby": ["Written"]
+      }
+    },
+    {
+      "concept": "A written form's text",
+      "cells": {
+        "typescript": ["writtenText()"],
+        "python": ["written_text()"],
+        "rust": ["written_text"],
+        "go": ["WrittenText"],
+        "dotnet": ["Written.Text()"],
+        "java": ["Written.text()"],
+        "swift": ["Written.text()"],
+        "elixir": ["Written.text()"],
+        "php": ["Written::text()"],
+        "ruby": ["Written.text"]
+      }
+    },
     {
       "concept": "Compose a pipeline of stages",
       "cells": {
@@ -576,7 +787,12 @@
         "python": ["Pipeline"],
         "rust": ["pipeline::Pipeline"],
         "go": ["pipeline.Pipeline"],
-        "dotnet": ["Pipeline"]
+        "dotnet": ["Pipeline"],
+        "java": ["Pipeline"],
+        "swift": ["Pipeline"],
+        "elixir": ["Pipeline"],
+        "php": ["Pipeline"],
+        "ruby": ["Pipeline"]
       }
     },
     {
@@ -586,7 +802,12 @@
         "python": ["compose()"],
         "rust": ["testing::compose"],
         "go": ["pipeline.Preserve"],
-        "dotnet": ["Preservation.Compose()"]
+        "dotnet": ["Preservation.Compose()"],
+        "java": ["Preservation.compose()"],
+        "swift": {"gap":"no harness, as the per-SDK harnesses are being retired"},
+        "elixir": ["Preservation.compose()"],
+        "php": ["Preservation::compose()"],
+        "ruby": {"gap":"no harness, as the per-SDK harnesses are being retired"}
       }
     },
     {
@@ -596,7 +817,12 @@
         "python": ["warn()"],
         "rust": ["Context::warn"],
         "go": ["Request.Warn"],
-        "dotnet": ["Request.Warn()"]
+        "dotnet": ["Request.Warn()"],
+        "java": ["Request.warn()"],
+        "swift": ["Request.warn()"],
+        "elixir": ["Request.warn()"],
+        "php": ["Request::warn()"],
+        "ruby": ["Request#warn"]
       }
     },
     {
@@ -606,10 +832,30 @@
         "python": {"gap":"a dict with its fields, or a string for a message alone"},
         "rust": ["Diagnostic"],
         "go": ["Diagnostic"],
-        "dotnet": ["Diagnostic"]
+        "dotnet": ["Diagnostic"],
+        "java": ["Diagnostic"],
+        "swift": ["Diagnostic"],
+        "elixir": ["Diagnostic"],
+        "php": ["Diagnostic"],
+        "ruby": ["Diagnostic"]
       }
     },
     {"concept":"The most warnings kept","constants":["maxWarnings"]},
+    {
+      "concept": "Write to the run's log",
+      "cells": {
+        "typescript": ["log()"],
+        "python": ["log()"],
+        "rust": {"gap":"`eprintln!` writes to stderr, the run's log"},
+        "go": ["Log"],
+        "dotnet": ["Extractor.Log()"],
+        "java": ["Extractor.log()"],
+        "swift": ["Extractor.log()"],
+        "elixir": ["Extractor.log()"],
+        "php": ["Extractor::log()"],
+        "ruby": ["Projections.log"]
+      }
+    },
     {
       "concept": "Report a failure",
       "cells": {
@@ -617,7 +863,12 @@
         "python": ["fail()"],
         "rust": ["fail"],
         "go": ["Fail"],
-        "dotnet": ["Extractor.Fail()"]
+        "dotnet": ["Extractor.Fail()"],
+        "java": ["Extractor.fail()"],
+        "swift": ["Extractor.fail()"],
+        "elixir": ["Extractor.fail()"],
+        "php": ["Extractor::fail()"],
+        "ruby": ["Projections.fail"]
       }
     },
     {
@@ -627,7 +878,12 @@
         "python": {"gap":"`fail()` writes it and exits"},
         "rust": ["Failed"],
         "go": ["Failed"],
-        "dotnet": ["ExtractorFailedException"]
+        "dotnet": ["ExtractorFailedException"],
+        "java": ["ExtractorFailedException"],
+        "swift": ["ExtractorFailure"],
+        "elixir": ["ExtractorFailedError"],
+        "php": ["ExtractorFailedException"],
+        "ruby": ["ExtractorFailedError"]
       }
     },
     {
@@ -637,7 +893,12 @@
         "python": ["Request.estimate_tokens()"],
         "rust": ["Context::estimate_tokens"],
         "go": ["Request.EstimateTokens"],
-        "dotnet": ["Request.EstimateTokens()"]
+        "dotnet": ["Request.EstimateTokens()"],
+        "java": ["Request.estimateTokens()"],
+        "swift": ["Request.estimateTokens()"],
+        "elixir": ["Request.estimate_tokens()"],
+        "php": ["Request::estimateTokens()"],
+        "ruby": ["Request#estimate_tokens"]
       }
     },
     {
@@ -647,7 +908,12 @@
         "python": ["estimate_tokens()"],
         "rust": ["estimate_tokens"],
         "go": ["EstimateTokens"],
-        "dotnet": ["Tokens.Estimate()"]
+        "dotnet": ["Tokens.Estimate()"],
+        "java": ["Tokens.estimate()"],
+        "swift": ["Tokens.estimate()"],
+        "elixir": ["Tokens.estimate()"],
+        "php": ["Tokens::estimate()"],
+        "ruby": ["Projections.estimate_tokens"]
       }
     },
     {
@@ -657,7 +923,12 @@
         "python": ["TOKEN_ESTIMATORS"],
         "rust": ["token_estimators"],
         "go": ["TokenEstimators"],
-        "dotnet": ["Tokens.Estimators"]
+        "dotnet": ["Tokens.Estimators"],
+        "java": ["Tokens.ESTIMATORS"],
+        "swift": ["Tokens.estimators"],
+        "elixir": ["Tokens.estimators()"],
+        "php": ["Tokens::estimators()"],
+        "ruby": ["TOKEN_ESTIMATORS"]
       }
     }
   ],
@@ -685,7 +956,12 @@
     {
       "name": "pipeline",
       "required": false,
-      "description": "Pipelines of named stages, their composition and what an extension preserves."
+      "description": "Pipelines of named stages and their composition."
+    },
+    {
+      "name": "extension-harness",
+      "required": false,
+      "description": "The extension test harness: what an extension preserves of a built-in's items, and the extractions it reads."
     },
     {"name":"redaction","required":false,"description":"#1179's shared Redaction utility."}
   ],
@@ -715,6 +991,12 @@
       "description": "An extractor that ends with an error, raised as its language raises one; the failure report it writes and its exit status."
     },
     {
+      "name": "result",
+      "tier": "core",
+      "cases": "sdk/result.json",
+      "description": "An extractor whose request names a result file, printing to stdout around publishing; the document it publishes there, which stdout never carries."
+    },
+    {
       "name": "contract",
       "tier": "core",
       "description": "A constant of the contract by name, and the value the SDK uses: the contract's, which every SDK echoes."
@@ -733,9 +1015,15 @@
     },
     {
       "name": "preservation",
-      "tier": "pipeline",
+      "tier": "extension-harness",
       "cases": "sdk/preservation.json",
       "description": "A built-in's extraction and an extension's; the items the extension adds, or the shared message for one it lost or changed, another schema or another extraction when run again."
+    },
+    {
+      "name": "well-formed",
+      "tier": "extension-harness",
+      "cases": "sdk/well-formed.json",
+      "description": "An extraction the harness reads, checked against the structure every harness promises: closed fields, number and nesting bounds, missingInputs, and the shape of volatile and presentation declarations; that it is well formed, or the shared message for the first problem, as the Engine finds it first. Generated from the Engine's reading."
     }
   ]
 }

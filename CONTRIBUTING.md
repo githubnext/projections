@@ -73,6 +73,14 @@ Playwright upgrades—using `--with-deps` on Linux to pull in system libraries:
 npm exec -- playwright install --with-deps chromium webkit
 ```
 
+From Chromium 159, a frame in its own process lays itself out at the wrong width
+when a page emulates a `deviceScaleFactor` the browser doesn't draw at
+([microsoft/playwright#44446](https://github.com/microsoft/playwright/issues/44446)):
+headless runs keep the harness's and hosts' renderer frames in-process, but an
+`--html` page's frames and every frame in a headed run (`--headed`, `--debug`,
+`--ui`) are out of process, so check those at 1× (`frame-density.spec.ts` and
+`stage-frame-density.spec.ts` guard this).
+
 After installing, npm 11 warns that esbuild's `postinstall` script (and on
 macOS, fsevents' install script) isn't covered by `allowScripts` (run
 `npm install-scripts ls` to inspect them). Nothing in this repo needs those
@@ -101,10 +109,13 @@ registry when fetching. If an install writes mirror URLs into the lockfile, run
 and complexity via Considered, installed with
 `node tools/scripts/considered.mjs install`), builds (including Storybook),
 unfiltered TypeScript, lint, and Node tests. Rust and browser suites run
-separately. While working on `packages/host/core/` or
-`packages/host/vscode-ui/`, run `npm run storybook` to serve Storybook on port
-6006, and add a story alongside the existing ones for each new prebuilt view or
-building block (see [the Storybook README](tools/storybook/README.md)).
+separately. A page that a change would take past the line limit is split or
+given a variance, never tweaked to fit
+([decision 0089](.decisions/0089-docs-split-or-declared-whole.md)). While
+working on `packages/host/core/` or `packages/host/vscode-ui/`, run
+`npm run storybook` to serve Storybook on port 6006, and add a story alongside
+the existing ones for each new prebuilt view or building block (see
+[the Storybook README](tools/storybook/README.md)).
 
 Optional native extractor tests require their documented toolchains and must
 fail—never silently pass with empty results—when explicitly enabled without
@@ -168,9 +179,9 @@ suites. Generated files are never linted as authored code. CI runs the same
 public composite action on both Linux and macOS, so passing locally on macOS
 doesn't guarantee those remote matrix jobs will pass. Rust suites run with
 [cargo-nextest](https://nexte.st)—giving each test its own process via
-`npm run test:rust:nextest`, while `.config/nextest.toml` keeps the .NET suites
-serialized because they share a published helper—and restore dependency build
-outputs from a cache populated on pushes to `main`.
+`npm run test:rust:nextest`, while `.config/nextest.toml` serializes the .NET
+suites, which share a published helper, and fails a hung test by name—and
+restore dependency build outputs from a cache populated on pushes to `main`.
 
 - **Linux** runs the browser suites in dedicated jobs (sharding the larger ones)
   that test one build of the workspace, which `browser-build` makes once a run,
@@ -183,8 +194,8 @@ outputs from a cache populated on pushes to `main`.
   proof, and file-system checks, and `windows-integration` runs the CLI browser
   suite, a renderer smoke test and the GitHub Action end to end in one job and
   the VS Code extension in VS Code in another.
-- **macOS** runs the Rust suites in two nextest slices and everything else in a
-  third job, and also runs the renderers in WebKit.
+- **macOS** runs the Rust suites in two nextest slices, the checks and the Node
+  suites in a job each, and also runs the renderers in WebKit.
 
 Windows, macOS and WebKit run nightly and in every full run, and on a pull
 request only when its change is platform-dependent or it has the `ci:platforms`
@@ -207,15 +218,15 @@ intentional exception in `.portability.yaml` with its justification.
 What runs where
 ([decision 0051](.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md)):
 
-| Run                                                                    | What runs                                                                                                                                                                                                                     |
-| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Draft pull request                                                     | The cheap checks alone: `quick` (`tools check --fast` and the changelog check, no build), `docs` for documentation alone, `actions-lock` for a workflow change, and `dollarlint`, `release-fragments` and `dependency-review` |
-| Pull request, ready for review                                         | The jobs its change reaches, on Linux, with the browser suites in Chromium                                                                                                                                                    |
-| …with platform-dependent code or `ci:platforms`                        | Those jobs on macOS and Windows too, and the browser suites in WebKit too                                                                                                                                                     |
-| …with `ci:full`, or changing CI itself, a toolchain or a root manifest | Everything, on every platform                                                                                                                                                                                                 |
-| Push to `main`                                                         | The smoke set, on Linux: `public-product`'s Linux jobs, `advisories`, `actions-lock`, and the CLI's and minimal example's browser suites in Chromium; documentation alone runs `docs`                                         |
-| Push that changes the root `Cargo.toml` (a release's version bump)     | Everything, on every platform: the release commit's own full run                                                                                                                                                              |
-| Nightly and manual runs                                                | Everything, on every platform                                                                                                                                                                                                 |
+| Run                                                                    | What runs                                                                                                                                                                                                                                         |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Draft pull request                                                     | The cheap checks alone: `quick` (`tools check --fast` and the changelog check, no build), `docs` for documentation alone, `actions-lock` and `workflow-lint` for a workflow change, and `dollarlint`, `release-fragments` and `dependency-review` |
+| Pull request, ready for review                                         | The jobs its change reaches, on Linux, with the browser suites in Chromium                                                                                                                                                                        |
+| …with platform-dependent code or `ci:platforms`                        | Those jobs on macOS and Windows too, and the browser suites in WebKit too                                                                                                                                                                         |
+| …with `ci:full`, or changing CI itself, a toolchain or a root manifest | Everything, on every platform                                                                                                                                                                                                                     |
+| Push to `main`                                                         | The smoke set, on Linux: `public-product`'s Linux jobs, `actions-lock`, and the CLI's and minimal example's browser suites in Chromium; documentation alone runs `docs`                                                                           |
+| Push that changes the root `Cargo.toml` (a release's version bump)     | Everything, on every platform: the release commit's own full run                                                                                                                                                                                  |
+| Nightly and manual runs                                                | Everything, on every platform                                                                                                                                                                                                                     |
 
 A break that shows only on macOS, Windows or WebKit is caught by the nightly
 run, and `main` may be red until it's fixed, as it may between releases
@@ -342,7 +353,7 @@ workspace's registry setting.
 | npm | `https://packagefeedproxy.microsoft.io/npm/` | `.npmrc`; CI also sets `npm_config_registry` for installs outside the workspace |
 | PyPI | `https://packagefeedproxy.microsoft.io/pypi/simple/` | `PIP_INDEX_URL` in CI (the Django helper's requirements) |
 | NuGet | `https://packagefeedproxy.microsoft.io/nuget/v3/index.json` | `nuget.config` (the .NET extractor SDK's restores too), and the `--source` of the native suites' own restores |
-| Maven | Maven Central and the Gradle Plugin Portal | The Spring fixture's `pom.xml`, `build.gradle` and `settings.gradle` (the defaults) |
+| Maven | Maven Central and the Gradle Plugin Portal | The Spring fixture's `pom.xml`, `build.gradle` and `settings.gradle`, and the POMs that `spring-routes`' checks write (the defaults) |
 
 Because pip has no committed config file here, set `PIP_INDEX_URL` the same way
 CI does when running the native Django suite locally. Maven currently uses Maven
@@ -376,7 +387,8 @@ action missing from that lockfile. Workflows invoke local composite actions as
 `$/.github/actions/<name>` at the running commit so their dependencies are
 locked too. Whenever you add a workflow or change a `uses:` line, run
 `gh actions-lock --ignore-local-actions` and commit the updated lockfile rather
-than editing it by hand. CI's `actions-lock` job enforces this.
+than editing it by hand. CI's `actions-lock` job enforces this. The workflows
+and actions are linted too ([zizmor](docs/maintainers/linting.md#workflows)).
 
 A few special cases to know about:
 
@@ -401,10 +413,10 @@ GitHub handles vulnerability gating here rather than `npm audit`—the package
 proxy doesn't reliably serve npm's audit endpoint, so `.npmrc` and CI set
 `audit=false` and no check calls it.
 
-- **Dependency review** (the `dependency-review` job in
-  `.github/workflows/ci.yml`) blocks any pull request that adds or upgrades a
-  dependency with a known high or critical advisory in `package-lock.json`,
-  `Cargo.lock`, or any other manifest GitHub's dependency graph inspects.
+- **Dependency review** (the `dependency-review` job, which `ci-ok` requires)
+  blocks a pull request that adds a dependency, or moves one to a version, with
+  a known advisory, and nothing else
+  ([decision 0123](.decisions/0123-dependency-advisories-block-only-their-change.md)).
 - **Dependabot** (`.github/dependabot.yml`) opens security updates only,
   grouping fixes into one pull request per ecosystem when an advisory affects a
   locked npm package or Rust crate, and alerting on what's already locked.
@@ -412,16 +424,15 @@ proxy doesn't reliably serve npm's audit endpoint, so `.npmrc` and CI set
   [Dependency updates](#dependency-updates)). Because security updates have no
   cooldown, CI may need to wait up to a week before the proxy serves a brand-new
   fix.
-- **OSV** (`npm run check:advisories`, run in the `advisories` job nightly, on
-  `main` and on pull requests that change a dependency manifest or lockfile)
-  scans the locked npm, Cargo, NuGet, Go and Python dependencies for any known
-  advisory, including maintenance notices and ones dependency review lets
-  through. See
-  [dependency advisories](docs/maintainers/dependency-advisories.md) for allowed
-  exceptions and overrides patching transitive dependencies.
+- **OSV** (`npm run check:advisories`, nightly in the **Advisories** workflow)
+  scans everything locked and blocks nothing. See
+  [dependency advisories](docs/maintainers/dependency-advisories.md) for both
+  checks, allowances and overrides.
 
-If dependency review flags your change, upgrade to a fixed version or explain in
-the pull request why the advisory doesn't apply—never dismiss it silently.
+If the `dependency-review` job flags your change, move to a fixed version, or,
+if the advisory doesn't apply, allow it with its reason in
+`.github/advisory-allowances.json` in the same pull request—never dismiss it
+silently.
 
 ### Documentation
 
@@ -489,12 +500,15 @@ as `file:line: message`.
 The versioned [contracts](docs/contracts.md) define our wire formats. Their JSON
 Schemas only evolve additively within a major version, and each release
 publishes them to their own host (see
-[schema publishing](docs/maintainers/schema-publishing.md)). Our single npm
-package, `@githubnext/projections-sdk` (`packages/sdk/`), bundles the renderer
-SDK, kit, testing, and schemas workspaces for renderer authors; every other
+[schema publishing](docs/maintainers/schema-publishing.md)). Our npm package
+`@githubnext/projections-sdk` (`packages/sdk/`) bundles the renderer SDK, kit,
+testing, and schemas workspaces for renderer and extractor authors, and the
+Prisma extractor, `@githubnext/projections-prisma`
+(`packages/extractors/prisma-typescript/`), ships beside it; every other
 workspace stays private (see [Packages](docs/contracts/packages.md) and
-[npm publishing](docs/maintainers/npm-publishing.md)). Whenever you change its
-exports, run `npm run build` and `npm run check:pack --workspace packages/sdk`.
+[npm publishing](docs/maintainers/npm-publishing.md)). Whenever you change
+either's exports, run `npm run build` and `npm run check:pack` in its workspace
+(`--workspace packages/sdk`).
 
 Everything under `packages/` releases in lockstep at one version, with
 workspaces depending on each other at that exact version, while `tools/` and
@@ -510,16 +524,43 @@ Follow [runner and extractor guidance](docs/runner.md) and the language-neutral
 examples when building new extractors; supported-domain extractors shouldn't
 need their names added to the Engine. To add a built-in extractor, read
 [contribute a built-in extractor](docs/guides/contribute-a-built-in-extractor.md)
-first. Keep fixtures synthetic and reproducible— never commit credentials,
+first; an extractor for Ruby, Elixir, PHP or Swift targets that ecosystem's SDK,
+not a Rust reader of its source, with an issue first while the SDK isn't
+released. Keep fixtures synthetic and reproducible— never commit credentials,
 private source, captured private artifacts, or machine state—and keep generated
 build output out of source changes.
 
 When opening a pull request, describe what behavior changed, its limits, and the
 evidence backing it. Update affected docs, include regression tests for fixes,
 and add a [changelog fragment](changelog.d/README.md) or the `no changelog`
-label. Contributing source does not imply publication, deployment, repository
-administration, or credential changes. First-party contributions fall under the
-repository's [MIT license](LICENSE); keep third-party notices intact.
+label. Don't credit yourself in the fragment: the release thanks a pull
+request's authors (see [credit](changelog.d/README.md#credit)). Contributing
+source does not imply publication, deployment, repository administration, or
+credential changes. First-party contributions fall under the repository's
+[MIT license](LICENSE); keep third-party notices intact.
+
+### Deprecating something
+
+Before 1.0 a change may break at once; deprecating instead is a choice made
+change by change ([0048](.decisions/0048-deprecation-optional-before-1-0.md)).
+When you deprecate something (an API, a flag, a setting, a value Projections
+emits, a schema field, a built-in), keep the old form working with a warning
+that names its replacement, and, in the same pull request:
+
+- add its entry to [`.deprecations.yaml`](.deprecations.yaml), its schedule
+  ([0126](.decisions/0126-scheduled-removals-in-deprecations-yaml.md)): what it
+  is, what replaces it, the release that deprecates it, the release it must be
+  gone by (`remove`, usually the next minor) and where it lives;
+- name that entry in every deprecation marker in code, `(deprecations: <id>)`:
+  ``@deprecated Use `newName` (deprecations: old-name).``, or
+  ``note = "use `new_name` (deprecations: old-name)"`` in Rust;
+- add a [changelog fragment](changelog.d/README.md) for the release notes'
+  behavior changes section that names the replacement.
+
+Removing it deletes the entry in the same pull request. A release can't be cut
+while an entry is due by it, and `tools check` fails a marker that names no
+entry or an entry whose locations no longer match (see
+[scheduled removals](docs/maintainers/scheduled-removals.md)).
 
 ## Licenses and notices
 

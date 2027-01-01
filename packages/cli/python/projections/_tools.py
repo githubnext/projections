@@ -12,6 +12,15 @@ import threading
 from collections import namedtuple
 
 from ._contract import DEFAULT_STDOUT, MAX_STDERR, MAX_STDOUT
+from ._words import (
+    TOOL_EXITED,
+    TOOL_NOT_STARTED,
+    TOOL_OUTPUT_TOO_LARGE,
+    TOOL_STDOUT_NOT_UTF8,
+    TOOL_STOPPED,
+    _message,
+    _stopped_args,
+)
 
 # What precedes the kept end of a longer output.
 _OMITTED = "[earlier output omitted]\n"
@@ -20,9 +29,15 @@ _OMITTED = "[earlier output omitted]\n"
 _SHOWN_BYTES = 3 * 1024
 # How much of a pipe one read takes.
 _CHUNK_BYTES = 8 * 1024
+# The characters cmd.exe reads as syntax in a batch file's arguments.
+_BATCH_SYNTAX = frozenset('"%&|<>^!\r\n')
 # A kibibyte and a mebibyte, for sizes said to people.
 _KIBIBYTE = 1024
 _MEBIBYTE = 1024 * 1024
+# Tenths in one, for a size said in tenths of a mebibyte.
+_TENTHS = 10
+# The setting of a run that bounds its stdout below the extraction's limit, as this SDK names it.
+_SETTING = "max_stdout"
 
 ToolOutput = namedtuple("ToolOutput", ["stdout", "stderr"])
 ToolOutput.__doc__ = """What a tool wrote, when it ran to a usable result: its `stdout`, as UTF-8, and the end of its
@@ -33,7 +48,7 @@ ToolOutput.__doc__ = """What a tool wrote, when it ran to a usable result: its `
 # the Windows directory, the temporary directory the runner gives the extractor, the toolchain caches the runner gives
 # every extractor (Go's build and module caches, Cargo's target directory, and the list of those it set), and on Windows
 # the machine's locations and settings the runner gives every extractor and the empty stand-ins for the user's data
-# folders it gives one unless the definition grants the real ones.
+# folders it gives one unless the definition grants the real ones, and the ecosystems' offline variables the runner sets.
 _BASE_VARIABLES = (
     "PATH",
     "SystemRoot",
@@ -62,6 +77,18 @@ _BASE_VARIABLES = (
     "OS",
     "APPDATA",
     "LOCALAPPDATA",
+    # Set only offline (--offline), by the runner, so the tools an extractor runs download nothing where they can.
+    "CARGO_NET_OFFLINE",
+    "GOPROXY",
+    "GONOPROXY",
+    "npm_config_offline",
+    "YARN_ENABLE_OFFLINE_MODE",
+    "COREPACK_ENABLE_NETWORK",
+    "PIP_NO_INDEX",
+    "UV_OFFLINE",
+    "COMPOSER_DISABLE_NETWORK",
+    "MAVEN_ARGS",
+    "GIT_NO_LAZY_FETCH",
 )
 
 
@@ -124,13 +151,20 @@ _STANDARD_SIGNALS = {
 }
 
 
-def _stopped_by(number):
-    """What stopped a process, said after `was stopped by`: the signal `number`'s name when the platform knows it
-    (`SIGKILL`), else its POSIX-standard name, else `signal` and its number."""
+def _signal_name(number):
+    """The signal `number`'s name when the platform knows it (`SIGKILL`), else its POSIX-standard name; `None` when it
+    has neither."""
     try:
         return signal.Signals(number).name
     except ValueError:
-        return _STANDARD_SIGNALS.get(number, f"signal {number}")
+        return _STANDARD_SIGNALS.get(number)
+
+
+def _stopped_by(number):
+    """What stopped a process, said after `was stopped by`: the signal `number`'s name (`_signal_name`), else `signal`
+    and its number."""
+    name = _signal_name(number)
+    return f"signal {number}" if name is None else name
 
 
 def _size(count):
@@ -138,7 +172,10 @@ def _size(count):
     if count >= _MEBIBYTE and count % _MEBIBYTE == 0:
         return f"{count // _MEBIBYTE} MiB"
     if count >= _MEBIBYTE:
-        return f"{count / _MEBIBYTE:.1f} MiB"
+        # In whole tenths, a half rounded up, as the SDKs' catalog's `:kit:bytes` rounds it: never a float's
+        # approximation, nor Python's half to even.
+        tenths = count // _MEBIBYTE * _TENTHS + (count % _MEBIBYTE * _TENTHS + _MEBIBYTE // 2) // _MEBIBYTE
+        return f"{tenths // _TENTHS}.{tenths % _TENTHS} MiB"
     if count >= _KIBIBYTE:
         return f"{count // _KIBIBYTE} KiB"
     return f"{count} bytes"
@@ -165,6 +202,8 @@ class ToolNotStartedError(ToolError):
 
     def __init__(self, tool, purpose=None):
         super().__init__(f"Could not start {tool}", tool, f"Could not start {tool}", purpose)
+        # What a failure's summary says of it, as the SDKs' message.
+        self._worded = _message(TOOL_NOT_STARTED, tool=tool)
 
 
 class ToolFailedError(ToolError):
@@ -174,10 +213,13 @@ class ToolFailedError(ToolError):
     def __init__(self, tool, returncode, stdout, stderr, purpose=None):
         if returncode < 0:
             words = f"{tool} was stopped by {_stopped_by(-returncode)}"
+            worded = _message(TOOL_STOPPED, tool=tool, **_stopped_args(_signal_name(-returncode), -returncode))
         else:
             words = f"{tool} exited with exit code {returncode}"
+            worded = _message(TOOL_EXITED, tool=tool, code=returncode)
         said = _said(stdout, stderr)
         super().__init__(f"{words}: {said}" if said else words, tool, words, purpose)
+        self._worded = worded
         self.returncode = returncode
         self.stdout = stdout
         self.stderr = stderr
@@ -215,6 +257,18 @@ def _over_words(tool, limit, written, extraction_limit):
     )
 
 
+def _over_message(tool, limit, written, extraction_limit):
+    """What `_over_words` says, as the SDKs' message: which limit `tool` wrote past (`over`), and which setting raises
+    it."""
+    args = {"tool": tool, "setting": _SETTING, "most": MAX_STDOUT}
+    if written is None:
+        return _message(TOOL_OUTPUT_TOO_LARGE, **args, over="most")
+    if extraction_limit is None:
+        return _message(TOOL_OUTPUT_TOO_LARGE, **args, over="extraction", written=written, limit=limit)
+    over = "command" if written <= extraction_limit else "command-and-extraction"
+    return _message(TOOL_OUTPUT_TOO_LARGE, **args, over=over, written=written, limit=limit, extraction=extraction_limit)
+
+
 class ToolOutputTooLargeError(ToolError):
     """A tool that wrote more to stdout than the extraction may read, or than its run allowed (`max_stdout`): its message
     says which setting (the run's `max_stdout` or the definition's `execution.maxOutputBytes`) raises the `limit`, or
@@ -224,6 +278,7 @@ class ToolOutputTooLargeError(ToolError):
     def __init__(self, tool, limit, written, purpose=None, extraction_limit=None):
         words = _over_words(tool, limit, written, extraction_limit)
         super().__init__(words, tool, words, purpose)
+        self._worded = _over_message(tool, limit, written, extraction_limit)
         self.limit = limit
         self.written = written
         self.extraction_limit = extraction_limit
@@ -287,6 +342,19 @@ def _write(pipe, data):
             pass
 
 
+def _check_batch_arguments(program, arguments):
+    """Refuses arguments a Windows batch file could not receive literally, without quoting their contents."""
+    if not program.lower().endswith((".cmd", ".bat")):
+        return
+    for position, argument in enumerate(arguments, 1):
+        if _BATCH_SYNTAX.intersection(argument):
+            raise ValueError(
+                f"Argument {position} of a batch file holds a character cmd.exe reads as syntax "
+                '(" % & | < > ^ ! or a line break), which no argument list can pass to it as given: '
+                "run cmd.exe itself with the command line you mean, or a program rather than a batch file"
+            )
+
+
 def _run_tool(tool, arguments, cwd, stdin, environment, limit, purpose, extraction_limit=None):
     """Runs `tool` with `arguments` in `cwd` with exactly `environment`, writing `stdin` to it, and waits for it. Stdout is
     bounded to `limit` bytes (at most `MAX_STDOUT`): a tool that writes more fails, saying how much it wrote, counted up
@@ -295,6 +363,9 @@ def _run_tool(tool, arguments, cwd, stdin, environment, limit, purpose, extracti
     argv = [tool, *arguments]
     if not tool or not all(isinstance(part, str) and "\0" not in part for part in argv):
         raise ValueError("Extractor command must be a nonempty argv without NULs")
+    if os.name == "nt":
+        # Popen uses CreateProcess without a shell: bare names try .exe, not PATHEXT's batch files.
+        _check_batch_arguments(tool, arguments)
     limit = min(max(limit, 0), MAX_STDOUT)
     data = stdin.encode("utf-8") if isinstance(stdin, str) else bytes(stdin or b"")
     pipe = subprocess.PIPE
@@ -326,4 +397,6 @@ def _run_tool(tool, arguments, cwd, stdin, environment, limit, purpose, extracti
     try:
         return ToolOutput(output.decode("utf-8"), stderr)
     except UnicodeDecodeError as error:
-        raise ToolError("Extractor tool stdout is not UTF-8", tool, "Extractor tool stdout is not UTF-8", purpose) from error
+        unreadable = ToolError("Extractor tool stdout is not UTF-8", tool, "Extractor tool stdout is not UTF-8", purpose)
+        unreadable._worded = _message(TOOL_STDOUT_NOT_UTF8)
+        raise unreadable from error

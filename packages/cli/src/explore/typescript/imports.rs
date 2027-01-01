@@ -11,12 +11,14 @@ use std::rc::Rc;
 use super::entries::{self, Export};
 pub(in crate::explore) use super::reader::Reader;
 use super::runtime::{Runtime, native_toolchain};
+use super::source_text::specifiers;
 use super::tsconfig;
+use crate::explore::constants::MAX_MANIFEST_BYTES;
 
 /// A package of the repository: its directory, its public subpaths (patterns too), whether its manifest has an
 /// `exports` map, and the files `types`, `typings` and `main` name, project-relative.
 pub(super) struct Workspace {
-    directory: String,
+    pub(super) directory: String,
     exports: Vec<Export>,
     mapped: bool,
     legacy: Vec<String>,
@@ -59,25 +61,44 @@ impl Workspace {
             .flatten()
             .collect()
     }
+
+    /// The files its entry points name, project-relative: its exports' targets (a pattern's with its `*`), those
+    /// `types`, `typings` and `main` name, then those Node loads ([`Runtime::entry_points`]).
+    pub(super) fn entry_points(&self) -> impl Iterator<Item = String> {
+        self.exports
+            .iter()
+            .flat_map(|export| &export.targets)
+            .chain(&self.legacy)
+            .cloned()
+            .chain(self.runtime.entry_points())
+    }
 }
 
 /// Directories of samples, examples and test fixtures: the packages in them are demonstrations, often named after the
 /// package they demonstrate, and never what the repository's own packages import.
 const DEMONSTRATIONS: [&str; 7] = ["sample", "samples", "example", "examples", "fixture", "fixtures", "__fixtures__"];
 
-/// The repository's packages by name, outside samples, examples and fixtures.
+/// The repository's packages by name, outside samples, examples and fixtures. Discovery runs untrusted, so a manifest
+/// past [`MAX_MANIFEST_BYTES`], a link or anything but a regular file is never read ([`crate::explore::files::whole`]).
 pub(super) fn workspace_packages(project: &Path, manifests: &[&String]) -> BTreeMap<String, Workspace> {
+    read_workspace(manifests, |manifest| {
+        let text = crate::explore::files::whole(project, manifest, MAX_MANIFEST_BYTES)?;
+        Some(projections_extractor_sdk::without_bom(&text).to_owned())
+    })
+}
+
+/// The repository's packages by name, as [`workspace_packages`] finds them, their manifests' text from `read`.
+pub(super) fn read_workspace(manifests: &[&String], read: impl Fn(&str) -> Option<String>) -> BTreeMap<String, Workspace> {
     manifests
         .iter()
         .filter(|manifest| !manifest.split('/').any(|directory| DEMONSTRATIONS.contains(&directory)))
-        .filter_map(|manifest| workspace(project, manifest))
+        .filter_map(|manifest| workspace(manifest, &read(manifest)?))
         .collect()
 }
 
-/// The package whose manifest is at `manifest`, and its name.
-fn workspace(project: &Path, manifest: &str) -> Option<(String, Workspace)> {
-    let text = super::json_text(&project.join(manifest))?;
-    let value: Value = serde_json::from_str(&text).ok()?;
+/// The package whose manifest, at `manifest`, is `text`, and its name.
+fn workspace(manifest: &str, text: &str) -> Option<(String, Workspace)> {
+    let value: Value = serde_json::from_str(text).ok()?;
     let name = value["name"].as_str()?.to_owned();
     let directory = manifest
         .strip_suffix("package.json")
@@ -143,7 +164,8 @@ impl<'a> Graph<'a> {
             project,
             listed,
             directory,
-            own: tsconfig::join(directory, "package.json").and_then(|manifest| workspace(project, &manifest)),
+            own: tsconfig::join(directory, "package.json")
+                .and_then(|manifest| workspace(&manifest, &super::json_text(&project.join(&manifest))?)),
             read: RefCell::default(),
         }
     }
@@ -199,97 +221,8 @@ pub(super) const MOST_READ: usize = 2_000;
 /// The directory installed packages are in, whose sources are none of the package's own.
 const INSTALLED: &str = "node_modules";
 
-/// A module specifier a file imports, exports from or requires.
-static SPECIFIERS: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLock::new(|| {
-    regex::Regex::new(r#"(?m)(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|^\s*import\s*)['"]([^'"\n]+)['"]"#).ok()
-});
-
-/// The module specifiers `text` imports, exports from or requires, its comments and other strings aside: found in its
-/// code alone ([`masked`]), and read from the strings where they stand.
-pub(super) fn specifiers(text: &str) -> Vec<String> {
-    let Some(specifiers) = SPECIFIERS.as_ref() else {
-        return Vec::new();
-    };
-    let code = masked(text);
-    specifiers
-        .captures_iter(&code)
-        .filter_map(|found| found.get(1))
-        .map(|found| text[found.range()].to_owned())
-        .filter(|specifier| !specifier.trim().is_empty())
-        .collect()
-}
-
-/// `text` with its comments and the contents of its strings and template literals blanked, newlines kept, at the same
-/// byte offsets: an import written inside a string (`"import('./x')"`) isn't code. Regular expression literals are
-/// read as code.
-fn masked(text: &str) -> String {
-    enum State {
-        Code,
-        Line,
-        Block,
-        Quoted(char),
-    }
-    fn blank(masked: &mut String, character: char) {
-        if character == '\n' {
-            masked.push('\n');
-        } else {
-            masked.extend(std::iter::repeat_n(' ', character.len_utf8()));
-        }
-    }
-    let mut masked = String::with_capacity(text.len());
-    let mut state = State::Code;
-    let mut characters = text.chars().peekable();
-    while let Some(character) = characters.next() {
-        match state {
-            State::Code => match (character, characters.peek()) {
-                ('/', Some('/')) => {
-                    state = State::Line;
-                    blank(&mut masked, character);
-                }
-                ('/', Some('*')) => {
-                    state = State::Block;
-                    blank(&mut masked, character);
-                    blank(&mut masked, characters.next().unwrap_or('*'));
-                }
-                ('\'' | '"' | '`', _) => {
-                    state = State::Quoted(character);
-                    masked.push(character);
-                }
-                _ => masked.push(character),
-            },
-            State::Line => {
-                if character == '\n' {
-                    state = State::Code;
-                }
-                blank(&mut masked, character);
-            }
-            State::Block => {
-                blank(&mut masked, character);
-                if character == '*' && characters.peek() == Some(&'/') {
-                    blank(&mut masked, characters.next().unwrap_or('/'));
-                    state = State::Code;
-                }
-            }
-            State::Quoted(quote) => {
-                if character == '\\' {
-                    blank(&mut masked, character);
-                    if let Some(escaped) = characters.next() {
-                        blank(&mut masked, escaped);
-                    }
-                } else if character == quote {
-                    masked.push(character);
-                    state = State::Code;
-                } else {
-                    blank(&mut masked, character);
-                }
-            }
-        }
-    }
-    masked
-}
-
 /// A bare specifier's package name and subpath: `@acme/core/feature` is `@acme/core` and `./feature`.
-fn split(specifier: &str) -> (&str, String) {
+pub(super) fn split(specifier: &str) -> (&str, String) {
     let segments = if specifier.starts_with('@') { 2 } else { 1 };
     let end = specifier
         .match_indices('/')
@@ -301,6 +234,17 @@ fn split(specifier: &str) -> (&str, String) {
 
 /// Each of the packages a package read with `tsconfig` [`needed`] built first, as a need.
 pub(super) fn unbuilt(needed: Vec<Need>, tsconfig: Option<&str>) -> Vec<Value> {
+    build_needs(needed, Some(tsconfig.unwrap_or("its tsconfig")))
+}
+
+/// Each of the packages code Node runs as it is, without a compiler's `paths`, [`needed`] built first, as a need.
+pub(super) fn unbuilt_for_node(needed: Vec<Need>) -> Vec<Value> {
+    build_needs(needed, None)
+}
+
+/// Each of the packages [`needed`] built first, as a need, which offers mapping it to its sources with
+/// `compilerOptions.paths` in `tsconfig` when what reads them follows one.
+fn build_needs(needed: Vec<Need>, tsconfig: Option<&str>) -> Vec<Value> {
     needed
         .into_iter()
         .map(|need| {
@@ -309,18 +253,33 @@ pub(super) fn unbuilt(needed: Vec<Need>, tsconfig: Option<&str>) -> Vec<Value> {
                 .native
                 .map(|toolchain| format!("; its build compiles native code, which needs {toolchain}"))
                 .unwrap_or_default();
-            let Need { name, directory, target, .. } = need;
-            json!({"kind": "build", "message": format!(
-                "its sources import {name}, a package of this repository whose entry point isn't committed ({target} is build output{built}{native}): every revision a sweep or comparison reads needs {} built first, so declare a prepare step that builds it in {}, which runs in each revision's workspace (with --trust), or map {name} to its sources with compilerOptions.paths in {}",
-                if directory.is_empty() { "it" } else { directory.as_str() },
-                environment_file(),
-                tsconfig.unwrap_or("its tsconfig"))})
+            let Need {
+                name,
+                directory,
+                target,
+                entry,
+                ..
+            } = need;
+            let package = if directory.is_empty() { "it" } else { directory.as_str() };
+            let message = match entry {
+                Some(entry) => super::types_entries::message(&entry, &name, &target, &format!("{built}{native}"), package),
+                None => {
+                    let mapped = tsconfig
+                        .map(|tsconfig| format!(", or map {name} to its sources with compilerOptions.paths in {tsconfig}"))
+                        .unwrap_or_default();
+                    format!(
+                        "its sources import {name}, a package of this repository whose entry point isn't committed ({target} is build output{built}{native}): every revision a sweep or comparison reads needs {package} built first, so declare a prepare step that builds it in {}, which runs in each revision's workspace (with --trust){mapped}",
+                        environment_file()
+                    )
+                }
+            };
+            json!({"kind": "build", "message": message})
         })
         .collect()
 }
 
 /// A package of the repository a package needs built first: its name and directory, the first file an import of it
-/// reaches, and whether the working tree has that built.
+/// (or a `compilerOptions.types` entry naming it) reaches, and whether the working tree has that built.
 #[derive(Debug)]
 pub(super) struct Need {
     name: String,
@@ -329,6 +288,15 @@ pub(super) struct Need {
     local: bool,
     /// The toolchain building it needs, when it compiles native code.
     native: Option<&'static str>,
+    /// The `compilerOptions.types` entry that reaches it, when no import does.
+    entry: Option<TypesEntry>,
+}
+
+/// A `compilerOptions.types` entry and the tsconfig that sets it.
+#[derive(Clone, Debug)]
+pub(super) struct TypesEntry {
+    pub tsconfig: String,
+    pub entry: String,
 }
 
 impl Need {
@@ -338,11 +306,34 @@ impl Need {
     }
 }
 
+/// What makes a package needed built: the first file reached, whether the working tree has it built, and the
+/// `compilerOptions.types` entry that reaches it, if that's what does.
+pub(super) struct Reached {
+    pub target: String,
+    pub local: bool,
+    pub entry: Option<TypesEntry>,
+}
+
+/// How [`needed`] reads a package: its `reader`, and the `exports` conditions the command running it adds (`node
+/// --conditions=development`), none for another.
+#[derive(Clone, Copy)]
+pub(super) struct Reading<'a> {
+    pub(super) reader: Reader,
+    pub(super) conditions: &'a [String],
+}
+
+impl From<Reader> for Reading<'static> {
+    fn from(reader: Reader) -> Self {
+        Reading { reader, conditions: &[] }
+    }
+}
+
 /// The build need rule: which of the repository's packages (`workspace`) a package (its manifest `manifest`), read by
 /// `reader` with `config`, needs built before the `imported` specifiers of its program ([`super::choice::program`], or
 /// what the NestJS loader loads) resolve: each it depends on whose entry point, for one of them, isn't there at every
 /// revision because none of the files that import reaches, as `reader` resolves it, is committed (among `listed`: build
-/// output, though it may be built in the working tree). None is needed for an import that `config`'s
+/// output, though it may be built in the working tree). For the compiler, so is each a `compilerOptions.types` entry of
+/// `config` reaches that way ([`super::types_entries`]). None is needed for an import that `config`'s
 /// `compilerOptions.paths` map to a committed file (its sources), nor, for the compiler, for a package whose project
 /// `config` references (which the extractor reads from its sources), nor for one a declared prepare step builds in each
 /// revision's workspace.
@@ -353,8 +344,9 @@ pub(super) fn needed(
     manifest: &Value,
     config: &tsconfig::Tsconfig,
     imported: &[String],
-    reader: Reader,
+    reading: Reading<'_>,
 ) -> Vec<Need> {
+    let Reading { reader, conditions } = reading;
     let referenced = |package: &Workspace| {
         reader.reads_referenced_sources()
             && config
@@ -374,7 +366,7 @@ pub(super) fn needed(
         return Vec::new();
     }
     // Each import's first target, and whether the working tree has it built.
-    let mut needed: BTreeMap<&str, (String, bool)> = BTreeMap::new();
+    let mut needed: BTreeMap<&str, Reached> = BTreeMap::new();
     for specifier in imported {
         let (name, subpath) = split(specifier);
         let Some((name, package)) = dependencies.get_key_value(name) else {
@@ -389,16 +381,28 @@ pub(super) fn needed(
         if needed.contains_key(name) || mapped() {
             continue;
         }
-        let (targets, reached) = reader.reached(package, &subpath);
+        let (targets, reached) = reader.reached_under(package, &subpath, conditions);
         // Built in the working tree only, it is still missing at every other revision a sweep or comparison reads.
         if let Some(first) = targets
             .first()
             .filter(|_| !reached.iter().any(|file| listed.contains(file.as_str())))
         {
             let local = reached.iter().any(|file| project.join(file).is_file());
-            needed.insert(name, (first.clone(), local));
+            needed.insert(
+                name,
+                Reached {
+                    target: first.clone(),
+                    local,
+                    entry: None,
+                },
+            );
         }
     }
+    super::types_entries::unbuilt(project, listed, &dependencies, config, reader)
+        .into_iter()
+        .for_each(|(name, reached)| {
+            needed.entry(name).or_insert(reached);
+        });
     if needed.is_empty() {
         return Vec::new();
     }
@@ -411,12 +415,13 @@ pub(super) fn needed(
                 .iter()
                 .any(|step| super::prepare::builds(step, name, &dependencies[name].directory))
         })
-        .map(|(name, (target, local))| Need {
+        .map(|(name, Reached { target, local, entry })| Need {
             name: name.to_owned(),
             directory: dependencies[name].directory.clone(),
             target,
             local,
             native: dependencies[name].native,
+            entry,
         })
         .collect()
 }
@@ -442,23 +447,4 @@ pub(super) fn placeholder_module(project: &Path, file: &str) -> bool {
     };
     let code = comments.replace_all(&text, "");
     empty.is_match(&code) && empty.replace_all(&code, "").trim().is_empty()
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn specifiers_are_read_from_code_not_strings_or_comments() {
-        let text = concat!(
-            "import { a } from './a';\n",
-            "export * from \"./b\";\n",
-            "// import './commented';\n",
-            "/* export * from './blocked'; */\n",
-            "export const example = \"import('./optional')\";\n",
-            "const template = `require('./templated')`;\n",
-            "const escaped = 'it\\'s from \"./quoted\"';\n",
-            "const lazy = () => import('./lazy');\n",
-            "const ünïcode = require('./ünïcode');\n",
-        );
-        assert_eq!(super::specifiers(text), ["./a", "./b", "./lazy", "./ünïcode"]);
-    }
 }

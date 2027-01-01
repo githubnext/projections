@@ -9,7 +9,7 @@
 //! definition's inputs are read once, into [`Options`], and a stage gets its part when it's made. A team's conventions
 //! are
 //! stages of its own after it: [`Dependencies::package`] is the workspace package an entity is drawn from, its
-//! manifest included. [`main`] runs a composition as an extractor.
+//! manifest included. [`run`] runs a composition as an extractor.
 
 mod declarations;
 mod failure;
@@ -20,6 +20,8 @@ mod options;
 mod patterns;
 mod pipeline;
 mod registries;
+#[cfg(feature = "scripts")]
+pub mod script;
 mod source;
 mod workspace;
 
@@ -37,7 +39,7 @@ use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
 
-/// The built-in's name, which [`main`] reports its failures under.
+/// The built-in's name, which [`run`] reports its failures under.
 pub const EXTRACTOR: &str = "workspace-dependencies";
 
 /// The extraction schema.
@@ -214,12 +216,12 @@ impl<'c> Dependencies<'c> {
         })?;
         let installed: &[lockfile::Installed] = lockfile.map_or(&[], |l| &l.packages);
         let reached = installed::reached(installed, &declarations);
-        let installed_ids = installed::identities(installed, &reached, &declarations::installed_targets(&declarations));
-        declarations::relate(declarations, workspace, &installed_ids, &mut graph);
+        let identities = installed::identities(installed, &reached);
+        declarations::relate(declarations, workspace, &identities, &mut graph);
         installed::Transitive {
             installed,
             reached: &reached,
-            ids: &installed_ids,
+            identities: &identities,
             workspace,
             lockfile_path: lockfile_path.as_deref(),
         }
@@ -252,8 +254,13 @@ impl<'c> Dependencies<'c> {
         if !limitations.is_empty() {
             metadata["limitations"] = json!(limitations);
         }
+        // What the lockfile says is drawn as it says it, never as a number: its data in the form the writer reads.
+        projections_extractor_sdk::numbers::mark_data(&mut entities);
+        projections_extractor_sdk::numbers::mark_data(&mut relationships);
         self.entities = entities;
         self.relationships = relationships;
+        // Its metadata too, such as the lockfile's version as Yarn Berry writes it.
+        let metadata = projections_extractor_sdk::numbers::parse(&metadata.to_string()).unwrap_or(metadata);
         self.metadata = metadata.as_object().cloned().unwrap_or_default();
         Ok(())
     }
@@ -287,9 +294,25 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
+}
+
+/// The workspace lockfiles that need `inputs.packageManager` to select one, as extraction selects them.
+/// `files` are the revision's project-relative files; `read` reads the root manifest from that revision.
+pub fn unchosen_package_manager(definition: &Value, files: &[String], read: &dyn Fn(&str) -> Option<String>) -> Option<Vec<String>> {
+    let options = options(definition).ok()?;
+    let prefix = options::workspace_root(&options.root).ok()?;
+    let base = if prefix.is_empty() { String::new() } else { format!("{prefix}/") };
+    let manifest = projections_extractor_sdk::parse_json(without_bom(&read(&format!("{base}package.json"))?)).ok()?;
+    manifest.as_object()?;
+    let lockfiles: Vec<&str> = manager::LOCKFILES
+        .into_iter()
+        .filter(|name| files.iter().any(|file| file == &format!("{base}{name}")))
+        .collect();
+    manager::ambiguous(options.package_manager.as_deref(), &manifest, &lockfiles)
+        .then(|| lockfiles.iter().map(|name| format!("{base}{name}")).collect())
 }
 
 /// Why the lockfile `definition` reads can't be read because of its version

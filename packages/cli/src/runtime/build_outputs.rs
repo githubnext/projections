@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use anyhow::{Result, bail};
-use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
+use globset::{GlobSet, GlobSetBuilder};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -64,7 +64,7 @@ fn base(glob: &str) -> &str {
 
 fn matcher(glob: &str) -> Result<GlobSet> {
     let mut set = GlobSetBuilder::new();
-    set.add(GlobBuilder::new(glob).literal_separator(true).build()?);
+    set.add(projections_extractor_sdk::runner_globs::or_literal(glob)?);
     Ok(set.build()?)
 }
 
@@ -134,13 +134,14 @@ pub fn matching(root: &Path, definition: &Value) -> Vec<String> {
     find(root, &declared(definition)).map(|(files, _)| files).unwrap_or_default()
 }
 
-/// Each file's `{path, sha256}`, reading it from `root`.
+/// Each file's `{path, sha256}`, reading it from `root` without following a
+/// link at any component ([`projections_extractor_sdk::open_beneath`]).
 pub(super) fn digests(root: &Path, files: &[String]) -> Result<Vec<Value>> {
     files
         .iter()
         .map(|file| {
             let mut hasher = Sha256::new();
-            let mut reader = std::fs::File::open(root.join(file))?;
+            let mut reader = projections_extractor_sdk::open_beneath(root, file)?;
             std::io::copy(&mut reader, &mut hasher)?;
             Ok(json!({"path": file, "sha256": format!("{:x}", hasher.finalize())}))
         })
@@ -155,14 +156,19 @@ pub(super) fn current(root: &Path, definition: &Value) -> Result<Vec<Value>> {
 }
 
 /// Copies the build outputs `outputs` names (`{path, sha256}`) from `from` to
-/// `to`, the same paths under each.
+/// `to`, the same paths under each, reading each without following a link at
+/// any component.
 pub(super) fn copy_into(from: &Path, to: &Path, outputs: &[Value]) -> Result<()> {
     for file in outputs.iter().filter_map(|file| file["path"].as_str()) {
         let target = to.join(file);
         if let Some(parent) = target.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        std::fs::copy(from.join(file), target)?;
+        let mut source = projections_extractor_sdk::open_beneath(from, file)?;
+        let mut copy = std::fs::File::create(&target)?;
+        std::io::copy(&mut source, &mut copy)?;
+        // As `fs::copy` would: the copy keeps the original's permissions.
+        copy.set_permissions(source.metadata()?.permissions())?;
     }
     Ok(())
 }
@@ -281,6 +287,20 @@ mod tests {
         );
     }
 
+    #[test]
+    fn an_output_glob_whose_alternatives_nest_too_deep_finds_only_the_path_it_names() {
+        let nested = |depth: usize| format!("build/{}x{}", "{a,".repeat(depth), "}".repeat(depth));
+        let root = tempfile::tempdir().unwrap();
+        std::fs::create_dir(root.path().join("build")).unwrap();
+        std::fs::write(root.path().join("build/a"), "a").unwrap();
+        let deepest = nested(projections_extractor_sdk::runner_globs::MAX_ALTERNATES_DEPTH);
+        assert_eq!(find(root.path(), std::slice::from_ref(&deepest)).unwrap().0, ["build/a"]);
+        let past = nested(projections_extractor_sdk::runner_globs::MAX_ALTERNATES_DEPTH + 1);
+        let (files, missing) = find(root.path(), std::slice::from_ref(&past)).unwrap();
+        assert!(files.is_empty());
+        assert_eq!(missing, [past]);
+    }
+
     #[cfg(unix)]
     #[test]
     fn symbolic_links_are_neither_matched_nor_followed() {
@@ -294,5 +314,27 @@ mod tests {
         let (files, missing) = find(root.path(), &["build/**/*.csv".into(), "target/*.csv".into()]).unwrap();
         assert!(files.is_empty());
         assert_eq!(missing, ["build/**/*.csv", "target/*.csv"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_output_whose_directory_becomes_a_link_after_it_was_found_is_never_read() {
+        use std::os::unix::fs::symlink;
+        let outside = tempfile::tempdir().unwrap();
+        std::fs::write(outside.path().join("report.json"), "outside").unwrap();
+        let root = tempfile::tempdir().unwrap();
+        std::fs::create_dir(root.path().join("build")).unwrap();
+        std::fs::write(root.path().join("build").join("report.json"), "inside").unwrap();
+        let (files, _) = find(root.path(), &["build/*.json".into()]).unwrap();
+        assert_eq!(files, ["build/report.json"]);
+        let outputs = digests(root.path(), &files).unwrap();
+        // After it was found, `build` becomes a link out of the checkout.
+        std::fs::rename(root.path().join("build"), root.path().join("moved")).unwrap();
+        symlink(outside.path(), root.path().join("build")).unwrap();
+        let error = digests(root.path(), &files).unwrap_err();
+        assert!(error.to_string().contains("is a symlink or not a directory"), "{error}");
+        let copy = tempfile::tempdir().unwrap();
+        let error = copy_into(root.path(), copy.path(), &outputs).unwrap_err();
+        assert!(error.to_string().contains("is a symlink or not a directory"), "{error}");
     }
 }

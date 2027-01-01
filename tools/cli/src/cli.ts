@@ -172,7 +172,7 @@ cli.command(ciCommands(root))
 
 const gateNames = gates.map(gate => gate.name).join(', ')
 cli.command('check', {
-  description: `Run the repository's gates and summarise each, with the first problems as {file, line, message}. Gates: ${gateNames}`,
+  description: `Run the repository's gates and summarize each, with the first problems as {file, line, message}. Gates: ${gateNames}`,
   hint: 'Gates run one at a time in a fixed order; build-dependent gates are skipped when build fails. clippy runs only with --clippy or --only. Start with --fast: it fails in seconds on what a full check would find minutes later.',
   options: z.object({
     affected: z.boolean().default(false).describe('Only what the change touches (changed files, affected workspaces)'),
@@ -264,8 +264,10 @@ const workspaceCoverage = z.object({
 
 cli.command('test', {
   description:
-    'Run workspace unit tests and Rust tests, summarising failures, first building what each workspace tests that is out of date. Browser suites run only with --browser: one project, at most 2 workers',
-  args: z.object({target: z.string().optional().describe('A workspace or crate (path, npm or crate name), or sdk-conformance')}),
+    "Run workspace unit tests and Rust tests, and a built-in extractor's end-to-end cases, summarizing failures, first building what each workspace tests that is out of date. Browser suites run only with --browser: one project, at most 2 workers",
+  args: z.object({
+    target: z.string().optional().describe('A workspace or crate (path, npm or crate name), sdk-conformance, extractor-cases or upgrade'),
+  }),
   options: z.object({
     affected: z.boolean().default(false).describe("The changed workspaces and crates and their dependants (crates' Rust tests included)"),
     since,
@@ -276,7 +278,7 @@ cli.command('test', {
       .string()
       .optional()
       .describe(
-        "Only tests whose name matches (node's --test-name-pattern, cargo test's filter, Playwright's --grep); needs a target or --affected",
+        "Only tests whose name matches (node's --test-name-pattern, cargo test's filter, Playwright's --grep, an end-to-end case's <extractor>/<case>); needs a target or --affected",
       ),
     limit: z.number().default(testFailureLimit).describe('Most failures listed per run'),
     coverage: z.boolean().default(false).describe("Node tests' line, branch and function coverage into coverage/ (no target: renderers)"),
@@ -286,6 +288,9 @@ cli.command('test', {
     {options: {coverage: true}, description: 'The coverage of every renderer workspace'},
     {args: {target: 'packages/renderers/graph'}, description: 'One workspace'},
     {args: {target: 'sdk-conformance'}, description: "The extractor SDKs' shared conformance cases"},
+    {args: {target: 'extractor-cases'}, description: "Every built-in extractor's end-to-end cases, through the built CLI"},
+    {args: {target: 'upgrade'}, description: "The latest release's extractions of each built-in's fixtures, compared by this checkout"},
+    {args: {target: 'packages/extractors/go-request-flows'}, description: "One built-in extractor's tests and end-to-end cases"},
     {args: {target: 'packages/engine'}, options: {rust: true}, description: 'One crate'},
     {args: {target: 'packages/renderers/graph'}, options: {filter: 'layout'}, description: 'The tests whose name matches'},
     {args: {target: 'packages/host/core'}, options: {browser: 'chromium-desktop'}, description: "One browser project of the host's suite"},

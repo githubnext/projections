@@ -28,16 +28,22 @@ code**. Everything else it uses already belongs to the examined project:
   `Microsoft.AspNetCore.App`). The helper reads them by reflection, so it pins
   no version and works with the application's own.
 
-This crate runs the helper for those three extractors as
-`dotnet Projections.Dotnet.dll` with the repository's own `dotnet`; extraction
-never restores, builds or downloads anything for the helper. The helper consumes
-one complete protocol-v0 `ExtractorRequest` JSON document on stdin. For
-`dotnet-public-api` it writes one `Extraction` on stdout. For `dotnet-di` and
-`efcore-schema` it writes a facts document instead
+Each of those three extractors runs its C# program, which this crate starts with
+the repository's own `dotnet` (an interim bridge, until the .NET extractors
+publish to NuGet:
+[0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
+The program builds the project and runs the helper as
+`dotnet Projections.Dotnet.dll`, with the orchestration its library compiles in
+([`GitHubNext.Projections.Extractors.Dotnet`](../sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet/README.md));
+extraction never restores, builds or downloads anything for the helper. The
+helper consumes one complete protocol-v0 `ExtractorRequest` JSON document on
+stdin, and writes a facts document on stdout
 ([facts](../../../docs/contracts/facts.md), the .NET extractors' private
-format): the service collection's, which the public
+format): the public API's, which the public
+[`PublicApi`](../sdk-dotnet/GitHubNext.Projections.Extractors.PublicApi/README.md)
+library draws the extraction from, the service collection's, which
 [`DotnetServices`](../sdk-dotnet/GitHubNext.Projections.Extractors.DotnetServices/README.md)
-library draws the extraction from, or the EF Core model's, which
+draws, or the EF Core model's, which
 [`EfCore`](../sdk-dotnet/GitHubNext.Projections.Extractors.EfCore/README.md)
 draws, so a team composes its own conventions on top. The extractor names what
 the helper reads in `PROJECTIONS_DOTNET_EXTRACTOR`, since an extension that
@@ -45,6 +51,18 @@ composes the library is a custom extractor with an ID of its own. Application
 console output and diagnostics go to stderr. Failures exit nonzero; failed
 builds, failed source generators or incomplete Roslyn compilations never produce
 partial graphs.
+
+`aspire-app-model` runs a C# program too, but one that only reads files: the
+public
+[`Aspire`](../sdk-dotnet/GitHubNext.Projections.Extractors.Aspire/README.md)
+library reads the AppHost's C# and project files itself, with no SDK, build or
+helper. This crate starts that program with the machine's `dotnet` (found as the
+Python built-ins' interpreter is, never one the examined repository holds),
+outside the repository and without `--trust`, on the .NET 10 runtime alone, and
+gives it the revision's files (or Git objects) as the CLI lists them. Explore
+proposes `aspire-app-model` before any program runs, so the `aspire` module here
+reads AppHosts as the library does: whether C# declares one and what a
+projection of one reads. Both are interim, with the bridge.
 
 The rest of this documentation is in topic pages:
 
@@ -76,7 +94,8 @@ replaces the compiler (for example with `Microsoft.Net.Compilers.Toolset`)
 changes `$(RoslynTargetsPath)`, and the helper then uses that compiler, which
 must also be Roslyn 4.8 or newer. The Roslyn extractor supports C# projects and
 their referenced projects; select one target framework explicitly for
-multi-targeted projects.
+multi-targeted projects. A single entry in `TargetFrameworks` needs no
+selection.
 
 **All native collection requires `--trust`.** MSBuild targets, source
 generators, module initializers, application startup code and factories are

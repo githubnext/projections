@@ -26,14 +26,31 @@ settings and conditions it has.
   `vendor/`, test and fixture directories. Each route's ID names its
   application's directory, so several can be listed together.
 
+## Requirements
+
+- **PHP 8.3 or newer on `PATH`**, outside the examined repository. It runs the
+  built-in's program with PHP's built-in extensions alone (`php -n`, without
+  php.ini); nothing is installed, and a `php` the repository holds is passed
+  over. A revision without route files or a routing registration (and without
+  `inputs.application`) needs no PHP.
+- **No `--trust`.** PHP runs only the built-in's own program, which reads the
+  route files as text and runs none of them.
+- **macOS and Windows** read the working tree from a copy with no links in it:
+  PHP can't tell a file it opened from one a link led to there, so the runner
+  copies the files the built-in may read (its scope's, at most 50,000 files and
+  the copy limit's bytes, 256 MiB by default; narrow a larger one with
+  `execution.scope`) into a private directory, opening each without following a
+  link ([a copy with no links in it](../../../docs/runner/link-free.md)). A link
+  the copy leaves out is named among the extraction's limitations. Linux, and a
+  commit read from Git objects, read the revision directly.
+
 ## How routes are read
 
-Projections evaluates the route files itself, with
-[`php-support`](../php-support/README.md)'s reader, the way Laravel's router
-evaluates them: no PHP, Composer, `vendor/` or database, and no trust, so it is
-quick and works on every revision. `php artisan route:list` needs the revision's
-dependencies installed and the application booted, which history comparisons
-can't afford.
+Projections evaluates the route files itself, reading them as text with a PHP
+reader written in PHP, the way Laravel's router evaluates them: no Laravel,
+Composer, `vendor/` or database, and no trust, so it is quick and works on every
+revision. `php artisan route:list` needs the revision's dependencies installed
+and the application booted, which history comparisons can't afford.
 
 - **Registration**: `withRouting(...)` in `bootstrap/app.php` (`web` files in
   the `web` group, `api` files in the `api` group under `apiPrefix`, the
@@ -58,6 +75,8 @@ can't afford.
   `can` (the `can:` middleware), `defaults`, `scopeBindings`, `withTrashed`,
   `missing`, `block`; `Route::pattern` and `patterns` constrain every route's
   parameter of that name that doesn't constrain it itself.
+- **Class constants** (`Uuid::REGEX`) that the class's own file declares as a
+  literal, found through the application's `composer.json` PSR-4 autoload.
 - **Resources**: `resource`, `apiResource`, `singleton`, `apiSingleton` and
   their plural forms, expanded as `ResourceRegistrar` expands them, with `only`,
   `except`, `names`, `name`, `parameters`, `parameter`, `scoped`, `shallow`,
@@ -81,8 +100,8 @@ can't afford.
   `uses`, `as` and `middleware`.
 - **Registering again**: a route registered again with the same verbs, domain
   and path replaces the earlier one, as Laravel's route collection does; one
-  under a condition, or in a file the registration doesn't reach, is listed as
-  an alternative of its own.
+  under a condition, in a file the registration doesn't reach, or whose prefix
+  or domain is computed is listed as an alternative of its own.
 - An application is present when it has route files or a registration of them
   (`bootstrap/app.php` or a `RouteServiceProvider`), which may load its routes
   from any directory.
@@ -91,8 +110,11 @@ can't afford.
 
 - Packages' routes (`Auth::routes()`, Fortify, Folio, Volt, broadcasting) and a
   package's route macros are `unresolved` entities.
-- Routes whose path, action or middleware are computed (`config()`, a variable
-  no literal loop binds) are `unresolved`, with the reason.
+- Routes whose path or action are computed (`config()`, a variable no literal
+  loop binds) are `unresolved`, with the reason. A route whose modifier is
+  computed (a constraint, middleware, name, domain, prefix, ability or default)
+  is still a route, at its path, with the modifier as written in its `computed`
+  data and signature.
 - Route files a package's service provider loads, `Route::resourceVerbs` and
   route model bindings.
 
@@ -105,7 +127,8 @@ can't afford.
   `... #2`. Its label is `GET|HEAD /tickets/{ticket}`. Data: `signature`,
   `verbs`, `path`, `uri` (as `route:list` prints it), `action`, `controller`,
   `method`, `name`, `middleware`, `withoutMiddleware`, `where`, `domain`,
-  `options` and `conditions`.
+  `options` and `conditions`, and `computed` (each modifier it couldn't read, as
+  written: `where('song', config('routes.song'))`) when it has any.
 - `middleware`: `middleware:group:web`, `middleware:alias:auth`,
   `middleware:setting:validateCsrfTokens` or `middleware:global`, labeled with
   its name. Data: `signature` (its entries, joined), `role` and `entries`.
@@ -115,46 +138,84 @@ can't afford.
   `path`, `registration` and the route `files` read, each `registered` or not),
   `unresolved` (their count) and `limitations`.
 
+## Parts
+
+Everything it extracts is the public PHP library
+[`githubnext/projections-laravel`](../sdk-php/laravel/README.md#routes), and its
+extraction is that library's default composition of stages
+(`laravel-routes/applications`, `laravel-routes/read` and
+`laravel-routes/entities`), which finds the applications, reads each one's
+registration, route files and middleware, and draws them. The built-in's
+program,
+[`cmd/laravel-routes/main.php`](../sdk-php/cmd/laravel-routes/main.php), runs it
+as a custom extractor composing its own conventions on top would:
+
+```php
+use GitHubNext\Projections\Laravel\Routes\LaravelRoutes;
+
+LaravelRoutes::run(LaravelRoutes::defaults(...));
+```
+
+`src/lib.rs` is the descriptor, the relevance hints and the program `doctor`
+checks, and runs the program through the interim bridge
+[`php-runtime`](../php-runtime/README.md), with the machine's PHP
+([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
+A revision without route files or a routing registration has no routes, which it
+says without running PHP. `projections explore` finds Laravel applications with
+the same rules before anything runs, in Rust
+([`php-support`](../php-support/README.md)), and a test runs both copies over
+the same layouts.
+
+The released executable embeds the PHP SDK, the library and the program in
+`helpers/php-extractors/`.
+
 ## Extending
 
 A `Route::macro` of your own, such as `Route::healthCheck()` for the route every
 service has or `Route::tenantResource('invoices', InvoiceController::class)` for
 a resource under the tenant's prefix, is listed as unresolved: only running the
 application would define it. Teach the reader the macro instead, as the PHP a
-call to it stands for, given to the `read` stage. The extension is a custom
-extractor: a small Rust program that runs the library's `main` with the default
-composition, its read stage made with your macros. It draws every route the
-built-in draws, under the same IDs, plus your macros' routes, each read in the
-call's group and at its line:
+call to it stands for, given to the read stage (`LaravelRoutes::read($macros)`)
+in place of the built-in's. The extension is a custom extractor: a small PHP
+program that runs the library's `run` with the default composition, its read
+stage made with your macros. It draws every route the built-in draws, under the
+same IDs, plus your macros' routes, each read in the call's group and at its
+line:
 
-```rust
-use projections_extractor_laravel_routing::{Macro, Macros, STAGE_READ, defaults, read};
+```php
+<?php
 
-fn main() -> std::process::ExitCode {
-    let mut macros = Macros::default();
-    // `Route::healthCheck()` stands for one route, in the group it is in.
-    macros.define(
-        "healthCheck",
-        Macro::new(|_| Ok("Route::get('/up', \\App\\Http\\Controllers\\HealthController::class)->name('health');".into())),
-    );
-    projections_extractor_laravel_routing::main(|options| defaults(options).replace(STAGE_READ, read(macros)))
-}
+require __DIR__ . '/vendor/autoload.php';
+
+use GitHubNext\Projections\Laravel\Macro;
+use GitHubNext\Projections\Laravel\Macros;
+use GitHubNext\Projections\Laravel\Routes\LaravelRoutes;
+use GitHubNext\Projections\Laravel\Routes\Options;
+
+// `Route::healthCheck()` stands for one route, in the group it is in.
+$macros = (new Macros())->define('healthCheck', new Macro(
+    static fn (): string => "Route::get('/up', \\App\\Http\\Controllers\\HealthController::class)->name('health');",
+));
+
+LaravelRoutes::run(static fn (Options $options) => LaravelRoutes::defaults($options)
+    ->replace(LaravelRoutes::STAGE_READ, LaravelRoutes::read($macros)));
 ```
 
 ```json
 {
   "id": "routes",
   "extractor": {
-    "command": ["cargo", "run", "--quiet", "--manifest-path", "tools/routes/Cargo.toml"],
-    "sources": ["tools/routes"]
+    "command": ["php", "tools/routes/extract.php"],
+    "sources": ["tools/routes"],
+    "linkFree": ["macos", "windows"]
   },
   "renderer": "api"
 }
 ```
 
-The [`laravel-routing` README](../laravel-routing/README.md) describes the core
-(`read_application`, `Route`, `Macros` and what a macro is given), the stages,
-and the complete example its extension conformance test runs.
+The [library's README](../sdk-php/laravel/README.md#routes) describes the core
+(`LaravelRoutes::readApplication`, `Route`, `Macros` and what a macro is given),
+the stages, and the complete example its extension conformance test runs.
 
 ## Tests
 
@@ -164,8 +225,19 @@ npm run tools -- test projections-extractor-laravel-routes
 
 `tests/fixtures/helpdesk` is a synthetic Laravel 11 helpdesk's routes at two
 revisions, and `tests/fixtures/legacy` a Laravel 10 application registered by
-its `RouteServiceProvider`. The `api` renderer's `laravel` scenario fixtures are
-the helpdesk's extractions; regenerate them with
+its `RouteServiceProvider`. They run with the machine's PHP:
+
+- `tests/output.rs` pins the extraction (or failure) and diagnostics for each
+  fixture and input in `tests/fixtures/goldens`, byte for byte, with its
+  entities in order of ID, and checks it warns of nothing.
+- `tests/routes.rs` checks the routes, middleware and unresolved declarations of
+  each fixture and of small applications, and pins the `api` renderer's
+  `laravel` scenario fixtures, the helpdesk's extractions.
+- `tests/git_objects.rs` extracts a commit read from Git objects, and its
+  extraction is the golden's; a `php` in the repository's working tree never
+  runs.
+
+Regenerate the goldens and scenario fixtures with
 `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-laravel-routes`.
-`tests/output.rs` pins the extraction (or failure) and diagnostics for each
-fixture and input in `tests/fixtures/goldens`, byte for byte.
+The library's own tests, its extension conformance test among them, run with the
+PHP SDK's: `npm run tools -- test packages/extractors/sdk-php`.

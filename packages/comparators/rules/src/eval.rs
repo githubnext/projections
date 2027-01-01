@@ -32,7 +32,11 @@ impl Vars {
     }
 
     pub fn insert(&mut self, name: &str, value: Cel) {
-        let value: Box<dyn Val> = value.try_into().expect("JSON values convert");
+        self.insert_val(name, value.try_into().expect("JSON values convert"));
+    }
+
+    /// Binds a value already in the form expressions see.
+    pub fn insert_val(&mut self, name: &str, value: Box<dyn Val>) {
         self.0.insert(name.to_owned(), value);
     }
 }

@@ -40,7 +40,11 @@ export function measureEdges(root: Element, courses = false): EdgeMeasurement[] 
   // A view opened above its fit scrolls; positions are taken from the diagram's corner so scrolling never moves them.
   const origin = (root.querySelector('svg.graph, svg.fp-packing') ?? root).getBoundingClientRect()
   const courseOf = (route: Element) => {
-    const path = route.querySelector<SVGPathElement>('path[d]')
+    // Its shaft: the path it marks as its line, else its first path outside its definitions (an arrowhead marker's
+    // triangle is a path too).
+    const path =
+      route.querySelector<SVGPathElement>('path[data-projections-edge="line"]') ??
+      [...route.querySelectorAll<SVGPathElement>('path[d]')].find(candidate => !candidate.closest('defs'))
     const matrix = path?.getScreenCTM()
     if (!path || !matrix) return []
     const length = path.getTotalLength()
@@ -77,7 +81,7 @@ export function measureCardBoxes(root: Element): CardBox[] {
     .map(node => {
       const rect = (node.querySelector('.node-surface, .fp-surface') ?? node).getBoundingClientRect()
       return {
-        id: node.dataset.entityId ?? '',
+        id: node.dataset.entityId ?? node.dataset.graphSynthetic ?? '',
         left: rect.left - origin.left,
         top: rect.top - origin.top,
         right: rect.right - origin.left,

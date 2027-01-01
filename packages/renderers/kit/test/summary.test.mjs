@@ -214,3 +214,92 @@ test("a document's nouns refine the renderer's static ones kind by kind, and kee
   assert.equal(refinedNouns(declared, undefined), declared)
   assert.equal(refinedNouns(undefined, declared), declared)
 })
+
+test('kinds a definition names alike stay together, so a subset follows the figure the host draws', () => {
+  const entity = (id, kind) => ({id, kind})
+  const pipeline = extraction([
+    ...['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].map(id => entity(id, 'public-job')),
+    ...['s1', 's2', 's3', 's4'].map(id => entity(id, 'stage')),
+    ...['j1', 'j2', 'j3'].map(id => entity(id, 'job')),
+    entity('l', 'lane'),
+  ])
+  const jobs = {noun: {singular: 'job', plural: 'jobs'}}
+  const nouns = {lane: {singular: 'lane', plural: 'lanes', parent: 'job'}}
+  const init = {...base, projection: {...base.projection, kinds: {'public-job': jobs, job: jobs}}, mode: 'extraction', extraction: pipeline}
+  // The renderer names neither job kind; the definition names both "jobs", which the host draws as one figure.
+  assert.deepEqual(
+    rendererSummary(init, nouns).items.map(item => [item.kind, item.noun?.plural]),
+    [
+      ['public-job', 'jobs'],
+      ['job', 'jobs'],
+      ['lane', 'lanes'],
+      ['stage', undefined],
+    ],
+  )
+})
+
+test("to a host that reads extended nouns, a figure in the definition's noun names it; to any other, only its words", () => {
+  const projection = {...base.projection, kinds: {service: {noun: {singular: 'service', plural: 'services'}}}}
+  const init = {...base, projection, mode: 'extraction', extraction: before}
+  const nouns = {calls: {singular: 'call', plural: 'calls'}}
+  const extended = rendererSummary({...init, extendedNouns: true}, nouns)
+  assert.deepEqual(extended.items[0].noun, {singular: 'service', plural: 'services', definition: '/presentation/kinds/service/noun'})
+  // The renderer's own noun is its words alone.
+  assert.deepEqual(extended.items[1].noun, {singular: 'call', plural: 'calls'})
+  assert.deepEqual(valid(extended), {type: 'summary', ...extended})
+  // A host before extended nouns gets the summary it always did, whole.
+  const legacy = rendererSummary(init, nouns)
+  assert.deepEqual(legacy.items[0].noun, {singular: 'service', plural: 'services'})
+  // A kind whose pointer would be longer than the protocol takes keeps its words alone.
+  const long = '/'.repeat(rendererLimits.summaryKind)
+  const longKinds = {[long]: {noun: {singular: 'slash', plural: 'slashes'}}}
+  const slashes = extraction([{id: 'a', kind: long}])
+  const summary = rendererSummary({
+    ...base,
+    projection: {...base.projection, kinds: longKinds},
+    mode: 'extraction',
+    extraction: slashes,
+    extendedNouns: true,
+  })
+  assert.deepEqual(summary.items[0].noun, {singular: 'slash', plural: 'slashes'})
+  assert.ok(valid(summary))
+})
+
+test('noun references stay while the summary fits, and go first, before any figure or fact filter, when it would not', async () => {
+  const {summaryEnvelopeBytes} = await import('../dist/constants.js')
+  const budget = rendererLimits.messageBytes - summaryEnvelopeBytes
+  const projection = {...base.projection, kinds: {service: {noun: {singular: 'service', plural: 'services'}}}}
+  const init = {...base, projection, mode: 'extraction', extraction: before, extendedNouns: true}
+  const size = items => JSON.stringify(items).length
+  const referenced = rendererSummary(init).items
+  // Few enough ids that the fact keeps them all (`rendererLimits.summaryFactIds`).
+  const idLength = 100
+  const fact = ids => ({type: 'fact', id: 'f', count: 1, noun: {singular: 'finding', plural: 'findings'}, ids})
+  // A fact whose filter takes exactly `stated` characters of the summary.
+  const factOf = stated => {
+    const many = Array.from({length: Math.floor(stated / (idLength + 3)) - 4}, (_, index) => `${index}`.padEnd(idLength, 'x'))
+    const short = fact([...many, 'x'])
+    return fact([...many, 'x'.repeat(1 + stated - size([short]))])
+  }
+  const fits = factOf(budget - size(referenced))
+  const fitting = rendererSummary(init, undefined, [fits])
+  assert.equal(fitting.items[0].noun.definition, '/presentation/kinds/service/noun')
+  assert.equal(fitting.items.at(-1).ids.length, fits.ids.length)
+  const over = factOf(budget - size(referenced) + 1)
+  const crowded = rendererSummary(init, undefined, [over])
+  assert.equal(crowded.items[0].noun.definition, undefined)
+  assert.equal(crowded.items.length, fitting.items.length)
+  assert.equal(crowded.items.at(-1).ids.length, over.ids.length)
+})
+
+test("a count in the renderer's own noun never names the definition's, even where the words are alike", () => {
+  // A kind too long to count by key falls back to a count in the renderer's words, which match the definition's here.
+  const kind = 'k'.repeat(rendererLimits.summaryKind - 1)
+  const words = {singular: 'service', plural: 'services'}
+  const projection = {...base.projection, kinds: {[kind]: {noun: words}}}
+  const init = {...base, projection, mode: 'extraction', extraction: extraction([{id: 'a', kind}]), extendedNouns: true}
+  const summary = rendererSummary(init, {[kind]: {noun: words, distinct: () => 'x'}})
+  const counted = summary.items.find(item => item.kind === kind)
+  assert.equal(counted?.type, 'count')
+  assert.equal(counted.noun.definition, undefined)
+})

@@ -76,6 +76,12 @@ pub(crate) fn detect(
     lockfiles: &[&str],
     read_text: &dyn Fn(&str) -> Result<Option<String>>,
 ) -> Result<Manager> {
+    if ambiguous(requested, manifest, lockfiles) {
+        return Err(fail(
+            "Lockfiles for several package managers are present: set packageManager in package.json, or inputs.packageManager",
+            Some(Diagnostic::new(format!("The lockfiles present are {}", lockfiles.join(", ")))),
+        ));
+    }
     let named = |name: &str, version: Option<&str>| named(name, version, lockfiles, read_text);
     if let Some(requested) = requested {
         return named(requested, None);
@@ -90,21 +96,7 @@ pub(crate) fn detect(
         let (name, version) = field.split_once('@').unwrap_or((field, ""));
         return named(name, Some(version).filter(|v| !v.is_empty()));
     }
-    let managers: BTreeSet<&str> = lockfiles
-        .iter()
-        .map(|name| match *name {
-            "pnpm-lock.yaml" => "pnpm",
-            "yarn.lock" => "yarn",
-            "bun.lock" | "bun.lockb" => "bun",
-            _ => "npm",
-        })
-        .collect();
-    if managers.len() > 1 {
-        return Err(fail(
-            "Lockfiles for several package managers are present: set packageManager in package.json, or inputs.packageManager",
-            Some(Diagnostic::new(format!("The lockfiles present are {}", lockfiles.join(", ")))),
-        ));
-    }
+    let managers = managers(lockfiles);
     match managers.first() {
         Some(name) => named(name, None),
         None if read_text("pnpm-workspace.yaml")?.is_some() => Ok(Manager::Pnpm),
@@ -112,19 +104,44 @@ pub(crate) fn detect(
     }
 }
 
+/// Whether selection needs a package manager because lockfiles name more than one and neither input names one.
+pub(crate) fn ambiguous(requested: Option<&str>, manifest: &Value, lockfiles: &[&str]) -> bool {
+    requested.is_none() && manifest.get("packageManager").is_none_or(Value::is_null) && managers(lockfiles).len() > 1
+}
+
+fn managers<'a>(lockfiles: &[&'a str]) -> BTreeSet<&'a str> {
+    lockfiles
+        .iter()
+        .map(|name| match *name {
+            "pnpm-lock.yaml" => "pnpm",
+            "yarn.lock" => "yarn",
+            "bun.lock" | "bun.lockb" => "bun",
+            _ => "npm",
+        })
+        .collect()
+}
+
+/// The package managers whose workspaces this extractor reads, by the name `packageManager` gives.
+pub(crate) const SUPPORTED: [&str; 4] = ["npm", "pnpm", "yarn", "bun"];
+
 fn named(name: &str, version: Option<&str>, lockfiles: &[&str], read_text: &dyn Fn(&str) -> Result<Option<String>>) -> Result<Manager> {
     match name {
         "npm" => Ok(Manager::Npm),
         "pnpm" => Ok(Manager::Pnpm),
         "yarn" => yarn(version, lockfiles, read_text),
         "bun" => Ok(Manager::Bun),
-        other => Err(fail(
-            "The package manager isn't one this extractor reads: it reads npm, pnpm, yarn and bun",
-            Some(Diagnostic::new(format!(
-                "Unsupported package manager {other}; expected npm, pnpm, yarn or bun"
-            ))),
-        )),
+        other => Err(unsupported(other)),
     }
+}
+
+/// The failure of a package manager `name` that isn't one of [`SUPPORTED`].
+pub(crate) fn unsupported(name: &str) -> anyhow::Error {
+    fail(
+        "The package manager isn't one this extractor reads: it reads npm, pnpm, yarn and bun",
+        Some(Diagnostic::new(format!(
+            "Unsupported package manager {name}; expected npm, pnpm, yarn or bun"
+        ))),
+    )
 }
 
 /// Yarn classic or Berry: by the lockfile's format, else by the declared version.

@@ -23,8 +23,8 @@ types are its public API.
 into its `Graph`; the context holds data, never settings, so a stage with
 settings takes them from the factory that makes it.
 `EfCoreSchema.Draw(model, stages)` runs them and returns the extraction.
-`EfCoreSchema.Main(stages)` is the whole extractor: it reads the model, runs the
-stages and writes the extraction. The built-in is `EfCoreSchema.Main()` with
+`EfCoreSchema.Run(stages)` is the whole extractor: it reads the model, runs the
+stages and writes the extraction. The built-in is `EfCoreSchema.Run()` with
 `Defaults` ([`cmd/efcore-schema`](../cmd/efcore-schema/Program.cs)).
 
 ## Extending
@@ -56,16 +56,16 @@ var keyed = new Stage<SchemaContext>("tables-have-primary-keys", context =>
     }
 });
 
-return EfCoreSchema.Main(EfCoreSchema.Defaults().After(EfCoreSchema.StageKeys, keyed));
+return EfCoreSchema.Run(EfCoreSchema.Defaults().After(EfCoreSchema.StageKeys, keyed));
 ```
 
 Reading isn't a stage: `ReadModel` runs before the pipeline, because a snapshot
 or a revision without the project has no model, and then the extraction is
-returned as it is, with no stage run. `Main` is only that composition, so a
+returned as it is, with no stage run. `Run` is only that composition, so a
 program that reads differently writes its own with the same parts:
 
 ```csharp
-return Extractor.Main(request =>
+return Extractor.Run(request =>
 {
     var read = EfCoreSchema.ReadModel(request);
     return read.Given ?? EfCoreSchema.Draw(read.Model!, stages);
@@ -75,7 +75,7 @@ return Extractor.Main(request =>
 The library carries the prebuilt .NET helper, which the build copies beside the
 program (`projections-dotnet-helper/`), where `ReadModel` runs it from. Until
 the .NET packages publish to NuGet
-([0036](../../../../.decisions/0036-dotnet-extractors-bundled-until-nuget.md)),
+([0102](../../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)),
 reference the library from a Projections checkout at the release you run
 (`<ProjectReference Include="…/packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.EfCore/GitHubNext.Projections.Extractors.EfCore.csproj" />`),
 and publish the helper there once first, with

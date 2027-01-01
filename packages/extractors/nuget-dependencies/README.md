@@ -85,7 +85,7 @@ rather than fork it. A stage before `graph` can leave projects out (test or
 sample projects) or add some, from their typed assets (`Project::name`,
 `Project::targets`); a stage after it can draw what the team's conventions mean,
 such as which team owns a package, under ID prefixes of its own. The extension
-is a custom extractor: a small Rust program that runs the library's `main` with
+is a custom extractor: a small Rust program that runs the library's `run` with
 the default composition and its stages:
 
 ```rust
@@ -98,13 +98,50 @@ fn main() -> std::process::ExitCode {
             .retain(|project| !project.name().is_ok_and(|name| name.ends_with(".Tests")));
         Ok(())
     });
-    projections_extractor_nuget::main(|options| defaults(options).before(STAGE_GRAPH, [shipped]))
+    projections_extractor_nuget::run(|options| defaults(options).before(STAGE_GRAPH, [shipped]))
 }
 ```
 
 The [`nuget` README](../nuget/README.md) describes the core (importing and
 restoring assets, and their typed facts), the stages, the built-in's IDs, and
 the example its extension conformance test runs.
+
+**Without Rust (experimental):** a convention can be a
+[Starlark script](../../../docs/guides/starlark-scripts.md#dependency-lockfiles)
+the CLI runs itself, with no toolchain or build. Its stage goes after the graph
+stage and gets the shared graph context: it reads the projects and their
+packages, sets values of its own, removes a package with every relationship to
+it, and reports warnings. What the assets files say stays as they say it. The
+definition names the built-in and the script, and runs with `--trust`:
+
+```python
+load("@projections/nuget", "nuget")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return nuget.defaults(options).after(nuget.GRAPH, stage("acme/owners", owners))
+
+def owners(context):
+    for package in context.entities(kind = "package"):
+        if package["label"].startswith("Acme."):
+            context.value(package["id"], "owner", "platform")
+```
+
+```json
+{
+  "id": "dependencies",
+  "extractor": { "builtin": "nuget-dependencies", "script": ".github/projections/dependencies/extract.star" },
+  "inputs": { "assetsPaths": ["deps/project.assets.json"] },
+  "renderer": "dependencies"
+}
+```
+
+`deps/project.assets.json` is an assets file the repository commits, so it runs
+without the .NET SDK; without `assetsPaths`, each revision is restored with
+`dotnet`.
+
+[`tests/script.rs`](tests/script.rs) checks that a script's convention gives
+exactly the extraction the same stage in Rust does.
 
 ## Tests
 

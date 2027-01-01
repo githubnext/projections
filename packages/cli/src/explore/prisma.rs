@@ -9,14 +9,29 @@ use std::path::Path;
 
 use super::policies::{Outcome, Policy};
 use super::{candidate, slug};
+use files::{declares_datasource, named, prisma_files};
+
+mod files;
 
 pub(super) const EXTRACTOR: &str = "prisma-schema";
 
-/// Proposed per independent schema ([`candidates`]).
-pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR).propose(|scan, matched| {
-    let found = candidates(scan.descriptor, scan.root, scan.listing.files, &matched, scan.authored);
-    Outcome::or_template(found, matched)
-})];
+/// Proposed per independent schema ([`candidates`]), else as the template, which still needs the project's Prisma
+/// ([`template_needs`]).
+pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR)
+    .propose(|scan, matched| {
+        let found = candidates(scan.descriptor, scan.root, scan.listing.files, &matched, scan.authored);
+        Outcome::or_template(found, matched)
+    })
+    .prepare(|_, scan, matched, _| template_needs(scan.root, matched))];
+
+/// What the template's proposal, which reads every detected schema file (Prisma 5–7 ones: explore proposes a Prisma 8
+/// schema on its own), needs: the project's own Prisma, where Node resolves it from the first file's folder, as the
+/// extractor resolves it.
+fn template_needs(root: &Path, matched: &[(&str, &String)]) -> Option<Vec<Value>> {
+    let project = crate::project::directory(root);
+    let folder = matched.first().map_or("", |(_, file)| directory(file));
+    uninstalled_prisma(root, &project, folder).map(|need| vec![need])
+}
 
 /// One schema: the detected `.prisma` files it holds, and its own folder when it is all of that folder's files.
 #[derive(Debug, PartialEq)]
@@ -42,8 +57,7 @@ impl Schema {
 }
 
 /// The proposals for the detected `.prisma` files `matched` (pattern, file; project-relative, as `files` are), one per
-/// schema; `None` for another extractor, or when no file declares a datasource and no `package.json` names a schema
-/// (the extractor's own proposal then reads them all, as before).
+/// schema; `None` for another extractor, or to use the unscoped template when no schema or unsupported file is found.
 pub(super) fn candidates(
     descriptor: &Value,
     root: &Path,
@@ -55,15 +69,40 @@ pub(super) fn candidates(
         return None;
     }
     let project = crate::project::directory(root);
-    let detected: Vec<&String> = matched.iter().map(|(_, file)| *file).collect();
-    let schemas = schemas(
+    let sources: std::collections::BTreeMap<&str, String> = matched
+        .iter()
+        .filter_map(|(_, file)| {
+            super::files::whole(&project, file, super::constants::MAX_PRISMA_DISCOVERY_FILE_BYTES).map(|source| (file.as_str(), source))
+        })
+        .collect();
+    let detected: Vec<&String> = matched
+        .iter()
+        .map(|(_, file)| *file)
+        .filter(|file| sources.contains_key(file.as_str()))
+        .collect();
+    if detected.is_empty() {
+        return Some(Vec::new());
+    }
+    let omitted = detected.len() != matched.len();
+    let mut schemas = schemas(
         &detected,
         &named(&project, files),
-        |file| std::fs::read_to_string(project.join(file)).is_ok_and(|source| declares_datasource(&source)),
+        |file| sources.get(file).is_some_and(|source| declares_datasource(source)),
         |folder| prisma_files(&project, folder),
     );
+    let is_prisma_8 = |file: &str| {
+        sources
+            .get(file)
+            .is_some_and(|source| projections_extractor_catalog::candidacy::is_prisma_8(source))
+    };
     if schemas.is_empty() {
-        return None;
+        if !omitted && !detected.iter().any(|file| is_prisma_8(file)) {
+            return None;
+        }
+        schemas.push(Schema {
+            path: (detected.len() == 1).then(|| detected[0].clone()),
+            files: detected.iter().map(|file| (*file).clone()).collect(),
+        });
     }
     let pattern = matched.first().map_or("**/*.prisma", |(pattern, _)| *pattern);
     let several = schemas.len() > 1;
@@ -80,6 +119,24 @@ pub(super) fn candidates(
                 } else {
                     EXTRACTOR.to_owned()
                 };
+                // A Prisma 8 schema is read from its contract and an earlier one with Prisma: read together, they fail, so
+                // a schema of both is proposed as its earlier files alone.
+                let prisma_8 = schema.files.iter().all(|file| is_prisma_8(file));
+                let supported: Vec<String> = if prisma_8 {
+                    schema.files.clone()
+                } else {
+                    schema.files.iter().filter(|file| !is_prisma_8(file)).cloned().collect()
+                };
+                let filtered;
+                let schema = if omitted || supported.len() != schema.files.len() {
+                    filtered = Schema {
+                        path: (supported.len() == 1).then(|| supported[0].clone()),
+                        files: supported,
+                    };
+                    &filtered
+                } else {
+                    schema
+                };
                 let mut definition = descriptor["template"].clone();
                 definition["id"] = json!(id);
                 if several {
@@ -93,10 +150,82 @@ pub(super) fn candidates(
                     "examples": schema.files.iter().take(super::EXAMPLES).collect::<Vec<_>>(),
                     "file": schema.files[0],
                 });
-                candidate(descriptor, &id, basis, adopted.as_str(), definition)
+                let mut proposed = candidate(descriptor, &id, basis, adopted.as_str(), definition);
+                let need = if prisma_8 {
+                    uncommitted_contract(files, &schema.files)
+                } else {
+                    uninstalled_prisma(root, &project, directory(schema.shown()))
+                };
+                if let Some(need) = need {
+                    proposed["needs"] = json!([need]);
+                }
+                proposed
             })
             .collect(),
     )
+}
+
+/// What a Prisma 5–7 schema in `folder` needs to be read: the project's own Prisma 5, 6 or 7, installed in the
+/// folder or one above it up to the repository `root` (a workspace's own, or one hoisted to the root), as
+/// `prisma-schema` finds it. `None` when it is installed.
+fn uninstalled_prisma(root: &Path, project: &Path, folder: &str) -> Option<Value> {
+    let Some(manifest) = super::typescript::package_within(root, project, folder, "prisma") else {
+        return Some(json!({"kind": "install", "message": format!(
+            "the project's own Prisma isn't installed, which prisma-schema reads the schema with: run {}",
+            super::typescript::install_command(project, folder)
+        )}));
+    };
+    let version = manifest["version"].as_str().unwrap_or_default();
+    let major = version.split(['.', '-']).next().and_then(|major| major.parse::<u32>().ok());
+    major.is_some_and(|major| !(5..=7).contains(&major)).then(|| {
+        json!({"kind": "install", "message": format!(
+            "the project's Prisma is {version}, and prisma-schema reads a Prisma 5, 6 or 7 schema with it, or a Prisma 8 schema (marked `// use prisma-8`) from its contract"
+        )})
+    })
+}
+
+/// The contract a Prisma 8 schema needs committed: prisma-schema reads it from the `contract.json` Prisma emits, beside
+/// the schema by default (`prisma/schema.prisma`'s is `prisma/schema.json`, or the folder's `contract.json`), else the
+/// revision's only one outside migrations and installed packages, as `@githubnext/projections-prisma`'s
+/// `locateContract` finds it. `None` when `files` has exactly the one it reads; schemas beside different contracts
+/// need one of them named.
+fn uncommitted_contract(files: &[String], schemas: &[String]) -> Option<Value> {
+    let beside = |schema: &String| {
+        let folder = directory(schema);
+        // Its last extension alone, as `contractBeside` drops it: `report.prisma.prisma`'s is `report.prisma.json`.
+        let name = schema.rsplit('/').next().unwrap_or(schema);
+        let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
+        let at = |name: &str| {
+            if folder.is_empty() {
+                name.to_owned()
+            } else {
+                format!("{folder}/{name}")
+            }
+        };
+        [at(&format!("{stem}.json")), at("contract.json")]
+    };
+    // Each schema's first contract beside it, as `locateContract` takes it.
+    let found: std::collections::BTreeSet<String> = schemas
+        .iter()
+        .filter_map(|schema| beside(schema).into_iter().find(|path| files.contains(path)))
+        .collect();
+    if found.len() > 1 {
+        return Some(json!({"kind": "configuration", "message": format!(
+            "these Prisma 8 schemas each have their own contract ({}), so they can't be read as one: name the one to read with inputs.schema",
+            found.into_iter().collect::<Vec<_>>().join(", ")
+        )}));
+    }
+    let found = !found.is_empty();
+    let candidates = files
+        .iter()
+        .filter(|file| {
+            let segments: Vec<&str> = file.split('/').collect();
+            segments.last() == Some(&"contract.json") && !segments.iter().any(|segment| ["node_modules", "migrations"].contains(segment))
+        })
+        .count();
+    (!found && candidates != 1).then(|| {
+        json!({"kind": "configuration", "message": "a Prisma 8 schema is read from the contract.json Prisma emits from it: run `prisma contract emit` and commit it"})
+    })
 }
 
 /// What a definition reads, as `prisma-schema` selects it: `inputs.schemas`, else `inputs.schema`, as sorted paths;
@@ -147,24 +276,6 @@ fn id(path: &str, shared: bool, seen: &mut std::collections::BTreeSet<String>) -
         .unwrap_or_default()
 }
 
-/// The schema paths `package.json` files name (`"prisma": {"schema": "…"}`), project-relative: relative to the
-/// manifest, which may lead up out of its folder, though not out of the project.
-fn named(project: &Path, files: &[String]) -> Vec<String> {
-    files
-        .iter()
-        .filter(|file| *file == "package.json" || file.ends_with("/package.json"))
-        .filter_map(|manifest| {
-            let text = std::fs::read_to_string(project.join(manifest)).ok()?;
-            let value: Value = serde_json::from_str(projections_extractor_sdk::without_bom(&text)).ok()?;
-            let schema = value["prisma"]["schema"].as_str()?;
-            let directory = manifest.strip_suffix("package.json")?.trim_end_matches('/');
-            projections_extractor_sdk::project_path(directory, schema)
-                .ok()
-                .filter(|path| !path.is_empty())
-        })
-        .collect()
-}
-
 /// The schemas among `detected` `.prisma` files: each path a manifest names, then each file declaring a datasource
 /// with the files nearest it: those in its folder or below whose nearest datasource it is. A repository with one
 /// datasource keeps every other file with it, as the extractor read them all before. A schema of every file of its
@@ -194,8 +305,17 @@ fn schemas(
         claimed.extend(files.iter().map(|file| file.as_str()));
         let mut files: Vec<String> = files.into_iter().cloned().collect();
         files.sort();
+        let whole = files.len() == 1 && files[0] == *path || {
+            let mut all = in_folder(path);
+            all.sort();
+            all == files
+        };
         found.push(Schema {
-            path: Some(path.clone()),
+            path: if whole {
+                Some(path.clone())
+            } else {
+                (files.len() == 1).then(|| files[0].clone())
+            },
             files,
         });
     }
@@ -238,241 +358,5 @@ fn schemas(
     found
 }
 
-/// The `.prisma` files in `folder` (project-relative) and below, as the working tree has them; dependencies'
-/// `node_modules` aside.
-fn prisma_files(project: &Path, folder: &str) -> Vec<String> {
-    let mut found = Vec::new();
-    let mut pending = vec![folder.to_owned()];
-    while let Some(directory) = pending.pop() {
-        let Ok(entries) = std::fs::read_dir(project.join(&directory)) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            let path = format!("{directory}/{name}");
-            match entry.file_type() {
-                Ok(kind) if kind.is_dir() && name != "node_modules" && name != ".git" => pending.push(path),
-                Ok(kind) if kind.is_file() && name.ends_with(".prisma") => found.push(path),
-                _ => (),
-            }
-        }
-    }
-    found
-}
-
-/// Whether Prisma schema source declares a `datasource` block (`datasource db {`), outside comments: not a model's
-/// field named `datasource`.
-fn declares_datasource(source: &str) -> bool {
-    source.trim_start_matches('\u{feff}').lines().any(|line| {
-        let line = line.split("//").next().unwrap_or_default().trim();
-        let mut words = line.split_whitespace();
-        words.next() == Some("datasource")
-            && words.next().is_some_and(|name| {
-                let name = name.trim_end_matches('{');
-                !name.is_empty() && name.chars().all(|character| character.is_ascii_alphanumeric() || character == '_')
-            })
-            && line.ends_with('{')
-    })
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn descriptor() -> Value {
-        crate::extractors::catalog()["extractors"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|item| item["id"] == EXTRACTOR)
-            .unwrap()
-            .clone()
-    }
-
-    const DATASOURCE: &str = "datasource db {\n  provider = \"postgresql\"\n  url = env(\"DATABASE_URL\")\n}\n";
-
-    /// Proposals for a repository of `files` (path, contents): every `.prisma` file detected.
-    fn propose(files: &[(&str, &str)]) -> Vec<Value> {
-        let root = tempfile::tempdir().unwrap();
-        for (path, contents) in files {
-            let path = root.path().join(path);
-            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(path, contents).unwrap();
-        }
-        let listed: Vec<String> = files.iter().map(|(path, _)| (*path).to_owned()).collect();
-        let matched: Vec<(&str, &String)> = listed
-            .iter()
-            .filter(|file| file.ends_with(".prisma"))
-            .map(|file| ("**/*.prisma", file))
-            .collect();
-        candidates(&descriptor(), root.path(), &listed, &matched, &[]).unwrap_or_default()
-    }
-
-    /// Each proposal's ID and what it reads: its `inputs.schema`, or its `inputs.schemas` joined with commas.
-    fn read(candidates: &[Value]) -> Vec<(String, String)> {
-        candidates
-            .iter()
-            .map(|candidate| {
-                let inputs = &candidate["definition"]["inputs"];
-                let read = inputs["schema"].as_str().map_or_else(
-                    || {
-                        inputs["schemas"]
-                            .as_array()
-                            .unwrap()
-                            .iter()
-                            .map(|file| file.as_str().unwrap())
-                            .collect::<Vec<_>>()
-                            .join(",")
-                    },
-                    str::to_owned,
-                );
-                (candidate["id"].as_str().unwrap().to_owned(), read)
-            })
-            .collect()
-    }
-
-    const MODEL: &str = "model User {\n  id Int @id\n}\n";
-
-    #[test]
-    fn a_folder_names_a_schema_only_when_it_holds_no_other() {
-        // An example's schema inside the main one's folder: the main one is named by its files, so neither merges in.
-        let found = propose(&[
-            ("db/schema.prisma", DATASOURCE),
-            ("db/models.prisma", MODEL),
-            ("db/example/schema.prisma", DATASOURCE),
-        ]);
-        assert_eq!(
-            read(&found),
-            [
-                ("prisma-schema-db".to_owned(), "db/models.prisma,db/schema.prisma".to_owned()),
-                ("prisma-schema-example".to_owned(), "db/example/schema.prisma".to_owned()),
-            ]
-        );
-        // Nor merges in a schema explore leaves out (an example's), which the extractor would read in the folder.
-        let root = tempfile::tempdir().unwrap();
-        for (path, contents) in [
-            ("db/schema.prisma", DATASOURCE),
-            ("db/models.prisma", MODEL),
-            ("db/examples/schema.prisma", DATASOURCE),
-        ] {
-            let path = root.path().join(path);
-            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(path, contents).unwrap();
-        }
-        let listed = ["db/models.prisma".to_owned(), "db/schema.prisma".to_owned()];
-        let matched: Vec<(&str, &String)> = listed.iter().map(|file| ("**/*.prisma", file)).collect();
-        let found = candidates(&descriptor(), root.path(), &listed, &matched, &[]).unwrap();
-        assert_eq!(
-            read(&found),
-            [("prisma-schema".to_owned(), "db/models.prisma,db/schema.prisma".to_owned())]
-        );
-        // At the root, its companions stay with it.
-        let found = propose(&[("base.prisma", DATASOURCE), ("models.prisma", MODEL)]);
-        assert_eq!(read(&found), [("prisma-schema".to_owned(), "base.prisma,models.prisma".to_owned())]);
-        // A model's field named datasource is no second schema.
-        let found = propose(&[
-            ("prisma/base.prisma", DATASOURCE),
-            ("prisma/models.prisma", "model Job {\n  id Int @id\n  datasource String\n}\n"),
-        ]);
-        assert_eq!(read(&found), [("prisma-schema".to_owned(), "prisma".to_owned())]);
-    }
-
-    #[test]
-    fn a_manifest_may_name_a_schema_above_its_folder() {
-        let found = propose(&[
-            ("packages/app/package.json", r#"{"prisma": {"schema": "../../database"}}"#),
-            ("database/config/base.prisma", DATASOURCE),
-            ("database/models/user.prisma", MODEL),
-        ]);
-        assert_eq!(read(&found), [("prisma-schema".to_owned(), "database".to_owned())]);
-    }
-
-    #[test]
-    fn adopting_one_schema_leaves_the_others_proposed() {
-        let files = [
-            ("packages/prisma/schema.prisma", DATASOURCE),
-            ("apps/example/prisma/schema.prisma", DATASOURCE),
-        ];
-        let root = tempfile::tempdir().unwrap();
-        for (path, contents) in files {
-            let path = root.path().join(path);
-            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(path, contents).unwrap();
-        }
-        let listed: Vec<String> = files.iter().map(|(path, _)| (*path).to_owned()).collect();
-        let matched: Vec<(&str, &String)> = listed.iter().map(|file| ("**/*.prisma", file)).collect();
-        let data = json!({"id": "data", "extractor": EXTRACTOR, "inputs": {"schemas": ["./packages/prisma/schema.prisma"]}});
-        let found = candidates(&descriptor(), root.path(), &listed, &matched, &[&data]).unwrap();
-        let adopted: Vec<&Value> = found.iter().map(|candidate| &candidate["adopted"]).collect();
-        assert_eq!(adopted, [&Value::Null, &json!("data")]);
-        assert_eq!(target(&json!({})), Value::Null);
-        assert_eq!(target(&json!({"schema": "a/", "schemas": ["./b", "a"]})), json!(["a", "b"]));
-    }
-
-    #[test]
-    fn a_proposal_reads_only_the_schema_it_was_proposed_for() {
-        // The schema explore found, named, so another .prisma file elsewhere (one explore leaves out) isn't merged in.
-        let found = propose(&[("packages/prisma/schema.prisma", DATASOURCE), ("package.json", "{}")]);
-        assert_eq!(
-            read(&found),
-            [("prisma-schema".to_owned(), "packages/prisma/schema.prisma".to_owned())]
-        );
-        assert_eq!(found[0]["basis"]["examples"], json!(["packages/prisma/schema.prisma"]));
-    }
-
-    #[test]
-    fn independent_schemas_are_each_proposed_on_their_own() {
-        let found = propose(&[
-            ("packages/prisma/schema.prisma", DATASOURCE),
-            ("apps/example/prisma/schema.prisma", DATASOURCE),
-        ]);
-        assert_eq!(
-            read(&found),
-            [
-                (
-                    "prisma-schema-example-prisma".to_owned(),
-                    "apps/example/prisma/schema.prisma".to_owned()
-                ),
-                (
-                    "prisma-schema-packages-prisma".to_owned(),
-                    "packages/prisma/schema.prisma".to_owned()
-                ),
-            ]
-        );
-        assert_eq!(found[1]["title"], "Prisma schema: packages/prisma/schema.prisma");
-    }
-
-    #[test]
-    fn a_schema_folder_is_one_schema() {
-        // Multi-file schemas: the folder a package.json names, and a folder around the file with the datasource.
-        let found = propose(&[
-            ("packages/db/package.json", r#"{"prisma": {"schema": "./prisma/schema"}}"#),
-            ("packages/db/prisma/schema/main.prisma", DATASOURCE),
-            ("packages/db/prisma/schema/user.prisma", "model User {\n  id Int @id\n}\n"),
-            (
-                "services/billing/schema/base.prisma",
-                &format!("// datasource is below\n{DATASOURCE}"),
-            ),
-            (
-                "services/billing/schema/models/invoice.prisma",
-                "model Invoice {\n  id Int @id\n}\n",
-            ),
-        ]);
-        assert_eq!(
-            read(&found),
-            [
-                ("prisma-schema-prisma-schema".to_owned(), "packages/db/prisma/schema".to_owned()),
-                ("prisma-schema-billing-schema".to_owned(), "services/billing/schema".to_owned()),
-            ]
-        );
-        assert_eq!(found[1]["basis"]["count"], 2);
-    }
-
-    #[test]
-    fn without_a_datasource_the_extractor_reads_every_file_as_before() {
-        assert!(propose(&[("models.prisma", "model User {\n  id Int @id\n}\n")]).is_empty());
-        assert!(!declares_datasource("// datasource db {\nmodel A {\n  id Int @id\n}\n"));
-        assert!(declares_datasource("  datasource\tdb {\n"));
-        assert!(declares_datasource("\u{feff}datasource db {\n"));
-    }
-}
+mod tests;

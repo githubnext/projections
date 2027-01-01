@@ -11,14 +11,23 @@ type Stage = pipeline::Stage<Plain<Vec<String>>>;
 /// How many characters of what a failed tool wrote a failures case's `quote` keeps.
 const QUOTED_CHARS: usize = 60;
 type Pipeline = pipeline::Pipeline<Plain<Vec<String>>>;
-use projections_extractor_sdk::{Context, Diagnostic, Summaries, contract, fail, schema, serve, serve_with, testing};
+use projections_extractor_sdk::{Context, Diagnostic, Summaries, contract, fail, schema, serve, serve_with};
 use serde_json::{Map, Value, json};
 use std::cell::RefCell;
 use std::io::{Read, Write};
 use std::process::{Command, ExitCode, Stdio};
 use std::rc::Rc;
 
+#[path = "conformance/harness.rs"]
+mod harness;
+#[path = "conformance/native.rs"]
+mod native;
+use native::native;
+
 const CASE: &str = "PROJECTIONS_CONFORMANCE_CASE";
+
+#[path = "conformance/result.rs"]
+mod result;
 
 fn main() -> ExitCode {
     if std::env::args().any(|argument| argument == "--failure") {
@@ -28,6 +37,9 @@ fn main() -> ExitCode {
             _ => Summaries::Sdk,
         };
         return serve_with(summaries, Context::read("conformance"), |cx| failing(cx, &case));
+    }
+    if std::env::args().any(|argument| argument == "--result") {
+        return result::extractor(CASE);
     }
     if std::env::args().any(|argument| argument == "--extract") {
         let case: Value = serde_json::from_str(&std::env::var(CASE).unwrap_or_default()).unwrap_or_default();
@@ -53,8 +65,10 @@ fn answer(input: &str) -> Result<Value> {
         "protocol" | "scope-globs" => protocol(case),
         "round-trip" => round_trip(case),
         "failures" => failures(case),
+        "result" => result::answer(case, CASE),
         "composition" => composition(case),
-        "preservation" => preservation(case),
+        "preservation" => harness::preservation(case),
+        "well-formed" => harness::well_formed(case),
         "contract" => contract_value(case["name"].as_str().unwrap_or_default()),
         "tokens" => tokens(case),
         family => bail!("this driver has no family {family}"),
@@ -125,7 +139,7 @@ fn extract(cx: &Context, case: &Value) -> Result<Value> {
         return Err(fail(summary, failure.get(1).map(diagnostic).transpose()?));
     }
     match case.get("result") {
-        Some(result) => extraction(result),
+        Some(result) => extraction(cx, result),
         None => Ok(Value::Array(checked)),
     }
 }
@@ -162,8 +176,8 @@ fn no_root() -> &'static str {
 
 /// The extraction a case's result describes, built as a Rust extractor builds one and normalized as the SDK
 /// normalizes an extraction it holds.
-fn extraction(result: &Value) -> Result<Value> {
-    let mut fields = result.as_object().cloned().unwrap_or_default();
+fn extraction(cx: &Context, result: &Value) -> Result<Value> {
+    let mut fields = native(cx, result.clone())?.as_object().cloned().unwrap_or_default();
     let schema = fields.remove("schema").and_then(|schema| schema.as_str().map(str::to_owned));
     let items = |fields: &mut Map<String, Value>, name: &str| -> Vec<Value> {
         match fields.remove(name) {
@@ -349,22 +363,6 @@ fn composition(case: &Value) -> Result<Value> {
     }
     pipeline.check()?;
     Ok(Value::from(pipeline.names()))
-}
-
-/// A preservation case: the harness over the built-in's extraction and the extension's (`again` the second time).
-fn preservation(case: &Value) -> Result<Value> {
-    let mut runs = 0;
-    let composition = testing::compose(
-        || Ok(case["builtIn"].clone()),
-        || {
-            runs += 1;
-            Ok(match case.get("again") {
-                Some(again) if runs > 1 => again.clone(),
-                _ => case["extended"].clone(),
-            })
-        },
-    )?;
-    Ok(json!({"added": composition.added}))
 }
 
 /// A contract constant by its name in the contract: the value this SDK uses.

@@ -1,7 +1,8 @@
 // The fields of the embedder's messages, each checked whole against its cap (parse.ts reads the messages).
 import {rendererLimits} from '@githubnext/projections-renderer-sdk/protocol'
-import {anchorMaxLength, requestIdMaxLength, themeTokenNameMaxLength, themeTokensMax, themeTokenValueMaxLength} from './constants.js'
-import {annotationStates, type AnnotationState, type EmbeddingAnnotation} from './protocol.js'
+import {themeSeedKeys} from '../theme-seed.js'
+import {anchorMaxLength, requestIdMaxLength} from './constants.js'
+import {annotationStates, type AnnotationState, type EmbeddingAnnotation, type EmbeddingSeed} from './protocol.js'
 
 /** A plain object: what a structured clone of an object literal is. */
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -53,16 +54,30 @@ export function list<T>(value: unknown, max: number, item: (value: unknown) => T
   return parsed
 }
 
-/** A `theme` message's token map: at most `themeTokensMax` short string entries. Which names count is the theme's call. */
-export function tokens(value: unknown): Record<string, string> | undefined {
+/** One seed mode of a `theme` message's `seed`: only a theme seed's keys, each a short string. */
+function seedMode(value: unknown): Record<string, string> | undefined {
   if (!isRecord(value)) return undefined
-  const entries = Object.entries(value)
-  if (entries.length > themeTokensMax) return undefined
   const checked: [string, string][] = []
-  for (const [name, token] of entries) {
-    if (!isText(name, themeTokenNameMaxLength) || !isText(token, themeTokenValueMaxLength)) return undefined
-    checked.push([name, token])
+  for (const [key, text] of Object.entries(value)) {
+    if (!(themeSeedKeys as readonly string[]).includes(key) || !isText(text, rendererLimits.tokenLength)) return undefined
+    checked.push([key, text])
   }
-  // As own properties, so no name (not even `__proto__`) reaches a prototype.
+  // As own properties, so no name reaches a prototype.
   return Object.fromEntries(checked)
+}
+
+/**
+ * A `theme` message's `seed`: `light`, `dark` or both, and nothing else, each a seed mode (`seedMode`). Whether its
+ * values are colors and font families is the theme's call (`embeddingThemeSeed`).
+ */
+export function themeSeed(value: unknown): EmbeddingSeed | undefined {
+  if (!isRecord(value) || !only(value, ['light', 'dark'])) return undefined
+  const seed: EmbeddingSeed = {}
+  for (const mode of ['light', 'dark'] as const) {
+    if (value[mode] === undefined) continue
+    const checked = seedMode(value[mode])
+    if (!checked) return undefined
+    seed[mode] = checked
+  }
+  return seed
 }

@@ -8,6 +8,7 @@
 //! conventions on top runs it. This crate only describes it.
 
 use anyhow::Result;
+use projections_extractor_openapi::script::Script;
 use projections_extractor_openapi::{collect as compose, defaults};
 use projections_extractor_sdk::{Access, Context, Descriptor, Determinism, Trust};
 use serde_json::{Value, json};
@@ -30,7 +31,7 @@ pub fn descriptor() -> Descriptor {
         }),
         template_inputs: Some(json!({"document": "openapi.yaml"})),
         template_execution: None,
-        // Explore keeps the files whose top level declares `openapi: 3.x` or `swagger: "2.0"`, and those named for it.
+        // Explore keeps only the files whose top level declares `openapi: 3.x` or `swagger: "2.0"`, never a workflow.
         detects: &[
             "**/openapi.json",
             "**/openapi.yaml",
@@ -60,4 +61,12 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
 /// The default pipeline of the `openapi` library's stages, keeping the `x-` extensions `inputs.extensions` names.
 pub fn collect(cx: &Context) -> Result<Value> {
     compose(cx, defaults)
+}
+
+/// The module a Starlark script loads to compose the built-in (experimental).
+pub use projections_extractor_openapi::script::SCRIPT_MODULE;
+
+/// The pipeline `script` composes from the `openapi` library's stages, and its own (experimental).
+pub fn collect_script(cx: &Context, script: &Script) -> Result<Value> {
+    projections_extractor_openapi::script::collect_script(cx, script)
 }

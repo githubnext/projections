@@ -11,10 +11,10 @@ dependency graph the `dependencies` renderer (part of the graph renderer)
 presents, the same graph `workspace-dependencies`, `cargo-dependencies` and
 `nuget-dependencies` draw for their ecosystems.
 
-It reads `uv.lock`, `poetry.lock`, `pdm.lock` and pinned requirements files
-straight from the revision's files, and a setuptools project's
-`install_requires` from `setup.cfg` or `setup.py`. It runs no Python, installs
-nothing and does not require `--trust`.
+It reads `uv.lock`, `poetry.lock`, `pdm.lock` and requirements files straight
+from the revision's files, and a setuptools project's `install_requires` from
+`setup.cfg` or `setup.py`. It runs no Python, installs nothing and does not
+require `--trust`.
 
 The built-in is composable: it is the default composition of the public
 [`python-packages`](../python-packages/README.md) library's stages, and this
@@ -56,11 +56,14 @@ lockfile is.
 ## Projects
 
 The root `pyproject.toml` names the project: `[project] name`, else
-`[tool.poetry] name`. A uv workspace's members are the directories holding a
-`pyproject.toml` that a `[tool.uv.workspace]` `members` glob matches and no
-`exclude` glob does. A virtual workspace root (no name and nothing declared) is
-not a project; requirements files without a `pyproject.toml` belong to an
-unnamed root project.
+`[tool.poetry] name`, else, for a setuptools project without either, the `name`
+`setup.py` passes to `setup()` as a string literal or `setup.cfg`'s
+`[metadata] name`. That gives it the ID `[project] name` would, so moving the
+name to `pyproject.toml` later keeps the project's ID. A uv workspace's members
+are the directories holding a `pyproject.toml` that a `[tool.uv.workspace]`
+`members` glob matches and no `exclude` glob does. A virtual workspace root (no
+name and nothing declared) is not a project; requirements files without a
+`pyproject.toml` belong to an unnamed root project.
 
 A project declares:
 
@@ -86,10 +89,15 @@ root's setuptools files without running anything, as setuptools merges them:
 - **`setup.py`**: `install_requires` and `extras_require` passed to `setup()` as
   literals: a list or tuple of strings (or one string of lines), and a dict of
   them whose keys are extras (`extra:marker` adds the marker; `:marker` declares
-  dependencies under it). `setup.py` is tokenized, never run, so a value it
-  computes (a name, a call, `[...] + extra`, an f-string) isn't read. A keyword
-  `setup.py` passes overrides `setup.cfg`'s, unless it is empty, which
-  setuptools fills from `setup.cfg`.
+  dependencies under it). Either can also be a module-level name bound exactly
+  once to such a literal (`requires = [...]` then
+  `setup(install_requires=requires)`), read with the assignment's lines as
+  evidence. `setup.py` is tokenized, never run, so a value it computes isn't
+  read: a call, `[...] + extra`, an f-string, or a name the module binds more
+  than once, or other than alone at the start of a top-level line, or mentions
+  anywhere but as a keyword argument of `setup()` (`+=`, `.append`, an alias, a
+  loop, an import, a call it's passed to). A keyword `setup.py` passes overrides
+  `setup.cfg`'s, unless it is empty, which setuptools fills from `setup.cfg`.
 - **`setup.cfg`**: `[options] install_requires` and `[options.extras_require]`,
   one requirement per line (a value on one line is split at `;`, as setuptools
   splits it), or a `file:` directive's files.
@@ -98,16 +106,18 @@ They are the root project's `dependencies` and `optionalDependencies`, with the
 file and line declaring each as evidence.
 
 Each project also records what it needs to run and build, from its own
-`pyproject.toml`: `requires-python` (else Poetry's `python` constraint) as
-`requiresPython`, and the PEP 517 and 518 `[build-system]` table's
-`build-backend` as `buildBackend` and `requires` as `buildRequires` (sorted,
-since their order means nothing). They are fields of the project rather than
-relationships: nothing locks build requirements, and they aren't installed with
-the project, so they aren't packages in the graph. A field the manifest doesn't
-set is absent; a `[build-system]` table without `requires` (which PEP 518 makes
-mandatory), or any of these of the wrong type, is an error. Raising
-`requires-python` from `>=3.11` to `>=3.11.5`, switching the build backend or
-adding a build requirement therefore modifies the project.
+`pyproject.toml`: `requires-python` (else Poetry's `python` constraint, else,
+without `[project] requires-python` or with it listed in `dynamic`, the
+`python_requires` that `setup.py` passes as a string literal or that
+`setup.cfg`'s `[options]` sets) as `requiresPython`, and the PEP 517 and 518
+`[build-system]` table's `build-backend` as `buildBackend` and `requires` as
+`buildRequires` (sorted, since their order means nothing). They are fields of
+the project rather than relationships: nothing locks build requirements, and
+they aren't installed with the project, so they aren't packages in the graph. A
+field the manifest doesn't set is absent; a `[build-system]` table without
+`requires` (which PEP 518 makes mandatory), or any of these of the wrong type,
+is an error. Raising `requires-python` from `>=3.11` to `>=3.11.5`, switching
+the build backend or adding a build requirement therefore modifies the project.
 
 uv locks each member's requirements itself, so a member's declarations come from
 `uv.lock` (its `dependencies`, `optional-dependencies` and `dev-dependencies`,
@@ -132,15 +142,25 @@ Each lockfile is parsed, not resolved by running the manager:
   those dependencies become the package's extra.
 - **Requirements files:** each `name==version` (or `===`) line is a pinned
   package and a direct dependency of the root project, with its extras and
-  marker; `-r` includes are read too, each file once. Requirements files record
-  no graph, except where `pip-compile` or `uv pip compile` annotated each pin
-  with what pulls it in (`# via httpx`, below the pin or, with
+  marker; `-r` includes are read too, each file once. A line that declares a
+  range instead (`>=`, `~=`, `<`, `!=`, several of them, `==1.*`, or a name
+  alone) is a direct dependency with its specifier, extras and marker and no
+  resolved version, pointing at a `package:<name>` without one, as a
+  `pyproject.toml` dependency without a lockfile does, even beside a pin of that
+  name (which may be for another environment); it isn't in
+  `metadata.unresolved`. So relaxing a pin to a range, or changing a range,
+  compares as a changed specifier, not a removal. Requirements files record no
+  graph, except where `pip-compile` or `uv pip compile` annotated each pin with
+  what pulls it in (`# via httpx`, below the pin or, with
   `--annotation-style=line`, after it): there a pin the annotation says another
   pin pulls in is that pin's dependency, and only pins an input requires
   (`# via -r requirements.in`, `# via app (pyproject.toml)`) or nothing
-  annotates are direct. Lines that don't pin one version (ranges, URLs, VCS
-  references and `-e` editable installs) are listed in `metadata.skipped`;
-  constraints (`-c`) and index options aren't requirements and are ignored.
+  annotates are direct. Lines that name no package to install from an index
+  (URLs, VCS references, paths, archives and `-e` editable installs) are listed
+  in `metadata.skipped`; constraints (`-c`) and index options aren't
+  requirements and are ignored. A pinned package's evidence is the files that
+  pin it, in the order they were read, rather than a lockfile, and so is the
+  evidence of the dependencies a `# via` annotation gives it.
 
 The packages in the graph are those a project reaches. A package's extras are
 followed only where a dependency in the graph requests them (`httpx[http2]` adds
@@ -184,12 +204,12 @@ is the project's normalized name, `.` for `project-root`, `./<path>` for an
 unnamed member), labelled with the declared specifier. Each reached package's
 dependencies are `dependencies` relationships, and those its activated extras
 add are `optionalDependencies`, with ID
-`dependency:["<package ID>","<kind>",("<extra>",)"<name>"]` and the lockfile as
-evidence. Where one ID would name several relationships (a dependency on every
-copy of a name, or one name listed twice for different environments), identical
-ones are one, the one to the copy with the plain ID keeps it, the others add
-their target's ID, and those to one target under different conditions add their
-marker too.
+`dependency:["<package ID>","<kind>",("<extra>",)"<name>"]` and the package's
+own evidence (the lockfile, or the requirements files pinning it). Where one ID
+would name several relationships (a dependency on every copy of a name, or one
+name listed twice for different environments), identical ones are one, the one
+to the copy with the plain ID keeps it, the others add their target's ID, and
+those to one target under different conditions add their marker too.
 
 <!-- prettier-ignore -->
 | `data` field | Meaning |
@@ -227,7 +247,7 @@ its own. Add them as a stage of your own after `graph`, which can read the
 project each project entity is drawn from (`database.project(id)`, with its
 whole `pyproject.toml` as `document`) and the locked package behind each package
 (`database.locked(id)`), or before it, to change what was read. The extension is
-a custom extractor: a small Rust program that runs the library's `main` with the
+a custom extractor: a small Rust program that runs the library's `run` with the
 default composition and your stage. It draws every project, package and
 relationship the built-in draws, under the same IDs:
 
@@ -256,7 +276,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_python_packages::main(|options| defaults(options).after(STAGE_GRAPH, [internal]))
+    projections_extractor_python_packages::run(|options| defaults(options).after(STAGE_GRAPH, [internal]))
 }
 ```
 
@@ -275,6 +295,37 @@ The [`python-packages` README](../python-packages/README.md) describes the core
 (the manifest, lockfile and requirements readers and the graph), the stages, and
 the complete example its extension conformance test runs, which also draws each
 workspace member's owner.
+
+**Without Rust (experimental):** a convention can be a
+[Starlark script](../../../docs/guides/starlark-scripts.md#dependency-lockfiles)
+the CLI runs itself, with no toolchain or build. Its stage goes after the graph
+stage and gets the shared graph context: it reads the project and its packages,
+sets values of its own, removes a package with every relationship to it, and
+reports warnings. What the lockfile says about a package stays as it says it.
+The definition names the built-in and the script, and runs with `--trust`:
+
+```python
+load("@projections/python", "python")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return python.defaults(options).after(python.GRAPH, stage("acme/owners", owners))
+
+def owners(context):
+    for package in context.entities(kind = "package"):
+        if package["label"].startswith("acme"):
+            context.value(package["id"], "owner", "platform")
+```
+
+```json
+{
+  "id": "dependencies",
+  "extractor": { "builtin": "python-dependencies", "script": ".github/projections/dependencies/extract.star" }
+}
+```
+
+[`tests/script.rs`](tests/script.rs) checks that a script's convention gives
+exactly the extraction the same stage in Rust does.
 
 ## Tests
 
@@ -298,5 +349,9 @@ a manager named or invalid, several lockfiles, a project without a lockfile or a
 manifest, files a manager can't have written, and an absent revision.
 `tests/lockfiles.rs` also covers setuptools projects: `install_requires` in
 `setup.py` and `setup.cfg`, one `setup.py` computes, a project nothing declares
-dependencies for, and a comparison of an `install_requires` change. The
-`python-packages` library's unit tests cover reading the setuptools files.
+dependencies for, a comparison of an `install_requires` change and of a bump in
+a list `setup.py` binds to a name, and moving a project's name,
+`python_requires` and dependencies from `setup.py` or `setup.cfg` to
+`[project]`, which compares as no change. The `python-packages` library's unit
+tests cover reading the setuptools files. It also compares a requirements file's
+pin relaxed to a range, and a range changed, each as a changed specifier.

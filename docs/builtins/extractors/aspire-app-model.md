@@ -8,7 +8,7 @@ request, it shows which resources the change adds or removes, which ones it
 reconfigures, and how their dependencies are rewired.
 
 It reads the source without building or running it, so it needs no .NET SDK,
-container runtime, or credentials.
+container runtime, credentials or `--trust`.
 
 <!-- generated: facts -->
 
@@ -34,9 +34,14 @@ handful of resources. `projections explore` proposes it when an `AppHost.cs`,
 an `execution.scope` of what it reads: each AppHost's project directory (a
 file-based AppHost's own file), the project files of the projects it adds as
 resources, and the directories of those it references for their code
-(`IsAspireProjectResource="false"`). A sweep then samples the changes that touch
-the AppHost rather than every change in the repository. An AppHost project at
-the repository's root is proposed without a scope.
+(`IsAspireProjectResource="false"`). The scope also names where Aspire puts an
+AppHost, as globs each revision resolves to its own paths (`**/*AppHost`
+directories, `**/AppHost.cs` and `**/apphost.cs`), so an AppHost that an older
+revision holds at another path, such as a project AppHost later converted to a
+file-based `apphost.cs`, is read there too, and a comparison shows it moved
+rather than added. A sweep then samples the changes that touch an AppHost rather
+than every change in the repository. An AppHost project at the repository's root
+is proposed without a scope.
 
 It shows the app model as the source declares it, not the one a running AppHost
 builds. Resources an integration adds by itself (such as a pgAdmin container
@@ -44,6 +49,14 @@ beside a Postgres server) and resources added by helpers in packages or other
 projects aren't drawn. For what a service registers in its own dependency
 injection container, use [`dotnet-di`](dotnet-di.md); for the packages each
 project depends on, use [`nuget-dependencies`](nuget-dependencies.md).
+
+It needs the .NET 10 runtime on `PATH`, outside the repository (the runtime
+alone, not an SDK), except at a revision without C#: the built-in is a C#
+program that ships with Projections and reads the AppHost's files as text, so
+you customize it in the language your AppHost is written in. Projections never
+installs it, and `projections doctor` says when it is missing. Earlier releases
+needed no .NET
+([0092](../../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
 
 ## What it reads
 
@@ -218,13 +231,13 @@ an operator).
 ## Extending it with your conventions
 
 The built-in is composable: it is composed from the public
-[`aspire`](../../../packages/extractors/aspire/README.md) library. When your
-AppHosts add resources through integration packages of your own
-(`builder.AddAcmeBus("bus")`), name the kind each of your `Add*` methods adds (a
-`broker`, a `database-server`), so they are drawn as what they are rather than
-as plain resources. You write this in a small typed program, run as a custom
-extractor, without forking the built-in; every resource keeps its ID and what
-the built-in reads of it. See
+[`GitHubNext.Projections.Extractors.Aspire`](../../../packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Aspire/README.md)
+C# library. When your AppHosts add resources through integration packages of
+your own (`builder.AddAcmeBus("bus")`), name the kind each of your `Add*`
+methods adds (a `broker`, a `database-server`), so they are drawn as what they
+are rather than as plain resources. You write this in a small C# program, run as
+a custom extractor, without forking the built-in; every resource keeps its ID
+and what the built-in reads of it. See
 [Extending](../../../packages/extractors/aspire-app-model/README.md#extending).
 
 For example, `"include": ["src/Shop.AppHost/**"]` reads one AppHost of a
@@ -273,7 +286,9 @@ its resources and, in a large app model, collapses unchanged parts of it.
   project's own code declares is then unresolved; add that file to the scope. So
   is the project file of a project the AppHost adds only by its directory
   (`AddProject("api", "../Api")`) without referencing it, whose directory stands
-  for it in `data.project` instead.
+  for it in `data.project` instead. Of an AppHost that only another revision
+  holds, the scope reads only what its globs match: an AppHost project in a
+  directory not named `*AppHost` is read without its project file there.
 - Conditions and loops aren't evaluated: what they add is drawn and marked
   conditional, and resources whose names a loop computes are unresolved.
   Conditional compilation symbols the project doesn't define are unknown, not

@@ -44,7 +44,8 @@ export const limits = Object.freeze({
  * `input-too-large`), it hit a bound (`out-of-fuel` and `table-limit` in the native runner, `deadline`,
  * `memory-limit`), it trapped (`trap`), its result was malformed (`invalid-return`, `output-too-large`,
  * `invalid-output`), it returned `{"error": message}` (`comparator-error`), its Worker or runner process failed
- * (`worker`), or the caller's signal cancelled it (`cancelled`, the run stopped).
+ * (`worker`), or the caller's signal canceled it (`canceled`, the run stopped; `cancelled`, its earlier spelling, is read as
+ * the same until 0.17.0: deprecations: comparator-cancelled-code).
  */
 export type ComparatorErrorCode =
   | 'invalid-module'
@@ -63,6 +64,7 @@ export type ComparatorErrorCode =
   | 'invalid-output'
   | 'comparator-error'
   | 'worker'
+  | 'canceled'
   | 'cancelled'
 
 /** Every error code, so a code a Worker sends back can be checked: the compiler keeps it complete. */
@@ -83,6 +85,7 @@ const errorCodes = {
   'invalid-output': true,
   'comparator-error': true,
   worker: true,
+  canceled: true,
   cancelled: true,
 } as const satisfies Record<ComparatorErrorCode, true>
 
@@ -107,21 +110,21 @@ export class ComparatorRuntimeError extends Error {
   }
 }
 
-/** The error for a run its caller's signal cancelled. */
-export function cancelled(signal: AbortSignal): ComparatorRuntimeError {
+/** The error for a run its caller's signal canceled. */
+export function canceled(signal: AbortSignal): ComparatorRuntimeError {
   const reason = signal.reason instanceof Error ? `: ${signal.reason.message}` : ''
-  return new ComparatorRuntimeError('cancelled', `the comparator run was cancelled${reason}`)
+  return new ComparatorRuntimeError('canceled', `the comparator run was canceled${reason}`)
 }
 
 /**
- * `promise`, or a rejection with `cancelled` as soon as `signal` aborts: this caller stops waiting, and the work
+ * `promise`, or a rejection with `canceled` as soon as `signal` aborts: this caller stops waiting, and the work
  * `promise` stands for, which other callers may share, carries on.
  */
 export function abortable<T>(promise: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
   if (!signal) return promise
-  if (signal.aborted) return Promise.reject(cancelled(signal))
+  if (signal.aborted) return Promise.reject(canceled(signal))
   return new Promise<T>((resolve, reject) => {
-    const abort = () => reject(cancelled(signal))
+    const abort = () => reject(canceled(signal))
     signal.addEventListener('abort', abort, {once: true})
     promise.then(
       value => {

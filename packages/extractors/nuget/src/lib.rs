@@ -9,7 +9,7 @@
 //! each resolves, from the assets' typed facts ([`Project::name`], [`Project::targets`]), and [`STAGE_LIMITATIONS`]
 //! ([`limitations`]) says how they were read and which projects were skipped. A team's conventions are stages of its own: one before
 //! [`STAGE_GRAPH`] can leave projects out (its test or sample projects, say); one after it can draw what its
-//! conventions mean (which team owns a package, a feed of its own) with IDs of its own. [`main`] runs a composition as
+//! conventions mean (which team owns a package, a feed of its own) with IDs of its own. [`run`] runs a composition as
 //! an extractor.
 //!
 //! ```no_run
@@ -23,7 +23,7 @@
 //!             .retain(|project| !project.name().is_ok_and(|name| name.ends_with(".Tests")));
 //!         Ok(())
 //!     });
-//!     projections_extractor_nuget::main(|options| defaults(options).before(STAGE_GRAPH, [shipped]))
+//!     projections_extractor_nuget::run(|options| defaults(options).before(STAGE_GRAPH, [shipped]))
 //! }
 //! ```
 
@@ -31,10 +31,13 @@ mod assets;
 mod constants;
 mod failure;
 mod graph;
+mod json;
 mod options;
 mod paths;
 mod pipeline;
 mod restore;
+#[cfg(feature = "scripts")]
+pub mod script;
 
 pub use assets::{Library, Project, Target};
 pub use constants::{
@@ -43,9 +46,10 @@ pub use constants::{
     TARGETS,
 };
 pub use graph::{library_id, project_id, target_id};
+pub use json::parse_assets;
 pub use options::{Assets, DEFAULT_DOTNET, Options, options, requires_trust};
 pub use pipeline::{DependenciesFamily, Pipeline, Stage, assets, defaults, graph, limitations};
-pub use restore::{Restored, import, restore};
+pub use restore::{Restored, import, project_files, restore};
 
 use anyhow::Result;
 use projections_extractor_sdk::{Context, extraction, unique_relationships};
@@ -147,7 +151,7 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }

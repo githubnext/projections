@@ -40,7 +40,7 @@ jobs:
       # Never runs: it locks, for this workflow, the actions of the GitHub Action, which the next step runs as `./`.
       - if: false
         uses: $/.github/actions/action-dependencies
-      - uses: ./
+      - uses: ./ # zizmor: ignore[self-repository]
         with:
           trust: true
           cli-path: packages/cli/dist/projections

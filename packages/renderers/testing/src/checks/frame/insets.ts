@@ -17,7 +17,7 @@ export const insetChecks: Pick<Checks, 'stage-insets'> = {
       await driver.load(subject, {progress: 1, ...primaryMode(subject, modes), ...(width !== undefined && width !== 0 ? {width} : {})})
       await driver.measure('settle')
       const found = await driver.measure<StageInsetsMeasurement>('stageInsets')
-      if (found.fitted) throw new Skip(`The renderer centres a fitted drawing (${found.fitted}) instead of standing cards on its stage.`)
+      if (found.fitted) throw new Skip(`The renderer centers a fitted drawing (${found.fitted}) instead of standing cards on its stage.`)
       if (!found.insets) continue
       measured++
       const {top, right, bottom, left} = found.insets

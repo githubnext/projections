@@ -24,13 +24,14 @@ fn extractors_run_for_their_definitions_timeout_else_their_own_default() {
 }
 
 #[test]
-fn a_scripted_built_in_is_scoped_only_by_its_definition_s_declared_scope() {
+fn a_scripted_built_in_reads_what_the_built_in_reads_unless_its_definition_declares_more() {
     let inputs = json!({"workflowPath": ".github/workflows/ci.yml"});
     let named = json!({"id": "jobs", "extractor": "github-actions-jobs", "inputs": inputs});
     assert_eq!(effective_scope(&named), Some(vec![".github/workflows/ci.yml".to_owned()]));
-    // Its script's stages may read files the inputs don't name.
+    // A script that changes nothing reads what the built-in does, so it can't rename what it draws.
     let mut scripted = json!({"id": "jobs", "extractor": {"builtin": "github-actions-jobs", "script": "jobs.star"}, "inputs": inputs});
-    assert_eq!(effective_scope(&scripted), None);
+    assert_eq!(effective_scope(&scripted), effective_scope(&named));
+    // One whose script reads more declares it.
     scripted["execution"] = json!({"scope": [".github/workflows"]});
     assert_eq!(effective_scope(&scripted), Some(vec![".github/workflows".to_owned()]));
 }

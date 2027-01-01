@@ -54,11 +54,15 @@ export function containingBranches(branches) {
   return branches.filter(branch => branch.status === 'ahead' || branch.status === 'identical').map(branch => branch.name)
 }
 
-/** Whether any of `deployments` could still become the approval: not yet successful, but not finished either. */
+/**
+ * Whether any of `deployments` could still become the approval: not yet successful, but not finished either. One with
+ * no status yet (`state` undefined) has only just been created, so it counts as going.
+ */
 export function approvalPending(facts) {
+  const going = deployment => deployment.state === undefined || pendingStates.has(deployment.state)
   return (
     provenanceProblems(facts).length > 0 &&
-    facts.deployments.some(deployment => deployment.ref === facts.tag && pendingStates.has(deployment.state ?? ''))
+    facts.deployments.some(deployment => deployment.ref === facts.tag && deployment.sha === facts.commit && going(deployment))
   )
 }
 

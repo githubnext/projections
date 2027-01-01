@@ -623,9 +623,11 @@ test('only a successful release deployment of the same tag at the same commit ap
   assert.equal(provenanceProblems({...provenance, deployments: []}).length, 1)
 })
 
-test("a release deployment that hasn't finished is waited on, and a finished one isn't", () => {
+test("a release deployment of the tag that hasn't finished, or has no status yet, is waited on, and a finished one isn't", () => {
   const waiting = {...provenance, deployments: [{ref: 'v0.4.0', sha: 'a'.repeat(40), state: 'in_progress'}]}
   assert.equal(approvalPending(waiting), true)
+  assert.equal(approvalPending({...provenance, deployments: [{ref: 'v0.4.0', sha: 'a'.repeat(40), state: undefined}]}), true)
+  assert.equal(approvalPending({...provenance, deployments: [{ref: 'v0.3.9', sha: 'a'.repeat(40), state: 'in_progress'}]}), false)
   assert.equal(approvalPending(provenance), false)
   assert.equal(approvalPending({...provenance, deployments: [{ref: 'v0.4.0', sha: 'a'.repeat(40), state: 'failure'}]}), false)
 })

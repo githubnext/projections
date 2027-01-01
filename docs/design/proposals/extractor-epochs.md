@@ -239,8 +239,9 @@ still runs on a pair of documents, so a host can say who read each side.
 
 Today a refused pair produces no comparison document. An incommensurate pair is
 a result worth saving and showing, so the comparison document
-(`comparison-document/v0.json`) gets an optional `incommensurate`, and its
-`comparison` and `comparator` are required only when it's absent:
+(`comparison-document/v0.json`) gets an optional `incommensurate`. A document is
+one or the other, never both: with `incommensurate`, it has no `comparison` or
+`comparator`; without it, both are required, as today:
 
 ```json
 {
@@ -346,30 +347,40 @@ can't extract (an artifact-only range, `--workspace none`).
 Hosts that can't extract show the result:
 
 - **The Action** reads `incommensurate` from the document, not from the CLI's
-  text. The projection gets the status `incommensurate`, labelled "not compared:
-  the extractor's epoch changed" in the comment's table, and is drawn from the
-  head alone, as `redefined` projections are, with the remedy as its lead. The
-  Action compares one exact pair: the pull request run's artifact and the
-  artifact of the base branch commit its merge commit merges into. An epoch
-  mismatch doesn't by itself show that the pull request upgraded anything: the
-  Action's `version` input can float (`latest`, or a major such as `v0`), so an
-  unchanged workflow installs a newer release than the base commit's run did. So
-  the remedy depends on how the CLI was installed, and on `reextract`:
-  - **A floating version.** The side `reextract` names was extracted by an older
-    release than the other. Its own CI run, run again, installs the current
-    release and publishes an artifact in the new epoch: "It compares once the
-    base commit's Projections run is run again" (or "this pull request's run",
-    when `reextract` is `after`). That run projects only its own commit, as 0003
-    requires.
-  - **A pinned version, `reextract` is `before`** (the pull request upgrades
-    Projections or an extractor package): "This pull request changes how the
-    extractor reads code, so CI can't compare it with its base. Pull requests
-    that run after it merges compare as usual." The base gets the new epoch only
-    when the upgrade reaches the base branch, which for this pull request means
-    never.
-  - **A pinned version, `reextract` is `after`** (the pull request pins an older
-    extractor than its base): "It compares once this pull request extracts with
-    the base's extractor."
+  text. It checks for exit status 3 with a written document before its generic
+  error path, which today treats any nonzero status as a failed comparison
+  ([`render.mjs`](../../../packages/integrations/github-action/src/pull-request/render.mjs)),
+  so a not-compared projection is never reported as an error. The projection
+  gets the status `incommensurate`, labelled "not compared: the extractor's
+  epoch changed" in the comment's table, and is drawn from the head alone, as
+  `redefined` projections are, with the remedy as its lead. The Action compares
+  one exact pair: the pull request run's artifact and the artifact of the base
+  branch commit its merge commit merges into. An epoch mismatch doesn't by
+  itself show that the pull request upgraded anything: the Action's `version`
+  input can float (`latest`, or a major such as `v0`), so an unchanged workflow
+  installs a newer release than the base commit's run did. So the remedy depends
+  on how the CLI was installed, on which extractor wrote the epoch, and on
+  `reextract`. A floating version can change only what the CLI provides: a
+  built-in, whose extraction records the CLI's `release`. A command or package
+  extractor's epoch comes from what the commit's own lockfile installs, so
+  running the base's run again under a newer CLI writes the same epoch, and the
+  Action offers a rerun only when the sides' releases differ and the extractor
+  is a built-in:
+  - **A floating version, a built-in whose releases differ.** The side
+    `reextract` names was extracted by an older release than the other. Its own
+    CI run, run again, installs the current release and publishes an artifact in
+    the new epoch: "It compares once the base commit's Projections run is run
+    again" (or "this pull request's run", when `reextract` is `after`). That run
+    projects only its own commit, as 0003 requires.
+  - **A pinned version, or an extractor the commit's lockfile pins, `reextract`
+    is `before`** (the pull request upgrades Projections or an extractor
+    package): "This pull request changes how the extractor reads code, so CI
+    can't compare it with its base. Pull requests that run after it merges
+    compare as usual." The base gets the new epoch only when the upgrade reaches
+    the base branch, which for this pull request means never.
+  - **A pinned version, or an extractor the commit's lockfile pins, `reextract`
+    is `after`** (the pull request pins an older extractor than its base): "It
+    compares once this pull request extracts with the base's extractor."
 
   It also offers a local comparison when one extractor on a reader's machine can
   read both revisions: `projections compare <base>..<head>` for a built-in,
@@ -510,8 +521,10 @@ only.
   part of the digest) and `producer` (`{name, version}`, both non-empty strings;
   part of the digest, like everything in the extraction).
 - `comparison-document/v0.json`: optional `incommensurate`
-  (`{part: "epoch", extractor, before, after, reextract}`), with `comparison`
-  and `comparator` required only when it's absent; attribution's `difference`
+  (`{part: "epoch", extractor, before, after, reextract}`), exclusive with
+  `comparison` and `comparator` (a `oneOf`: either `incommensurate` and neither
+  of them, or both of them and no `incommensurate`), so a saved document is
+  either a comparison or not compared, never both; attribution's `difference`
   gains a `producer` part (`{part, before, after}`, each side `{name, version}`
   or absent), and `differences.maxItems` becomes 4.
 - The Engine: `Pairing::Epoch`, through `engine.pair` as
@@ -581,10 +594,10 @@ Not yet in `.decisions/`; they land once approved.
 >
 > **Why.** Some extractor changes read code so differently that a diff across
 > them shows changes that aren't in the code and misses changes that are:
-> declaration-first `typescript-public-api` (#1822) compared 9 unchanged inputs
-> as breaking against a v0.14.0 base and missed 7 of 33 real losses. An
-> attribution notice can't say which changes to discount, and CI can't
-> re-extract the base
+> declaration-first `typescript-public-api` (#1822) compared 9 of 188 unchanged
+> inputs as breaking against a v0.14.0 base and, in 33 paired changes checked
+> against callers, missed 7 real losses. An attribution notice can't say which
+> changes to discount, and CI can't re-extract the base
 > ([0003](../../../.decisions/0003-ci-job-projects-own-commit.md)).
 >
 > **Implications.**

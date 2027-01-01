@@ -23,7 +23,7 @@ use starlark::values::list::AllocList;
 use starlark::values::none::{NoneOr, NoneType};
 use starlark::values::{Heap, NoSerialize, StarlarkPagablePanic, StarlarkValue, Value, starlark_value};
 use starlark::{starlark_module, starlark_simple_value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::{self, Display};
 use std::rc::Rc;
 
@@ -145,16 +145,22 @@ fn made(composed: Composed, runtime: &Rc<Runtime>, window: Window, ran: Ran) -> 
             let runtime = Rc::clone(runtime);
             let stage = name.clone();
             Ok(Stage::new(&name, move |statistics| {
-                let mut host = Host {
-                    files: &mut statistics.files,
-                    counted: &mut statistics.counted,
-                    languages: &mut statistics.languages,
-                    runtime: &runtime,
-                    stage: &stage,
-                    window,
-                    ran,
+                let mut paths = Paths::of(&statistics.files, &statistics.counted);
+                let result = {
+                    let mut host = Host {
+                        files: &mut statistics.files,
+                        counted: &mut statistics.counted,
+                        languages: &mut statistics.languages,
+                        paths: &mut paths,
+                        runtime: &runtime,
+                        stage: &stage,
+                        window,
+                        ran,
+                    };
+                    runtime.run_stage(&stage, &run, CountsContext, &mut host)
                 };
-                runtime.run_stage(&stage, &run, CountsContext, &mut host)
+                paths.compact(&mut statistics.files, &mut statistics.counted);
+                result
             }))
         }
     }
@@ -249,10 +255,55 @@ struct Host<'a> {
     files: &'a mut Vec<File>,
     counted: &'a mut Vec<Counted>,
     languages: &'a mut BTreeMap<String, Tally>,
+    paths: &'a mut Paths,
     runtime: &'a Runtime,
     stage: &'a str,
     window: Window,
     ran: Ran,
+}
+
+/// Where each file is, in the files and in those counted, as a stage starts, and those it has left out: each method
+/// finds a file at once, and the files are compacted once the stage ends, so a convention over every file of a large
+/// repository takes time in proportion to it.
+#[derive(Default)]
+struct Paths {
+    files: HashMap<String, usize>,
+    counted: HashMap<String, usize>,
+    removed: HashSet<String>,
+}
+
+impl Paths {
+    fn of(files: &[File], counted: &[Counted]) -> Self {
+        let at = |paths: &mut dyn Iterator<Item = &String>| paths.cloned().enumerate().map(|(at, path)| (path, at)).collect();
+        Paths {
+            files: at(&mut files.iter().map(|file| &file.path)),
+            counted: at(&mut counted.iter().map(|counted| &counted.path)),
+            removed: HashSet::new(),
+        }
+    }
+
+    /// Where the file at `path` is in the files, unless the stage left it out.
+    fn file(&self, path: &str) -> Option<usize> {
+        self.files.get(path).copied().filter(|_| !self.removed.contains(path))
+    }
+
+    /// Where the file at `path` is in those counted, unless the stage left it out.
+    fn counted(&self, path: &str) -> Option<usize> {
+        self.counted.get(path).copied().filter(|_| !self.removed.contains(path))
+    }
+
+    /// Whether the stage left out the file at `path`.
+    fn removed(&self, path: &str) -> bool {
+        self.removed.contains(path)
+    }
+
+    /// `files` and `counted` without those the stage left out.
+    fn compact(&self, files: &mut Vec<File>, counted: &mut Vec<Counted>) {
+        if !self.removed.is_empty() {
+            files.retain(|file| !self.removed.contains(&file.path));
+            counted.retain(|counted| !self.removed.contains(&counted.path));
+        }
+    }
 }
 
 /// The context a script's stage function receives: its methods read and change the files, counts and languages.
@@ -345,11 +396,11 @@ fn readable_language(language: &str, tally: &Tally) -> Json {
         "testLines": tally.tests.lines()})
 }
 
-/// The file at `path` the files stage selected, or a failure saying it selected none there.
-fn selected<'f>(files: &'f mut [File], path: &str) -> anyhow::Result<&'f mut File> {
-    files
-        .iter_mut()
-        .find(|file| file.path == path)
+/// Where the file at `path` the files stage selected is, or a failure saying it selected none there (or the stage
+/// left it out).
+fn selected(host: &Host, path: &str) -> anyhow::Result<usize> {
+    host.paths
+        .file(path)
         .ok_or_else(|| anyhow!("{STAGE_FILES} selected no file {path:?}"))
 }
 
@@ -359,7 +410,11 @@ fn context_methods(builder: &mut MethodsBuilder) {
     fn files<'v>(#[starlark(this)] _this: Value<'v>, eval: &mut Evaluator<'v, '_, '_>) -> anyhow::Result<Value<'v>> {
         let heap = eval.heap();
         let host = after(eval, Window::Files)?;
-        let files = host.files.iter().map(|file| literal_to_starlark(heap, &readable_file(file)));
+        let files = host
+            .files
+            .iter()
+            .filter(|file| !host.paths.removed(&file.path))
+            .map(|file| literal_to_starlark(heap, &readable_file(file)));
         Ok(heap.alloc(AllocList(files.collect::<Vec<_>>())))
     }
 
@@ -370,6 +425,7 @@ fn context_methods(builder: &mut MethodsBuilder) {
         let counted = host
             .counted
             .iter()
+            .filter(|counted| !host.paths.removed(&counted.path))
             .map(|counted| literal_to_starlark(heap, &readable_counted(counted)));
         Ok(heap.alloc(AllocList(counted.collect::<Vec<_>>())))
     }
@@ -393,9 +449,8 @@ fn context_methods(builder: &mut MethodsBuilder) {
         eval: &mut Evaluator<'v, '_, '_>,
     ) -> anyhow::Result<NoneType> {
         let host = writable(eval, "remove", Window::Files, Window::Counted)?;
-        selected(host.files, path)?;
-        host.files.retain(|file| file.path != path);
-        host.counted.retain(|counted| counted.path != path);
+        selected(host, path)?;
+        host.paths.removed.insert(path.to_owned());
         Ok(NoneType)
     }
 
@@ -407,9 +462,10 @@ fn context_methods(builder: &mut MethodsBuilder) {
         eval: &mut Evaluator<'v, '_, '_>,
     ) -> anyhow::Result<NoneType> {
         let host = writable(eval, "classify", Window::Files, Window::Counted)?;
-        selected(host.files, path)?.test = test;
-        for counted in host.counted.iter_mut().filter(|counted| counted.path == path) {
-            counted.test = test;
+        let at = selected(host, path)?;
+        host.files[at].test = test;
+        if let Some(at) = host.paths.counted(path) {
+            host.counted[at].test = test;
         }
         Ok(NoneType)
     }
@@ -426,12 +482,11 @@ fn context_methods(builder: &mut MethodsBuilder) {
             bail!("A group's name is a nonempty string, such as \"Generated Go\"");
         }
         let host = writable(eval, "group", Window::Counted, Window::Counted)?;
-        let counted = host
-            .counted
-            .iter_mut()
-            .find(|counted| counted.path == path)
+        let at = host
+            .paths
+            .counted(path)
             .ok_or_else(|| anyhow!("{STAGE_COUNTS} counted no file {path:?}"))?;
-        counted.language = language.to_owned();
+        host.counted[at].language = language.to_owned();
         Ok(NoneType)
     }
 
@@ -475,7 +530,7 @@ fn context_methods(builder: &mut MethodsBuilder) {
         let mut warning = Diagnostic::new(message);
         match at.into_option() {
             Some(path) => {
-                selected(host.files, path)?;
+                selected(host, path)?;
                 warning = warning.at(path, None);
             }
             None => {
@@ -489,3 +544,6 @@ fn context_methods(builder: &mut MethodsBuilder) {
         Ok(NoneType)
     }
 }
+
+#[cfg(test)]
+mod tests;

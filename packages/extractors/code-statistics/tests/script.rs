@@ -44,14 +44,17 @@ fn run_on(trusted: bool, run: impl FnOnce(&Context) -> anyhow::Result<Value>) ->
         fs::create_dir_all(full.parent().unwrap()).unwrap();
         fs::write(full, text).unwrap();
     }
+    run_in(root.path(), trusted, run)
+}
+
+/// What `run` makes of the repository at `root`, in a run `trusted` or not.
+fn run_in(root: &Path, trusted: bool, run: impl FnOnce(&Context) -> anyhow::Result<Value>) -> (anyhow::Result<Value>, Vec<Diagnostic>) {
     let definition = json!({"id": "statistics", "extractor": "code-statistics", "inputs": {"exclude": ["README.md"]}});
     let process = Process {
         trusted,
-        ..Process::new(root.path())
+        ..Process::new(root)
     };
-    let context = process
-        .context(root.path(), definition)
-        .with_files(repository_files(root.path()).unwrap());
+    let context = process.context(root, definition).with_files(repository_files(root).unwrap());
     let extraction = run(&context)
         .and_then(|extraction| context.finish(extraction))
         .map(|extraction| projections_engine::normalize(&extraction, "").unwrap());

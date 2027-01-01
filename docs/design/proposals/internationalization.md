@@ -509,6 +509,14 @@ hosts read the entries' English, falling back to `notices`.
   the Copilot canvas) keep following the browser's locale, and now word with it
   too. VS Code's webview reports VS Code's display language.
 
+**Landed for the CLI.** `--locale` draws images in the locale (Chromium's
+`--lang` and `--accept-lang`, the snapshot page's `lang`, and
+`ProjectionOptions.locale` for the host and its renderers, in place of the
+browser's), and writes `--html` and `--pr-artifact` pages that keep it for every
+reader (`locale` in their data) and carry only the definition catalogs of its
+chain. Without it, images draw in English and pages follow their reader, as
+before. The Action's input and the comment's words are next.
+
 **Checks.** The Action's input is documented and tested; a picture drawn with
 `--locale de` sets `lang` and the renderer's `locale`, and differs from the
 English only in words; the default draws exactly today's pictures.

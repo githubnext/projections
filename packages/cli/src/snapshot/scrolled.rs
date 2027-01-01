@@ -193,6 +193,7 @@ mod tests {
                 height: 600,
                 scale: 1.0,
                 sandbox: Sandbox::from_environment(),
+                locale: None,
                 startup: timeout,
                 cancel: Arc::new(AtomicBool::new(false)),
             })

@@ -48,6 +48,7 @@ const RULES: GraphRules = GraphRules {
     // them: a script never supplies one, even where the built-in drew none.
     drawn_values: &["workspaceMember", "path", "name", "version", "source", "sources", "integrity"],
     drawn_ids: &["package:", "workspace:", "workspace-root"],
+    drawn_kinds: &[],
     owns: &[],
 };
 

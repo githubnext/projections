@@ -53,6 +53,7 @@ const RULES: GraphRules = GraphRules {
     drawn_ids: &["nuget-project:", "nuget-target:", "nuget-library:"],
     // A project's target frameworks, and the packages and project references each resolves, are its own: their IDs
     // include its path. A `references-project` edge reaches another project, which removal leaves.
+    drawn_kinds: &[],
     owns: &[crate::constants::TARGETS, crate::constants::RESOLVED],
 };
 

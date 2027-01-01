@@ -26,10 +26,10 @@ enforces, a tool choice or a naming convention belongs in the docs beside the
 thing it governs. Before writing one, run `decisions <topic>` to check that no
 record already states it.
 
-The records numbered 0001 to 0127 were retired when the records restarted at
-0200: they held designs and procedures as well as decisions. Their principles
-that still hold are restated from 0201 on, and the rest moved to the docs. Git
-history keeps them; the last commit that held them is
+The earlier records were retired when the records restarted at 0200: they held
+designs and procedures as well as decisions. Their principles that still hold
+are restated from 0201 on, and the rest moved to the docs. Git history keeps
+them; the last commit that held them is
 [`30093c1`](https://github.com/githubnext/projections/tree/30093c1592b966aaf4bc4dbc14718dbd1781067d/.decisions).
 
 ## A record
@@ -89,9 +89,12 @@ front matter, that IDs are unique, that supersession is named on both sides
 without cycles, that `links` to repository files exist, that each rejected
 alternative gives its reason, each record's length (a Decision of at most two
 sentences and 60 words, and about 200 words in all), and that every citation of
-a record in the repository (`.decisions/NNNN…`, `decision NNNN`, a `decision:`
-field) names one that exists. `npm run check:boundaries` checks the records like
-any other public file.
+a record in the repository names one that exists: by name (`.decisions/NNNN…`,
+`decision NNNN`, a `decision:` field) or on its own (`(NNNN)`, `NNNN's`, the
+second ID of `decisions NNNN and NNNN`), where an ID on its own counts only up
+to the last record's and never inside a quoted string, code, a date, a version
+or a hex value. `npm run check:boundaries` checks the records like any other
+public file.
 
 The `decisions` projection
 ([`.github/projections/decisions/`](../.github/projections/decisions/rules.yaml))

@@ -1,6 +1,6 @@
 // Checks the repository's locked dependencies (osv-lockfiles.mjs says which files) against OSV (https://osv.dev), which
 // aggregates GitHub's advisories and RustSec's. The advisories .github/advisory-allowances.json accepts pass (decision
-// 0123, docs/maintainers/dependency-advisories.md).
+// 0227, docs/maintainers/dependency-advisories.md).
 //
 //   node tools/scripts/osv-scan.mjs                 every locked dependency: the scheduled scan; fails on an advisory
 //   node tools/scripts/osv-scan.mjs --base <ref>    only the dependencies added, or moved to another version, since

@@ -12,20 +12,26 @@ what that job produced:
   release.
 - schemas-pages' `build` job builds the site, then `deploy` deploys it.
 
-The other publish jobs download the release's attested assets and check out
-nothing, and tag-go-module's `tag` job creates the tag through the API, checking
-out nothing either.
+The other publish jobs download the release's attested assets and never check
+out the release's source. The Packagist and Swift mirror jobs do fetch from
+their mirror repository (Packagist clones it) to replace its files with the
+verified archive's and push. tag-go-module's `tag` job creates the tag through
+the API and checks out nothing.
 
 Each workflow that acts on a release tag first runs a `provenance` job
 (`.github/actions/release-provenance`), which its privileged job needs: every
 publish workflow, the Swift mirror, move-major-tag and tag-go-module. It has
-only `contents: read` and `deployments: read`, and runs the tag's copy of
-`tools/scripts/release-provenance.mjs` to check that the tag's commit is on the
-default branch or a `release/*` branch and that the `release` environment
-approved it. It catches release mistakes, not attacks: it runs from the tag's
-own workflow files, so the environments' protection rules remain what guard a
-publish. schemas-pages has no provenance job, because it builds on the default
-branch from the published releases, not from a tag.
+only `contents: read` and `deployments: read`, and runs
+`tools/scripts/release-provenance.mjs` from the workflow's own ref to check that
+the tag's commit is on the default branch or a `release/*` branch and that the
+`release` environment approved it. It catches release mistakes, not attacks: in
+a release it runs from workflow files whoever pushed the tag controls, so the
+environments' protection rules remain what guard a publish. In a release, and in
+a publish run by hand at the release's tag, that ref is the tag, so the tag's
+copy of the script runs. tag-go-module's documented rerun uses `--ref main`, so
+main's copy runs there, with any fixes made since the release. schemas-pages has
+no provenance job, because it builds on the default branch from the published
+releases, not from a tag.
 
 Three kinds of privileged jobs still run code from a checkout, and are accepted:
 

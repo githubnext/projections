@@ -151,6 +151,13 @@ export const gates: Gate[] = [
     fix: 'node tools/scripts/check-machines.mjs --update',
   },
   {
+    name: 'workflow-triggers',
+    fast: true,
+    description:
+      'No workflow runs on pull_request_target or workflow_run unless .github/privileged-triggers.yaml lists it with its reason (npm run check:workflow-triggers)',
+    plan: () => ({commands: [npm('run', '--silent', 'check:workflow-triggers')]}),
+  },
+  {
     name: 'built-ins',
     fast: true,
     description:

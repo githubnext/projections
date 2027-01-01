@@ -380,7 +380,7 @@ fn alternative_anchors_outside_the_scope_are_left_out_unless_every_one_is() {
         .to_string();
     assert_eq!(
         error,
-        "The anchor \"/tmp/schema\" isn't within the project; name it relative to the project"
+        "The anchor \"/tmp/schema\" isn't within the repository; name it relative to the project"
     );
 }
 

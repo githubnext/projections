@@ -228,12 +228,17 @@ for vocabulary versions.
 
 Because the epoch is in the extraction itself, not only in the document's
 provenance, the same check guards the entry points that compare raw extractions
-without pairing them: the Engine's `compare` and the comparator runtime refuse
-two extractions whose epochs differ, and the host's `compareExtractions` (which
-the Inspector's fixture workbench uses) reports them as incommensurate rather
-than calling either. So change detection, the comparators and integrity never
-see an incommensurate pair, whichever way a caller reaches them. Attribution
-still runs on a pair of documents, so a host can say who read each side.
+without pairing them. Those entry points take two bare extractions, which carry
+no extractor ID, so they keep the precondition they already have: their caller
+passes two extractions of one definition, and so of one extractor (the CLI's
+`--before-extraction` and `--after-extraction` with `-p` or the definition the
+documents name; the fixture workbench with one projection). Under that
+precondition, the Engine's `compare` and the comparator runtime refuse two
+extractions whose epochs differ, and the host's `compareExtractions` (which the
+Inspector's fixture workbench uses) reports them as incommensurate rather than
+calling either. So change detection, the comparators and integrity never see an
+incommensurate pair, whichever way a caller reaches them. Attribution still runs
+on a pair of documents, so a host can say who read each side.
 
 ### 3. The incommensurate comparison
 
@@ -361,17 +366,24 @@ Hosts that can't extract show the result:
   installs a newer release than the base commit's run did. So the remedy depends
   on how the CLI was installed, on which extractor wrote the epoch, and on
   `reextract`. A floating version can change only what the CLI provides: a
-  built-in, whose extraction records the CLI's `release`. A command or package
-  extractor's epoch comes from what the commit's own lockfile installs, so
-  running the base's run again under a newer CLI writes the same epoch, and the
-  Action offers a rerun only when the sides' releases differ and the extractor
-  is a built-in:
+  built-in, whose extraction records the CLI's `release`. A package extractor
+  that the commit's lockfile pins writes the same epoch when its run is run
+  again. A command extractor installed some other way (a program on `PATH` that
+  CI installs) may or may not float, and the Action can't tell which:
   - **A floating version, a built-in whose releases differ.** The side
     `reextract` names was extracted by an older release than the other. Its own
-    CI run, run again, installs the current release and publishes an artifact in
-    the new epoch: "It compares once the base commit's Projections run is run
-    again" (or "this pull request's run", when `reextract` is `after`). That run
+    CI run, run again, installs the current release and writes the current
+    release's epoch. That makes the pair comparable only when the current
+    release writes the other side's epoch; when it writes a newer one still,
+    both commits' runs need running again. So the remedy says: "It compares once
+    both sides are read with the same epoch: run the base commit's Projections
+    run again, and this pull request's too if the current release is newer than
+    both" (with the sides swapped when `reextract` is `after`). Each run
     projects only its own commit, as 0003 requires.
+  - **A command extractor whose installation the Action can't see.** The remedy
+    is conditional: "If this extractor is installed at a floating version in CI,
+    running both commits' Projections runs again may make them comparable; if
+    it's pinned, see below."
   - **A pinned version, or an extractor the commit's lockfile pins, `reextract`
     is `before`** (the pull request upgrades Projections or an extractor
     package): "This pull request changes how the extractor reads code, so CI
@@ -477,8 +489,10 @@ hosts draw one side alone, as an extraction.
   that run after the upgrade merges compare epoch 2 with epoch 2. A repository
   whose Action floats to the latest release gets the new epoch without such a
   pull request: its pull requests that run on the new release show as not
-  compared until their base commit's run is run again or the base branch moves
-  on. That one-time cost is the point: those comparisons would have been wrong.
+  compared until both sides are read with one epoch, when their base commit's
+  run is run again on a release that writes the head's epoch (both runs, if a
+  newer epoch has shipped since) or the base branch moves on. That one-time cost
+  is the point: those comparisons would have been wrong.
 
 ## Alternatives
 

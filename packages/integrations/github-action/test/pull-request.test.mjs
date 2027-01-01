@@ -2451,7 +2451,7 @@ test(
 )
 
 test(
-  'render words the images, viewers and pull request artifact pages in the locale input, and in English with a CLI from before it',
+  'render words the images, viewers and pull request artifact pages in the locale input, and as with none with a CLI from before it',
   {skip: process.platform === 'win32' && 'Stands in for the CLI with a Node script'},
   async () => {
     const directory = mkdtempSync(path.join(tmpdir(), 'projections-render-'))
@@ -2487,14 +2487,20 @@ test(
       assert.match(invalid.stderr, /locale is a BCP 47 locale tag/u)
       assert.doesNotMatch(invalid.stdout, /projections show/u)
     }
-    // Extensions and private use the CLI takes pass.
-    const extended = await render('extended', {INPUT_LOCALE: 'ar-EG-u-nu-latn-x-site'})
-    assert.equal(extended.status, 0, extended.stderr)
-    assert.match(extended.stdout, /--locale ar-EG-u-nu-latn-x-site/u)
+    // Extensions and private use the CLI takes pass, a `t` in private use too.
+    for (const [name, locale] of [
+      ['extended', 'ar-EG-u-nu-latn-x-site'],
+      ['private-t', 'de-x-t-site'],
+      ['private-t-last', 'en-x-t'],
+    ]) {
+      const taken = await render(name, {INPUT_LOCALE: locale})
+      assert.equal(taken.status, 0, taken.stderr)
+      assert.match(taken.stdout, new RegExp(`--locale ${locale}`, 'u'))
+    }
     // A CLI from before --locale refuses it: drawn again in English, the log says so once, and later runs don't ask.
     const old = await render('old', {INPUT_LOCALE: 'de', STAND_IN_LOCALE: 'old'})
     assert.equal(old.status, 0, old.stderr)
-    assert.equal(old.stdout.match(/can't draw in a locale, so images and pages are in English/gu)?.length, 1)
+    assert.equal(old.stdout.match(/can't draw in a locale, so images are in English and pages in their reader's language/gu)?.length, 1)
     assert.match(old.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark --theme github$/mu)
     assert.doesNotMatch(old.stdout, /--html \S+ --locale/u)
     assert.doesNotMatch(old.stdout, /unexpected argument '--locale'/u)

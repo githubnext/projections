@@ -6,6 +6,8 @@
 const shortLanguage = /^[A-Za-z]{2,3}(?:-|$)/u
 /** A transformed-content extension (`-t-`), which names a language of its own and which the CLI doesn't take. */
 const transformed = /-t(?:-|$)/iu
+/** Where a tag's private use starts (`-x-`): what follows is its own, never an extension. */
+const privateUse = /-x(?:-|$)/iu
 
 /**
  * Whether `value` is a locale tag the CLI's `--locale` takes: one `Intl.Locale` takes (each subtag well formed), with
@@ -17,7 +19,7 @@ function isLocale(value) {
   } catch {
     return false
   }
-  return shortLanguage.test(value) && !transformed.test(value)
+  return shortLanguage.test(value) && !transformed.test(value.split(privateUse)[0])
 }
 
 /** The `locale` input, as `--locale` takes it; undefined when it's empty. */

@@ -195,10 +195,17 @@ function refuseTheme() {
   )
 }
 
-/** A CLI from before --locale: it draws in English for the rest of the run, which the log says. */
+/**
+ * A CLI from before --locale: for the rest of the run it draws as with no locale, images in English and pages in their
+ * reader's language, which the log says.
+ */
 function refuseLocale() {
   console.log(
-    annotation('warning', 'Projections compare', `Projections ${plan.cli} can't draw in a locale, so images and pages are in English`),
+    annotation(
+      'warning',
+      'Projections compare',
+      `Projections ${plan.cli} can't draw in a locale, so images are in English and pages in their reader's language`,
+    ),
   )
 }
 

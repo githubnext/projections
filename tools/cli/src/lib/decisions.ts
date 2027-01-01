@@ -122,6 +122,10 @@ const bareId = /(?<![\w.#:/\\'"\x60{-])(0\d{3})(?![\w:"\x60}/\\-]|'(?!s\b)|\.\w)
 /**
  * Spans a bare ID inside isn't a citation: a code span, a double-quoted string and a single-quoted one (its quote not
  * part of a word, so an apostrophe never opens one), each closed on the same line, escaped quotes inside included.
+ *
+ * Known limits, left because none occurs here and a miss fails the gate rather than hiding a citation: an escaped
+ * backtick inside a template string, a code span opened with two or more backticks, and a prefixed Python string
+ * (`f'…'`, `r'…'`) can leave a quoted ID exposed. If one does, write it so the ID sits against its quote.
  */
 const quoted = /\x60[^\x60]*\x60|"(?:[^"\\]|\\.)*"|\B'(?:[^'\\]|\\.)*'\B/gu
 

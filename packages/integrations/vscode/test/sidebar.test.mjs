@@ -240,7 +240,6 @@ test('a Projections row: its change count as a badge in the modified color, mute
   assert.equal(rowStatus('extracted').color, undefined)
   // What is unusual stays a short description.
   assert.equal(rowStatus('Out of date').description, 'Out of date')
-  assert.equal(rowStatus('needs trust').description, 'needs trust')
   assert.deepEqual([rowStatus('failed').description, rowStatus('failed').color], ['failed', 'list.errorForeground'])
   assert.equal(rowStatus('comparing…').description, 'comparing…')
   assert.equal(rowDescription(rowStatus('3 changes'), true), 'edited')

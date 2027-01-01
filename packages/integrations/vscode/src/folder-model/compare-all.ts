@@ -2,7 +2,7 @@
 // row and the badge say how much changed.
 import type * as vscode from 'vscode'
 import type {Lease} from '../backends.js'
-import type {DefinitionList, Definition} from '../projections/definitions.js'
+import type {Definition} from '../projections/definitions.js'
 import type {RevisionPair} from '../projections/pairs.js'
 import type {Counted} from './changes.js'
 import {countChanges} from './requests.js'
@@ -10,13 +10,9 @@ import {percentScale} from '../constants.ts'
 
 type Runner = Awaited<ReturnType<Lease['current']>>
 
-/** The projections that can run here (built-in extractors, and repository code in a trusted workspace), or just `only`. */
-export function runnable(definitions: DefinitionList | undefined, projections: Definition[], only?: string): Definition[] {
-  return projections.filter(definition => {
-    if (only && definition.id !== only) return false
-    const policy = definitions?.policies.find(item => item.id === definition.id)
-    return !policy?.requiresTrust || definitions?.executionAuthorized
-  })
+/** The projections Compare All compares: every one, or just `only`. */
+export function runnable(projections: Definition[], only?: string): Definition[] {
+  return only ? projections.filter(definition => definition.id === only) : projections
 }
 
 /** Counts `pair`'s changes for each projection in turn, until one is cancelled or `signal` aborts. */

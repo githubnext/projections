@@ -78,8 +78,8 @@ export interface InspectorApi {
   pairs: (projectionId: string | undefined, signal?: AbortSignal) => Promise<InspectorPairs>
   /**
    * Repository mode: saves parts (`extractor`, `comparator`, `renderer`; `null` removes an optional one) to the
-   * projection's definition file. `dryRun` previews it; saving needs the preview's `digest` and an Inspector started
-   * with `--trust`.
+   * projection's definition file. `dryRun` previews it; saving needs the preview's `digest` and a repository-backed
+   * runner.
    */
   saveDefinition: (
     request: {projectionId: string; parts: Record<string, unknown>; dryRun?: boolean; digest?: string},

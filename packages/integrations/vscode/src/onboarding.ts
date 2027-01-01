@@ -126,7 +126,7 @@ export async function adopt(
       ).map(candidate => ({
         label: candidate.title,
         description: candidate.id,
-        detail: `${candidate.description}${candidate.requiresTrust ? ' · Runs repository code' : ''}`,
+        detail: candidate.description,
         id: candidate.id,
       })),
       {

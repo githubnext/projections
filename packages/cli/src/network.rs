@@ -11,7 +11,7 @@
 //! anywhere else in the CLI.
 //!
 //! Repository code and the ecosystem tools it runs (extractors, prepare steps, renderer builds) aren't started through
-//! here: `--trust` lets them run, and they declare their network use instead.
+//! here: they declare their network use instead.
 
 use std::{
     collections::BTreeMap,

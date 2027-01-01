@@ -69,13 +69,13 @@ export interface ViewerMark {
 }
 
 /**
- * Whether the page shows the view settled: `busy` until it shows the state, extracted (or failed, or needing trust)
- * and with its renderer built; then, presenting the extraction, `painting` until its renderer has painted it (the
- * signal `--png` waits for too), or `failed` when the renderer stopped. A renderer still loading would otherwise be
+ * Whether the page shows the view settled: `busy` until it shows the state, extracted (or failed) and with its
+ * renderer built; then, presenting the extraction, `painting` until its renderer has painted it (the signal `--png`
+ * waits for too), or `failed` when the renderer stopped. A renderer still loading would otherwise be
  * captured as its loading placeholder. While playing, the frames chase the playhead, so loading is all it waits for.
  */
 export function viewerMark(settled: boolean, status: InspectorSummary['status'], view: View | null): ViewerMark {
-  if (!settled || !(status === 'ok' || status === 'failed' || status === 'trust')) return {mark: 'busy'}
+  if (!settled || !(status === 'ok' || status === 'failed')) return {mark: 'busy'}
   if (status !== 'ok' || !view?.renderer) return {mark: 'ready'}
   const renderer = view.renderer.title
   if (view.paint === 'failed') {

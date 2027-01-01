@@ -1,12 +1,12 @@
 import {builtinComparator, customComparator, customRendererPath} from '@githubnext/projections-schemas'
 import type {ProjectionFailure} from '../protocol.js'
-import type {DefinitionPolicy, InvalidDefinition, Definition} from './definitions.ts'
+import type {InvalidDefinition, Definition} from './definitions.ts'
 
 /** What a projection tab last reported: its pair, extraction status and change counts. */
 export interface TabSummary {
   projection?: string
   pair?: {before?: string; after?: string}
-  status?: 'idle' | 'extracting' | 'failed' | 'ok' | 'trust'
+  status?: 'idle' | 'extracting' | 'failed' | 'ok'
   /** What the tab's job is doing now: extracting a side of its pair, or comparing the two. */
   running?: 'extracting' | 'comparing'
   /** Whether the tab's page moves less: VS Code's reduce motion (`vscode-reduce-motion`), or the system's. */
@@ -63,25 +63,12 @@ export function changeCount(summary: TabSummary): number | undefined {
 const singleStates: Partial<Record<NonNullable<TabSummary['status']>, string>> = {ok: 'extracted', extracting: 'extracting…'}
 
 /**
- * What a projection's row says: "3 changes", "no change", "needs trust", "failed", or "not compared" before a tab
+ * What a projection's row says: "3 changes", "no change", "failed", or "not compared" before a tab
  * compares it. On one revision (Now: no comparison) it says "extracted" once a tab showed it, else "not extracted".
  */
-export function statusText({
-  invalid,
-  policy,
-  executionAuthorized,
-  summary,
-  single = false,
-}: {
-  invalid?: boolean
-  policy?: DefinitionPolicy
-  executionAuthorized: boolean
-  summary?: TabSummary
-  single?: boolean
-}): string {
+export function statusText({invalid, summary, single = false}: {invalid?: boolean; summary?: TabSummary; single?: boolean}): string {
   if (invalid) return 'failed'
   if (summary?.status === 'failed' || summary?.error) return 'failed'
-  if (summary?.status === 'trust' || (policy?.requiresTrust && !executionAuthorized)) return 'needs trust'
   if (single) return singleStates[summary?.status ?? 'idle'] ?? 'not extracted'
   const count = summary ? changeCount(summary) : undefined
   if (count !== undefined) return count === 0 ? 'no change' : `${count} ${count === 1 ? 'change' : 'changes'}`

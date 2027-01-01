@@ -38,7 +38,7 @@ pub(super) fn detect(root: &Path, _files: &[String], candidate: &Value) -> Vec<s
 }
 
 /// The built-in extractors that build the .NET project their `inputs.project` names, with `dotnet build`, when they
-/// run with `--trust`.
+/// run.
 const DOTNET_BUILDS: [&str; 3] = ["dotnet-public-api", "dotnet-di", "efcore-schema"];
 
 /// The NuGet package that makes a .NET build restore the project's `libman.json`.

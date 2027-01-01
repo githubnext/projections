@@ -142,6 +142,6 @@ function summaryItems(controller: ProjectionController): NonNullable<InspectorSu
  */
 function presentedStatus(status: ProjectionStatus | undefined, switching: boolean, presentedDocument: boolean): InspectorSummary['status'] {
   if (status === 'running' || switching) return 'extracting'
-  if (status === 'failed' || status === 'ok' || status === 'trust') return status
+  if (status === 'failed' || status === 'ok') return status
   return presentedDocument ? 'ok' : 'idle'
 }

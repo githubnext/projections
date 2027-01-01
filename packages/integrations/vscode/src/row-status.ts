@@ -2,7 +2,7 @@ import {badgeMax} from './constants.ts'
 /*
  * How a Projections row shows its status, without VS Code: a change count as a right-edge badge in the modified
  * resource color (as a changed file's), a muted label when it hasn't been compared, a short description only for what
- * is unusual (out of date, needs trust, failed, working) and the full status in its tooltip. The extension applies it
+ * is unusual (out of date, failed, working) and the full status in its tooltip. The extension applies it
  * with a FileDecorationProvider on the row's `projections-row:` resource. Nothing here imports VS Code.
  */
 
@@ -58,8 +58,6 @@ export function rowStatus(status: string, choice?: string): RowStatus {
       return {tooltip: `Extracted${on}`}
     case 'Out of date':
       return {description: 'Out of date', tooltip: 'Out of date: its result was taken before a change. Refresh to update it.'}
-    case 'needs trust':
-      return {description: 'needs trust', tooltip: 'Runs repository code: trust the workspace to compare it.'}
     case 'failed':
       return {description: 'failed', color: rowColors.failed, tooltip: 'It failed: open it to see why.'}
     case 'extracting…':

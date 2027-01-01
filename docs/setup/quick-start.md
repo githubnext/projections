@@ -176,16 +176,15 @@ resolves the window once, when it starts, and says where it starts.
 `projections adopt` then looks for each projection's bookmarks across the very
 changes it sampled.
 
-Any projection whose extractor executes repository code (including some
-built-ins that invoke your toolchain) is listed in the output but skipped until
-you pass `--trust`. Review what those extractors run before trusting them.
+The sweep runs your projections' code, including built-ins that invoke your
+toolchain, as a test runner runs tests: run it only on repositories you'd run
+the tests of.
 
 TypeScript projections load your repository's installed packages (its TypeScript
-compiler), which runs repository code, so they're swept only with `--trust`.
-Then a merge whose JavaScript lockfile differs from your working tree's gets its
-own packages, installed in a workspace with scripts disabled, when you also pass
-`--remote`; otherwise it borrows yours, so one that imports a package you no
-longer install can fail to compile (see
+compiler). A merge whose JavaScript lockfile differs from your working tree's
+gets its own packages, installed in a workspace with scripts disabled, when you
+pass `--remote`; otherwise it borrows yours, so one that imports a package you
+no longer install can fail to compile (see
 [Node packages a commit installs itself](../runner/environments.md#node-packages-a-commit-installs-itself)).
 
 ## Step 3: Adopt the useful ones
@@ -277,8 +276,8 @@ Once it's installed, open your repository in VS Code:
 
 - Run **Projections: Explore Repository** from the Command Palette to browse the
   sweep as a visual grid, inspect any pull request cell, and check **Adopt** (or
-  run **Projections: Adopt…**). Projections that run repository code wait for VS
-  Code's Workspace Trust.
+  run **Projections: Adopt…**). In Restricted Mode the extension runs nothing
+  until you trust the workspace.
 - Click any projection in the **Projections** side bar to open it in a tab that
   updates alongside your uncommitted edits.
 - Use **Add to CI…** in the Explore view (or **Projections: Add to CI…**) to

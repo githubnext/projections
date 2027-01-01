@@ -6,14 +6,14 @@ import {useInspectorHost} from '../host.js'
 import type {PartOverrides} from '../parts/model.js'
 import {Explorer} from '../shell/explorer.js'
 import {useColorModePreference} from '../shell/theme.js'
-import {projectionTrust} from './definitions.js'
+import {projectionParts} from './definitions.js'
 import {explorerSections} from './explorer-sections.js'
 import {shownNotices, shownVerification} from './extraction-state.js'
 import {InspectorBody} from './inspector-body.js'
 import {mentionsPath, shownCatalogFailure} from './page.js'
 import type {Marks} from './pairs.js'
 import {inspectorPanelTabs} from './panel-tabs.js'
-import {pairRunning, pairSides, projectionStatus, switcherModel, switcherStatusOf, trustStateOf, viewNotices} from './projection-status.js'
+import {pairRunning, pairSides, projectionStatus, switcherModel, switcherStatusOf, viewNotices} from './projection-status.js'
 import type {InspectorAppProps} from './props.js'
 import {limitations, workingTree} from './revisions.js'
 import {InspectorStatus} from './status-items.js'
@@ -104,12 +104,12 @@ export function InspectorApp({
     definitionOptions,
   } = useRepository({api, openedInitially, openedDefinitionRevision, setError})
 
-  const {policy, extractorFrom, runPolicy, rendererPolicy, usesOwnRenderer, authorized, trusted, needsTrust, runCommand} = projectionTrust(
+  const {policy, extractorFrom, rendererPolicy, usesOwnRenderer, authorized} = projectionParts(
     definitions ?? undefined,
     projection,
     overrides[projection],
   )
-  const runnable = Boolean(api && definitions && projection) && (!runPolicy.requiresTrust || (authorized && trusted))
+  const runnable = Boolean(api && definitions && projection)
   const {jobs, rows, setRows, dropQueued, active, extracted, forgetExtracted, extract, cancel, busy} = useExtractions({
     api,
     projection,
@@ -151,8 +151,6 @@ export function InspectorApp({
     definitionRevision,
     overrides,
     lists,
-    authorized,
-    trusted,
     // Nothing to compare until a pair is shown (`usePresentedPair`): the view shows its loading state, not one side.
     choices: after ? choices : [],
     artifact,
@@ -227,7 +225,7 @@ export function InspectorApp({
 
   const statusOf = useCallback((id: string) => projectionStatus(marks, rows, id), [marks, rows])
   const running = pairRunning(Boolean(showing === 'live' && projection && (switching || statusOf(projection)?.kind === 'extracting')), pair)
-  const switcherStatus = (id: string) => switcherStatusOf(statusOf(id), definitions, id)
+  const switcherStatus = (id: string) => switcherStatusOf(statusOf(id))
   const switcherList = switcherModel({
     connected: Boolean(api),
     definitions,
@@ -322,12 +320,6 @@ export function InspectorApp({
     setRows,
   })
 
-  const trustState = trustStateOf({
-    connected: Boolean(api),
-    known: Boolean(definitions && projection),
-    needsTrust,
-    authorized,
-  })
   const pairChoices = choices.filter(choice => choice.key === after || (pair.outcome.status === 'compared' && choice.key === before))
   const panelTabs = inspectorPanelTabs({
     diagnostics,
@@ -352,8 +344,6 @@ export function InspectorApp({
       projection,
       sides,
       failedSides,
-      runnable,
-      needsTrust,
       paired,
       marked,
       live,
@@ -417,17 +407,7 @@ export function InspectorApp({
   })
   const sidebar = <Explorer label="Explorer" scope={mode} sections={sections} />
 
-  const status = (
-    <InspectorStatus
-      pair={pair}
-      before={before}
-      after={after}
-      labelOf={labelOf}
-      lastTiming={lastTiming}
-      api={Boolean(api)}
-      trustState={trustState}
-    />
-  )
+  const status = <InspectorStatus pair={pair} before={before} after={after} labelOf={labelOf} lastTiming={lastTiming} />
 
   const bare = chrome !== 'workbench'
   const details = {store: controllers, onOpen, beforeLabel: pair.subjectLabels.before ?? 'A', afterLabel: pair.subjectLabels.after ?? 'B'}
@@ -481,13 +461,6 @@ export function InspectorApp({
         busy,
         active,
         cancel,
-        showing,
-        needsTrust,
-        authorized,
-        runCommand,
-        usesOwnRenderer,
-        rendererPolicy,
-        ownDefinition,
         failedSides,
       }}
     />

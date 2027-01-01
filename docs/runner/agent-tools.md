@@ -1,7 +1,7 @@
 # Agent tools
 
 ```sh
-projections mcp [--trust] [-C DIR]
+projections mcp [-C DIR]
 ```
 
 Projections exposes a single set of tools for coding agents, implemented once in
@@ -43,7 +43,7 @@ KB, never raw documents—alongside the same facts in `structuredContent`.
   per check; `render` includes the renderer checks.
 - `prepare` runs the environment's prepare steps (`projections prepare`) in the
   working tree—or in a commit's workspace when `revision` is set—returning each
-  step's outcome or the failing step with the tail of its log. Requires trust.
+  step's outcome or the failing step with the tail of its log.
 - `run_comparator_tests` runs comparator test cases and reports each failure's
   expectation, message, and diff.
 - `describe_part` describes a built-in extractor, renderer, or the comparator:
@@ -107,13 +107,12 @@ confirmation on approval.
 {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "set_part", "arguments": {"projection": "deps", "renderer": "dag", "confirm": "5d0c4e1b2a39f8e7c6d1"}}}
 ````
 
-**Trust** belongs to the server, just as in `serve --stdio`. Without `--trust`,
-any projection whose extractor runs repository code refuses to extract
-(`compare`, `sweep`, and `check` report that trust is required), `set_part` and
-`update_snapshots` preview without writing, and `adopt` writes only during an
-explore session (a repository with no projections of its own yet). Previews
-always work. Start `projections mcp --trust` only after the user has reviewed
-the repository's projection code.
+**Running code.** `projections mcp` runs the repository's projections as a test
+runner runs tests: the tools that extract (`compare`, `sweep`, `check`,
+`prepare`) run the projections' code, and `adopt`, `set_part` and
+`update_snapshots` write once their preview is confirmed. Whether to run it is
+the agent host's choice, so add the server only for repositories you'd run the
+tests of. `--trust` is deprecated and ignored.
 
 **Protocol.** `projections mcp` speaks MCP over stdio using JSON-RPC 2.0, one
 message per line, supporting protocol version `2025-06-18` (as well as
@@ -141,12 +140,12 @@ Code's `languageModelTools`, and the Copilot app canvas) directly from source at
 each revision. Its comparator classifies changes the way calling agents
 experience them—removing, narrowing, or making a parameter required is
 breaking—and flags drift across surfaces such as a stale VS Code manifest. Run
-`projections compare main.. -p agent-tools --trust` to review changes.
+`projections compare main.. -p agent-tools` to review changes.
 
 ## The viewer
 
 ```sh
-projections view [--open] [--trust] [--port N] [-p ID] [--choice CHOICE | --before REV --after REV] [--mode MODE] [--viewer NAME] [--theme THEME]
+projections view [--open] [--port N] [-p ID] [--choice CHOICE | --before REV --after REV] [--mode MODE] [--viewer NAME] [--theme THEME]
 projections view show|current|screenshot|refresh [--viewer NAME]
 projections view stop [--rotate]
 ```
@@ -179,12 +178,12 @@ bare port (or an invalid token) returns a brief page explaining that the full
 link is required and how to fetch it (`projections view current`) without ever
 revealing the link. The port is stored per project in the user cache, so a
 viewer that restarts listens at the same port; its token is new each time, so a
-link stops working when its viewer stops (a viewer started with `--trust` that
-replaces a running one in place keeps that one's token). The link only shows the
-viewer: its control endpoints, which the view subcommands and `projections mcp`
-use, also need a per-run control key that only the viewer's record in the user
-cache holds. The page may be framed only by itself and by pages on loopback; an
-app that frames it from another origin or scheme lists those CSP sources in
+link stops working when its viewer stops (a viewer that replaces a running one
+in place keeps that one's token). The link only shows the viewer: its control
+endpoints, which the view subcommands and `projections mcp` use, also need a
+per-run control key that only the viewer's record in the user cache holds. The
+page may be framed only by itself and by pages on loopback; an app that frames
+it from another origin or scheme lists those CSP sources in
 `PROJECTIONS_VIEW_FRAME_ANCESTORS` (separated by spaces; `*` admits web pages
 but not custom schemes, which must be named) where it starts the viewer. Passing
 `--port N` to `projections view` or `projections view show` selects the port
@@ -281,18 +280,16 @@ free port in both `runtimeArgs` and `port`. Keep `autoPort: false` so Claude
 does not reassign the server to a different port that the viewer wouldn't
 follow, and keep `runtimeExecutable` the installed `projections` (its absolute
 path, from `command -v projections`, if the app's `PATH` lacks it) rather than a
-shell wrapper or a binary built from source. Add `--trust` to `runtimeArgs` only
-when the projection runs repository code and the user has agreed: it lets every
-later launch of the entry run the checkout's code as it is then, so when the
-session ends, stop the viewer (`projections view stop`) and take the flag out
-unless the user wants it kept. A project has one viewer, so stop one that
-`projections view show` or `projections mcp` started (`projections view stop`)
-before `preview_start`. For a nested project, start `runtimeArgs` with
-`"-C", "<project directory>"` and pass the same `-C` to `projections view stop`
-and `projections view show`. Whether to commit or ignore `.claude/launch.json`
-is up to the repository. Because the Preview pane blocks requests from sandboxed
-frames to loopback addresses—including the viewer's renderer frames—the viewer
-opens renderer documents directly inside the same sandboxed frame there (see
+shell wrapper or a binary built from source. Don't add `--trust` to
+`runtimeArgs`: it is deprecated and ignored. A project has one viewer, so stop
+one that `projections view show` or `projections mcp` started
+(`projections view stop`) before `preview_start`. For a nested project, start
+`runtimeArgs` with `"-C", "<project directory>"` and pass the same `-C` to
+`projections view stop` and `projections view show`. Whether to commit or ignore
+`.claude/launch.json` is up to the repository. Because the Preview pane blocks
+requests from sandboxed frames to loopback addresses—including the viewer's
+renderer frames—the viewer opens renderer documents directly inside the same
+sandboxed frame there (see
 [renderer frames in the agent viewer](../design/agent-viewer.md#renderer-frames-a-browser-wont-load)).
 
 In T3 Code's in-app browser, open the viewer with

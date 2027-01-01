@@ -1,4 +1,4 @@
-//! What an extractor reaches over the network once `--trust` lets it run: declared, not gated ([no surprise network
+//! What an extractor reaches over the network when it runs: declared, not gated ([no surprise network
 //! use](../../../../docs/design/proposals/network.md), rule 2). A built-in declares it for its inputs
 //! ([`projections_extractor_sdk::Network`]); a custom extractor, or a built-in that runs the definition's own command,
 //! with the definition's `execution.network`. The runner shows it, refuses a live service the definition doesn't name,

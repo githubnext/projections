@@ -9,7 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from '@githubnext/projections-host/ui/components'
-import {CircleAlert, ShieldAlert} from 'lucide-react'
+import {CircleAlert} from 'lucide-react'
 import type {Sweep, SweepCell, SweepChange, SweepProjection} from '../types.js'
 import {cellHref, cellSummary, changeLabel, columnStats, statsText} from './stats.js'
 import {ChangedCell, type ThumbnailQueue} from './thumbnails.js'
@@ -37,7 +37,8 @@ export interface SweepTableProps {
 
 /** What a projection that wasn't swept says in its column's header, by its status; any other status failed. */
 const SKIPPED_LABELS: Partial<Record<SweepProjection['status'], string>> = {
-  trust: 'Skipped: runs repository code (--trust)',
+  // A sweep an older CLI saved skipped the projection.
+  trust: 'Skipped',
   // A candidate explore found can't run yet: its `error` (the title) says what it needs.
   blocked: 'Blocked: needs setup first',
 }
@@ -46,11 +47,7 @@ const SKIPPED_LABELS: Partial<Record<SweepProjection['status'], string>> = {
 function SkippedStatus({row}: {row: SweepProjection}) {
   return (
     <span className="pj:flex pj:items-center pj:gap-1 pj:text-xs pj:font-normal" title={row.error}>
-      {row.status === 'trust' ? (
-        <ShieldAlert className="pj:size-3" aria-hidden="true" />
-      ) : (
-        <CircleAlert className="pj:size-3" aria-hidden="true" />
-      )}
+      <CircleAlert className="pj:size-3" aria-hidden="true" />
       {SKIPPED_LABELS[row.status] ?? 'Failed'}
     </span>
   )

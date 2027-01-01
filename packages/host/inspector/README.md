@@ -69,9 +69,9 @@ edge to edge. Resize handles lie in the gutters and show a line on hover.
     Enter, Space, Arrow Down or ⌘P / Ctrl+P opens it: a combobox that filters
     every projection by title or ID as you type, over a listbox of them with
     their IDs (mono) and a status dot that is an icon with words, never color
-    alone (**OK**, **Failed**, **Needs trust**, **Extracting**), the current one
-    checked. Arrow keys move (and wrap), Enter switches, Escape closes and focus
-    returns. Switching keeps the **Before → After** pair, and the projection is
+    alone (**OK**, **Failed**, **Extracting**), the current one checked. Arrow
+    keys move (and wrap), Enter switches, Escape closes and focus returns.
+    Switching keeps the **Before → After** pair, and the projection is
     remembered for the repository. On a phone the list is a sheet under the
     title bar.
   - On the right, the **status line**, **Open** (a saved artifact), **Settings**
@@ -115,8 +115,7 @@ edge to edge. Resize handles lie in the gutters and show a line on hover.
     `architecture/v0`"). The definition file stays the source of truth: a
     changed part is marked **changed from definition** with **Reset**, and
     **Save to definition…** shows the definition file's diff and copies its JSON
-    (the Inspector API can't write files). Trust applies to an override's
-    repository code as to the definition's. ⌘K has the same choices ("Use
+    (the Inspector API can't write files). ⌘K has the same choices ("Use
     renderer: …", "Use extractor: …", "Use comparator: …"). Choosing the
     definition's or a part's name shows the Diagnostics panel.
   - **Compare**: **Show one revision**, then the **Before** and **After** fields
@@ -148,7 +147,7 @@ edge to edge. Resize handles lie in the gutters and show a line on hover.
   count), Raw output, Extraction, Changes and Provenance; Checks in fixtures
   mode. It opens on Diagnostics when an extraction outside the pair fails.
 - **Status bar** (22 px): the presented pair, the comparator (its digest on
-  hover), the last extraction time, the renderer protocol version and trust.
+  hover), the last extraction time and the renderer protocol version.
 
 Below 1012 px the Explorer, the Details panel and the panel float over the view
 as sheets with the same card look; collapsed, the stage takes the room.
@@ -159,14 +158,11 @@ any two compare **in the browser** with the projection's comparator. Choosing
 another revision there extracts both sides again with its definition;
 extractions made with different definitions are refused with an explanation,
 never mixed. Extractions run one at a time; queued ones wait, and **Cancel**
-stops the running one. Execution authorization is fixed by the runner at
-startup: started with `--trust` (in VS Code, a trusted workspace), the Inspector
-runs the repository's projection code (and an override's) without asking again.
-Without it, a projection whose extractor runs repository code shows the trust
-step as the main view (a custom renderer is withheld too; the built-in renderer
-for its schema draws instead): what would run (the extractor's command, in mono)
-and how to trust it; saved artifacts and built-in extractors work without it.
-Browser payloads cannot grant trust.
+stops the running one. The Inspector runs the repository's projections as a test
+runner runs its tests: whether to run them at all is the choice of the host that
+starts its runner (VS Code starts one only in a trusted workspace). The page
+grants nothing: a browser payload can't start anything the runner doesn't
+already run.
 
 ### Keyboard
 
@@ -238,10 +234,10 @@ answers:
 <!-- prettier-ignore -->
 | Route | Use |
 |---|---|
-| `GET /api/definitions?ref=` | Definitions at a revision, the full `commit` it names (custom renderer URLs use it) and whether execution is authorized; for the working tree, a custom renderer's running development server, and `setup` (the `init` command and agent prompt) when it defines no projections |
+| `GET /api/definitions?ref=` | Definitions at a revision, the full `commit` it names (custom renderer URLs use it) and whether the runner extracts (`executionAuthorized`: false for a saved document or renderer scenarios); for the working tree, a custom renderer's running development server, and `setup` (the `init` command and agent prompt) when it defines no projections |
 | `GET /api/changes?since=N` | Long-polls the working tree's generation and names what changed (repository mode) |
 | `GET /api/pairs?projection=` | Bookmarks, tags, branches, the merge base and the suggested Before → After pairs, with the default a projection opens on (repository mode) |
-| `POST /api/definition` | Previews (`dryRun`) or saves parts to the working tree's definition file; saving needs the preview's `digest` and `--trust` (repository mode) |
+| `POST /api/definition` | Previews (`dryRun`) or saves parts to the working tree's definition file; saving needs the preview's `digest` and a repository-backed runner (repository mode) |
 | `GET /api/scenarios?projection=` | A custom renderer package's `scenarios.json` as extraction documents of the working tree's definition, for the **Scenario** picker (repository mode) |
 | `GET /api/revisions[?limit=N≤100]` | `{revisions:[{ref,commit,title,kind?,dirty?,date?}]}`, working tree first |
 | `POST /api/jobs` | `{projectionId, before, definitionRevision?}` extracts one revision (`job.extraction`); with `after` (and `definition: "base"\|"head"`) compares two (`job.comparison`) |

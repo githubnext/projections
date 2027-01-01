@@ -76,7 +76,7 @@ async function repository(t) {
 
 test('projections mcp speaks MCP: initialize, list tools, call them, and write in two steps', async t => {
   const root = await repository(t)
-  const server = start(t, root, ['mcp', '--trust'])
+  const server = start(t, root, ['mcp'])
 
   const initialized = await server.call('initialize', {
     protocolVersion: '2025-06-18',
@@ -176,7 +176,7 @@ test('projections mcp shows a projection in the viewer: open_projection, current
   const root = await repository(t)
   const cache = await mkdtemp(path.join(tmpdir(), 'projections-mcp-cache-'))
   t.after(() => rm(cache, {recursive: true, force: true}))
-  const server = start(t, root, ['mcp', '--trust'], {PROJECTIONS_CACHE_DIR: cache})
+  const server = start(t, root, ['mcp'], {PROJECTIONS_CACHE_DIR: cache})
   await server.call('initialize', {protocolVersion: '2025-06-18', capabilities: {}, clientInfo: {name: 'viewer', version: '1'}})
 
   const nothing = await server.tool('current_view')

@@ -66,7 +66,7 @@ export function apply(page: ViewerPage) {
   if (page.applied.generation !== state.generation) page.applied = unapplied(state.generation)
   const applied = page.applied
   const summary = handle.summary()
-  if (summary.status === 'failed' || summary.status === 'trust') {
+  if (summary.status === 'failed') {
     applied.mode = true
     applied.selection = true
     return

@@ -62,8 +62,8 @@ impl Views {
         }
         let mut local = self.local.lock().await;
         let root = self.service.repository().to_path_buf();
-        // A viewer this process started that was asked to stop (`projections view stop`, or one started with
-        // --trust replacing it) is gone: another may answer for the repository now.
+        // A viewer this process started that was asked to stop (`projections view stop`, or a newer viewer replacing
+        // it) is gone: another may answer for the repository now.
         if let Some(viewer) = local.take_if(|viewer| viewer.closing()) {
             registry::remove(&root, viewer.url(), std::process::id());
             viewer.close().await;

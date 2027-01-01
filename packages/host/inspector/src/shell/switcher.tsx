@@ -1,10 +1,10 @@
 import {useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject} from 'react'
 import {activeOption, stepOption} from './switcher-index.js'
 import {Button, ScopedRoot, ToolbarButton, cn} from '@githubnext/projections-host/ui/components'
-import {Check, ChevronDown, CircleAlert, CircleCheck, LoaderCircle, PanelLeft, Search, ShieldAlert} from 'lucide-react'
+import {Check, ChevronDown, CircleAlert, CircleCheck, LoaderCircle, PanelLeft, Search} from 'lucide-react'
 
-/** Where a projection stands in this session: both sides extracted, one failed, waiting for trust, or extracting. */
-export type ProjectionStatus = 'ok' | 'failed' | 'trust' | 'running'
+/** Where a projection stands in this session: both sides extracted, one failed, or extracting. */
+export type ProjectionStatus = 'ok' | 'failed' | 'running'
 
 /** One projection the switcher offers. */
 export interface SwitcherItem {
@@ -16,7 +16,6 @@ export interface SwitcherItem {
 const statuses: Record<ProjectionStatus, {text: string; icon: (className: string) => ReactNode}> = {
   ok: {text: 'OK', icon: className => <CircleCheck className={cn(className, 'pj:text-added')} />},
   failed: {text: 'Failed', icon: className => <CircleAlert className={cn(className, 'pj:text-destructive')} />},
-  trust: {text: 'Needs trust', icon: className => <ShieldAlert className={cn(className, 'pj:text-modified')} />},
   running: {
     text: 'Extracting',
     icon: className => <LoaderCircle className={cn(className, 'pj:animate-spin pj:text-muted-foreground pj:motion-reduce:animate-none')} />,
@@ -27,7 +26,7 @@ const statuses: Record<ProjectionStatus, {text: string; icon: (className: string
 export const statusText = (status: ProjectionStatus) => statuses[status].text
 
 /**
- * A projection's status as a dot: an icon whose shape says it (a check, an alert, a shield, a spinner) with its
+ * A projection's status as a dot: an icon whose shape says it (a check, an alert, a spinner) with its
  * words for assistive technology and as a tooltip, never color alone.
  */
 export function StatusDot({status, label = false}: {status: ProjectionStatus | undefined; label?: boolean}) {

@@ -110,9 +110,8 @@ impl Runner {
         Ok(json!({"rules": artifact::base64(&bytes), "digest": rules.digest()}))
     }
 
-    /// Whether `definition`'s renderer needs explicit trust. A custom renderer, by package or bundle, is repository
-    /// code, so, like an extractor that runs repository code, it runs only with `--trust`, whichever revision supplies
-    /// it. This reads only the definition: deciding it runs no Git.
+    /// Whether `definition`'s renderer is repository code: a custom renderer, by package or bundle, whichever revision
+    /// supplies it. This reads only the definition: deciding it runs no Git.
     pub fn renderer_requires_trust(definition: &Value) -> bool {
         crate::renderer_source::is_custom(definition)
     }

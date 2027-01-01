@@ -40,16 +40,15 @@ the details.
   and a change-count badge on the right in the modified-file color (`9+` above
   nine) once a tab or Compare All has compared the current choice; unchanged
   projections have no badge, and uncompared ones appear muted. Descriptions call
-  out only unusual states ("Out of date", "needs trust", "failed", "edited"),
-  while tooltips show the full status ("3 changes (Uncommitted changes)", "Not
-  compared yet"). Clicking a row opens its tab, and its context menu offers Open
-  Definition; an invalid definition appears as a failed row whose children list
-  its diagnostics. **Refresh** is available inline, **New Projection…**
-  (`$(add)`), Compare All, and Refresh sit in the title bar, and **Add to CI…**
-  lives in the `…` menu. The view's badge counts how many projections changed.
-  This view is always visible, showing welcome actions ("Explore this
-  repository", "New projection…", and the gallery) when no projections are
-  defined yet.
+  out only unusual states ("Out of date", "failed", "edited"), while tooltips
+  show the full status ("3 changes (Uncommitted changes)", "Not compared yet").
+  Clicking a row opens its tab, and its context menu offers Open Definition; an
+  invalid definition appears as a failed row whose children list its
+  diagnostics. **Refresh** is available inline, **New Projection…** (`$(add)`),
+  Compare All, and Refresh sit in the title bar, and **Add to CI…** lives in the
+  `…` menu. The view's badge counts how many projections changed. This view is
+  always visible, showing welcome actions ("Explore this repository", "New
+  projection…", and the gallery) when no projections are defined yet.
 - **Definition** _(What is this projection made of?)_ — Follows the active
   projection tab much like Outline follows the active editor, staying anchored
   while you edit any of that projection's own files (its title remains

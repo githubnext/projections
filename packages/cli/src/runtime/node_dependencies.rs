@@ -1,5 +1,5 @@
 //! The Node packages a commit whose environment prepares nothing runs with: the working tree's, when its lockfiles
-//! match or it can't have its own; its own, installed in its workspace with `--trust` and `--remote` (or from the
+//! match or it can't have its own; its own, installed in its workspace with `--remote` (or from the
 //! package manager's cache, offline); or none at all, failing, when it needs its own and the run's network use
 //! doesn't allow the install ([`super::not_installed`], docs/runner/environments.md).
 

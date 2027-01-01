@@ -10,7 +10,7 @@ import {
   ScopedRoot,
   useColorMode,
 } from '@githubnext/projections-host/ui/components'
-import {Compass, FilePlus2, ShieldAlert, Workflow} from 'lucide-react'
+import {Compass, FilePlus2, Workflow} from 'lucide-react'
 import type {InspectorApi} from './client/api.js'
 import {copyText, useInspectorHost} from './host.js'
 import {SweepGrid, type SweepLabels} from './sweep/grid.js'
@@ -303,12 +303,6 @@ export function ExplorePage({api, sweepLabels}: {api: InspectorApi; sweepLabels?
                     <span className="pj:font-medium">{candidate.title}</span>
                     <code className="pj:font-mono pj:text-xs pj:text-muted-foreground">{candidate.id}</code>
                     {candidate.adopted && <Badge variant="secondary">Adopted as {candidate.adopted}</Badge>}
-                    {candidate.requiresTrust && (
-                      <Badge variant="outline" className="pj:gap-1">
-                        <ShieldAlert className="pj:size-3" aria-hidden="true" />
-                        Runs repository code
-                      </Badge>
-                    )}
                     {!candidate.adopted && (
                       <span className="pj:ml-auto pj:flex pj:items-center pj:gap-2 pj:self-center">
                         <Checkbox

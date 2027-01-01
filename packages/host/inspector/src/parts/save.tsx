@@ -14,7 +14,7 @@ const lineKinds: Record<' ' | '-' | '+', 'added' | 'removed' | 'same'> = {'+': '
 
 /**
  * Save to definition: the definition file's exact edit for the overrides, written by the local runner (behind its
- * token and `--trust`), or offered to copy when it can't write.
+ * token), or offered to copy when it can't write.
  */
 export function SaveToDefinition({
   definition,

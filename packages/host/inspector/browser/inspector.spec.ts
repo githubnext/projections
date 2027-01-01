@@ -11,7 +11,6 @@ interface FixtureApp {
   url: string
   extraction: ExtractionDocument
   comparison: ComparisonDocument
-  untrustedUrl: string
   reviewUrl: string
   repo: string
   /** Full commit SHAs of HEAD~1 and HEAD. */
@@ -35,8 +34,7 @@ const test = base.extend<{app: FixtureApp}>({
       })
         .toString()
         .trim()
-    let trusted: Harness | undefined
-    let untrusted: Harness | undefined
+    let live: Harness | undefined
     let review: Harness | undefined
     try {
       git('init', '--quiet')
@@ -92,7 +90,7 @@ const test = base.extend<{app: FixtureApp}>({
       git('add', 'state.json')
       git('commit', '--quiet', '-m', 'After inventory worker')
       const comparison = JSON.parse(
-        execFileSync(cli(), ['-C', repo, 'compare', 'HEAD~1..HEAD', '-p', 'architecture', '--trust', '--json'], {
+        execFileSync(cli(), ['-C', repo, 'compare', 'HEAD~1..HEAD', '-p', 'architecture', '--json'], {
           encoding: 'utf8',
           env: {PATH: process.env.PATH, LANG: 'C.UTF-8'},
           maxBuffer: 8 * 1024 * 1024,
@@ -101,12 +99,10 @@ const test = base.extend<{app: FixtureApp}>({
       const extraction = comparison.after
       const document = join(repo, 'saved-comparison.json')
       await writeFile(document, JSON.stringify(comparison))
-      trusted = await startHarness(context, ['-C', repo, '--trust'])
-      untrusted = await startHarness(context, ['-C', repo])
+      live = await startHarness(context, ['-C', repo])
       review = await startHarness(context, ['--document', document])
       await use({
-        url: trusted.url,
-        untrustedUrl: untrusted.url,
+        url: live.url,
         reviewUrl: review.url,
         extraction,
         comparison,
@@ -115,8 +111,7 @@ const test = base.extend<{app: FixtureApp}>({
         head: git('rev-parse', 'HEAD'),
       })
     } finally {
-      await trusted?.close()
-      await untrusted?.close()
+      await live?.close()
       await review?.close()
       await rm(repo, {recursive: true, force: true})
     }
@@ -138,14 +133,6 @@ async function sidebar(page: Page, open = true) {
 
 /** Whether the Explorer is a drawer (below 1012px), which covers the view while open. */
 const drawer = (page: Page) => page.viewportSize()!.width < 1012
-
-/**
- * Waits until the projection can run: the server's --trust is the grant (the page asks nothing more), and built-in
- * extractors need none.
- */
-async function trust(page: Page) {
-  await expect(page.locator('.pi-trust-state')).toHaveAttribute('data-trust', /granted|not-needed/u)
-}
 
 /**
  * How long a repository-mode page may take to extract both sides of its opening comparison and compare them, ms: two
@@ -193,6 +180,15 @@ async function mark(page: Page, ref: string, side: 'Before' | 'After') {
 const switcher = (page: Page) => page.locator('.pi-titlebar .pi-switcher')
 /** The switcher's accessible name for a projection: "Projection: <title>", then any other failing projections. */
 const switcherName = (title: string) => new RegExp(`^Projection: ${title}(,|$)`)
+
+/**
+ * Waits until the page knows the repository's projections and shows one: the switcher is enabled, and its tooltip's
+ * first line names the current projection with its ID.
+ */
+async function ready(page: Page) {
+  await expect(switcher(page)).toBeEnabled()
+  await expect(switcher(page)).toHaveAttribute('title', /^[^\n]+ \([^)\n]+\)(\n|$)/u)
+}
 
 /** Chooses a projection with the title bar's switcher (by a click, then the option). */
 async function chooseProjection(page: Page, name: string) {
@@ -312,10 +308,8 @@ test('real local Git extractions of a Before → After pair, in-browser comparis
   await sidebar(page)
   await expect(refField(page, 'Before')).toHaveValue('HEAD~1')
   await expect(refField(page, 'After')).toHaveValue('HEAD')
-  // Started with --trust, the page asks for nothing more: both sides are extracted by themselves and compared.
-  await trust(page)
-  await expect(page.locator('.pi-trust-state')).toHaveAttribute('data-trust', 'granted')
-  await expect(page.getByRole('button', {name: 'Trust this repository', exact: true})).toHaveCount(0)
+  // The page asks for nothing: both sides are extracted by themselves and compared.
+  await ready(page)
   await expect(page.locator('.ph[data-mode="comparison"]')).toBeVisible()
   await sidebar(page)
   await expect(page.locator('[data-revision="HEAD~1"]')).toHaveAttribute('data-status', 'done')
@@ -392,7 +386,7 @@ test("Definition from applies another revision's definition to both sides, extra
   )
   await page.goto(app.url)
   await chooseProjection(page, 'Draft architecture')
-  await trust(page)
+  await ready(page)
   await expect(page.locator('.ph[data-mode="comparison"]')).toBeVisible()
   await expect(page.getByRole('heading', {name: 'Draft architecture'}).first()).toBeAttached()
   await chooseDefinitionFrom(page, new RegExp(`· ${app.head.slice(0, 8)}$`))
@@ -406,10 +400,10 @@ test("Definition from applies another revision's definition to both sides, extra
   await expect(page.locator('.ph[data-mode="comparison"]')).toBeVisible()
 })
 
-test('actual slow extractor is cancellable and untrusted startup cannot execute', async ({page, app}) => {
+test('actual slow extractor is cancellable', async ({page, app}) => {
   await page.goto(app.url)
   await chooseProjection(page, 'Slow extractor')
-  await trust(page)
+  await ready(page)
   // The pair starts extracting by itself, and can be cancelled from the view.
   await expect(page.locator('.pi-empty')).toContainText(/Extracting HEAD(~1)?…/u)
   await page.locator('.pi-empty').getByRole('button', {name: 'Cancel', exact: true}).click()
@@ -421,19 +415,6 @@ test('actual slow extractor is cancellable and untrusted startup cannot execute'
   await page.getByRole('button', {name: 'Cancel extraction', exact: true}).click()
   await expect(page.locator('[data-revision="working-tree"]')).toHaveAttribute('data-status', 'canceled')
   await expect(page.locator('.ph')).toHaveCount(0)
-  await page.goto(app.untrustedUrl)
-  await chooseProjection(page, 'Slow extractor')
-  // Trust is the one thing needed, so the main view is the trust prompt: what would run, and how to allow it.
-  const prompt = page.getByRole('region', {name: 'Trust'})
-  await expect(prompt).toContainText('This projection runs repository code')
-  await expect(prompt.locator('code').first()).toHaveText('/bin/sh slow.sh')
-  await expect(prompt).toContainText('Execution is not authorized')
-  await expect(prompt).toContainText('trust the workspace')
-  await expect(prompt.locator('code', {hasText: '--trust'})).toBeVisible()
-  await expect(page.locator('.pi-titlebar').getByRole('status')).toContainText('Execution off')
-  await expect(page.getByRole('button', {name: 'Trust this repository', exact: true})).toHaveCount(0)
-  await sidebar(page)
-  await expect(page.getByRole('button', {name: 'Extract HEAD', exact: true})).toBeDisabled()
 })
 
 test('Cancel pressed just as the next extraction starts cancels it, and nothing queued runs', async ({page, app}) => {
@@ -472,7 +453,7 @@ test('Cancel pressed just as the next extraction starts cancels it, and nothing 
   })
   await page.goto(app.url)
   await chooseProjection(page, 'Slow extractor')
-  await trust(page)
+  await ready(page)
   await sidebar(page)
   await expect(page.locator('[data-revision="HEAD~1"]')).toHaveAttribute('data-status', 'canceled')
   await expect(page.locator('[data-revision="HEAD"]')).toHaveAttribute('data-status', 'canceled')
@@ -484,7 +465,7 @@ test('a focused title-bar control keeps focus while the bar fits itself to a new
   await page.setViewportSize({width: 400, height: 800})
   await page.goto(app.url)
   await chooseProjection(page, 'Checkout architecture')
-  await trust(page)
+  await ready(page)
   const status = page.locator('.pi-titlebar').getByRole('status')
   await expect(status).toHaveAttribute('data-activity', 'pair')
   const more = page.getByRole('toolbar', {name: 'Inspector'}).getByRole('button', {name: 'More actions', exact: true})
@@ -510,7 +491,7 @@ test('the status line names the pair and why it was last replayed', async ({page
   const status = page.locator('.pi-titlebar').getByRole('status')
   await expect(status).toHaveAttribute('aria-live', 'polite')
   await chooseProjection(page, 'Checkout architecture')
-  await trust(page)
+  await ready(page)
   await expect(status).toHaveAttribute('data-activity', 'pair')
   await expect(status).toContainText(/^HEAD~1 → HEAD · extracted /u)
   await expect(status.locator('code')).toHaveText(['HEAD~1', 'HEAD'])
@@ -563,7 +544,7 @@ test('the Before → After pair: swap, a tag or SHA by name, one revision, remem
   test.slow()
   await page.goto(app.url)
   await chooseProjection(page, 'Checkout architecture')
-  await trust(page)
+  await ready(page)
   await expect(page.locator('.ph[data-mode="comparison"]')).toBeVisible()
   await sidebar(page)
   // A name the repository doesn't know is refused, with the reason, and the pair stays.
@@ -588,7 +569,7 @@ test('the Before → After pair: swap, a tag or SHA by name, one revision, remem
   await expect(page.getByRole('list', {name: 'Pairs'}).getByRole('button', {name: `Compare v1 → ${app.head.slice(0, 8)}`})).toBeVisible()
   // The pair is remembered for this repository and projection.
   await page.reload()
-  await trust(page)
+  await ready(page)
   await sidebar(page)
   await expect(refField(page, 'Before')).toHaveValue(app.head)
   await expect(refField(page, 'After')).toHaveValue('v1')
@@ -629,7 +610,7 @@ test('saving the projection re-extracts both sides; one side failing leaves the 
   )
   await page.goto(app.url)
   await chooseProjection(page, 'Picky extractor')
-  await trust(page)
+  await ready(page)
   const failure = page.locator('.pi-failure[data-side="before"]')
   await expect(failure).toContainText("Before (HEAD~1) didn't extract")
   await expect(failure).toContainText('Showing after (HEAD) alone')
@@ -673,7 +654,7 @@ test('a projection is three parts: override the renderer and the comparator for 
   test.slow()
   await page.goto(app.url)
   await chooseProjection(page, 'Checkout architecture')
-  await trust(page)
+  await ready(page)
   await openingDrawn(page)
   await sidebar(page)
   const parts = page.locator('.pi-parts')
@@ -738,22 +719,6 @@ test('a projection is three parts: override the renderer and the comparator for 
   await page.keyboard.press('Escape')
 })
 
-test('built-in extractors that run no repository code need no trust', async ({page, app}) => {
-  await page.goto(app.untrustedUrl)
-  await chooseProjection(page, 'Repository files')
-  await expect(page.locator('.pi-trust-state')).toHaveAttribute('data-trust', 'not-needed')
-  await expect(page.locator('.pi-trust')).toHaveCount(0)
-  // Without trust the pair still extracts and compares.
-  await expect(page.locator('.ph[data-mode="comparison"]')).toBeVisible()
-  await sidebar(page)
-  await expect(page.locator('[data-revision="HEAD~1"]')).toHaveAttribute('data-status', 'done')
-  await expect(page.locator('[data-revision="HEAD"]')).toHaveAttribute('data-status', 'done')
-  await chooseProjection(page, 'Checkout architecture')
-  await expect(page.locator('.pi-trust-state')).toHaveAttribute('data-trust', 'unauthorized')
-  await sidebar(page)
-  await expect(page.getByRole('button', {name: 'Extract HEAD', exact: true})).toBeDisabled()
-})
-
 test('offline saved artifact uses strict Wasm validation and rejects forged or duplicate input', async ({page, app}) => {
   // The review server holds a token, but any page can open saved artifacts without a runner.
   await page.goto(app.reviewUrl)
@@ -790,7 +755,7 @@ test('offline saved artifact uses strict Wasm validation and rejects forged or d
 test('extractor failures retain raw evidence, open diagnostics, and a supplied review never enables execution', async ({page, app}) => {
   await page.goto(app.url)
   await chooseProjection(page, 'Failing extractor')
-  await trust(page)
+  await ready(page)
   // Each side's failure is reported in the view, with which ref failed and what failed: how it exited, since it didn't
   // report why, and where its whole error is, never what it wrote.
   const failure = page.locator('.pi-failure')
@@ -1318,7 +1283,7 @@ test('the projection switcher: the centred document title, opened by a click or 
   const mobile = testInfo.project.name.includes('mobile')
   await page.goto(app.url)
   const trigger = switcher(page)
-  await trust(page)
+  await ready(page)
   await expect(page.locator('.ph[data-mode="comparison"]')).toBeVisible()
   // The current projection's title is the document title, centred in the title bar, with a chevron.
   await expect(trigger).toHaveAttribute('aria-label', 'Projection: Checkout architecture')
@@ -1405,18 +1370,6 @@ test('the projection switcher: the centred document title, opened by a click or 
   // The choice is remembered for this repository.
   await page.reload()
   await expect(trigger).toHaveAttribute('aria-label', switcherName('Repository files'))
-})
-
-test('without trust, the switcher marks the projections that need it', async ({page, app}) => {
-  await page.goto(app.untrustedUrl)
-  await expect(switcher(page)).toBeEnabled()
-  await switcher(page).click()
-  const list = page.getByRole('listbox', {name: 'Projections'})
-  for (const id of ['architecture', 'broken', 'slow']) {
-    await expect(list.locator(`[data-projection="${id}"] .pi-dot`), id).toHaveText('Needs trust')
-  }
-  await expect(list.locator('[data-projection="files"]')).not.toHaveAttribute('data-status', 'trust')
-  await page.keyboard.press('Escape')
 })
 
 test('the Settings gear is a toolbar item whose menu chooses the theme from the keyboard', async ({page, app}) => {
@@ -1616,7 +1569,7 @@ test('the title bar is a planned toolbar: no overlap, nothing clipped or truncat
     await expect(switcher(page), at).toHaveAttribute('title', /^Checkout architecture \(architecture\)/u)
     // Every item is in the bar, or in "More actions" by the same name; the status line keeps its text for assistive technology.
     await expect(page.locator('.pi-activity[data-watching]'), at).toBeAttached()
-    await expect(page.locator('.pi-trust-state'), at).toBeVisible()
+    await expect(page.getByTitle('Renderer frame protocol version'), at).toBeVisible()
     const titlebar = page.locator('.pi-titlebar')
     const more = page.getByRole('dialog', {name: 'More actions'})
     if (await titlebar.getByRole('button', {name: 'More actions'}).isVisible()) {
@@ -1673,7 +1626,7 @@ for (const [theme, width] of [
     test.skip(testInfo.project.name !== 'chromium-desktop', 'One project covers the geometry')
     await page.setViewportSize({width, height: 900})
     await page.goto(app.url)
-    await trust(page)
+    await ready(page)
     await chooseTheme(page, theme)
     await sidebar(page)
     await expect(page.locator('.pi-part').first()).toBeVisible()
@@ -1719,7 +1672,7 @@ for (const [theme, width] of [
     test.skip(testInfo.project.name !== 'chromium-desktop', 'One project covers the geometry')
     await page.setViewportSize({width, height: 900})
     await page.goto(app.url)
-    await trust(page)
+    await ready(page)
     await chooseTheme(page, theme)
     await page.getByRole('note', {name: 'Tip'}).getByRole('button', {name: 'Dismiss tip'}).click()
     await openingDrawn(page)
@@ -1807,7 +1760,7 @@ test('the docked Details panel: toggled and resized like the Explorer, remembere
 }, testInfo) => {
   const mobile = testInfo.project.name.includes('mobile')
   await page.goto(app.url)
-  await trust(page)
+  await ready(page)
   await openingDrawn(page)
   if (drawer(page)) await sidebar(page, false)
   const dock = page.getByRole('complementary', {name: 'Details'})
@@ -1932,7 +1885,7 @@ for (const [theme, width] of [
       page.screenshot({path: join(process.env.PROJECTIONS_SHOTS!, `${name}-${theme.toLowerCase()}-${width}.png`)})
     await page.setViewportSize({width, height: width > 1000 ? 900 : 844})
     await page.goto(app.url)
-    await trust(page)
+    await ready(page)
     await chooseTheme(page, theme)
     await page.getByRole('note', {name: 'Tip'}).getByRole('button', {name: 'Dismiss tip'}).click()
     await expect(page.locator('.ph[data-mode="comparison"]')).toBeVisible()

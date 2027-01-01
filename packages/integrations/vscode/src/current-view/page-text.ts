@@ -36,7 +36,6 @@ function modeLine(page: PageView): string {
 /** The status line of a page that isn't simply `ok`. */
 function statusLine(page: PageView & {status: string}): string {
   if (page.status === 'extracting') return 'Status: extracting; what follows may be the pair shown before.'
-  if (page.status === 'trust') return "Status: needs trust: its extractor is repository code and the workspace isn't trusted."
   if (page.status === 'failed') return `Status: failed${page.error ? `: ${page.error}` : ''}.`
   return `Status: ${page.status}.`
 }

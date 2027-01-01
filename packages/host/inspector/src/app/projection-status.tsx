@@ -8,7 +8,6 @@ import {missingInputNotice, missingInputNotices} from '../notices.js'
 import type {ProjectionStatus, SwitcherItem} from '../shell/switcher.js'
 import type {InspectorDefinitionList} from '../types.js'
 import type {Artifact} from './artifacts.js'
-import {definitionPolicy} from './definitions.js'
 import {mentionsPath} from './page.js'
 import type {Marks} from './pairs.js'
 import type {Rows} from './use-extractions.js'
@@ -33,16 +32,12 @@ export function projectionStatus(marks: Record<string, Marks>, rows: Rows, id: s
   return undefined
 }
 
-/** A projection's status for the switcher: extracting, failed or OK as above, or waiting for trust to run. */
-export function switcherStatusOf(
-  status: RunStatus | undefined,
-  definitions: InspectorDefinitionList | null | undefined,
-  id: string,
-): ProjectionStatus | undefined {
+/** A projection's status for the switcher: extracting, failed or OK as above. */
+export function switcherStatusOf(status: RunStatus | undefined): ProjectionStatus | undefined {
   const kind = status?.kind
   if (kind === 'extracting') return 'running'
   if (kind === 'failed' || kind === 'ok') return kind
-  return definitions && !definitions.executionAuthorized && definitionPolicy(definitions, id).requiresTrust ? 'trust' : undefined
+  return undefined
 }
 
 /**
@@ -95,26 +90,6 @@ export function viewNotices({
 export function shownPresence(subject: ViewSubject | undefined): SubjectPresence | undefined {
   if (!subject) return undefined
   return subjectPresence(subject.mode === 'comparison' ? subject : {after: subject.extraction})
-}
-
-export type TrustState = 'offline' | 'unknown' | 'not-needed' | 'granted' | 'unauthorized'
-
-/** Whether the shown projection runs, for the status bar: offline, unknown yet, not needing trust, granted or not. */
-export function trustStateOf({
-  connected,
-  known,
-  needsTrust,
-  authorized,
-}: {
-  connected: boolean
-  known: boolean
-  needsTrust: boolean
-  authorized: boolean
-}): TrustState {
-  if (!connected) return 'offline'
-  if (!known) return 'unknown'
-  if (!needsTrust) return 'not-needed'
-  return authorized ? 'granted' : 'unauthorized'
 }
 
 /**

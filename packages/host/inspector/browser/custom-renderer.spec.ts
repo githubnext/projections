@@ -40,8 +40,7 @@ async function served(browserName: string, context: BrowserContext, commit: Comm
     git('add', '.')
     git('commit', '--quiet', '-m', 'Package cards')
     await writeFile(join(repo, 'NOTES.md'), 'Uncommitted\n')
-    // A custom renderer is repository code, so it runs only with --trust.
-    const server = await startHarness(context, ['-C', repo, '--trust'])
+    const server = await startHarness(context, ['-C', repo])
     try {
       await use({url: server.url, head: git('rev-parse', 'HEAD')})
     } finally {

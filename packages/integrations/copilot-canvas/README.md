@@ -43,13 +43,11 @@ thin adapter: the viewer, its page and its tools are the CLI's.
   colors stay Projections'), and sets `--status-bar-color` so the app's header
   continues its top edge. Its toolbar, stage and summary bar lie flat on the
   app's colour, edge to edge, as the page lays them everywhere.
-- **Trust:** a viewer runs repository code (custom extractors and renderers)
-  only when started with `--trust`. Once you have reviewed the repository's
-  projections, run `projections view --trust`: it starts one, or replaces one
-  running without trust (as the canvas starts after a restart) at the same URL,
-  so the canvas reconnects. `projections view stop` stops it. The canvas never
-  grants trust itself and doesn't remember it across restarts: trust is a review
-  of the code as it is, and the next checkout may run other code.
+- **Running code:** the viewer runs the repository's projections (custom
+  extractors and renderers included) as a test runner runs tests. Whether to run
+  them is the Copilot app's choice: it runs this extension only in sessions
+  whose repository it lets run code, so the canvas asks for nothing more.
+  `projections view stop` stops the viewer.
 
 The design is described in
 [docs/design/agent-viewer.md](../../../docs/design/agent-viewer.md).

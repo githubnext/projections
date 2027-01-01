@@ -9,9 +9,8 @@ test("an extraction leaves the viewer's status line empty: the stage says so", (
   assert.equal(statusText(state, {status: 'extracting'}), '')
 })
 
-test('a failed extraction and a missing trust still say so in the status line', () => {
+test('a failed extraction still says so in the status line', () => {
   assert.match(statusText(state, {status: 'failed'}), /extractor didn't run/u)
-  assert.equal(statusText(state, {status: 'trust'}), 'Needs trust')
 })
 
 test("a failed renderer build says the page shows the renderer's last build when it has one", () => {
@@ -32,7 +31,7 @@ test('the page is ready for a screenshot only once its renderer has painted, and
   // Before the page shows the state, or while it extracts, it is busy, painted or not.
   assert.deepEqual(viewerMark(false, 'ok', painted), {mark: 'busy'})
   assert.deepEqual(viewerMark(true, 'extracting', painted), {mark: 'busy'})
-  // A failed extraction, a missing trust or no renderer at all is shown as the page says it.
+  // A failed extraction or no renderer at all is shown as the page says it.
   assert.deepEqual(viewerMark(true, 'failed', loading), {mark: 'ready'})
   assert.deepEqual(viewerMark(true, 'ok', {...loading, renderer: undefined}), {mark: 'ready'})
   // Playing, the frames chase the playhead: a loaded renderer is ready.

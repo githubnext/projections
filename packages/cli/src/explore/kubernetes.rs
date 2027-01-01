@@ -2,7 +2,7 @@
 //! candidate keeps only those that declare one, as the extractor reads them. A Helm chart's templates don't.
 //!
 //! Each Helm chart (a directory with a `Chart.yaml`, outside another chart) is proposed too, rendered with `helm`
-//! (`inputs.helm.chart`), so it needs `--trust`. It renders with the values chart-testing checks the chart with, its
+//! (`inputs.helm.chart`). It renders with the values chart-testing checks the chart with, its
 //! `ci/*-values.yaml` files, when it has them, since those enable what the chart's own CI checks; otherwise with its
 //! defaults. Chart-testing renders each of those files on its own, so they're rendered together only when none sets a
 //! value another sets differently, and otherwise only the first is, as its note says. The candidate's ID and title say

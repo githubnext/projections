@@ -64,8 +64,8 @@ const test = base.extend<{fixtures: Fixtures}>({
       )
       const scenarios = join(directory, 'cases.scenarios.json')
       await writeFile(scenarios, document())
-      // The scenarios name the bundle themselves, which is repository code: --trust serves it.
-      server = await startHarness(context, ['--fixtures', scenarios, '--trust'])
+      // The scenarios name the bundle themselves, so the runner serves it.
+      server = await startHarness(context, ['--fixtures', scenarios])
       await use({url: server.url, directory, scenarios, bundle})
     } finally {
       await server?.close()

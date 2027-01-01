@@ -10,10 +10,9 @@
 //
 // Install it in a repository with `projections canvas install` (it copies this file to
 // .github/extensions/projections/extension.mjs). It needs the `projections` CLI on PATH, or PROJECTIONS_CLI naming it.
-// A viewer runs repository code (custom extractors and renderers) only when started with --trust: after reviewing the
-// repository's projections, run `projections view --trust`, which replaces a viewer running without trust at the same
-// URL, so the canvas reconnects. The canvas never grants trust itself, nor remembers it across restarts: trust is a
-// review of the code as it is now, and a later checkout may run different code.
+// The viewer runs the repository's projections (custom extractors and renderers included) as a test runner runs tests.
+// Whether to run them is the Copilot app's choice: it runs this extension only in sessions whose repository it lets run
+// code, so the canvas asks for nothing more.
 //
 // Standard output is the extension's JSON-RPC channel: nothing here writes to it.
 import {execFile, spawn} from 'node:child_process'

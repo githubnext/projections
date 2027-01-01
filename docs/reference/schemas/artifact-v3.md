@@ -24,7 +24,7 @@ definitions into [`packages/schemas/schemas/artifact/v3.json`](../../../packages
 | `run.id` | [`id`](artifact.md#id) | Yes |  |
 | `run.attempt` | [`id`](artifact.md#id) | Yes |  |
 | `subject` | object or object | Yes |  |
-| `trust` | boolean | Yes | Whether the workflow author passed `--trust`, allowing extractors that run repository code. |
+| `trust` | boolean | Yes | Whether the run ran the repository's projections' code, as `--trust` once allowed: always true from Projections 0.17, which runs it as a test runner runs tests, and false in an earlier run without `--trust`. |
 | `projections` | array of object or object | Yes | At most 60 items. |
 | `project` | string |  | Nested project directory used in definition digests. Omitted at the repository root. At most 1024 characters. |
 | `comparators` | array of object | Yes | At most 60 items. |

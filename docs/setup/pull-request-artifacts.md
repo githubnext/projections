@@ -42,15 +42,15 @@ its title shortened.
 The artifact is the Projections viewer, in GitHub's theme, light or dark with
 the reader's system, with the selected item's details docked beside the view.
 It's drawn with the same renderer as the comment's images: the repository's
-custom renderer as the base branch's push run packaged it, when that run had
-`trust: true`, and the built-in renderer for the schema otherwise. Its Renderer
-menu names the renderer that drew and switches to the built-in one, and **About
-this projection** says a custom one is this repository's renderer as merged on
-the base branch, and at which commit. It shows "Loading projection…" over the
-whole view, toolbar included, from its first paint, before any of its scripts
-run, until the view has drawn, then fades once into the drawn view, which
-nothing moves. If the page can't start, the indicator says why. Where the page's
-scripts can't run, the list of changes shows instead.
+custom renderer as the base branch's push run packaged it, and the built-in
+renderer for the schema otherwise. Its Renderer menu names the renderer that
+drew and switches to the built-in one, and **About this projection** says a
+custom one is this repository's renderer as merged on the base branch, and at
+which commit. It shows "Loading projection…" over the whole view, toolbar
+included, from its first paint, before any of its scripts run, until the view
+has drawn, then fades once into the drawn view, which nothing moves. If the page
+can't start, the indicator says why. Where the page's scripts can't run, the
+list of changes shows instead.
 
 The page presents the comparison as the workflow saved it, made with the
 projection's own comparator: the default one, a built-in one or its comparator
@@ -187,12 +187,12 @@ workflow's names match another's. Each input is in the
 ## What's left out
 
 - **Renderers the base didn't vouch for.** A custom renderer is repository code,
-  so the page draws with one only when the base branch's push run packaged it
-  with `trust: true`, as the comment's images do; never the pull request's own.
-  A page that would be over GitHub's limit with the custom renderer is written
-  with the built-in renderer instead, and says so, naming the renderer and its
-  size against the limit. The `custom-renderers: false` input always draws with
-  the built-in renderers.
+  so the page draws with one only as the base branch's push run packaged it, as
+  the comment's images do; never the pull request's own. A page that would be
+  over GitHub's limit with the custom renderer is written with the built-in
+  renderer instead, and says so, naming the renderer and its size against the
+  limit. The `custom-renderers: false` input always draws with the built-in
+  renderers.
 - **Large pages.** GitHub takes an artifact of up to 1 MiB (1,048,576 bytes; it
   took 16 MiB until December 30, 2026), and shows a page only once it has all of
   it. A typical page is 2 to 3 MB, most of it the renderer, the viewer and the

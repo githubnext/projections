@@ -79,7 +79,7 @@
       ]
     },
     "trust": {
-      "description": "Whether the workflow author passed `--trust`, allowing extractors that run repository code.",
+      "description": "Whether the run ran the repository's projections' code, as `--trust` once allowed: always true from Projections 0.17, which runs it as a test runner runs tests, and false in an earlier run without `--trust`.",
       "type": "boolean"
     },
     "projections": {
@@ -531,7 +531,7 @@
               "pattern": "^(?:\\.|(?![A-Za-z]:)(?:(?!\\.{1,2}(?:/|$))[^/\\\\\\u0000]+)(?:/(?!\\.{1,2}(?:/|$))[^/\\\\\\u0000]+)*)$"
             },
             "status": {
-              "description": "`not-produced` when its output wasn't there and no build may run (no `build`, or no trust); `error` when its build ran and failed, or its output is invalid.",
+              "description": "`not-produced` when its output wasn't there and no build may run (no `build`, or, before Projections 0.17, no trust); `error` when its build ran and failed, or its output is invalid.",
               "enum": ["not-produced", "error"]
             },
             "inputs": {

@@ -12,6 +12,7 @@ import {
   projectionId,
   writerProfile,
 } from './artifact.mjs'
+import {refusedEvent} from './events.mjs'
 import {explainMaxWidth, maxWidthArguments} from './max-width.mjs'
 import {packRenderer} from './renderers.mjs'
 import {extractionPresence, extractionSize} from './presence.mjs'
@@ -40,8 +41,7 @@ export {extractionPresence} from './presence.mjs'
 
 /**
  * What a workflow event asks the Action to project: the commit the job checked out, `sha` (`GITHUB_SHA`; on a pull
- * request, GitHub's merge commit). Only `pull_request` and `push` are supported: `pull_request_target` would run pull
- * request code with the base repository's secrets.
+ * request, GitHub's merge commit). Only `pull_request` and `push` are supported (`refusedEvent`).
  * @param {string | undefined} eventName
  * @param {any} event
  * @param {string | undefined} ref
@@ -65,9 +65,7 @@ export function eventSubject(eventName, event, ref, {sha} = {}) {
     if (!/^refs\/(?:heads|tags)\/[^\u0000-\u001f\u007f]{1,250}$/u.test(ref ?? '')) throw new Error(`Unsupported push ref ${ref}`)
     return {kind: 'push', ref, revision}
   }
-  throw new Error(
-    `Projections runs on pull_request and push events, not ${eventName}. pull_request_target is refused because it would run pull request code with the base repository's secrets.`,
-  )
+  throw new Error(refusedEvent(eventName))
 }
 
 /**
@@ -124,7 +122,7 @@ function decodeBatch(value, operation) {
  * artifact that doesn't is an error naming what exceeds which limit, before anything is uploaded.
  * @param {unknown} parsed The batch document the CLI wrote, parsed.
  */
-export function splitBatch(parsed, {subject, repository, run, cli, action, trust, profile}) {
+export function splitBatch(parsed, {subject, repository, run, cli, action, profile}) {
   const batch = decodeBatch(parsed, 'show')
   if (batch.results.length > writerProfile.projections) {
     throw new Error(`At most ${writerProfile.projections} projections fit in one artifact; this run produced ${batch.results.length}`)
@@ -195,7 +193,8 @@ export function splitBatch(parsed, {subject, repository, run, cli, action, trust
       subject.kind === 'push'
         ? {kind: 'push', ref: subject.ref, revision: subject.revision}
         : {kind: 'pull-request', number: subject.number, base: subject.base, head: subject.head, revision: subject.revision},
-    trust: Boolean(trust),
+    // The run ran the repository's projections' code, as a test runner runs tests: what `trust: true` once granted.
+    trust: true,
     projections,
   }
   place(files, artifactManifest, Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`))
@@ -362,7 +361,7 @@ export function summaryMarkdown(manifest, documents, options = {}) {
         ]
       : []),
     '',
-    `<sub>Workflow run ${manifest.run.id}${manifest.trust ? ' · extractors that run repository code were trusted' : ''}.</sub>`,
+    `<sub>Workflow run ${manifest.run.id}.</sub>`,
   ]
   const size = lines => Buffer.byteLength(lines.join('\n')) + 1
   let budget = limit - size(head) - size(tail) - 200

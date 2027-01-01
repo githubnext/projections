@@ -6,13 +6,13 @@ This file guides you, a coding agent, to add the Projections GitHub Action to th
 
 ## Your task
 
-1. Check that the repository defines at least one projection: `projections list`. If it defines none, say so and stop: they are adopted with `projections explore` and `projections adopt`, or built with `projections init`. Note which projections it says run repository code (they need `trust: true`), and run `projections doctor` for the toolchains and prepare steps their extractors use.
+1. Check that the repository defines at least one projection: `projections list`. If it defines none, say so and stop: they are adopted with `projections explore` and `projections adopt`, or built with `projections init`. Run `projections doctor` for the toolchains and prepare steps their extractors use.
 2. Read every workflow in `.github/workflows/`: its triggers, default branch, runners, matrices, permissions, path filters, and each job’s setup, install and build steps. If one already runs `githubnext/projections`, say so and stop.
 3. Decide where the step belongs, as “Where it goes” below explains. The default is a step in the job that already sets up the toolchains and installs the dependencies (in a repository with one build, test and lint workflow, that job), after its install, build and test steps, so nothing is installed twice and the step can read what they produced.
 4. Propose a workflow of its own only when no job sets up what the extractors need, every projection only reads files, or the job can’t take the step.
 5. Adapt the step to that job: change its checkout to `persist-credentials: false`; guard the step with `if:` when the workflow runs on events other than `pull_request` and `push`; run it in one matrix entry only; add `working-directory` for a project in a subdirectory.
 6. Keep the default shallow checkout: the step projects only the commit the job checked out and never compares. Only when the person asks for pull request comments, add the pull request workflow ([Pull request comments](#pull-request-comments)) in a workflow of its own, never on this step.
-7. Add `trust: true` only for projections that need it, in a job with read-only permissions and no secrets. Check what the checkout change affects, such as a later step that pushes with the checkout’s credentials, and pick the narrowest fix.
+7. Never add `trust`: it’s deprecated and ignored. The step runs the projections’ code as the job runs its tests, so on pull requests keep the job on `pull_request` (never `pull_request_target`), with read-only permissions and no secrets ([Pull requests](#pull-requests)). Check what the checkout change affects, such as a later step that pushes with the checkout’s credentials, and pick the narrowest fix.
 8. Show the person the diff and why you chose that place over the alternatives, including what it costs (a step before or after the tests) and what it projects (below). Write it only once they agree; never change CI on your own.
 9. Commit only if they ask. After the change is merged, each push and pull request run uploads its commit’s extractions, which `projections compare --remote` and viewers compare.
 
@@ -60,17 +60,17 @@ Here's why each setting matters:
   reads what's on disk and runs no Git commands of its own, so the default
   shallow checkout is enough. It never compares: the
   [consumers of its extractions](#reviewing-the-results) do.
-- **`persist-credentials: false`** keeps the token out of `.git/config` so no
-  repository code running in the job can read it. This is required when using
-  [`trust: true`](#trust), which runs code from the pull request. Without trust,
-  the Action doesn't execute repository code, so it adds no new exposure beyond
-  your existing steps.
+- **`persist-credentials: false`** keeps the token out of `.git/config`. The
+  step runs your projections' code as a test runner runs your tests, on pull
+  requests too, so treat it as you treat your tests (see
+  [Pull requests](#pull-requests)).
 - **Events:** the Action runs on `pull_request` and `push`. Any other event
-  (`merge_group`, `workflow_dispatch`, `schedule`, `release`) fails the step,
-  and `pull_request_target` is rejected outright because it would run pull
-  request code with the base repository's secrets. Run it on pushes to your
-  default branch as well as pull requests, so the commits pull requests merge
-  into have their own extractions to be compared with.
+  (`merge_group`, `workflow_dispatch`, `schedule`, `release`) fails the step. On
+  `pull_request_target`, `workflow_run` and `issue_comment` the job has the base
+  repository's token and secrets, so the Action projects nothing there, whatever
+  commit the job checked out. Run it on pushes to your default branch as well as
+  pull requests, so the commits pull requests merge into have their own
+  extractions to be compared with.
 - **Permissions:** `contents: read` is all you need, since uploading an artifact
   requires no extra permission. See [Permissions](#permissions) if you turn on
   features that write back to the repository or pull request.
@@ -167,26 +167,23 @@ A few things to keep in mind when adding it to an existing job:
   that commits or pushes using the checkout's saved credentials. The cleanest
   fix is to pass a token directly to that step (for example, pushing with
   `git push` to `https://x-access-token:${{ github.token }}@github.com/…`, or
-  passing a `token` input to an action). If the job doesn't need
-  [trust](#trust), you can leave checkout credentials enabled; otherwise, move
-  Projections into its own job.
+  passing a `token` input to an action), or move Projections into a job of its
+  own.
 - **Matrix jobs:** running the step in every matrix cell causes each one to
   upload an artifact with the same name, which fails. Restrict it to a single
   cell (for example, `if: matrix.os == 'ubuntu-latest' && matrix.node == 24`) or
   run it in a non-matrix job.
 - **Multiple workflows:** pick the job whose environment matches what your
-  extractors need. Run `projections list` to see which projections execute
-  repository code (and therefore need [trust](#trust)), and `projections doctor`
-  to see the toolchains and declared prepare steps they use. File-only
-  extractors need no toolchain setup at all, so they work in any job or in their
-  own workflow.
+  extractors need. Run `projections doctor` to see the toolchains and declared
+  prepare steps they use. File-only extractors need no toolchain setup at all,
+  so they work in any job or in their own workflow.
 - **Monorepo projects:** for a project living in a subdirectory, set
   `working-directory` to that path inside the job that builds it.
 
 If no existing job sets up what your extractors need, if every projection only
 reads files, or if your build job can't accommodate the step (for instance, it
-pushes and requires trust), give Projections **a workflow of its own** at
-`.github/workflows/projections.yml`:
+pushes with the checkout's credentials), give Projections **a workflow of its
+own** at `.github/workflows/projections.yml`:
 
 ```yaml
 name: Projections
@@ -256,7 +253,7 @@ installs the Action's version: `@v0.7.0` installs v0.7.0, and `@v0` the release
 <!-- prettier-ignore -->
 | Input | Default | Meaning |
 |---|---|---|
-| `trust` | `false` | Pass `--trust`, so extractors that run repository code run. See below. |
+| `trust` | `false` | Deprecated and ignored: Projections runs your projections' code without it. Remove it; while it's set, the log warns. See [Pull requests](#pull-requests). |
 | `summary` | `true` | Write what was projected, each projection's status and its verification results to the job summary. |
 | `retention-days` | repository default | How long GitHub keeps the artifact. |
 | `artifact-profile` | none | A JSON file of the limits a destination of the artifact accepts (an [artifact profile](https://github.com/githubnext/projections/blob/main/docs/contracts/saved-documents.md#limits-and-profiles)). The artifact is checked against it before it's uploaded, and the step fails, naming what exceeds which limit, rather than publish one that destination would reject. |
@@ -298,8 +295,9 @@ extra permission. Commenting on pull requests is
 snapshots the [publish command's](#publishing-snapshots), each in a job of its
 own with only the permission it needs (see [The commands](#the-commands)). When
 editing an existing workflow, scope `permissions:` to that specific job rather
-than the entire workflow. If you enable `trust: true`, keep the job restricted
-to read-only permissions and no secrets (see [Trust](#trust)).
+than the entire workflow. On pull requests, keep the job that projects read-only
+and without secrets, as you would for its tests (see
+[Pull requests](#pull-requests)).
 
 ### Attesting the artifact
 
@@ -332,17 +330,16 @@ Snapshots show the commit the step projected, and only that commit:
 merge commit. The images and a `snapshots.json` index are uploaded in a separate
 `projections-snapshots` artifact so the `projections` artifact matches its
 manifest exactly. Snapshot failures are logged as warnings and never fail the
-job. Because a custom renderer is repository code, snapshots only use it when
-`trust: true` is set; otherwise they fall back to the built-in renderer for that
-schema and log a note.
+job. Each projection draws with its own renderer, a custom renderer included, in
+the browser's sandbox.
 
 A job that runs as root, such as one in a `container:`, can't start Chrome with
 its sandbox on. Set `browser-no-sandbox: true` there to turn the sandbox off;
 the log then carries a warning saying so. This is a security trade-off: a custom
-renderer the snapshots draw with (with `trust: true`) then runs without the
-browser's process isolation, so a renderer that exploits a browser bug reaches
-the job's container as root. Turn it on only where the container is itself the
-isolation. GitHub-hosted runners without a container don't need it.
+renderer the snapshots draw with then runs without the browser's process
+isolation, so a renderer that exploits a browser bug reaches the job's container
+as root. Turn it on only where the container is itself the isolation.
+GitHub-hosted runners without a container don't need it.
 
 ```yaml
 - uses: githubnext/projections@v0
@@ -559,24 +556,35 @@ which posted the run's own summary, and a step that still sets it fails, showing
 the workflow that replaces it. Add that workflow, remove `comment` from the
 step, and drop `pull-requests: write` from the job that projects.
 
-## Trust
+## Pull requests
 
-The Action enforces the same [trust rule](https://github.com/githubnext/projections/blob/main/docs/guides/how-it-works.md#trust) as
-the CLI. Built-in extractors that only read files always run. Custom extractors
-and built-in extractors that invoke your toolchain require `trust: true`;
-without it, they appear as failed projections explaining why they were skipped.
-Custom renderers are repository code as well, so [snapshots](#snapshots) only
-use them when `trust: true` is enabled.
+Projections runs your projections' code as a test runner runs your tests: custom
+extractors, built-ins that invoke your toolchain, renderers' build commands and
+custom renderers all run in the job that projects. So run it on pull requests as
+you run their tests:
 
-On a pull request, `trust: true` runs code from the pull request's head in CI.
-Only enable it on the standard `pull_request` event (never
-`pull_request_target`), with no secrets, read-only permissions, and
-`persist-credentials: false`—matching how GitHub already isolates workflows for
-fork pull requests. If a build job already runs tests on pull requests, it
-already executes pull request code, so adding Projections there with
-`trust: true` stays within the same trust boundary. Reading the resulting
-artifact never executes repository code: the job summary, **Projections: Open
-Artifact…**, and hosted views only display saved documents.
+- on the `pull_request` event, never `pull_request_target`;
+- with read-only `permissions` (`contents: read`);
+- with no secrets;
+- with a checkout that sets `persist-credentials: false`.
+
+That's how GitHub already runs workflows for pull requests from forks. If a
+build job already runs tests on pull requests, it already runs their code, so
+adding Projections there changes nothing about what runs.
+
+The Action follows the same rule. On `pull_request_target`, `workflow_run` and
+`issue_comment`, which run with the base repository's token and secrets even
+when a pull request starts them, it projects nothing, whatever commit the job
+checked out, and its error says to run Projections on `pull_request` instead. It
+doesn't project the base's own commit there either: your push runs already do.
+On `pull_request` and `push` it projects only the commit the event names
+(`GITHUB_SHA`), as [What it projects](#what-it-projects) says.
+
+Reading the resulting artifact runs no extractor: the job summary,
+**Projections: Open Artifact…** and hosted views display its saved documents.
+
+The `trust` input is deprecated and ignored, and goes in 0.19.0: remove it from
+the step. While it's set, the log warns.
 
 ## Migrating from `compare: true`
 

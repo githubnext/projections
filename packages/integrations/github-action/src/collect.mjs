@@ -10,6 +10,7 @@ import {spawnSync} from 'node:child_process'
 import {appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
 import {cliArguments} from './cli-arguments.mjs'
+import {baseRepositoryEvents, refusedEvent, trustInputSet, trustInputWarning} from './events.mjs'
 import {artifactManifest, eventSubject, readProfile, splitBatch, uploadsSarif} from './lib.mjs'
 import {failedVerifications, verificationAnnotations} from './verification.mjs'
 
@@ -22,6 +23,11 @@ const temporary = environment.RUNNER_TEMP
 const cli = environment.PROJECTIONS_CLI
 if (!temporary || !cli) throw new Error('RUNNER_TEMP and PROJECTIONS_CLI must be set')
 
+// Deprecated and ignored (deprecations: action-trust-input): said once, in the log.
+if (trustInputSet(environment.INPUT_TRUST)) console.log(trustInputWarning)
+// The workflow's own event says whether the job has the base repository's token and secrets, whatever event the
+// Action's own tests stand in below: on such an event nothing is projected.
+if (baseRepositoryEvents.has(environment.GITHUB_EVENT_NAME ?? '')) throw new Error(refusedEvent(environment.GITHUB_EVENT_NAME))
 // Testing the Action itself: another event for a repository other than the workflow's.
 const test = environment.PROJECTIONS_TEST_EVENT_PATH
 const event = JSON.parse(readFileSync(test || environment.GITHUB_EVENT_PATH, 'utf8'))
@@ -30,7 +36,6 @@ const subject = eventSubject(eventName, event, test ? environment.PROJECTIONS_TE
   sha: test ? environment.PROJECTIONS_TEST_SHA : environment.GITHUB_SHA,
 })
 
-const trust = environment.INPUT_TRUST === 'true'
 // A destination's limits to check the artifact against before it is uploaded, read before anything runs.
 const profileFile = environment.INPUT_ARTIFACT_PROFILE
 const profile = profileFile
@@ -44,7 +49,7 @@ const batchPath = path.join(work, 'batch.json')
 const sarifPath = uploadsSarif(environment.INPUT_SARIF === 'true', eventName, event, environment.GITHUB_REPOSITORY)
   ? path.join(work, 'projections.sarif')
   : undefined
-const args = ['-C', repo, ...cliArguments(subject, {trust, output: batchPath, sarif: sarifPath})]
+const args = ['-C', repo, ...cliArguments(subject, {output: batchPath, sarif: sarifPath})]
 console.log(`projections ${args.join(' ')}`)
 const result = spawnSync(cli, args, {cwd: repo, stdio: 'inherit'})
 if (result.error) throw result.error
@@ -55,7 +60,6 @@ const [owner, name] = (environment.GITHUB_REPOSITORY ?? '').split('/')
 const version = spawnSync(cli, ['--version'], {encoding: 'utf8'}).stdout?.trim() || 'unknown'
 const {manifest, files} = splitBatch(JSON.parse(readFileSync(batchPath, 'utf8')), {
   subject,
-  trust,
   profile,
   cli: version,
   action: environment.ACTION_REPOSITORY ? `${environment.ACTION_REPOSITORY}@${environment.ACTION_REF}` : undefined,

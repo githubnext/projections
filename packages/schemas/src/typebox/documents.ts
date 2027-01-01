@@ -460,6 +460,18 @@ function artifactProjection<E extends TSchema, V extends TSchema, C extends Reco
  */
 export const ArtifactProjectionV0Schema = artifactProjection(ArtifactPath, ArtifactPath, {})
 
+/**
+ * What a manifest of `version` says `trust` is: version 3, which Actions from Projections 0.17 write, records that the
+ * run ran the repository's projections' code, always; earlier versions whether the workflow passed `--trust`.
+ */
+function trustDescription(version: 0 | 1 | 2 | 3): string {
+  if (version >= rendererArtifactVersion) {
+    return "Whether the run ran the repository's projections' code, as `--trust` once allowed: always true from Projections 0.17, which runs it as a test runner runs tests, and false in an earlier run without `--trust`."
+  } else {
+    return 'Whether the workflow author passed `--trust`, allowing extractors that run repository code.'
+  }
+}
+
 /** A manifest of `version`, whose projection entries are `projection`: the producer, repository, run, subject and `trust`. */
 function artifactManifest<V extends 0 | 1 | 2 | 3, P extends TSchema, C extends Record<string, TSchema>>(
   version: V,
@@ -480,9 +492,7 @@ function artifactManifest<V extends 0 | 1 | 2 | 3, P extends TSchema, C extends 
       }),
       run: Closed({id: PositiveId, attempt: PositiveId}),
       subject: ArtifactSubjectSchema,
-      trust: Type.Boolean({
-        description: 'Whether the workflow author passed `--trust`, allowing extractors that run repository code.',
-      }),
+      trust: Type.Boolean({description: trustDescription(version)}),
       projections: Type.Array(projection, {maxItems: maxArtifactProjections}),
       ...extra,
     },

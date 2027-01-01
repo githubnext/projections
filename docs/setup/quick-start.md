@@ -258,7 +258,7 @@ Commit the workflow change and open a pull request. Once the run finishes, the
 job summary lists what it projected and uploads the extractions as an artifact;
 `projections compare --remote` and viewers compare them to show how the pull
 request reshapes your systems. For placement tips, reviewing results,
-permissions, trust, and snapshots, see [Add Projections to CI](ci.md).
+permissions, pull requests, and snapshots, see [Add Projections to CI](ci.md).
 
 ## Alternate path: the VS Code extension
 

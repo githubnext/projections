@@ -9,10 +9,11 @@ export const windowsExecutableExtensions = ['.exe', '.com']
 /**
  * Where a command named `name` (such as `gh` or `curl`) is, as an absolute path to the file found on `pathVariable`
  * (`PATH`), or `undefined`. Never anywhere under the directories `excluded` names (the checkout, the workspace and the
- * working directory): the examined repository could plant a `curl` there, and a workflow can put a directory of it on
- * `PATH` (`node_modules/.bin`, say). So only absolute entries are searched (on Windows, a drive or UNC path, compared
- * without case): run by its bare name, Windows looks in the current directory before `PATH`, and an empty or relative
- * entry means the current directory on Linux and macOS. An entry, or a candidate file, that resolves into an excluded
+ * working directory): the install verifies the CLI with the runner's own gh and curl, not a program of the same name
+ * that the repository or its dependencies provide, which a workflow can put on `PATH` (`node_modules/.bin`, say). So
+ * only absolute entries are searched (on Windows, a drive or UNC path, compared without case): run by its bare name,
+ * Windows looks in the current directory before `PATH`, and an empty or relative entry means the current directory on
+ * Linux and macOS. An entry, or a candidate file, that resolves into an excluded
  * directory, through symbolic links too, is skipped. `isExecutable(file)` says whether a candidate can be run, and
  * `realPath(file)` resolves its symbolic links; the path returned is the resolved one.
  */

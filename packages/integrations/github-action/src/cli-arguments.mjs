@@ -6,16 +6,6 @@
  * out, extracted in place (`--in-place`), so extractors read what the job installed and built, and, with `sarif`, its
  * structural verification written there as SARIF.
  */
-export function cliArguments(subject, {trust, output, sarif}) {
-  return [
-    'show',
-    '--all',
-    subject.revision,
-    '--json',
-    '--output',
-    output,
-    ...(trust ? ['--trust'] : []),
-    '--in-place',
-    ...(sarif ? ['--sarif', sarif] : []),
-  ]
+export function cliArguments(subject, {output, sarif}) {
+  return ['show', '--all', subject.revision, '--json', '--output', output, '--in-place', ...(sarif ? ['--sarif', sarif] : [])]
 }

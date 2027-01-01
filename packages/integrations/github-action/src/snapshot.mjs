@@ -1,10 +1,8 @@
 // Renders the projections the `snapshots` input lists as PNGs, light and dark,
 // each laid out once and drawn in both color modes, from the documents collect.mjs
 // saved: the projected commit's extractions. No extractor runs again, and no
-// token is available to this step; renderers run sandboxed in the runner's own
-// Chrome. A custom renderer is repository code, so it draws only with
-// `trust: true`; otherwise the CLI uses the built-in renderer for its schema,
-// with a note.
+// token is available to this step; renderers, the repository's custom ones
+// included, run sandboxed in the runner's own Chrome.
 import {spawnSync} from 'node:child_process'
 import {appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
@@ -36,7 +34,6 @@ const failed = []
 /** Runs the CLI's `show` on `document` with `drawing`, the options saying what to draw where. */
 function draw(document, drawing) {
   const args = ['-C', repo, 'show', '--from', document, ...drawing]
-  if (environment.INPUT_TRUST === 'true') args.push('--trust')
   // Chrome won't start as root with its sandbox; only an explicit opt-in turns it off.
   if (environment.INPUT_BROWSER_NO_SANDBOX === 'true') args.push('--browser-no-sandbox')
   console.log(`projections ${args.join(' ')}`)

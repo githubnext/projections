@@ -9,9 +9,10 @@ branding:
 inputs:
   trust:
     description: >-
-      Pass --trust, allowing extractors that run repository code (custom commands and toolchain-based
-      built-ins). On pull requests this runs code from the pull request's head. Leave false unless every
-      projection you need requires it and the workflow has no secrets or write permissions.
+      Deprecated and ignored (deprecations: action-trust-input): Projections runs your projections' code as a test
+      runner runs tests, so trust is no longer needed, and setting it only warns in the log. Run the step where you'd
+      run the commit's tests: on pull_request (never pull_request_target), with read-only permissions, no secrets and a
+      checkout with persist-credentials: false.
     default: 'false'
   version:
     description: >-
@@ -183,6 +184,7 @@ runs:
       shell: bash
       env:
         PROJECTIONS_CLI: ${{ steps.install.outputs.cli-path }}
+        # Deprecated and ignored: collect only warns when it's set (deprecations: action-trust-input).
         INPUT_TRUST: ${{ inputs.trust }}
         INPUT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
         INPUT_SARIF: ${{ inputs.sarif }}
@@ -223,7 +225,6 @@ runs:
       env:
         PROJECTIONS_CLI: ${{ steps.install.outputs.cli-path }}
         PROJECTIONS_MANIFEST: ${{ steps.collect.outputs.manifest }}
-        INPUT_TRUST: ${{ inputs.trust }}
         INPUT_SNAPSHOTS: ${{ inputs.snapshots }}
         INPUT_MAX_WIDTH: ${{ inputs.max-width }}
         INPUT_BROWSER: ${{ inputs.browser }}

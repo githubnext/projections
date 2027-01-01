@@ -71,7 +71,7 @@ export function artifactRenderers<Sha extends TSchema, Diagnostic extends TSchem
           path: rendererPath,
           status: Type.Enum(['not-produced', 'error'], {
             description:
-              "`not-produced` when its output wasn't there and no build may run (no `build`, or no trust); `error` when its build ran and failed, or its output is invalid.",
+              "`not-produced` when its output wasn't there and no build may run (no `build`, or, before Projections 0.17, no trust); `error` when its build ran and failed, or its output is invalid.",
           }),
           inputs: Type.Optional(rendererInputs),
           diagnostics: Type.Array(DiagnosticSchema, {minItems: 1, maxItems: maxDiagnostics}),

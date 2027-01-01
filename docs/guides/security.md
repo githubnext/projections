@@ -98,7 +98,7 @@ already applies to pull requests from forks.
 
 Learn more: [trust](how-it-works.md#trust),
 [the trust contract](../contracts.md#trust) and
-[trust in the Action](../setup/ci.md#trust).
+[the Action on pull requests](../setup/ci.md#pull-requests).
 
 ## Layer 3: Comparators are data, interpreted in a sandbox
 

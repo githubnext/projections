@@ -165,7 +165,7 @@ async function show(document, drawing, {timeout} = {}) {
  * that refuses the renderer runs it again with the built-in renderer.
  */
 async function runShow(document, options, {timeout} = {}) {
-  // Never --trust or --browser-no-sandbox: renderer code draws in the browser's sandbox. The only custom renderer is the
+  // Never --browser-no-sandbox: renderer code draws in the browser's sandbox. The only custom renderer is the
   // base's, as its push run packaged it (rendererArguments).
   const result = await imageTheme.drawing(options, themed => {
     const args = ['show', '--from', document, ...themed, ...rendererArguments]

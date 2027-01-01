@@ -342,3 +342,15 @@ deprecations:
     locations:
       - {path: packages/extractors/prisma-typescript/src/read.ts, contains: 'deprecations: prisma-library-trust'}
       - {path: packages/extractors/prisma-typescript/src/schema/project.ts, contains: 'deprecations: prisma-library-trust'}
+
+  - id: action-trust-input
+    kind: setting
+    what: The GitHub Action's `trust` input, which it accepts and ignores, warning once in the log when a workflow sets it.
+    replacement: Nothing. Projections runs a repository's projections as a test runner runs its tests, so the Action runs their code without it; whether to run it on a pull request is the workflow's choice, as for its tests (`pull_request`, read-only permissions, no secrets).
+    deprecated: 0.17.0
+    remove: 0.19.0
+    note: No tracking issue yet. Removing it adds `trust` to the inputs the removed-inputs step fails on, naming what replaces it.
+    locations:
+      - {path: action.yml, contains: 'deprecations: action-trust-input'}
+      - {path: packages/integrations/github-action/src/collect.mjs, contains: 'deprecations: action-trust-input'}
+      - {path: packages/integrations/github-action/src/events.mjs, contains: 'deprecations: action-trust-input'}

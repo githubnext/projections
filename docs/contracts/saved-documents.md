@@ -122,7 +122,7 @@ saved document per projection at `projections/<id>.json`:
   "repository": {"provider": "github", "id": 123, "owner": "octo-org", "name": "delivery"},
   "run": {"id": 456, "attempt": 1},
   "subject": {"kind": "pull-request", "number": 42, "base": "<sha>", "head": "<sha>", "revision": "<sha>"},
-  "trust": false,
+  "trust": true,
   "project": "app",
   "comparators": [{"path": "app/deps.comparator.yaml", "sha256": "<rules-hex>", "bytes": 341}],
   "runtimes": [],
@@ -134,7 +134,7 @@ saved document per projection at `projections/<id>.json`:
   "projections": [
     {"id": "dependencies", "status": "extracted", "path": "projections/dependencies.json", "sha256": "<hex>", "comparator": "app/deps.comparator.yaml", "renderer": "app/.github/projections/dependencies/renderer"},
     {"id": "test-api-usage", "status": "not-produced", "diagnostics": [{"severity": "error", "code": "BUILD_OUTPUTS_UNAVAILABLE", "path": "", "message": "..."}]},
-    {"id": "flags", "status": "error", "title": "Feature flags", "diagnostics": [{"severity": "error", "code": "TRUST_REQUIRED", "path": "", "message": "..."}]}
+    {"id": "flags", "status": "error", "title": "Feature flags", "diagnostics": [{"severity": "error", "code": "RUNNER_ERROR", "path": "", "message": "..."}]}
   ]
 }
 ```
@@ -162,19 +162,21 @@ bytes, each distinct file once: a self-contained `document` at
 `renderers/<sha256>.html` (at most 8 MiB), its `notices` at
 `notices/<sha256>.txt`, and the `manifest` a host reads, so a reader checks what
 the renderer accepts and nests without loading code. Or it's `not-produced` (its
-output wasn't in the job's checkout, and no build may run: no `build`, or no
-trust) or `error` (its build failed, or its output is invalid), with
-diagnostics. `inputs` is the SHA-256 of the renderer's sources at the projected
-commit as Git object IDs, so a consumer tells that a pull request changed the
-renderer. The producer packages what the job's checkout holds: the job's own
-build wrote it, it's committed, or, with `trust: true`, the Action runs the
-package's `build.command`. A renderer is code: a consumer draws one only from
-the base branch's push run, and only when that run's `trust` is `true`
-([pull request comments](../setup/pull-request-comments.md)). `runtimes` and a
-build's `module`, `stylesheet` and `runtime` (`renderers/<sha256>.js` and
-`.css`, `runtimes/<sha256>.js`) are reserved for renderers built against the
-shared runtime; none are written yet. Version 2 readers reject version 3:
-upgrade pinned readers before the producer.
+output wasn't in the job's checkout, and no build may run: no `build`, or,
+before 0.17, no trust) or `error` (its build failed, or its output is invalid),
+with diagnostics. `inputs` is the SHA-256 of the renderer's sources at the
+projected commit as Git object IDs, so a consumer tells that a pull request
+changed the renderer. The producer packages what the job's checkout holds: the
+job's own build wrote it, it's committed, or the Action runs the package's
+`build.command`. A renderer is code: a consumer draws one only from the base
+branch's push run, and only when that run's `trust` is `true`
+([pull request comments](../setup/pull-request-comments.md)). The Action writes
+`trust: true` from Projections 0.17, which runs a repository's projections as a
+test runner runs its tests; an earlier run without the `trust` input recorded
+`false`. `runtimes` and a build's `module`, `stylesheet` and `runtime`
+(`renderers/<sha256>.js` and `.css`, `runtimes/<sha256>.js`) are reserved for
+renderers built against the shared runtime; none are written yet. Version 2
+readers reject version 3: upgrade pinned readers before the producer.
 
 Each kind of JSON document has its own directory, so no two documents share a
 path whatever the projections' IDs, and every path's file name is an ID and
@@ -282,7 +284,7 @@ mismatched commit) only marks that single projection as unverified, listing it
 without its document while still displaying the rest. Projections recorded as
 `not-produced` or `error` are listed with their status and diagnostics. Hosted
 views never run extractors or code from a pull request; they draw a custom
-renderer only from the base branch's push run, when it granted trust. They
+renderer only from the base branch's push run, when its `trust` is `true`. They
 authorize the signed-in user on every read.
 
 When the Action's `snapshots` input is enabled, PNG snapshots are uploaded to a

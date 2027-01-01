@@ -219,12 +219,15 @@ declared sources agree, since only then are both sides the same extractor:
 Epoch { before: u64, after: u64 },
 ```
 
-Each side's epoch is its `extraction.epoch`, or 1 when absent. Epochs are
-compared only for equality: 1 against 2 and 3 against 2 are equally
-incommensurate, and nothing is ordered beyond naming which side to extract
-again. An absent epoch against a present one is 1 against that value, so an old
-extraction is never placed by its release, as 0071's alternative E also rejected
-for vocabulary versions.
+Each side's epoch is its `extraction.epoch`, or 1 when absent. An extractor's
+epoch only ever increases: a bump raises it, and a release never writes a lower
+epoch than an earlier release of the same extractor did. So the lower of two
+epochs is the older reading, and that order is used for one thing only, to pick
+the side to extract again. Epochs are compared only for equality: 1 against 2
+and 3 against 2 are equally incommensurate, and nothing is ordered beyond naming
+which side to extract again. An absent epoch against a present one is 1 against
+that value, so an old extraction is never placed by its release, as 0071's
+alternative E also rejected for vocabulary versions.
 
 Because the epoch is in the extraction itself, not only in the document's
 provenance, the same check guards the entry points that compare raw extractions
@@ -274,8 +277,8 @@ one or the other, never both: with `incommensurate`, it has no `comparison` or
 - `extractor` is `provenance.extractor.id`, the same on both sides.
 - `before` and `after` are the two epochs.
 - `reextract` names the side to extract again with the other side's extractor:
-  the side with the lower epoch, which is the base in a pull request that
-  upgrades its extractor.
+  the side with the lower epoch, the older reading, since epochs only increase
+  (section 2). That's the base in a pull request that upgrades its extractor.
 
 The document still holds both extraction documents, so a host can show either
 side on its own.
@@ -560,7 +563,9 @@ only.
    `{"api/v0": 4, "api-dotnet/v0": 3}`, so it also versions domain schemas,
    which aren't vocabularies. _Recommendation:_ keep the term, but name the
    field `vocabularyVersions`, so it doesn't read as one more vocabulary ID
-   beside `vocabularies`.
+   beside `vocabularies`. Until this is answered, the proposal and its draft
+   record say `vocabulary`; the answer applies to both, and to the contract
+   below, so only one name is ever specified.
 2. **Should a definition mismatch use the same document?** Today the Action
    finds `redefined` projections by matching the CLI's error text. The
    `incommensurate` shape could carry `part: "definition"` too.
@@ -618,6 +623,8 @@ Not yet in `.decisions/`; they land once approved.
 >
 > - Bumping an epoch is deliberate and breaking, recorded in the changelog. A
 >   new fact never bumps it, and neither does a narrow bug fix.
+> - An extractor's epoch only increases, so the lower of two epochs is the older
+>   reading, the side to extract again. Nothing else orders epochs.
 > - Every extraction written before epochs is epoch 1; writers leave `epoch` out
 >   at 1.
 > - The rule lives in the Engine's pairing, and producer differences in its

@@ -170,7 +170,7 @@ runs:
         distribution: temurin
         java-version: '21'
     - if: inputs.native == 'true'
-      uses: gradle/actions/setup-gradle@v6.4.1
+      uses: gradle/actions/setup-gradle@v6.5.0
       with:
         # The Spring suite runs the fixture's build with Gradle on PATH, as a project without a wrapper would.
         gradle-version: 9.8.2

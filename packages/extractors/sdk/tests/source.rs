@@ -361,12 +361,12 @@ fn alternative_discovery_globs_anchor_those_the_revision_uses_or_every_one_when_
     assert!(
         projections_extractor_sdk::glob("src/*.json/")
             .unwrap()
-            .is_match(&files.iter().find(|file| file.ends_with(".json")).unwrap())
+            .is_match(files.iter().find(|file| file.ends_with(".json")).unwrap())
     );
     assert!(
         projections_extractor_sdk::glob(".//src/*.json")
             .unwrap()
-            .is_match(&files.iter().find(|file| file.ends_with(".json")).unwrap())
+            .is_match(files.iter().find(|file| file.ends_with(".json")).unwrap())
     );
     // An alternative's `..` steps are resolved by their text, as the anchor it records is.
     let cx = checkout(root.path());

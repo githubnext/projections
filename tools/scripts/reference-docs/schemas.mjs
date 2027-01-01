@@ -55,12 +55,16 @@ export async function schemas() {
       if (definition) return `[${code(definition)}](${base}#${definition.toLowerCase()})`
       return local ? `[the document](#document)` : `[${title(other.schema)}](${base})`
     }
+    /** Whether alternatives only say which properties an object has (`{required: [...]}` each), not what it is. */
+    const requiredOnly = branches => branches.every(branch => Object.keys(branch).length === 1 && Array.isArray(branch.required))
     const type = (value, depth = 0) => {
       if (!value || typeof value !== 'object') return value === true ? 'any' : 'never'
       if (value.$ref) return ref(value.$ref)
       if ('const' in value) return code(JSON.stringify(value.const))
       if (value.enum) return value.enum.map(item => code(JSON.stringify(item))).join(' or ')
-      for (const keyword of ['oneOf', 'anyOf']) if (value[keyword]) return value[keyword].map(item => type(item, depth)).join(' or ')
+      for (const keyword of ['oneOf', 'anyOf']) {
+        if (value[keyword] && !requiredOnly(value[keyword])) return value[keyword].map(item => type(item, depth)).join(' or ')
+      }
       if (value.allOf) return value.allOf.map(item => type(item, depth)).join(' and ')
       const types = Array.isArray(value.type) ? value.type : value.type ? [value.type] : []
       const described = types.map(kind => {
@@ -91,6 +95,15 @@ export async function schemas() {
         if (value[keyword] !== undefined) parts.push(`${label(value[keyword])}.`)
       }
       if (value.uniqueItems) parts.push('Items are unique.')
+      // Alternatives that only say which properties are present: a constraint on the object, not its type.
+      for (const [keyword, lead] of [
+        ['anyOf', 'At least one of'],
+        ['oneOf', 'Exactly one of'],
+      ]) {
+        if (value[keyword] && requiredOnly(value[keyword])) {
+          parts.push(`${lead} ${value[keyword].map(branch => branch.required.map(code).join(' and ')).join(' or ')}.`)
+        }
+      }
       if (value.default !== undefined) parts.push(`Default ${code(JSON.stringify(value.default))}.`)
       return parts.join(' ')
     }

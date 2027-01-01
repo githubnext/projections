@@ -44,10 +44,10 @@ a Ruby program
 ([`cmd/rails-schema/main.rb`](../sdk-ruby/cmd/rails-schema/main.rb)) the CLI
 bundles and runs with the machine's Ruby 3.3 or newer, outside the repository
 and isolated from its Ruby settings
-([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
-This crate describes it, reads `inputs.snapshot` itself (which needs no Ruby),
-and runs the program with [`ruby-support`](../ruby-support/README.md)'s runner.
-A gem's or a team's own schema statements, and the foreign keys a team's naming
+([interim bundling](../../../docs/builtins/README.md#interim-bundling)). This
+crate describes it, reads `inputs.snapshot` itself (which needs no Ruby), and
+runs the program with [`ruby-support`](../ruby-support/README.md)'s runner. A
+gem's or a team's own schema statements, and the foreign keys a team's naming
 implies, are stages it adds in a small custom extractor; see
 [Extending](#extending).
 

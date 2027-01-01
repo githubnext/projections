@@ -247,6 +247,11 @@ test('public schemas accept extractions, any-language extractors, component defi
   assert.equal(validate('definition', {...definition, comparator: '.github/projections/deps/comparator.yaml'}), true)
   assert.equal(validate('definition', {...definition, comparator: {file: 'comparator.yml'}}), true)
   assert.equal(validate('extraction-document', document), true)
+  // Its limitations as entries alone, as writers will write them (docs/maintainers/schema-publishing.md#replacing-a-field), but never neither.
+  const {limitations, ...unlisted} = document.provenance
+  const entries = {...unlisted, limitationEntries: limitations.map(message => ({message}))}
+  assert.equal(validate('extraction-document', {...document, provenance: entries}), true)
+  assert.equal(validate('extraction-document', {...document, provenance: unlisted}), false)
   assert.equal(
     validate('extractor-request', {
       protocolVersion: 0,

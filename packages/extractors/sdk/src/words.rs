@@ -1,4 +1,4 @@
-//! The SDKs' own words for a failure (decisions 0034 and 0119): each message's ID in the extractor SDKs' English
+//! The SDKs' own words for a failure (decisions 0216 and 0222): each message's ID in the extractor SDKs' English
 //! catalog, `messages/en.json`, whose IDs and arguments every SDK emits alike, and its English, formatted from that
 //! catalog, so a failure's summary and its words can't drift.
 
@@ -21,6 +21,7 @@ pub(crate) const TOOL_NOT_STARTED: &str = "sdk.tool-not-started";
 /// A tool that exited with an exit code other than 0.
 pub(crate) const TOOL_EXITED: &str = "sdk.tool-exited";
 /// A tool a signal stopped: `by` says whether by its name (`name`) or only its number (`number`).
+#[cfg(any(unix, test))]
 pub(crate) const TOOL_STOPPED: &str = "sdk.tool-stopped";
 /// A tool that ended otherwise, as the platform says its status.
 pub(crate) const TOOL_ENDED: &str = "sdk.tool-ended";

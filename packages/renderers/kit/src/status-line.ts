@@ -1,4 +1,4 @@
-// A change's status as it is drawn: one icon and one string (decision 0076).
+// A change's status as it is drawn: one icon and one string (packages/renderers/README.md#change-marks).
 import type {StatusPart} from './emphasis.js'
 import {formatKitMessage, isKitMessageId, kitMessages, kitWord, type KitMessages} from './messages.js'
 

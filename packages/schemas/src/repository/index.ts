@@ -127,7 +127,7 @@ export const repositorySchemas: RepositorySchema[] = [
   {
     name: 'sdk-protocol',
     title: 'Extractor SDK protocol cases',
-    files: 'packages/schemas/fixtures/sdk/protocol.json',
+    files: 'packages/schemas/fixtures/sdk/{protocol,scope-globs,declared-paths}.json',
     schema: fixtures.ExtractorHelpersSchema,
   },
   {

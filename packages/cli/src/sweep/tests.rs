@@ -3088,7 +3088,7 @@ fn an_aspire_proposal_reads_an_app_host_an_older_revision_holds_elsewhere() {
         .map(str::to_owned)
         .collect();
     let declared = crate::runtime::definition_scope(definition).expect("a scoped proposal");
-    let scope = crate::runtime::scope::expand(&declared, &files);
+    let scope = crate::runtime::scope::expand(&crate::runtime::scope::declared(&declared), &files);
     // Git's own spelling of its directory: on Windows the canonical root is a verbatim path (`\\?\C:\…`), which Git
     // doesn't take as a repository.
     let directory = output(&["rev-parse", "--absolute-git-dir"]).trim().to_owned();

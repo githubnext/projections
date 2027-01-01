@@ -25,8 +25,7 @@ impl Runner {
         if let Some(scope) = &placement.scope {
             repository["scope"] = json!(super::scope::with_outputs(scope, &placement.build_outputs));
             // A glob that matches nothing here drops out of `scope`, so the SDKs check anchors against it as declared.
-            if let Some(declared) =
-                super::effective_scope(definition).filter(|declared| declared.iter().any(|path| super::scope::is_glob(path)))
+            if let Some(declared) = super::effective_scope(definition).filter(|declared| declared.iter().any(super::scope::Entry::is_glob))
             {
                 repository["declaredScope"] = json!(declared);
             }

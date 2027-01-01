@@ -185,7 +185,7 @@ const PROGRAM_ERROR: &str = "error: ";
 /// request on stdin. The program builds the project, runs the helper and draws the extraction from the facts the helper
 /// gathers. A snapshot needs no `dotnet`, so it is read here.
 ///
-/// Interim (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`): the bridge from a Rust built-in to its C#
+/// Interim (`docs/builtins/README.md#interim-bundling`): the bridge from a Rust built-in to its C#
 /// extractor, deleted when the .NET extractors publish to NuGet and move out of the CLI.
 pub fn program(cx: &Context, contract: &Contract, assembly: &str) -> Result<Value> {
     run_program(cx, contract, assembly).map_err(reported)
@@ -219,10 +219,10 @@ fn run_program(cx: &Context, contract: &Contract, assembly: &str) -> Result<Valu
 /// `sdk-dotnet/cmd/<built-in>`) composing the library's `Defaults`, run on the machine's `dotnet`, the first on `PATH`
 /// outside the examined repository, with the request on stdin and the revision's files listed as this context lists
 /// them. The program reads files and starts nothing of the repository's, so it needs no `--trust`: the runtime runs
-/// the built-in itself (`.decisions/0098-programs-need-trust-per-input.md`). It needs .NET [`PROGRAM_RUNTIME`] to run on,
+/// the built-in itself (`.decisions/0204-projections-run-like-a-test-runner.md`). It needs .NET [`PROGRAM_RUNTIME`] to run on,
 /// and nothing of the helper.
 ///
-/// Interim (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`): the bridge from a Rust built-in to its C#
+/// Interim (`docs/builtins/README.md#interim-bundling`): the bridge from a Rust built-in to its C#
 /// extractor, deleted when the .NET extractors publish to NuGet and move out of the CLI.
 pub fn reading_program(cx: &Context, contract: &Contract, assembly: &str) -> Result<Value> {
     let program = program_path(cx, contract.id, assembly)?;
@@ -344,7 +344,7 @@ fn run_assembly(cx: &Context, id: &str, executable: &str, helper: &Path, assembl
 /// Why a built-in's program failed, when it didn't report the failure itself (`cx.run` reads a failure report):
 /// the error the program wrote last (`error: …`), as the runner reads an extractor's, with what it wrote before in the
 /// run's log; else a `dotnet` that can't run .NET [`PROGRAM_RUNTIME`], as the requirement it is; else the failure as
-/// `dotnet` gave it, never what the program wrote, which can quote a tool (`.decisions/0032`).
+/// `dotnet` gave it, never what the program wrote, which can quote a tool (`.decisions/0216`).
 fn program_failure(cx: &Context, id: &str, executable: &str, error: anyhow::Error) -> anyhow::Error {
     let Some(failure) = error.downcast_ref::<Failure>() else {
         return toolchain::sdk_not_found(toolchain::unavailable(error, executable));

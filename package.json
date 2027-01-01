@@ -121,7 +121,7 @@
     "eslint-plugin-unicorn": "^79.0.0",
     "fontkit": "^3.0.0",
     "globals": "^17.15.1",
-    "oxfmt": "^0.75.0",
+    "oxfmt": "^0.84.0",
     "stylelint": "^18.3.0",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.77.0",

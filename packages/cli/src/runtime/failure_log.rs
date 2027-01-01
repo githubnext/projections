@@ -1,5 +1,5 @@
 //! A failed extraction's whole error, outside CI: a file of the CLI's own in the per-user cache's `logs/`, which the
-//! failure names as where the whole error is (`.decisions/0034`). In CI, the run's log holds it.
+//! failure names as where the whole error is (`.decisions/0216`). In CI, the run's log holds it.
 
 use std::{
     fs,

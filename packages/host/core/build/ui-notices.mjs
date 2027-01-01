@@ -44,13 +44,27 @@ export async function runtimeDependencies(manifestPath) {
   return [...seen].toSorted(([a], [b]) => (a < b ? -1 : 1))
 }
 
+const shadcnHeading = '===== shadcn/ui (components copied into @githubnext/projections-host) ====='
+
+/**
+ * The notice for shadcn/ui, whose components the default UI copies in rather than installs, so a bundle's module IDs
+ * don't name it: add it to the notices of a bundle that includes the default UI. Its license file's opening paragraph,
+ * which says which files derive from shadcn/ui, is the package's note, and the MIT license after it its license text,
+ * so `groupNotices` prints that text with the other packages' MIT texts.
+ */
+export async function shadcnNotice() {
+  const text = await readFile(shadcnLicense, 'utf8')
+  const end = text.indexOf('\n\n')
+  return `\n${shadcnHeading}\n${text.slice(0, end)}\n--- LICENSE.shadcn.txt ---\n${text.slice(end + 2)}`
+}
+
 /**
  * License notices for the third-party packages the default UI (`./ui`, `./ui/components`) bundles into a
  * browser app: shadcn/ui (copied sources) and every runtime dependency of the host package except React and
  * this repository's own packages. Append the result to an app's THIRD_PARTY_NOTICES.txt.
  */
 export async function hostUiNotices() {
-  const notices = [`\n===== shadcn/ui (components copied into @githubnext/projections-host) =====\n`, await readFile(shadcnLicense, 'utf8')]
+  const notices = [`\n${shadcnHeading}\n`, await readFile(shadcnLicense, 'utf8')]
   for (const [name, path] of await runtimeDependencies(hostManifest)) {
     const manifest = JSON.parse(await readFile(path, 'utf8'))
     const license = readdirSync(dirname(path)).find(file => /^licen[cs]e(?:\.(?:md|txt))?$/iu.test(file))

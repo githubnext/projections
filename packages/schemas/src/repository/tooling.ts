@@ -8,7 +8,7 @@ const Text = Type.String({minLength: 1, pattern: '\\S'})
 const RepositoryPath = Type.String({minLength: 1, pattern: '^[^/\\\\][^\\\\]*$', description: 'A repository-relative path.'})
 
 /**
- * `.built-ins/stages-pending.json`: the extractor libraries that don't follow decision 0019's stage rules yet, by rule;
+ * `.built-ins/stages-pending.json`: the extractor libraries that don't follow decision 0209's stage rules yet, by rule;
  * the lists only shrink (tools/scripts/check-built-ins/stages.mjs).
  */
 export const StagesPendingSchema = Closed({
@@ -19,7 +19,8 @@ export const StagesPendingSchema = Closed({
 
 /**
  * `packages/schemas/removed-in-v1.json`: every node a v0 schema marks deprecated, with what replaces it and how v1's
- * upgrade step handles it (decision 0093; tools/scripts/check-removed-in-v1.mjs).
+ * upgrade step handles it (docs/maintainers/schema-publishing.md#replacing-a-field;
+ * tools/scripts/check-removed-in-v1.mjs).
  */
 export const RemovedInV1Schema = Closed({
   description: Text,
@@ -233,6 +234,14 @@ export const SdkSchema = Closed({
   manifest: Type.Optional(RepositoryPath),
   driver: Closed({build: Type.Optional(SdkCommand), run: SdkCommand}),
   tiers: Type.Array(Type.String({pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$'}), {minItems: 1, uniqueItems: true}),
+  linkFree: Type.Optional(
+    Type.Array(Type.Enum(['linux', 'macos', 'windows']), {
+      minItems: 1,
+      uniqueItems: true,
+      description:
+        "The systems on which the SDK reads the revision's files only from the runner's copy with no links in it (extractor.linkFree), which the conformance runner then gives its driver.",
+    }),
+  ),
   /** The built-ins check's adapter for the language, when a built-in's library may be in this SDK. */
   gate: Type.Optional(Type.String({pattern: '^tools/scripts/check-built-ins/languages/[a-z]+\\.mjs$'})),
 })

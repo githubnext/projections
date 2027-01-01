@@ -27,7 +27,7 @@ export function paneMarkFailures(mark: PaneMark, pane: 'before' | 'after'): stri
   const unshared = mark.edge.some(family => !mark.band.includes(family))
   // Only a card that shows its status has a band to agree with its edge, and one with no band of its own (a row's
   // status in its Change column) has only its body behind its words: a modified item around its changes keeps its hue
-  // on its edge over a neutral body (decision 0025), so that body never has to share the edge's hue.
+  // on its edge over a neutral body (decision 0221), so that body never has to share the edge's hue.
   const bandless = !mark.banded && modifiedAroundChanges(mark)
   const disagree = tinted || (unshared && !bandless)
   if (mark.card && mark.shown.length && disagree) {

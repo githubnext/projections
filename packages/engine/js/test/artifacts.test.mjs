@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {createNativeEngine, EngineError, EngineTransportError} from '../dist/native.js'
-import {ArtifactError, loadArtifact, maxArtifactBytes} from '../dist/artifacts/index.js'
+import {ArtifactError, loadArtifact, loadWrittenArtifact, maxArtifactBytes} from '../dist/artifacts/index.js'
 
 const engine = createNativeEngine()
 const extraction = {
@@ -140,6 +140,23 @@ test('unknown fields, version 1 documents, malformed envelopes and invalid extra
   await rejects({...saved, projection: {...saved.projection, id: 'other'}}, 'ARTIFACT_PROVENANCE')
   await rejects({...saved, projection: {...saved.projection, title: 'Other'}}, 'ARTIFACT_PROVENANCE')
   await rejects({...saved, provenance: {...saved.provenance, extractor: {id: 'different', version: '1'}}}, 'ARTIFACT_PROVENANCE')
+  // Limitations in both forms say the same ones, in the same order, as the CLI requires.
+  const limited = (limitations, messages) => ({
+    ...saved,
+    provenance: {...saved.provenance, limitations, limitationEntries: messages.map(message => ({message}))},
+  })
+  const agreeing = limited(['A', 'B'], ['A', 'B'])
+  assert.deepEqual(await loadArtifact(encode(agreeing), {engine}), agreeing)
+  for (const [limitations, messages] of [
+    [['A'], ['B']],
+    [
+      ['A', 'B'],
+      ['B', 'A'],
+    ],
+    [['A', 'B'], ['A']],
+  ]) {
+    await rejects(limited(limitations, messages), 'ARTIFACT_PROVENANCE')
+  }
   await rejects({...saved, provenance: {...saved.provenance, definitionDigest: 'd'.repeat(64)}}, 'ARTIFACT_SCHEMA')
   await rejects({...saved, provenance: {...saved.provenance, revision: {...saved.provenance.revision, dirty: true}}}, 'ARTIFACT_SCHEMA')
   await rejects({...saved, provenance: {...saved.provenance, definition: {...definition, collector: 'custom'}}}, 'ARTIFACT_SCHEMA')
@@ -151,6 +168,21 @@ test('unknown fields, version 1 documents, malformed envelopes and invalid extra
   )
   await rejects(null, 'ARTIFACT_FORMAT')
   await rejects({format: 'unexpected'}, 'ARTIFACT_FORMAT')
+})
+
+test("loadWrittenArtifact verifies what loadArtifact does, less the envelope's schema, which the writer's Engine checked", async () => {
+  const saved = await document()
+  const written = (value, code) =>
+    assert.rejects(
+      loadWrittenArtifact(encode(value), {engine}),
+      error => error instanceof ArtifactError && error.diagnostics[0].code === code,
+    )
+  assert.deepEqual(await loadWrittenArtifact(encode(saved), {engine}), saved)
+  await rejects({...saved, extra: true}, 'ARTIFACT_SCHEMA')
+  assert.deepEqual(await loadWrittenArtifact(encode({...saved, extra: true}), {engine}), {...saved, extra: true})
+  await written({...saved, digest: '0'.repeat(64)}, 'ARTIFACT_DIGEST')
+  await written({...saved, projection: {...saved.projection, id: 'other'}}, 'ARTIFACT_PROVENANCE')
+  await written({...saved, format: 'projections.snapshot'}, 'ARTIFACT_FORMAT')
 })
 
 test("a saved revision's ref agrees with its kind, as the CLI requires, in extractions and comparisons alike", async () => {

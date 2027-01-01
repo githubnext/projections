@@ -115,6 +115,38 @@ fn main() -> std::process::ExitCode {
 The [`xcode-project` README](../xcode-project/README.md) describes the project
 model, the stages and the complete example its extension conformance test runs.
 
+**Without Rust (experimental):** a convention can be a
+[Starlark script](../../../docs/guides/starlark-modules.md#xcode-projects) the
+CLI runs itself, with no toolchain or build. Its stage goes after the graph
+stage and gets the shared graph context: it reads the targets and the packages
+they depend on, sets values of its own, removes one with every relationship to
+it, adds entities and relationships, and reports warnings. What the projects and
+pins say stays as they say it. The definition names the built-in and the script,
+and runs with `--trust`:
+
+```python
+load("@projections/xcode", "xcode")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return xcode.defaults(options).after(xcode.GRAPH, stage("acme/owners", owners))
+
+def owners(context):
+    for target in context.entities(kind = "target"):
+        if target["data"]["type"] == "application":
+            context.value(target["id"], "owner", "apps")
+```
+
+```json
+{
+  "id": "xcode",
+  "extractor": { "builtin": "xcode-modules", "script": ".github/projections/xcode/extract.star" }
+}
+```
+
+[`tests/script.rs`](tests/script.rs) checks that a script's convention gives
+exactly the extraction the same stage in Rust does.
+
 ## Tests
 
 `tests/fixtures/harbor-app` is an Xcode 16 project (object version 77): an app

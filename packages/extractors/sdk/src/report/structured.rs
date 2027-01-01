@@ -1,4 +1,4 @@
-//! A failure's words as reports carry them (decision 0119): each message `{"id": …, "args": {…}}`, an ID of an SDK's
+//! A failure's words as reports carry them (decision 0222): each message `{"id": …, "args": {…}}`, an ID of an SDK's
 //! catalog and its arguments, read leniently and bounded as every other field is.
 
 use projections_engine::messages::{Arg, Message};

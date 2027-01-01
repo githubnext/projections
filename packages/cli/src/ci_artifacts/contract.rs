@@ -66,9 +66,19 @@ struct Profiles {
     cli_import: Profile,
 }
 
+/// A pull request artifact page, which the CLI writes and the Action publishes.
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct PullRequestArtifact {
+    /// The largest page GitHub takes, in bytes.
+    pub(super) max_bytes: usize,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(super) struct Contract {
     pub(super) comparator: Comparator,
+    pub(super) pull_request_artifact: PullRequestArtifact,
     pub(super) renderer: Renderer,
     /// The manifest's path at an artifact's root.
     pub(super) manifest: String,

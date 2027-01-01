@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import {execFileSync} from 'node:child_process'
+import {execFileSync, spawnSync} from 'node:child_process'
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
-import {join} from 'node:path'
+import {basename, join} from 'node:path'
 import test from 'node:test'
 import {changelogProblems, hasPullRequestFragment, parseFragment, readFragments} from '../src/lib/changelog.ts'
 import {assembleChangelog, releaseFragments, renderSection} from '../src/lib/changelog-notes.ts'
@@ -676,6 +676,142 @@ test('a release with a fragment merged after its bump fails, naming the fragment
     problems[0]?.message ?? '',
     /releases 0\.3\.2 \(from 0\.3\.1\).*npm run tools -- version 0\.3\.2 again on the release branch/u,
   )
+})
+
+test('a release branch merged back keeps fragments merged after its cut, but not one it folded', async t => {
+  const {root, git} = releaseRepository('0.3.1', {'7.md': fragment('fixes', '- **Fix** (#7).')})
+  t.after(() => rmSync(root, {recursive: true, force: true}))
+  const main = git('branch', '--show-current')
+  git('switch', '--quiet', '--create', 'release/0.3.2')
+  setVersion(root, '0.3.2')
+  releaseFragments(root, '0.3.2', byTeam)
+  git('add', '-A')
+  git('commit', '--quiet', '-m', 'Release 0.3.2')
+  git('switch', '--quiet', main)
+  writeFileSync(join(root, 'changelog.d/8.md'), fragment('fixes', '- **After the cut** (#8).'))
+  git('add', '-A')
+  git('commit', '--quiet', '-m', 'Merged after the cut')
+  git('merge', '--quiet', '--no-ff', '--no-edit', 'release/0.3.2')
+  const before = git('rev-parse', 'HEAD^1')
+  assert.equal((await releaseGate(root, before))?.status, 'pass')
+  // A two-commit checkout of the merge, as CI's quick job has, can't read the release side: it leaves the merge to the
+  // release-fragments job, which deepens its own.
+  const shallow = join(root, '..', `${basename(root)}-shallow`)
+  t.after(() => rmSync(shallow, {recursive: true, force: true}))
+  git('clone', '--quiet', '--depth', '2', `file://${root}`, shallow)
+  const shallowGate = await releaseGate(shallow, before)
+  assert.equal(shallowGate?.status, 'skip')
+  assert.match(shallowGate.note, /release-fragments job/u)
+  // The next release's bump, not committed yet on top of that merge, keeps the strict rule.
+  setVersion(root, '0.3.3')
+  assert.equal((await releaseGate(root, git('rev-parse', 'HEAD')))?.status, 'fail')
+  setVersion(root, '0.3.2')
+  // A fragment the release folded that is back after the merge is left over; the one merged after the cut isn't.
+  writeFileSync(join(root, 'changelog.d/7.md'), fragment('fixes', '- **Fix, reworded on main** (#7).'))
+  const report = await checkReport(root, {only: ['release-fragments'], since: before})
+  assert.deepEqual(
+    report.failures[0]?.problems.map(problem => problem.file),
+    ['changelog.d/7.md'],
+  )
+})
+
+test('a release branch that folded no fragments merged back keeps every fragment merged after its cut', async t => {
+  const {root, git} = releaseRepository('0.3.1', {})
+  t.after(() => rmSync(root, {recursive: true, force: true}))
+  const main = git('branch', '--show-current')
+  git('switch', '--quiet', '--create', 'release/0.3.2')
+  setVersion(root, '0.3.2')
+  git('commit', '--quiet', '-am', 'Release 0.3.2')
+  git('switch', '--quiet', main)
+  mkdirSync(join(root, 'changelog.d'), {recursive: true})
+  writeFileSync(join(root, 'changelog.d/8.md'), fragment('fixes', '- **After the cut** (#8).'))
+  git('add', '-A')
+  git('commit', '--quiet', '-m', 'Merged after the cut')
+  git('merge', '--quiet', '--no-ff', '--no-edit', 'release/0.3.2')
+  assert.equal((await releaseGate(root, git('rev-parse', 'HEAD^1')))?.status, 'pass')
+})
+
+test('a release branch whose version commit left a fragment of its cut unfolded fails its merge back', async t => {
+  const {root, git} = releaseRepository('0.3.1', {'7.md': fragment('fixes', '- **Fix** (#7).')})
+  t.after(() => rmSync(root, {recursive: true, force: true}))
+  const main = git('branch', '--show-current')
+  git('switch', '--quiet', '--create', 'release/0.3.2')
+  setVersion(root, '0.3.2')
+  git('commit', '--quiet', '-am', 'Release 0.3.2, without folding')
+  git('switch', '--quiet', main)
+  writeFileSync(join(root, 'changelog.d/8.md'), fragment('fixes', '- **After the cut** (#8).'))
+  git('add', '-A')
+  git('commit', '--quiet', '-m', 'Merged after the cut')
+  git('merge', '--quiet', '--no-ff', '--no-edit', 'release/0.3.2')
+  const report = await checkReport(root, {only: ['release-fragments'], since: git('rev-parse', 'HEAD^1')})
+  assert.deepEqual(
+    (report.failures[0]?.problems ?? []).map(problem => problem.file),
+    ['changelog.d/7.md'],
+  )
+})
+
+test('main merged into a release branch keeps the fragments merged after the cut, checked from the release side', async t => {
+  const {root, git} = releaseRepository('0.3.1', {'7.md': fragment('fixes', '- **Fix** (#7).')})
+  t.after(() => rmSync(root, {recursive: true, force: true}))
+  const main = git('branch', '--show-current')
+  git('switch', '--quiet', '--create', 'release/0.3.2')
+  setVersion(root, '0.3.2')
+  releaseFragments(root, '0.3.2', byTeam)
+  git('add', '-A')
+  git('commit', '--quiet', '-m', 'Release 0.3.2')
+  git('switch', '--quiet', main)
+  writeFileSync(join(root, 'changelog.d/8.md'), fragment('fixes', '- **After the cut** (#8).'))
+  git('add', '-A')
+  git('commit', '--quiet', '-m', 'Merged after the cut')
+  git('switch', '--quiet', 'release/0.3.2')
+  // The release branch is the first parent here, and main the second.
+  git('merge', '--quiet', '--no-edit', main)
+  const since = git('rev-parse', 'HEAD^2')
+  assert.equal((await releaseGate(root, since))?.status, 'pass')
+  writeFileSync(join(root, 'changelog.d/7.md'), fragment('fixes', '- **Fix, back again** (#7).'))
+  const report = await checkReport(root, {only: ['release-fragments'], since})
+  assert.deepEqual(
+    (report.failures[0]?.problems ?? []).map(problem => problem.file),
+    ['changelog.d/7.md'],
+  )
+})
+
+test("a merge of main into the release branch can't bring back a fragment its version commit folded", async t => {
+  const {root, git} = releaseRepository('0.3.1', {
+    '6.md': fragment('fixes', '- **Six** (#6).'),
+    '7.md': fragment('fixes', '- **Seven** (#7).'),
+  })
+  t.after(() => rmSync(root, {recursive: true, force: true}))
+  const main = git('branch', '--show-current')
+  git('switch', '--quiet', '--create', 'release/0.3.2')
+  setVersion(root, '0.3.2')
+  releaseFragments(root, '0.3.2', byTeam)
+  git('add', '-A')
+  git('commit', '--quiet', '-m', 'Release 0.3.2')
+  git('switch', '--quiet', main)
+  writeFileSync(join(root, 'changelog.d/7.md'), fragment('fixes', '- **Seven, edited on main** (#7).'))
+  git('commit', '--quiet', '-am', 'Edit 7 after the cut')
+  git('switch', '--quiet', 'release/0.3.2')
+  // The conflict (edited on main, deleted on the release branch) resolved by keeping main's edit.
+  // It stops on the conflict, so it runs without the helper, which throws on a nonzero exit.
+  spawnSync(
+    'git',
+    ['-c', 'user.name=Tools', '-c', 'user.email=tools@example.com', '-c', 'commit.gpgsign=false', 'merge', '--quiet', main],
+    {
+      cwd: root,
+    },
+  )
+  git('add', 'changelog.d/7.md')
+  git('commit', '--quiet', '--no-edit')
+  git('switch', '--quiet', main)
+  git('merge', '--quiet', '--no-ff', '--no-edit', 'release/0.3.2')
+  const report = await checkReport(root, {only: ['release-fragments'], since: git('rev-parse', 'HEAD^1')})
+  const problems = report.failures[0]?.problems ?? []
+  assert.deepEqual(
+    problems.map(problem => problem.file),
+    ['changelog.d/7.md'],
+  )
+  assert.match(problems[0]?.message ?? '', /Delete it there \(git rm\).*don't fold again/u)
 })
 
 test('a change that keeps the release version passes the release-fragments gate with its fragments', async t => {

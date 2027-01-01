@@ -31,7 +31,9 @@ export function ciCommands(root: string) {
     ],
     output: z.object({
       base: z.string(),
-      mode: z.enum(['draft', 'smoke', 'change']).describe("A draft's cheap jobs, a push's smoke set, or following the change"),
+      mode: z
+        .enum(['draft', 'smoke', 'release', 'change'])
+        .describe("A draft's cheap jobs, a push's smoke set, a version commit's release set, or following the change"),
       platforms: z.array(z.string()).describe("Why macOS, Windows and WebKit run; empty when they don't"),
       full: z.array(z.string()),
       files: z.array(z.object({path: z.string(), class: z.string(), rule: z.string()})),

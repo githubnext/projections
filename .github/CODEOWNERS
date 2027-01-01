@@ -2,7 +2,7 @@
 # and its actions, the release tooling and its configuration, code that runs at build, install or pack time, and the
 # GitHub Action's own definitions. Their owner reviews every change to them. Changes elsewhere need no code owner.
 
-# This file, and the list of workflows that may run on pull_request_target or workflow_run (decision 0128).
+# This file, and the list of workflows that may run on pull_request_target or workflow_run.
 /.github/CODEOWNERS @agorischek
 /.github/privileged-triggers.yaml @agorischek
 

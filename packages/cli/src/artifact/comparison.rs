@@ -504,7 +504,8 @@ fn comparison_notices(value: &Value) -> Result<Vec<Notice>> {
 
 /// `validated`, a saved comparison validated again, with its notices in the forms `saved` holds them, as normalization
 /// keeps each form as written while decision 0093 replaces the string list: a comparison saved before entries keeps
-/// only `notices`, and one saved with entries alone keeps only `noticeEntries`.
+/// only `notices`, and one saved with entries alone keeps only `noticeEntries`. One saved with neither had no notices,
+/// so no form to keep: a notice added to it (`unreproduced`) is in both, as this CLI writes a comparison's.
 fn in_saved_form(saved: &Value, mut validated: Value) -> Value {
     let dropped = match (saved.get("notices").is_some(), saved.get("noticeEntries").is_some()) {
         (true, false) => Some("noticeEntries"),

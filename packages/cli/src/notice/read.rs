@@ -19,7 +19,16 @@ pub fn entries_of(value: &Value) -> Vec<Notice> {
     }
 }
 
-/// The English of the notices `value` records, as [`entries_of`] reads them.
+/// The English of the notices `value` records, as [`entries_of`] reads them, without copying their words.
 pub fn english_of(value: &Value) -> Vec<String> {
-    entries_of(value).iter().map(|notice| notice.english().to_owned()).collect()
+    let english = match value["noticeEntries"].as_array() {
+        Some(entries) => entries.iter().filter_map(|entry| entry["message"].as_str()).collect::<Vec<_>>(),
+        None => value["notices"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect(),
+    };
+    english.into_iter().map(str::to_owned).collect()
 }

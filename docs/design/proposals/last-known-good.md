@@ -345,6 +345,9 @@ them) before approving again.
       fast-forwards it after.
 - [x] A ruleset for `refs/heads/last-known-good` that blocks deletion and
       non-fast-forward updates, with no bypass actors (an admin created it).
+- [x] Limit `copilot-setup-steps.yml`'s `push` trigger to `main`. It was the
+      only workflow whose `push` trigger had no branch filter, so moving
+      `last-known-good` past a change to it would have started its run.
 - [x] For pinning a release: [merging](../../maintainers/merging.md) and
       [releasing](../../maintainers/releasing.md#cutting-a-release) say how it
       works; the `release-fragments` rule; `tools version --at`; the release set

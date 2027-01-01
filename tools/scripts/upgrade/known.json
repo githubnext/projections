@@ -1,4 +1,20 @@
 {
   "from": "v0.15.0",
-  "known": []
+  "known": [
+    {
+      "extractor": "drizzle-schema",
+      "check": "identity",
+      "reason": "Since v0.15.0, drizzle-schema leaves PostgreSQL's default public schema out of data.namespace (#1622), as sql-schema does. The fixture's tables, views and enum are all in public, so each compares as modified once: its namespace \"public\" → absent. IDs and labels are unchanged. Leaves the list when the pin moves past it.",
+      "items": {
+        "entities enum:public/genre": "modified",
+        "entities table:public/authors": "modified",
+        "entities table:public/book_authors": "modified",
+        "entities table:public/books": "modified",
+        "entities table:public/members": "modified",
+        "entities table:public/reviews": "modified",
+        "entities view:public/genre_counts": "modified",
+        "entities view:public/in_print_books": "modified"
+      }
+    }
+  ]
 }

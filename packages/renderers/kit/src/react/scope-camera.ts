@@ -51,23 +51,33 @@ const shownArea = (box: DOMRect, view: DOMRect) =>
 
 /**
  * How far `element`, and what it sits in up to `stage`, are drawn from where they are laid out by translations of their
- * own (a transform's, or the `translate` property's, such as the offset `keptViewStyle` draws), CSS px.
+ * own (a transform's, or the `translate` property's, such as the offset `keptViewStyle` draws), CSS px on screen: each
+ * translation is in its parent's units, so it is drawn as far as the scales of what holds it (a zoomed drawing's) make it.
  */
 function translatedBy(element: Element, stage: Element): {x: number; y: number} {
-  let x = 0
-  let y = 0
+  // Each element's own translation and scale, from `element` up to the stage.
+  const chain: {x: number; y: number; scaleX: number; scaleY: number}[] = []
   for (let at: Element | null = element; at && at !== stage; at = at.parentElement) {
     const style = getComputedStyle(at)
-    if (style.transform !== 'none') {
-      const matrix = new DOMMatrixReadOnly(style.transform)
-      x += matrix.e
-      y += matrix.f
-    }
-    if (style.translate !== 'none') {
-      const [across = '0', down = '0'] = style.translate.split(' ')
-      x += Number.parseFloat(across)
-      y += Number.parseFloat(down)
-    }
+    const matrix = style.transform === 'none' ? new DOMMatrixReadOnly() : new DOMMatrixReadOnly(style.transform)
+    const [across = '0', down = '0'] = style.translate === 'none' ? [] : style.translate.split(' ')
+    chain.push({
+      x: matrix.e + Number.parseFloat(across),
+      y: matrix.f + Number.parseFloat(down),
+      scaleX: Math.hypot(matrix.a, matrix.b),
+      scaleY: Math.hypot(matrix.c, matrix.d),
+    })
+  }
+  let x = 0
+  let y = 0
+  let scaleX = 1
+  let scaleY = 1
+  // From the stage down: each translation drawn at the scale of everything above it.
+  for (const step of chain.toReversed()) {
+    x += step.x * scaleX
+    y += step.y * scaleY
+    scaleX *= step.scaleX
+    scaleY *= step.scaleY
   }
   return {x, y}
 }

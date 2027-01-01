@@ -1,0 +1,23 @@
+/*
+ * Fills the frame (the kit's `useFrameFill`) and centres the schema, fitted to the stage inside the kit's stage padding
+ * (`pk-stage`, the same on all four sides); a zoomed schema scrolls. `.database-zoom` takes the schema's drawn (scaled)
+ * size and `.database-content` is the schema at its own size.
+ */
+.database-view {
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+/* What the schema is centred in: the stage inside, or in a content-sized host the height it asks for (`useStageBox`). */
+.database-frame {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+.database-zoom {
+  margin: auto;
+  flex: none;
+}
+.database-content {
+  transform-origin: 0 0;
+}

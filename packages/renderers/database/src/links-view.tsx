@@ -106,6 +106,37 @@ export function LinkHead({link, props}: {link: FrameLink; props: RendererProps})
   )
 }
 
+/** The arrowheads of `links` in a layer over the cards drawn before it. A many-to-many relationship has no principal to point at. */
+export function LinkHeads({
+  links,
+  props,
+  width,
+  height,
+  transit = false,
+}: {
+  links: readonly FrameLink[]
+  props: RendererProps
+  width: number
+  height: number
+  /** The heads of links in transit, over the cards in transit. */
+  transit?: boolean
+}) {
+  return (
+    <svg
+      className={`database-links database-arrowheads${transit ? ' database-transit-heads' : ''}`}
+      width={width}
+      height={height}
+      aria-hidden="true"
+    >
+      {links
+        .filter(link => link.type !== 'many-to-many')
+        .map(link => (
+          <LinkHead key={link.key} link={link} props={props} />
+        ))}
+    </svg>
+  )
+}
+
 export function Link({
   link,
   props,

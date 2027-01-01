@@ -3,9 +3,11 @@ import {anchorY} from './geometry.js'
 import {lerp, smooth, VISIBLE} from './fading.js'
 import type {FrameLink, FrameTable} from './frame.js'
 import {sideX, turnRoom, type LinkShape} from './links.js'
+import {isBracket} from './brackets.js'
+import {movesNamespace} from './groups.js'
 import {drawnRoute, linkMorph, morphAt, type LinkMorph} from './link-morph.js'
 import {linkMorphStaysClear} from './link-clearance.js'
-import type {SchemaPoint} from './schema.js'
+import type {SchemaLayout, SchemaPoint} from './schema.js'
 import {nearest, type Placed, type Stage, type Staged} from './interpolate.js'
 import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 import {presenceStatus} from '@githubnext/projections-renderer-kit/policy'
@@ -36,7 +38,13 @@ function morphBetween(staged: Staged, key: string, from: number, to: number, sel
     const morph = a && b ? linkMorph(a, b) : undefined
     const link = staged.models[from]?.links.find(item => item.key === key)
     const ends = link ? [link.dependent, link.principal] : []
-    const clear = morph && linkMorphStaysClear(morph, [staged.layouts[from]!, staged.layouts[to]!], self, ends)
+    // A card that changes namespace passes over the others drawn on top, its links with it, so a morph
+    // of another link need not keep clear of it: the card covers the link where they meet.
+    const [before, after] = [staged.models[from], staged.models[to]]
+    const settled = (layout: SchemaLayout) => ({
+      tables: new Map([...layout.tables].filter(([card]) => !movesNamespace(before, after, card))),
+    })
+    const clear = morph && linkMorphStaysClear(morph, [settled(staged.layouts[from]!), settled(staged.layouts[to]!)], self, ends)
     staged.morphs.set(id, clear ? morph : null)
   }
   return staged.morphs.get(id) ?? undefined
@@ -125,8 +133,10 @@ export function frameLinks(staged: Staged, t: number, stage: Stage, tables: read
     const start = {x: sideX(source, sides[0]), y: fromY + drawing.ports.from}
     const end = {x: sideX(target, sides[1]), y: toY + drawing.ports.to}
     const {route, tracks, growing} = drawing.at(start, end)
-    const points = [start, ...drawnRoute(route, mode, self, start, end), end]
-    if (!self && mode === 'columns') {
+    const bracket = isBracket(link, sides, mode)
+    const loop = self || bracket
+    const points = [start, ...drawnRoute(route, mode, loop, start, end, bracket ? (tracks[0] ?? 0) : undefined), end]
+    if (!loop && mode === 'columns') {
       const fit = turnFit(points, sides, growing)
       if (linkOpacity * fit <= VISIBLE) continue
       linkOpacity *= fit
@@ -135,7 +145,7 @@ export function frameLinks(staged: Staged, t: number, stage: Stage, tables: read
       final = models[last]!.links.some(item => item.key === key)
     links.push({
       ...link,
-      shape: mode === 'stack' || self ? 'orthogonal' : 'curved',
+      shape: mode === 'stack' || loop ? 'orthogonal' : 'curved',
       points,
       sides,
       tracks,

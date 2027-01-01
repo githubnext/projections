@@ -1,6 +1,8 @@
 import '@githubnext/projections-renderer-kit/react.css'
+import './stage.css'
 import './styles.css'
 import './lines.css'
+import './groups.css'
 import './diff.css'
 import {zoomControls} from '@githubnext/projections-renderer-kit'
 import {mountRenderer} from '@githubnext/projections-renderer-kit/react'

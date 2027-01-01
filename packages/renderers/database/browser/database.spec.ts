@@ -5,6 +5,7 @@ import type {Extraction} from '@githubnext/projections-schemas'
 import {after, before, indexes} from '../test/fixtures.mjs'
 import {arrowContacts, contactIssues} from '../../kit/browser/invariants/contacts.js'
 import {paintedScales, recordPaintedScales} from '../../kit/browser/painted-scales.js'
+import {stackingFailures, type StackedFrame} from '../../kit/browser/invariants/scrub.js'
 
 interface Box {
   id: string
@@ -13,6 +14,8 @@ interface Box {
   width: number
   height: number
   opacity: number
+  /** Its z-index: a card in transit is raised over the cards that stay. */
+  z?: number
 }
 
 /** Cards and links as drawn, in canvas coordinates, with the opacity a viewer sees. */
@@ -29,6 +32,7 @@ async function geometry(frame: FrameLocator) {
         width: box.width,
         height: box.height,
         opacity: Number(getComputedStyle(element).opacity),
+        z: Number(getComputedStyle(element).zIndex) || 0,
       }
     })
     const links = [...view.querySelectorAll<SVGGElement>('[data-link-key]')].map(group => {
@@ -67,6 +71,42 @@ async function geometry(frame: FrameLocator) {
 }
 const overlaps = (a: Box, b: Box) =>
   a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5 && a.y < b.y + b.height - 0.5 && b.y < a.y + a.height - 0.5
+/** Sibling cards' paint order: by z-index, then in document order (`tables` is). */
+const paintRanks = (tables: readonly Box[]): Map<Box, number> =>
+  new Map(
+    tables
+      .map((table, index) => ({table, index}))
+      .toSorted((a, b) => (a.table.z ?? 0) - (b.table.z ?? 0) || a.index - b.index)
+      .map(({table}, order) => [table, order]),
+  )
+/** A frame's visible cards as the kit's `stackingFailures` reads them, in the order they're painted. */
+const stackedFrame = (tables: readonly Box[], progress: number): StackedFrame => {
+  const ranks = paintRanks(tables)
+  return {
+    progress,
+    cards: tables.flatMap(table =>
+      table.opacity > 0.01
+        ? [
+            {
+              id: table.id,
+              order: ranks.get(table) ?? 0,
+              box: {left: table.x, top: table.y, right: table.x + table.width, bottom: table.y + table.height},
+            },
+          ]
+        : [],
+    ),
+  }
+}
+/**
+ * Moving cards on top, over a scrub: no two cards overlap at either end or at a step the host holds (`steps`), and between them
+ * a card is drawn over another only while it moves, on top, in an order fixed for the move. A progress draws one frame
+ * whichever way it is reached, so the frames in progress order are one pass.
+ */
+const scrubStacking = (frames: readonly StackedFrame[], steps: readonly number[] = []) =>
+  stackingFailures(
+    [...new Map(frames.map(frame => [frame.progress, frame])).values()].toSorted((a, b) => a.progress - b.progress),
+    frame => frame.progress === 0 || frame.progress === 1 || steps.some(step => Math.abs(step - frame.progress) < 1e-6),
+  )
 const tableIds = (extraction: typeof before) =>
   extraction.entities
     .filter(entity => entity.kind === 'table')
@@ -85,9 +125,10 @@ test('in a frame sized to its content, the schema paints at one scale from its f
   expect(scales).toEqual(['1'])
 })
 
-test('scrubbing a new table forward and back keeps cards apart, links attached and endpoints neutral', async ({page}) => {
+test('scrubbing a new table forward and back keeps cards apart at rest, links attached and endpoints neutral', async ({page}) => {
   const renderer = await openRenderer(page, {renderer: 'database', before, after, progress: 0})
   const first = await geometry(renderer.frame)
+  const stacked: StackedFrame[] = []
   // Dense around the middle, where the default order makes room and brings the table in.
   const progresses = [...new Set([...samples(40), ...samples(100).filter(value => value > 0.3 && value < 0.8)])].toSorted((a, b) => a - b)
   for (const sequence of [progresses, progresses.toReversed()]) {
@@ -96,11 +137,7 @@ test('scrubbing a new table forward and back keeps cards apart, links attached a
       expect(frame.width, 'framing is stable').toBeCloseTo(first.width, 0)
       expect(frame.height, 'framing is stable').toBeCloseTo(first.height, 0)
       const visible = frame.tables.filter(table => table.opacity > 0.01)
-      for (const [index, a] of visible.entries()) {
-        for (const b of visible.slice(index + 1)) {
-          expect(overlaps(a, b), `${a.id} overlaps ${b.id} at ${progress}`).toBe(false)
-        }
-      }
+      stacked.push(stackedFrame(frame.tables, progress))
       for (const link of frame.links) {
         const dependent = `table:${link.key.replace(/^column:/u, '').split('.')[0]}`
         const card = frame.tables.find(table => table.id === dependent)!
@@ -132,6 +169,7 @@ test('scrubbing a new table forward and back keeps cards apart, links attached a
     ['showRelationships', 'toggle'],
   ])
   expect(state.steps.length).toBeGreaterThan(0)
+  expect(scrubStacking(stacked, state.steps)).toEqual([])
 })
 
 test('relationships can be hidden by the host, and selection flows both ways', async ({page}) => {
@@ -714,7 +752,7 @@ function drawnLinks(view: Element) {
   return issues
 }
 
-for (const name of ['prisma-shop', 'django-library']) {
+for (const name of ['prisma-shop', 'django-library', 'sql-commerce']) {
   for (const width of [1440, 390]) {
     test(`${name} at ${width}px: scrubbed both ways in 1% steps, every link leaves and enters its tables' sides, never doubles back, and its head touches the border`, async ({
       page,
@@ -734,7 +772,7 @@ for (const name of ['prisma-shop', 'django-library']) {
   }
 }
 
-for (const name of ['prisma-shop', 'django-library']) {
+for (const name of ['prisma-shop', 'django-library', 'sql-commerce']) {
   for (const width of [1440, 390]) {
     test(`${name} at ${width}px in diff mode: the union's links are drafted like a revision's, and every head touches its table's border`, async ({
       page,
@@ -797,3 +835,301 @@ test('an unchanged comparison says No schema changes in the Changes scope, and A
   await expect(state).toHaveCount(0)
   await expect(renderer.frame.locator('.database-table').first()).toBeVisible()
 })
+
+for (const width of [1440, 390]) {
+  test(`at ${width}px, a table that keeps its ID and moves to another namespace glides there drawn on top, its links with it, both ways`, async ({
+    page,
+  }) => {
+    test.setTimeout(240_000)
+    await page.setViewportSize({width, height: 900})
+    const mover = 'table:billing.tax_rates'
+    const [a] = story('sql-commerce')
+    // sql-commerce's Before with billing.tax_rates, keeping its ID, in fulfillment: past billing's neighbors.
+    const moved: Extraction = {
+      ...a,
+      entities: a.entities.map(entity => (entity.id === mover ? {...entity, data: {...entity.data, namespace: 'fulfillment'}} : entity)),
+    }
+    for (const [from, to] of [
+      [a, moved],
+      [moved, a],
+    ] as const) {
+      const renderer = await openRenderer(page, {renderer: 'database', before: from, after: to, progress: 0, comparisonMode: 'animated'})
+      const stacked: StackedFrame[] = []
+      const problems = new Set<string>()
+      const seen: {progress: number; box: Box; layers: {card: number; top: number; links: number[]; heads: number[]}}[] = []
+      await renderer.scrub(samples(100, {roundTrip: true}), async progress => {
+        const frame = await geometry(renderer.frame)
+        stacked.push(stackedFrame(frame.tables, progress))
+        const card = frame.tables.find(table => table.id === mover)
+        // It travels: drawn whole all the way, never fading out and back in.
+        if (card?.opacity !== 1) problems.add(`${mover} at opacity ${card?.opacity ?? 0} at ${progress}`)
+        if (!card) return
+        // Where it is painted: after every card that stays, and its keys and their heads over them too, while it moves.
+        const layers = await renderer.frame.locator('.database-canvas').evaluate((canvas, id) => {
+          const children = [...canvas.children]
+          // Where a layer of the canvas is painted: by z-index, then in document order.
+          const at = (element: Element | null) =>
+            element ? (Number(getComputedStyle(element).zIndex) || 0) * children.length + children.indexOf(element) : -1
+          const cards = [...canvas.querySelectorAll<HTMLElement>(':scope > .database-table')]
+          const own = cards.find(item => item.dataset.entityId === id) ?? null
+          const resting = cards.filter(item => item !== own).map(at)
+          const links = [...canvas.querySelectorAll<SVGGElement>(`[data-link-key][data-from="${id}"], [data-link-key][data-to="${id}"]`)]
+          const heads = [...canvas.querySelectorAll<SVGPathElement>('.database-arrowhead')].filter(head =>
+            links.some(link => link.dataset.linkKey === head.dataset.headOfLink),
+          )
+          const layerOf = (element: Element) => at(element.closest('.database-canvas > *'))
+          return {
+            card: at(own),
+            top: Math.max(-1, ...resting),
+            links: links.map(layerOf),
+            heads: heads.map(layerOf),
+          }
+        }, mover)
+        seen.push({progress, box: card, layers})
+      })
+      // Moving: away from where it rests at either end, as a host holding a step leaves it.
+      const rest = (progress: number) => seen.find(frame => frame.progress === progress)?.box
+      const [first, last] = [rest(0), rest(1)]
+      const away = (box: Box, place: Box | undefined) => place === undefined || Math.hypot(box.x - place.x, box.y - place.y) > 0.5
+      expect(first && last, 'drawn at either end').toBeTruthy()
+      const moving = seen.filter(frame => away(frame.box, first) && away(frame.box, last))
+      expect(moving.length, 'it moves over several frames').toBeGreaterThan(10)
+      for (const {progress, layers} of moving) {
+        if (layers.card <= layers.top) problems.add(`${mover} is drawn under a card that stays at ${progress}`)
+        for (const layer of [...layers.links, ...layers.heads]) {
+          if (layer <= layers.top) problems.add(`a key of ${mover} is drawn under a card that stays at ${progress}`)
+        }
+      }
+      expect([...problems].slice(0, 12)).toEqual([])
+      expect(scrubStacking(stacked)).toEqual([])
+    }
+  })
+}
+
+for (const width of [1440, 390]) {
+  test(`sql-commerce at ${width}px: scrubbed both ways in 1% steps, every visible table stays in its namespace's dotted box, and no two boxes overlap`, async ({
+    page,
+  }) => {
+    test.setTimeout(240_000)
+    await page.setViewportSize({width, height: 900})
+    const [a, b] = story('sql-commerce')
+    const namespaces = Object.fromEntries(
+      [...a.entities, ...b.entities].flatMap(entity => {
+        const name = (entity.data as {namespace?: unknown} | undefined)?.namespace
+        return typeof name === 'string' ? [[entity.id, name]] : []
+      }),
+    )
+    const renderer = await openRenderer(page, {renderer: 'database', before: a, after: b, progress: 0, comparisonMode: 'animated'})
+    const issues = new Set<string>()
+    await renderer.scrub(samples(100, {roundTrip: true}), async progress => {
+      const found = await renderer.frame.locator('.database-view').evaluate((view, names) => {
+        const problems: string[] = []
+        const boxes = new Map(
+          [...view.querySelectorAll<SVGRectElement>('.database-group-edge')]
+            .filter(rect => Number(rect.getAttribute('opacity')) > 0.05)
+            .map(rect => [rect.dataset.namespace ?? '', rect.getBoundingClientRect()]),
+        )
+        const within = (inner: DOMRect, outer: DOMRect) =>
+          inner.left >= outer.left - 0.5 &&
+          inner.right <= outer.right + 0.5 &&
+          inner.top >= outer.top - 0.5 &&
+          inner.bottom <= outer.bottom + 0.5
+        for (const card of view.querySelectorAll<HTMLElement>('.database-table')) {
+          const name = names[card.dataset.entityId ?? '']
+          if (!name || Number(getComputedStyle(card).opacity) < 0.05) continue
+          const box = boxes.get(name)
+          if (!box) problems.push(`${card.dataset.entityId} has no ${name} box`)
+          else if (!within(card.getBoundingClientRect(), box)) problems.push(`${card.dataset.entityId} is outside its ${name} box`)
+        }
+        const listed = [...boxes]
+        for (const [index, [name, box]] of listed.entries()) {
+          for (const [other, next] of listed.slice(index + 1)) {
+            if (box.left < next.right && next.left < box.right && box.top < next.bottom && next.top < box.bottom) {
+              problems.push(`${name} and ${other} overlap`)
+            }
+          }
+        }
+        return problems
+      }, namespaces)
+      for (const issue of found) issues.add(`${issue} at ${progress}`)
+    })
+    expect([...issues].slice(0, 12)).toEqual([])
+  })
+}
+
+/** One painted frame of a scope switch: the move's share of the way (`data-moved`, 1 at rest after it), and each opaque card's place. */
+interface SwitchFrame {
+  moved: number | undefined
+  cards: Record<string, {x: number; y: number; width: number}>
+  /** Each card drawn at all, in paint order, with its box on screen (the kit's `stackingFailures`). */
+  stack: StackedFrame['cards']
+  /** How the frame was framed, for a failure to say: the stage's and the document's scroll, heights and the canvas's offset. */
+  framing: string
+}
+
+/**
+ * Where a scope switch moves the picture other than by its own move: each card drawn whole is, in every frame from the
+ * one before the switch to the one after it, where the move's share of the way (`data-moved`) puts it, on the straight
+ * line from its first place to its last. The cards' boxes and the kept view's offset are both linear in that share,
+ * so anything else (a scroll, the schema re-centred in its stage, a host's late resize) is a jump of the whole picture.
+ * Returns, largest first, each card's farthest frame off its line by more than `tolerance` CSS px, in each switch.
+ */
+function framingJumps(frames: readonly SwitchFrame[], tolerance: number): string[] {
+  const problems: {off: number; text: string}[] = []
+  // Each switch: the frames it moves in, with the frame either side (share 0 before, 1 after). A host can paint no
+  // frame at rest between two switches (an idle frame isn't always drawn), so a share that falls back starts another.
+  const runs: [number, number][] = []
+  frames.forEach((frame, index) => {
+    if (frame.moved === undefined) return
+    const run = runs.at(-1)
+    const previous = frames[index - 1]?.moved
+    if (run?.[1] === index - 1 && previous !== undefined && frame.moved >= previous) run[1] = index
+    else runs.push([index, index])
+  })
+  for (const [number, [first, last]] of runs.entries()) {
+    const [ahead, behind] = [frames[first - 1], frames[last + 1]]
+    const window = [
+      ...(ahead ? [{...ahead, share: 0, at: 'before'}] : []),
+      ...frames.slice(first, last + 1).map((frame, index) => ({...frame, share: frame.moved ?? 0, at: `${index + 1}`})),
+      ...(behind ? [{...behind, share: 1, at: 'after'}] : []),
+    ]
+    const ids = new Set(window.flatMap(frame => Object.keys(frame.cards)))
+    for (const id of ids) {
+      const seen = window.flatMap(frame => {
+        const card = frame.cards[id]
+        return card ? [{share: frame.share, at: frame.at, card}] : []
+      })
+      const start = seen.reduce((a, b) => (b.share < a.share ? b : a))
+      const end = seen.reduce((a, b) => (b.share > a.share ? b : a))
+      const span = end.share - start.share
+      let worst = {off: 0, at: ''}
+      for (const {share, at, card} of seen) {
+        const t = span > 0 ? (share - start.share) / span : 0
+        const off = Math.hypot(
+          card.x - (start.card.x + (end.card.x - start.card.x) * t),
+          card.y - (start.card.y + (end.card.y - start.card.y) * t),
+        )
+        if (off > worst.off) worst = {off, at}
+      }
+      if (worst.off > tolerance) {
+        problems.push({off: worst.off, text: `switch ${number + 1}, frame ${worst.at}: ${id} ${Math.round(worst.off)} px off its move`})
+      }
+    }
+  }
+  return problems.toSorted((a, b) => b.off - a.off).map(problem => problem.text)
+}
+
+for (const width of [1440, 390]) {
+  test(`sql-commerce at ${width}px: switching Changes → All → Changes paints every frame at one scale, each card at one width, cards over others only on top while moving, and never moves the picture but by the move`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900})
+    await recordPaintedScales(page, '.database-content')
+    // Before every paint: the move's share of the way and each card drawn whole, with its place and width on screen.
+    await page.context().addInitScript(() => {
+      const frames: {
+        moved: number | undefined
+        cards: Record<string, {x: number; y: number; width: number}>
+        stack: {id: string; order: number; box: {left: number; top: number; right: number; bottom: number}}[]
+        framing: string
+      }[] = []
+      Object.assign(globalThis, {switchFrames: frames})
+      const record = () => {
+        const view = document.querySelector<HTMLElement>('.database-view')
+        const cards: Record<string, {x: number; y: number; width: number}> = {}
+        const stack: (typeof frames)[number]['stack'] = []
+        const all = [...document.querySelectorAll<HTMLElement>('.database-table')]
+        // Painted by z-index, then in document order.
+        const rank = (card: HTMLElement) => (Number(getComputedStyle(card).zIndex) || 0) * all.length + all.indexOf(card)
+        // Where the drawing places each card (from the canvas's corner): the kept view's offset, a scroll or a host's
+        // resize moves the whole picture, not a card, so it never reads as a card leaving its place.
+        const corner = document.querySelector('.database-canvas')?.getBoundingClientRect() ?? {left: 0, top: 0}
+        for (const card of all) {
+          const opacity = Number(getComputedStyle(card).opacity)
+          const box = card.getBoundingClientRect()
+          if (opacity > 0.01) {
+            const [x, y] = [box.left - corner.left, box.top - corner.top]
+            stack.push({
+              id: card.dataset.entityId ?? '',
+              order: rank(card),
+              box: {left: x, top: y, right: x + box.width, bottom: y + box.height},
+            })
+          }
+          if (opacity < 0.99) continue
+          cards[card.dataset.entityId ?? ''] = {x: box.left, y: box.top, width: box.width}
+        }
+        const moved = view?.dataset.moved
+        const canvas = view?.querySelector<HTMLElement>('.database-canvas')
+        const root = document.scrollingElement
+        const framing = view
+          ? `stage ${view.scrollLeft},${view.scrollTop} of ${view.clientHeight}/${view.scrollHeight}, document ${root?.scrollTop ?? 0} of ${innerHeight}, canvas ${canvas ? getComputedStyle(canvas).transform : 'none'}`
+          : ''
+        if (view) frames.push({moved: moved === undefined ? undefined : Number(moved), cards, stack, framing})
+        requestAnimationFrame(record)
+      }
+      requestAnimationFrame(record)
+    })
+    const [a, b] = story('sql-commerce')
+    const renderer = await openRenderer(page, {
+      renderer: 'database',
+      before: a,
+      after: b,
+      progress: 1,
+      comparisonMode: 'animated',
+      filter: {query: '', changesOnly: true, ids: null},
+    })
+    const view = renderer.frame.locator('.database-view')
+    const settled = async () => {
+      await expect(view).toHaveAttribute('data-moving', '')
+      await expect(view).not.toHaveAttribute('data-moving')
+    }
+    await expect(renderer.frame.locator('.database-table').first()).toBeVisible()
+    // From here: what opening drew isn't the switch's.
+    await renderer.frame.locator('body').evaluate(() => {
+      const recorded: unknown = Reflect.get(globalThis, 'switchFrames')
+      if (Array.isArray(recorded)) recorded.splice(0, recorded.length - 1)
+    })
+    await renderer.filter({query: '', changesOnly: false, ids: null, scope: null})
+    await settled()
+    await renderer.filter({query: '', changesOnly: true, ids: null})
+    await settled()
+    // Within a hair: the kit rounds a held zoom to its precision (`clampZoom`), a few millionths, for a frame.
+    const {scales} = await paintedScales(page, renderer.frame)
+    const drawn = scales.map(Number)
+    expect(Math.max(...drawn) / Math.min(...drawn), `the view never zooms across the switch: ${scales.join(', ')}`).toBeLessThan(1.001)
+    const frames = await renderer.frame.locator('body').evaluate((): SwitchFrame[] => {
+      const recorded: unknown = Reflect.get(globalThis, 'switchFrames')
+      return Array.isArray(recorded) ? recorded.filter((frame): frame is SwitchFrame => typeof frame === 'object' && frame !== null) : []
+    })
+    expect(frames.filter(frame => frame.moved !== undefined).length, 'both switches move over several frames').toBeGreaterThan(8)
+    // A card's text never changes size, so neither may its box.
+    const widths = new Map<string, Set<number>>()
+    for (const frame of frames) {
+      for (const [id, card] of Object.entries(frame.cards)) {
+        widths.set(id, (widths.get(id) ?? new Set()).add(Math.round(card.width * 2) / 2))
+      }
+    }
+    expect([...widths].filter(([, seen]) => seen.size > 1).map(([id, seen]) => `${id}: ${[...seen].join(', ')}`)).toEqual([])
+    // A pixel and a half: rounding of the card's box and of the offset to device pixels, and the move's share as
+    // rendered; a re-framing of the picture is tens to thousands of pixels.
+    const jumps = framingJumps(frames, 1.5)
+    // Cards keep apart at rest, and pass over one another only on top while they move.
+    const stacking = stackingFailures(
+      frames.map((frame, index) => ({
+        progress: frame.moved ?? 0,
+        cards: frame.stack,
+        label: `frame ${index}, moved ${frame.moved ?? '-'}`,
+      })),
+      // At rest: outside a switch, and in a switch's fades before and after its move (a share of 0 or 1), where every
+      // card is where a view rests it. That also parts two switches a host paints no frame at rest between.
+      (_, index) => {
+        const moved = frames[index]?.moved
+        return moved === undefined || moved <= 0 || moved >= 1
+      },
+    )
+    expect(stacking.slice(0, 12)).toEqual([])
+    // Each frame's share of the move and framing, for a failure to show what moved the picture.
+    const framings = frames.filter((frame, index) => frame.moved !== undefined || frames[index - 1]?.moved !== undefined)
+    expect(jumps.slice(0, 12), framings.map(frame => `${frame.moved ?? '-'} ${frame.framing}`).join('\n')).toEqual([])
+  })
+}

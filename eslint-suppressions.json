@@ -2576,9 +2576,6 @@
   "packages/renderers/database/src/interpolate.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 29
-    },
-    "ternaries/no-returned-after-if": {
-      "count": 1
     }
   },
   "packages/renderers/database/src/layout.ts": {
@@ -2604,9 +2601,6 @@
   "packages/renderers/database/src/links.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 8
-    },
-    "ternaries/no-returned-after-if": {
-      "count": 1
     }
   },
   "packages/renderers/database/src/measure.tsx": {
@@ -2616,7 +2610,7 @@
   },
   "packages/renderers/database/src/morph.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 16
+      "count": 6
     }
   },
   "packages/renderers/database/src/schema-keys.ts": {
@@ -2652,7 +2646,7 @@
       "count": 3
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 2
+      "count": 1
     },
     "ternaries/no-returned-after-if": {
       "count": 1

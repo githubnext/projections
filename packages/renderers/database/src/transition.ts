@@ -2,20 +2,24 @@ import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {
   createStagedTimeline,
+  scheduleSteps,
   statusParts,
   unitProgress,
   type ComparisonModel,
   type ScheduledStep,
   type StagedTimeline,
 } from '@githubnext/projections-renderer-kit'
-import {layoutStates} from './layout.js'
-import type {MeasureText, TextArea, TextChrome, TextRole} from './text.js'
+import {layoutStates, stagesPlan} from './layout.js'
+import type {LayoutPlan} from './layout-plan.js'
+import type {CardExtra, MeasureText, TextArea, TextChrome, TextRole} from './text.js'
 import type {SchemaLayout, SchemaModel} from './schema.js'
 import {fader} from './fading.js'
 import type {SchemaFrame} from './frame.js'
-import {selfLoopRoom, stageLinkShapes} from './links.js'
+import {stageLinkShapes} from './links.js'
+import {bracketReach, isBracket, loopRoom} from './brackets.js'
 import {drawnParts, fades, stagedModels, tagOrder} from './stages.js'
 import {frameTables, frameTags, type Placed, type Staged} from './interpolate.js'
+import {frameGroups} from './group-frames.js'
 import {frameLinks} from './interpolate-links.js'
 
 export interface DatabaseTransition {
@@ -40,6 +44,32 @@ export interface DatabaseTransitionOptions {
   measure?: MeasureText
   /** Widths that aren't text, read from the styles; the defaults match styles.css. */
   chrome?: TextChrome
+  /** The namespaces' order every scope of the comparison shares (`transitionNamespaces`); this model's own when absent. */
+  namespaces?: readonly string[] | undefined
+  /** The layout plan every scope of the comparison shares (`transitionPlan` of `scope.all`); this model's own when absent. */
+  plan?: LayoutPlan | undefined
+}
+
+/** Each card's status, from its row of the comparison: the room its header keeps for it. */
+function statusExtra(rows: ReturnType<typeof stagedModels>['rows']): (card: string) => CardExtra {
+  return card => ({status: rows.has(card) ? statusParts(rows.get(card)!).map(part => part.label) : []})
+}
+
+/**
+ * The plan the animated view of `all` lays its stages out with (`stagesPlan`), which a narrower scope of it takes too,
+ * so a card is as wide in every scope.
+ */
+export function transitionPlan(all: ComparisonModel, options: Omit<DatabaseTransitionOptions, 'plan'>): LayoutPlan {
+  const {rows, models} = stagedModels(all, createStagedTimeline(all, scheduleSteps(all)))
+  return stagesPlan(
+    models,
+    options.available,
+    options.links ?? true,
+    options.measure,
+    options.chrome,
+    statusExtra(rows),
+    options.namespaces,
+  )
 }
 
 /**
@@ -59,9 +89,16 @@ export function createDatabaseTransition(
   // Stages don't depend on the steps' windows: lay them out first, then time each step by the rows it adds and removes.
   const {rows, states, models, owner} = stagedModels(model, createStagedTimeline(model, schedule))
   const timeline = createStagedTimeline(model, schedule, {parts: drawnParts(models)})
-  const layouts = layoutStates(models, options.available, showLinks, options.measure, options.chrome, card => ({
-    status: rows.has(card) ? statusParts(rows.get(card)!).map(part => part.label) : [],
-  }))
+  const layouts = layoutStates(
+    models,
+    options.available,
+    showLinks,
+    options.measure,
+    options.chrome,
+    statusExtra(rows),
+    options.namespaces,
+    options.plan,
+  )
   const last = layouts.length - 1
   const windows = timeline.windows
   const mode = layouts[last]!.mode
@@ -83,7 +120,15 @@ export function createDatabaseTransition(
     const link = models.map(stage => stage.links.find(item => item.key === key)).find(Boolean)!
     return link.dependent === link.principal
   })
-  const width = Math.max(...layouts.map(layout => layout.width)) + (selfLinks && mode === 'columns' ? selfLoopRoom : 0)
+  // Every bracket's upright, in each stage, on its track (`bracketReach`).
+  const brackets = [...shapes].flatMap(([key, stages]) => {
+    const link = models.map(stage => stage.links.find(item => item.key === key)).find(Boolean)
+    return link ? stages.flatMap(shape => (shape && isBracket(link, shape.sides, shape.mode) ? [shape] : [])) : []
+  })
+  const width = Math.max(
+    Math.max(...layouts.map(layout => layout.width)) + (mode === 'columns' ? loopRoom(selfLinks) : 0),
+    bracketReach(brackets),
+  )
   const height = Math.max(...layouts.map(layout => layout.height))
 
   const transition = ((progress: number): SchemaFrame => {
@@ -93,7 +138,7 @@ export function createDatabaseTransition(
     const tables = frameTables(staged, t, stage, placed)
     const links = frameLinks(staged, t, stage, tables, placed)
     const tags = frameTags(staged, t, stage)
-    return {mode, width, height, tables, links, tags, stage}
+    return {mode, width, height, tables, links, tags, stage, groups: frameGroups(layouts, models, stage, tables)}
   }) as DatabaseTransition
   transition.timeline = timeline
   transition.models = models

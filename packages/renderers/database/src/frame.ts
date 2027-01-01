@@ -28,6 +28,8 @@ export interface FrameColumn {
   roleSource?: string
   /** A column's key marker, and the change of the constraint it stands for. */
   marker?: SchemaMarker & {change?: EntityChange<Entity>}
+  /** How present its marker is while a view change swaps it for another or none (`morphColumns`): wholly, unless set. */
+  markerOpacity?: number
   /** A key row's marker, columns and name. */
   key?: SchemaKeyRow
   /** The version a viewer reads at this point (switches halfway through the column's own step). */
@@ -47,6 +49,12 @@ export interface FrameTable {
   status: number
   opacity: number
   columns: FrameColumn[]
+  /**
+   * Drawn on top of the cards that stay, with its links, while it moves: a card that changes namespace,
+   * or one a view change carries across another's path. In `paintOrder`, after them, in a stacking order that holds for
+   * the whole move.
+   */
+  raised?: boolean
 }
 export interface FrameLink extends SchemaLink {
   /** Curved links run between ranks; orthogonal links follow a gutter lane or loop back to their own card. */
@@ -65,10 +73,18 @@ export interface FrameTag {
   opacity: number
   label: {from: string; to: string; mix: number}
 }
+/** A namespace's box round its tables, and how present it is. */
+export interface FrameGroup {
+  name: string
+  box: SchemaBox
+  opacity: number
+}
 export interface SchemaFrame {
   mode: SchemaLayoutMode
   width: number
   height: number
+  /** The namespaces' boxes, when the schema groups its tables by namespace. */
+  groups?: FrameGroup[]
   tables: FrameTable[]
   links: FrameLink[]
   tags: FrameTag[]
@@ -80,4 +96,10 @@ export interface SchemaFrame {
    * tags wrap it.
    */
   tagMove?: {origin: SchemaFrame; to: string[]; mix: number}
+  /**
+   * While the schema moves between two frames (`morphSchemaFrame`), which it draws in the new frame's bounds: where the
+   * tags under it start, between the two frames' heights as the cards move, so they glide with the schema's foot rather
+   * than jumping to the new one as the move starts.
+   */
+  tagsTop?: number
 }

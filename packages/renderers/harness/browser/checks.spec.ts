@@ -45,10 +45,7 @@ const graphMovingShape = movingShape(
  * The scenarios whose switch between the Changes scope and All still jumps (`scope-switch`), each with what jumps and
  * why, until its renderer moves it. Merged into `knownIssues`.
  */
-const scopeJumps: Record<string, string> = {
-  'database/laravel-helpdesk':
-    "Switching scope, the schema's natural height changes and the stage centres it again at once: a whole table and its rows shift about 30 px in one frame while the schema's own move (useFrameMorph) carries them within it.",
-}
+const scopeJumps: Record<string, string> = {}
 
 /**
  * The scenarios whose switch between the Changes scope and All jumps in a single element (a key's marker, a constraint
@@ -58,7 +55,7 @@ const scopeJumps: Record<string, string> = {
  */
 const unsettledScopeJumps: Record<string, string> = {
   ...Object.fromEntries(
-    ['drizzle-library', 'enum-value', 'ecto-storefront', 'go-orm-forge', 'prisma-shop', 'sql-circulation'].map(id => [
+    ['drizzle-library', 'enum-value', 'ecto-storefront', 'go-orm-forge', 'prisma-shop', 'sql-circulation', 'sql-commerce'].map(id => [
       `database/${id}`,
       "Switching scope, the schema draws a key's marker, a constraint row, a link or a table at its new place at once, in the frame it lays out the new scope in; the check reads it only when that frame is short enough.",
     ]),
@@ -189,15 +186,6 @@ const knownIssues: Record<string, Partial<Record<CheckId, string | ScopedIssue>>
       waives: wrapsAtBefore,
     },
   },
-  'database/sql-circulation': {
-    'neutral-endpoints': {
-      cause:
-        'Every stage shares one card width, from the ranks of all of them: the arriving circulation.renewals table adds a rank, so at Before the cards are narrower than Before alone draws them and the longest types (timestamp without time zone, circulation.checkout_state) wrap.',
-      waives: wrapsAtBefore,
-      // Linux's fonts still fit them on one line in the narrower cards; macOS's don't.
-      platforms: ['darwin'],
-    },
-  },
 }
 
 for (const [key, cause] of Object.entries(scopeJumps)) {
@@ -224,6 +212,7 @@ const routeShapeIssues: Readonly<Partial<Record<string, string>>> = {
   'database/sql-billing': databaseCorners,
   // Until database links take the kit's one route primitive (#821, part 2).
   'database/sql-circulation': databaseCorners,
+  'database/sql-commerce': databaseCorners,
   'graph/aspire-branches': averagedArrow,
   'graph/aspire-ordering': averagedArrow,
 }

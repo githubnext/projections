@@ -55,8 +55,14 @@ export interface Model {
   views: Item[]
 }
 
+/** The namespace an item in `schema` is written in: none in PostgreSQL's default `public`, as `database/v0` writes the default. */
+function writtenNamespace(schema: string | null): string | null {
+  return schema === 'public' ? null : schema
+}
+
 function entity(kind: string, schema: string | null, row: Row, data: Data): Item {
-  if (schema !== null) data.namespace = schema
+  const written = writtenNamespace(schema)
+  if (written !== null) data.namespace = written
   return {id: namedId(kind, schema, row.name), label: label(schema, row.name), at: row.at, data}
 }
 

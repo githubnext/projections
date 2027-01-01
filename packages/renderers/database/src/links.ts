@@ -10,6 +10,7 @@ import {
   type SchemaPoint,
 } from './schema.js'
 import type {FrameLink} from './frame.js'
+import {bracketRun, gapRight, isBracket} from './brackets.js'
 import {
   selfLoop,
   rowPortInset,
@@ -45,8 +46,9 @@ export function linkEnds(
   const edge = (box: SchemaBox, side: 'left' | 'right') => (side === 'left' ? box.x : box.x + box.width)
   const start = {x: edge(source, sides[0]), y: fromY}
   const end = {x: edge(target, sides[1]), y: toY}
-  const shape = mode === 'stack' || self ? 'orthogonal' : 'curved'
-  if (!self || mode !== 'columns') return {start, end, sides, shape}
+  const loop = self || sides[0] === sides[1]
+  const shape = mode === 'stack' || loop ? 'orthogonal' : 'curved'
+  if (!loop || mode !== 'columns') return {start, end, sides, shape}
   return {
     start,
     end,
@@ -194,8 +196,10 @@ export interface LinkShape {
  */
 function sidesOf(source: SchemaBox, target: SchemaBox, self: boolean, layoutMode: SchemaLayoutMode): Sides {
   if (layoutMode === 'stack') return ['left', 'left']
-  if (self) return ['right', 'right']
-  return target.x + target.width / 2 <= source.x + source.width / 2 ? ['left', 'right'] : ['right', 'left']
+  // A key between two cards of one column (two namespaces' tables, each ranked by its own keys) loops out as a self link does.
+  if (self || Math.abs(source.x - target.x) < 1) return ['right', 'right']
+  if (target.x + target.width / 2 <= source.x + source.width / 2) return ['left', 'right']
+  return ['right', 'left']
 }
 export const sideX = (box: SchemaBox, side: 'left' | 'right') => (side === 'left' ? box.x : box.x + box.width)
 
@@ -212,11 +216,13 @@ function drawnLinks(links: readonly SchemaLink[], layout: SchemaLayout) {
     const fromY = anchor(source, link.dependent, link.dependentColumn)
     const toY = anchor(target, link.principal, link.principalColumn)
     const start = {x: sideX(source, sides[0]), y: fromY}
+    // A loop's upright: a self link's beside its card; a bracket's at its gap's far side, which its track counts from.
+    const reach = isBracket(link, sides, layout.mode) ? gapRight(layout, start.x) : selfLoop
     const route =
-      self && layout.mode === 'columns'
+      (self || sides[0] === sides[1]) && layout.mode === 'columns'
         ? [
-            {x: start.x + selfLoop, y: fromY},
-            {x: start.x + selfLoop, y: toY},
+            {x: start.x + reach, y: fromY},
+            {x: start.x + reach, y: toY},
           ]
         : (layout.routes.get(link.key) ?? [])
     return [{link, source, target, self, sides, fromY, toY, start, route}]
@@ -259,12 +265,18 @@ function portedLinks(links: readonly SchemaLink[], layout: SchemaLayout) {
   })
 }
 
-/** The links a stage draws between ranks, as `linkTracks` takes them: in columns, every link but a self link's loop. */
+/** The links a stage draws between ranks, as `linkTracks` takes them: in columns, every link but a self link's loop, a bracket as its S (`bracketRun`). */
 function rankedLinks(ported: ReturnType<typeof portedLinks>, mode: SchemaLayoutMode): RankedLink[] {
   if (mode !== 'columns') return []
   return ported
     .filter(({self}) => !self)
-    .map(({link, sides, route, from, to}) => ({key: link.key, points: [from, ...route, to], axis: {x: sides[0] === 'left' ? -1 : 1, y: 0}}))
+    .map(({link, sides, route, from, to}) => {
+      if (isBracket(link, sides, mode)) {
+        const run = bracketRun(from, to, (route[0]?.x ?? from.x + schemaMetrics.rankGap) - from.x)
+        return {key: link.key, points: [run.start, run.end], axis: run.axis}
+      }
+      return {key: link.key, points: [from, ...route, to], axis: {x: sides[0] === 'left' ? -1 : 1, y: 0}}
+    })
 }
 
 /** Every link's drawing in each stage (undefined where a stage doesn't draw it). */

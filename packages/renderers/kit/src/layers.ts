@@ -173,8 +173,31 @@ export const graphLayers: LayerList = {
   ],
 }
 
+/**
+ * A drawing of positioned cards (the database renderer's canvas) while an animation carries a card over others
+ * (docs/guides/renderer-kit-scope-switches.md): the card in transit and its links are drawn over the cards that stay, in an order that holds for the
+ * whole move. Raised by z-index, so the document keeps its order and each card its element; each card's frame isolates
+ * its own stacking context, so nothing inside a card that stays reaches over one in transit.
+ */
+export const transitLayers: LayerList = {
+  title: 'Cards in transit',
+  base: 'resting-cards',
+  layers: [
+    {
+      name: 'transit-heads',
+      why: "The arrowheads of a card in transit's links, over it and the cards it passes, so each tip lies on its border.",
+    },
+    {name: 'transit-card', why: 'A card an animation carries over others, over the cards that stay.'},
+    {
+      name: 'transit-links',
+      why: "A card in transit's links, over the cards that stay, so they go with it where it passes over them.",
+    },
+    {name: 'resting-cards', why: 'The cards that stay where they are, with their links and arrowheads, in document order.'},
+  ],
+}
+
 /** The kit's lists other than a data table's, in the order the generated CSS and the guide set them out. */
-export const kitLayerLists: readonly LayerList[] = [frameLayers, graphLayers]
+export const kitLayerLists: readonly LayerList[] = [frameLayers, graphLayers, transitLayers]
 
 /** A family of lists: the custom property prefix their layers set, and the lists. */
 export interface LayerFamily {

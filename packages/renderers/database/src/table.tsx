@@ -31,7 +31,9 @@ import {ChangeLines, describeColumn, GlyphStatus, oneLine, type Wrap} from './ro
 import {placeAttributes, rowPlaces, runAttributes, type RowPlace} from './row-edges.js'
 import {presentsChange} from './drawn.js'
 import {FoldIcon, isOpenFold, useFoldAttributes} from './mass-folds.js'
-import {pixelTolerance} from './constants.js'
+import {namespaceNoun, pixelTolerance} from './constants.js'
+import {namespaceOf} from './groups.js'
+import {headerLabels} from './names.js'
 import {placingAliases} from './placing.js'
 
 /** What every row of one card is drawn with. */
@@ -193,12 +195,15 @@ function KeyRow({card, row, keyRow}: {card: Card; row: FrameColumn; keyRow: NonN
 function Marker({
   card,
   marker,
+  opacity,
   tint,
   emphasis,
   part = false,
 }: {
   card: Card
   marker: FrameColumn['marker']
+  /** How present it is while a view change swaps it (`FrameColumn.markerOpacity`). */
+  opacity?: number | undefined
   tint: number
   emphasis: number
   /** The key's change is its column's: drawn as a part of the row's change, in its text color, not a change of its own. */
@@ -215,7 +220,7 @@ function Marker({
         ? {'data-entity-id': marker.key, ...placingAliases(props.model, card.change.id, marker.key), onClick: select(props, marker.key)}
         : {})}
       data-change={part ? undefined : changed}
-      style={{'--emphasis': tint} as CSSProperties}
+      style={{'--emphasis': tint, ...(opacity === undefined ? {} : {opacity})} as CSSProperties}
     >
       {marker && (
         <>
@@ -334,7 +339,7 @@ function MassFoldRow({card, row}: {card: Card; row: FrameColumn}) {
 function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
   const selectControl = useSelectControl()
   const {props, rowBadges, wrap, text} = card
-  const {change: column, entity: version, top, height, opacity, marker, lines, slots, roleSource} = row
+  const {change: column, entity: version, top, height, opacity, marker, markerOpacity, lines, slots, roleSource} = row
   const fits = oneLine(slots?.[0] ?? height)
   const selected = props.selectedId === column.id
   const type = columnType(version)
@@ -374,7 +379,7 @@ function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
       {content(
         card,
         <>
-          <Marker card={card} marker={marker} tint={markerTint} emphasis={markerEmphasis} part={withColumn} />
+          <Marker card={card} marker={marker} opacity={markerOpacity} tint={markerTint} emphasis={markerEmphasis} part={withColumn} />
           {/* Name and type whole: on one line when the card has room, else each wraps and the type goes under the name. */}
           <RowText fits={fits}>
             <button type="button" className={`entity-link${text}`} {...selectControl(selected)} {...identifier}>
@@ -410,14 +415,32 @@ export function cardIcon(entity: Entity): 'table' | 'symbol' {
   return entity.kind === 'enum' ? 'symbol' : 'table'
 }
 
-/** A card's header: its subject icon and its name whole (wrapping where the frame is too narrow), its kind and its status. */
-function CardHeader({card, entity, header, status}: {card: Card; entity: Entity; header: number; status: number}) {
+/**
+ * A card's header: its subject icon and its name whole (wrapping where the frame is too narrow), its kind and its status;
+ * in a diff, a card renamed or moved to another namespace shows old → new (`headerNames`). In a schema grouped by
+ * namespace (`box`, the namespace whose box the card is drawn in), names leave out the box's namespace; the title and
+ * accessible name keep them whole.
+ */
+function CardHeader({
+  card,
+  entity,
+  header,
+  status,
+  box,
+}: {
+  card: Card
+  entity: Entity
+  header: number
+  status: number
+  box?: string | undefined
+}) {
   const selectControl = useSelectControl()
   const {props, diff, wrap, change, text} = card
   const headerFits = header <= textMetrics.header + pixelTolerance
   const view = entity.kind === 'view'
   const enumCard = entity.kind === 'enum'
-  const renamed = diff && change.before && change.after && change.before.label !== change.after.label ? change.before.label : undefined
+  const before = diff && change.before && change.after ? change.before : undefined
+  const {name, was, described, shortened} = headerLabels(entity, before, box)
   return (
     <header
       role="presentation"
@@ -430,20 +453,21 @@ function CardHeader({card, entity, header, status}: {card: Card; entity: Entity;
         type="button"
         className={`entity-link${text}`}
         {...selectControl(props.selectedId === change.id)}
-        {...(renamed ? {title: `${entity.label} (was ${renamed})`} : {})}
+        {...(was !== undefined || shortened ? {title: described} : {})}
+        {...(shortened ? {'aria-label': described} : {})}
         {...identifier}
       >
         <Icon name={cardIcon(entity)} className="database-header-icon" />
-        {renamed ? (
+        {was ? (
           <ValueChange
             layout={headerFits ? 'inline' : 'stacked'}
-            before={<Breakable lines={wrap('type', renamed, headerFits, 'header-pill')} text={renamed} />}
-            after={<Breakable lines={wrap('type', entity.label, headerFits, 'header-pill')} text={entity.label} />}
+            before={<Breakable lines={wrap('type', was, headerFits, 'header-pill')} text={was} />}
+            after={<Breakable lines={wrap('type', name, headerFits, 'header-pill')} text={name} />}
             className="database-change-values"
           />
         ) : (
           <span className="database-name pk-label">
-            <Breakable lines={wrap('name', entity.label, headerFits)} text={entity.label} />
+            <Breakable lines={wrap('name', name, headerFits)} text={name} />
           </span>
         )}
       </button>
@@ -467,6 +491,7 @@ function MassFoldCard({table, props, diff}: {table: SchemaFrame['tables'][number
       className={`database-table pk-frame database-mass-fold${props.selectedId === change.id ? ' selected' : ''}`}
       aria-label={entity.label}
       data-entity-id={change.id}
+      {...(table.raised === true ? {'data-in-transit': ''} : {})}
       {...useFoldAttributes(entity)}
       style={{left: box.x, top: box.y, width: box.width, height: box.height, opacity, ...(diff ? {'--emphasis': emphasis} : {})}}
       {...(diff ? changeMark(change) : {})}
@@ -490,6 +515,15 @@ function MassFoldCard({table, props, diff}: {table: SchemaFrame['tables'][number
 /** What a card is called to assistive technology: a view, an enum, or else a table. */
 const cardNouns: Partial<Record<string, string>> = {view: 'View', enum: 'Enum'}
 const cardNoun = (entity: Entity) => cardNouns[entity.kind] ?? 'Table'
+/**
+ * A card's name to assistive technology, with the namespace whose box it's drawn in: the box and its heading are
+ * decorative, so a screen reader learns a table's schema from the table. Where the schema isn't grouped (one namespace
+ * or none), the card is named as it was before namespaces.
+ */
+function cardName(entity: Entity, grouped: ReadonlySet<string>) {
+  const namespace = namespaceOf(entity)
+  return `${cardNoun(entity)} ${entity.label}${grouped.has(namespace) ? `, in the ${namespace}${namespaceNoun}` : ''}`
+}
 
 /** The component that draws a card's row, by what the row is: a fold of rows, a fold, an enum value, a key or a column. */
 function tableRow(card: Card, row: FrameColumn) {
@@ -499,12 +533,21 @@ function tableRow(card: Card, row: FrameColumn) {
   if (row.kind === 'key' && row.key) return <KeyRow key={row.change.id} card={card} row={row} keyRow={row.key} />
   return <ColumnRow key={row.change.id} card={card} row={row} />
 }
-export function Table({table, props, diff, wrap}: {table: SchemaFrame['tables'][number]; props: RendererProps; diff: boolean; wrap: Wrap}) {
-  if (isMassFold(table.change.id)) return <MassFoldCard table={table} props={props} diff={diff} />
-  return <SchemaCard table={table} props={props} diff={diff} wrap={wrap} />
+interface TableProps {
+  table: SchemaFrame['tables'][number]
+  props: RendererProps
+  diff: boolean
+  wrap: Wrap
+  /** The namespaces drawn as boxes: a card in one of them names it. */
+  grouped: ReadonlySet<string>
 }
 
-function SchemaCard({table, props, diff, wrap}: {table: SchemaFrame['tables'][number]; props: RendererProps; diff: boolean; wrap: Wrap}) {
+export function Table({table, props, diff, wrap, grouped}: TableProps) {
+  if (isMassFold(table.change.id)) return <MassFoldCard table={table} props={props} diff={diff} />
+  return <SchemaCard table={table} props={props} diff={diff} wrap={wrap} grouped={grouped} />
+}
+
+function SchemaCard({table, props, diff, wrap, grouped}: TableProps) {
   const {change, entity, box, header, status, opacity, columns} = table
   // Rows of a wholly added or removed table share its status rather than repeating it; the diff marks every row.
   const survives = change.before !== undefined && change.after !== undefined
@@ -525,8 +568,9 @@ function SchemaCard({table, props, diff, wrap}: {table: SchemaFrame['tables'][nu
   return (
     <section
       className={`${classes}${props.selectedId === change.id ? ' selected' : ''}`}
-      aria-label={`${cardNoun(entity)} ${entity.label}`}
+      aria-label={cardName(entity, grouped)}
       data-entity-id={change.id}
+      {...(table.raised === true ? {'data-in-transit': ''} : {})}
       style={{
         left: box.x,
         top: box.y,
@@ -538,7 +582,7 @@ function SchemaCard({table, props, diff, wrap}: {table: SchemaFrame['tables'][nu
       {...(diff ? changeMark(change) : {})}
     >
       {/* The name is data, shown whole: the card is sized for it, and where the frame is too narrow it wraps, with the kind and status under it. */}
-      <CardHeader card={card} entity={entity} header={header} status={status} />
+      <CardHeader card={card} entity={entity} header={header} status={status} box={grouped.size ? namespaceOf(entity) : undefined} />
       {columns.map(row => tableRow(card, row))}
       {!columns.length && (
         <div className="database-empty" style={{top: header}}>

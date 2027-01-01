@@ -1,21 +1,4 @@
 /*
- * Fills the frame (the kit's `useFrameFill`) and centres the schema, fitted to the stage inside the kit's stage padding
- * (`pk-stage`, the same on all four sides); a zoomed schema scrolls. `.database-zoom` takes the schema's drawn (scaled)
- * size and `.database-content` is the schema at its own size.
- */
-.database-view {
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-}
-.database-zoom {
-  margin: auto;
-  flex: none;
-}
-.database-content {
-  transform-origin: 0 0;
-}
-/*
  * Geometry here must match src/text.ts (`textMetrics`, `defaultChrome`): 38px one-line headers, rows of 16px lines with
  * 8px padding. Every name, type, key and value is data, shown whole: the layout measures it in these fonts, sizes cards
  * to fit it on one line where the frame has room, and otherwise wraps it at its <wbr> break points and grows the row.
@@ -63,6 +46,21 @@
   position: absolute;
   background: var(--raised);
   border: var(--projections-border-width) solid var(--divider);
+}
+/*
+ * Cards in transit: while a card moves over others (a table that changes namespace, or one a scope
+ * switch carries across another's path), its links are drawn over the cards that stay, it over them, and its arrowheads
+ * over it. Layered by z-index, so the document keeps its order and each card its element; each card's frame makes its
+ * own stacking context (`isolation`), so nothing inside a card that stays reaches over one in transit.
+ */
+.pk .database-canvas > .database-transit-links {
+  z-index: var(--pk-layer-transit-links);
+}
+.pk .database-table.pk-frame[data-in-transit] {
+  z-index: var(--pk-layer-transit-card);
+}
+.pk .database-canvas > .database-transit-heads {
+  z-index: var(--pk-layer-transit-heads);
 }
 :is(.database-table, .database-measure-card) header {
   position: static;

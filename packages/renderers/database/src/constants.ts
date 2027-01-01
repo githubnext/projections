@@ -118,6 +118,11 @@ export const textMetrics = {
 
 /** How long cards, rows and links move to a new layout of the schema. */
 export const moveMs = 320
+/**
+ * How long what a new layout of the schema drops fades out before the rest moves, and what it adds fades in after
+ * (`morphPhases`); a layout that only moves things takes no time for either.
+ */
+export const morphFadeMs = 160
 
 // links-view.tsx
 
@@ -220,3 +225,23 @@ export const moveFrames = 8
 export const moveEasePower = 3
 /** The least opacity at which a card counts toward where a view opens. */
 export const openingOpacity = 0.01
+
+// groups.ts, groups-view.tsx
+
+/**
+ * A namespace's box round its tables (`withGroups`), CSS px: the room inside its edge round its cards, above them for its
+ * heading, and between two namespaces' boxes. `headingBaseline` is the heading's baseline below the box's top.
+ */
+export const groupMetrics = {pad: 14, heading: 28, gap: 22, headingBaseline: 22} as const
+
+/** How far, CSS px, a namespace's band may still move before `columnsLayout` counts its bands settled. */
+export const bandTolerance = 0.5
+
+/**
+ * How present a card is, as a share of whole, when its namespace's box reaches all the way round it (`encloseMembers`):
+ * a box grows to a card fading in, and shrinks from one fading out, while it is still faint.
+ */
+export const groupReach = 0.2
+
+/** The word a namespace's heading follows its name with. */
+export const namespaceNoun = ' schema'

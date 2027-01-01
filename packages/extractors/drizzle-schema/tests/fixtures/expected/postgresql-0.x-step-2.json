@@ -26,7 +26,6 @@
     {
       "confidence": "authoritative",
       "data": {
-        "namespace": "public",
         "values": [
           "fiction",
           "history",
@@ -346,9 +345,7 @@
     },
     {
       "confidence": "authoritative",
-      "data": {
-        "namespace": "public"
-      },
+      "data": {},
       "evidence": [
         {
           "kind": "drizzle-schema",
@@ -482,9 +479,7 @@
     },
     {
       "confidence": "authoritative",
-      "data": {
-        "namespace": "public"
-      },
+      "data": {},
       "evidence": [
         {
           "kind": "drizzle-schema",
@@ -595,9 +590,7 @@
     },
     {
       "confidence": "authoritative",
-      "data": {
-        "namespace": "public"
-      },
+      "data": {},
       "evidence": [
         {
           "kind": "drizzle-schema",
@@ -901,9 +894,7 @@
     },
     {
       "confidence": "authoritative",
-      "data": {
-        "namespace": "public"
-      },
+      "data": {},
       "evidence": [
         {
           "kind": "drizzle-schema",
@@ -1133,9 +1124,7 @@
     },
     {
       "confidence": "authoritative",
-      "data": {
-        "namespace": "public"
-      },
+      "data": {},
       "evidence": [
         {
           "kind": "drizzle-schema",
@@ -1564,8 +1553,7 @@
       "confidence": "authoritative",
       "data": {
         "definition": "select \"genre\", count(*) as \"total\" from \"books\" group by \"books\".\"genre\"",
-        "materialized": true,
-        "namespace": "public"
+        "materialized": true
       },
       "evidence": [
         {
@@ -1584,8 +1572,7 @@
       "confidence": "authoritative",
       "data": {
         "definition": "select \"id\", \"title\" from \"books\" where \"books\".\"in_print\"",
-        "materialized": false,
-        "namespace": "public"
+        "materialized": false
       },
       "evidence": [
         {

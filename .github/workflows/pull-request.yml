@@ -90,6 +90,12 @@ on:
           (docs/setup/pull-request-comments.md)
         type: string
         default: github
+      locale:
+        description: >-
+          The language the images, animated images, html viewers and artifact pages are worded and formatted in, a
+          BCP 47 locale tag (de, pt-BR); empty words them in English (docs/setup/pull-request-comments.md)
+        type: string
+        default: ''
       allow-previous-release:
         description: >-
           Compare with the latest release when it's the version just before this workflow's own, while that version's
@@ -159,4 +165,5 @@ jobs:
       pr-artifact-art: ${{ inputs.pr-artifact-art }}
       max-width: ${{ inputs.max-width }}
       theme: ${{ inputs.theme }}
+      locale: ${{ inputs.locale }}
       allow-previous-release: ${{ inputs.allow-previous-release }}

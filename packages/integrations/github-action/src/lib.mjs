@@ -12,6 +12,7 @@ import {
   projectionId,
   writerProfile,
 } from './artifact.mjs'
+import {predatesLocale} from './locale.mjs'
 import {explainMaxWidth, maxWidthArguments} from './max-width.mjs'
 import {packRenderer} from './renderers.mjs'
 import {extractionPresence, extractionSize} from './presence.mjs'
@@ -490,9 +491,10 @@ export function predatesRendererBundle(result) {
 
 /**
  * Whether a CLI run refused an option a newer CLI takes, `--color-mode`, `--theme light,dark`, `--apng`,
- * `--no-pr-artifact-art` or `--renderer-bundle`, before doing anything.
+ * `--no-pr-artifact-art`, `--renderer-bundle` or `--locale`, before doing anything.
  */
 export const refusedOption = result =>
+  predatesLocale(result) ||
   predatesColorMode(result) ||
   predatesBothColorModes(result) ||
   predatesAnimation(result) ||

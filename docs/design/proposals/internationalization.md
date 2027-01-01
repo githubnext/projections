@@ -480,7 +480,9 @@ and its `expected.words` holds them where every SDK's are the same.
 browser's), and writes `--html` and `--pr-artifact` pages that keep it for every
 reader (`locale` in their data) and carry only the definition catalogs of its
 chain. Without it, images draw in English and pages follow their reader, as
-before. The Action's input and the comment's words are next.
+before. The compare command and the pull request workflow take a `locale` input,
+which they pass to every `show` they draw with; a CLI from before `--locale`
+draws in English. The comment's own words are next.
 
 **Checks.** The Action's input is documented and tested; a picture drawn with
 `--locale de` sets `lang` and the renderer's `locale`, and differs from the

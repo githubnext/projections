@@ -53,6 +53,10 @@ on:
         description: The theme the images are drawn in, a built-in theme's name or a theme seed's JSON; empty draws Projections' own
         type: string
         default: github
+      locale:
+        description: The language the images and pages are worded in, a BCP 47 locale tag; empty words them in English
+        type: string
+        default: ''
       allow-previous-release:
         description: Accept the latest release, the version just before the Action's, while the Action's own isn't published
         type: boolean
@@ -98,6 +102,7 @@ jobs:
           # Only 0 hugs the content (compare's empty); any other value reaches compare, which rejects a negative one.
           max-width: ${{ inputs.max-width != 0 && inputs.max-width || '' }}
           theme: ${{ inputs.theme }}
+          locale: ${{ inputs.locale }}
   comment:
     needs: compare
     # Without images: the comment links the comparison artifact, which holds them.

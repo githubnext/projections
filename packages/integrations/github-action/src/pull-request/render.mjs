@@ -21,6 +21,7 @@ import {
   snapshotIndex,
 } from '../lib.mjs'
 import {maxWidthInput} from '../max-width.mjs'
+import {showLocale} from '../locale.mjs'
 import {showTheme} from '../theme.mjs'
 import {animatesProjection, animateProjections, publishedAnimations} from './animations.mjs'
 import {
@@ -80,6 +81,10 @@ const maxWidth = maxWidthInput(environment.INPUT_MAX_WIDTH)
 // Projections' own. A CLI from before themes for images refuses it (`refuseTheme`), and draws in its own for the rest
 // of the run. The pull request artifact pages are always drawn in GitHub's.
 const imageTheme = showTheme(environment.INPUT_THEME, {onRefused: refuseTheme})
+// The language the images, recordings, viewers and pull request artifact pages are worded in, as `--locale`; empty
+// words them in English. A CLI from before --locale refuses it (`refuseLocale`), and words them in English for the
+// rest of the run.
+const imageLocale = showLocale(environment.INPUT_LOCALE, {onRefused: refuseLocale})
 rmSync(out, {recursive: true, force: true})
 rmSync(htmlOut, {recursive: true, force: true})
 mkdirSync(htmlOut, {recursive: true})
@@ -167,11 +172,13 @@ async function show(document, drawing, {timeout} = {}) {
 async function runShow(document, options, {timeout} = {}) {
   // Never --trust or --browser-no-sandbox: renderer code draws in the browser's sandbox. The only custom renderer is the
   // base's, as its push run packaged it (rendererArguments).
-  const result = await imageTheme.drawing(options, themed => {
-    const args = ['show', '--from', document, ...themed, ...rendererArguments]
-    console.log(`projections ${args.join(' ')}`)
-    return runBounded(cli, args, {cwd: work, env: {...environment, NO_COLOR: '1'}, timeout})
-  })
+  const result = await imageLocale.drawing(options, worded =>
+    imageTheme.drawing(worded, themed => {
+      const args = ['show', '--from', document, ...themed, ...rendererArguments]
+      console.log(`projections ${args.join(' ')}`)
+      return runBounded(cli, args, {cwd: work, env: {...environment, NO_COLOR: '1'}, timeout})
+    }),
+  )
   if (!predatesRendererBundle(result)) return result
   refuseCustomRenderers()
   return runShow(document, options, {timeout})
@@ -185,6 +192,13 @@ function refuseTheme() {
       'Projections compare',
       `Projections ${plan.cli} can't draw images in a theme, so they're drawn in Projections' own`,
     ),
+  )
+}
+
+/** A CLI from before --locale: it draws in English for the rest of the run, which the log says. */
+function refuseLocale() {
+  console.log(
+    annotation('warning', 'Projections compare', `Projections ${plan.cli} can't draw in a locale, so images and pages are in English`),
   )
 }
 

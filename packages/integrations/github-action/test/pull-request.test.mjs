@@ -2266,6 +2266,11 @@ if (colorModes.length > 1 && process.env.STAND_IN_COLOR_MODES === 'one') {
   process.stderr.write("error: invalid value '" + colorModes.join(',') + "' for '--theme <THEME>'\\n")
   process.exit(2)
 }
+// STAND_IN_LOCALE: old refuses --locale as a CLI from before it does.
+if (args.includes('--locale') && process.env.STAND_IN_LOCALE === 'old') {
+  process.stderr.write("error: unexpected argument '--locale' found\\n")
+  process.exit(2)
+}
 // STAND_IN_RENDERER: old refuses --renderer-bundle as a CLI from before it does.
 if (args.includes('--renderer-bundle') && process.env.STAND_IN_RENDERER === 'old') {
   process.stderr.write("error: unexpected argument '--renderer-bundle' found\\n")
@@ -2438,6 +2443,46 @@ test(
       namedIndex.projections[0].images.map(file => file.path),
       ['teams.light.png', 'teams.dark.png'],
     )
+    rmSync(directory, {recursive: true, force: true})
+  },
+)
+
+test(
+  'render words the images, viewers and pull request artifact pages in the locale input, and in English with a CLI from before it',
+  {skip: process.platform === 'win32' && 'Stands in for the CLI with a Node script'},
+  async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-render-'))
+    const document = JSON.stringify({projection: {title: 'Teams'}})
+    const render = (name, extra) =>
+      script('pull-request/render.mjs', {
+        PROJECTIONS_INPUTS: renderInputs(path.join(directory, name), [['teams', document]], 1),
+        RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+        INPUT_THEME: 'github',
+        INPUT_HTML: 'true',
+        INPUT_PR_ARTIFACTS: 'true',
+        ...extra,
+      })
+    const german = await render('german', {INPUT_LOCALE: ' de-CH '})
+    assert.equal(german.status, 0, german.stderr)
+    assert.match(german.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark --locale de-CH --theme github$/mu)
+    assert.match(german.stdout, /^projections show --from \S+ --html \S+ --locale de-CH --theme github$/mu)
+    assert.match(german.stdout, /^projections show --from \S+ --pr-artifact \S+ --locale de-CH$/mu)
+    // Empty words them in English: no --locale, as before.
+    const english = await render('english', {INPUT_LOCALE: ''})
+    assert.equal(english.status, 0, english.stderr)
+    assert.doesNotMatch(english.stdout, /--locale/u)
+    // Anything but a locale tag fails the step, naming the input, before anything is drawn.
+    const invalid = await render('invalid', {INPUT_LOCALE: 'de_DE'})
+    assert.notEqual(invalid.status, 0)
+    assert.match(invalid.stderr, /locale is a BCP 47 locale tag/u)
+    assert.doesNotMatch(invalid.stdout, /projections show/u)
+    // A CLI from before --locale refuses it: drawn again in English, the log says so once, and later runs don't ask.
+    const old = await render('old', {INPUT_LOCALE: 'de', STAND_IN_LOCALE: 'old'})
+    assert.equal(old.status, 0, old.stderr)
+    assert.equal(old.stdout.match(/can't draw in a locale, so images and pages are in English/gu)?.length, 1)
+    assert.match(old.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark --theme github$/mu)
+    assert.doesNotMatch(old.stdout, /--html \S+ --locale/u)
+    assert.doesNotMatch(old.stdout, /unexpected argument '--locale'/u)
     rmSync(directory, {recursive: true, force: true})
   },
 )

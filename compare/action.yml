@@ -74,6 +74,13 @@ inputs:
       {"light": {"background": …}, "dark": {…}}. Empty draws them in Projections' own. The pr-artifacts pages are always
       drawn in github. A CLI from before themes for images draws them in Projections' own, and the log says so.
     default: github
+  locale:
+    description: >-
+      The language the images, the animated images, the html viewers and the pr-artifacts pages are worded and
+      formatted in, a BCP 47 locale tag (de, pt-BR): renderers are told it, and each definition's catalogs say their
+      words in it, falling back to English for any they don't have. The pages keep it for every reader. Empty words
+      them in English (en-US). A CLI from before --locale words them in English, and the log says so.
+    default: ''
   retention-days:
     description: Days to keep the comparison artifact (0 uses the repository default)
     default: '0'
@@ -153,6 +160,7 @@ runs:
         INPUT_PR_ARTIFACT_ART: ${{ inputs.pr-artifact-art }}
         INPUT_MAX_WIDTH: ${{ inputs.max-width }}
         INPUT_THEME: ${{ inputs.theme }}
+        INPUT_LOCALE: ${{ inputs.locale }}
       run: node "$GITHUB_ACTION_PATH/../packages/integrations/github-action/src/pull-request/render.mjs"
     - id: upload
       if: steps.resolve.outputs.skip == 'false'

@@ -1783,10 +1783,11 @@ if (args[1] === 'view') {
   }
   await chmod(path.join(directory, 'bin/gh'), 0o755)
   await mkdir(path.join(directory, 'temp'))
-  const step = (await workflow('release-approval.yml')).jobs.draft.steps.find(
-    candidate => candidate.name === 'Draft the release with its notes',
-  )
-  const result = spawnSync('bash', ['-c', step.run], {
+  // The notes job writes the notes where the draft job downloads them ($RUNNER_TEMP/release), then the draft job runs.
+  const {jobs} = await workflow('release-approval.yml')
+  const write = jobs.notes.steps.find(candidate => candidate.name === 'Write the notes')
+  const step = jobs.draft.steps.find(candidate => candidate.name === 'Draft the release with its notes')
+  const result = spawnSync('bash', ['-c', `${write.run}\n${step.run}`], {
     cwd: directory,
     encoding: 'utf8',
     env: {
@@ -1807,15 +1808,23 @@ if (args[1] === 'view') {
 }
 
 test('once approved, the release is drafted with notes read from dist-manifest.json, shortened to fit, for announce to publish', async t => {
-  const {draft} = (await workflow('release-approval.yml')).jobs
-  assert.equal(draft.needs, 'approve', 'nothing is drafted before a person approves')
+  const {notes, draft} = (await workflow('release-approval.yml')).jobs
+  assert.equal(notes.needs, 'approve', 'nothing is written or drafted before a person approves')
+  assert.equal(draft.needs, 'notes')
+  // The release's notes script runs without write access; the job that drafts the release runs only gh.
+  assert.deepEqual(notes.permissions, {contents: 'read'})
   assert.deepEqual(draft.permissions, {contents: 'write'})
-  for (const step of draft.steps) {
+  assert.ok(!draft.steps.some(step => step.uses?.startsWith('actions/checkout@')), 'the draft job checks out nothing')
+  assert.ok(!draft.steps.some(step => step.run && /\bnode\b/u.test(step.run)), 'the draft job runs no Node')
+  for (const step of [...notes.steps, ...draft.steps]) {
     if (step.uses) assertLocked('release-approval.yml', step.uses)
     if (step.run) assert.equal(step.run.includes('${{'), false, 'Expressions must enter through environment, not shell text')
     if (step.uses?.startsWith('actions/checkout@')) assert.equal(step.with['persist-credentials'], false)
   }
-  assert.ok(draft.steps.some(step => step.with?.name === 'artifacts-dist-manifest' && step.with.path === 'manifest'))
+  assert.ok(notes.steps.some(step => step.with?.name === 'artifacts-dist-manifest' && step.with.path === 'manifest'))
+  // Not artifacts-*, which announce attaches to the release.
+  assert.ok(notes.steps.some(step => step.uses?.startsWith('actions/upload-artifact@') && step.with.name === 'release-notes'))
+  assert.ok(draft.steps.some(step => step.uses?.startsWith('actions/download-artifact@') && step.with.name === 'release-notes'))
 
   // Longer than GitHub allows a release, and than Linux allows one environment variable or argument (v0.3.5's were).
   const body = `## Release Notes\n\nAn intro.\n\n### Fixes\n\n${'- **A fix** (#1).\n'.repeat(8000)}\n## Install projections-cli 1.0.0\n\nThe installers.\n`

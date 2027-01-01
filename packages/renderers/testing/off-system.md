@@ -21,8 +21,8 @@ and `behaviorChecks`):
 <!-- check-groups:start -->
 
 - **Look**, which pass a marked subtree by and list it: `card-insets`,
-  `centred-pixels`, `chip-density`, `code-font`, `dashes-removed`,
-  `frame-edges`, `identifiers`, `label-centring`, `link-craft`, `link-shape`,
+  `centered-pixels`, `chip-density`, `code-font`, `dashes-removed`,
+  `frame-edges`, `identifiers`, `label-centering`, `link-craft`, `link-shape`,
   `mixed-treatments`, `nested-accents`, `palette`, `region-insets`, `spacing`,
   `stage-surface`, `status-bands`, `touching`, `type-scale`,
   `unchecked-surfaces`.

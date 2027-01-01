@@ -17,7 +17,8 @@
 # moves an action release.yml uses, finish it on the pull request's branch as CONTRIBUTING.md's dist note says.
 version: 2
 updates:
-  - package-ecosystem: npm
+  # Version updates are off (open-pull-requests-limit: 0), and a cooldown doesn't apply to security updates.
+  - package-ecosystem: npm # zizmor: ignore[dependabot-cooldown]
     directory: /
     schedule:
       interval: weekly
@@ -27,7 +28,7 @@ updates:
       npm-security:
         applies-to: security-updates
         patterns: ['*']
-  - package-ecosystem: cargo
+  - package-ecosystem: cargo # zizmor: ignore[dependabot-cooldown]
     directory: /
     schedule:
       interval: weekly

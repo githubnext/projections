@@ -73,7 +73,7 @@
         },
         "status": {"$ref": "#/$defs/projectionStatus"},
         "requiresTrust": {
-          "description": "Deprecated, and always false: every command but `projections pr` runs projections' code, as a test runner runs tests, so none needs `--trust`.",
+          "description": "Deprecated, and always false: every command runs projections' code, as a test runner runs tests, so none needs `--trust`.",
           "type": "boolean",
           "deprecated": true
         },

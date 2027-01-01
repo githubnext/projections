@@ -8,16 +8,16 @@ says so before each access, and one switch turns every access off
 
 ## What goes online, and when
 
-| Access                                                                                          | When                                                                               |
-| ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| [`projections pr`](pull-requests.md): the pull request's metadata, and a fetch of its commits   | The command                                                                        |
-| A host's Pull request… choice: `gh pr list`, and a fetch of the chosen head when it isn't here  | Opening the picker, and choosing one                                               |
-| CI's extractions of a commit ([CI artifacts](caches.md#ci-artifacts-as-a-source)), through `gh` | `--remote`                                                                         |
-| Verifying an `--artifact DIR`'s attestation                                                     | `--remote` beside `--artifact DIR` (a directory alone is read offline)             |
-| A commit's own Node packages, installed for a trusted extraction whose lockfiles differ         | `--trust` and `--remote`                                                           |
-| The files a partial clone (`git clone --filter`) lacks, fetched from its remote                 | Reading a revision whose files aren't here: the clone fetches them whatever you do |
-| A Helm chart's dependencies that its `charts/` directory lacks, for a chart a built-in renders  | `--trust` and `--remote`                                                           |
-| [Prepare steps](environments.md), extractors, renderer builds                                   | `--trust`: they are the repository's own code, and go online if they do            |
+| Access                                                                                                     | When                                                                               |
+| ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| [`projections pr`](pull-requests.md) (deprecated): the pull request's metadata, and a fetch of its commits | The command                                                                        |
+| A host's Pull request… choice: `gh pr list`, and a fetch of the chosen head when it isn't here             | Opening the picker, and choosing one                                               |
+| CI's extractions of a commit ([CI artifacts](caches.md#ci-artifacts-as-a-source)), through `gh`            | `--remote`                                                                         |
+| Verifying an `--artifact DIR`'s attestation                                                                | `--remote` beside `--artifact DIR` (a directory alone is read offline)             |
+| A commit's own Node packages, installed for a trusted extraction whose lockfiles differ                    | `--trust` and `--remote`                                                           |
+| The files a partial clone (`git clone --filter`) lacks, fetched from its remote                            | Reading a revision whose files aren't here: the clone fetches them whatever you do |
+| A Helm chart's dependencies that its `charts/` directory lacks, for a chart a built-in renders             | `--trust` and `--remote`                                                           |
+| [Prepare steps](environments.md), extractors, renderer builds                                              | `--trust`: they are the repository's own code, and go online if they do            |
 
 Each access the CLI starts prints one line on stderr first:
 

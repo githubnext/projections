@@ -10,13 +10,12 @@ use std::path::Path;
 /// project at `project`, in the checkout at `root`, doesn't have on `PATH`, or under the directory its granted home variable names. `variable`
 /// reads this process's environment.
 pub(crate) fn missing(root: &Path, project: &Path, definition: &Value, variable: impl Fn(&str) -> Option<String> + Copy) -> Vec<String> {
-    // Found as the extractor's own run finds it: every command's but `projections pr`'s runs projections' code, so it
-    // searches as a trusted run does.
+    // Found as the extractor's own run finds it: every command's runs projections' code, so it searches as a trusted
+    // run does.
     missing_as(root, project, definition, variable, crate::runtime::TRUSTED)
 }
 
-/// [`missing`], each program looked for as a `trusted` run finds it, or as a run without trust (`projections pr`'s)
-/// does.
+/// [`missing`], each program looked for as a `trusted` run finds it, or as a run without trust does.
 fn missing_as(
     root: &Path,
     project: &Path,
@@ -227,7 +226,7 @@ mod tests {
             std::fs::write(file, "").unwrap();
             executable(file);
         }
-        // Without trust (as `projections pr` runs), one in the repository, however it's named, isn't run.
+        // Without trust, one in the repository, however it's named, isn't run.
         let named = |python: &str| {
             let definition = json!({"extractor": "python-public-api", "inputs": {"python": python}});
             super::missing_as(project.path(), project.path(), &definition, none, false)

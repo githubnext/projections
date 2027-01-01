@@ -54,7 +54,7 @@ export const CandidateSchema = define(
       requiresTrust: Type.Boolean({
         deprecated: true,
         description:
-          "Deprecated, and always false: every command but `projections pr` runs projections' code, as a test runner runs tests, so none needs `--trust`.",
+          "Deprecated, and always false: every command runs projections' code, as a test runner runs tests, so none needs `--trust`.",
       }),
       prepares: Type.Optional(
         Type.Array(Type.String(), {
@@ -187,7 +187,7 @@ export const SweepProjectionSchema = define(
         Type.Boolean({
           deprecated: true,
           description:
-            "Deprecated, and always false: every command but `projections pr` runs projections' code, as a test runner runs tests, so none needs `--trust`.",
+            "Deprecated, and always false: every command runs projections' code, as a test runner runs tests, so none needs `--trust`.",
         }),
       ),
       error: Type.Optional(

@@ -49,7 +49,7 @@ These apply to every command.
 | [`projections bookmark`](#projections-bookmark) | List or run saved comparisons (.projections-bookmarks.json). |
 | [`projections bookmark list`](#projections-bookmark-list) | List the saved comparisons. |
 | [`projections bookmark run`](#projections-bookmark-run) | Compare saved comparisons, keeping each one's failure. |
-| [`projections pr`](#projections-pr) | Review a GitHub pull request without running its code. |
+| [`projections pr`](#projections-pr) | Deprecated: fetch a GitHub pull request's head and compare it, as git fetch and compare do. |
 | [`projections extractor`](#projections-extractor) | List or describe the built-in extractors. |
 | [`projections extractor list`](#projections-extractor-list) | The built-in extractors: what each reads and whether it runs repository code. |
 | [`projections extractor view`](#projections-extractor-view) | One built-in extractor: its inputs, schema, renderer and definition template. |
@@ -656,7 +656,7 @@ projections bookmark run [OPTIONS] [IDS]...
 
 ## `projections pr`
 
-Review a GitHub pull request without running its code.
+Deprecated: fetch a GitHub pull request's head and compare it, as git fetch and compare do.
 
 ```sh
 projections pr [OPTIONS] <NUMBER|URL>

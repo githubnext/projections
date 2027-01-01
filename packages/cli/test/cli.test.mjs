@@ -289,7 +289,7 @@ test('batch CLI preserves successful items, explicit unknown IDs and saved worki
 })
 
 test(
-  'native PR review stays untrusted and saves verifiable comparisons',
+  'deprecated PR review compares as compare does and saves verifiable comparisons',
   // On Windows the CLI runs gh.exe and git.exe, which /bin/sh stand-ins can't replace; the Rust suites' PR tests too.
   {skip: process.platform === 'win32' && 'Stands in for gh and git with /bin/sh scripts'},
   async t => {
@@ -315,20 +315,22 @@ test(
     const env = {...executionEnvironment(process.env), PATH: `${tools}${path.delimiter}${process.env.PATH}`}
     const cache = path.join(tools, 'cache')
     await mkdir(cache)
-    const review = JSON.parse(
-      await failed(
-        cli(root, ['pr', '42', '-R', 'example/tiny', '--cache', cache, '--id', 'files', '--id', 'services-node', '--json'], env),
-        /1 of the pull request's comparisons failed/u,
-      ),
+    const reviewed = await cli(
+      root,
+      ['pr', '42', '-R', 'example/tiny', '--cache', cache, '--id', 'files', '--id', 'services-node', '--json'],
+      env,
     )
-    assert.equal(review.execution, 'untrusted')
+    assert.match(reviewed.stderr, /projections pr is deprecated and will be removed in 0\.19\.0/u)
+    assert.match(reviewed.stderr, /git fetch origin pull\/42\/head, then projections compare main\.\.\.FETCH_HEAD/u)
+    const review = JSON.parse(reviewed.stdout)
+    assert.equal(review.execution, 'trusted')
     assert.equal(review.fork, true)
     assert.equal(review.site, undefined)
+    // The Node extractor runs, as it does under compare.
     assert.deepEqual(
       review.comparisons.results.map(item => item.status),
-      ['changed', 'error'],
+      ['changed', 'unchanged'],
     )
-    assert.equal(review.comparisons.results[1].diagnostics[0].code, 'TRUST_REQUIRED')
     await failed(cli(root, ['pr', '42', '-R', 'example/tiny', '--cache', cache, '--trust'], env), /unexpected argument/u)
     const comparison = path.join(root, 'review.json')
     await writeFile(comparison, JSON.stringify(review.comparisons.results[0].comparison))

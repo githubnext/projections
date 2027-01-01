@@ -1,5 +1,5 @@
 ```text
-Examples:
-  projections pr https://github.com/acme/service/pull/42
-  projections pr 42 -R acme/service --output pr.json   then, in VS Code, Projections: Open Artifact… on pr.json
+Instead, where main is the pull request's base branch:
+  git fetch origin pull/42/head
+  projections compare main...FETCH_HEAD
 ```

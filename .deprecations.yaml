@@ -157,7 +157,7 @@ deprecations:
   - id: cli-trust-flag
     kind: flag
     what: The `--trust` flag of `check`, `compare`, `show`, `enforce`, `prepare`, `bookmark run`, `explore`, `adopt`, `serve`, `mcp`, `view` and `view show`, which they accept and ignore, saying so once on stderr.
-    replacement: Nothing. Projections runs a repository's projections as a test runner runs its tests, so every command but `projections pr` runs their code; whether to run them at all is the host's choice.
+    replacement: Nothing. Projections runs a repository's projections as a test runner runs its tests, so every command runs their code; whether to run them at all is the host's choice.
     deprecated: 0.17.0
     remove: 0.19.0
     note: No tracking issue yet. Removing it makes `--trust` an unknown argument, as `--ci` became.
@@ -171,7 +171,7 @@ deprecations:
   - id: list-requires-trust
     kind: schema
     what: "`requiresTrust` and `rendererRequiresTrust` in `projections list --json`, `requiresTrust` in explore candidates (`cli/explore`) and swept projections (`cli/sweep`, `cli/sweep-line`), and in the Inspector's definition policies, candidates and sweeps, always false."
-    replacement: Nothing. Every command but `projections pr` runs projections' code, so none needs `--trust`.
+    replacement: Nothing. Every command runs projections' code, so none needs `--trust`.
     deprecated: 0.17.0
     remove: 0.19.0
     note: No tracking issue yet. The published v0 schemas keep the fields until v1 (packages/schemas/removed-in-v1.json); removing them here stops the CLI writing them once readers no longer require them.
@@ -181,3 +181,16 @@ deprecations:
       - {path: packages/cli/src/sweep/run.rs, contains: 'deprecations: list-requires-trust'}
       - {path: packages/cli/src/sweep/stops.rs, contains: 'deprecations: list-requires-trust'}
       - {path: packages/schemas/src/runner/api.ts, contains: 'deprecations: list-requires-trust'}
+
+  - id: cli-pr-command
+    kind: flag
+    what: "`projections pr`, which fetches a GitHub pull request's head into a disposable cache and compares it with its merge base, as `projections compare` does, warning on stderr that it is deprecated."
+    replacement: "Fetch the pull request's head and compare it: `git fetch origin pull/N/head`, then `projections compare main...FETCH_HEAD`. A pull request is a forge's, not Projections'."
+    deprecated: 0.17.0
+    remove: 0.19.0
+    note: No tracking issue yet. Removing it removes the `projections.pull-request` document's writer; its v0 schema stays published.
+    locations:
+      - {path: packages/cli/src/commands/review.rs, contains: 'deprecations: cli-pr-command'}
+      - {path: packages/cli/src/main.rs, contains: 'deprecations: cli-pr-command'}
+      - {path: packages/cli/src/pull_request.rs, contains: 'deprecations: cli-pr-command'}
+      - {path: packages/schemas/src/typebox/cli.ts, contains: 'deprecations: cli-pr-command'}

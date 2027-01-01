@@ -461,10 +461,11 @@ report.
 - **As Mermaid:** the comparison is a JSON document, so a short script can draw
   it as a Mermaid diagram for a pull request comment or a README:
   [Draw a comparison as Mermaid](https://github.com/githubnext/projections/blob/main/docs/guides/mermaid.md).
-- **Without CI:** [`projections pr <number>`](https://github.com/githubnext/projections/blob/main/docs/runner/pull-requests.md)
-  compares a pull request's merge base with its head on your machine, from Git
-  objects, without trusting the pull request's code. It's a local tool and
-  doesn't read CI's artifacts.
+- **Without CI:** `git fetch origin pull/<number>/head`, then
+  `projections compare main...FETCH_HEAD`, compares a pull request's merge base
+  with its head on your machine
+  ([comparing a pull request](https://github.com/githubnext/projections/blob/main/docs/runner/pull-requests.md)). It doesn't read CI's
+  artifacts.
 
 ## Comparing a pull request
 

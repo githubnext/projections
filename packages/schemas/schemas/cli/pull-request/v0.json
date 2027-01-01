@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.projections.githubnext.com/cli/pull-request/v0.json",
   "title": "CLI pull request review",
-  "description": "A pull request reviewed without running its code, with the base's definitions (`projections pr --json`).",
+  "description": "A pull request's head compared with its merge base, as `projections compare` does, with the base's definitions (`projections pr --json`). Deprecated with `projections pr`, which is removed in 0.19.0 (deprecations: cli-pr-command).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -30,7 +30,13 @@
     "head": {"type": "string"},
     "mergeBase": {"type": "string"},
     "fork": {"type": "boolean"},
-    "execution": {"type": "string", "const": "untrusted"},
+    "execution": {
+      "description": "How the comparison ran: `trusted` from 0.17, as every command runs projections' code, as a test runner runs tests; `untrusted` before.",
+      "anyOf": [
+        {"type": "string", "const": "trusted"},
+        {"type": "string", "const": "untrusted"}
+      ]
+    },
     "definition": {"type": "string", "const": "base"},
     "changedProjections": {
       "type": "array",

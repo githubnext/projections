@@ -2,7 +2,7 @@
 
 # CLI pull request review
 
-A pull request reviewed without running its code, with the base's definitions (`projections pr --json`). The schema is published at its ID, `https://schemas.projections.githubnext.com/cli/pull-request/v0.json`; it is generated from TypeBox
+A pull request's head compared with its merge base, as `projections compare` does, with the base's definitions (`projections pr --json`). Deprecated with `projections pr`, which is removed in 0.19.0 (deprecations: cli-pr-command). The schema is published at its ID, `https://schemas.projections.githubnext.com/cli/pull-request/v0.json`; it is generated from TypeBox
 definitions into [`packages/schemas/schemas/cli/pull-request/v0.json`](../../../packages/schemas/schemas/cli/pull-request/v0.json).
 
 ## Document
@@ -18,7 +18,7 @@ definitions into [`packages/schemas/schemas/cli/pull-request/v0.json`](../../../
 | `head` | string | Yes |  |
 | `mergeBase` | string | Yes |  |
 | `fork` | boolean | Yes |  |
-| `execution` | `"untrusted"` | Yes |  |
+| `execution` | `"trusted"` or `"untrusted"` | Yes | How the comparison ran: `trusted` from 0.17, as every command runs projections' code, as a test runner runs tests; `untrusted` before. |
 | `definition` | `"base"` | Yes |  |
 | `changedProjections` | array of object | Yes |  |
 | `comparisons` | [CLI batch](cli-batch.md) | Yes |  |

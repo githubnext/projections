@@ -35,7 +35,7 @@ Look at a codebase:
 See how a change reshapes it:
   compare     Compare two revisions, or one revision with the working tree
   bookmark    List or run saved comparisons
-  pr          Review a GitHub pull request without running its code
+  pr          Deprecated: fetch a pull request's head and compare it, as git fetch and compare do
 
 Reference:
   extractor   List or describe the built-in extractors
@@ -124,7 +124,8 @@ enum Commands {
     /// List or run saved comparisons (.projections-bookmarks.json)
     #[command(subcommand)]
     Bookmark(Bookmark),
-    /// Review a GitHub pull request without running its code
+    // Deprecated: removed in 0.19.0 (deprecations: cli-pr-command).
+    /// Deprecated: fetch a GitHub pull request's head and compare it, as git fetch and compare do
     Pr(PullRequest),
     /// List or describe the built-in extractors
     #[command(subcommand)]

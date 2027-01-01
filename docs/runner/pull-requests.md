@@ -1,39 +1,57 @@
-# Untrusted pull request review
+# Comparing a pull request
+
+To compare a GitHub pull request on your machine, fetch its head and compare it
+from its merge base with the base branch:
+
+```sh
+git fetch origin pull/42/head
+projections compare main...FETCH_HEAD
+```
+
+`main...FETCH_HEAD` compares from the merge base of `main` (the pull request's
+base branch) and the fetched head, as the pull request does. Projections runs
+the projections' code on both revisions as a test runner runs tests, so compare
+pull requests you'd run the tests of.
+
+## `projections pr` (deprecated)
 
 ```sh
 projections pr 42 -R example/application --id files --output /tmp/new-pr-review.json
 projections pr https://github.com/example/application/pull/42
 ```
 
-This command lets you inspect a GitHub pull request without running any code
-from it. Pass either a pull request number or a full URL. A URL identifies the
-host and repository automatically; for a bare number, specify
-`-R [HOST/]OWNER/REPO` (defaulting to `github.com`) or let the CLI fall back to
-your checkout's `origin` remote. Repository names may start with `.`, `_`, or
-`-` (for example `owner/.github`), while extra path segments and bare `.` or
-`..` names are rejected.
+`projections pr` is deprecated, and removed in 0.19.0: a pull request is a
+forge's, not Projections', whose core knows Git. It prints a warning saying so,
+then does what the commands above do: it fetches the pull request's head and
+compares it with its merge base as `projections compare` does, running the
+projections' code as every command does. Use the two commands above instead.
+
+Pass either a pull request number or a full URL. A URL identifies the host and
+repository automatically; for a bare number, specify `-R [HOST/]OWNER/REPO`
+(defaulting to `github.com`) or let the CLI fall back to your checkout's
+`origin` remote. Repository names may start with `.`, `_`, or `-` (for example
+`owner/.github`), while extra path segments and bare `.` or `..` names are
+rejected.
 
 The CLI fetches the pull request with bounded `gh api` and Git invocations,
-using your existing GitHub authentication only to download the data. There is no
-`--trust` flag. The resulting `projections.pull-request` (version 0) document
-records the exact base and head commits along with their computed merge base,
-then compares merge-base to head **untrusted**, using the merge base's
-definitions (`"definition": "base"`).
+using your existing GitHub authentication only to download the data. The
+resulting `projections.pull-request` (version 0) document records the exact base
+and head commits along with their computed merge base, then compares merge base
+to head, using the merge base's definitions (`"definition": "base"`). Its
+`execution` is `trusted`, as every command runs projections' code; a document an
+earlier release wrote says `untrusted`.
 
 Only definitions committed at the merge base and head count: `pr` never reads
 your checkout's working tree, so a projection you have adopted but not committed
-isn't compared. Commit its definition to the base branch to review pull requests
-with it. When neither revision defines any projections, `pr` fails with a
-message naming both commits, rather than reporting an empty review. A projection
-named with `--id` that neither revision defines fails with a message saying
-where `pr` looked.
+isn't compared. Commit its definition to the base branch to compare pull
+requests with it. When neither revision defines any projections, `pr` fails with
+a message naming both commits, rather than reporting an empty comparison. A
+projection named with `--id` that neither revision defines fails with a message
+saying where `pr` looked.
 
 `changedProjections` lists every projection whose definition or component code
 the pull request modifies, along with its notices; any projection newly added by
-the pull request is shown at the head revision alone (`head-only`). Parser-only
-installed adapters can run normally, whereas repository executables and
-tool-running adapters report explicit per-item `TRUST_REQUIRED` errors without
-discarding valid sibling projections.
+the pull request is shown at the head revision alone (`head-only`).
 
 By default the command prints each comparison as text. Pass `--json` to print
 the review document, or `--output FILE` to write it to a new file that you can

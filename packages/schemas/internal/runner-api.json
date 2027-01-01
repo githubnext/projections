@@ -174,7 +174,7 @@
               "renderer": {"type": "string"},
               "requiresTrust": {
                 "type": "boolean",
-                "description": "Always false: every command but `projections pr` runs projections' code (deprecations: list-requires-trust)."
+                "description": "Always false: every command runs projections' code (deprecations: list-requires-trust)."
               },
               "prepares": {
                 "type": "array",
@@ -297,7 +297,7 @@
                       "status": {"enum": ["ready", "trust", "failed", "blocked"]},
                       "requiresTrust": {
                         "type": "boolean",
-                        "description": "Always false: every command but `projections pr` runs projections' code (deprecations: list-requires-trust)."
+                        "description": "Always false: every command runs projections' code (deprecations: list-requires-trust)."
                       },
                       "error": {"type": "string"},
                       "needs": {
@@ -872,11 +872,11 @@
               "id": {"type": "string"},
               "requiresTrust": {
                 "type": "boolean",
-                "description": "Always false: every command but `projections pr` runs projections' code (deprecations: list-requires-trust)."
+                "description": "Always false: every command runs projections' code (deprecations: list-requires-trust)."
               },
               "rendererRequiresTrust": {
                 "type": "boolean",
-                "description": "Always false: every command but `projections pr` runs projections' code (deprecations: list-requires-trust)."
+                "description": "Always false: every command runs projections' code (deprecations: list-requires-trust)."
               },
               "rendererDevServer": {
                 "type": "string",

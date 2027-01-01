@@ -50,7 +50,7 @@
       "required": ["code", "message", "diagnostics"],
       "properties": {
         "code": {
-          "description": "What failed. `TRUST_REQUIRED` comes only from `projections pr`, which runs no repository code: every other command runs projections' code, as a test runner runs tests.",
+          "description": "What failed. `TRUST_REQUIRED` is deprecated: no command reports it any more, as every command runs projections' code, as a test runner runs tests.",
           "enum": [
             "TRUST_REQUIRED",
             "INSTALL_NEEDS_NETWORK",

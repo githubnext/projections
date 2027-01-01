@@ -238,14 +238,15 @@ try {
         },
       },
     )
-    assert.equal(pr.status, 1, pr.stderr)
-    assert.match(pr.stderr, /1 of the pull request's comparisons failed/u)
+    assert.equal(pr.status, 0, pr.stderr)
+    assert.match(pr.stderr, /projections pr is deprecated/u)
     const prReview = JSON.parse(pr.stdout)
     assert.equal(prReview.mergeBase, prBase)
-    assert.equal(prReview.execution, 'untrusted')
+    assert.equal(prReview.execution, 'trusted')
+    // Its Node extractor runs, as it does under compare.
     assert.deepEqual(
       prReview.comparisons.results.map(item => item.status),
-      ['changed', 'error'],
+      ['changed', 'unchanged'],
     )
     assert.equal(prReview.site, undefined)
   }
@@ -487,7 +488,7 @@ try {
       nativeComparison: true,
       batches: true,
       workingTreeBookmarks: true,
-      controlledUntrustedPr: controlledPr,
+      controlledPr,
       savedDocuments: true,
       installedInspectorAssetsAndJobs: true,
       offlineReview: true,

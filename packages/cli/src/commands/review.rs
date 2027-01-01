@@ -1,4 +1,5 @@
-//! `bookmark` and `pr`: saved comparisons and pull request reviews.
+//! `bookmark` and `pr`: saved comparisons and pull request comparisons (`pr` is deprecated: deprecations:
+//! cli-pr-command).
 
 use std::{
     io::{self, Write},
@@ -118,9 +119,21 @@ fn pull_request_target(directory: &Path, target: &str, repository: Option<&str>)
     Ok((repository, number, host))
 }
 
-/// `pr`: reviews a GitHub pull request without running its code.
+/// What `pr` prints on stderr, first: the command is deprecated, and the two commands that do what it does, for pull
+/// request `number` (deprecations: cli-pr-command).
+fn pr_deprecation(number: &str) -> String {
+    format!(
+        "projections: warning: projections pr is deprecated and will be removed in 0.19.0: a pull request is a forge's, not Projections'. It fetches the pull request's head and compares it as projections compare does, so run those instead: git fetch origin pull/{number}/head, then projections compare main...FETCH_HEAD (main being the pull request's base branch)"
+    )
+}
+
+/// `pr`: fetches a GitHub pull request's head and compares it with its merge base, as `compare` does (deprecations:
+/// cli-pr-command).
 pub fn pull_request(directory: &Path, args: PullRequest) -> Result<()> {
-    let (repository, number, host) = pull_request_target(directory, &args.target, args.repository.as_deref())?;
+    let target = pull_request_target(directory, &args.target, args.repository.as_deref());
+    let named = target.as_ref().map_or_else(|_| "N".to_owned(), |(_, number, _)| number.to_string());
+    eprintln!("{}", pr_deprecation(&named));
+    let (repository, number, host) = target?;
     let cancel = Arc::new(AtomicBool::new(false));
     install_cancellation_for(cancel.clone())?;
     let review = pull_request::review(&repository, number, &host, args.cache.as_deref(), &args.ids, cancel)?;
@@ -129,17 +142,14 @@ pub fn pull_request(directory: &Path, args: PullRequest) -> Result<()> {
         &args.format,
         || {
             format!(
-                "{host}/{repository}#{number}, compared without running its code:\n{}",
+                "{host}/{repository}#{number}: fetched its head and compared it with its merge base, as projections compare does:\n{}",
                 render::batch(&review["comparisons"])
             )
         },
         &[],
     )?;
     reported(review["comparisons"]["failed"] == 0, || {
-        format!(
-            "{} of the pull request's comparisons failed; execution stays untrusted",
-            review["comparisons"]["failed"]
-        )
+        format!("{} of the pull request's comparisons failed", review["comparisons"]["failed"])
     })?;
     Ok(())
 }

@@ -84,7 +84,7 @@ impl AcquisitionStopped {
             }
         };
         format!(
-            "{why} Compare it in a clone of the repository instead: git fetch origin {base} pull/{number}/head:refs/remotes/origin/pr/{number}, then projections compare {base}...origin/pr/{number} {selection} (without --trust, as projections pr runs).",
+            "{why} Compare it in a clone of the repository instead: git fetch origin {base} pull/{number}/head:refs/remotes/origin/pr/{number}, then projections compare {base}...origin/pr/{number} {selection}.",
             number = self.number,
             base = self.base,
             selection = self.selection
@@ -116,6 +116,9 @@ impl std::fmt::Display for AcquisitionStopped {
 
 impl std::error::Error for AcquisitionStopped {}
 
+/// Fetches pull request `number` of `repository` on `host` into a disposable cache and compares its merge base with its
+/// head, as `projections compare` does, with the merge base's definitions: the `projections.pull-request` document
+/// (deprecations: cli-pr-command).
 pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, ids: &[String], cancel: Arc<AtomicBool>) -> Result<Value> {
     ensure!(
         Regex::new(r"^[a-zA-Z0-9][a-zA-Z0-9-]{0,99}/[a-zA-Z0-9._-]{1,100}$")?.is_match(repository)
@@ -231,7 +234,10 @@ pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, i
         }
     });
     let result = (|| -> Result<Value> {
-        let mut runner = Runner::new(temporary.path().to_owned(), false);
+        // The comparison runs projections' code, as every command's does. The cache is deleted afterwards and has no
+        // checkout, so a commit's files are copied afresh for each extraction that needs them, never kept in a workspace.
+        let mut runner =
+            Runner::new(temporary.path().to_owned(), crate::runtime::TRUSTED).with_workspace(Some(crate::workspaces::Strategy::Fresh));
         runner.cancel = acquisition.cancel.clone();
         let remote = format!("https://{host}/{repository}.git");
         let base_ref = format!("{base}:refs/projections/base");
@@ -303,7 +309,7 @@ pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, i
             .collect();
         let review = json!({"format":"projections.pull-request","version":0,"repository":repository,"number":number,"url":expected,
             "base":base,"head":head,"mergeBase":merge_base,"fork":metadata["base"]["repo"]["id"]!=metadata["head"]["repo"]["id"],
-            "execution":"untrusted","definition":"base","changedProjections":changed,"comparisons":comparisons});
+            "execution":"trusted","definition":"base","changedProjections":changed,"comparisons":comparisons});
         Ok(review)
     })();
     active.store(false, Ordering::SeqCst);

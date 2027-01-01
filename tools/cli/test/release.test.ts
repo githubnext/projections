@@ -13,6 +13,7 @@ import {CreditError} from '../src/lib/changelog-credit.ts'
 import {distAllowance, releaseBodyLimit} from '../src/lib/release-notes.ts'
 import {isRecord, isString, optional, parseJson, recordOf, shape} from '../src/lib/guards.ts'
 import {listReleaseAdvisories} from '../src/lib/release-advisories.ts'
+import {approvalPending, provenanceProblems} from '../../scripts/release-provenance.mjs'
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 
@@ -572,4 +573,59 @@ test('pending removals are reported at their own entries when the removed list c
   } finally {
     rmSync(root, {recursive: true, force: true})
   }
+})
+
+const provenance = {
+  tag: 'v0.4.0',
+  commit: 'a'.repeat(40),
+  branches: [
+    {name: 'main', status: 'ahead'},
+    {name: 'release/0.4', status: 'diverged'},
+  ],
+  deployments: [{ref: 'v0.4.0', sha: 'a'.repeat(40), state: 'success'}],
+}
+
+test("a release tag's commit is acted on only when a branch holds it and its release deployment succeeded", () => {
+  assert.deepEqual(provenanceProblems(provenance), [])
+  assert.deepEqual(provenanceProblems({...provenance, branches: [{name: 'main', status: 'identical'}]}), [])
+  assert.deepEqual(
+    provenanceProblems({
+      ...provenance,
+      branches: [
+        {name: 'main', status: 'diverged'},
+        {name: 'release/0.4', status: 'ahead'},
+      ],
+    }),
+    [],
+  )
+  const offBranch = provenanceProblems({
+    ...provenance,
+    branches: [
+      {name: 'main', status: 'behind'},
+      {name: 'release/0.4', status: 'diverged'},
+    ],
+  })
+  assert.equal(offBranch.length, 1)
+  assert.match(offBranch.join('\n'), /isn't on main, release\/0\.4/u)
+})
+
+test('only a successful release deployment of the same tag at the same commit approves it', () => {
+  for (const deployment of [
+    {ref: 'v0.4.0', sha: 'a'.repeat(40), state: 'failure'},
+    {ref: 'v0.4.0', sha: 'a'.repeat(40), state: undefined},
+    {ref: 'v0.3.9', sha: 'a'.repeat(40), state: 'success'},
+    {ref: 'v0.4.0', sha: 'b'.repeat(40), state: 'success'},
+  ]) {
+    const problems = provenanceProblems({...provenance, deployments: [deployment]})
+    assert.equal(problems.length, 1, JSON.stringify(deployment))
+    assert.match(problems.join('\n'), /never approved/u)
+  }
+  assert.equal(provenanceProblems({...provenance, deployments: []}).length, 1)
+})
+
+test("a release deployment that hasn't finished is waited on, and a finished one isn't", () => {
+  const waiting = {...provenance, deployments: [{ref: 'v0.4.0', sha: 'a'.repeat(40), state: 'in_progress'}]}
+  assert.equal(approvalPending(waiting), true)
+  assert.equal(approvalPending(provenance), false)
+  assert.equal(approvalPending({...provenance, deployments: [{ref: 'v0.4.0', sha: 'a'.repeat(40), state: 'failure'}]}), false)
 })

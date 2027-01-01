@@ -120,6 +120,9 @@ exclude = [
   # and dist (`dist plan`, in CI's release-config job).
   ".considered.yaml",
   "dist-workspace.toml",
+  # zizmor's configuration: SchemaStore's catalog points it at a schema on raw.githubusercontent.com, outside the
+  # allowed domains below. zizmor validates it as it loads it, in CI's workflow-lint job.
+  ".github/zizmor.yml",
   # Generated, and checked byte for byte against their generators: the rules language manifest
   # (tools/cli/src/lib/generated.ts) and the engine's data rules (`npm run generate --workspace
   # @githubnext/projections-schemas -- --check`). The verification fixtures, also generated (the
@@ -525,6 +528,11 @@ schema = "./packages/schemas/internal/sdk-protocol.json"
 # The scope-globs family's cases are protocol cases, generated (packages/cli/src/runtime/scope/corpus.rs).
 [[schemas.associations]]
 file = "packages/schemas/fixtures/sdk/scope-globs.json"
+schema = "./packages/schemas/internal/sdk-protocol.json"
+
+# The declared-paths family's cases are protocol cases too, with links and files beside the revision.
+[[schemas.associations]]
+file = "packages/schemas/fixtures/sdk/declared-paths.json"
 schema = "./packages/schemas/internal/sdk-protocol.json"
 
 [[schemas.associations]]

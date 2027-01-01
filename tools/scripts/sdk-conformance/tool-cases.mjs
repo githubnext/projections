@@ -10,11 +10,14 @@ import {wordsVerdict} from './words.mjs'
  * Why a failures case whose tools were given and wrote `secrets` fails: its report repeats one, or isn't a failure with
  * the exit status expected. What the SDK says instead is its own.
  */
-/** Whether `given` can't run here: its tools or child process are sh scripts, which Windows can't run. */
-export const unrunnable = given => Boolean(given.tools || given.child) && process.platform === 'win32'
+/**
+ * Whether `given` can't run here: its tools or child process are sh scripts, which Windows can't run, or it is about
+ * POSIX alone (`posix`), such as a file whose name holds a `\`, which Windows can't hold.
+ */
+export const unrunnable = given => Boolean(given.tools || given.child || given.posix) && process.platform === 'win32'
 
-/** What a summary line adds for `unrun` cases left out for want of a POSIX shell. */
-export const unrunNote = unrun => (unrun > 0 ? ` (${unrun} more need a POSIX shell, which Windows hasn't)` : '')
+/** What a summary line adds for `unrun` cases left out: they need a POSIX system, or links Windows won't make here. */
+export const unrunNote = unrun => (unrun > 0 ? ` (${unrun} more can't run on this system)` : '')
 
 /** What follows the shared words in a summary that names an error's type: ` with ` and a name, without spaces or colons. */
 const TYPE_NAMED = /^ with [^\s:]{1,256}$/u

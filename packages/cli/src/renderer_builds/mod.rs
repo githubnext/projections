@@ -160,6 +160,8 @@ pub struct RendererBuilds {
     records: Option<PathBuf>,
     /// The most entries a scan of a renderer's sources visits.
     scan_limit: usize,
+    /// How long a `build.command` may run before it's stopped: [`constants::COMMAND_TIMEOUT`], shorter in a test.
+    command_timeout: std::time::Duration,
     builds: Mutex<HashMap<String, Build>>,
     /// The projections whose build had failed when it was stopped: showing one again builds it again.
     failed: Mutex<HashSet<String>>,
@@ -182,11 +184,20 @@ impl RendererBuilds {
             trust,
             records,
             scan_limit,
+            command_timeout: constants::COMMAND_TIMEOUT,
             builds: Mutex::new(HashMap::new()),
             failed: Mutex::new(HashSet::new()),
             sequence: watch::Sender::new(0),
             transitions: Mutex::new(()),
         })
+    }
+
+    /// `builds` whose `build.command` is stopped after `timeout` rather than [`constants::COMMAND_TIMEOUT`].
+    #[cfg(test)]
+    fn with_command_timeout(builds: Arc<Self>, timeout: std::time::Duration) -> Arc<Self> {
+        let mut builds = Arc::into_inner(builds).expect("renderer builds not yet shared");
+        builds.command_timeout = timeout;
+        Arc::new(builds)
     }
 
     fn bump(&self) -> u64 {

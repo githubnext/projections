@@ -4,7 +4,10 @@ use std::{
     collections::BTreeMap,
     io::{BufRead, BufReader, Read},
     process::Stdio,
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 
 use serde_json::Value;
@@ -12,7 +15,7 @@ use serde_json::Value;
 use super::process::{kill, kill_forcefully, program};
 use super::{
     Build, BuildState, MAX_LINE, MAX_LINES, Phase, Plan, RendererBuilds, build_script,
-    constants::{BUILD, COMMAND_TIMEOUT, KILL_GRACE},
+    constants::{BUILD, KILL_GRACE},
     plan_sources, read_build_line,
 };
 use crate::supervision::Group;
@@ -211,8 +214,10 @@ impl RendererBuilds {
             }
         }
         self.line(projection, id, &format!("> {shown}"));
+        // Set once the build runs past its time and is stopped for it, which its record then says.
+        let stopped = Arc::new(AtomicBool::new(false));
         if plan.command.is_some() {
-            self.time_out(projection, id, child.id());
+            self.time_out(projection, id, child.id(), stopped.clone());
         }
         let readers: Vec<Box<dyn Read + Send>> = [
             child.stdout.take().map(|out| Box::new(out) as Box<dyn Read + Send>),
@@ -237,7 +242,7 @@ impl RendererBuilds {
         std::thread::spawn(move || {
             let status = child.wait().ok();
             if let Some(status) = status {
-                recorded.ended(status);
+                recorded.settled(status, stopped.load(Ordering::SeqCst));
             }
             let code = status.and_then(|status| status.code());
             // On Windows its job ends what it left running, before its output is drained, so nothing it left holds the
@@ -302,11 +307,12 @@ impl RendererBuilds {
         }
     }
 
-    /// Stops a run of a `build.command` still running after [`COMMAND_TIMEOUT`], and says so.
-    fn time_out(self: &Arc<Self>, projection: &str, id: u64, pid: u32) {
-        let (builds, projection) = (self.clone(), projection.to_owned());
+    /// Stops a run of a `build.command` still running after its time ([`RendererBuilds::command_timeout`]), and says so,
+    /// setting `stopped` first.
+    fn time_out(self: &Arc<Self>, projection: &str, id: u64, pid: u32, stopped: Arc<AtomicBool>) {
+        let (builds, projection, timeout) = (self.clone(), projection.to_owned(), self.command_timeout);
         std::thread::spawn(move || {
-            std::thread::sleep(COMMAND_TIMEOUT);
+            std::thread::sleep(timeout);
             let running = {
                 let builds = builds.builds.lock().unwrap_or_else(|e| e.into_inner());
                 builds
@@ -319,8 +325,9 @@ impl RendererBuilds {
             builds.note(
                 &projection,
                 id,
-                &format!("The build was stopped after {} seconds.", COMMAND_TIMEOUT.as_secs()),
+                &format!("The build was stopped after {} seconds.", timeout.as_secs()),
             );
+            stopped.store(true, Ordering::SeqCst);
             kill(pid);
             // Whatever ignores being asked to stop is stopped.
             std::thread::sleep(KILL_GRACE);

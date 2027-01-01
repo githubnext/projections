@@ -9,7 +9,7 @@ use std::{
     path::{Path, PathBuf},
     process::ExitStatus,
     sync::{
-        Mutex, OnceLock,
+        Arc, Mutex, OnceLock,
         atomic::{AtomicBool, AtomicU64, Ordering},
     },
 };
@@ -30,7 +30,47 @@ static REPOSITORY: OnceLock<PathBuf> = OnceLock::new();
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
 /// The latest [`MOST_KEPT_STARTS`] starts, oldest first.
-static STARTS: Mutex<VecDeque<Entry>> = Mutex::new(VecDeque::new());
+static STARTS: History = History::new(MOST_KEPT_STARTS);
+
+/// The latest starts, oldest first, at most so many.
+struct History {
+    entries: Mutex<VecDeque<Entry>>,
+    limit: usize,
+}
+
+impl History {
+    const fn new(limit: usize) -> Self {
+        Self {
+            entries: Mutex::new(VecDeque::new()),
+            limit,
+        }
+    }
+
+    fn entries(&self) -> std::sync::MutexGuard<'_, VecDeque<Entry>> {
+        self.entries.lock().unwrap_or_else(|error| error.into_inner())
+    }
+
+    /// Keeps `entry`, letting go of the oldest past the limit.
+    fn push(&self, entry: Entry) {
+        let mut entries = self.entries();
+        entries.push_back(entry);
+        while entries.len() > self.limit {
+            entries.pop_front();
+        }
+    }
+
+    /// Sets how `started` went, while this history still holds it.
+    fn settle(&self, started: &Started, outcome: Outcome) {
+        if let Some(entry) = self.entries().iter_mut().find(|entry| entry.started.number == started.number) {
+            entry.outcome = outcome;
+        }
+    }
+
+    /// Its starts, oldest first, one line each.
+    fn lines(&self) -> Vec<String> {
+        self.entries().iter().map(|entry| entry.started.line(&entry.outcome)).collect()
+    }
+}
 
 /// Says each start on stderr for the rest of this process: `--verbose`.
 pub fn set_verbose(verbose: bool) {
@@ -68,19 +108,20 @@ pub(crate) fn ended(status: ExitStatus) -> String {
     }
 }
 
-#[derive(Clone, Debug)]
-struct Entry {
+/// What a start was, which its record and its [`Start`] share: whatever the history has let go of, its end can still
+/// be said.
+#[derive(Debug)]
+struct Started {
     number: u64,
     program: String,
     purpose: String,
     directory: Option<PathBuf>,
-    outcome: Outcome,
 }
 
-impl Entry {
-    /// One line that says it: `process 3: /usr/bin/git (Git) in .: exited with 0`.
-    fn line(&self) -> String {
-        let outcome = match &self.outcome {
+impl Started {
+    /// One line that says it with `outcome`: `process 3: /usr/bin/git (Git) in .: exited with 0`.
+    fn line(&self, outcome: &Outcome) -> String {
+        let outcome = match outcome {
             Outcome::Running => "started".to_owned(),
             Outcome::Ended(ended) => ended.clone(),
             Outcome::TimedOut => "timed out and was stopped".to_owned(),
@@ -95,6 +136,13 @@ impl Entry {
             self.number, self.program, self.purpose
         )
     }
+}
+
+/// A start in the history, with how it went as far as it is known.
+#[derive(Debug)]
+struct Entry {
+    started: Arc<Started>,
+    outcome: Outcome,
 }
 
 /// `directory` as a start's record shows it: relative to `repository` when it is in it (`.` for its root), else whole.
@@ -113,23 +161,24 @@ fn shown(directory: &Path, repository: Option<&Path>) -> String {
     }
 }
 
-/// A start the code that made it may say the end of.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Start(u64);
+/// A start the code that made it may say the end of. It keeps what it was, so its end is said under `--verbose`
+/// however many starts came after it; only the history they're listed in is bounded.
+#[derive(Clone)]
+pub(crate) struct Start(Arc<Started>, &'static History);
 
 impl Start {
     /// It ended with `status`.
-    pub(crate) fn ended(self, status: ExitStatus) {
-        update(self.0, Outcome::Ended(ended(status)));
+    pub(crate) fn ended(&self, status: ExitStatus) {
+        update(self, Outcome::Ended(ended(status)));
     }
 
     /// It ran past its time and was stopped.
-    pub(crate) fn timed_out(self) {
-        update(self.0, Outcome::TimedOut);
+    pub(crate) fn timed_out(&self) {
+        update(self, Outcome::TimedOut);
     }
 
     /// It ended with `status`, stopped for running past its time when `timed_out`.
-    pub(crate) fn settled(self, status: ExitStatus, timed_out: bool) {
+    pub(crate) fn settled(&self, status: ExitStatus, timed_out: bool) {
         if timed_out {
             self.timed_out();
         } else {
@@ -140,46 +189,44 @@ impl Start {
 
 /// Records a start of `program` for `purpose` in `directory`, and says it under `--verbose`.
 pub(super) fn record(program: &OsStr, purpose: &str, directory: Option<PathBuf>, outcome: Outcome) -> Start {
-    let entry = Entry {
+    record_in(&STARTS, program, purpose, directory, outcome)
+}
+
+/// [`record`] in `history`.
+fn record_in(history: &'static History, program: &OsStr, purpose: &str, directory: Option<PathBuf>, outcome: Outcome) -> Start {
+    let started = Arc::new(Started {
         number: NEXT.fetch_add(1, Ordering::SeqCst),
         program: program.to_string_lossy().into_owned(),
         purpose: purpose.to_owned(),
         directory,
+    });
+    say(&started.line(&outcome));
+    history.push(Entry {
+        started: started.clone(),
         outcome,
-    };
-    let number = entry.number;
-    say(&entry);
-    let mut starts = STARTS.lock().unwrap_or_else(|error| error.into_inner());
-    starts.push_back(entry);
-    while starts.len() > MOST_KEPT_STARTS {
-        starts.pop_front();
-    }
-    Start(number)
+    });
+    Start(started, history)
 }
 
-/// Records how start `number` went, and says it under `--verbose`.
-fn update(number: u64, outcome: Outcome) {
-    let mut starts = STARTS.lock().unwrap_or_else(|error| error.into_inner());
-    if let Some(entry) = starts.iter_mut().find(|entry| entry.number == number) {
-        entry.outcome = outcome;
-        say(entry);
-    }
+/// Says how `start` went under `--verbose`, whether or not its history still holds it, and records it there if it
+/// does. Returns the line it says.
+fn update(start: &Start, outcome: Outcome) -> String {
+    let Start(started, history) = start;
+    let line = started.line(&outcome);
+    say(&line);
+    history.settle(started, outcome);
+    line
 }
 
-fn say(entry: &Entry) {
+fn say(line: &str) {
     if verbose() {
-        eprintln!("projections: {}", entry.line());
+        eprintln!("projections: {line}");
     }
 }
 
 /// The starts this process has recorded, oldest first, one line each, as `--verbose` says them.
 pub(crate) fn listed() -> Vec<String> {
-    STARTS
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .iter()
-        .map(Entry::line)
-        .collect()
+    STARTS.lines()
 }
 
 #[cfg(test)]
@@ -212,6 +259,83 @@ mod tests {
         assert!(line.contains(&format!(": {} (", found.display())), "the program as found: {line}");
         assert!(line.ends_with(": exited with 0"), "{line}");
         assert!(line.contains(&format!(" in {}: ", directory.path().display())), "{line}");
+    }
+
+    /// The line the history holds for the start whose purpose is `purpose`, if it holds one.
+    fn line_for(purpose: &str) -> Option<String> {
+        listed().into_iter().find(|line| line.contains(&format!("({purpose})")))
+    }
+
+    // A program run to its end is recorded as started while it runs, not only once it ends: a probe that hangs, a
+    // clone or `taskkill` shows up at once.
+    #[cfg(unix)]
+    #[test]
+    fn a_program_run_to_its_end_is_recorded_as_started_while_it_runs() {
+        let directory = tempfile::tempdir().unwrap();
+        let release = directory.path().join("release");
+        let waits = format!("while [ ! -e '{}' ]; do sleep 0.02; done; echo done", release.display());
+        let (status, output) = ("test a running status", "test a running output");
+        let running = [status, output].map(|purpose| {
+            let waits = waits.clone();
+            std::thread::spawn(move || {
+                let mut launch = super::super::launch("sh", purpose);
+                launch.args(["-c", &waits]);
+                match purpose {
+                    "test a running status" => launch
+                        .stdout(std::process::Stdio::null())
+                        .status()
+                        .map(|status| (status, Vec::new())),
+                    _ => launch.output().map(|output| (output.status, output.stdout)),
+                }
+            })
+        });
+        for purpose in [status, output] {
+            let mut line = None;
+            for _ in 0..500 {
+                line = line_for(purpose);
+                if line.is_some() {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            let line = line.expect("recorded while it runs");
+            assert!(line.ends_with(": started"), "{line}");
+        }
+        std::fs::write(&release, "").unwrap();
+        let [by_status, by_output] = running.map(|thread| thread.join().unwrap().unwrap());
+        assert!(by_status.0.success() && by_status.1.is_empty());
+        // `output` collects stdout, as `Command::output` does.
+        assert_eq!((by_output.0.success(), by_output.1.as_slice()), (true, &b"done\n"[..]));
+        for purpose in [status, output] {
+            assert!(line_for(purpose).unwrap().ends_with(": exited with 0"));
+        }
+    }
+
+    // A long-lived program's end is said however many starts came after it, past the history's bound.
+    #[test]
+    fn a_start_the_history_let_go_of_still_says_its_end() {
+        static HISTORY: History = History::new(2);
+        let early = record_in(&HISTORY, OsStr::new("/bin/browser"), "browser", None, Outcome::Running);
+        for _ in 0..2 {
+            record_in(
+                &HISTORY,
+                OsStr::new("/bin/git"),
+                "Git",
+                None,
+                Outcome::Ended("exited with 0".into()),
+            );
+        }
+        assert!(
+            HISTORY.lines().iter().all(|line| line.contains("(Git)")),
+            "the history let go of it"
+        );
+        assert_eq!(
+            update(&early, Outcome::TimedOut),
+            format!(
+                "process {}: /bin/browser (browser) in an unknown directory: timed out and was stopped",
+                early.0.number
+            )
+        );
     }
 
     #[test]

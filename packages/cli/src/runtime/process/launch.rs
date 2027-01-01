@@ -19,7 +19,28 @@ pub(crate) struct Launch {
     purpose: String,
     /// Why a bare name wasn't found on `PATH`, which starting it says.
     missing: Option<String>,
+    /// The standard streams asked for, applied when it starts: each way of starting it has its own defaults, as
+    /// [`Command`]'s own do.
+    streams: Streams,
 }
+
+/// Standard input, output and error, each as asked for, or `None` for the way of starting it to choose.
+#[derive(Default)]
+struct Streams {
+    stdin: Option<Stdio>,
+    stdout: Option<Stdio>,
+    stderr: Option<Stdio>,
+}
+
+/// What a standard stream is when nothing asked for one: [`Launch::spawn`] and [`Launch::status`] inherit all three,
+/// and [`Launch::output`] reads nothing from stdin and collects the other two, as [`Command`] does.
+type Defaults = [fn() -> Stdio; 3];
+
+/// [`Launch::spawn`]'s and [`Launch::status`]'s defaults.
+const INHERITED: Defaults = [Stdio::inherit, Stdio::inherit, Stdio::inherit];
+
+/// [`Launch::output`]'s defaults.
+const COLLECTED: Defaults = [Stdio::null, Stdio::piped, Stdio::piped];
 
 /// `program`, to start for `purpose` (a few words: `Git`, `ask Go its version`). A bare name (`open`, `cp`) is found
 /// on this process's `PATH` as [`super::which`] finds it, never in the directory the CLI runs in; a path starts as it
@@ -39,6 +60,7 @@ pub(crate) fn launch(program: impl AsRef<OsStr>, purpose: impl Into<String>) -> 
         command,
         purpose: purpose.into(),
         missing,
+        streams: Streams::default(),
     }
 }
 
@@ -83,17 +105,17 @@ impl Launch {
     }
 
     pub(crate) fn stdin(&mut self, stdin: impl Into<Stdio>) -> &mut Self {
-        self.command.stdin(stdin);
+        self.streams.stdin = Some(stdin.into());
         self
     }
 
     pub(crate) fn stdout(&mut self, stdout: impl Into<Stdio>) -> &mut Self {
-        self.command.stdout(stdout);
+        self.streams.stdout = Some(stdout.into());
         self
     }
 
     pub(crate) fn stderr(&mut self, stderr: impl Into<Stdio>) -> &mut Self {
-        self.command.stderr(stderr);
+        self.streams.stderr = Some(stderr.into());
         self
     }
 
@@ -110,6 +132,33 @@ impl Launch {
 
     /// Starts it, recorded as started: say how it ended with the [`Start`] returned.
     pub(crate) fn spawn(&mut self) -> io::Result<(Child, Start)> {
+        self.start(INHERITED)
+    }
+
+    /// Runs it to its end, collecting its output: recorded as started once it has, then with how it ended.
+    pub(crate) fn output(&mut self) -> io::Result<Output> {
+        let (child, recorded) = self.start(COLLECTED)?;
+        let output = child.wait_with_output()?;
+        recorded.ended(output.status);
+        Ok(output)
+    }
+
+    /// Runs it to its end: recorded as started once it has, then with how it ended.
+    pub(crate) fn status(&mut self) -> io::Result<ExitStatus> {
+        let (mut child, recorded) = self.start(INHERITED)?;
+        let status = child.wait()?;
+        recorded.ended(status);
+        Ok(status)
+    }
+
+    /// Starts it with the standard streams asked for, else `defaults`, and records the start, or why it didn't.
+    fn start(&mut self, defaults: Defaults) -> io::Result<(Child, Start)> {
+        let [stdin, stdout, stderr] = defaults;
+        let streams = std::mem::take(&mut self.streams);
+        self.command
+            .stdin(streams.stdin.unwrap_or_else(stdin))
+            .stdout(streams.stdout.unwrap_or_else(stdout))
+            .stderr(streams.stderr.unwrap_or_else(stderr));
         let started = self.missing().and_then(|()| self.command.spawn());
         match started {
             Ok(child) => Ok((child, self.record(started::Outcome::Running))),
@@ -118,26 +167,6 @@ impl Launch {
                 Err(error)
             }
         }
-    }
-
-    /// Runs it to its end, collecting its output, recorded with how it ended.
-    pub(crate) fn output(&mut self) -> io::Result<Output> {
-        let output = self.missing().and_then(|()| self.command.output());
-        match &output {
-            Ok(output) => self.record(started::Outcome::Ended(started::ended(output.status))),
-            Err(error) => self.record(started::Outcome::DidNotStart(error.to_string())),
-        };
-        output
-    }
-
-    /// Runs it to its end, recorded with how it ended.
-    pub(crate) fn status(&mut self) -> io::Result<ExitStatus> {
-        let status = self.missing().and_then(|()| self.command.status());
-        match &status {
-            Ok(status) => self.record(started::Outcome::Ended(started::ended(*status))),
-            Err(error) => self.record(started::Outcome::DidNotStart(error.to_string())),
-        };
-        status
     }
 
     /// Fails as a missing program does when a bare name wasn't found on `PATH`.

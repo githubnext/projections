@@ -1,2 +1,41 @@
-# Maintainers review every change.
-* @agorischek
+# Code owners for the paths where a change runs with the repository's privileges or reaches what users install: CI
+# and its actions, the release tooling and its configuration, code that runs at build, install or pack time, and the
+# GitHub Action's own definitions. Their owner reviews every change to them. Changes elsewhere need no code owner.
+
+# This file, and the list of workflows that may run on pull_request_target or workflow_run (decision 0128).
+/.github/CODEOWNERS @agorischek
+/.github/privileged-triggers.yaml @agorischek
+
+# CI: every workflow, the composite actions they run and the dependency update configuration.
+/.github/workflows/ @agorischek
+/.github/actions/ @agorischek
+/.github/dependabot.yml @agorischek
+
+# Releases: the dist configuration and its build setup, and the scripts the release and publish workflows run to
+# version, build, checksum, describe, tag and publish what ships.
+/dist-workspace.toml @agorischek
+/.github/release-build-setup.yml @agorischek
+/tools/scripts/dist.mjs @agorischek
+/tools/scripts/release-checksums.mjs @agorischek
+/tools/scripts/release-notes.mjs @agorischek
+/tools/scripts/major-tag.mjs @agorischek
+/tools/cli/src/lib/release-*.ts @agorischek
+**/scripts/release-asset.mjs @agorischek
+**/scripts/publish.mjs @agorischek
+/packages/sdk/scripts/manifest.mjs @agorischek
+/packages/schemas/scripts/publication.mjs @agorischek
+
+# Code that runs when a package is built, installed or packed: Cargo build scripts, the npm registry every install
+# resolves through, and the packages whose package.json runs a script on pack.
+/packages/cli/build.rs @agorischek
+/packages/vendor/starlark/build.rs @agorischek
+/.npmrc @agorischek
+/packages/comparators/runtime/js/package.json @agorischek
+/packages/engine/js/package.json @agorischek
+
+# The GitHub Action's definitions: the action and its sub-actions.
+/action.yml @agorischek
+/artifact/action.yml @agorischek
+/comment/action.yml @agorischek
+/compare/action.yml @agorischek
+/publish/action.yml @agorischek

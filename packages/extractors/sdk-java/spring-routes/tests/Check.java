@@ -67,13 +67,15 @@ public final class Check {
             GET /ping -> shop.App.ping() at App.java:ping
             GET /reports -> shop.ReportsController.reports() at ReportsController.java:reports
             GET /reports/daily -> shop.HomeController.daily() at HomeController.java:daily
+            GET /tenant custom=shop.TenantRoutes$Tenant zone -> shop.TenantRoutes$Guest.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
+            GET /tenant custom=shop.TenantRoutes$Condition&shop.TenantRoutes$Tenant shop.TenantRoutes$Condition&tenant@123 -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
+            GET /tenant custom=shop.TenantRoutes$Condition&shop.TenantRoutes$Tenant shop.TenantRoutes$Condition&tenant@456 -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
             GET /tenant custom=shop.TenantRoutes$Condition -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
             GET /tenant custom=shop.TenantRoutes$Condition -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
             GET /tenant custom=shop.TenantRoutes$Styled [TenantRoutes.Styled] -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
             GET /tenant custom=shop.TenantRoutes$Tenant shop.TenantRoutes$$Lambda -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
             GET /tenant custom=shop.TenantRoutes$Tenant tenant alice@abc.example -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
-            GET /tenant custom=org.springframework.web.servlet.mvc.condition.CompositeRequestCondition [shop.TenantRoutes$Condition && tenant@123] -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
-            GET /tenant custom=org.springframework.web.servlet.mvc.condition.CompositeRequestCondition [shop.TenantRoutes$Condition && tenant@456] -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
+            GET /tenant -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
             DELETE /users/{key} -> shop.UsersController.delete(java.lang.Long) at UsersController.java:delete
             GET /users/{key} -> shop.UsersController.get(java.lang.Object) from shop.CrudController at CrudController.java:get
             """;

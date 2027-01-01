@@ -19,7 +19,8 @@ import java.util.List;
  * @param headers the headers it asks for, but for {@code Content-Type} and {@code Accept}, which are in the two above
  * @param version the API version it asks for, such as {@code 1.1} or {@code 1.2+}, or null. Spring Framework 7 only
  * @param customCondition the class of a condition of the application's own and that condition's text, such as
- *     {@code com.example.TenantCondition [north]}, or null
+ *     {@code com.example.TenantCondition [north]}, or null. Of several it has the classes and then the texts, in order
+ *     of class and joined with {@code &}
  * @param handlerClass the controller's class
  * @param handlerMethod the method's name
  * @param parameterTypes the method's parameter types, erased

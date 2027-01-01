@@ -51,32 +51,34 @@ while it starts fails too, until `inputs.properties` sets
 
 A `route` entity for each HTTP method and path of each mapping. Its ID is
 `route:<path> <method>` and then, each after a space and in this order, whatever
-else the mapping asks of a request, in Spring's own text:
+else the mapping asks of a request, in Spring's own text, written as JSON:
 
-| In the ID         | What the mapping has                                                             |
-| ----------------- | -------------------------------------------------------------------------------- |
-| `consumes <list>` | `consumes`, or a `Content-Type` among its `headers`                              |
-| `produces <list>` | `produces`, or an `Accept` among its `headers`                                   |
-| `params <list>`   | `params`                                                                         |
-| `headers <list>`  | Its other `headers`                                                              |
-| `version <text>`  | `version`, as `1.1` or `1.2+` (Spring Framework 7)                               |
-| `custom <text>`   | A condition of the application's own: its class, then its own text if it has any |
+| In the ID         | What the mapping has                                   |
+| ----------------- | ------------------------------------------------------ |
+| `consumes <list>` | `consumes`, or a `Content-Type` among its `headers`    |
+| `produces <list>` | `produces`, or an `Accept` among its `headers`         |
+| `params <list>`   | `params`                                               |
+| `headers <list>`  | Its other `headers`                                    |
+| `version <text>`  | `version`, as `"1.1"` or `"1.2+"` (Spring Framework 7) |
+| `custom <text>`   | Conditions of the application's own: their classes     |
 
 `GET /orders/{id}` is `route:/orders/{id} GET`, and a handler beside it that
-asks for the parameter `expand` is `route:/orders/{id} GET params expand`. The
-conditions are in the ID whether or not another route has the same method and
-path, so adding a handler doesn't change the ID of one that was there. A list is
-sorted and joined with `, `, and a mapping that names no method is `ANY`. When
-nothing tells two routes apart, as with two custom conditions that have the same
-text, the second one's ID ends in `#2`. Only among these can a new route take
-the ID of another.
+asks for the parameter `expand` is `route:/orders/{id} GET params ["expand"]`.
+The conditions are in the ID whether or not another route has the same method
+and path, so adding a handler doesn't change the ID of one that was there. A
+list is sorted, and a mapping that names no method is `ANY`. When nothing tells
+two routes apart, as with two custom conditions of the same class, the second
+one's ID ends in `#2`. Only among these can a new route take the ID of another.
 
 The data is `signature` (`OrdersController.read params expand`), `verbs`,
 `path`, `consumes`, `produces`, `params`, `headers`, `version`,
-`customCondition`, `controller` and `handler` (the class and the method),
-`parameters` (their types, erased) and `inheritedFrom` (the class or interface
-that declares the method, when it isn't the controller). All are always there,
-empty or null when the mapping has none.
+`customCondition` (the condition's class, then its own text if it has any; of
+several, the classes and then the texts, joined with `&`), `controller` and
+`handler` (the class and the method), `parameters` (their types, erased) and
+`inheritedFrom` (the class or interface that declares the method, when it isn't
+the controller). All are always there, empty or null when the mapping has none.
+A custom condition's own text is in the data alone, because it may differ from
+run to run, as a set's may. The route then shows as changed.
 
 The evidence is the source file and the first line of the handler that has code,
 as the class file gives them. A file is named only when exactly one of the

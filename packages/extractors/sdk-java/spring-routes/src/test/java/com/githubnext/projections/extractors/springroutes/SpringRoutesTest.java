@@ -47,17 +47,21 @@ public final class SpringRoutesTest {
                 "com.example.Tenant [north]", "com.example.Shop$OrdersController", "place",
                 List.of("long", "java.lang.String[]"), "com.example.Orders", "src/main/java/com/example/Orders.java", 12L,
                 true);
+        String id = """
+                route:/orders/{id} POST consumes ["application/json","text/*"] produces ["application/xml"] \
+                params ["!debug","mode=full"] headers ["X-Level!=1"] version "1.2+" custom "com.example.Tenant"\
+                """;
         String conditions = " consumes application/json, text/* produces application/xml params !debug, mode=full"
                 + " headers X-Level!=1 version 1.2+ custom com.example.Tenant [north]";
         assertEqual(Json.parse("""
-                {"id": "route:/orders/{id} POST%1$s", "kind": "route", "label": "POST /orders/{id}",
-                "confidence": "authoritative", "data": {"signature": "Shop.OrdersController.place%1$s", "verbs": ["POST"],
+                {"id": %s, "kind": "route", "label": "POST /orders/{id}",
+                "confidence": "authoritative", "data": {"signature": "Shop.OrdersController.place%s", "verbs": ["POST"],
                 "path": "/orders/{id}", "consumes": ["application/json", "text/*"], "produces": ["application/xml"],
                 "params": ["!debug", "mode=full"], "headers": ["X-Level!=1"], "version": "1.2+",
                 "customCondition": "com.example.Tenant [north]", "controller": "com.example.Shop$OrdersController",
                 "handler": "place", "parameters": ["long", "java.lang.String[]"], "inheritedFrom": "com.example.Orders"},
                 "evidence": [{"kind": "spring-routes", "source": "src/main/java/com/example/Orders.java",
-                "location": {"line": 12}}]}""".formatted(conditions)),
+                "location": {"line": 12}}]}""".formatted(Json.quote(id), conditions)),
                 drawn(Include.APPLICATION, route).entities().get(0).json());
     }
 
@@ -82,10 +86,42 @@ public final class SpringRoutesTest {
             orders(NONE, a, NONE, NONE, null, null, "list"), orders(NONE, NONE, a, NONE, null, null, "list"),
             orders(NONE, NONE, NONE, a, null, null, "list"), orders(NONE, NONE, NONE, NONE, "a", null, "list"),
             orders(NONE, NONE, NONE, NONE, null, "a", "list")};
-        assertEqual(List.of("route:/orders GET", "route:/orders GET consumes a", "route:/orders GET produces a",
-                "route:/orders GET params a", "route:/orders GET headers a", "route:/orders GET version a",
-                "route:/orders GET custom a"), ids(routes));
+        assertEqual("""
+                route:/orders GET
+                route:/orders GET consumes ["a"]
+                route:/orders GET produces ["a"]
+                route:/orders GET params ["a"]
+                route:/orders GET headers ["a"]
+                route:/orders GET version "a"
+                route:/orders GET custom "a"
+                """.lines().toList(), ids(routes));
         assertEqual(ids(routes), Arrays.stream(routes).flatMap(route -> ids(route).stream()).toList());
+    }
+
+    /** Without quotes the first two read the same, and so do the next two. The last has quotes of its own. */
+    @Test
+    void conditionsThatReadAlikeHaveIdsOfTheirOwn() {
+        assertEqual("""
+                route:/orders GET params ["p=x"] headers ["X"]
+                route:/orders GET params ["p=x headers X"]
+                route:/orders GET params ["a","b"]
+                route:/orders GET params ["a, b"]
+                route:/orders GET params ["a\\",\\"b"]
+                """.lines().toList(),
+                ids(orders(NONE, NONE, List.of("p=x"), List.of("X"), null, null, "list"),
+                        orders(NONE, NONE, List.of("p=x headers X"), NONE, null, null, "list"),
+                        orders(NONE, NONE, List.of("a", "b"), NONE, null, null, "list"),
+                        orders(NONE, NONE, List.of("a, b"), NONE, null, null, "list"),
+                        orders(NONE, NONE, List.of("a\",\"b"), NONE, null, null, "list")));
+    }
+
+    /** It may be new in every run: a set, for one, may be printed in another order. */
+    @Test
+    void whatACustomConditionSaysIsNotInTheId() {
+        for (String text : List.of("com.example.Roles", "com.example.Roles [ADMIN, USER]", "com.example.Roles [USER, ADMIN]")) {
+            assertEqual(List.of("route:/orders GET custom \"com.example.Roles\""),
+                    ids(orders(NONE, NONE, NONE, NONE, null, text, "list")));
+        }
     }
 
     @Test

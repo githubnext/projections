@@ -1,5 +1,6 @@
 package com.githubnext.projections.extractors.springroutes;
 
+import com.githubnext.projections.extractor.json.Json;
 import com.githubnext.projections.extractor.json.JsonArray;
 import com.githubnext.projections.extractor.json.JsonNull;
 import com.githubnext.projections.extractor.json.JsonObject;
@@ -17,33 +18,46 @@ import java.util.Set;
 final class RouteItems {
     private RouteItems() {}
 
-    /**
-     * An entity for each of the routes. All that the mapping asks of a request is in its ID, whether or not another
-     * route has the same method and path, so that the ID stays the same when one is added. Two that nothing in their
-     * IDs tells apart are numbered.
-     */
+    /** An entity for each of the routes. Two that nothing in their IDs tells apart are numbered. */
     static void draw(RouteTable table) {
         Set<String> ids = new HashSet<>();
         for (Route route : table.routes()) {
-            String conditions = listed(" consumes ", route.consumes()) + listed(" produces ", route.produces())
-                    + listed(" params ", route.params()) + listed(" headers ", route.headers())
-                    + (route.version() == null ? "" : " version " + route.version())
-                    + (route.customCondition() == null ? "" : " custom " + route.customCondition());
-            String id = "route:" + route.path() + " " + route.method() + conditions;
+            String id = id(route);
             String unique = id;
             for (int number = 2; !ids.add(unique); number++) {
                 unique = id + " #" + number;
             }
-            table.extraction().entities().add(entity(route, unique, conditions));
+            table.extraction().entities().add(entity(route, unique));
         }
+    }
+
+    /**
+     * All that the mapping asks of a request, whether or not another route has the same method and path, so that the ID
+     * stays the same when one is added. Each condition is written as JSON, so that two that differ never read the same,
+     * except for the application's own. That is its class alone, as what it says may be new in every run.
+     */
+    private static String id(Route route) {
+        return "route:" + route.path() + " " + route.method()
+                + quoted(" consumes ", route.consumes()) + quoted(" produces ", route.produces())
+                + quoted(" params ", route.params()) + quoted(" headers ", route.headers())
+                + (route.version() == null ? "" : " version " + Json.quote(route.version()))
+                + (route.customCondition() == null ? "" : " custom " + Json.quote(route.customCondition().split(" ", 2)[0]));
+    }
+
+    private static String quoted(String name, List<String> texts) {
+        return texts.isEmpty() ? "" : name + Json.write(JsonArray.ofStrings(texts));
     }
 
     private static String listed(String name, List<String> texts) {
         return texts.isEmpty() ? "" : name + String.join(", ", texts);
     }
 
-    private static Entity entity(Route route, String id, String conditions) {
+    private static Entity entity(Route route, String id) {
         String controller = route.handlerClass().substring(route.handlerClass().lastIndexOf('.') + 1).replace('$', '.');
+        String conditions = listed(" consumes ", route.consumes()) + listed(" produces ", route.produces())
+                + listed(" params ", route.params()) + listed(" headers ", route.headers())
+                + (route.version() == null ? "" : " version " + route.version())
+                + (route.customCondition() == null ? "" : " custom " + route.customCondition());
         Entity entity = new Entity().id(id).kind("route").label(route.method() + " " + route.path())
                 .confidence(Confidence.AUTHORITATIVE)
                 .data(new JsonObject()

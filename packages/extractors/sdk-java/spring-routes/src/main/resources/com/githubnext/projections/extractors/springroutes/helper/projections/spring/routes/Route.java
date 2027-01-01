@@ -19,9 +19,6 @@ import java.util.List;
  * @param params the request parameters it asks for
  * @param headers the other headers it asks for
  * @param version the API version it asks for, such as {@code 1.1} or {@code 1.2+}, or null. Spring Framework 7 only
- * @param customCondition the class of a condition that the application itself added and the condition's own text, such
- *     as {@code com.example.TenantCondition [north]}, or null. What it asks for is known only as far as that text says
- *     it, and there may be none
  * @param handlerClass the controller's class as the application wrote it, never a proxy's, or the top-level class that
  *     a lambda is in. This name, like the others, is the binary one: {@code com.example.Shop$OrdersController}
  * @param handlerMethod the method's name
@@ -35,7 +32,11 @@ import java.util.List;
  *     application from, or that a component scan found a class in. Spring doesn't say whose a controller is, so its
  *     package does. It is false for Spring Boot's {@code /error}, Actuator's endpoints and a library's controllers, and
  *     also for a controller that the application imports from elsewhere
+ * @param customCondition the class of a condition that the application itself added and the condition's own text, such
+ *     as {@code com.example.TenantCondition [north]}, or null. Of several it has the classes and then the texts, in
+ *     order of class and joined with {@code &}. What it asks for is known only as far as that text says it, and there
+ *     may be none. It comes last because routes are sorted in this order, and the text may be new in every run
  */
 public record Route(String method, String path, List<String> consumes, List<String> produces, List<String> params,
-        List<String> headers, String version, String customCondition, String handlerClass, String handlerMethod,
-        List<String> parameterTypes, String declaringClass, String sourceFile, Integer line, boolean application) {}
+        List<String> headers, String version, String handlerClass, String handlerMethod, List<String> parameterTypes,
+        String declaringClass, String sourceFile, Integer line, boolean application, String customCondition) {}

@@ -33,7 +33,7 @@ fn skipped_notice<'a>(revisions: impl IntoIterator<Item = &'a Revision> + Clone,
         ));
     }
     if !unwritable.is_empty() {
-        notices.push(unwritable_limitation(&unwritable));
+        notices.push(unwritable_limitation(&unwritable).english().to_owned());
     }
     notices
 }

@@ -10,10 +10,12 @@ use super::{
     Listing, names, pathspec,
     read::batch_contents,
     skip_nested,
-    too_large::{TooLarge, copied_paths, copy_limit, copy_limit_text, too_large},
+    too_large::{TooLarge, copy_limit, copy_limit_text, too_large},
 };
+use crate::limitation::{self, Exceeded, Limitation};
 use crate::runtime::{
     MAX_BYTES, MAX_FILES, Runner, WorkingTreeChanged,
+    constants::NOTED_PATHS,
     revision::{Revision, Storage, mode, read_bounded, windows_symlink},
 };
 
@@ -151,7 +153,7 @@ impl Runner {
         &self,
         revision: &Revision,
         paths: Option<&[String]>,
-    ) -> Result<(Revision, Option<String>)> {
+    ) -> Result<(Revision, Option<Limitation>)> {
         match self.materialize(revision) {
             Err(error) if error.chain().any(|cause| cause.is::<TooLarge>()) => {
                 let Some(paths) = paths else {
@@ -162,16 +164,11 @@ impl Runner {
                     _ => "working-tree".to_owned(),
                 };
                 let copy = self.materialize_paths(&reference, Some(paths))?;
-                let note = format!(
-                    "The revision is too large to copy whole ({}), so only the projection's scope and its own files were copied: {}.",
-                    error
-                        .chain()
-                        .find_map(|cause| cause.downcast_ref::<TooLarge>())
-                        .map(TooLarge::limit)
-                        .unwrap_or_default(),
-                    copied_paths(paths)
-                );
-                Ok((copy, Some(note)))
+                let exceeded = match error.chain().find_map(|cause| cause.downcast_ref::<TooLarge>()) {
+                    Some(TooLarge::Files) => Exceeded::Files(MAX_FILES),
+                    _ => Exceeded::Bytes(copy_limit()),
+                };
+                Ok((copy, Some(limitation::too_large_to_copy(exceeded, paths, NOTED_PATHS))))
             }
             other => other.map(|copy| (copy, None)),
         }

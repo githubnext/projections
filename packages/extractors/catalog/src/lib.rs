@@ -526,7 +526,11 @@ pub fn determinism(id: &str, inputs: &Value) -> Option<projections_extractor_sdk
 /// inputs name them (a workflow, schema files or folders, restored assets), the
 /// projection with the directories of the projects outside it that a NuGet
 /// restore names (`../Shared/Shared.csproj`), nothing for NuGet inputs the
-/// built-in refuses, or `None` when it reads the whole revision.
+/// built-in refuses, or `None` when it reads the whole revision. Each is the
+/// path it names, never a glob, though it may hold a `[` or `{`
+/// (`obj/[old]/project.assets.json`): the runner never matches one as a
+/// pattern, and a glob input (a `jpa-schema` source with a wildcard) scopes
+/// nothing.
 pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
     let paths = |value: &Value| -> Option<Vec<String>> {
         let paths: Vec<String> = match value {

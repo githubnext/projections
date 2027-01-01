@@ -1,5 +1,5 @@
 //! Interim, until the Swift built-ins' package publishes from its mirror repository
-//! (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`): the bridge from a Rust built-in to its
+//! (`docs/builtins/README.md#interim-bundling`): the bridge from a Rust built-in to its
 //! Swift extractor, deleted when they move out of the CLI.
 //!
 //! A Swift built-in is a program, an executable product of its library's package (`packages/extractors/swift-api`'s
@@ -9,7 +9,7 @@
 //! first `swift` on `PATH` outside the examined repository, never one the repository controls), in release mode, into
 //! a build directory of its own kept across runs, then runs it with the request on stdin. The package depends on the
 //! SDK by the path `PROJECTIONS_SWIFT_SDK` names, as a custom extractor's starter does
-//! (`.decisions/0091-sdks-bundled-until-their-registry-publishes.md`). The build runs in an environment of the
+//! (`docs/contracts/extractors.md`). The build runs in an environment of the
 //! extractor's base variables and the machine's `SDKROOT` alone, without the definition's grants; the program gets
 //! those, as any extractor does.
 //! Its extraction is read again here with `serde_json`, its exact numbers as the numbers they are

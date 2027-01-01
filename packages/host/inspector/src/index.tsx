@@ -6,7 +6,7 @@ export {changeReason, definitionPolicy, partPath, repositoryKey} from './app/def
 export {SidebarSection} from './app/explorer-sections.js'
 export {mentionsPath} from './app/page.js'
 export {defaultPair, pairDetail, pairLabel, suggestedMarks} from './app/pairs.js'
-export {age, choiceLabel, refName, revisionKey, revisionLabel} from './app/revisions.js'
+export {age, choiceLabel, choiceRevision, refName, revisionKey, revisionLabel} from './app/revisions.js'
 export {ProvenanceSection} from './shell/panels.js'
 export {InspectorHostProvider} from './host.js'
 export {createInspectorClient} from './client/create.js'

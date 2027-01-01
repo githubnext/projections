@@ -1,6 +1,6 @@
 // A sibling block's tray: an inset well its cards sit in, which its shared relationships enter and leave, captioned
 // with how many cards it holds and, while their changes are emphasized, how many of them each change touches: each
-// count after its change's icon, never a text glyph (decision 0044).
+// count after its change's icon, never a text glyph (packages/renderers/README.md#change-marks).
 import {useLayoutEffect, useRef, useState} from 'react'
 import type {SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
 import {classifyChange, statusIcons, type ChangeClassification} from '../../emphasis.js'

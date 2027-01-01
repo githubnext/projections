@@ -26,7 +26,7 @@ Swift's is the SwiftPM package `projections-swift`, with the library
 `projections init --language swift` starter is a SwiftPM package that depends on
 it: on the copy the CLI bundles, which the runner names in
 `PROJECTIONS_SWIFT_SDK`, until the SDK's mirror repository publishes it
-([0091](../../.decisions/0091-sdks-bundled-until-their-registry-publishes.md)).
+([interim bundling](../builtins/README.md#interim-bundling)).
 
 Each shared concept has a name in every SDK. A `—` cell is a deliberate gap and
 says why. This table is also the checklist for a new SDK, and

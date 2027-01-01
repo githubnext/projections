@@ -71,7 +71,7 @@ security update pull requests cover npm and Cargo dependencies that are already
 locked, and a nightly OSV scan of every locked npm, Cargo, NuGet, Go and Python
 dependency reports advisories published since, each fixed by a version bump or
 accepted with a reason and the release by which it's revisited. See
-[Vulnerabilities in dependencies](CONTRIBUTING.md#vulnerabilities-in-dependencies).
+[Vulnerabilities in dependencies](docs/maintainers/dependencies.md#vulnerabilities-in-dependencies).
 Report a vulnerability in Projections itself by email, as above.
 
 Dependency and toolchain updates need the applicable native, browser and packed

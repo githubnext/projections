@@ -3,7 +3,6 @@ id: '0004'
 title: Indent with two spaces
 status: accepted
 date: 2026-12-18
-kind: decision
 supersedes: ['0002']
 superseded_by: []
 keywords: [indentation, spaces, whitespace, formatter]

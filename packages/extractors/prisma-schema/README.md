@@ -34,13 +34,12 @@ model**, not the actual database, migrations, drift or generated SQL.
 
 The built-in is
 [`@githubnext/projections-prisma`](../prisma-typescript/README.md)'s composition
-([decision 0116](../../../.decisions/0116-prisma-read-by-the-prisma-package.md)):
+([prisma-schema](../../../docs/builtins/extractors/prisma-schema.md)):
 `extractProject` from its `./schema/library`, in
 [`src/prisma.ts`](src/prisma.ts), which the Node helper Projections ships runs
 ([`typescript-support`](../typescript-support/README.md)) with the machine's
 Node.js 20 or newer. It is bundled with the CLI until the package publishes to
-npm
-([decision 0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
+npm ([interim bundling](../../../docs/builtins/README.md#interim-bundling)).
 This crate describes it and holds what must run before or without Node: its
 inputs' checks, `inputs.conventions` included; a pre-exported snapshot; the
 extraction of a revision without a schema; and whether a schema is Prisma 8,
@@ -121,11 +120,11 @@ file's freshness and claims are its producer's responsibility.
 ## Conventions
 
 `inputs.conventions` is deprecated
-([decision 0120](../../../.decisions/0120-every-built-in-can-be-customized.md)):
-a team's conventions are code. It keeps working here: its `fields` draw
-documentation tags (`/// @pii`, `/// @owner payments`) as data on the tables,
-views, columns and enums they document, as `@githubnext/projections-prisma`'s
-ready-made `tags()` stage does, which the built-in composes from them
+([decision 0210](../../../.decisions/0210-conventions-are-code.md)): a team's
+conventions are code. It keeps working here: its `fields` draw documentation
+tags (`/// @pii`, `/// @owner payments`) as data on the tables, views, columns
+and enums they document, as `@githubnext/projections-prisma`'s ready-made
+`tags()` stage does, which the built-in composes from them
 ([Conventions](../../../docs/contracts/conventions.md)). A Prisma 8 contract
 records no documentation comments, so they draw nothing there.
 

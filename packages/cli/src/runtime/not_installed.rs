@@ -73,7 +73,7 @@ pub enum Blocked {
 
 /// A commit whose lockfiles differ from the working tree's, whose own Node packages a trusted run installs, couldn't
 /// install them without the network the run doesn't allow. It fails rather than borrow the working tree's packages
-/// ([decision 0040](../../../../.decisions/0040-no-surprise-network-use.md), docs/runner/network.md):
+/// ([decision 0214](../../../../.decisions/0214-network-never-a-surprise.md), docs/runner/network.md):
 /// `--hold-extractor` borrows them instead, and says so.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InstallNeedsNetwork {

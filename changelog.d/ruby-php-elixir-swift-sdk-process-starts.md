@@ -1,5 +1,0 @@
----
-section: authoring
----
-
-- **`--verbose` lists the programs a Ruby, PHP, Elixir or Swift extractor starts, as the extractor's** (#0000). The Ruby, PHP, Elixir and Swift SDKs start programs through one recorded place each, so a run lists what that code started: `Launch` in Ruby (`Launch.spawn`, `Launch.capture3`, `Launch.popen2`), `Launch::start` in PHP, `Projections.Launch` in Elixir and `Launch.start` in Swift, which the tool runner and the SDK's own Git start through. An extractor written with one reports what it started (each program, its purpose, the directory it ran in and how it ended) beside its extraction or failure report, as `started`, when the runner sets `PROJECTIONS_REPORT_STARTED=1`, as the CLI does, so `--verbose` says each as the extractor's and a failed extraction's log lists them; the Ruby, PHP, Elixir and Swift programs the built-ins run report theirs too (see [the programs an extractor started](docs/contracts/extractor-started.md)). It is an audit trail of that code, not a guarantee: what those programs start, and what third-party libraries start internally, is invisible to it.

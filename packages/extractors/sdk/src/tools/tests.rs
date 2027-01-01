@@ -1,3 +1,4 @@
+#[cfg(unix)]
 use crate::report::{Failed, Summaries};
 use crate::{Context, Output};
 use serde_json::{Value, json};

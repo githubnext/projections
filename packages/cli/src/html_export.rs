@@ -8,6 +8,7 @@
 //! started from `data:` URLs and renderer frames made from Blob documents, which run sandboxed under the renderer
 //! policy; nothing may connect anywhere. Building the file runs no browser.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 use std::io::Write;
@@ -30,7 +31,7 @@ use custom::declared_nests;
 pub use custom::oversize_notice;
 use limit::mebibytes;
 pub use limit::{fits_pr_artifact, pr_artifact_limit, pr_artifact_page, pr_artifact_warning};
-use locale::{ENGLISH, catalogs_read_in, english_within};
+use locale::{ENGLISH, english_within};
 pub use pr_artifact::PrArtifact;
 
 use crate::{artifact, assets, document_renderer, runtime::DefinitionSource};
@@ -153,8 +154,8 @@ fn license_comment() -> String {
 }
 
 /// The built-in renderers the page offers: the Inspector build's catalog, narrowed to the renderers that can draw the
-/// document (see [`needed`]), and each one's document by name.
-fn builtin_renderers(document: &Value, nested: &Nested) -> Result<(Value, serde_json::Map<String, Value>)> {
+/// document (see [`needed`]), and each one's document by name, sharing the page script's `fonts`.
+fn builtin_renderers(document: &Value, nested: &Nested, fonts: &HashMap<usize, String>) -> Result<(Value, serde_json::Map<String, Value>)> {
     let mut catalog: Value =
         serde_json::from_slice(&asset("renderers/index.json")?).context("The Inspector's renderers/index.json is invalid")?;
     ensure!(
@@ -163,7 +164,6 @@ fn builtin_renderers(document: &Value, nested: &Nested) -> Result<(Value, serde_
     );
     let manifests = catalog["renderers"].as_array().cloned().unwrap_or_default();
     let names = needed(&manifests, document, nested);
-    let fonts = fonts::of_script(&text_asset("export/page.js")?);
     let kept: Vec<Value> = manifests
         .into_iter()
         .filter(|manifest| manifest["name"].as_str().is_some_and(|name| names.contains(name)))
@@ -175,7 +175,7 @@ fn builtin_renderers(document: &Value, nested: &Nested) -> Result<(Value, serde_
             .filter(|name| crate::headless::asset_path(name) && !name.contains('/'))
             .context("The Inspector's renderers/index.json names an invalid renderer")?;
         let html = text_asset(&format!("renderers/{name}/index.html"))?;
-        documents.insert(name.to_owned(), json!(packed(fonts::shared(&html, &fonts).as_bytes())?));
+        documents.insert(name.to_owned(), json!(packed(fonts::shared(&html, fonts).as_bytes())?));
     }
     catalog["renderers"] = Value::Array(kept);
     Ok((catalog, documents))
@@ -346,7 +346,9 @@ pub fn export(request: &Request) -> Result<Exported> {
         (Some(custom), Some(_)) => Nested::Declared(custom.nests.clone()),
         (Some(_), None) => Nested::All,
     };
-    let (catalog, documents) = builtin_renderers(&request.document, &nested)?;
+    // Every renderer document the page holds, the custom renderer's too, shares the page script's fonts.
+    let fonts = fonts::of_script(&text_asset("export/page.js")?);
+    let (catalog, documents) = builtin_renderers(&request.document, &nested, &fonts)?;
     let notices = packed(notices(custom.as_ref().and_then(|custom| custom.notices.as_deref()), artifact.is_some())?.as_bytes())?;
     let (document, engine) = match artifact {
         // No Engine: the page presents the document as the CLI's Engine loads it, with its answers about it, and names
@@ -364,11 +366,7 @@ pub fn export(request: &Request) -> Result<Exported> {
             }),
         ),
     };
-    // A page written in a locale carries only the catalogs its view reads.
-    let document = match &request.locale {
-        Some(locale) => std::borrow::Cow::Owned(catalogs_read_in(document.into_owned(), locale)),
-        None => document,
-    };
+    let document = locale::carried(document, request.locale.as_deref());
     let mut data = json!({
         "format": "projections.html-export",
         "version": 0,
@@ -382,7 +380,12 @@ pub fn export(request: &Request) -> Result<Exported> {
         if artifact.is_some() && request.renderer_bundle.is_some() {
             data["origin"] = json!(custom.merged_origin(&request.document));
         }
-        data["custom"] = json!(packed(custom.html.as_bytes())?);
+        if let Some(html) = fonts::shared_custom(&custom.html, &fonts) {
+            data["custom"] = json!(packed(html.as_bytes())?);
+            data["customFontsShared"] = json!(true);
+        } else {
+            data["custom"] = json!(packed(custom.html.as_bytes())?);
+        }
     } else if let Some(reason) = &withheld
         && document_renderer::bundle(&request.document).is_some()
     {
@@ -395,9 +398,7 @@ pub fn export(request: &Request) -> Result<Exported> {
     if let (Some(color_mode), None) = (request.color_mode, artifact) {
         data["colorMode"] = json!(color_mode);
     }
-    if let Some(locale) = &request.locale {
-        data["locale"] = json!(locale);
-    }
+    locale::record(&mut data, request.locale.as_deref());
     if artifact.is_some() {
         data["theme"] = json!({"name": "github"});
         data["revisionsNamed"] = json!(true);

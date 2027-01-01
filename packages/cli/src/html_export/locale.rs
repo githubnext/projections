@@ -1,6 +1,8 @@
 //! The locale a page is written in (`--locale`): its language, and the definition catalogs it carries.
 
-use serde_json::Value;
+use std::borrow::Cow;
+
+use serde_json::{Value, json};
 
 /// A page's language unless it is written in another (`--locale`).
 pub(super) const ENGLISH: &str = "en";
@@ -18,6 +20,22 @@ pub(super) fn english_within(lang: &str) -> &'static str {
     }
 }
 
+/// The document a page written in `locale` carries: with only the catalogs its view may read ([`catalogs_read_in`]);
+/// as it is for a page written without one.
+pub(super) fn carried<'a>(document: Cow<'a, Value>, locale: Option<&str>) -> Cow<'a, Value> {
+    match locale {
+        Some(locale) => Cow::Owned(catalogs_read_in(document.into_owned(), locale)),
+        None => document,
+    }
+}
+
+/// Records in a page's `data` the locale it is written in, so its view words in it for every reader.
+pub(super) fn record(data: &mut Value, locale: Option<&str>) {
+    if let Some(locale) = locale {
+        data["locale"] = json!(locale);
+    }
+}
+
 /// Two-letter codes `Intl.Locale` (and so the renderer SDK, which keys catalogs by `Intl.Locale(tag).baseName`) reads as
 /// another language, beyond the deprecated codes a catalog may not be named by (`artifact::preferred_locale`): `sh` is
 /// `sr-Latn`, `tl` is `fil`. Listed by canonicalizing every two-letter code with `Intl.Locale`.
@@ -27,7 +45,7 @@ const LANGUAGE_ALIASES: &[(&str, &str)] = &[("bh", "bho"), ("sh", "sr"), ("tl", 
 /// of its language and English's, as the renderer SDK's chain (`localeChain`) reaches no further. A language the CLI
 /// can't tell for certain, which `Intl` may read as another (any but a two-letter code), keeps its catalogs, and a
 /// `locale` of such a language keeps every catalog.
-pub(super) fn catalogs_read_in(mut document: Value, locale: &str) -> Value {
+fn catalogs_read_in(mut document: Value, locale: &str) -> Value {
     let Some(language) = two_letter_language(locale) else {
         return document;
     };

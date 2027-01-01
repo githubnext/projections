@@ -16,7 +16,7 @@ pub(super) fn placement(
     cwd: PathBuf,
     held: Vec<Revision>,
     lent: Vec<Lent>,
-    notes: Vec<String>,
+    notes: Vec<crate::limitation::Limitation>,
 ) -> Placement {
     Placement {
         mode: "materialized",
@@ -28,14 +28,10 @@ pub(super) fn placement(
         strategy: None,
         fidelity: "exact",
         tree: examined.tree.clone(),
-        limitations: [
-            examined.materialized_limitation().to_owned(),
-            "Its extractor only reads the revision's files (access: files), so no prepare step ran and no dependencies were installed."
-                .to_owned(),
-        ]
-        .into_iter()
-        .chain(notes)
-        .collect(),
+        limitations: [examined.materialized_limitation(), crate::limitation::files_access()]
+            .into_iter()
+            .chain(notes)
+            .collect(),
         check: None,
         prepared: Vec::new(),
         build_outputs: Vec::new(),

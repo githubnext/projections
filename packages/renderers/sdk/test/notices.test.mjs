@@ -182,6 +182,15 @@ test('grouped notices print each license text once, after every package under it
   )
 })
 
+test('license texts that differ only in whitespace, indentation included, are printed once', () => {
+  const crates = ['ryu 1.0.0', 'itoa 1.0.0']
+    .map((crate, index) => `===== ${crate} (Apache-2.0) =====\n\n--- LICENSE ---\n${index ? apache.trimStart() : apache}`)
+    .join('')
+  const grouped = groupNotices('Crates.', [crates])
+  assert.equal(grouped.match(/Apache License/gu).length, 1)
+  assert.match(grouped, /for 2 packages =====\n- itoa 1\.0\.0 \(Apache-2\.0\): LICENSE\n- ryu 1\.0\.0 \(Apache-2\.0\): LICENSE\n/u)
+})
+
 test('a license text keeps copyright lines that are not its opening notices', () => {
   assert.deepEqual(licenseTerms(mit('Someone')), {
     copyrights: ['Copyright (c) Someone'],

@@ -281,7 +281,7 @@ export function groupNotices(title, texts, exclude = new Set()) {
     const {lines, files} = sectionParts(section)
     for (const file of files) {
       const {copyrights: notices, terms} = licenseTerms(file.text)
-      const key = terms.replaceAll(/\s+/gu, ' ')
+      const key = terms.replaceAll(/\s+/gu, ' ').trim()
       if (!groups.has(key)) groups.set(key, {terms, packages: new Map()})
       const packages = groups.get(key).packages
       const entry = packages.get(name) ?? {files: [], lines: new Set(lines)}

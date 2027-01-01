@@ -233,6 +233,44 @@ fn a_comparison_that_adds_or_removes_the_subject_says_so_rather_than_counting_ev
 }
 
 #[test]
+fn a_comparison_summary_escapes_its_text_keeps_its_structure_raw_and_lists_limitations() {
+    let side = |commit: &str, limitations: Value| {
+        json!({"projection": {"id": "deps", "title": "deps"},
+            "provenance": {"revision": {"kind": "commit", "commit": commit}},
+            "extraction": {"schema": "graph/v0", "metadata": {"limitations": limitations}, "relationships": [],
+                "entities": [{"id": "p", "kind": "package", "label": "evil\r\x1b[2Jok\u{202e}"}]}})
+    };
+    let document = json!({
+        "before": side("1111111111111111111111111111111111111111", json!(["No lockfile was read."])),
+        "after": side("2222222222222222222222222222222222222222", json!(["Read \x1b[8mhidden", "No lockfile was read."])),
+        "comparator": {"id": "default"},
+        "comparison": {"changes": [{"id": "c", "collection": "entities", "status": "modified", "before": ["p"], "after": ["p"]}],
+            "steps": [{"summary": "Step\x07", "changes": ["c"]}]},
+    });
+    let outcome = summarize_comparison(&document, &["Note\x1b]0;title\x07".to_owned()], ("v1", "v2", None), 10);
+    let text = &outcome.text;
+    assert!(
+        !text.chars().any(|character| character.is_control() && character != '\n'),
+        "{text:?}"
+    );
+    assert!(text.contains("Note: Note\\x1b]0;title\\x07\n"), "{text:?}");
+    assert!(
+        text.contains("Step 1 of 1: Step\\x07\n  Modified entity evil\\r\\x1b[2Jok\\u{202e} [p]\n"),
+        "{text:?}"
+    );
+    assert!(
+        text.ends_with("\nLimitations (2):\n  No lockfile was read.\n  Read \\x1b[8mhidden\n"),
+        "{text:?}"
+    );
+    let structured = &outcome.structured;
+    assert_eq!(
+        structured["changes"][0]["description"],
+        "Modified entity evil\r\x1b[2Jok\u{202e} [p]"
+    );
+    assert_eq!(structured["limitations"], json!(["No lockfile was read.", "Read \x1b[8mhidden"]));
+}
+
+#[test]
 fn a_sweep_is_summarized_per_projection() {
     let changes: Vec<Value> = (1..=4)
         .map(|number| json!({"before": format!("b{number}"), "after": format!("a{number}"), "title": format!("Change {number}"), "number": number}))
@@ -365,7 +403,7 @@ fn shown() -> ViewDefaults {
         parts: json!({"extractor": "workspace-dependencies", "comparator": null, "renderer": "graph"}),
         mode: Some("swipe".into()),
         progress: Some(0.5),
-        theme: Some("dark".into()),
+        color_mode: Some("dark".into()),
         width: Some(5000),
         height: Some(600),
         definition_revision: None,
@@ -433,7 +471,10 @@ fn omitted_projections_and_revisions_come_from_the_viewer_and_say_so() {
         "the view's definition is its projection's"
     );
     let (input, _) = with_view_defaults("screenshot", json!({"projection": "other"}), Some(&view)).unwrap();
-    assert!(input.get("theme").is_none(), "the view's theme and size are its projection's");
+    assert!(
+        input.get("colorMode").is_none(),
+        "the view's color mode and size are its projection's"
+    );
     let (input, note) = with_view_defaults("check", json!({}), Some(&view)).unwrap();
     assert_eq!(input["projections"], json!(["map"]));
     assert!(note.unwrap().starts_with("Checked the projection the viewer shows (map)"));
@@ -452,8 +493,8 @@ fn omitted_projections_and_revisions_come_from_the_viewer_and_say_so() {
 
 #[test]
 fn screenshots_default_to_what_the_viewer_shows() {
-    let (input, _) = with_view_defaults("screenshot", json!({"theme": "light"}), Some(&shown())).unwrap();
-    assert_eq!(input["theme"], "light", "given values win");
+    let (input, _) = with_view_defaults("screenshot", json!({"colorMode": "light"}), Some(&shown())).unwrap();
+    assert_eq!(input["colorMode"], "light", "given values win");
     assert_eq!(input["progress"], 0.5);
     assert_eq!((input["width"].as_u64(), input["maxHeight"].as_u64()), (Some(2560), Some(600)));
     // A request that sizes an axis itself, either way, keeps the view's size off that axis.
@@ -527,4 +568,16 @@ fn a_swept_projection_names_the_changes_that_added_or_removed_its_subject() {
         text.contains("- ci: changed in 0 of 4; what it describes was added on #2 Change 2, removed on #4 Change 4, absent on 1"),
         "{text}"
     );
+}
+
+#[test]
+fn only_a_screenshot_of_the_shown_projection_without_a_color_mode_takes_the_views() {
+    use crate::view::surface::inherits_color_mode;
+    let view = shown();
+    assert!(inherits_color_mode("screenshot", &json!({}), Some(&view)));
+    assert!(inherits_color_mode("screenshot", &json!({"projection": "map"}), Some(&view)));
+    assert!(!inherits_color_mode("screenshot", &json!({"projection": "other"}), Some(&view)));
+    assert!(!inherits_color_mode("screenshot", &json!({"colorMode": "dark"}), Some(&view)));
+    assert!(!inherits_color_mode("compare", &json!({}), Some(&view)));
+    assert!(!inherits_color_mode("screenshot", &json!({}), None));
 }

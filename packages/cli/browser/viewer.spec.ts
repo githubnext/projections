@@ -3,8 +3,9 @@
 // canvas's width its header text is whole and its chrome lies flat, edge to edge, every control works, and a page that
 // loses its server says so and takes no input. A named viewer is a page of its own, and the person switches a page's
 // projection from its title. Where a browser won't load renderer frames' URLs, the page opens their documents itself.
-import {test, expect, chromium, type Page} from '@playwright/test'
+import {test, expect, chromium, type Page, type Request} from '@playwright/test'
 import {execFileSync, spawn, spawnSync, type ChildProcess} from 'node:child_process'
+import {createHmac} from 'node:crypto'
 import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -245,7 +246,7 @@ test('errors are plain words, and the page names no files', async ({page}) => {
 
 test('an item selected in the viewer opens its card, with the rules it breaks and without the files that say so', async ({page}) => {
   // Rules in the working tree, enforced on the working tree the viewer shows: b may not use a, and does.
-  const rules = '.github/projections/packages.rules.yaml'
+  const rules = '.github/projections/packages/rules.yaml'
   write(
     rules,
     [
@@ -315,6 +316,36 @@ test("in the Copilot app's canvas, the page follows the app's theme tokens and c
   // Back to light with the app.
   await page.evaluate(() => document.documentElement.setAttribute('data-color-mode', 'light'))
   await expect(page.locator('.pi-viewer').first()).toHaveAttribute('data-color-mode', 'light')
+})
+
+test("the link's color mode is the page's, over the system's and the Copilot app's", async ({page}) => {
+  await page.emulateMedia({colorScheme: 'light'})
+  await page.goto(`${url}?color-mode=dark`)
+  await expect(page.locator('.pi-viewer').first()).toHaveAttribute('data-color-mode', 'dark')
+  // The app's dark variables color only its own mode: in the link's light mode, the page keeps its own theme.
+  const appTheme = () =>
+    page.evaluate(() => {
+      const style = document.createElement('style')
+      style.textContent = ':root { --background-color-default: #14161c; --text-color-default: #e6e8ee; }'
+      document.head.append(style)
+      document.documentElement.setAttribute('data-color-mode', 'dark')
+    })
+  const darkRule = () =>
+    page.evaluate(() => document.getElementById('pi-app-theme-chrome')?.textContent.includes("[data-color-mode='dark']"))
+  await page.goto(`${url}?color-mode=light`)
+  await expect(page.locator('.pi-viewer-header')).toBeVisible()
+  await appTheme()
+  // The page has read the app's theme: its dark colors are kept for the dark mode.
+  await expect.poll(darkRule).toBe(true)
+  await expect(page.locator('.pi-viewer').first()).toHaveAttribute('data-color-mode', 'light')
+  await expect(page.locator('.pi-viewer-header')).not.toHaveCSS('background-color', 'rgb(20, 22, 28)')
+  // A reader who chooses Dark gets the app's dark colors.
+  await page.evaluate(() => localStorage.setItem('projections-inspector-color-mode', 'dark'))
+  await page.reload()
+  await expect(page.locator('.pi-viewer-header')).toBeVisible()
+  await appTheme()
+  await expect(page.locator('.pi-viewer').first()).toHaveAttribute('data-color-mode', 'dark')
+  await expect(page.locator('.pi-viewer-header')).toHaveCSS('background-color', 'rgb(20, 22, 28)')
 })
 
 /** The canvas panel the GitHub Copilot app shows the page in. */
@@ -389,22 +420,54 @@ test("where a browser blocks renderer frames from loading the viewer's URLs, the
 })
 
 test("once the server at the viewer's address stops proving it holds the token, the page sends it nothing more", async ({page}) => {
-  await openCanvas(page)
   const token = new URL(url).pathname.split('/').find(part => part !== '') ?? ''
+  // The page asks for a proof before each request it sends with the token (its fetches, and its renderer frames'
+  // loads), and sends the request once it has read a good one. A request the viewer itself proved before another
+  // process took the port may still go out after (a report, proven on a slow machine just before). So the test logs, in
+  // order, each proof the page finished reading and each request with the token, and afterwards credits each proof that
+  // was the right one (not one that failed, was cut off or was wrong, as another process's is) to the next guarded
+  // request: a request after the takeover with no proof to its credit was sent without one.
+  let takenOver = false
+  const log: ({proof: Request} | {requested: string; guarded: boolean; afterTakeover: boolean})[] = []
+  page.on('requestfinished', finished => {
+    if (finished.url().includes('/proof?')) log.push({proof: finished})
+  })
+  page.on('request', outgoing => {
+    const requested = outgoing.url()
+    if (requested.includes('/proof?') || !requested.includes(token)) return
+    // The engine's worker loads its Wasm modules with its own fetch, which the page doesn't guard: they spend no proof.
+    const guarded =
+      (['fetch', 'xhr'].includes(outgoing.resourceType()) && !new URL(requested).pathname.includes('/engine/')) ||
+      (outgoing.resourceType() === 'document' && outgoing.frame() !== page.mainFrame())
+    log.push({requested, guarded, afterTakeover: takenOver})
+  })
+  // Whether a proof the page read is the viewer's answer to its challenge, as the page checks it (`serverProves`).
+  const proves = async (proof: Request) => {
+    const answer = await proof.response()
+    const body = answer?.ok() ? await answer.text().catch(() => undefined) : undefined
+    const challenge = new URL(proof.url()).searchParams.get('challenge') ?? ''
+    return body?.trim() === createHmac('sha256', token).update(`projections-viewer-proof\n${challenge}`).digest('hex')
+  }
+  await openCanvas(page)
   // Another process now answers at the port: it can't give the token's proof.
   let asked = 0
   await page.route(/\/proof\?/u, route => {
     asked++
     return route.fulfill({status: 200, contentType: 'text/plain', body: 'not a proof'})
   })
-  const sent: string[] = []
-  page.on('request', outgoing => {
-    if (outgoing.url().includes(token)) sent.push(outgoing.url())
-  })
+  takenOver = true
   // The agent shows another view: the page would fetch it, and load renderer frames, from the token's URLs.
   expect((await control('control/show', {projection: 'packages', choice: 'now'})).status).toBe(200)
   // The page keeps asking for the proof, and sends nothing with the token meanwhile.
   await expect.poll(() => asked, {timeout: 30_000}).toBeGreaterThanOrEqual(3)
+  let proven = 0
+  const sent: string[] = []
+  for (const entry of log) {
+    if ('proof' in entry) {
+      if (await proves(entry.proof)) proven++
+    } else if (entry.guarded && proven > 0) proven--
+    else if (entry.afterTakeover) sent.push(entry.requested)
+  }
   expect(sent).toEqual([])
 })
 
@@ -745,6 +808,34 @@ test("a theme seed in the link colors the stage and chrome in each mode it has, 
   expect((await painted()).stage).not.toBe(light.stage)
   await page.emulateMedia({colorScheme: 'light'})
   await expect.poll(painted).toEqual(light)
+})
+
+test("a built-in theme the link names draws in its colors, and projector keeps the page's own over the app's", async ({page}) => {
+  /** The renderer frame's stage, as it paints, and whether the chrome takes an app's theme. */
+  const painted = async () => ({
+    stage: await (await rendererFrame(page)).evaluate(() => getComputedStyle(document.body).backgroundColor),
+    themed: await page.evaluate(() => document.documentElement.classList.contains('pi-app-theme')),
+  })
+  await page.emulateMedia({colorScheme: 'dark'})
+  await openCanvas(page, themed('github'))
+  // GitHub's dark default background, `bgColor-default`.
+  await expect.poll(painted).toEqual({stage: 'rgb(13, 17, 23)', themed: true})
+  await expect.poll(async () => (await state()).page?.theme).toEqual({builtIn: 'github'})
+  expect((await currentView()).content[0].text).toContain('Theme: the built-in theme github')
+
+  // projector covers both modes with the page's own theme: the Copilot app's variables don't replace it.
+  await page.goto(themed('projector'))
+  await expect(page.locator('.ph')).toHaveAttribute('data-renderer-status', 'ready', {timeout: 60_000})
+  const own = await painted()
+  await page.evaluate(() => {
+    const style = document.createElement('style')
+    style.textContent = ':root { --background-color-default: #14161c; --text-color-default: #e6e8ee; --border-color-default: #2d3340; }'
+    document.head.prepend(style)
+    document.documentElement.setAttribute('data-color-mode', 'dark')
+  })
+  await expect.poll(async () => (await state()).page?.theme).toEqual({builtIn: 'projector'})
+  expect(own.themed).toBe(false)
+  await expect.poll(painted).toEqual(own)
 })
 
 test("a theme seed that isn't valid is ignored, and the page and the agent say so", async ({page}) => {

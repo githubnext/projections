@@ -234,6 +234,14 @@ arrowHeadStyle(color: string): { fill: string; stroke: string; strokeLinejoin: "
 
 Presentation attributes for an arrowhead path: filled and stroked in `color`, with round joins.
 
+### `BadgeChange`
+
+```ts
+type BadgeChange = "added" | "removed" | undefined
+```
+
+How a badge changed in the diff: one only the after revision has is `added`, one only the before revision has `removed`.
+
 ### `badgeMetrics`
 
 ```ts
@@ -595,7 +603,7 @@ as the window still fits it whole from its own corner) is a candidate on each ax
 at the ends of changed relationships shows no change; one with a changed card in it does. Of equally full ones, the
 one where the most cards start (their top left corner in it: cards wider than the window, as on a phone, start in
 view though none is whole), then the first along the layers (down a layout of `orientation` `'vertical'`, across one
-of `'horizontal'`), then across them. A view that opens on part of its content (a diff's changes) opens there.
+of `'horizontal'`), then across them. A view that opens on part of its content (the changes a focus asks for) opens there.
 
 ### `CardAccent`
 
@@ -614,7 +622,7 @@ A card's accent: its paint, and what it means in words (`scope: secret`), for as
 ### `CardBadge`
 
 ```ts
-type CardBadge = string | { prose?: true; text: string; tone?: BadgeTone }
+type CardBadge = string | { field?: string; prose?: true; text: string; tone?: BadgeTone }
 ```
 
 A badge: code, drawn in monospace on a pill, or `{text, prose: true}`, human words in sans on a pill. Its `tone`
@@ -622,7 +630,9 @@ sets it apart: a `highlight` (words, with a shield check, in the accent hue) is 
 is formally verified; a `quiet` one is a code tag without a pill, muted, on rows of its own after the pills (where
 it runs, say). A `caption` names the badges after it: muted words without a pill, as a card's kind reads, that start
 a row of their own, the row's later lines indented past it (`Reaches` before the systems a component reaches); a `note` is muted
-text without a pill beside the badges, code or, with `prose`, words (`background loop`, `+6`).
+text without a pill beside the badges, code or, with `prose`, words (`background loop`, `+6`). A `field` names the
+data field the badge shows: where that is a presentation field of the card's pair (`presentationFields`), whose
+differences are never a change, the diff marks none of its badges and draws the after revision's (`diffBadges`).
 
 ### `CardBand`
 
@@ -1007,11 +1017,11 @@ in each; the slots themselves are painted with the host's tokens.
 ### `changeArrowGlyph`
 
 ```ts
-changeArrowGlyph: { centre: number; height: number; stroke: 1; width: 12 }
+changeArrowGlyph: { center: number; centre: number; height: number; stroke: 1; width: 12 }
 ```
 
 The glyph's box and where its shaft runs: `width` across, `height` down (the arrowhead's, ink included), the shaft
-centred in it at `centre`, and the stroke's width. The arrowhead's tip, with its round join, reaches the box's right
+centered in it at `center`, and the stroke's width. The arrowhead's tip, with its round join, reaches the box's right
 edge, so the room after the box is the room after the ink.
 
 ### `changeArrowPaths`
@@ -1343,13 +1353,13 @@ Turns ordered steps into windows on [0, 1], separated by holds. Comparisons
 carry order and grouping only; this presentation timing is the renderer's.
 Each step's slot is `gap` wide (`slots` of them for a step that sets
 `PresentedStep.slots`): its motion window takes the slot less `stepHoldShare`
-of a gap, and the rest is a hold shared with its neighbour, so no step
+of a gap, and the rest is a hold shared with its neighbor, so no step
 begins before the previous one has finished and settled. A step `lead`
 accepts gets a reading lead of `readingShare` slots before its motion, and
 one `tail` accepts a reading tail as long after it. A step of 0 slots takes
-no time: it has no window, hold or reading, and sits where its neighbours
+no time: it has no window, hold or reading, and sits where its neighbors
 meet, so the others are placed exactly as without it. Positions depend only
-on the sequence and are centred on the midpoint, so reversing a sequence
+on the sequence and are centered on the midpoint, so reversing a sequence
 mirrors its timeline exactly.
 
 ### `connectingContext`
@@ -1366,8 +1376,8 @@ nothing: its unchanged neighbours are not what changed.
 
 A neighbour another drawn card needs (shared: another unconnected card's neighbour too, or linked to a card the scope
 draws) is drawn on its own, as it says how the changes relate. The rest, a card's neighbours nothing else needs, are
-grouped by direction and relationship kind (`group`): `neighbourGroupMinimum` or more of them are drawn as one card,
-a `NeighbourGroup` (`3 unchanged packages`), which opens in place; fewer are drawn on their own. A neighbour linked to
+grouped by direction and relationship kind (`group`): `neighborGroupMinimum` or more of them are drawn as one card,
+a `NeighborGroup` (`3 unchanged packages`), which opens in place; fewer are drawn on their own. A neighbour linked to
 its card more than one way (two directions or kinds) is drawn on its own too, so it is drawn or counted once, never
 both. Without `group` (a canvas that draws no group cards), every neighbour is drawn on its own.
 
@@ -1384,7 +1394,7 @@ What the connection rule adds to a scope (`connectingContext`).
 
 | Member | Signature | Description |
 |---|---|---|
-| `groups` | `groups: Map<string, NeighbourGroup>` | Groups of neighbours drawn as one card each, by the group's ID; empty without `group`. |
+| `groups` | `groups: Map<string, NeighborGroup>` | Groups of neighbours drawn as one card each, by the group's ID; empty without `group`. |
 | `ids` | `ids: Array<string>` | Rows drawn on their own, entities and relationships, none of which the scope shows. |
 
 ### `ContentBox`
@@ -1426,7 +1436,7 @@ The least a content-sized stage that pans and zooms is capped at, CSS px, howeve
 ### `contentStart`
 
 ```ts
-contentStart(boxes: ReadonlyArray<ContentBox>, bounds: ContentBox, inset?: number | { top?: number; x: number; y: number }, margin?: number, align?: "centre" | "left" | "top-left", clear?: number): (view: { height?: number; scale: number; width?: number }) => { left: number; top: number }
+contentStart(boxes: ReadonlyArray<ContentBox>, bounds: ContentBox, inset?: number | { top?: number; x: number; y: number }, margin?: number, align?: "center" | "centre" | "left" | "top-left", clear?: number): (view: { height?: number; scale: number; width?: number }) => { left: number; top: number }
 ```
 
 The reading start of content whose bounds are `bounds` (content units), drawn after `inset` CSS px of padding (or
@@ -1443,10 +1453,11 @@ given) that hold no other (cards, not the groups around them): where it would cu
 view (by the viewport's width), else at least that box's left side; where there is none, the start is the
 drawing's own left side.
 
-`align: 'centre'` puts the top row's horizontal middle at the viewport's instead, for a layout that reads from its
+`align: 'center'` puts the top row's horizontal middle at the viewport's instead, for a layout that reads from its
 top row outward (a graph laid out top to bottom), so the row is cut evenly on both sides even when it sits to one
 side of the content (cards placed beside it, or another moment of a transition, widen the bounds). A row too wide
-for the viewport opens from its leftmost box instead, as `'left'` does, never cut at the left.
+for the viewport opens from its leftmost box instead, as `'left'` does, never cut at the left. `'centre'`, its
+earlier spelling, opens the same way until 0.17.0 (deprecations: renderer-uk-names).
 
 `align: 'top-left'` opens on the drawing's top left instead: the leftmost box's left side and the top of the topmost
 box the view reaches across (by its width when given), each `margin` clear, for a layout that reads from its left
@@ -1831,7 +1842,8 @@ declaredKindNoun(kind: string, kinds?: RendererProjection["kinds"], nouns?: Summ
 
 A kind's declared words: the definition's noun (`presentation.kinds.<kind>.noun`), else the renderer's
 (`SummaryNouns`); `undefined` when neither declares one. What the kit draws counts a kind in them, never in words
-it derives (`kindCountText`).
+it derives (`kindCountText`). The definition's noun is given whole, with the forms, grammar and locale a catalog of
+the frame's language gave it (`localizedProjection`), so a message says its form for each count.
 
 ### `defaultBorderWidths`
 
@@ -1883,10 +1895,11 @@ takes it in.
 ### `describeChange`
 
 ```ts
-describeChange(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }): string
+describeChange(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }): string; describeChange(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }, messages: Readonly<Record<"absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.missing" | "absent.more" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.noun-not-added-yet" | "absent.noun-not-in-revision" | "absent.noun-removed" | "absent.removed" | "count.kind" | "count.noun" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "field.added" | "field.members" | "field.modified" | "field.removed" | "fold.changed" | "fold.changed-kind" | "fold.hide" | "fold.hide-changed" | "fold.hide-changed-kind" | "fold.hide-kinds" | "fold.hide-unchanged" | "fold.hide-unchanged-kind" | "fold.show" | "fold.unchanged" | "fold.unchanged-kind" | "fold.unchanged-kinds" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.same-wording" | "generated.title" | "generated.word-diff" | "graph.card" | "graph.clauses" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.inspect-shared" | "graph.label" | "graph.labels-without-room" | "graph.laying-out" | "graph.new-endpoints" | "graph.old-endpoints" | "graph.one-arrow-relationships" | "graph.relationship" | "graph.scrollable" | "graph.shared-dependencies" | "graph.status-count" | "graph.tray-change" | "graph.was" | "inline-diff.replaced-by" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "no-changes.noun" | "no-changes.title" | "relationships.list" | "route.method-changed" | "status.added" | "status.joined" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading" | "value.added" | "value.now" | "value.removed" | "value.was" | "value.was-now", string>>): string
 ```
 
-A change in words for titles and accessible names: its label, or both for a renamed and changed row.
+A change in words for titles and accessible names: its label, or both for a renamed and changed row (`Renamed and
+modified`), in `messages` (the kit's English by default).
 
 ### `detailField`
 
@@ -1950,6 +1963,19 @@ detailText(text: string): string
 
 A detail (a version) as a card shows it: at most `cardTextMetrics.detailLength` characters.
 
+### `diffBadges`
+
+```ts
+diffBadges(before: ReadonlyArray<CardBadge>, after: ReadonlyArray<CardBadge>, presentation?: ReadonlySet<string>): { badges: Array<CardBadge>; changes: Array<BadgeChange> }
+```
+
+A modified card's badges in the diff (`unionBadges`), and how each changed (`changes`, by index). A badge is its
+caption, its text and the field it shows (`CardBadge.field`), so the same words from another field are another
+badge. A note is never marked. Nor is a badge of one of the pair's `presentation` fields, whose differences are never
+a change: of those, only the after revision's are drawn (none where it has none), so the diff shows the after
+revision's values, as it does for a field that didn't change, and a caption showing one is the after revision's. A
+section left with only its notes goes too. A caption is marked only as the badges under it are.
+
 ### `DiffCardInput`
 
 ```ts
@@ -1964,6 +1990,7 @@ What `diffCardText` lays out: an entity row's two versions and the renderer's ca
 | `before` | `before?: Entity \| undefined` | The entity in the Before revision; at least one of `before` and `after` must be given. |
 | `change` | `change?: undefined \| { renamed?: boolean \| undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] \| undefined }` | The row's change, for the volatile marker a fitting footer makes room for (`markerRoom`). |
 | `detail` | `detail?: ((entity: Entity) => string \| undefined) \| undefined` | A short identifier at the right of the kind line, per revision (see `GraphCanvasProps.detail`). |
+| `detailField` | `detailField?: string \| undefined` | The data field `detail` shows, if it shows one (see `GraphCanvasProps.detailField`). |
 | `fields` | `fields?: ReadonlyArray<FieldLine> \| undefined` | Field changes drawn under the label (see `GraphCanvasProps.changedFields`), at most `fieldLineLimit` of each item's. |
 | `icon` | `icon?: boolean \| undefined` | Whether the card shows an icon before its kind line (see `GraphCanvasProps.icon`), which its kind line makes room for. |
 | `kind` | `kind?: undefined \| { context?: boolean; identifier?: boolean; note?: string; text: string }` | The card's kind line (see `GraphCanvasProps.kindLine`); the entity's kind otherwise. |
@@ -1971,6 +1998,7 @@ What `diffCardText` lays out: an entity row's two versions and the renderer's ca
 | `labelRuns` | `labelRuns?: ((entity: Entity) => ReadonlyArray<LabelRun>) \| undefined` | Each revision's label as runs (see `GraphCanvasProps.labelRuns`), each drawn in its own font, as a card in the other comparison modes draws it. Absent, a label is one run: text when `prose`, else code. |
 | `method` | `method?: ((entity: Entity) => string \| undefined) \| undefined` | The request method an entity's label leads with, drawn as a pill (see `GraphCanvasProps.method`). |
 | `metrics` | `metrics?: CardMetrics \| undefined` | Header metrics, measured including their value transitions (see `GraphCanvasProps.metrics`). |
+| `presentation` | `presentation?: ReadonlySet<string> \| undefined` | The pair's presentation fields (`presentationFields`), whose differences are never a change: a header metric (`CardMetric.path`) or the detail (`detailField`) showing one reads as unchanged, the after revision's value. |
 | `prose` | `prose?: boolean` | The label is human language, drawn in sans; read only without `labelRuns`. |
 | `reserve` | `reserve?: number \| undefined` | Room kept free at the right of the kind line, for an expander (see `EntityCard`). |
 | `status` | `status?: ReadonlyArray<StatusPart> \| undefined` | The parts of the card's status footer (see `SvgChangeStatus`), which the card is wide enough to hold. |
@@ -2432,7 +2460,7 @@ What `placeEdgeLabels` places: a label and the route of the relationship that ca
 ### `edgeLabels`
 
 ```ts
-edgeLabels(edges: ReadonlyArray<LabelledEdge>, context: EdgeLabelContext): { labels: Array<EdgeLabel>; merged: ReadonlySet<string> }
+edgeLabels(edges: ReadonlyArray<LabeledEdge>, context: EdgeLabelContext): { labels: Array<EdgeLabel>; merged: ReadonlySet<string> }
 ```
 
 The labels a drawing's relationships carry (`kindsAmbiguous`), and the relationships drawn by another's route: the
@@ -2518,7 +2546,7 @@ emphasisRise(step: Timed | undefined, progress: number): number
 
 How much of the host's change highlighting a change in `step` shows at
 `progress`: 0 until the step's window begins in the direction the schedule
-is travelled (`travel`), then rising (over the first fifth of the reading
+is traveled (`travel`), then rising (over the first fifth of the reading
 part travel enters, else over the start of the motion) to 1, where it stays
 until the host's own endpoint fade. Earlier steps never pre-tint later
 changes, and an explicit reverse order mirrors it. A change no step places
@@ -2597,13 +2625,14 @@ that starts where the two differ), which `wrap-before-cut` passes by.
 ### `Extraction`
 
 ```ts
-interface Extraction extends Omit<{ entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; }[]; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; presentation?: { collection?: "entities" | "relationships"; field: string; kinds?: string[]; }[]; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; to: string; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
+interface Extraction extends Omit<{ correspondence?: Record<string, string[]>; entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; }[]; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; presentation?: { collection?: "entities" | "relationships"; field: string; kinds?: string[]; }[]; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; to: string; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
 ```
 
 One aspect of the code at one revision, as an extractor writes it to stdout.
 
 | Member | Signature | Description |
 |---|---|---|
+| `correspondence` | `correspondence?: Record<string, Array<string>>` |  |
 | `entities` | `entities: Array<Entity>` |  |
 | `metadata` | `metadata?: Record<string, Json>` |  |
 | `missingInputs` | `missingInputs?: Array<string>` |  |
@@ -2770,13 +2799,15 @@ A line's values by how its field changed (`fieldStatus`): the one value an added
 ### `fieldLineWords`
 
 ```ts
-fieldLineWords(line: FieldLine): string
+fieldLineWords(line: FieldLine): string; fieldLineWords(line: FieldLine, messages: Readonly<Record<"absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.missing" | "absent.more" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.noun-not-added-yet" | "absent.noun-not-in-revision" | "absent.noun-removed" | "absent.removed" | "count.kind" | "count.noun" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "field.added" | "field.members" | "field.modified" | "field.removed" | "fold.changed" | "fold.changed-kind" | "fold.hide" | "fold.hide-changed" | "fold.hide-changed-kind" | "fold.hide-kinds" | "fold.hide-unchanged" | "fold.hide-unchanged-kind" | "fold.show" | "fold.unchanged" | "fold.unchanged-kind" | "fold.unchanged-kinds" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.same-wording" | "generated.title" | "generated.word-diff" | "graph.card" | "graph.clauses" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.inspect-shared" | "graph.label" | "graph.labels-without-room" | "graph.laying-out" | "graph.new-endpoints" | "graph.old-endpoints" | "graph.one-arrow-relationships" | "graph.relationship" | "graph.scrollable" | "graph.shared-dependencies" | "graph.status-count" | "graph.tray-change" | "graph.was" | "inline-diff.replaced-by" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "no-changes.noun" | "no-changes.title" | "relationships.list" | "route.method-changed" | "status.added" | "status.joined" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading" | "value.added" | "value.now" | "value.removed" | "value.was" | "value.was-now", string>>): string
 ```
 
-A line's change in words, for an accessible name: `version 1.6 to 1.7`, `aliases localLink added`,
-`indirect true removed` or, with a phrase, `@acme/web requires ^5.1.0 to ^5.2.0`; a summary line is its words alone,
-after the field it names (`payload changed`). A modified list whose members the card draws says them
-(`platforms ruby removed and jruby added`), since its two values may read alike (`list of 5 items`).
+A line's change in words, for an accessible name, in the kit's `messages` (its English by default):
+`version 1.6 to 1.7` (`field.modified`), `aliases localLink added` (`field.added`), `indirect true removed`
+(`field.removed`) or, with a phrase, `@acme/web requires ^5.1.0 to ^5.2.0`; a summary line is its words alone, after
+the field it names (`payload changed`). A modified list whose members the card draws says them
+(`platforms ruby removed and jruby added`, `field.members`), since its two values may read alike (`list of 5 items`).
+Spoken, never drawn, so nothing in it is isolated.
 
 ### `fieldStatus`
 
@@ -2903,22 +2934,23 @@ the opening view then looks for these in turn, so it opens on the nearest drawn 
 ### `focusedIds`
 
 ```ts
-focusedIds(model: ComparisonModel | undefined, focus: RendererFocus | undefined, diff: boolean): Set<string> | undefined
+focusedIds(model: ComparisonModel | undefined, focus: RendererFocus | undefined): Set<string> | undefined
 ```
 
-The selection IDs a focus request names, in a model: its item, or every changed entity and relationship. Undefined
-when it names none (`all`, or no request); in diff mode without a request, the changes.
+The selection IDs a focus request names, in a model: its item, or a comparison's changed entities and relationships
+when it asks for its changes (`on: 'changes'`). Undefined when it names none (no request, `all`, or only `fit`), so
+the view opens at its start: a diff, or the host's Changes scope, never moves it on its own.
 
 ### `focusStart`
 
 ```ts
-focusStart(focus: FocusCards, bounds: ContentBox, inset: number | { top?: number; x: number; y: number }, margin: number, align: "centre" | "left" | "top-left", orientation: "horizontal" | "vertical"): (view: { height?: number; scale: number; width?: number }) => { left: number; top: number }
+focusStart(focus: FocusCards, bounds: ContentBox, inset: number | { top?: number; x: number; y: number }, margin: number, align: "center" | "centre" | "left" | "top-left", orientation: "horizontal" | "vertical"): (view: { height?: number; scale: number; width?: number }) => { left: number; top: number }
 ```
 
-The opening on part of the content, `focus.cards` (a diff's changes, or what a host focuses on): `contentStart`'s on
+The opening on part of the content, `focus.cards` (what a host's focus names: an item, or a comparison's changes): `contentStart`'s on
 them, with its `inset`, `margin` and `align`, where the view holds them all from there; else the corner of the window
 of the view's size that holds the most of them whole, the most of `focus.changed` first (`busiestWindow`, by
-`orientation`), as the graph canvas opens on its changes. So changes spread wider or taller than the view (a column
+`orientation`). So changes a focus asks for, spread wider or taller than the view (a column
 of jobs beside the trigger that starts them, on a phone) open on the most of them, not on the corner of all of them,
 which can be empty canvas.
 
@@ -2966,7 +2998,7 @@ foldMassChanges<X extends Extraction>(model: ComparisonModel<X>, options?: MassF
 
 Folds every run of `minimum` or more sibling items removed together, or added together, into one card: items of
 one kind with the same status in the same container (or at the top level, outside any, sharing their neighbours
-unless not `byNeighbours`) when the container itself stays. The card takes their kind and status, so it is drawn in the removed (or added) style, and counts them with the
+unless not `byNeighbors`) when the container itself stays. The card takes their kind and status, so it is drawn in the removed (or added) style, and counts them with the
 definition's noun (`48 tables removed`). It stands for the items, the parts they contain and the relationships among
 them; a relationship from one of them to an item that stays is drawn once from the card, for each item, kind and
 direction. Steps place the card and its links in the first step that changes what they stand for. A fold in `open`
@@ -3034,8 +3066,19 @@ formatChange(before: unknown, after: unknown): { after: string; before: string }
 ```
 
 A change's two values as `formatValue` writes them, a string quoted (`"false"`, `"1"`, `"[]"`) where the two
-would otherwise read alike, so the line still shows the change. Two lists or objects too long or deep to write
+would otherwise read alike, so the line still shows the change: an exact number and its digits as a string read
+`9223372036854775807 → "9223372036854775807"`. Two lists or objects too long or deep to write
 (`valueLiteral`) may still read alike (`list of 3 items`): `changedDetails` names what changed in them instead.
+
+### `formatKitMessage`
+
+```ts
+formatKitMessage<Id extends "absent.missing" | "absent.more" | "absent.noun-not-added-yet" | "absent.noun-not-in-revision" | "absent.noun-removed" | "count.kind" | "count.noun" | "field.added" | "field.members" | "field.modified" | "field.removed" | "fold.changed" | "fold.changed-kind" | "fold.hide" | "fold.hide-changed" | "fold.hide-changed-kind" | "fold.hide-kinds" | "fold.hide-unchanged" | "fold.hide-unchanged-kind" | "fold.show" | "fold.unchanged" | "fold.unchanged-kind" | "fold.unchanged-kinds" | "generated.same-wording" | "graph.card" | "graph.clauses" | "graph.inspect-shared" | "graph.label" | "graph.labels-without-room" | "graph.relationship" | "graph.status-count" | "graph.tray-change" | "graph.was" | "no-changes.noun" | "no-changes.title" | "route.method-changed" | "status.joined" | "value.added" | "value.now" | "value.removed" | "value.was" | "value.was-now">(id: Id, args: KitMessageArguments[Id], messages?: Readonly<Record<"absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.missing" | "absent.more" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.noun-not-added-yet" | "absent.noun-not-in-revision" | "absent.noun-removed" | "absent.removed" | "count.kind" | "count.noun" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "field.added" | "field.members" | "field.modified" | "field.removed" | "fold.changed" | "fold.changed-kind" | "fold.hide" | "fold.hide-changed" | "fold.hide-changed-kind" | "fold.hide-kinds" | "fold.hide-unchanged" | "fold.hide-unchanged-kind" | "fold.show" | "fold.unchanged" | "fold.unchanged-kind" | "fold.unchanged-kinds" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.same-wording" | "generated.title" | "generated.word-diff" | "graph.card" | "graph.clauses" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.inspect-shared" | "graph.label" | "graph.labels-without-room" | "graph.laying-out" | "graph.new-endpoints" | "graph.old-endpoints" | "graph.one-arrow-relationships" | "graph.relationship" | "graph.scrollable" | "graph.shared-dependencies" | "graph.status-count" | "graph.tray-change" | "graph.was" | "inline-diff.replaced-by" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "no-changes.noun" | "no-changes.title" | "relationships.list" | "route.method-changed" | "status.added" | "status.joined" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading" | "value.added" | "value.now" | "value.removed" | "value.was" | "value.was-now", string>>, formatting?: MessageFormatting): string
+```
+
+One of the kit's messages with arguments in `messages` (the English by default), formatted with `args` in the locale
+its words were found in (`resolveKitMessages`): English, the language of the kit's catalog and of a renderer's
+replacements, unless a catalog of the frame's language had it, its plurals and numbers included. Each argument but a word (a noun, a list, a number) is wrapped in Unicode's first-strong isolates.
 
 ### `formatValue`
 
@@ -3043,8 +3086,8 @@ would otherwise read alike, so the line still shows the change. Two lists or obj
 formatValue(value: unknown): string
 ```
 
-An extracted value as it is written: a string as it is, an absent value as `null`, a number or boolean as itself, a
-short list or flat object as a literal (`valueLiteral`: `["web", "api"]`), and anything deeper or longer by its shape (`valueShape`):
+An extracted value as it is written: a string as it is, an absent value as `null`, a number or boolean as itself (an
+exact number as its text, `9223372036854775807`), a short list or flat object as a literal (`valueLiteral`: `["web", "api"]`), and anything deeper or longer by its shape (`valueShape`):
 never as JSON, and never longer than `changeValueLength` but for a string, which is the author's own text.
 
 ### `gapAlignedPort`
@@ -3060,13 +3103,21 @@ the direction it travels (from its first end to its second) and the line meets t
 its corners; undefined otherwise (a target beside or behind it), or for no runs. Ports are the renderer's to choose:
 route once, then again with this as `ports.end` where there is one.
 
+### `gapCenter`
+
+```ts
+gapCenter(gap: BoundaryGap): number
+```
+
+The gap's centre line, across: halfway between its sides.
+
 ### `gapCentre`
 
 ```ts
 gapCentre(gap: BoundaryGap): number
 ```
 
-The gap's centre line, across: halfway between its sides.
+`gapCenter` under its earlier, UK spelling.
 
 ### `gapLanes`
 
@@ -3529,6 +3580,7 @@ One group of identical changes as it is drawn: a card standing for its members.
 | `items` | `items: ReadonlyArray<string>` | The entity rows the card stands for: the members, or for a group of relationships their varying ends. |
 | `kind` | `kind: string` | The kind of the items the card stands for, which the card takes. |
 | `label` | `label: string` | The card's label (`identicalGroupLabel`): `5 jobs modified`, `40 routes`; open, `Hide 5 modified jobs`. |
+| `labelLocale` | `labelLocale?: string` | The BCP 47 locale its closed label is in: the one the kit's message that says it was found in, so a message it is nested in (`fold.show`) isolates it where their directions differ. |
 | `memberKind` | `memberKind: string` | The members' own kind: the relationships' for a group of relationships, else the card's. |
 | `open` | `open: boolean` | Whether it is open: what it stands for drawn on its own, and the card the way to fold it again. |
 | `presents` | `presents: ReadonlyArray<string>` | Every row the card presents while closed, for its `data-entity-aliases`: its items, members and their links. |
@@ -3559,20 +3611,23 @@ How `foldIdenticalChanges` draws groups.
 
 | Member | Signature | Description |
 |---|---|---|
-| `locale` | `locale?: string` | BCP 47 locale for the count (`en-US` by default). |
+| `locale` | `locale?: string` | BCP 47 locale for the count, before the kit's words could be replaced. |
+| `messages` | `messages?: Readonly<Record<"absent.explanation" \| "absent.explanation-adds" \| "absent.explanation-removes" \| "absent.missing" \| "absent.more" \| "absent.not-added-yet" \| "absent.not-in-revision" \| "absent.noun-not-added-yet" \| "absent.noun-not-in-revision" \| "absent.noun-removed" \| "absent.removed" \| "count.kind" \| "count.noun" \| "empty.no-visible-entities" \| "failure.comparison" \| "failure.not-connected" \| "failure.presentation" \| "failure.presentation-fallback" \| "field.added" \| "field.members" \| "field.modified" \| "field.removed" \| "fold.changed" \| "fold.changed-kind" \| "fold.hide" \| "fold.hide-changed" \| "fold.hide-changed-kind" \| "fold.hide-kinds" \| "fold.hide-unchanged" \| "fold.hide-unchanged-kind" \| "fold.show" \| "fold.unchanged" \| "fold.unchanged-kind" \| "fold.unchanged-kinds" \| "generated.after" \| "generated.after-wording" \| "generated.before" \| "generated.before-wording" \| "generated.label" \| "generated.none" \| "generated.same-wording" \| "generated.title" \| "generated.word-diff" \| "graph.card" \| "graph.clauses" \| "graph.empty" \| "graph.empty-at-point" \| "graph.empty-at-point-explanation" \| "graph.empty-explanation" \| "graph.inspect-shared" \| "graph.label" \| "graph.labels-without-room" \| "graph.laying-out" \| "graph.new-endpoints" \| "graph.old-endpoints" \| "graph.one-arrow-relationships" \| "graph.relationship" \| "graph.scrollable" \| "graph.shared-dependencies" \| "graph.status-count" \| "graph.tray-change" \| "graph.was" \| "inline-diff.replaced-by" \| "legend.entity-kinds" \| "matrix.present" \| "matrix.vacant" \| "no-changes.explanation" \| "no-changes.noun" \| "no-changes.title" \| "relationships.list" \| "route.method-changed" \| "status.added" \| "status.joined" \| "status.modified" \| "status.removed" \| "status.renamed" \| "status.renamed-and-added" \| "status.renamed-and-modified" \| "status.renamed-and-removed" \| "status.unchanged" \| "status.varied-beyond-tolerance" \| "table.change-heading" \| "value.added" \| "value.now" \| "value.removed" \| "value.was" \| "value.was-now", string>>` | The kit's words a card's label says (`identicalGroupLabel`), as the renderer words them; their English by default. |
 | `noun` | `noun?: (kind: string) => SummaryNoun \| undefined` | A kind's declared words (`declaredKindNoun`); none by default, which counts the kind as written (`kindCountText`). |
 | `open` | `open?: ReadonlySet<string>` | Groups the person opened, by card ID: what they stand for is drawn, and the card stays as the way to fold them. |
 
 ### `identicalGroupLabel`
 
 ```ts
-identicalGroupLabel(fold: Pick<IdenticalFold, "collection" | "kind" | "status"> & { count: number }, noun: SummaryNoun | undefined, open?: boolean, locale?: string): string
+identicalGroupLabel(fold: Pick<IdenticalFold, "collection" | "kind" | "status"> & { count: number }, noun: SummaryNoun | undefined, open?: boolean, given?: Readonly<Record<"absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.missing" | "absent.more" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.noun-not-added-yet" | "absent.noun-not-in-revision" | "absent.noun-removed" | "absent.removed" | "count.kind" | "count.noun" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "field.added" | "field.members" | "field.modified" | "field.removed" | "fold.changed" | "fold.changed-kind" | "fold.hide" | "fold.hide-changed" | "fold.hide-changed-kind" | "fold.hide-kinds" | "fold.hide-unchanged" | "fold.hide-unchanged-kind" | "fold.show" | "fold.unchanged" | "fold.unchanged-kind" | "fold.unchanged-kinds" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.same-wording" | "generated.title" | "generated.word-diff" | "graph.card" | "graph.clauses" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.inspect-shared" | "graph.label" | "graph.labels-without-room" | "graph.laying-out" | "graph.new-endpoints" | "graph.old-endpoints" | "graph.one-arrow-relationships" | "graph.relationship" | "graph.scrollable" | "graph.shared-dependencies" | "graph.status-count" | "graph.tray-change" | "graph.was" | "inline-diff.replaced-by" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "no-changes.noun" | "no-changes.title" | "relationships.list" | "route.method-changed" | "status.added" | "status.joined" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading" | "value.added" | "value.now" | "value.removed" | "value.was" | "value.was-now", string>> | string): string
 ```
 
-A group's card label, its count in the kind's declared words (`noun`, see `declaredKindNoun`) or, with none, the kind
-as written and the count (`kindCountText`), never a derived plural. A group of entities says its change after the
-count: `5 jobs modified`, `job (5) modified`; open, `Hide 5 modified jobs`, `Hide modified job (5)`. A group of
-relationships counts the items at their varying ends: `40 routes`, `route (40)`; open, `Hide 40 routes`.
+A group's card label in the kit's `messages` (its English by default), its count in the kind's declared words
+(`noun`, see `declaredKindNoun`) or, with none, the kind as written and the count, never a derived plural. A group of
+entities says its change after the count: `5 jobs modified` (`fold.changed`), `job (5) modified`
+(`fold.changed-kind`); open, `Hide 5 modified jobs`, `Hide modified job (5)`. A group of relationships counts the
+items at their varying ends: `40 routes`, `route (40)` (`count.noun`, `count.kind`); open, `Hide 40 routes`
+(`fold.hide`).
 
 ### `identicalGroupMinimum`
 
@@ -3736,14 +3791,23 @@ isMassFold(id: string): boolean
 
 Whether an item is a card or link `foldMassChanges` adds.
 
+### `isNeighborGroup`
+
+```ts
+isNeighborGroup(id: string): boolean
+```
+
+Whether `id` is a neighbour group's card (`NeighborGroup.id`) or its link (the card's ID and `:link`), whatever the
+scope: a canvas still draws a group card as one while it fades out of a view that no longer has it. An ID under the
+prefix's earlier spelling counts too.
+
 ### `isNeighbourGroup`
 
 ```ts
 isNeighbourGroup(id: string): boolean
 ```
 
-Whether `id` is a neighbour group's card (`NeighbourGroup.id`) or its link (the card's ID and `:link`), whatever the
-scope: a canvas still draws a group card as one while it fades out of a view that no longer has it.
+`isNeighborGroup` under its earlier, UK spelling.
 
 ### `isOpaqueHash`
 
@@ -3815,11 +3879,13 @@ Joins two chains end to start, bridging any gap with a straight cubic.
 ### `joinStatusLabels`
 
 ```ts
-joinStatusLabels(labels: ReadonlyArray<string>): string
+joinStatusLabels(labels: ReadonlyArray<string>, messages?: Readonly<Record<"absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.missing" | "absent.more" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.noun-not-added-yet" | "absent.noun-not-in-revision" | "absent.noun-removed" | "absent.removed" | "count.kind" | "count.noun" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "field.added" | "field.members" | "field.modified" | "field.removed" | "fold.changed" | "fold.changed-kind" | "fold.hide" | "fold.hide-changed" | "fold.hide-changed-kind" | "fold.hide-kinds" | "fold.hide-unchanged" | "fold.hide-unchanged-kind" | "fold.show" | "fold.unchanged" | "fold.unchanged-kind" | "fold.unchanged-kinds" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.same-wording" | "generated.title" | "generated.word-diff" | "graph.card" | "graph.clauses" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.inspect-shared" | "graph.label" | "graph.labels-without-room" | "graph.laying-out" | "graph.new-endpoints" | "graph.old-endpoints" | "graph.one-arrow-relationships" | "graph.relationship" | "graph.scrollable" | "graph.shared-dependencies" | "graph.status-count" | "graph.tray-change" | "graph.was" | "inline-diff.replaced-by" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "no-changes.noun" | "no-changes.title" | "relationships.list" | "route.method-changed" | "status.added" | "status.joined" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading" | "value.added" | "value.now" | "value.removed" | "value.was" | "value.was-now", string>>): string
 ```
 
-Status words as one string in sentence case: one as it is, two joined with "and" (`Superseded and modified`), more
-with commas before the last "and" (`Moved, replace and import`). A word repeated is said once.
+Status words as one string, joined by the kit's `status.joined` in `messages` (its English by default): in English, in
+sentence case, one as it is, two joined with "and" (`Superseded and modified`), more with commas before the last
+"and" (`Moved, replace and import`), each word after the first lower-cased unless it starts an acronym (`MCP`). A word
+repeated is said once.
 
 ### `keptBeyondScope`
 
@@ -3857,6 +3923,16 @@ kindCountText(count: number, kind: string, noun: SummaryNoun | undefined, locale
 
 `count` items of `kind`, as every count of Projections says it: in the kind's declared words (`noun`), `3 packages`;
 else the kind exactly as written with the count after it, `service (3)`. Nothing derives a plural from a kind's name.
+
+### `kindCountWords`
+
+```ts
+kindCountWords(count: number, kind: string, noun: SummaryNoun | undefined, messages?: Readonly<Record<"absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.missing" | "absent.more" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.noun-not-added-yet" | "absent.noun-not-in-revision" | "absent.noun-removed" | "absent.removed" | "count.kind" | "count.noun" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "field.added" | "field.members" | "field.modified" | "field.removed" | "fold.changed" | "fold.changed-kind" | "fold.hide" | "fold.hide-changed" | "fold.hide-changed-kind" | "fold.hide-kinds" | "fold.hide-unchanged" | "fold.hide-unchanged-kind" | "fold.show" | "fold.unchanged" | "fold.unchanged-kind" | "fold.unchanged-kinds" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.same-wording" | "generated.title" | "generated.word-diff" | "graph.card" | "graph.clauses" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.inspect-shared" | "graph.label" | "graph.labels-without-room" | "graph.laying-out" | "graph.new-endpoints" | "graph.old-endpoints" | "graph.one-arrow-relationships" | "graph.relationship" | "graph.scrollable" | "graph.shared-dependencies" | "graph.status-count" | "graph.tray-change" | "graph.was" | "inline-diff.replaced-by" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "no-changes.noun" | "no-changes.title" | "relationships.list" | "route.method-changed" | "status.added" | "status.joined" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading" | "value.added" | "value.now" | "value.removed" | "value.was" | "value.was-now", string>>): string
+```
+
+`count` items of `kind` in the kit's `messages` (its English by default): in the kind's declared words (`noun`),
+`3 packages` (`count.noun`), else the kind as written, `service (3)` (`count.kind`); in English, what `kindCountText`
+says.
 
 ### `kindLineLength`
 
@@ -3910,6 +3986,147 @@ kindText(text: string, room?: number): string
 A kind line cut to `room` characters: whole when it fits, else its start and an ellipsis (see `cutText`). A kind is
 read from its start, so it is never cut there; a card cuts its note before its kind (see `GraphCanvasProps.kindLine`).
 
+### `KitCatalog`
+
+```ts
+type KitCatalog = Partial<Record<"absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.missing" | "absent.more" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.noun-not-added-yet" | "absent.noun-not-in-revision" | "absent.noun-removed" | "absent.removed" | "count.kind" | "count.noun" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "field.added" | "field.members" | "field.modified" | "field.removed" | "fold.changed" | "fold.changed-kind" | "fold.hide" | "fold.hide-changed" | "fold.hide-changed-kind" | "fold.hide-kinds" | "fold.hide-unchanged" | "fold.hide-unchanged-kind" | "fold.show" | "fold.unchanged" | "fold.unchanged-kind" | "fold.unchanged-kinds" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.same-wording" | "generated.title" | "generated.word-diff" | "graph.card" | "graph.clauses" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.inspect-shared" | "graph.label" | "graph.labels-without-room" | "graph.laying-out" | "graph.new-endpoints" | "graph.old-endpoints" | "graph.one-arrow-relationships" | "graph.relationship" | "graph.scrollable" | "graph.shared-dependencies" | "graph.status-count" | "graph.tray-change" | "graph.was" | "inline-diff.replaced-by" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "no-changes.noun" | "no-changes.title" | "relationships.list" | "route.method-changed" | "status.added" | "status.joined" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading" | "value.added" | "value.now" | "value.removed" | "value.was" | "value.was-now", string>>
+```
+
+The kit's words in one language: some or all of its messages by ID (`kitMessages`), each MessageFormat 2. Its type
+comes from the English catalog, so an ID the kit doesn't have fails to type-check.
+
+### `kitCatalogProblems`
+
+```ts
+kitCatalogProblems(catalogs: Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined, messages?: Readonly<Record<string, unknown>>, words?: Readonly<Record<string, unknown>>): Array<string>
+```
+
+What a plain JavaScript caller's `catalogs` and `messages` would fail to type-check for: a locale that isn't a BCP 47
+tag, and an ID neither the kit (`kitMessages`) nor the renderer's own `words` has, each said as where it is
+(`catalogs['fr']['status.adde']`). Empty when they're sound.
+
+### `KitCatalogs`
+
+```ts
+type KitCatalogs = Readonly<Record<string, Partial<Record<"absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.missing" | "absent.more" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.noun-not-added-yet" | "absent.noun-not-in-revision" | "absent.noun-removed" | "absent.removed" | "count.kind" | "count.noun" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "field.added" | "field.members" | "field.modified" | "field.removed" | "fold.changed" | "fold.changed-kind" | "fold.hide" | "fold.hide-changed" | "fold.hide-changed-kind" | "fold.hide-kinds" | "fold.hide-unchanged" | "fold.hide-unchanged-kind" | "fold.show" | "fold.unchanged" | "fold.unchanged-kind" | "fold.unchanged-kinds" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.same-wording" | "generated.title" | "generated.word-diff" | "graph.card" | "graph.clauses" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.inspect-shared" | "graph.label" | "graph.labels-without-room" | "graph.laying-out" | "graph.new-endpoints" | "graph.old-endpoints" | "graph.one-arrow-relationships" | "graph.relationship" | "graph.scrollable" | "graph.shared-dependencies" | "graph.status-count" | "graph.tray-change" | "graph.was" | "inline-diff.replaced-by" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "no-changes.noun" | "no-changes.title" | "relationships.list" | "route.method-changed" | "status.added" | "status.joined" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading" | "value.added" | "value.now" | "value.removed" | "value.was" | "value.was-now", string>>>>
+```
+
+Catalogs of the kit's words by BCP 47 locale (`{fr: {'status.added': 'Ajouté'}}`): `MountOptions.catalogs`.
+
+### `KitMessageArguments`
+
+```ts
+interface KitMessageArguments
+```
+
+The arguments each of the kit's messages with arguments takes, by ID: a count is a number, a noun the words that name
+what is counted (`MessageNoun`: a declared `{singular, plural}`, or a kind as written), and anything else as it is
+shown, never worded. Every other message takes none.
+
+| Member | Signature | Description |
+|---|---|---|
+| `absent.missing` | `"absent.missing": { change: "adds" \| "none" \| "removes"; count: number; names: ReadonlyArray<unknown> }` | How many inputs are missing, what the comparison does to them, and the names shown (each an element, then `absent.more`). |
+| `absent.more` | `"absent.more": { count: number }` | How many missing inputs `absent.missing` doesn't name. |
+| `absent.noun-not-added-yet` | `"absent.noun-not-added-yet": { label: MessageNoun }` | The noun as it starts a title (`Workflow`). |
+| `absent.noun-not-in-revision` | `"absent.noun-not-in-revision": { noun: MessageNoun }` | The noun as written (`workflow`). |
+| `absent.noun-removed` | `"absent.noun-removed": { label: MessageNoun }` | The noun as it starts a title (`Workflow`). |
+| `count.kind` | `"count.kind": { count: number; kind: string }` | How many items, and their kind as written. |
+| `count.noun` | `"count.noun": { count: number; noun: MessageNoun }` | How many items, and the noun that names them. |
+| `field.added` | `"field.added": { field: string; value: string }` | The field's name (and phrase), and its value. |
+| `field.members` | `"field.members": { added: ReadonlyArray<string>; change: "added" \| "both" \| "removed"; field: string; removed: ReadonlyArray<string> }` | The field's name (and phrase), the members it lost and gained, and which it has (`both`, `removed`, `added`). |
+| `field.modified` | `"field.modified": { after: string; before: string; field: string }` | The field's name (and phrase), and its values. |
+| `field.removed` | `"field.removed": { field: string; value: string }` | The field's name (and phrase), and its value. |
+| `fold.changed` | `"fold.changed": { count: number; noun: MessageNoun; status: string }` | How many items the fold holds, the noun that names them, and their change (`added`, `removed`, `modified`). |
+| `fold.changed-kind` | `"fold.changed-kind": { count: number; kind: string; status: string }` | How many items the fold holds, their kind as written, and their change. |
+| `fold.hide` | `"fold.hide": { label: MessageWord \| string }` | The fold's label, or a run's own words. |
+| `fold.hide-changed` | `"fold.hide-changed": { count: number; noun: MessageNoun; status: string }` | How many items the fold holds, the noun that names them, and their change. |
+| `fold.hide-changed-kind` | `"fold.hide-changed-kind": { count: number; kind: string; status: string }` | How many items the fold holds, their kind as written, and their change. |
+| `fold.hide-kinds` | `"fold.hide-kinds": { counts: ReadonlyArray<MessageWord \| string> }` | Each kind's count, worded (`count.noun`, `count.kind`), most first. |
+| `fold.hide-unchanged` | `"fold.hide-unchanged": { count: number; noun: MessageNoun }` | How many items the fold holds, and the noun that names them. |
+| `fold.hide-unchanged-kind` | `"fold.hide-unchanged-kind": { count: number; kind: string }` | How many items the fold holds, and their kind as written. |
+| `fold.show` | `"fold.show": { label: MessageWord \| string }` | The fold's label. |
+| `fold.unchanged` | `"fold.unchanged": { count: number; noun: MessageNoun }` | How many items the fold holds, and the noun that names them. |
+| `fold.unchanged-kind` | `"fold.unchanged-kind": { count: number; kind: string }` | How many items the fold holds, and their kind as written. |
+| `fold.unchanged-kinds` | `"fold.unchanged-kinds": { counts: ReadonlyArray<MessageWord \| string> }` | Each kind's count, worded (`count.noun`, `count.kind`), most first. |
+| `generated.same-wording` | `"generated.same-wording": { why: string }` | The passage's reason, worded. |
+| `graph.card` | `"graph.card": { action: "inspect" \| "none"; kind: string; label: string }` | Whether the card is a control (`inspect`) or not (`none`), its kind line (empty without one) and its label. |
+| `graph.clauses` | `"graph.clauses": { clauses: ReadonlyArray<string> }` | The accessible name's clauses, in order. |
+| `graph.inspect-shared` | `"graph.inspect-shared": { count: number }` | How many shared dependencies the list holds. |
+| `graph.label` | `"graph.label": { count: number }` | How many entities the graph draws. |
+| `graph.labels-without-room` | `"graph.labels-without-room": { count: number }` | How many relationships' labels had no room. |
+| `graph.relationship` | `"graph.relationship": { action: "inspect" \| "none"; name: string }` | Whether the relationship is a control (`inspect`) or not (`none`), and its name. |
+| `graph.status-count` | `"graph.status-count": { count: number; status: string }` | How many relationships changed alike, and their change. |
+| `graph.tray-change` | `"graph.tray-change": { change: string; count: number }` | How many cards show the change, and the change. |
+| `graph.was` | `"graph.was": { label: string }` | The card's label before it was renamed. |
+| `no-changes.noun` | `"no-changes.noun": { noun: MessageNoun }` | What the projection tracks (`presentation.noun`). |
+| `no-changes.title` | `"no-changes.title": { title: MessageWord \| string }` | The projection's title. |
+| `route.method-changed` | `"route.method-changed": { after: string; before: string }` | The methods before and after. |
+| `status.joined` | `"status.joined": { parts: ReadonlyArray<MessageWord \| string> }` | The status's parts' words, each said once, in order. |
+| `value.added` | `"value.added": { value: unknown }` | The member as drawn. |
+| `value.now` | `"value.now": { after: unknown }` | The value as drawn. |
+| `value.removed` | `"value.removed": { value: unknown }` | The member as drawn. |
+| `value.was` | `"value.was": { before: unknown }` | The value as drawn. |
+| `value.was-now` | `"value.was-now": { after: unknown; before: unknown }` | The values as drawn, before and after. |
+
+### `KitMessageId`
+
+```ts
+type KitMessageId = "absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.missing" | "absent.more" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.noun-not-added-yet" | "absent.noun-not-in-revision" | "absent.noun-removed" | "absent.removed" | "count.kind" | "count.noun" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "field.added" | "field.members" | "field.modified" | "field.removed" | "fold.changed" | "fold.changed-kind" | "fold.hide" | "fold.hide-changed" | "fold.hide-changed-kind" | "fold.hide-kinds" | "fold.hide-unchanged" | "fold.hide-unchanged-kind" | "fold.show" | "fold.unchanged" | "fold.unchanged-kind" | "fold.unchanged-kinds" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.same-wording" | "generated.title" | "generated.word-diff" | "graph.card" | "graph.clauses" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.inspect-shared" | "graph.label" | "graph.labels-without-room" | "graph.laying-out" | "graph.new-endpoints" | "graph.old-endpoints" | "graph.one-arrow-relationships" | "graph.relationship" | "graph.scrollable" | "graph.shared-dependencies" | "graph.status-count" | "graph.tray-change" | "graph.was" | "inline-diff.replaced-by" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "no-changes.noun" | "no-changes.title" | "relationships.list" | "route.method-changed" | "status.added" | "status.joined" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading" | "value.added" | "value.now" | "value.removed" | "value.was" | "value.was-now"
+```
+
+A stable ID of one of the kit's fixed words (`kitMessages`).
+
+### `kitMessageProblems`
+
+```ts
+kitMessageProblems(overrides: Partial<Record<"absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.missing" | "absent.more" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.noun-not-added-yet" | "absent.noun-not-in-revision" | "absent.noun-removed" | "absent.removed" | "count.kind" | "count.noun" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "field.added" | "field.members" | "field.modified" | "field.removed" | "fold.changed" | "fold.changed-kind" | "fold.hide" | "fold.hide-changed" | "fold.hide-changed-kind" | "fold.hide-kinds" | "fold.hide-unchanged" | "fold.hide-unchanged-kind" | "fold.show" | "fold.unchanged" | "fold.unchanged-kind" | "fold.unchanged-kinds" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.same-wording" | "generated.title" | "generated.word-diff" | "graph.card" | "graph.clauses" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.inspect-shared" | "graph.label" | "graph.labels-without-room" | "graph.laying-out" | "graph.new-endpoints" | "graph.old-endpoints" | "graph.one-arrow-relationships" | "graph.relationship" | "graph.scrollable" | "graph.shared-dependencies" | "graph.status-count" | "graph.tray-change" | "graph.was" | "inline-diff.replaced-by" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "no-changes.noun" | "no-changes.title" | "relationships.list" | "route.method-changed" | "status.added" | "status.joined" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading" | "value.added" | "value.now" | "value.removed" | "value.was" | "value.was-now", string>> | undefined): Array<{ id: "absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.missing" | "absent.more" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.noun-not-added-yet" | "absent.noun-not-in-revision" | "absent.noun-removed" | "absent.removed" | "count.kind" | "count.noun" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "field.added" | "field.members" | "field.modified" | "field.removed" | "fold.changed" | "fold.changed-kind" | "fold.hide" | "fold.hide-changed" | "fold.hide-changed-kind" | "fold.hide-kinds" | "fold.hide-unchanged" | "fold.hide-unchanged-kind" | "fold.show" | "fold.unchanged" | "fold.unchanged-kind" | "fold.unchanged-kinds" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.same-wording" | "generated.title" | "generated.word-diff" | "graph.card" | "graph.clauses" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.inspect-shared" | "graph.label" | "graph.labels-without-room" | "graph.laying-out" | "graph.new-endpoints" | "graph.old-endpoints" | "graph.one-arrow-relationships" | "graph.relationship" | "graph.scrollable" | "graph.shared-dependencies" | "graph.status-count" | "graph.tray-change" | "graph.was" | "inline-diff.replaced-by" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "no-changes.noun" | "no-changes.title" | "relationships.list" | "route.method-changed" | "status.added" | "status.joined" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading" | "value.added" | "value.now" | "value.removed" | "value.was" | "value.was-now"; problem: string }>
+```
+
+Each problem with a renderer's replacements of the kit's messages (`MountOptions.messages`), by ID: a replacement of
+a message with arguments that isn't MessageFormat 2, or takes other arguments than its English. Each such message
+says its English instead (`resolveKitMessages`).
+
+### `kitMessages`
+
+```ts
+kitMessages: { "absent.explanation": "What this projection describes doesn't exist at this revision."; "absent.explanation-adds": "What this projection describes doesn't exist at this revision. This change adds it."; "absent.explanation-removes": "What this projection describes doesn't exist at this revision. This change removes it."; "absent.missing": ".input {$count :integer}\n.input {$change :string}\n.local $listed = {$names :kit:list serial=false}\n.match $count $change\none adds {{{$listed} doesn't exist at this revision. This change adds it.}}\none removes {{{$listed} doesn't exist at this revision. This change removes it.}}\none * {{{$listed} doesn't exist at this revision.}}\n* adds {{{$listed} don't exist at this revision. This change adds them.}}\n* removes {{{$listed} don't exist at this revision. This change removes them.}}\n* * {{{$listed} don't exist at this revision.}}"; "absent.more": "{$count :integer useGrouping=never} more"; "absent.not-added-yet": "Not added yet"; "absent.not-in-revision": "Not in this revision"; "absent.noun-not-added-yet": "{$label :kit:noun} not added yet"; "absent.noun-not-in-revision": "No {$noun :kit:noun} at this revision"; "absent.noun-removed": "{$label :kit:noun} removed"; "absent.removed": "Removed"; "count.kind": "{$kind :kit:noun} ({$count :integer})"; "count.noun": ".input {$count :integer}\n.local $things = {$noun :kit:noun count=$count}\n{{{$count} {$things}}}"; "empty.no-visible-entities": "No visible entities"; "failure.comparison": "This comparison could not be presented"; "failure.not-connected": "Renderer not connected"; "failure.presentation": "This presentation could not be rendered"; "failure.presentation-fallback": "The host's table and text views remain available."; "field.added": "{$field} {$value} added"; "field.members": ".local $lost = {$removed :kit:list serial=false}\n.local $gained = {$added :kit:list serial=false}\n.input {$change :string}\n.match $change\nboth {{{$field} {$lost} removed and {$gained} added}}\nremoved {{{$field} {$lost} removed}}\n* {{{$field} {$gained} added}}"; "field.modified": "{$field} {$before} to {$after}"; "field.removed": "{$field} {$value} removed"; "fold.changed": ".input {$count :integer}\n.input {$status :string}\n.local $things = {$noun :kit:noun count=$count}\n.match $status\nadded {{{$count} {$things} added}}\nremoved {{{$count} {$things} removed}}\nmodified {{{$count} {$things} modified}}\n* {{{$count} {$things} {$status}}}"; "fold.changed-kind": ".input {$count :integer}\n.input {$status :string}\n.local $kindWord = {$kind :kit:noun}\n.match $status\nadded {{{$kindWord} ({$count}) added}}\nremoved {{{$kindWord} ({$count}) removed}}\nmodified {{{$kindWord} ({$count}) modified}}\n* {{{$kindWord} ({$count}) {$status}}}"; "fold.hide": "Hide {$label}"; "fold.hide-changed": ".input {$count :integer}\n.input {$status :string}\n.local $things = {$noun :kit:noun count=$count}\n.match $status\nadded {{Hide {$count} added {$things}}}\nremoved {{Hide {$count} removed {$things}}}\nmodified {{Hide {$count} modified {$things}}}\n* {{Hide {$count} {$status} {$things}}}"; "fold.hide-changed-kind": ".input {$count :integer}\n.input {$status :string}\n.local $kindWord = {$kind :kit:noun}\n.match $status\nadded {{Hide added {$kindWord} ({$count})}}\nremoved {{Hide removed {$kindWord} ({$count})}}\nmodified {{Hide modified {$kindWord} ({$count})}}\n* {{Hide {$status} {$kindWord} ({$count})}}"; "fold.hide-kinds": "Hide {$counts :kit:list serial=false}"; "fold.hide-unchanged": ".input {$count :integer}\n.local $things = {$noun :kit:noun count=$count}\n{{Hide {$count} unchanged {$things}}}"; "fold.hide-unchanged-kind": "Hide unchanged {$kind :kit:noun} ({$count :integer})"; "fold.show": "Show {$label}"; "fold.unchanged": ".input {$count :integer}\n.local $things = {$noun :kit:noun count=$count}\n{{{$count} unchanged {$things}}}"; "fold.unchanged-kind": "{$kind :kit:noun} ({$count :integer}) unchanged"; "fold.unchanged-kinds": "Unchanged: {$counts :kit:list serial=false}"; "generated.after": "After"; "generated.after-wording": "After's wording"; "generated.before": "Before"; "generated.before-wording": "Before's wording"; "generated.label": "Generated"; "generated.none": "None"; "generated.same-wording": "{$why}; the wording is the same"; "generated.title": "Generated by the extractor (for example by a language model), not extracted from the code"; "generated.word-diff": "Word diff"; "graph.card": ".input {$action :string}\n.input {$kind :string}\n.match $action $kind\ninspect || {{Inspect {$label}}}\ninspect * {{Inspect {$kind} {$label}}}\n* || {{{$label}}}\n* * {{{$kind} {$label}}}"; "graph.clauses": "{$clauses :kit:list type=unit}"; "graph.empty": "No entities to show"; "graph.empty-at-point": "No entities at this point"; "graph.empty-at-point-explanation": "Move the timeline to see the other state."; "graph.empty-explanation": "This extraction has no entities."; "graph.inspect-shared": "Inspect {$count :integer useGrouping=never} shared dependencies"; "graph.label": "Graph, {$count :integer useGrouping=never} entities"; "graph.labels-without-room": ".input {$count :integer useGrouping=never}\n.match $count\none {{{$count} edge label had no room: hover an edge for its kinds.}}\n* {{{$count} edge labels had no room: hover an edge for its kinds.}}"; "graph.laying-out": "Laying out the graph…"; "graph.new-endpoints": "new endpoints"; "graph.old-endpoints": "old endpoints"; "graph.one-arrow-relationships": "Relationships drawn as one arrow"; "graph.relationship": ".input {$action :string}\n.match $action\ninspect {{Inspect relationship {$name}}}\n* {{Relationship {$name}}}"; "graph.scrollable": "Scrollable graph"; "graph.shared-dependencies": "Shared dependencies"; "graph.status-count": ".input {$count :integer}\n.input {$status :string}\n.match $status\nadded {{Added · {$count}}}\nremoved {{Removed · {$count}}}\nmodified {{Modified · {$count}}}\nrenamed {{Renamed · {$count}}}\n* {{{$status} · {$count}}}"; "graph.tray-change": ".input {$count :integer}\n.input {$change :string}\n.match $change\nadded {{{$count} added}}\nremoved {{{$count} removed}}\nmodified {{{$count} modified}}\nrenamed {{{$count} renamed}}\n* {{{$count} {$change}}}"; "graph.was": "was {$label}"; "inline-diff.replaced-by": "→"; "legend.entity-kinds": "Entity kinds"; "matrix.present": "Present"; "matrix.vacant": "None"; "no-changes.explanation": string; "no-changes.noun": "No {$noun :kit:noun} changes"; "no-changes.title": "No changes tracked by “{$title}”"; "relationships.list": "Relationships"; "route.method-changed": "{{Modified: method {$before} to {$after}, }}"; "status.added": "Added"; "status.joined": ".local $worded = {$parts :kit:case style=sentence}\n{{{$worded :kit:list serial=false}}}"; "status.modified": "Modified"; "status.removed": "Removed"; "status.renamed": "Renamed"; "status.renamed-and-added": "Renamed and added"; "status.renamed-and-modified": "Renamed and modified"; "status.renamed-and-removed": "Renamed and removed"; "status.unchanged": "Unchanged"; "status.varied-beyond-tolerance": "Volatile field changed beyond tolerance"; "table.change-heading": "Change"; "value.added": "added {$value}"; "value.now": "now {$after}"; "value.removed": "removed {$value}"; "value.was": "was {$before}"; "value.was-now": "was {$before}, now {$after}" }
+```
+
+The kit's fixed words by stable ID, in English: what every renderer shows unless it replaces one (`MountOptions.messages`).
+
+### `KitMessages`
+
+```ts
+type KitMessages = Readonly<Record<"absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.missing" | "absent.more" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.noun-not-added-yet" | "absent.noun-not-in-revision" | "absent.noun-removed" | "absent.removed" | "count.kind" | "count.noun" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "field.added" | "field.members" | "field.modified" | "field.removed" | "fold.changed" | "fold.changed-kind" | "fold.hide" | "fold.hide-changed" | "fold.hide-changed-kind" | "fold.hide-kinds" | "fold.hide-unchanged" | "fold.hide-unchanged-kind" | "fold.show" | "fold.unchanged" | "fold.unchanged-kind" | "fold.unchanged-kinds" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.same-wording" | "generated.title" | "generated.word-diff" | "graph.card" | "graph.clauses" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.inspect-shared" | "graph.label" | "graph.labels-without-room" | "graph.laying-out" | "graph.new-endpoints" | "graph.old-endpoints" | "graph.one-arrow-relationships" | "graph.relationship" | "graph.scrollable" | "graph.shared-dependencies" | "graph.status-count" | "graph.tray-change" | "graph.was" | "inline-diff.replaced-by" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "no-changes.noun" | "no-changes.title" | "relationships.list" | "route.method-changed" | "status.added" | "status.joined" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading" | "value.added" | "value.now" | "value.removed" | "value.was" | "value.was-now", string>>
+```
+
+Every one of the kit's fixed words, by ID: the English defaults with a renderer's replacements applied.
+
+### `KitMessageWithArguments`
+
+```ts
+type KitMessageWithArguments = "absent.missing" | "absent.more" | "absent.noun-not-added-yet" | "absent.noun-not-in-revision" | "absent.noun-removed" | "count.kind" | "count.noun" | "field.added" | "field.members" | "field.modified" | "field.removed" | "fold.changed" | "fold.changed-kind" | "fold.hide" | "fold.hide-changed" | "fold.hide-changed-kind" | "fold.hide-kinds" | "fold.hide-unchanged" | "fold.hide-unchanged-kind" | "fold.show" | "fold.unchanged" | "fold.unchanged-kind" | "fold.unchanged-kinds" | "generated.same-wording" | "graph.card" | "graph.clauses" | "graph.inspect-shared" | "graph.label" | "graph.labels-without-room" | "graph.relationship" | "graph.status-count" | "graph.tray-change" | "graph.was" | "no-changes.noun" | "no-changes.title" | "route.method-changed" | "status.joined" | "value.added" | "value.now" | "value.removed" | "value.was" | "value.was-now"
+```
+
+The ID of one of the kit's messages with arguments (`KitMessageArguments`).
+
+### `kitWord`
+
+```ts
+kitWord(text: string): MessageWord
+```
+
+`text` as words of the kit's own language (English), such as one of its messages given to another (a fold's label in
+`fold.show`): an argument that isn't isolated, as text of unknown direction is (`messageWord`).
+
+### `KitWordId`
+
+```ts
+type KitWordId = "absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.removed" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.title" | "generated.word-diff" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.laying-out" | "graph.new-endpoints" | "graph.old-endpoints" | "graph.one-arrow-relationships" | "graph.scrollable" | "graph.shared-dependencies" | "inline-diff.replaced-by" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "relationships.list" | "status.added" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading"
+```
+
+The ID of one of the kit's messages without arguments: a word said as it is written.
+
 ### `LabelBox`
 
 ```ts
@@ -3933,10 +4150,10 @@ type LabelCut = "end" | "start"
 
 Which end of a label gives way when it doesn't fit: its `end` (a name, read from its start) or its `start` (a path).
 
-### `LabelledEdge`
+### `LabeledEdge`
 
 ```ts
-interface LabelledEdge
+interface LabeledEdge
 ```
 
 What `edgeLabels` reads from a drawn relationship.
@@ -3949,6 +4166,14 @@ What `edgeLabels` reads from a drawn relationship.
 | `key` | `key: string` | Its drawn key (a rewired relationship draws two). |
 | `kind` | `kind: string` | Its kind as drawn (its After revision's, else its Before's). |
 | `toId` | `toId: string` | The card it ends at, as an entity row. |
+
+### `LabelledEdge`
+
+```ts
+type LabelledEdge = LabeledEdge
+```
+
+`LabeledEdge` under its earlier, UK spelling.
 
 ### `labelLinesSpan`
 
@@ -4177,7 +4402,8 @@ leafChanges(a: unknown, b: unknown, path: string): Array<{ after: unknown; befor
 What differs between two values, down to the leaves: objects by key
 (`hardwareProfile.vmSize`) and arrays of the same length by index
 (`ingress[0].from_port`), in key order; anything else, or arrays whose
-length changed, whole.
+length changed, whole. An exact number is a leaf (`limits.max`, never
+`limits.max.exactNumber`).
 
 ### `LegendItem`
 
@@ -4358,7 +4584,7 @@ One item of a list as `listChange` reads it: unmarked when both lists have it, e
 | Member | Signature | Description |
 |---|---|---|
 | `change` | `change?: "added" \| "removed"` | `added` in the After list when the Before one has fewer of it, `removed` in the Before list the other way round. |
-| `text` | `text: string` | The item as written (`formatValue`), or as JSON, with every other item, when two items of the lists would read the same. |
+| `text` | `text: string` | The item as written (`formatValue`), or, with every other item, as a literal's item (a string quoted) when two items of the lists would read the same. |
 
 ### `listMembers`
 
@@ -4414,6 +4640,7 @@ One fold of sibling items removed or added together.
 | `items` | `items: ReadonlyArray<string>` | The sibling entity rows it folds, in the model's order. |
 | `kind` | `kind: string` | The folded items' kind, which the card takes. |
 | `label` | `label: string` | The card's label: `48 tables removed`, or open, `Hide 48 removed tables`. |
+| `labelLocale` | `labelLocale?: string` | The BCP 47 locale its closed label is in: the one the kit's message that says it was found in, so a message it is nested in (`fold.show`) isolates it where their directions differ. |
 | `open` | `open: boolean` | Whether it is open: its items drawn on their own, and the card the way to fold them again. |
 | `presents` | `presents: ReadonlyArray<string>` | Every row the card presents while closed: the siblings, the parts they contain and the relationships among them or to them, for the card's `data-entity-aliases`. |
 | `status` | `status: MassStatus` | Whether its items were removed or added: the card's status, and so its style. |
@@ -4436,12 +4663,13 @@ A model with its mass changes folded (`foldMassChanges`), and what each fold sta
 ### `massFoldLabel`
 
 ```ts
-massFoldLabel(count: number, status: MassStatus, kind: string, noun: SummaryNoun | undefined, open?: boolean, locale?: string): string
+massFoldLabel(count: number, status: MassStatus, kind: string, noun: SummaryNoun | undefined, open?: boolean, messages?: Readonly<Record<"absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.missing" | "absent.more" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.noun-not-added-yet" | "absent.noun-not-in-revision" | "absent.noun-removed" | "absent.removed" | "count.kind" | "count.noun" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "field.added" | "field.members" | "field.modified" | "field.removed" | "fold.changed" | "fold.changed-kind" | "fold.hide" | "fold.hide-changed" | "fold.hide-changed-kind" | "fold.hide-kinds" | "fold.hide-unchanged" | "fold.hide-unchanged-kind" | "fold.show" | "fold.unchanged" | "fold.unchanged-kind" | "fold.unchanged-kinds" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.same-wording" | "generated.title" | "generated.word-diff" | "graph.card" | "graph.clauses" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.inspect-shared" | "graph.label" | "graph.labels-without-room" | "graph.laying-out" | "graph.new-endpoints" | "graph.old-endpoints" | "graph.one-arrow-relationships" | "graph.relationship" | "graph.scrollable" | "graph.shared-dependencies" | "graph.status-count" | "graph.tray-change" | "graph.was" | "inline-diff.replaced-by" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "no-changes.noun" | "no-changes.title" | "relationships.list" | "route.method-changed" | "status.added" | "status.joined" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading" | "value.added" | "value.now" | "value.removed" | "value.was" | "value.was-now", string>> | string): string
 ```
 
-A fold's card label, counting its `kind` in its declared words (`noun`): `48 tables removed`; open,
-`Hide 48 removed tables`. A kind without them is counted as written (`kindCountText`): `table (48) removed`; open,
-`Hide removed table (48)`.
+A fold's card label in the kit's `messages` (its English by default), counting its `kind` in its declared words
+(`noun`): `48 tables removed` (`fold.changed`); open, `Hide 48 removed tables` (`fold.hide-changed`). A kind without
+them is counted as written (`fold.changed-kind`): `table (48) removed`; open, `Hide removed table (48)`. A locale
+string in place of `messages`, as the label took before, says the kit's English.
 
 ### `massFoldMinimum`
 
@@ -4464,8 +4692,10 @@ How `foldMassChanges` folds.
 
 | Member | Signature | Description |
 |---|---|---|
-| `byNeighbours` | `byNeighbours?: boolean` | Whether items outside any container fold together only when they share their neighbours (the default), so a dependency graph's scattered removals stay apart. False where the top-level items share one namespace, as a database schema's tables do: they fold by status and kind alone. |
-| `locale` | `locale?: string` | BCP 47 locale for the count (`en-US` by default). |
+| `byNeighbors` | `byNeighbors?: boolean` | Whether items outside any container fold together only when they share their neighbours (the default), so a dependency graph's scattered removals stay apart. False where the top-level items share one namespace, as a database schema's tables do: they fold by status and kind alone. |
+| `byNeighbours` | `byNeighbours?: boolean` | `byNeighbors` under its earlier, UK spelling. |
+| `locale` | `locale?: string` | BCP 47 locale for the count, before the kit's words could be replaced. |
+| `messages` | `messages?: Readonly<Record<"absent.explanation" \| "absent.explanation-adds" \| "absent.explanation-removes" \| "absent.missing" \| "absent.more" \| "absent.not-added-yet" \| "absent.not-in-revision" \| "absent.noun-not-added-yet" \| "absent.noun-not-in-revision" \| "absent.noun-removed" \| "absent.removed" \| "count.kind" \| "count.noun" \| "empty.no-visible-entities" \| "failure.comparison" \| "failure.not-connected" \| "failure.presentation" \| "failure.presentation-fallback" \| "field.added" \| "field.members" \| "field.modified" \| "field.removed" \| "fold.changed" \| "fold.changed-kind" \| "fold.hide" \| "fold.hide-changed" \| "fold.hide-changed-kind" \| "fold.hide-kinds" \| "fold.hide-unchanged" \| "fold.hide-unchanged-kind" \| "fold.show" \| "fold.unchanged" \| "fold.unchanged-kind" \| "fold.unchanged-kinds" \| "generated.after" \| "generated.after-wording" \| "generated.before" \| "generated.before-wording" \| "generated.label" \| "generated.none" \| "generated.same-wording" \| "generated.title" \| "generated.word-diff" \| "graph.card" \| "graph.clauses" \| "graph.empty" \| "graph.empty-at-point" \| "graph.empty-at-point-explanation" \| "graph.empty-explanation" \| "graph.inspect-shared" \| "graph.label" \| "graph.labels-without-room" \| "graph.laying-out" \| "graph.new-endpoints" \| "graph.old-endpoints" \| "graph.one-arrow-relationships" \| "graph.relationship" \| "graph.scrollable" \| "graph.shared-dependencies" \| "graph.status-count" \| "graph.tray-change" \| "graph.was" \| "inline-diff.replaced-by" \| "legend.entity-kinds" \| "matrix.present" \| "matrix.vacant" \| "no-changes.explanation" \| "no-changes.noun" \| "no-changes.title" \| "relationships.list" \| "route.method-changed" \| "status.added" \| "status.joined" \| "status.modified" \| "status.removed" \| "status.renamed" \| "status.renamed-and-added" \| "status.renamed-and-modified" \| "status.renamed-and-removed" \| "status.unchanged" \| "status.varied-beyond-tolerance" \| "table.change-heading" \| "value.added" \| "value.now" \| "value.removed" \| "value.was" \| "value.was-now", string>>` | The kit's words a card's label says (`massFoldLabel`), as the renderer words them; their English by default. |
 | `minimum` | `minimum?: number` | The fewest siblings that fold (`massFoldMinimum` by default). |
 | `noun` | `noun?: (kind: string) => SummaryNoun \| undefined` | A kind's declared words (the definition's noun, else the renderer's); with none, its card counts it as written. |
 | `open` | `open?: ReadonlySet<string>` | Folds the person opened, by card ID: their items are drawn, and the card stays as the way to fold them again. |
@@ -4704,10 +4934,10 @@ namedDataField(change: FieldChange): { dataField?: string }
 The `data` field a change shows (`FieldLine.dataField`), where its key, named like one of the entity's own fields,
 doesn't say: `{dataField: 'label'}` for a `data.label`, nothing for any other.
 
-### `NeighbourGroup`
+### `NeighborGroup`
 
 ```ts
-interface NeighbourGroup
+interface NeighborGroup
 ```
 
 Unchanged neighbours of one card, by direction and relationship kind, drawn as one card that counts them (`3 unchanged
@@ -4718,10 +4948,35 @@ other drawn card needs (`connectingContext`).
 |---|---|---|
 | `anchor` | `anchor: string` | The card whose neighbours it groups. |
 | `direction` | `direction: "in" \| "out"` | `out` for what the anchor links to, `in` for what links to it. |
-| `id` | `id: string` | Its card's row ID: `neighbourGroupPrefix` and the anchor, direction and kind as a JSON array. |
+| `id` | `id: string` | Its card's row ID: `neighborGroupPrefix` and the anchor, direction and kind as a JSON array. |
 | `kind` | `kind: string` | Their relationships' kind, which the group card's link takes. |
 | `links` | `links: ReadonlyArray<string>` | The relationships between the anchor and them, by row ID. |
 | `members` | `members: ReadonlyArray<string>` | The neighbours' entity row IDs, in the model's order. |
+
+### `neighborGroupMinimum`
+
+```ts
+neighborGroupMinimum: 2
+```
+
+The fewest of a card's unchanged neighbours, by direction and relationship kind, that `connectingContext` draws as one
+group card (`NeighborGroup`): a group of one takes as much room as its neighbour, and says less.
+
+### `neighborGroupPrefix`
+
+```ts
+neighborGroupPrefix: "pk-fold:neighbors:"
+```
+
+The ID prefix of a neighbour group's card: a fold (`isFold`), so `ScopeView.expand` opens it.
+
+### `NeighbourGroup`
+
+```ts
+type NeighbourGroup = NeighborGroup
+```
+
+`NeighborGroup` under its earlier, UK spelling.
 
 ### `neighbourGroupMinimum`
 
@@ -4729,16 +4984,15 @@ other drawn card needs (`connectingContext`).
 neighbourGroupMinimum: 2
 ```
 
-The fewest of a card's unchanged neighbours, by direction and relationship kind, that `connectingContext` draws as one
-group card (`NeighbourGroup`): a group of one takes as much room as its neighbour, and says less.
+`neighborGroupMinimum` under its earlier, UK spelling.
 
 ### `neighbourGroupPrefix`
 
 ```ts
-neighbourGroupPrefix: "pk-fold:neighbours:"
+neighbourGroupPrefix: "pk-fold:neighbors:"
 ```
 
-The ID prefix of a neighbour group's card: a fold (`isFold`), so `ScopeView.expand` opens it.
+`neighborGroupPrefix` under its earlier, UK spelling.
 
 ### `nextSort`
 
@@ -4846,6 +5100,14 @@ numericValue(change: EntityChange<Entity>, key: string, progress: number): numbe
 
 A numeric `data` field interpolated between versions; a missing side counts as 0.
 
+### `openingCentered`
+
+```ts
+openingCentered(opening: StageZoomOptions["opening"]): boolean
+```
+
+Whether an opening view keeps clear of a stage cover itself (`StageZoomOptions.opening`), under either spelling.
+
 ### `openingFloorPx`
 
 ```ts
@@ -4855,9 +5117,9 @@ openingFloorPx: 8
 The smallest text, in CSS px, a zoomable canvas (a scroll container marked
 `data-zoom`) opens with. It opens fitted, everything in view, unless that
 draws its smallest text below this: then it opens zoomed until that text is
-this size, at the content's start (its top left, or the top centre of a
-centred layout), and the person scrolls and pans the rest; a diff, or a host's
-focus (`RendererFocus`), opens on its changes instead. Fit to view still
+this size, at the content's start (its top left, or the top center of a
+centered layout), and the person scrolls and pans the rest; a host's focus
+(`RendererFocus`) opens on what it names instead. Fit to view still
 shows everything, however small. The kit's `useStageZoom` applies it and the
 built-in `opens-fitted` check verifies it. Added on 2026-11-10, the day
 always fitting was adopted, after fitting drew the largest graphs' text at
@@ -5234,7 +5496,8 @@ A label placed on its route as a pill.
 |---|---|---|
 | `anchor` | `anchor: Point` | The point of its route it is drawn at: its center, or, for a hung pill, the point under its first letter. |
 | `box` | `box: LabelBox` | Its pill's box. |
-| `centre` | `centre: Point` | Where its text is centered: on its route, or beside it for a pill hung from its first letter. |
+| `center` | `center?: Point` | Where its text is centered: on its route, or beside it for a pill hung from its first letter. Every label `placeEdgeLabels` places has it; it is optional only so a label made with `centre` alone stays valid until 0.17.0, which makes it required. |
+| `centre` | `centre: Point` | `center` under its earlier, UK spelling. |
 | `crowded` | `crowded?: true` | Whether it is drawn hung where it has no room, as a transition that hangs it at both ends does in the frames between (`EdgeLabelObstacles.hung`), rather than jumping to another place mid-reflow. |
 | `hang` | `hang: number` | How far it hangs off its route (`hangShift`): 0 centered on it, 1 hung from its first letter, and between while a move carries it from one to the other. |
 | `label` | `label: EdgeLabel` | The label placed. |
@@ -5242,7 +5505,7 @@ A label placed on its route as a pill.
 ### `placeEdgeLabels`
 
 ```ts
-placeEdgeLabels(requests: ReadonlyArray<EdgeLabelRequest>, obstacles: EdgeLabelObstacles): { hidden: Array<EdgeLabel>; placed: Array<PlacedEdgeLabel> }
+placeEdgeLabels(requests: ReadonlyArray<EdgeLabelRequest>, obstacles: EdgeLabelObstacles): { hidden: Array<EdgeLabel>; placed: Array<PlacedEdgeLabel & { center: Point }> }
 ```
 
 Places each label on its route as a pill that may cover its own line, never another's or a card. First, as before,
@@ -5696,7 +5959,8 @@ One glyph of a rolled version (see `versionRollFrame`).
 
 | Member | Signature | Description |
 |---|---|---|
-| `centre` | `centre: number` | How far the glyph's centre is from the version's right end, in character advances. |
+| `center` | `center?: number` | How far the glyph's center is from the version's right end, in character advances. Every glyph `versionRollFrame` draws has it; it is optional only so a glyph made with `centre` alone stays valid until 0.17.0, which makes it required. |
+| `centre` | `centre: number` | `center` under its earlier, UK spelling. |
 | `key` | `key: string` | Stable across frames: the column, and which side's character it is when the column changes. |
 | `opacity` | `opacity: number` | How opaque the glyph is: 1 holding still, fading out as it leaves and in as it arrives. |
 | `rise` | `rise: number` | How far the glyph is from its baseline, in card units: negative above it, positive below. |
@@ -5955,6 +6219,14 @@ runStyle(format: LabelRun["format"]): "label" | "mono"
 
 The card text style a run of `format` is drawn in: code in monospace, text in the semibold sans of a label.
 
+### `sameTableValue`
+
+```ts
+sameTableValue(a: TableValue, b: TableValue): boolean
+```
+
+Whether a cell holds the same value in two versions: an exact number by its text, anything else by `Object.is`.
+
 ### `sameValue`
 
 ```ts
@@ -6025,18 +6297,18 @@ to leave is emphasized and read before it goes.
 | `adds` | `adds?: boolean` | Whether the step adds an entity or relationship (absent: whether `kind` is `add`). |
 | `declaredKind` | `declaredKind?: StepKind` | The kind the comparator declared, when it declared one. |
 | `entities` | `entities: Array<string>` | Presented entity row IDs that change in this step. |
-| `hold` | `hold: number` | Length of the still interval between this window and a neighbouring one. |
+| `hold` | `hold: number` | Length of the still interval between this window and a neighboring one. |
 | `index` | `index: number` | The step's position in its order, from 0; a final step for unplaced changes comes last. |
 | `kind` | `kind: StepKind` | The kind the step animates as, inferred from its entity rows. |
-| `lead` | `lead?: number` | Length of the still part at the start of the step's window (lowest progress) in which what it removes is emphasized and read before it fades. 0 or absent for a step that removes nothing, and travelling backward. |
+| `lead` | `lead?: number` | Length of the still part at the start of the step's window (lowest progress) in which what it removes is emphasized and read before it fades. 0 or absent for a step that removes nothing, and for explicit reverse steps played backward (`travel: -1`), which read in their `tail` instead. A `mirror` schedule played backward is the forward one, its leads included. |
 | `radius` | `radius: number` | Half-width of the step's window, its reading lead and tail included. |
 | `relationships` | `relationships: Array<string>` | Presented relationship row IDs that change in this step. |
 | `removes` | `removes?: boolean` | Whether the step removes an entity or relationship (absent: whether `kind` is `remove`). |
 | `slots` | `slots?: number` | How many step slots of playback the step takes (absent: 1). A renderer sets it, never a comparison: 0 for a step that changes nothing the renderer draws, which then takes no time (no window, hold, reading or step end), or more than 1 for a step whose motion needs longer. Values between 0 and 1 count as 1. |
 | `summary` | `summary?: string` | The comparator's one-line description of the step, for captions; absent when it gave none. |
 | `tail` | `tail?: number` | Length of the still part at the end of the step's window (highest progress): an explicit reverse step played backward reads what it takes away (the forward additions) there. 0 or absent otherwise. |
-| `time` | `time: number` | Centre of the step's window, in [0, 1]. |
-| `travel` | `travel: -1 \| 1` | The direction this schedule is travelled in: 1 forward (and for `mirror` order either way), -1 for `explicit` `reverseSteps` played backward. |
+| `time` | `time: number` | Center of the step's window, in [0, 1]. |
+| `travel` | `travel: -1 \| 1` | The direction this schedule is traveled in: 1 forward (and for `mirror` order either way), -1 for `explicit` `reverseSteps` played backward. |
 
 ### `scheduleSteps`
 
@@ -6049,14 +6321,14 @@ or with `mirror` reverse order, uses the forward steps; playing backward
 with `explicit` reverse order places `reverseSteps` so that the first one
 happens first when leaving progress 1. Both schedules agree at the
 endpoints, where every step has either not started or finished. A step that
-removes something gets a reading lead; travelling backward through explicit
+removes something gets a reading lead; traveling backward through explicit
 reverse steps, one that adds something gets a reading tail, the part that
 backward travel enters first. Use a `DirectionLatch` to choose `direction`.
 
 ### `scopedModel`
 
 ```ts
-scopedModel<X extends Extraction>(model: ComparisonModel<X>, shown: ReadonlySet<string>, parts?: ScopedParts, open?: ReadonlySet<string>, groups?: ReadonlyMap<string, NeighbourGroup>, noun?: (kind: string) => SummaryNoun | undefined): ScopedModel<X>
+scopedModel<X extends Extraction>(model: ComparisonModel<X>, shown: ReadonlySet<string>, parts?: ScopedParts, open?: ReadonlySet<string>, groups?: ReadonlyMap<string, NeighborGroup>, noun?: (kind: string) => SummaryNoun | undefined): ScopedModel<X>
 ```
 
 A model of only what a scope shows, for a canvas to lay out: the shown entities and their `parts` (left out, whole or
@@ -6107,7 +6379,7 @@ to show more of it.
 | `collapse` | `collapse: (ids: Iterable<string>) => void` | Folds these open folds again, or stops showing items `expand` added. |
 | `context` | `context: ReadonlySet<string>` | The unchanged rows shown to read them: their relationships' endpoints and the items that contain them. |
 | `expand` | `expand: (ids: Iterable<string>) => void` | Shows these items too, or opens these folds (`isFold`), until the host's scope changes. A canvas lays them out with the rest; an open fold stays, as the way to fold its parts again. |
-| `groups` | `groups: ReadonlyMap<string, NeighbourGroup>` | Neighbours a subset canvas draws as one card each (`connectingContext`, `MountOptions.scope` `groups`), by the group card's ID: its members for its aliases, and the way `expand` opens it. |
+| `groups` | `groups: ReadonlyMap<string, NeighborGroup>` | Neighbours a subset canvas draws as one card each (`connectingContext`, `MountOptions.scope` `groups`), by the group card's ID: its members for its aliases, and the way `expand` opens it. |
 | `shown` | `shown: ReadonlySet<string>` | Both: every row the scope shows. |
 
 ### `scrolledPadding`
@@ -6282,14 +6554,14 @@ leave) has no direction to read, so it is absorbed into its neighbour.
 ### `shownStatusParts`
 
 ```ts
-shownStatusParts(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }, emphasis: number, reserve: boolean, worded?: ReadonlyArray<StatusPart>): { drawn: boolean; parts: Array<StatusPart> }
+shownStatusParts(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }, emphasis: number, reserve: boolean, worded?: ReadonlyArray<StatusPart>, messages?: Readonly<Record<"absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.missing" | "absent.more" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.noun-not-added-yet" | "absent.noun-not-in-revision" | "absent.noun-removed" | "absent.removed" | "count.kind" | "count.noun" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "field.added" | "field.members" | "field.modified" | "field.removed" | "fold.changed" | "fold.changed-kind" | "fold.hide" | "fold.hide-changed" | "fold.hide-changed-kind" | "fold.hide-kinds" | "fold.hide-unchanged" | "fold.hide-unchanged-kind" | "fold.show" | "fold.unchanged" | "fold.unchanged-kind" | "fold.unchanged-kinds" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.same-wording" | "generated.title" | "generated.word-diff" | "graph.card" | "graph.clauses" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.inspect-shared" | "graph.label" | "graph.labels-without-room" | "graph.laying-out" | "graph.new-endpoints" | "graph.old-endpoints" | "graph.one-arrow-relationships" | "graph.relationship" | "graph.scrollable" | "graph.shared-dependencies" | "graph.status-count" | "graph.tray-change" | "graph.was" | "inline-diff.replaced-by" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "no-changes.noun" | "no-changes.title" | "relationships.list" | "route.method-changed" | "status.added" | "status.joined" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading" | "value.added" | "value.now" | "value.removed" | "value.was" | "value.was-now", string>>): { drawn: boolean; parts: Array<StatusPart> }
 ```
 
 The status a status draws at `emphasis`, as its one line (`statusLine`), and whether it draws it: the line while it
 does; while it doesn't, with `reserve`, the line of a status that may wrap (joined from more than one part, or beside
 the volatile marker), laid out unseen with the marker, so it keeps its height as it fades (a lone word fits the line
 its holder keeps anyway); else none. `worded` is a domain's own wording of the change (see `StatusPart`), its generic
-parts otherwise.
+parts otherwise, worded in `messages` (the kit's English by default).
 
 ### `showsNoChanges`
 
@@ -6549,7 +6821,7 @@ Where `useStageZoom` opens the view; by default fitted, or at the text floor whe
 |---|---|---|
 | `floor` | `floor?: number` | The scale at which the smallest text reaches `openingFloorPx` (see `useOpeningFloor`): content whose fit is smaller opens at it instead and scrolls. Measure it over everything the stage frames (both endpoints of a transition), so it never changes while scrubbing. |
 | `hold` | `hold?: HeldScale` | A drawn scale (CSS px per content unit) to keep: whenever `key` changes, the zoom becomes the multiple of the fit that draws at `scale` (within the zoom range), as though the person had zoomed there, so a view that changes its content's size, and with it the fit, keeps its zoom. `below` keeps a scale below the new fit too (see `heldZoom`). |
-| `opening` | `opening?: { centred?: boolean; start: ScrollStart; zoom: number }` | An opening view chosen by the caller instead, for example on a focus (see `RendererFocus`): its zoom multiple of the fit (clamped to the zoom range) and where it starts. Like the default, it holds until the person zooms or pans. `centred`: the start already keeps clear of a stage cover (centring a focus in the room the cover leaves, say), so it isn't moved clear of one as a reading start is. |
+| `opening` | `opening?: { centered?: boolean; centred?: boolean; start: ScrollStart; zoom: number }` | An opening view chosen by the caller instead, for example on a focus (see `RendererFocus`): its zoom multiple of the fit (clamped to the zoom range) and where it starts. Like the default, it holds until the person zooms or pans. `centered`: the start already keeps clear of a stage cover (centering a focus in the room the cover leaves, say), so it isn't moved clear of one as a reading start is. |
 | `start` | `start?: ScrollStart` | Where content that overflows the opening view starts (default the top left; see `ScrollStart`). |
 
 ### `StatusFit`
@@ -6587,18 +6859,30 @@ The icon that accompanies each change's word (see `Icon`).
 statusLabels: Record<ChangeClassification, string>
 ```
 
-The word for each change, in sentence case, as status text and accessible names say it (`Added`, `Renamed`).
+The word for each change, in sentence case, as status text and accessible names say it (`Added`, `Renamed`): the
+English defaults of the kit's messages (`statusMessageIds`). Inside a renderer, read a word that the renderer may
+have replaced through `useKitMessage(statusMessageIds[status])`.
 
 ### `statusLine`
 
 ```ts
-statusLine(parts: ReadonlyArray<StatusPart>): StatusPart | undefined
+statusLine(parts: ReadonlyArray<StatusPart>): StatusPart | undefined; statusLine(parts: ReadonlyArray<StatusPart>, messages: Readonly<Record<"absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.missing" | "absent.more" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.noun-not-added-yet" | "absent.noun-not-in-revision" | "absent.noun-removed" | "absent.removed" | "count.kind" | "count.noun" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "field.added" | "field.members" | "field.modified" | "field.removed" | "fold.changed" | "fold.changed-kind" | "fold.hide" | "fold.hide-changed" | "fold.hide-changed-kind" | "fold.hide-kinds" | "fold.hide-unchanged" | "fold.hide-unchanged-kind" | "fold.show" | "fold.unchanged" | "fold.unchanged-kind" | "fold.unchanged-kinds" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.same-wording" | "generated.title" | "generated.word-diff" | "graph.card" | "graph.clauses" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.inspect-shared" | "graph.label" | "graph.labels-without-room" | "graph.laying-out" | "graph.new-endpoints" | "graph.old-endpoints" | "graph.one-arrow-relationships" | "graph.relationship" | "graph.scrollable" | "graph.shared-dependencies" | "graph.status-count" | "graph.tray-change" | "graph.was" | "inline-diff.replaced-by" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "no-changes.noun" | "no-changes.title" | "relationships.list" | "route.method-changed" | "status.added" | "status.joined" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading" | "value.added" | "value.now" | "value.removed" | "value.was" | "value.was-now", string>>): StatusPart | undefined
 ```
 
 A status as it is drawn: one icon and one string. A lone part is itself; several (a renamed and modified item, a
 domain's own two words) become one, with the last part's change (its hue), icon and glyph, which says what happened
-to the item's content, as `ChangeGlyph` shows it, and every part's words joined (`joinStatusLabels`). It explains
-the change when any part does. Undefined for none.
+to the item's content, as `ChangeGlyph` shows it, and its words: the kit's whole message for its own renamed and
+changed parts in `messages` (the kit's English by default), else every part's words joined (`joinStatusLabels`, by
+`status.joined`). It
+explains the change when any part does. Undefined for none.
+
+### `statusMessageIds`
+
+```ts
+statusMessageIds: { added: "status.added"; modified: "status.modified"; removed: "status.removed"; renamed: "status.renamed"; unchanged: "status.unchanged" }
+```
+
+The ID of each change's word in the kit's messages (`kitMessages`): `status.added` for `added`.
 
 ### `StatusPart`
 
@@ -6624,10 +6908,11 @@ drawing, so no status ever draws two icons.
 ### `statusParts`
 
 ```ts
-statusParts(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }): Array<StatusPart>
+statusParts(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }): Array<StatusPart>; statusParts(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }, messages: Readonly<Record<"absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.missing" | "absent.more" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.noun-not-added-yet" | "absent.noun-not-in-revision" | "absent.noun-removed" | "absent.removed" | "count.kind" | "count.noun" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "field.added" | "field.members" | "field.modified" | "field.removed" | "fold.changed" | "fold.changed-kind" | "fold.hide" | "fold.hide-changed" | "fold.hide-changed-kind" | "fold.hide-kinds" | "fold.hide-unchanged" | "fold.hide-unchanged-kind" | "fold.show" | "fold.unchanged" | "fold.unchanged-kind" | "fold.unchanged-kinds" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.same-wording" | "generated.title" | "generated.word-diff" | "graph.card" | "graph.clauses" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.inspect-shared" | "graph.label" | "graph.labels-without-room" | "graph.laying-out" | "graph.new-endpoints" | "graph.old-endpoints" | "graph.one-arrow-relationships" | "graph.relationship" | "graph.scrollable" | "graph.shared-dependencies" | "graph.status-count" | "graph.tray-change" | "graph.was" | "inline-diff.replaced-by" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "no-changes.noun" | "no-changes.title" | "relationships.list" | "route.method-changed" | "status.added" | "status.joined" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading" | "value.added" | "value.now" | "value.removed" | "value.was" | "value.was-now", string>>): Array<StatusPart>
 ```
 
-A change's status as glyph-and-word parts: one, or two for a renamed and otherwise changed item.
+A change's status as glyph-and-word parts: one, or two for a renamed and otherwise changed item, worded in `messages`
+(the kit's English by default).
 
 ### `stepEmphasis`
 
@@ -6712,7 +6997,7 @@ stepProgress(step: Timed, progress: number): number
 
 Progress through a step's motion (`motionWindow`): 0 until it starts moving,
 after any reading lead, and 1 once it stops, before any reading tail, so it
-is constant in every hold and while reading. Measured from the centre, so
+is constant in every hold and while reading. Measured from the center, so
 the middle of the motion is exactly one half. Ease it for motion.
 
 ### `stepSigns`
@@ -6853,7 +7138,7 @@ order, are the renderer's. `type` is optional and defaults to `count`.
 | `count` | `count: number` | Items of the kind in the extraction, or in `after` for a comparison; a non-negative integer. |
 | `kind` | `kind: string` | The extraction kind counted, 1 to `rendererLimits.summaryKind` characters; each kind once per collection. |
 | `modified` | `modified?: number` | In a comparison, modified items of the kind (by their `after` item). |
-| `noun` | `noun?: SummaryNoun` | The renderer's word for items of the kind; absent when nothing declares one, and hosts write the kind as written with its count, `service (3)` (`kindCountText`). |
+| `noun` | `noun?: SummaryCountNoun` | The renderer's word for items of the kind; absent when nothing declares one, and hosts write the kind as written with its count, `service (3)` (`kindCountText`). To a host that reads extended summary nouns, it may name the definition's noun it is (`SummaryCountNoun.definition`). |
 | `removed` | `removed?: number` | In a comparison, removed items of the kind (by their `before` item). |
 | `type` | `type?: "count"` | Marks a count figure; the default when absent. |
 
@@ -7120,10 +7405,19 @@ The sort control's value for a sort: `<column>:ascending`, `<column>:descending`
 ### `TableValue`
 
 ```ts
-type TableValue = boolean | null | number | string | undefined
+type TableValue = ExactNumber | boolean | null | number | string | undefined
 ```
 
-A cell's value, as a column reads it from one version of a row: what it sorts by and, by default, shows.
+A cell's value, as a column reads it from one version of a row: what it sorts by and, by default, shows. An exact
+number shows as its exact text and sorts as a number (by its nearest double, `numberValue`).
+
+### `tableValueText`
+
+```ts
+tableValueText(value: TableValue): string
+```
+
+A cell's value as text: an exact number's exact text, anything else as `String` writes it.
 
 ### `takesTime`
 
@@ -7260,6 +7554,17 @@ totalDrawn(parts: Iterable<DrawnSize>): DrawnSize
 ```
 
 One picture's size from the sizes of its parts, such as canvases drawn one after another in a pane.
+
+### `touchingReplacement`
+
+```ts
+touchingReplacement(removed: string, added: string): boolean
+```
+
+Whether removed text drawn straight before the added text that replaces it would touch it: both have text, and
+neither has white space where they meet. Drawn as they are, the two then read as one token, whatever marks them
+(`20` replaced by `25` as `2025`, `u32` by `u8` as `u32u8`), so an inline diff draws the kit's `ReplacedBy` between
+them. A space between them already reads as two.
 
 ### `TrackRun`
 
@@ -7502,7 +7807,8 @@ valueLiteral(value: unknown): string | undefined
 ```
 
 A value as a short literal, as code writes it: a string as it is, an absent value as `null`, a number or boolean as
-itself, a list of strings, numbers or booleans in brackets (`["web", "api"]`) and an object of them in braces, by key
+itself (an exact number as its text, the SDK's `valueText`, and a real object escaped as one, `{"~exactNumber": …}`,
+unescaped), a list of strings, numbers or booleans in brackets (`["web", "api"]`) and an object of them in braces, by key
 (`{ cpu: 2, memory: "4Gi" }`), a string inside them quoted, so no two differing lists or objects read alike.
 Undefined for a list or object holding another, or one longer than `changeValueLength`: too deep or too long to read
 on a line.
@@ -7610,7 +7916,7 @@ digits rising out as they fade and its new ones rising in from below, while the 
 ### `versionRollFrame`
 
 ```ts
-versionRollFrame(columns: ReadonlyArray<VersionColumn>, progress: number): Array<RolledGlyph>
+versionRollFrame(columns: ReadonlyArray<VersionColumn>, progress: number): Array<RolledGlyph & { center: number }>
 ```
 
 The glyphs of a version change (`versionColumns`) at `progress` through the card's step, right-aligned as the card's
@@ -8088,7 +8394,7 @@ Props of `Chip`.
 | `emphasis` | `emphasis?: number \| undefined` | How strongly the change is shown (`RendererProps.emphasis`), 0 to 1: the hue and the status tab fade with it. Left out, the chip follows the `--emphasis` of the item around it (fully shown when there is none). |
 | `font` | `font?: "code" \| "text" \| undefined` | `code` (the default) sets the label in the monospace font as an identifier; `text` keeps the UI font. |
 | `id` | `id?: string \| undefined` | Makes the chip a button that selects this ID (`data-entity-id`), with `onSelect`. |
-| `label` | `label: ReactNode` | What the chip names. |
+| `label` | `label: ValueNode` | What the chip names; an exact number is drawn as its exact text (`shownValue`). |
 | `onSelect` | `onSelect?: ((id: string) => void) \| undefined` | Selects the chip's item (`RendererProps.onSelect`). |
 | `paint` | `paint?: boolean \| undefined` | Paints the change: the chip's edge and fill in its hue (the default). Turn it off for a chip that arrives or leaves with an item already marked around it, so change colors never nest; its sign and words still say it. |
 | `selected` | `selected?: boolean \| undefined` | Whether the host has selected the chip's item (`RendererProps.selectedId`). |
@@ -8314,6 +8620,22 @@ DefinedKindNouns(props: ProviderProps<(kind: string) => SummaryNoun | undefined>
 The words the definition declares for its kinds (`presentation.kinds.<kind>.noun`), apart from the renderer's own:
 `undefined` for a kind it declares none for, and outside a kit renderer.
 
+### `defineMessages`
+
+```ts
+defineMessages<W extends Readonly<Record<string, string>>>(words: W): { useMessage: (id: keyof W & string, args?: Readonly<Record<string, unknown>>) => string; words: W }
+```
+
+A renderer's own words: `words`, its English messages by stable ID (MessageFormat 2), declared once as the kit's are,
+and `useMessage(id, args?)`, typed by them, which says one in the frame's language: an override
+(`MountOptions.messages`), else a catalog of the viewer's locale chain (`MountOptions.catalogs`), else its English,
+formatted in the locale it was found in. Mount the renderer with `words`, so the host's catalogs can translate them.
+
+```tsx
+export const {words, useMessage} = defineMessages({'tools.heading': 'Tools', 'tools.count': '{$count :integer} tools'})
+mountRenderer(View, {name: 'tools', capabilities, words, catalogs: {fr: {'tools.heading': 'Outils'}}})
+```
+
 ### `DetailsContext`
 
 ```ts
@@ -8454,7 +8776,7 @@ Props of `EntityCard`: one entity's card, its selection and its change.
 ### `Fact`
 
 ```ts
-Fact({ label, children, meta, font, change, emphasis }: { change?: ChangeClassification; children?: ReactNode; emphasis?: number; font?: TextFont; label: ReactNode; meta?: ReactNode }): Element
+Fact({ label, children: given, meta, font, change, emphasis }: { change?: ChangeClassification; children?: ValueNode; emphasis?: number; font?: TextFont; label: ReactNode; meta?: ReactNode }): Element
 ```
 
 One row of `Facts`: its label, its value and, optionally, a muted note after the value (`meta`: "and 8 run steps"),
@@ -8477,7 +8799,7 @@ expressions), and a row's own `font` sets one.
 ### `Field`
 
 ```ts
-Field({ name, font, children }: { children: ReactNode; font?: TextFont; name: string }): Element
+Field({ name, font, children: given }: { children: ValueNode; font?: TextFont; name: string }): Element
 ```
 
 One row of `Fields`: the name is a code name, in the monospace font, and the value is in `font`, by default the
@@ -8501,7 +8823,7 @@ use `Facts` and `Fact`; for values in words (a description), `valueFont="text"`,
 ### `Fold`
 
 ```ts
-Fold({ count, noun, singular, kind, open, onToggle, as: Element, columns, className, id, presents, label: said }: { as?: ElementType; className?: string; columns?: number; count: number; id?: string | undefined; label?: string | undefined; onToggle: () => void; open?: boolean | undefined; presents?: ReadonlyArray<string> | undefined } & { kind: string; noun?: undefined; singular?: undefined } | { as?: ElementType; className?: string; columns?: number; count: number; id?: string | undefined; label?: string | undefined; onToggle: () => void; open?: boolean | undefined; presents?: ReadonlyArray<string> | undefined } & { kind?: undefined; noun: string; singular?: string | undefined }): Element
+Fold({ count, noun, singular, nounData, kind, open, onToggle, as: Element, columns, className, id, presents, label: said }: { as?: ElementType; className?: string; columns?: number; count: number; id?: string | undefined; label?: string | undefined; onToggle: () => void; open?: boolean | undefined; presents?: ReadonlyArray<string> | undefined } & { kind: string; noun?: undefined; nounData?: undefined; singular?: undefined } | { as?: ElementType; className?: string; columns?: number; count: number; id?: string | undefined; label?: string | undefined; onToggle: () => void; open?: boolean | undefined; presents?: ReadonlyArray<string> | undefined } & { kind?: undefined; noun: string; nounData?: NounData | undefined; singular?: string | undefined }): Element
 ```
 
 A fold: "12 unchanged declarations", a button that opens the run in place; `open`, "Hide 12 unchanged declarations"
@@ -8515,7 +8837,7 @@ was, with no glyph and no "Hide": nothing can open it there.
 ### `FoldWords`
 
 ```ts
-type FoldWords = { kind: string; noun?: undefined; singular?: undefined } | { kind?: undefined; noun: string; singular?: string | undefined }
+type FoldWords = { kind: string; noun?: undefined; nounData?: undefined; singular?: undefined } | { kind?: undefined; noun: string; nounData?: NounData | undefined; singular?: string | undefined }
 ```
 
 How a fold names what it folds: the bare plural noun for them (`noun`), for example `declarations`, with its declared
@@ -8598,7 +8920,7 @@ same clock as their cards, stable framing across the whole transition, and
 host-driven change emphasis. A dozen or more sibling cards removed (or added)
 together fold into one card that counts them and opens in place
 (`foldMassChanges`), as do the Changes scope's neighbour groups
-(`useNeighbourGroups`), and in the Changes scope, identical changes (`useIdenticalGroups`). Its presentation
+(`useNeighborGroups`), and in the Changes scope, identical changes (`useIdenticalGroups`). Its presentation
 callbacks are held by what they return (`useSettledCallbacks`), so a renderer may pass new functions on every render:
 only a callback that returns something else lays the graph out again.
 
@@ -8654,13 +8976,14 @@ and lays out again only when that changes.
 | `declareNouns` | `declareNouns: (nouns: SummaryNouns \| undefined) => void` | Names the document's kinds in the host's summary bar, replacing `MountOptions.nouns` (see `useSummaryNouns`). The shell counts every kind and posts the summary itself; without nouns, the host words kinds from their names. |
 | `describeStatus` | `describeStatus?: ((node: TransitionNode) => Array<StatusPart> \| undefined) \| undefined` | The domain's wording of a row's change in its status footer and accessible name (see `StatusPart`). |
 | `detail` | `detail?: ((entity: Entity) => string \| undefined) \| undefined` | A short code identifier drawn in monospace at the right of a card's kind line, such as a package version. When it differs between revisions, a version rolls with the card's own step, only the parts that changed (`versionColumns`), and anything else crossfades; in the diff, a modified card shows `was → now`, or, when only one revision has a detail, strikes it where it went away and marks it new where it appeared. |
+| `detailField` | `detailField?: string \| undefined` | The data field `detail` shows, if it shows one. Where it is a presentation field of a card's pair (`presentationFields`), whose differences are never a change, the diff shows the after revision's detail, unmarked; while scrubbing each revision still shows its own. |
 | `diff` | `diff: boolean` | Whether the host presents this comparison in `diff` mode: one static frame showing both subjects, with no progress (`progress` stays 1 and `schedule` is empty). Draw the renderer's own static comparison; `highlighting` is the host's change emphasis for it (1 unless the host turned highlighting off). |
 | `direction` | `direction: -1 \| 1` | The host's playback direction (`ProgressPayload.direction`): 1 toward After, -1 back toward Before. Always 1 for an extraction and in diff mode. `schedule` is already ordered for the direction the transition presents. |
 | `emphasis` | `emphasis: EmphasisOf` | A change's emphasis now: 0 until its comparison step begins, then the host's highlighting; in a held pane, the host's highlighting for a change on its side and 0 for the other side's (see `stepEmphasis`). Pass the row ID as the second argument when the object passed has none. |
 | `environment` | `environment: RendererEnvironment` | The host's current theme, motion preference, locale and pane: `init`'s, or a later `environment`'s. |
 | `filtered` | `filtered?: boolean \| undefined` | Whether the host has said what it shows (its filter, and with it the scope). Until it does, every item is drawn, provisionally: a canvas that moves between layouts of the scope doesn't move from that one, so the first scope the host chooses is drawn at once rather than pared down to. Undefined where no host filter is wired (treat it as said). |
 | `focus` | `focus?: undefined \| { ids: ReadonlySet<string>; label: string }` | Entity rows to bring forward, for example what depends on the selection: other cards and relationships recede. `label` says what is highlighted, for people who don't see the graph, in a strip that floats over the stage's foot. Passing `focus`, as `undefined` while nothing is focused, keeps room for that strip from the start, so a focus never refits the graph. |
-| `focusRequest` | `focusRequest: RendererFocus \| undefined` | Where the host wants the opening view (`InitPayload.focus`), or a comparison's changes while the host shows changes only; undefined for the renderer's own choice. The shell scrolls the first focused item of a list into view itself; a renderer that places its own view (`useStageZoom`) frames what it names. |
+| `focusRequest` | `focusRequest: RendererFocus \| undefined` | Where the host wants the opening view (`InitPayload.focus`); undefined when it asks for none, and the view opens at its start. The shell scrolls the first focused item of a list into view itself; a renderer that places its own view (`useStageZoom`) frames what it names. |
 | `groupIdenticalChanges` | `groupIdenticalChanges?: boolean \| undefined` | Whether the Changes scope draws each group of identical changes as one card that counts them and opens in place (`identicalChangeGroups`, drawn by `foldIdenticalChanges`): the same change to items of one kind, such as one middleware call added to 40 routes. Every member is still a change of its own: the card presents them all to the host (`aliases`), and opening it draws each one. `true` by default; `false` draws every change on its own card. |
 | `highlighting` | `highlighting: number` | Host-chosen change emphasis, exactly 0 at both endpoints and for extractions. Use `emphasis(row)` for a change's own emphasis: it is scoped to the change's step. |
 | `holdsChanges` | `holdsChanges?: ((id: string) => boolean) \| undefined` | Cards that hold changes drawn on them rather than changing themselves, such as an unchanged card presenting changed items folded into it (`aliases`): drawn neutral (`pk-holds-changes`), as a boundary holding changed cards is, so change colors never nest. Its status words still say what it holds (`describeStatus`). |
@@ -8694,6 +9017,7 @@ and lays out again only when that changes.
 | `schedule` | `schedule: Array<ScheduledStep>` | The comparison's steps on the progress axis for the direction this transition presents (see `DirectionLatch`). Empty for extractions. |
 | `scope` | `scope: ScopeView \| undefined` | The Changes scope, while the host shows a comparison's changes and their context (`changesScope`): its `shown` items, with the parts the person opened (`expand`). A list folds the rest (`useFolds`, `Fold`); a canvas that declares `MountOptions.scope` `subset` receives a `model` of only what is shown and lays that out. Nothing is faded: what is shown is drawn at full strength, and what isn't takes no room. Undefined while every item is shown. |
 | `selectedId` | `selectedId: null \| string` | The selected item's ID (an entity row ID, or a part's `data-entity-id`), or `null` when nothing is selected. |
+| `selectionVersion` | `selectionVersion: number` | Increments for every host `select` message, so a renderer can tell the host selected again: the same item, or one it left and came back to before the renderer drew in between. `selectedId` alone can't say so, since React draws selections that arrive together once, with the last. |
 | `setControl` | `setControl: (id: string, value: ControlValue) => void` | Sets a declared control from the renderer's own content, as the person changed it there (a sortable column header): the host applies it as if they had set it in its settings, remembers it and sends it back in `controls`. The new value shows at once. |
 | `sign` | `sign: EmphasisOf` | How far a change's sign has grown in now, 0 to 1, for `Chip`'s `sign`: 0 at both endpoints and before its step, rising on the same clock as `emphasis` but whatever the host's highlighting, so turning highlighting off never resizes a chip; 1 in the diff, 0 in a held pane (see `stepSigns`). |
 | `source` | `source?: unknown` | What `model` is a view of, when a renderer derives it (for example with groups expanded or collapsed): while a new model of the same document is laid out, the current layout stays on screen, and keyboard focus with it, instead of the loading state. |
@@ -8702,6 +9026,7 @@ and lays out again only when that changes.
 | `subtitle` | `subtitle?: ((entity: Entity) => string \| undefined) \| undefined` | A few words under a card's label, such as what the entity is for: human text in sans, wrapped to the card on at most `subtitleMetrics.lines` lines and ending in an ellipsis when longer (the tooltip has it whole). The card grows a line for each line either revision needs; a changed one crossfades with the card's own step. |
 | `synthetic` | `synthetic?: ((id: string) => boolean) \| undefined` | Presentation-only cards and links that stand for no extracted entity or relationship, such as a summary of collapsed items: drawn and activated (through `onSelect`) like the others, but carrying no selection ID (`data-graph-synthetic` instead of `data-entity-id`), so hosts never see them. |
 | `syntheticAction` | `syntheticAction?: ((entity: Entity) => undefined \| { expanded?: boolean; label: string }) \| undefined` | A synthetic card's accessible name and, for one that opens or closes a group of cards, whether that group is open (`aria-expanded`). Defaults to `Show` and the card's label. |
+| `unionForm` | `unionForm?: ((row: EntityChange<Entity>) => string \| undefined) \| undefined` | Why a row's card is drawn in a form both of its revisions share, if it is (the kit's `unionFormMark`): a number written as precisely as it takes to tell its two values apart, say, which each endpoint of an animated comparison shows too, so the change never reads `2.9K → 2.9K`. The card carries the reason, and the `neutral-endpoints` check lists how its endpoints differ from an unchanged comparison as exempt rather than failing them. Mark only the cards that need it. |
 | `viewport` | `viewport: undefined \| { height: number; width: number }` | The frame's width and the host window's height, CSS px, as the host last reported them; undefined until then. |
 | `visibleIds` | `visibleIds?: ReadonlySet<string> \| undefined` | Entity rows to present, for example after a search; defaults to every row. |
 
@@ -8953,7 +9278,7 @@ element the drawing is laid out in.
 ### `KindLegend`
 
 ```ts
-KindLegend({ kinds, label }: { kinds: ReadonlyArray<string>; label?: string }): Element | null
+KindLegend({ kinds, label: named }: { kinds: ReadonlyArray<string>; label?: string }): Element | null
 ```
 
 Distinct entity kinds, as a legend the host draws once beside every pane.
@@ -8974,7 +9299,7 @@ its words for them around what it draws, from the frame's (`useKindNoun`).
 ### `KitRenderer`
 
 ```ts
-KitRenderer({ component: Renderer, options }: { component: ComponentType<RendererProps>; options: MountOptions }): Element
+KitRenderer({ component: Renderer, options }: { component: ComponentType<RendererProps>; options: MountOptions<Readonly<Record<string, string>>> }): Element
 ```
 
 Connects a kit renderer component to its host through the renderer frame protocol.
@@ -9036,12 +9361,14 @@ Props of `LineLimitedText`.
 ### `ListChangeMark`
 
 ```ts
-ListChangeMark({ change, sign, children }: { change: "added" | "removed"; children: ReactNode; sign?: boolean }): Element
+ListChangeMark({ change, sign, end, children }: { change: "added" | "removed"; children: ReactNode; end?: boolean; sign?: boolean }): Element
 ```
 
 An item a list gained or lost, marked where it stands in its list (`listChange`): in its change's hue, struck through
 when removed, with its sign (its change's icon) so the change never rests on hue alone. `sign` false continues an item a line
-break split, whose sign its first part showed.
+break split, whose sign its first part showed, and `end` false is a part a later one continues: the words assistive
+technology hears before the item (`value.added`, `value.removed`) go with its first part, and any after it with its
+last.
 
 ### `MassFolding`
 
@@ -9093,7 +9420,7 @@ its value or any of its cells is, and a column when its value is.
 ### `MatrixGrid`
 
 ```ts
-MatrixGrid({ label, rows, columns, cell, caption, vacant, present, across, emphasis, onSelect, selectedId, headingLines }: { across?: boolean; caption?: ReactNode; cell: (row: string, column: string | undefined) => MatrixCell | null; columns?: MatrixAxis; emphasis?: number; headingLines?: null | number; label: string; onSelect?: ((id: string) => void) | undefined; present?: string; rows: MatrixAxis; selectedId?: null | string | undefined; vacant?: string }): Element
+MatrixGrid({ label, rows, columns, cell, caption, vacant: vacantSaid, present: presentSaid, across, emphasis, onSelect, selectedId, headingLines }: { across?: boolean; caption?: ReactNode; cell: (row: string, column: string | undefined) => MatrixCell | null; columns?: MatrixAxis; emphasis?: number; headingLines?: null | number; label: string; onSelect?: ((id: string) => void) | undefined; present?: string; rows: MatrixAxis; selectedId?: null | string | undefined; vacant?: string }): Element
 ```
 
 A grid over two axes, as a table: the axes' names in its corner (`os × compiler`), each axis's values once along its
@@ -9125,35 +9452,39 @@ One value along a `MatrixGrid` axis.
 ### `MountOptions`
 
 ```ts
-interface MountOptions
+interface MountOptions<W extends Readonly<Record<string, string>> = Readonly<Record<never, string>>>
 ```
 
-How `mountRenderer` connects a renderer component to its host.
+How `mountRenderer` connects a renderer component to its host. `W` is the renderer's own English words
+(`defineMessages`), whose IDs `messages` and `catalogs` may word beside the kit's.
 
 | Member | Signature | Description |
 |---|---|---|
 | `absent` | `absent?: "renderer" \| "shell"` | Who draws a revision without what the projection describes (`RendererProps.presence`) in a held pane or an extraction: `shell` (the default) draws `AbsentDomain` in place of the component; `renderer` leaves it to the component, for one whose empty state already says why. |
 | `accepts` | `accepts?: ReadonlyArray<RendererAccepts>` | The extractions the renderer presents, the same list its `vite.config.ts` passes to `rendererConfig`. An extraction outside it shows a failure naming what the renderer accepts. Omit it to accept any. |
 | `capabilities` | `capabilities: RendererCapabilities` | What the renderer supports, declared to the host in `ready` (see `RendererCapabilities`); the shell adds the interaction capabilities unless `interactions` is `false`. |
+| `catalogs` | `catalogs?: Readonly<Record<string, Partial<Record<"absent.explanation" \| "absent.explanation-adds" \| "absent.explanation-removes" \| "absent.missing" \| "absent.more" \| "absent.not-added-yet" \| "absent.not-in-revision" \| "absent.noun-not-added-yet" \| "absent.noun-not-in-revision" \| "absent.noun-removed" \| "absent.removed" \| "count.kind" \| "count.noun" \| "empty.no-visible-entities" \| "failure.comparison" \| "failure.not-connected" \| "failure.presentation" \| "failure.presentation-fallback" \| "field.added" \| "field.members" \| "field.modified" \| "field.removed" \| "fold.changed" \| "fold.changed-kind" \| "fold.hide" \| "fold.hide-changed" \| "fold.hide-changed-kind" \| "fold.hide-kinds" \| "fold.hide-unchanged" \| "fold.hide-unchanged-kind" \| "fold.show" \| "fold.unchanged" \| "fold.unchanged-kind" \| "fold.unchanged-kinds" \| "generated.after" \| "generated.after-wording" \| "generated.before" \| "generated.before-wording" \| "generated.label" \| "generated.none" \| "generated.same-wording" \| "generated.title" \| "generated.word-diff" \| "graph.card" \| "graph.clauses" \| "graph.empty" \| "graph.empty-at-point" \| "graph.empty-at-point-explanation" \| "graph.empty-explanation" \| "graph.inspect-shared" \| "graph.label" \| "graph.labels-without-room" \| "graph.laying-out" \| "graph.new-endpoints" \| "graph.old-endpoints" \| "graph.one-arrow-relationships" \| "graph.relationship" \| "graph.scrollable" \| "graph.shared-dependencies" \| "graph.status-count" \| "graph.tray-change" \| "graph.was" \| "inline-diff.replaced-by" \| "legend.entity-kinds" \| "matrix.present" \| "matrix.vacant" \| "no-changes.explanation" \| "no-changes.noun" \| "no-changes.title" \| "relationships.list" \| "route.method-changed" \| "status.added" \| "status.joined" \| "status.modified" \| "status.removed" \| "status.renamed" \| "status.renamed-and-added" \| "status.renamed-and-modified" \| "status.renamed-and-removed" \| "status.unchanged" \| "status.varied-beyond-tolerance" \| "table.change-heading" \| "value.added" \| "value.now" \| "value.removed" \| "value.was" \| "value.was-now" \| keyof W & string, string>>>>` | Catalogs by BCP 47 locale, each the kit's words and the renderer's own (`words`) in one language, typed by their English, so an ID neither has fails to type-check (and to mount): `{fr: {'status.added': 'Ajouté', 'tools.heading': 'Outils'}}`. The frame's locale (the viewer's) chooses among them one message at a time: its locale (`fr-CA`), each shorter tag (`fr`), then English. An override in `messages` comes before a catalog, message by message. Catalogs are data the renderer's build imports (a `messages.fr.ts` beside its English): nothing loads one at run time. |
 | `controls` | `controls?: ReadonlyArray<RendererControl>` | Controls the host draws for this renderer, declared in `ready` (see `declareControls` for document-dependent ones). |
 | `details` | `details?: DetailsOf` | The renderer's own details of the selected item (`DetailsOf`), for the host's details card and docked details: the prose, lists and values the picture keeps out of the overview (a rule's full clauses, a prompt, a grader's setting), in the renderer's words and with their changes, instead of the item's raw `data`. The shell sends them for the selection whenever it, the document or the controls change (`RendererClient.details`); a part's selection is described by the row it belongs to. Hosts draw them in their own design system; one before it ignores them. |
 | `facts` | `facts?: SummaryFacts` | The renderer's domain facts for the host's summary bar (`SummaryFacts`), computed from the document and the control values whenever either changes, and posted after the kind counts. A renderer draws no summary line of its own: what it would count goes here. |
 | `interactions` | `interactions?: false` | Hover, anchors, scroll mirroring, the host's filter and annotation badges through `connectInteractions` over elements carrying `data-entity-id` (default on). `false` opts out and declares none of the interaction capabilities. |
+| `messages` | `messages?: Partial<Record<"absent.explanation" \| "absent.explanation-adds" \| "absent.explanation-removes" \| "absent.missing" \| "absent.more" \| "absent.not-added-yet" \| "absent.not-in-revision" \| "absent.noun-not-added-yet" \| "absent.noun-not-in-revision" \| "absent.noun-removed" \| "absent.removed" \| "count.kind" \| "count.noun" \| "empty.no-visible-entities" \| "failure.comparison" \| "failure.not-connected" \| "failure.presentation" \| "failure.presentation-fallback" \| "field.added" \| "field.members" \| "field.modified" \| "field.removed" \| "fold.changed" \| "fold.changed-kind" \| "fold.hide" \| "fold.hide-changed" \| "fold.hide-changed-kind" \| "fold.hide-kinds" \| "fold.hide-unchanged" \| "fold.hide-unchanged-kind" \| "fold.show" \| "fold.unchanged" \| "fold.unchanged-kind" \| "fold.unchanged-kinds" \| "generated.after" \| "generated.after-wording" \| "generated.before" \| "generated.before-wording" \| "generated.label" \| "generated.none" \| "generated.same-wording" \| "generated.title" \| "generated.word-diff" \| "graph.card" \| "graph.clauses" \| "graph.empty" \| "graph.empty-at-point" \| "graph.empty-at-point-explanation" \| "graph.empty-explanation" \| "graph.inspect-shared" \| "graph.label" \| "graph.labels-without-room" \| "graph.laying-out" \| "graph.new-endpoints" \| "graph.old-endpoints" \| "graph.one-arrow-relationships" \| "graph.relationship" \| "graph.scrollable" \| "graph.shared-dependencies" \| "graph.status-count" \| "graph.tray-change" \| "graph.was" \| "inline-diff.replaced-by" \| "legend.entity-kinds" \| "matrix.present" \| "matrix.vacant" \| "no-changes.explanation" \| "no-changes.noun" \| "no-changes.title" \| "relationships.list" \| "route.method-changed" \| "status.added" \| "status.joined" \| "status.modified" \| "status.removed" \| "status.renamed" \| "status.renamed-and-added" \| "status.renamed-and-modified" \| "status.renamed-and-removed" \| "status.unchanged" \| "status.varied-beyond-tolerance" \| "table.change-heading" \| "value.added" \| "value.now" \| "value.removed" \| "value.was" \| "value.was-now" \| keyof W & string, string>>` | The renderer's own wording of the kit's fixed words, by ID (`kitMessages`, `KitMessageId`): the table's `Change` heading, the status words (`status.added`), an absent revision's titles and the rest. Each ID left out keeps its English. The kit's components read them through `useKitMessage`. A message with arguments (`KitMessageArguments`: a count, a noun, a name) is replaced with MessageFormat 2 that takes the same arguments; one that doesn't keeps its English and logs an error (`kitMessageProblems`). |
 | `name` | `name: string` | Bundle name, used for `data-renderer` on the root element. |
 | `nouns` | `nouns?: SummaryNouns` | The renderer's words for extraction kinds in the host's summary bar (`SummaryNouns`), for every document; see `nounsOf` for words that depend on the document, and `declareNouns` for words the picture declares. |
 | `nounsOf` | `nounsOf?: SummaryNounsOf` | The renderer's words for the summary bar computed from the document (`SummaryNounsOf`), refining `nouns` once the document is read: each kind takes its words here where these give any, else from `nouns` (`refinedNouns`). The shell computes them from the whole model whether the renderer's picture or `NoChanges` is drawn, so the summary's words don't depend on either; `declareNouns` still replaces them from the picture. |
-| `scope` | `scope?: { context?: (all: ComparisonModel, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; groups?: boolean; layout: "subset"; parts?: ScopedParts } \| { layout: "fold" }` | How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every item. The kit adds, as context, each changed entity's owner when nothing else shown relates to it (the one entity every relationship into it comes from, whatever relationships leave it: a changed event's publisher; and whatever its kind: a changed flag's command) and the containers of everything shown (`placingContext`), so no change floats without the item it belongs to, and keeps the connection rule (`connectingContext`): a card it draws keeps a line whenever All draws one, through its unchanged neighbours, one step out (an endpoint whose style changed keeps `IRepository → CatalogItem`). With `groups`, a canvas that draws group cards (the graph canvas) gets the neighbours nothing else needs as one card per card, direction and relationship kind (`NeighbourGroup`: `3 unchanged packages`), which `scope.expand` opens; without it, every neighbour is drawn. A subset renderer that needs more to place a change than its relationships' endpoints, owners and containers (a package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given every item, the changes in scope and its renderer name; they show as context. The kit tells the host what it adds (`RendererClient.scope`), so the host doesn't count it among what the Changes scope hides. Passing it declares the `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope. |
+| `scope` | `scope?: { context?: (all: ComparisonModel, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; groups?: boolean; layout: "subset"; parts?: ScopedParts } \| { layout: "fold" }` | How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every item. The kit adds, as context, each changed entity's owner when nothing else shown relates to it (the one entity every relationship into it comes from, whatever relationships leave it: a changed event's publisher; and whatever its kind: a changed flag's command) and the containers of everything shown (`placingContext`), so no change floats without the item it belongs to, and keeps the connection rule (`connectingContext`): a card it draws keeps a line whenever All draws one, through its unchanged neighbours, one step out (an endpoint whose style changed keeps `IRepository → CatalogItem`). With `groups`, a canvas that draws group cards (the graph canvas) gets the neighbours nothing else needs as one card per card, direction and relationship kind (`NeighborGroup`: `3 unchanged packages`), which `scope.expand` opens; without it, every neighbour is drawn. A subset renderer that needs more to place a change than its relationships' endpoints, owners and containers (a package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given every item, the changes in scope and its renderer name; they show as context. The kit tells the host what it adds (`RendererClient.scope`), so the host doesn't count it among what the Changes scope hides. Passing it declares the `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope. |
 | `sentenceSplitter` | `sentenceSplitter?: SentenceSplitter` | Splits every passage the renderer draws into sentences (`PassageDiff`, and `useSentenceSplitter` for passages of your own) in place of the SDK's own rules, such as `nlcstSplitter(ParseEnglish)` from `parse-english`. A `SentenceSplitterProvider`, or a component's own `sentenceSplitter`, still wins where given. |
 | `steps` | `steps?: "manual" \| "schedule"` | `schedule` (default) reports the end of each scheduled step to the host; `manual` leaves it to the component through `reportSteps`. |
 | `stepSlots` | `stepSlots?: StepSlotsOf` | How many step slots of playback each comparison step takes (`StepSlotsOf`, `PresentedStep.slots`): 0 for a step that changes nothing the renderer draws, such as one whose rows it folds into another step's change, which then takes no time (no window, hold or step end), or more than 1 for a step whose motion needs longer. The shell applies it before scheduling, so the step ends and slots it reports, the emphasis and `RendererProps.schedule` all follow it. Omit it for one slot per step. |
 | `subjectLabel` | `subjectLabel?: string` | `subjectNoun` as it starts a title, exactly as declared ("Workflow"): "Workflow not added yet", "Workflow removed". Without it, the noun as written ("workflow removed"); no casing is derived from it. |
 | `subjectNoun` | `subjectNoun?: string` | What the projection describes, as a noun as written mid-sentence ("workflow", "schema", "API"), for the state of a revision that doesn't have it (`AbsentDomain`): "No workflow at this revision". Without it, "Not in this revision". A title that starts with it uses `subjectLabel`, else the noun as written. The Changes scope of a comparison without changes (`NoChanges`) doesn't read it: it says what the definition declares (`presentation.noun`, else its title), as the host and the CLI do. |
 | `uncheckedSurfaces` | `uncheckedSurfaces?: Readonly<Record<string, string>>` | The renderer's reviewed exceptions to the `unchecked-surfaces` check, in one place: each CSS selector names something it draws outside the kit's marked primitives (a line, band or status of its own) and maps to why. The check reports what they match as exempt, with the reason, rather than failing. Prefer the kit's primitives. |
+| `words` | `words?: W` | The renderer's own English words (`defineMessages`), which `useMessage` says and `messages` and `catalogs` word. |
 
 ### `mountRenderer`
 
 ```ts
-mountRenderer<A extends ReadonlyArray<RendererAccepts> | undefined = undefined>(component: ComponentType<RendererProps<NoInfer<A>>>, options: MountOptions & { accepts?: A }): { unmount: () => void }
+mountRenderer<A extends ReadonlyArray<RendererAccepts> | undefined = undefined, W extends Readonly<Record<string, string>> = Readonly<Record<never, string>>>(component: ComponentType<RendererProps<NoInfer<A>>>, options: MountOptions<W> & { accepts?: A }): { unmount: () => void }
 ```
 
 Mounts a kit renderer into the bundle's `#root`, from the renderer's entry
@@ -9175,13 +9506,14 @@ width on the same line, never wrapping below or clipping at the edge.
 ### `NoChanges`
 
 ```ts
-NoChanges({ projection }: { projection: NoChangesSubject }): Element
+NoChanges({ projection }: { projection: { noun?: ProjectionNoun | undefined; title: string; titleLocale?: string | undefined } }): Element
 ```
 
 What a kit renderer draws in the Changes scope of a comparison without changes (`showsNoChanges`), in place of its
-picture: the SDK's `noChangesWords` for `projection` (`init.projection`), which the host's summary and the CLI say
-too. With the definition's noun (`presentation.noun`): "No workflow changes"; without it, its title: "No changes
-tracked by “CI”". It is neutral, as nothing changed; the host's All scope still draws every item.
+picture: in English what the SDK's `noChangesWords` says for `projection` (`init.projection`), which the host's summary and the
+CLI say too. With the definition's noun (`presentation.noun`): "No workflow changes" (`no-changes.noun`); without
+it, its title: "No changes tracked by “CI”" (`no-changes.title`). Below it, the kit's `no-changes.explanation`. It
+is neutral, as nothing changed; the host's All scope still draws every item.
 
 ### `Notice`
 
@@ -9224,7 +9556,7 @@ One pill of a `ChangePills` list.
 | `change` | `change?: "added" \| "modified" \| "removed" \| "unchanged"` | Changed pills carry a sign (+, − or ~) and their hue; unchanged ones are plain. |
 | `entityId` | `entityId?: string` | Makes the pill a selectable part (`data-entity-id`), activated with `onSelect`. |
 | `key` | `key: string` | React key for the pill: unique within the list and stable across renders. |
-| `label` | `label: ReactNode` | The pill's content. |
+| `label` | `label: ValueNode` | The pill's content; an exact number is drawn as its exact text (`shownValue`). |
 
 ### `plainBorderProps`
 
@@ -9332,6 +9664,15 @@ Contains a presentation failure and reports it; the host's table and text views 
 | `UNSAFE_componentWillReceiveProps` | `UNSAFE_componentWillReceiveProps?(nextProps: Readonly<{ children: ReactNode; onError?: ((message: string) => void) \| undefined; resetKey: unknown }>, nextContext: any): void` |  |
 | `UNSAFE_componentWillUpdate` | `UNSAFE_componentWillUpdate?(nextProps: Readonly<{ children: ReactNode; onError?: ((message: string) => void) \| undefined; resetKey: unknown }>, nextState: Readonly<{ error: null \| string; resetKey: unknown }>, nextContext: any): void` |  |
 
+### `RendererCatalog`
+
+```ts
+type RendererCatalog<W extends Readonly<Record<string, string>> = Readonly<Record<never, string>>> = Partial<Record<"absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.missing" | "absent.more" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.noun-not-added-yet" | "absent.noun-not-in-revision" | "absent.noun-removed" | "absent.removed" | "count.kind" | "count.noun" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "field.added" | "field.members" | "field.modified" | "field.removed" | "fold.changed" | "fold.changed-kind" | "fold.hide" | "fold.hide-changed" | "fold.hide-changed-kind" | "fold.hide-kinds" | "fold.hide-unchanged" | "fold.hide-unchanged-kind" | "fold.show" | "fold.unchanged" | "fold.unchanged-kind" | "fold.unchanged-kinds" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.same-wording" | "generated.title" | "generated.word-diff" | "graph.card" | "graph.clauses" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.inspect-shared" | "graph.label" | "graph.labels-without-room" | "graph.laying-out" | "graph.new-endpoints" | "graph.old-endpoints" | "graph.one-arrow-relationships" | "graph.relationship" | "graph.scrollable" | "graph.shared-dependencies" | "graph.status-count" | "graph.tray-change" | "graph.was" | "inline-diff.replaced-by" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "no-changes.noun" | "no-changes.title" | "relationships.list" | "route.method-changed" | "status.added" | "status.joined" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading" | "value.added" | "value.now" | "value.removed" | "value.was" | "value.was-now" | keyof W & string, string>>
+```
+
+One language's catalog for a renderer whose own words are `W`: some of the kit's words and some of the renderer's,
+typed by their English, so an ID neither has fails to type-check.
+
 ### `RendererExtraction`
 
 ```ts
@@ -9363,7 +9704,7 @@ Everything a kit renderer component receives for one host state.
 | `emphasis` | `emphasis: EmphasisOf` | A change's emphasis now: 0 until its comparison step begins, then the host's highlighting; in a held pane, the host's highlighting for a change on its side and 0 for the other side's (see `stepEmphasis`). Pass the row ID as the second argument when the object passed has none. |
 | `environment` | `environment: RendererEnvironment` | The host's current theme, motion preference, locale and pane: `init`'s, or a later `environment`'s. |
 | `filtered` | `filtered?: boolean \| undefined` | Whether the host has said what it shows (its filter, and with it the scope). Until it does, every item is drawn, provisionally: a canvas that moves between layouts of the scope doesn't move from that one, so the first scope the host chooses is drawn at once rather than pared down to. Undefined where no host filter is wired (treat it as said). |
-| `focusRequest` | `focusRequest: RendererFocus \| undefined` | Where the host wants the opening view (`InitPayload.focus`), or a comparison's changes while the host shows changes only; undefined for the renderer's own choice. The shell scrolls the first focused item of a list into view itself; a renderer that places its own view (`useStageZoom`) frames what it names. |
+| `focusRequest` | `focusRequest: RendererFocus \| undefined` | Where the host wants the opening view (`InitPayload.focus`); undefined when it asks for none, and the view opens at its start. The shell scrolls the first focused item of a list into view itself; a renderer that places its own view (`useStageZoom`) frames what it names. |
 | `highlighting` | `highlighting: number` | Host-chosen change emphasis, exactly 0 at both endpoints and for extractions. Use `emphasis(row)` for a change's own emphasis: it is scoped to the change's step. |
 | `hoveredId` | `hoveredId: null \| string` | The entity the host says is hovered, in this frame or another pane, or `null`. The shell already marks its elements with `data-projections-hovered`; use this only for richer hover presentation. |
 | `init` | `init: InitPayload<RendererExtraction<T>>` | The host's `init` message as received: the extraction, or both revisions and their comparison. |
@@ -9385,9 +9726,31 @@ Everything a kit renderer component receives for one host state.
 | `schedule` | `schedule: Array<ScheduledStep>` | The comparison's steps on the progress axis for the direction this transition presents (see `DirectionLatch`). Empty for extractions. |
 | `scope` | `scope: ScopeView \| undefined` | The Changes scope, while the host shows a comparison's changes and their context (`changesScope`): its `shown` items, with the parts the person opened (`expand`). A list folds the rest (`useFolds`, `Fold`); a canvas that declares `MountOptions.scope` `subset` receives a `model` of only what is shown and lays that out. Nothing is faded: what is shown is drawn at full strength, and what isn't takes no room. Undefined while every item is shown. |
 | `selectedId` | `selectedId: null \| string` | The selected item's ID (an entity row ID, or a part's `data-entity-id`), or `null` when nothing is selected. |
+| `selectionVersion` | `selectionVersion: number` | Increments for every host `select` message, so a renderer can tell the host selected again: the same item, or one it left and came back to before the renderer drew in between. `selectedId` alone can't say so, since React draws selections that arrive together once, with the last. |
 | `setControl` | `setControl: (id: string, value: ControlValue) => void` | Sets a declared control from the renderer's own content, as the person changed it there (a sortable column header): the host applies it as if they had set it in its settings, remembers it and sends it back in `controls`. The new value shows at once. |
 | `sign` | `sign: EmphasisOf` | How far a change's sign has grown in now, 0 to 1, for `Chip`'s `sign`: 0 at both endpoints and before its step, rising on the same clock as `emphasis` but whatever the host's highlighting, so turning highlighting off never resizes a chip; 1 in the diff, 0 in a held pane (see `stepSigns`). |
 | `viewport` | `viewport: undefined \| { height: number; width: number }` | The frame's width and the host window's height, CSS px, as the host last reported them; undefined until then. |
+
+### `RendererWords`
+
+```ts
+type RendererWords = Readonly<Record<string, string>>
+```
+
+A renderer's own English messages by ID, declared as `kitMessages` is: what `defineMessages` takes.
+
+### `ReplacedBy`
+
+```ts
+ReplacedBy(): Element
+```
+
+Drawn between removed text and the added text straight after it that replaces it, where the two would touch and read
+as one (`touchingReplacement`): the kit's replacement arrow (`inline-diff.replaced-by`, `→`), muted, so `20` replaced
+by `25` reads `20 → 25`, not `2025`, at a glance and without color. Put it between the two marks (`del`, `ins`),
+outside both, so neither's strike or underline runs under it. It is text, so a line never breaks beside it where it
+wouldn't between the two values. Hidden from assistive technology, which hears the two marks, and left out of a copy
+of the text.
 
 ### `Replacement`
 
@@ -9465,6 +9828,34 @@ SentenceSplitterProvider({ splitter, children }: { children?: ReactNode; splitte
 Splits the passages drawn inside it (`PassageDiff`, and any component that reads `useSentenceSplitter`) with
 `splitter`, such as `nlcstSplitter(ParseEnglish)`, unless a component is given its own. For the whole renderer, pass
 it to `mountRenderer` as `sentenceSplitter` instead. Without a `splitter`, the splitter around it holds.
+
+### `shownChange`
+
+```ts
+shownChange(before: ValueNode, after: ValueNode): [ReactNode, ReactNode]
+```
+
+A change's two values as the kit draws them (`shownValue`). Where either is an exact number and the other is one too,
+or a string, number or boolean, the pair is written as `formatChange` writes it, so an exact number and its digits as
+a string still read as a change (`9223372036854775807 → "9223372036854775807"`).
+
+### `shownTextChange`
+
+```ts
+shownTextChange(before: ExactNumber | number | string, after: ExactNumber | number | string): [string, string]
+```
+
+`shownChange` for a line of text, as `SvgValueChange` draws it: two strings as they are; a number or an exact number
+as `formatChange` writes the pair (an exact number as its exact text).
+
+### `shownValue`
+
+```ts
+shownValue(value: ValueNode): ReactNode
+```
+
+A value as the kit draws it: an exact number as its exact text (`9223372036854775807`, `1e+308`), never rounded to
+a double; anything else as it is.
 
 ### `signIcons`
 
@@ -9619,7 +10010,7 @@ the `changes-shown` check finds the change. A held pane shows its own side's met
 ### `SvgIcon`
 
 ```ts
-SvgIcon({ name, variant, x, y, size, className }: { className?: string; name: "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "check" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "search" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload" | "x"; size: number; variant?: "bare" | "filled" | "outline"; x: number; y: number }): Element
+SvgIcon({ name, variant, x, y, size, className, snap }: { className?: string; name: "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "check" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "search" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload" | "x"; size: number; snap?: boolean; variant?: "bare" | "filled" | "outline"; x: number; y: number }): Element
 ```
 
 An icon inside SVG: a `size` square whose top-left corner is at `x`, `y`,
@@ -9633,7 +10024,7 @@ glyph cut out; outline, the glyph in its ring; bare, the glyph alone.
 ### `SvgValueChange`
 
 ```ts
-SvgValueChange({ before: wholeBefore, after: wholeAfter, x, y, anchor, limit, className, ...rest }: { after: string; anchor?: "end" | "middle" | "start"; before: string; className?: string; limit?: false | number; x: number; y: number } & Record<`data-${string}`, string>): Element
+SvgValueChange({ before: givenBefore, after: givenAfter, x, y, anchor, limit, className, ...rest }: { after: ExactNumber | number | string; anchor?: "end" | "middle" | "start"; before: ExactNumber | number | string; className?: string; limit?: false | number; x: number; y: number } & Record<`data-${string}`, string>): Element
 ```
 
 `ValueChange` inside SVG: one text line at `x`, `y` (the baseline) with
@@ -9966,6 +10357,22 @@ useKindNoun(): (kind: string) => SummaryNoun | undefined
 
 A kind's declared words in this frame, or `undefined` (see `KindNouns`).
 
+### `useKitMessage`
+
+```ts
+useKitMessage(id: KitWordId): string; useKitMessage<Id extends "absent.missing" | "absent.more" | "absent.noun-not-added-yet" | "absent.noun-not-in-revision" | "absent.noun-removed" | "count.kind" | "count.noun" | "field.added" | "field.members" | "field.modified" | "field.removed" | "fold.changed" | "fold.changed-kind" | "fold.hide" | "fold.hide-changed" | "fold.hide-changed-kind" | "fold.hide-kinds" | "fold.hide-unchanged" | "fold.hide-unchanged-kind" | "fold.show" | "fold.unchanged" | "fold.unchanged-kind" | "fold.unchanged-kinds" | "generated.same-wording" | "graph.card" | "graph.clauses" | "graph.inspect-shared" | "graph.label" | "graph.labels-without-room" | "graph.relationship" | "graph.status-count" | "graph.tray-change" | "graph.was" | "no-changes.noun" | "no-changes.title" | "route.method-changed" | "status.joined" | "value.added" | "value.now" | "value.removed" | "value.was" | "value.was-now">(id: Id, args: KitMessageArguments[Id]): string
+```
+
+`useKitMessage` as `kit/react` exported it in 0.13.0, for renderers that read one of the kit's words.
+
+### `useKitMessages`
+
+```ts
+useKitMessages(): Readonly<Record<"absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.missing" | "absent.more" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.noun-not-added-yet" | "absent.noun-not-in-revision" | "absent.noun-removed" | "absent.removed" | "count.kind" | "count.noun" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "field.added" | "field.members" | "field.modified" | "field.removed" | "fold.changed" | "fold.changed-kind" | "fold.hide" | "fold.hide-changed" | "fold.hide-changed-kind" | "fold.hide-kinds" | "fold.hide-unchanged" | "fold.hide-unchanged-kind" | "fold.show" | "fold.unchanged" | "fold.unchanged-kind" | "fold.unchanged-kinds" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.same-wording" | "generated.title" | "generated.word-diff" | "graph.card" | "graph.clauses" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.inspect-shared" | "graph.label" | "graph.labels-without-room" | "graph.laying-out" | "graph.new-endpoints" | "graph.old-endpoints" | "graph.one-arrow-relationships" | "graph.relationship" | "graph.scrollable" | "graph.shared-dependencies" | "graph.status-count" | "graph.tray-change" | "graph.was" | "inline-diff.replaced-by" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "no-changes.noun" | "no-changes.title" | "relationships.list" | "route.method-changed" | "status.added" | "status.joined" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading" | "value.added" | "value.now" | "value.removed" | "value.was" | "value.was-now", string>>
+```
+
+Every one of the kit's words, for the kit's framework-free helpers that word a change (`statusParts`, `describeChange`).
+
 ### `useLaidOutScope`
 
 ```ts
@@ -9993,7 +10400,7 @@ legend never changes while scrubbing.
 ### `useMassFolds`
 
 ```ts
-useMassFolds<P extends Pick<RendererProps, "comparing" | "emphasis" | "focusRequest" | "locale" | "model" | "onSelect" | "schedule" | "scope" | "selectedId">>(props: P, document?: unknown, { byNeighbours }?: Pick<MassFoldOptions, "byNeighbours">): MassFolding<P>
+useMassFolds<P extends Pick<RendererProps, "comparing" | "emphasis" | "focusRequest" | "model" | "onSelect" | "schedule" | "scope" | "selectedId">>(props: P, document?: unknown, { byNeighbors: given, byNeighbours }?: Pick<MassFoldOptions, "byNeighbors" | "byNeighbours">): MassFolding<P>
 ```
 
 Folds a renderer's mass changes (`foldMassChanges`) as the graph canvas and card grid do, for a renderer that lays out
@@ -10001,8 +10408,8 @@ its own model: draw `props` and give each fold's card (an entity row whose ID `i
 style, `data-entity-aliases` from `aliases` and `data-fold`, and activate it with `onSelect` (or `toggle`). The cards
 are labeled with the definition's plural noun for their kind, as the summary bar counts it. What the person opened
 stays open while the same `document` is shown (by default the Changes scope's `all`, else `model`), the Changes
-scope's views of it included. `options.byNeighbours: false` folds top-level items that share one namespace, such as a
-database schema's tables, by status and kind alone (`MassFoldOptions.byNeighbours`). A single revision folds nothing.
+scope's views of it included. `options.byNeighbors: false` folds top-level items that share one namespace, such as a
+database schema's tables, by status and kind alone (`MassFoldOptions.byNeighbors`). A single revision folds nothing.
 
 ### `useMedium`
 
@@ -10281,7 +10688,7 @@ own glide leaves what is inside it alone.
 ### `ValueChange`
 
 ```ts
-ValueChange({ before, after, layout, font, code, variant, limit, members: given, className }: { after?: ReactNode | ReadonlyArray<boolean | null | number | string>; before?: ReactNode | ReadonlyArray<boolean | null | number | string>; className?: string; code?: boolean; font?: TextFont; layout?: "inline" | "stacked"; limit?: false | number; members?: ListMembers | undefined; variant?: "pills" | "text" }): Element | null
+ValueChange({ before: givenBefore, after: givenAfter, layout, font, code, variant, limit, members: given, className }: { after?: ReadonlyArray<ExactNumber | boolean | null | number | string> | ValueNode; before?: ReadonlyArray<ExactNumber | boolean | null | number | string> | ValueNode; className?: string; code?: boolean; font?: TextFont; layout?: "inline" | "stacked"; limit?: false | number; members?: ListMembers | undefined; variant?: "pills" | "text" }): Element | null
 ```
 
 A value that changed: the old one struck through in a removed pill, then
@@ -10330,15 +10737,15 @@ One item of a `ValueList`.
 | `change` | `change?: ChangeClassification \| undefined` | The item's own change. Unchanged (the default) draws it plain. |
 | `entityId` | `entityId?: string \| undefined` | Makes the item a selectable part (`data-entity-id`), with the list's `onSelect`. |
 | `key` | `key: string` | React key: unique within the list and stable across renders. |
-| `label` | `label: ReactNode` | What the item says: its value now (or, removed, its last value). |
+| `label` | `label: ValueNode` | What the item says: its value now (or, removed, its last value). An exact number is drawn as its exact text. |
 | `paint` | `paint?: boolean \| undefined` | Paints the item's change in its hue (the default). Turn it off for an item that arrives or leaves with an item already marked around it (a grader of a new stimulus in its Added card), so change colors never nest and the card keeps its fill: its sign, strike and words still say the change. A modified chip says its old and new values in words then, not in pills. |
 | `sign` | `sign?: number \| undefined` | How far the item's sign has grown in now, 0 to 1, as a `Chip`'s numeric `sign`: pass `props.sign(row)` for the row whose change it is (`stepSigns`). The item is then drawn as unchanged at 0 (both endpoints, and before its change's step), and as its change, sign growing in, from there, whatever the host's highlighting; it keeps the room its sign hasn't taken, so nothing around it moves (facts.css). A stepping item shows one value, its `label`, never `was →` before it (`drawsPrevious`): pass the value the step shows. Left out, the item is marked as its `change` says. |
-| `was` | `was?: ReactNode` | A modified item's previous value: drawn struck through before `label`, with an arrow (`ValueChange variant="text"`); in `layout="lines"`, where both are text, as a word diff of the two (`ProseDiff`). |
+| `was` | `was?: ValueNode` | A modified item's previous value: drawn struck through before `label`, with an arrow (`ValueChange variant="text"`); in `layout="lines"`, where both are text, as a word diff of the two (`ProseDiff`). |
 
 ### `ValueList`
 
 ```ts
-ValueList({ items, label, layout, separator, separatorFont, font, code: codeProp, sign, display, emphasis, onSelect, selectedId, className }: { className?: string; code?: boolean; display?: "chips" | "text"; emphasis?: number; font?: TextFont; items: ReadonlyArray<ValueItem>; label: string; layout?: "inline" | "lines" | "stack"; onSelect?: ((id: string) => void) | undefined; selectedId?: null | string | undefined; separator?: "comma" | "dot" | "none"; separatorFont?: TextFont; sign?: boolean }): Element
+ValueList({ items: givenItems, label, layout, separator, separatorFont, font, code: codeProp, sign, display, emphasis, onSelect, selectedId, className }: { className?: string; code?: boolean; display?: "chips" | "text"; emphasis?: number; font?: TextFont; items: ReadonlyArray<ValueItem>; label: string; layout?: "inline" | "lines" | "stack"; onSelect?: ((id: string) => void) | undefined; selectedId?: null | string | undefined; separator?: "comma" | "dot" | "none"; separatorFont?: TextFont; sign?: boolean }): Element
 ```
 
 A list of values whose items may arrive, leave or change, as text: comma-separated on a line by default, one per
@@ -10365,10 +10772,19 @@ Unchanged, it is the value alone. In a held pane it is marked only on its side (
 sign and nothing struck through, whatever `sign` says. `paint={false}` takes no hue (`unpainted`): for a value that
 arrives or leaves with an item already marked around it, so change colors never nest.
 
+### `ValueNode`
+
+```ts
+type ValueNode = ExactNumber | ReactNode
+```
+
+What a kit component takes as a value: any React node, or an exact number (`{exactNumber: "9223372036854775807"}`)
+straight from an extraction's data, which it draws as its exact text (`shownValue`).
+
 ### `ValueText`
 
 ```ts
-ValueText({ before, after, className, paint }: { after?: ReactNode; before?: ReactNode; className?: string; paint?: boolean }): Element | null
+ValueText({ before: givenBefore, after: givenAfter, className, paint }: { after?: ValueNode; before?: ValueNode; className?: string; paint?: boolean }): Element | null
 ```
 
 A value that changed in place, as text: the old one struck through in the removed hue, an arrow, then the new one
@@ -10429,7 +10845,7 @@ What `useViewMorph` needs besides the frame.
 ### `ViewOptions`
 
 ```ts
-type ViewOptions = { absent?: "renderer" | "shell"; controls?: readonly RendererControl[]; details?: DetailsOf; facts?: SummaryFacts; interactions?: false; nouns?: SummaryNouns; nounsOf?: SummaryNounsOf; scope?: { context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; groups?: boolean; layout: "subset"; parts?: ScopedParts; } | { layout: "fold"; }; sentenceSplitter?: SentenceSplitter; stepSlots?: StepSlotsOf; steps?: "manual" | "schedule"; subjectLabel?: string; subjectNoun?: string; uncheckedSurfaces?: Readonly<Record<string, string>>; }
+type ViewOptions<W extends Readonly<Record<string, string>> = Readonly<Record<never, string>>> = { absent?: "renderer" | "shell"; catalogs?: Readonly<Record<string, Partial<Record<"absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.missing" | "absent.more" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.noun-not-added-yet" | "absent.noun-not-in-revision" | "absent.noun-removed" | "absent.removed" | "count.kind" | "count.noun" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "field.added" | "field.members" | "field.modified" | "field.removed" | "fold.changed" | "fold.changed-kind" | "fold.hide" | "fold.hide-changed" | "fold.hide-changed-kind" | "fold.hide-kinds" | "fold.hide-unchanged" | "fold.hide-unchanged-kind" | "fold.show" | "fold.unchanged" | "fold.unchanged-kind" | "fold.unchanged-kinds" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.same-wording" | "generated.title" | "generated.word-diff" | "graph.card" | "graph.clauses" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.inspect-shared" | "graph.label" | "graph.labels-without-room" | "graph.laying-out" | "graph.new-endpoints" | "graph.old-endpoints" | "graph.one-arrow-relationships" | "graph.relationship" | "graph.scrollable" | "graph.shared-dependencies" | "graph.status-count" | "graph.tray-change" | "graph.was" | "inline-diff.replaced-by" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "no-changes.noun" | "no-changes.title" | "relationships.list" | "route.method-changed" | "status.added" | "status.joined" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading" | "value.added" | "value.now" | "value.removed" | "value.was" | "value.was-now" | (keyof W & string), string>>>>; controls?: readonly RendererControl[]; details?: DetailsOf; facts?: SummaryFacts; interactions?: false; messages?: Partial<Record<"absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.missing" | "absent.more" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.noun-not-added-yet" | "absent.noun-not-in-revision" | "absent.noun-removed" | "absent.removed" | "count.kind" | "count.noun" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "field.added" | "field.members" | "field.modified" | "field.removed" | "fold.changed" | "fold.changed-kind" | "fold.hide" | "fold.hide-changed" | "fold.hide-changed-kind" | "fold.hide-kinds" | "fold.hide-unchanged" | "fold.hide-unchanged-kind" | "fold.show" | "fold.unchanged" | "fold.unchanged-kind" | "fold.unchanged-kinds" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.same-wording" | "generated.title" | "generated.word-diff" | "graph.card" | "graph.clauses" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.inspect-shared" | "graph.label" | "graph.labels-without-room" | "graph.laying-out" | "graph.new-endpoints" | "graph.old-endpoints" | "graph.one-arrow-relationships" | "graph.relationship" | "graph.scrollable" | "graph.shared-dependencies" | "graph.status-count" | "graph.tray-change" | "graph.was" | "inline-diff.replaced-by" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "no-changes.noun" | "no-changes.title" | "relationships.list" | "route.method-changed" | "status.added" | "status.joined" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading" | "value.added" | "value.now" | "value.removed" | "value.was" | "value.was-now" | (keyof W & string), string>>; nouns?: SummaryNouns; nounsOf?: SummaryNounsOf; scope?: { context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; groups?: boolean; layout: "subset"; parts?: ScopedParts; } | { layout: "fold"; }; sentenceSplitter?: SentenceSplitter; stepSlots?: StepSlotsOf; steps?: "manual" | "schedule"; subjectLabel?: string; subjectNoun?: string; uncheckedSurfaces?: Readonly<Record<string, string>>; words?: W; }
 ```
 
 What a view module may export as `options` beside its `View`, for the entry `rendererConfig({view})` generates: the

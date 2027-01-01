@@ -3,19 +3,19 @@
 import type {Extraction} from '@githubnext/projections-schemas'
 import type {ComparisonModel} from './model.js'
 import {extractedKind, foldLabel, partsOf, sides, undeclaredNouns, type FoldedParts, type KindNounOf, type Side} from './scope-parts.js'
-import type {NeighbourGroup} from './scope-neighbourhood.js'
+import type {NeighborGroup} from './scope-neighborhood.js'
 
 /**
  * The cards and links that draw neighbour groups in a scoped model (`scopedModel`): each group an unchanged entity of
  * its members' most common kind, labeled with their counts (`3 unchanged packages`), linked to its anchor in the group's
  * direction and kind, in each revision that has the anchor and a member. A group in `open` adds its members to
  * `entities` (their links to the anchor are unchanged, so they are drawn with them) and stays, with the same label and
- * `data.open`, as the way to fold them again (its card says which, `useNeighbourGroups`). Groups whose anchor isn't drawn are left out.
+ * `data.open` (and `data.hide`, what its control then says: `Hide 3 unchanged packages`), as the way to fold them again (its card says which, `useNeighborGroups`). Groups whose anchor isn't drawn are left out.
  */
 export function groupRows<X extends Extraction>(
   model: ComparisonModel<X>,
   entities: Set<string>,
-  groups: ReadonlyMap<string, NeighbourGroup>,
+  groups: ReadonlyMap<string, NeighborGroup>,
   open: ReadonlySet<string>,
   noun: KindNounOf = undeclaredNouns,
 ): FoldedParts<X> {
@@ -36,12 +36,14 @@ export function groupRows<X extends Extraction>(
     const [[kind] = ['']] = [...kinds].toSorted((a, b) => b[1] - a[1])
     const opened = open.has(group.id)
     const label = foldLabel(members, extractedKind, noun)
+    // What its control says while it is open, worded whole, so no one strips the closed label's words to say it.
+    const hide = foldLabel(members, extractedKind, noun, true)
     folds.set(group.id, [...group.members])
     const card = {
       id: group.id,
       kind,
       label,
-      data: opened ? {count: members.length, open: true} : {count: members.length},
+      data: opened ? {count: members.length, hide, open: true} : {count: members.length, hide},
     } as X['entities'][number]
     const link = (side: Side) => {
       const own = anchor[side]?.id ?? anchor.id
@@ -65,7 +67,7 @@ export function groupRows<X extends Extraction>(
  * canvas's parts policy keeps their parts whole or folds them. Their links to the anchor are unchanged, so they are
  * drawn with them.
  */
-export function openedMembers(model: ComparisonModel, groups: ReadonlyMap<string, NeighbourGroup>, open: ReadonlySet<string>): Set<string> {
+export function openedMembers(model: ComparisonModel, groups: ReadonlyMap<string, NeighborGroup>, open: ReadonlySet<string>): Set<string> {
   const members = new Set<string>()
   for (const group of groups.values()) {
     if (open.has(group.id)) for (const member of group.members) members.add(member)

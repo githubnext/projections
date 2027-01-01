@@ -11,18 +11,32 @@ pub use projections_extractor_go_support::toolchain as go_toolchain;
 pub use projections_extractor_graphql_schema::declares_schema as declares_graphql_schema;
 /// Whether a YAML file declares a Kubernetes object, which `kubernetes-resources` needs one to.
 pub use projections_extractor_kubernetes_resources::declares_object as declares_kubernetes_object;
+/// What a Helm chart's `charts/` directory lacks of the dependencies it lists, which `kubernetes-resources` builds with
+/// `helm dependency build`, fetching them only with `--remote`.
+pub use projections_extractor_kubernetes_resources::{
+    ChartAdvice, ChartDependency, ChartNeeds, chart_advice, chart_advice_without_fetching, chart_needs,
+};
 /// Which MCP servers `mcp-server` can start without asking anyone: a project that depends on an MCP SDK or publishes a
 /// server manifest, and the stdio entry points that run its own code.
 pub use projections_extractor_mcp::detect as mcp_server;
-/// The NestJS route reader's source selection and computed global-prefix detection.
+/// Which files the NestJS route reader reads: the TypeScript source discovery finds.
 pub mod nestjs_routes {
-    pub use projections_extractor_nestjs_routes::{computed_global_prefix, discovered_source, source_file};
+    pub use projections_extractor_nestjs_routes::{discovered_source, source_file};
+}
+/// Which `java` `jpa-schema` runs its program with, never one inside the repository, so a caller asks the same one.
+pub use projections_extractor_java_support::{machine_java as jpa_schema_java, machine_path as jpa_schema_path};
+/// Whether `jpa-schema`'s extraction of a definition over a project's files starts its program, and so needs Java.
+pub use projections_extractor_jpa_schema::starts_java as jpa_schema_starts_java;
+/// The Ruby the Ruby built-ins' bridge runs their programs with, and how it tells that Ruby is ready: `ruby` on `PATH`,
+/// outside the repository, at least Ruby 3.3.
+pub mod ruby_program {
+    pub use projections_extractor_ruby_support::program::{LAUNCHER, MINIMUM_RUBY, VERSION_PROBE, probe_path, ready};
 }
 /// The application a `mix.exs` names, as `mix-dependencies` reads it: `None` for an umbrella's.
 pub use projections_extractor_mix_dependencies::application as mix_application;
 /// How `php-public-api` reads a Composer package's sources from `composer.json`, and tells a library from an
 /// application.
-pub use projections_extractor_php_public_api::composer as php_public_api;
+pub use projections_extractor_php_api::composer as php_public_api;
 /// The directories (`""` or ending in `/`) of the Laravel applications among `files`: each whose composer.json requires
 /// laravel/framework and that has `artisan`, route files or migrations, outside vendored, test and fixture directories,
 /// as `laravel-schema` and `laravel-routes` find them. Explore proposes those extractors only for files in one.

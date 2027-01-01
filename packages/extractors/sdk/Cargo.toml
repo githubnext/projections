@@ -18,9 +18,11 @@ globset = "0.4"
 # Pinned exactly: an upgrade is deliberate (.decisions/0052-yaml-with-granit-parser.md).
 granit-parser = { version = "=3.1.1", default-features = false, features = ["std", "error_messages"] }
 # The Engine's strict JSON parser, which rejects duplicate keys and unsafe numbers.
-projections-engine = { path = "../../engine", version = "0.12.0", default-features = false }
-projections-tokens = { path = "../../tokens", version = "0.12.0" }
+projections-engine = { path = "../../engine", version = "0.15.0", default-features = false }
+projections-tokens = { path = "../../tokens", version = "0.15.0" }
 regex = "1"
+# The regular expressions globset writes, checked before it compiles them (src/runner_globs.rs).
+regex-syntax = "0.8"
 # The typed `schema` module's structs.
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }

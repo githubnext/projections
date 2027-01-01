@@ -389,6 +389,22 @@ fn a_change_to_all_the_extractor_doesnt_read_makes_it_unknown() {
         ("__all__ *= 2", 11),
         ("__all__[0] = 'b'", 11),
         ("if True:\n    __all__.remove('b')", 12),
+        // In a compound statement's own expressions, which run in the module's scope.
+        ("if __all__.pop():\n    pass", 11),
+        ("while __all__.pop():\n    break", 11),
+        ("def _f(x=__all__.pop()):\n    pass", 11),
+        ("def _f(*, x=__all__.pop()):\n    pass", 11),
+        ("@__all__.remove('b') or (lambda f: f)\ndef _f():\n    pass", 11),
+        ("class _K(__all__.pop() and object):\n    pass", 11),
+        ("for _ in __all__.pop():\n    pass", 11),
+        ("for __all__[0] in ['b']:\n    pass", 11),
+        ("with open(__file__) as __all__:\n    pass", 11),
+        ("assert __all__.pop()", 11),
+        // In a loop's or a `with` block's body.
+        ("for _ in range(1):\n    __all__.remove('b')", 12),
+        ("for _ in range(1):\n    pass\nelse:\n    __all__.remove('b')", 14),
+        ("while True:\n    __all__.remove('b')\n    break", 12),
+        ("with open(__file__):\n    __all__.remove('b')", 12),
     ];
     for (change, line) in changes {
         let (names, warnings) = read(change);
@@ -413,6 +429,7 @@ fn a_change_to_all_the_extractor_doesnt_read_makes_it_unknown() {
         "_lazy = (__all__.pop() for _ in range(1))",
         "_own = [__all__ for __all__ in (1, 2)]",
         "_value: __all__.pop() = 0",
+        "def _g(x: __all__.pop() = 0) -> __all__.pop():\n    __all__.clear()",
     ];
     for change in unchanged {
         let (names, warnings) = read(change);
@@ -434,6 +451,124 @@ fn an_interpreter_inside_the_repository_is_refused() {
     // A name on PATH that isn't there fails as a missing tool, after nothing ran.
     let error = extract(&root, json!({"python": "python-that-is-not-installed"})).unwrap_err();
     assert!(format!("{error:#}").contains("python-that-is-not-installed"), "{error:#}");
+    fs::remove_dir_all(&root).unwrap();
+}
+
+/// An executable at `file` that leaves `marker` behind when it runs, and fails.
+#[cfg(unix)]
+fn marking_program(file: &Path, marker: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(file, format!("#!/bin/sh\ntouch '{}'\nexit 1\n", marker.display())).unwrap();
+    fs::set_permissions(file, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn an_absolute_interpreter_that_cannot_run_is_refused_as_such() {
+    let root = scratch();
+    fs::write(root.join(PYPROJECT), "[project]\nname = \"acme\"\n").unwrap();
+    fs::write(root.join("acme.py"), "X = 1\n").unwrap();
+    // Outside the repository's root, but not executable.
+    let file = root.with_extension("python");
+    fs::write(&file, "").unwrap();
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
+    }
+    let error = format!("{:#}", extract(&root, json!({"python": file})).unwrap_err());
+    assert!(error.contains("isn't a program that can run here"), "{error}");
+    assert!(!error.contains("inside the repository"), "{error}");
+    fs::remove_file(&file).unwrap();
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn an_absolute_interpreter_in_the_repository_is_refused_in_any_case_that_names_it() {
+    let root = scratch();
+    fs::write(root.join(PYPROJECT), "[project]\nname = \"acme\"\n").unwrap();
+    fs::write(root.join("acme.py"), "X = 1\n").unwrap();
+    let marker = root.with_extension("ran");
+    marking_program(&root.join("bin").join("tool"), &marker);
+    // The repository's directory named in another case, which a file system that ignores case takes for the same one.
+    let parent = root.parent().unwrap();
+    let variant = parent
+        .with_file_name(parent.file_name().unwrap().to_string_lossy().to_uppercase())
+        .join(root.file_name().unwrap())
+        .join("bin")
+        .join("tool");
+    if !variant.is_file() {
+        eprintln!("skipped: this file system tells names apart by case");
+        fs::remove_dir_all(&root).unwrap();
+        return;
+    }
+    let error = extract(&root, json!({"python": variant})).unwrap_err();
+    assert!(!marker.exists(), "the repository's interpreter ran: {error:#}");
+    assert!(format!("{error:#}").contains("inside the repository"), "{error:#}");
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_python_on_path_in_the_repository_in_another_case_never_runs() {
+    let root = scratch();
+    fs::write(root.join(PYPROJECT), "[project]\nname = \"acme\"\n").unwrap();
+    fs::write(root.join("acme.py"), "X = 1\n").unwrap();
+    let marker = root.with_extension("ran");
+    marking_program(&root.join("bin").join("python3"), &marker);
+    let parent = root.parent().unwrap();
+    let variant = parent
+        .with_file_name(parent.file_name().unwrap().to_string_lossy().to_uppercase())
+        .join(root.file_name().unwrap())
+        .join("bin");
+    if !variant.join("python3").is_file() {
+        eprintln!("skipped: this file system tells names apart by case");
+        fs::remove_dir_all(&root).unwrap();
+        return;
+    }
+    // The repository's `bin`, in another case, first on PATH: the default launcher is the machine's.
+    let path =
+        std::env::join_paths(std::iter::once(variant).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()))).unwrap();
+    let definition = json!({"id": "api", "extractor": ID, "inputs": {}});
+    let cx = testing::context(&root, definition)
+        .with_files(repository_files(&root).unwrap())
+        .with_environment(BTreeMap::from([("PATH".to_owned(), path.to_string_lossy().into_owned())]))
+        .with_tools(|call| spawn_bounded(call.argv, call.cwd, call.stdin, call.environment, call.max_stdout));
+    let extraction = testing::extract(&cx, collect).unwrap();
+    assert!(!marker.exists(), "the repository's python3 ran");
+    assert_eq!(extraction["presence"], "present");
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn an_absolute_interpreter_in_another_worktree_of_the_repository_is_refused() {
+    let root = scratch();
+    fs::write(root.join(PYPROJECT), "[project]\nname = \"acme\"\n").unwrap();
+    fs::write(root.join("acme.py"), "X = 1\n").unwrap();
+    let git = |directory: &Path, arguments: &[&str]| {
+        let output = std::process::Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+            .args(arguments)
+            .current_dir(directory)
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+    };
+    git(&root, &["init", "-q"]);
+    git(&root, &["add", "-A"]);
+    git(&root, &["commit", "-q", "-m", "first"]);
+    let linked = root.with_extension("linked");
+    git(&root, &["worktree", "add", "-q", &linked.to_string_lossy()]);
+    let marker = root.with_extension("ran");
+    marking_program(&linked.join("bin").join("python3"), &marker);
+    let error = extract(&root, json!({"python": linked.join("bin").join("python3")})).unwrap_err();
+    assert!(!marker.exists(), "another worktree's interpreter ran: {error:#}");
+    assert!(format!("{error:#}").contains("inside the repository"), "{error:#}");
+    fs::remove_dir_all(&linked).unwrap();
     fs::remove_dir_all(&root).unwrap();
 }
 
@@ -1036,6 +1171,31 @@ fn conditional_all_warns_and_avoids_silently_picking_the_last_branch() {
         aug_warnings.iter().any(|w| w.message.contains("`__all__` is set conditionally")),
         "{aug_warnings:?}"
     );
+
+    // A loop's or a `with` block's body may run partway, never or more than once: what it sets warns, and the names
+    // it binds follow the naming rule.
+    for (block, line) in [
+        ("for _ in range(1):\n    __all__.append('extra')\n", 7),
+        ("while False:\n    __all__ = ['extra']\n", 7),
+        ("with open(__file__):\n    __all__ += ['extra']\n", 7),
+    ] {
+        let (looped, looped_warnings) = run_case(&format!(
+            "__all__ = ['base']\n\ndef base():\n    pass\n\n{block}\ndef extra():\n    pass\n"
+        ));
+        assert_eq!(ids(&looped), ["python:cond", "python:cond.base", "python:cond.extra"], "{block}");
+        assert_eq!(
+            conditional_at(&looped_warnings),
+            Some((Some("cond.py".to_owned()), Some(line))),
+            "{block}"
+        );
+    }
+    let (bound, bound_warnings) = run_case(
+        "import contextlib\n\n\
+         with contextlib.suppress(ImportError):\n    def fast() -> int:\n        return 1\n\n\
+         for _ in range(1):\n    def looped() -> int:\n        return 2\n",
+    );
+    assert_eq!(ids(&bound), ["python:cond", "python:cond.fast", "python:cond.looped"]);
+    assert!(bound_warnings.is_empty(), "{bound_warnings:?}");
 }
 
 fn scratch() -> PathBuf {

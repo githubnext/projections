@@ -103,14 +103,14 @@ test('a cancellation while a job starts cancels it once named, and what was queu
   extractions.connect(api)
   extractions.extract('p', ['HEAD', 'main'], {definition: 'wt'})
   const cancelled = extractions.cancel()
-  assert.equal(extractions.getSnapshot().rows.p.main.status, 'cancelled')
+  assert.equal(extractions.getSnapshot().rows.p.main.status, 'canceled')
   assert.equal(extractions.getSnapshot().queue.length, 0)
 
   calls[0].resolve(job('j1', 'running'))
   await settle()
   assert.equal(calls[1].method, 'cancel')
   assert.equal(calls[1].args[0], 'j1')
-  calls[1].resolve(job('j1', 'cancelled'))
+  calls[1].resolve(job('j1', 'canceled'))
   await cancelled
   await settle()
   t.mock.timers.tick(200)
@@ -118,7 +118,7 @@ test('a cancellation while a job starts cancels it once named, and what was queu
   calls[2].resolve(job('j1', 'cancelled'))
   await settle()
   const {rows, active} = extractions.getSnapshot()
-  assert.equal(rows.p.HEAD.status, 'cancelled')
+  assert.equal(rows.p.HEAD.status, 'canceled')
   assert.equal(active, undefined)
   assert.deepEqual(
     calls.map(call => call.method),
@@ -133,7 +133,7 @@ test('a cancellation asked for while a job starts still reaches it after the gen
   extractions.extract('p', ['HEAD'], {definition: 'wt'})
   await extractions.cancel()
   extractions.disconnect()
-  assert.equal(extractions.getSnapshot().rows.p.HEAD.status, 'cancelled')
+  assert.equal(extractions.getSnapshot().rows.p.HEAD.status, 'canceled')
   assert.equal(extractions.getSnapshot().queue.length, 0)
 
   calls[0].resolve(job('j1', 'running'))

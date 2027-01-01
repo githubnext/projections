@@ -6,6 +6,7 @@ import static com.githubnext.projections.extractor.TestRunner.assertTrue;
 
 import com.githubnext.projections.extractor.TestRunner.Test;
 import com.githubnext.projections.extractor.json.Json;
+import com.githubnext.projections.extractor.json.JsonNumber;
 import com.githubnext.projections.extractor.json.JsonObject;
 import com.githubnext.projections.extractor.schema.Entity;
 import com.githubnext.projections.extractor.schema.Extraction;
@@ -60,15 +61,41 @@ final class ExtractorTest {
     }
 
     @Test
+    void writingAnExtractionLeavesItAsItWas() {
+        Request request = Request.read(String.format(REQUEST, "/repo"));
+        JsonObject data = new JsonObject().with("max", JsonNumber.of(Long.MAX_VALUE)).with("tag", new JsonObject().with("exactNumber", "12"));
+        Extraction extraction = request.finish(new Extraction().entities(List.of(new Entity().id("a").kind("k").label("A").data(data))));
+        String before = extraction.json().toJson();
+        for (int time = 0; time < 2; time++) {
+            ByteArrayOutputStream written = new ByteArrayOutputStream();
+            request.write(extraction, written);
+            JsonObject entity = (JsonObject) ((JsonObject) Json.parse(written.toByteArray())).array("entities").get(0);
+            assertEqual(
+                    "{\"max\":{\"exactNumber\":\"9223372036854775807\"},\"tag\":{\"~exactNumber\":\"12\"}}",
+                    entity.object("data").toJson());
+        }
+        assertEqual(before, extraction.json().toJson());
+    }
+
+    @Test
     void reportsAnUncaughtExceptionInTheSdksWordsAlone() throws Exception {
         Ran ran = run(request -> {
             throw new IllegalStateException("token s3cr3t rejected");
         }, Files.createTempDirectory("projections-java-sdk"));
         assertEqual(1, ran.exit());
         assertEqual(
-                "The extractor failed with java.lang.IllegalStateException",
-                ran.stdout().object("failure").string("summary"));
+                "{\"summary\":\"The extractor failed with java.lang.IllegalStateException\",\"words\":"
+                        + "[{\"id\":\"sdk.extractor-failed-with-type\",\"args\":{\"type\":\"java.lang.IllegalStateException\"}}]}",
+                ran.stdout().object("failure").toJson());
         assertTrue(ran.stderr().contains("token s3cr3t rejected"), "the whole error is on stderr");
+    }
+
+    @Test
+    void reportsAFailureInTheExtractorsOwnWordsWithoutTheSdks() throws Exception {
+        Ran ran = run(request -> {
+            throw Extractor.fail("No pom.xml in the project");
+        }, Files.createTempDirectory("projections-java-sdk"));
+        assertEqual("{\"summary\":\"No pom.xml in the project\"}", ran.stdout().object("failure").toJson());
     }
 
     @Test

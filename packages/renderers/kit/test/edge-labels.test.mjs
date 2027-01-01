@@ -100,7 +100,7 @@ test('a label sits on its longest straight run, clear of every card and every ot
   for (const one of placed) {
     assert.ok(!cards.some(box => overlaps(one.box, box)), `${one.label.key} overlaps a card`)
     assert.ok(!placed.some(other => other !== one && overlaps(one.box, other.box)), `${one.label.key} overlaps a label`)
-    assert.ok(Math.abs(one.centre.x - routes.get(one.label.key)[0].x) < 0.5, `${one.label.key} is off its route`)
+    assert.ok(Math.abs(one.center.x - routes.get(one.label.key)[0].x) < 0.5, `${one.label.key} is off its route`)
   }
 })
 
@@ -125,7 +125,7 @@ test('a label a move keeps is drawn with no room rather than blinking out, and o
   assert.deepEqual(placeEdgeLabels(request, crowded).placed, [])
   const [kept] = placeEdgeLabels(request, {...crowded, kept: new Set(['a'])}).placed
   assert.ok(kept, 'a kept label is drawn')
-  assert.deepEqual(kept.centre, placeEdgeLabels(request, {cards: [], lines: short}).placed[0].centre, 'at its first place')
+  assert.deepEqual(kept.center, placeEdgeLabels(request, {cards: [], lines: short}).placed[0].center, 'at its first place')
   // On a route too short to offer any place, it sits at the route's middle.
   const tiny = lineSpline({x: 0, y: 0}, {x: 0, y: 10})
   const [middle] = placeEdgeLabels([{label: label('a', 'waits for'), route: tiny}], {
@@ -133,7 +133,7 @@ test('a label a move keeps is drawn with no room rather than blinking out, and o
     lines: new Map([['a', tiny]]),
     kept: new Set(['a']),
   }).placed
-  assert.ok(middle && Math.abs(middle.centre.x) < 0.5 && Math.abs(middle.centre.y - 5) < 0.5, 'at the middle of a 10-unit route')
+  assert.ok(middle && Math.abs(middle.center.x) < 0.5 && Math.abs(middle.center.y - 5) < 0.5, 'at the middle of a 10-unit route')
   // Pinned a quarter of the way along, it is there wherever its route has moved to, free or not.
   const moved = lineSpline({x: 100, y: 0}, {x: 100, y: 200})
   const [pinned] = placeEdgeLabels([{label: label('a', 'waits for'), route: moved}], {
@@ -141,7 +141,7 @@ test('a label a move keeps is drawn with no room rather than blinking out, and o
     lines: new Map([['a', moved]]),
     pinned: new Map([['a', {share: 0.25, hang: 0}]]),
   }).placed
-  assert.ok(pinned && Math.abs(pinned.centre.x - 100) < 0.5 && Math.abs(pinned.centre.y - 50) < 0.5, 'a quarter of the way along')
+  assert.ok(pinned && Math.abs(pinned.center.x - 100) < 0.5 && Math.abs(pinned.center.y - 50) < 0.5, 'a quarter of the way along')
 })
 
 test('a label with no room centered on its line hangs from it, its first letter on the line, covering no other line', () => {
@@ -163,7 +163,8 @@ test('a label with no room centered on its line hangs from it, its first letter 
   // With room, the same label is centered on its line.
   const [centered] = placeEdgeLabels([{label: label('a', 'waits for'), route}], {cards: [], lines: new Map([['a', route]]), measure}).placed
   assert.equal(centered.hang, 0)
-  assert.equal(centered.centre.x, 0)
+  assert.equal(centered.center.x, 0)
+  assert.deepEqual(centered.centre, centered.center, 'the deprecated `centre` says the same')
 })
 
 test('a label a transition hangs at both ends hangs in every frame between, crowded rather than jumping to another place', () => {
@@ -213,7 +214,7 @@ test('a label placed off its run never pushes out one placed as before, and a mo
   }).placed
   const shift = carried.box.width / 2 - 6 - measure('w') / 2
   assert.equal(carried.anchor.y, 100)
-  assert.equal(carried.centre.x, shift / 2)
+  assert.equal(carried.center.x, shift / 2)
 })
 
 test('a label on an S-bend sits on its curve, and never covers another line or crosses a boundary outline', () => {
@@ -226,7 +227,7 @@ test('a label on an S-bend sits on its curve, and never covers another line or c
   ]
   const request = [{label: label('a', 'waits for'), route: bend}]
   const [placed] = placeEdgeLabels(request, {cards: [], lines: new Map([['a', bend]])}).placed
-  assert.ok(placed && Math.abs(placed.centre.x - 30) < 10 && Math.abs(placed.centre.y - 60) < 10, 'it sits near the bend middle')
+  assert.ok(placed && Math.abs(placed.center.x - 30) < 10 && Math.abs(placed.center.y - 60) < 10, 'it sits near the bend middle')
   const across = new Map([
     ['a', bend],
     ['other', lineSpline({x: 30, y: -100}, {x: 30, y: 220})],
@@ -384,7 +385,7 @@ test('a wide label fits on a short route running across it, keeping clear of its
 })
 
 test('two relationships drawn as one arrow keep their own routes when its label has no room', async () => {
-  const {labelLinks} = await import('../dist/react/graph-canvas/labelled-links.js')
+  const {labelLinks} = await import('../dist/react/graph-canvas/labeled-links.js')
   const {drawnEdge} = await import('../dist/graph-canvas/edges.js')
   const node = (id, y) => ({id, x: 100, y, width: 100, height: 40, opacity: 1})
   const web = node('web', 50),
@@ -498,7 +499,7 @@ test('two relationships drawn as one arrow keep their own routes when its label 
 })
 
 test("the labels left out at a transition's ends are placed once for it, not every frame it plays", async () => {
-  const {transitionHidden} = await import('../dist/react/graph-canvas/labelled-links.js')
+  const {transitionHidden} = await import('../dist/react/graph-canvas/labeled-links.js')
   let framed = 0
   const transition = () => {
     framed++
@@ -537,6 +538,7 @@ test("a pill recedes with its arrow outside a focus, and an animated drawing kee
       ],
     },
     box: {x: 0, y: 0, width: 80, height: 16},
+    center: {x: 40, y: 8},
     centre: {x: 40, y: 8},
     anchor: {x: 40, y: 8},
     hang: 0,
@@ -588,20 +590,20 @@ test("a renamed pair's words take the rename's hue, and a pill grows with its te
 })
 
 test('only a pair whose kinds a declared vocabulary all names is labelled, so only then does a drawing reserve its note', async () => {
-  const {labelledPairs} = await import('../dist/graph-canvas/relationship-fields.js')
+  const {labeledPairs} = await import('../dist/graph-canvas/relationship-fields.js')
   const rows = new Map(['web', 'api'].map(id => [id, id]))
   const relationship = kind => ({id: `${kind}:web->api`, kind, from: 'web', to: 'api'})
   const row = kind => ({id: `${kind}:web->api`, status: 'unchanged', before: relationship(kind), after: relationship(kind)})
   const model = kinds => ({relationships: kinds.map(row), entityRow: {before: rows, after: rows}})
-  assert.equal(labelledPairs({...model(['references', 'waits-for']), ...aspire}), true)
+  assert.equal(labeledPairs({...model(['references', 'waits-for']), ...aspire}), true)
   // No vocabulary names them, a kind it doesn't name, or only one kind: none.
-  assert.equal(labelledPairs(model(['references', 'waits-for'])), false)
-  assert.equal(labelledPairs({...model(['references', 'calls']), ...aspire}), false)
-  assert.equal(labelledPairs({...model(['references']), ...aspire}), false)
+  assert.equal(labeledPairs(model(['references', 'waits-for'])), false)
+  assert.equal(labeledPairs({...model(['references', 'calls']), ...aspire}), false)
+  assert.equal(labeledPairs({...model(['references']), ...aspire}), false)
 })
 
 test("an arrow labelled with one kind beside its pair's other arrow is inspected directly, not through a list", async () => {
-  const {labelLinks} = await import('../dist/react/graph-canvas/labelled-links.js')
+  const {labelLinks} = await import('../dist/react/graph-canvas/labeled-links.js')
   const {drawnEdge} = await import('../dist/graph-canvas/edges.js')
   const node = (id, y) => ({id, x: 100, y, width: 100, height: 40, opacity: 1})
   const web = node('web', 50),

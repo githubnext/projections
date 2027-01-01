@@ -1,11 +1,11 @@
 ---
 id: '0067'
 title: "Built-ins move to their ecosystem's SDK even when that adds a runtime requirement"
-status: accepted
+status: superseded
 date: 2026-12-26
 kind: decision
 supersedes: []
-superseded_by: []
+superseded_by: ['0092']
 keywords:
   - runtime requirement
   - runtime requirements
@@ -52,9 +52,11 @@ paths:
   - "packages/extractors/django-migrations/**"
   - "packages/extractors/django/**"
   - "packages/extractors/go-orm-schema/**"
-  - "packages/extractors/go-orm/**"
+  - "packages/extractors/sdk-go/goorm/**"
+  - "packages/extractors/sdk-go/cmd/go-orm-schema/**"
   - "packages/extractors/jpa-schema/**"
-  - "packages/extractors/jpa/**"
+  - "packages/extractors/sdk-java/jpa/**"
+  - "packages/extractors/java-support/**"
   - "packages/extractors/prisma-schema/**"
   - "packages/extractors/prisma/**"
   - docs/design/proposals/extractor-sdks.md
@@ -66,7 +68,7 @@ links:
   - ".decisions/0017-correctness-over-zero-setup.md"
   - ".decisions/0018-integrations-as-extractors.md"
   - ".decisions/0036-dotnet-extractors-bundled-until-nuget.md"
-  - ".decisions/0058-java-sdk-jdk-alone.md"
+  - ".decisions/0111-extractor-sdks-language-alone-and-idiomatic.md"
   - "https://github.com/githubnext/projections/pull/1820"
 ---
 
@@ -121,7 +123,8 @@ needs nothing installed.
   moved built-in in its new language, as it does for .NET
   ([0036](0036-dotnet-extractors-bundled-until-nuget.md)) and Java
   ([0063](https://github.com/githubnext/projections/pull/1820)); the Java SDK
-  itself needs only the JDK ([0058](0058-java-sdk-jdk-alone.md)).
+  itself needs only the JDK
+  ([0111](0111-extractor-sdks-language-alone-and-idiomatic.md)).
 - Language-neutral formats and lockfile readers stay bundled in Rust
   ([0048](0048-deprecation-optional-before-1-0.md)): they belong to no language
   a team would customize them in.

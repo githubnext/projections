@@ -482,9 +482,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 3
-    },
-    "no-restricted-properties": {
-      "count": 1
     }
   },
   "packages/host/core/browser/swipe-divider.spec.ts": {
@@ -642,7 +639,7 @@
   },
   "packages/host/core/src/embedding/theme.ts": {
     "ternaries/no-returned-after-if": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/host/core/src/embedding/view.ts": {
@@ -772,14 +769,6 @@
       "count": 1
     }
   },
-  "packages/host/core/src/projection/paint.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "ternaries/no-returned-after-if": {
-      "count": 2
-    }
-  },
   "packages/host/core/src/projection/payloads.ts": {
     "ternaries/no-returned-after-if": {
       "count": 1
@@ -842,11 +831,6 @@
   "packages/host/core/src/running.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    }
-  },
-  "packages/host/core/src/scope.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
     }
   },
   "packages/host/core/src/settings.ts": {
@@ -916,11 +900,6 @@
   "packages/host/core/src/stage/whole-pixels.ts": {
     "constants/no-bare-numbers": {
       "count": 4
-    }
-  },
-  "packages/host/core/src/summary-words.ts": {
-    "ternaries/no-returned-after-if": {
-      "count": 1
     }
   },
   "packages/host/core/src/summary.ts": {
@@ -1069,11 +1048,6 @@
   },
   "packages/host/core/src/ui/view/options.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
-  "packages/host/core/src/ui/view/pane-status.tsx": {
-    "ternaries/no-returned-after-if": {
       "count": 1
     }
   },
@@ -1390,7 +1364,7 @@
       "count": 1
     },
     "ternaries/no-returned-after-if": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/host/inspector/src/snapshot/scope.ts": {
@@ -1755,11 +1729,6 @@
     }
   },
   "packages/integrations/github-action/src/presence.mjs": {
-    "ternaries/no-returned-after-if": {
-      "count": 1
-    }
-  },
-  "packages/integrations/github-action/src/pull-request/base-state.mjs": {
     "ternaries/no-returned-after-if": {
       "count": 1
     }
@@ -2904,9 +2873,6 @@
   "packages/renderers/file-packing/src/labels.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "ternaries/no-returned-after-if": {
-      "count": 1
     }
   },
   "packages/renderers/file-packing/src/pack/arrange.ts": {
@@ -3488,15 +3454,7 @@
       "count": 3
     }
   },
-  "packages/renderers/kit/src/focus.ts": {
-    "ternaries/no-returned-after-if": {
-      "count": 1
-    }
-  },
   "packages/renderers/kit/src/graph-canvas/badges.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
-    },
     "ternaries/no-returned-after-if": {
       "count": 2
     }
@@ -3778,11 +3736,6 @@
       "count": 1
     }
   },
-  "packages/renderers/kit/src/mass-fold/model.ts": {
-    "ternaries/no-returned-after-if": {
-      "count": 1
-    }
-  },
   "packages/renderers/kit/src/palette.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 7
@@ -3793,7 +3746,7 @@
   },
   "packages/renderers/kit/src/react/absent.tsx": {
     "ternaries/no-returned-after-if": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/renderers/kit/src/react/components.tsx": {
@@ -3883,13 +3836,8 @@
   },
   "packages/renderers/kit/src/react/graph-canvas/facts.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 16
+      "count": 14
     },
-    "ternaries/no-returned-after-if": {
-      "count": 2
-    }
-  },
-  "packages/renderers/kit/src/react/graph-canvas/framing.ts": {
     "ternaries/no-returned-after-if": {
       "count": 1
     }
@@ -4022,10 +3970,7 @@
   },
   "packages/renderers/kit/src/scope-parts.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 7
-    },
-    "ternaries/no-returned-after-if": {
-      "count": 2
+      "count": 6
     }
   },
   "packages/renderers/kit/src/scope.ts": {
@@ -4509,7 +4454,7 @@
       "count": 2
     },
     "ternaries/no-returned-after-if": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/renderers/testing/src/checks/frame/summary-figures.ts": {
@@ -4747,11 +4692,6 @@
       "count": 2
     }
   },
-  "packages/sdk/conformance/driver.mjs": {
-    "ternaries/no-returned-after-if": {
-      "count": 1
-    }
-  },
   "packages/sdk/src/extractor.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
@@ -4773,12 +4713,6 @@
   "packages/sdk/src/extractor/request.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 4
-    },
-    "constants/no-bare-numbers": {
-      "count": 3
-    },
-    "ternaries/no-returned-after-if": {
-      "count": 1
     }
   },
   "packages/sdk/src/extractor/result.ts": {
@@ -4995,11 +4929,6 @@
     }
   },
   "tools/scripts/reference-docs/schemas.mjs": {
-    "ternaries/no-returned-after-if": {
-      "count": 1
-    }
-  },
-  "tools/scripts/sdk-conformance/tool-cases.mjs": {
     "ternaries/no-returned-after-if": {
       "count": 1
     }

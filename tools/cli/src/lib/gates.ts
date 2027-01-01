@@ -1,18 +1,17 @@
-// The repository's gates, as `npm run check` and CI run them, and a runner that summarises each one.
+// The repository's gates, as `npm run check` and CI run them, and a runner that summarizes each one.
 import type {Affected} from './affected.ts'
 import {TOOLS} from './invocation.ts'
 import {cliBinary, unmet} from './needs.ts'
 import {linkProblems} from './links.ts'
 import {decisionProblems} from './decisions.ts'
-import {dotnetPackagesPlan, dotnetPlan} from './dotnet.ts'
-import {goPlan} from './go-modules.ts'
-import {javaPlan} from './java.ts'
+import {ecosystemGates} from './ecosystem-gates.ts'
 import {affectedCrates, serdeJsonGate} from './rust-gates.ts'
 import {inDependencyOrder, npmName, readmeProblems, type Unit, unitsAt} from './packages.ts'
 import {parseConsidered, parseFormatCheck, parseProblems, parseStalePages, tail, type Problem} from './problems.ts'
 import {display, run, type Command} from './repo.ts'
 import {fastTypecheck, lintPlan, npm} from './typed-gates.ts'
 import {versionProblems} from './release-check.ts'
+import {deprecationProblems} from './deprecations.ts'
 import {changelogProblems, fragmentDirectory, fragmentFiles} from './changelog.ts'
 import {releaseSince} from './release-fragments.ts'
 import {existsSync} from 'node:fs'
@@ -26,6 +25,8 @@ export interface GateContext {
   units: readonly Unit[]
   affected?: Affected | undefined
   files?: readonly string[] | undefined
+  /** The paths the change deletes, which `files` leaves out, when it is scoped. */
+  deleted?: readonly string[] | undefined
   /** `check --fast`: only what changed, without building it or its dependants. */
   fast?: boolean | undefined
   /** The commit the change is compared with (`--since`, else the merge base), when there is one. */
@@ -118,7 +119,7 @@ export const gates: Gate[] = [
     name: 'styles',
     fast: true,
     description:
-      'Host stylesheets restyle the shared stage through its paneEdge and custom properties, never with !important (npm run check:styles)',
+      'Stylesheets use CSS logical properties, and host stylesheets restyle the shared stage through its paneEdge and custom properties, never with !important (npm run check:styles)',
     plan: () => ({commands: [npm('run', '--silent', 'check:styles')]}),
   },
   {
@@ -177,6 +178,20 @@ export const gates: Gate[] = [
     }),
   },
   {
+    name: 'removed-in-v1',
+    fast: true,
+    description:
+      'Every node a schema marks deprecated is in packages/schemas/removed-in-v1.json, with its v1 replacement and upgrade, and every entry names a node its v0 schema has (npm run check:removed-in-v1)',
+    plan: () => ({commands: [npm('run', '--silent', 'check:removed-in-v1')]}),
+  },
+  {
+    name: 'deprecations',
+    fast: true,
+    description:
+      '.deprecations.yaml, the scheduled removals, matches its schema, each entry is removed after it was deprecated and its locations still match, and every deprecation marker in packages/ names an entry, `(deprecations: <id>)` (npm run check:deprecations)',
+    plan: context => ({internal: () => deprecationProblems(context.root)}),
+  },
+  {
     name: 'tsdoc',
     description: 'Every public TypeScript symbol has a documentation comment (npm run check:tsdoc)',
     plan: context =>
@@ -218,7 +233,7 @@ export const gates: Gate[] = [
     name: 'versions',
     fast: true,
     description:
-      'Every shipped manifest, their dependencies on each other and both lockfiles carry the release version (npm run check:versions)',
+      'Every shipped manifest, their dependencies on each other and both lockfiles carry the release version, and .deprecations.yaml has nothing due by it (npm run check:versions)',
     plan: context => ({internal: () => versionProblems(context.root).map(({file, line, message}) => ({file, line, message}))}),
     fix: `${TOOLS} version <version>`,
   },
@@ -258,34 +273,7 @@ export const gates: Gate[] = [
         : {commands: [{argv: ['cargo', 'fmt', '--all', '--', '--check']}]},
     fix: `${TOOLS} fix --only cargo-fmt`,
   },
-  {
-    name: 'go',
-    fast: true,
-    description: 'Go modules are formatted as gofmt formats them and pass go vet (npm run check:go)',
-    plan: goPlan,
-    fix: `${TOOLS} fix --only gofmt`,
-  },
-  {
-    name: 'dotnet',
-    fast: true,
-    description:
-      '.NET solutions build with warnings as errors and their lock files, and are formatted as dotnet format formats them (npm run check:dotnet)',
-    plan: dotnetPlan,
-    fix: `${TOOLS} fix --only dotnet-format`,
-  },
-  {
-    name: 'dotnet-packages',
-    description:
-      "The .NET packages pack with the contents and metadata their solution's packages.json records, and install from a local folder source (npm run check:dotnet-packages)",
-    after: ['dotnet'],
-    plan: dotnetPackagesPlan,
-  },
-  {
-    name: 'java',
-    fast: true,
-    description: 'Java projects compile for Java 17, every lint an error; the Maven repository packs and proves (npm run check:java)',
-    plan: javaPlan,
-  },
+  ...ecosystemGates,
   {
     name: 'build',
     description: 'Build every workspace in dependency order (npm run build)',

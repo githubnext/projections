@@ -19,9 +19,11 @@ pub enum Language {
     Node,
     /// A Python 3 script (extract.py)
     Python,
+    /// A Java program (Extract.java, run with Java's source launcher, 17 or newer; the CLI puts the Java extractor SDK on its class path)
+    Java,
     /// A Go program (extract.go, run with go run)
     Go,
-    /// A Swift script (extract.swift, run with swift; it speaks the extractor protocol itself)
+    /// A Swift package (Package.swift and Sources/Extract.swift, run with swift run; the CLI gives it the Swift extractor SDK)
     Swift,
 }
 
@@ -182,6 +184,7 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
         (None, None, Some(language)) => Some(scaffold::Extractor::Starter(Some(match language {
             Language::Node => scaffold::Language::Node,
             Language::Python => scaffold::Language::Python,
+            Language::Java => scaffold::Language::Java,
             Language::Go => scaffold::Language::Go,
             Language::Swift => scaffold::Language::Swift,
         }))),
@@ -293,7 +296,7 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
         report
             .updated
             .iter()
-            .any(|path| path.ends_with(&format!("/{id}/{}", crate::layout::DEFINITION)) || path.ends_with(&format!("/{id}.json")))
+            .any(|path| path.ends_with(&format!("/{id}/{}", crate::layout::DEFINITION)))
     });
     let prompt = match extended {
         Some(id) => scaffold::parts_prompt(id, report.renderer.as_deref(), args_comparator),
@@ -302,7 +305,6 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
             // The projection's own directory, when init created files in it other than the definition.
             let directory = definition
                 .strip_suffix(&format!("/{}", crate::layout::DEFINITION))
-                .or_else(|| definition.strip_suffix(".json"))
                 .map(str::to_owned);
             let scaffold = directory.filter(|directory| {
                 report

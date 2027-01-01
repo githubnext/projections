@@ -14,6 +14,7 @@ import {isChanged} from '../../emphasis.js'
 import {declaredKindNoun, refinedNouns} from '../../summary.js'
 import {declaredFieldPhrase} from '../../field-phrases.js'
 import {useDocumentModel, useTimeline} from './document.js'
+import {useLocalizedProjection} from './definition-words.js'
 import {
   ContentAspect,
   ContentWidth,
@@ -45,10 +46,11 @@ import {
   usePaintAcknowledgement,
   useStepsReport,
 } from './reports.js'
-import {focusContainers, focusedIds, focusRequest} from '../../focus.js'
+import {focusContainers, focusedIds} from '../../focus.js'
 import {showsNoChanges} from '../../scope.js'
 import type {ComparisonModel} from '../../model.js'
 import {partOwners} from '../../scope-filter.js'
+import {currentFocus, currentRowId, withCurrentRowIds} from '../../scope-neighbor-ids.js'
 import {ScopeKeptContext, useScopeContextReport, useScopeView} from './scope.js'
 import {ScopeLandingContext, ScopeSwitchContext, useScopeGlide} from './scope-glide.js'
 import {useFocusProbe, useHostFilter} from './focus.js'
@@ -58,11 +60,18 @@ import {useSummaryReport} from './summary.js'
 import {useDetailsReport} from './details.js'
 import {uncheckedSurfacesAttribute} from '../../surfaces.js'
 import {stateHeight} from '../../constants/react.js'
+import {KitMessagesContext, RendererMessagesContext, statusRoom, useFrameMessages, useKitMessage, type RendererWords} from '../messages.js'
 
 const ignoreSelect = () => undefined
 
 /** Connects a kit renderer component to its host through the renderer frame protocol. */
-export function KitRenderer({component: Renderer, options}: {component: ComponentType<RendererProps>; options: MountOptions}) {
+export function KitRenderer({
+  component: Renderer,
+  options,
+}: {
+  component: ComponentType<RendererProps>
+  options: MountOptions<RendererWords>
+}) {
   const interactive = options.interactions !== false
   const listeners = useRef(new Set<(id: string) => void>())
   // The kit reads a change's context (`changesScope`) and the comparison's groups, so its renderers are sent them.
@@ -94,7 +103,8 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
       listeners.current.delete(listener)
     }
   }, [])
-  const {client, init, selection, selectionVersion} = renderer
+  const {client, init, selectionVersion} = renderer
+  const selection = currentRowId(renderer.selection)
   const {controls, declareControls, setControl} = useDeclaredControls(client, options.controls, renderer.options)
   const hold = usePaintAcknowledgement(client, init, renderer.progress, holdingRef)
   const root = useRef<HTMLDivElement>(null)
@@ -106,8 +116,11 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   const owners = useMemo(() => partOwners(resolved), [resolved])
   const partOf = useCallback((id: string) => owners.get(id), [owners])
   // In a view where nothing can be selected (the host says so for every pane alike), clicks and hover select nothing.
-  const selectable = (renderer.environment ?? init)?.selectable !== false
-  const selecting = useSelection(client, {selection, selectionVersion}, root, interactive, partOf, selectable)
+  // The host's latest environment, else the one its `init` carried.
+  const frameEnvironment = renderer.environment ?? init
+  const selectable = frameEnvironment?.selectable !== false
+  const hostIds = useMemo(() => client && withCurrentRowIds(client), [client])
+  const selecting = useSelection(hostIds, {selection, selectionVersion}, root, interactive, partOf, selectable)
   const selected = selectable ? selecting.selected : null
   const {setSelection} = selecting
   const onSelect = selectable ? selecting.onSelect : ignoreSelect
@@ -132,10 +145,12 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     model: model && model.init === init ? model.model : undefined,
     controls,
   })
-  const pane = renderer.environment ? renderer.environment.pane : init?.pane
+  const pane = frameEnvironment?.pane
   // A kind's declared words for the renderer's own text (a fold's `48 tables removed`), as the summary bar words its
   // count; none where neither the definition nor the renderer declares them (`kindCountText`).
-  const definitionKinds = init?.projection.kinds
+  // The definition's own text in the frame's language, from the catalogs the host sends (`localizedProjection`).
+  const projection = useLocalizedProjection(init?.projection, frameEnvironment)
+  const definitionKinds = projection?.kinds
   const kindIcons = useMemo(
     () => new Map(Object.entries(definitionKinds ?? {}).flatMap(([kind, entry]) => (entry.icon ? [[kind, entry.icon] as const] : []))),
     [definitionKinds],
@@ -160,9 +175,9 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     }
     return rows
   }, [resolved])
-  const environment = useMemo(() => presentedEnvironment(renderer.environment ?? init), [renderer.environment, init])
-  const sizing = renderer.environment ? renderer.environment.sizing : init?.sizing
-  const tokens = (renderer.environment ?? init)?.theme.tokens
+  const environment = useMemo(() => presentedEnvironment(frameEnvironment), [frameEnvironment])
+  const sizing = frameEnvironment?.sizing
+  const tokens = frameEnvironment?.theme.tokens
   const stageInset = stageInsetOf(tokens)
   const stageInsetTop = stageInsetOf(tokens, 'stage-inset-top')
   const stageInsetBottom = stageInsetOf(tokens, 'stage-inset-bottom')
@@ -175,7 +190,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   const reportKept = useScopeContextReport(client, resolved, options.scope, init?.projection.renderer)
   // A switch between Changes and All moves the page from the old scope's view to the new one's, once the page draws a
   // view (`content`): not the placeholder it shows until the host's first document is modeled.
-  const {reportLanding, subscribeSwitch} = useScopeGlide(root, client, scope, renderer.environment ?? init, Boolean(model))
+  const {reportLanding, subscribeSwitch} = useScopeGlide(root, client, scope, frameEnvironment, Boolean(model))
   const {comparing, diff, position, schedule, highlighting, emphasis, sign} = useTimeline(
     init,
     document,
@@ -190,8 +205,8 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   useEffect(() => {
     if (model?.model instanceof Error) onError(model.model.message)
   }, [model, onError])
-  const focus = useMemo(() => focusRequest(init, filter), [init, filter])
-  const focused = useMemo(() => focusedIds(resolved, focus, diff), [resolved, focus, diff])
+  const focus = useMemo(() => currentFocus(init?.focus), [init])
+  const focused = useMemo(() => focusedIds(resolved, focus), [resolved, focus])
   const containers = useMemo(
     () => (focus?.id !== undefined && resolved ? focusContainers(resolved, focus.id) : undefined),
     [resolved, focus],
@@ -217,15 +232,18 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   // The Changes scope of a comparison without changes says so (`showsNoChanges`) rather than drawing nothing.
   const unchanged = showsNoChanges(resolved, filter)
 
+  // The kit's words, with the renderer's own replacements.
+  const {messages, rendererWords} = useFrameMessages(options, renderer.environment, init)
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'Escape' || selected === null) return
     if (event.target instanceof Element && event.target.closest('input, select, textarea')) return
     setSelection(null)
   }
   const content = () => {
-    if (renderer.failure) return <Failure title="Renderer not connected" message={renderer.failure} />
+    if (renderer.failure) return <Failure title="failure.not-connected" message={renderer.failure} />
     if (!init || !model || !presence) return <div className="pk-waiting" aria-busy="true" />
-    if (model.model instanceof Error) return <Failure title="This comparison could not be presented" message={model.model.message} />
+    if (model.model instanceof Error) return <Failure title="failure.comparison" message={model.model.message} />
     if (absent) {
       return (
         <FrameFill value={fill}>
@@ -237,7 +255,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
       return (
         <FrameFill value={fill}>
           <StatePane>
-            <NoChanges projection={init.projection} />
+            <NoChanges projection={projection ?? init.projection} />
           </StatePane>
         </FrameFill>
       )
@@ -277,6 +295,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
                                       schedule={schedule}
                                       rendererName={init.projection.renderer}
                                       selectedId={selected}
+                                      selectionVersion={selectionVersion}
                                       hoveredId={renderer.hovered}
                                       onSelect={onSelect}
                                       onOpen={onOpen}
@@ -329,6 +348,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
       data-reduced-motion={renderer.environment?.reducedMotion ? 'true' : undefined}
       data-selectable={selectable ? undefined : 'false'}
       {...(options.uncheckedSurfaces ? {[uncheckedSurfacesAttribute]: JSON.stringify(options.uncheckedSurfaces)} : {})}
+      {...statusRoom(messages)}
       onKeyDown={onKeyDown}
     >
       <StageInsetTop value={stageInsetTop}>
@@ -342,7 +362,11 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
                       <ScopeKeptContext value={reportKept}>
                         <ScopeLandingContext value={reportLanding}>
                           <ScopeSwitchContext value={subscribeSwitch}>
-                            <SentenceSplitterProvider splitter={options.sentenceSplitter}>{content()}</SentenceSplitterProvider>
+                            <KitMessagesContext value={messages}>
+                              <RendererMessagesContext value={rendererWords}>
+                                <SentenceSplitterProvider splitter={options.sentenceSplitter}>{content()}</SentenceSplitterProvider>
+                              </RendererMessagesContext>
+                            </KitMessagesContext>
                           </ScopeSwitchContext>
                         </ScopeLandingContext>
                       </ScopeKeptContext>
@@ -373,10 +397,11 @@ function AbsentPane(props: ComponentProps<typeof AbsentDomain>) {
   )
 }
 
-function Failure({title, message}: {title: string; message: string}) {
+function Failure({title, message}: {title: 'failure.not-connected' | 'failure.comparison'; message: string}) {
+  const words = useKitMessage(title)
   return (
     <div role="alert" className="error-state">
-      <h3>{title}</h3>
+      <h3>{words}</h3>
       <p>{message}</p>
     </div>
   )

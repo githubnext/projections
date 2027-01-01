@@ -7,9 +7,19 @@ import {syncBuiltinESMExports} from 'node:module'
 import {join} from 'node:path'
 import {mock, test} from 'node:test'
 import {runInNewContext} from 'node:vm'
-import {Written, basis, basisDigest, canonicalJson, extraction, generations, writtenText, type Presentation} from '../src/extractor.ts'
+import {
+  Written,
+  basis,
+  basisDigest,
+  canonicalJson,
+  extraction,
+  generations,
+  writtenText,
+  type Presentation,
+  type result,
+} from '../src/extractor.ts'
 import {Context, Pipeline} from '../src/extractor/pipeline.ts'
-import {failureSummary} from '../src/extractor/report.ts'
+import {failureSaid, failureSummary} from '../src/extractor/report.ts'
 import {writeAll} from '../src/extractor/stdout.ts'
 
 // The same digests the Rust SDK's tests expect (packages/extractors/sdk/tests/generation.rs).
@@ -167,13 +177,95 @@ test('result writes one extraction to stdout, once', () => {
 })
 
 test('result names the item whose value JSON cannot hold', () => {
-  for (const value of ['Number.NaN', '1n']) {
+  for (const item of ['data: {v: Number.NaN}', "evidence: [{kind: 'source', source: 'a', location: {line: 1n}}]"]) {
     assert.throws(
-      () => run(`result({entities: [{id: 'a', kind: 'k', label: 'A'}, {id: 'b', kind: 'k', label: 'B', data: {v: ${value}}}]})`),
+      () => run(`result({entities: [{id: 'a', kind: 'k', label: 'A'}, {id: 'b', kind: 'k', label: 'B', ${item}}]})`),
       (error: {stdout: string; stderr: string}) =>
         error.stderr.includes(`The item "b" holds a value JSON can't represent`) && error.stdout === '',
     )
   }
+})
+
+test('result rejects a value that holds itself as JSON.stringify does, rather than overflowing the stack', () => {
+  for (const cycle of ['const v = {}; v.self = v', 'const v = []; v.push(v)']) {
+    assert.throws(
+      () => run(`${cycle}; result({entities: [{id: 'b', kind: 'k', label: 'B', data: {v}}]})`),
+      (error: {stdout: string; stderr: string}) => error.stderr.includes('circular structure') && error.stdout === '',
+    )
+  }
+})
+
+test('extraction() and result() take a bigint anywhere a number is in data and metadata, as their types say', () => {
+  const fields = {
+    entities: [{id: 'a', kind: 'k', label: 'A', data: {large: 9223372036854775807n, list: [{small: 1n}]}}],
+    metadata: {count: 2n},
+  } satisfies Parameters<typeof result>[0]
+  const built = extraction(fields)
+  assert.deepEqual(built.metadata, {count: 2n})
+})
+
+test('result writes a bigint in data as a number, or past the safe-integer range as an exact number', () => {
+  const written = run(`result({entities: [{id: 'a', kind: 'k', label: 'A', data: {small: 1n, large: 9223372036854775807n}}]})`)
+  assert.deepEqual(JSON.parse(written), {
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [{id: 'a', kind: 'k', label: 'A', data: {small: 1, large: {exactNumber: '9223372036854775807'}}}],
+    relationships: [],
+  })
+})
+
+test('result writes an object with its own JSON, such as a Date or a URL, as JSON.stringify does', () => {
+  const written = run(
+    `result({entities: [{id: 'a', kind: 'k', label: 'A', data: {at: new Date(0), url: new URL('https://example.com/a'), list: [new Date(0)]}}]})`,
+  )
+  assert.deepEqual(JSON.parse(written), {
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [
+      {
+        id: 'a',
+        kind: 'k',
+        label: 'A',
+        data: {at: '1970-01-01T00:00:00.000Z', url: 'https://example.com/a', list: ['1970-01-01T00:00:00.000Z']},
+      },
+    ],
+    relationships: [],
+  })
+})
+
+test('result writes what JSON.stringify would, with its numbers and reserved forms written', () => {
+  const written = run(
+    `class Limits { constructor() { this.max = 9223372036854775807n } }
+    result({entities: [{id: 'a', kind: 'k', label: 'A', data: {
+      own: {toJSON: () => ({limit: 1e308})},
+      instance: new Limits(),
+      boxed: [new Number(1e308)],
+      dropped: {exactNumber: '12', extra: undefined},
+      droppedLater: {exactNumber: '12', extra: {toJSON: () => undefined}},
+      boxedLater: {toJSON: () => new Number(1e308)},
+    }}], metadata: {toJSON: () => ({limit: 1e308})}})`,
+  )
+  assert.deepEqual(JSON.parse(written), {
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    relationships: [],
+    entities: [
+      {
+        id: 'a',
+        kind: 'k',
+        label: 'A',
+        data: {
+          own: {limit: {exactNumber: '1e+308'}},
+          instance: {max: {exactNumber: '9223372036854775807'}},
+          boxed: [{exactNumber: '1e+308'}],
+          dropped: {'~exactNumber': '12'},
+          droppedLater: {'~exactNumber': '12'},
+          boxedLater: {exactNumber: '1e+308'},
+        },
+      },
+    ],
+    metadata: {limit: {exactNumber: '1e+308'}},
+  })
 })
 
 test("'messages' summaries share the error's messages, a failed child process still only how it ended", () => {
@@ -191,6 +283,49 @@ test("'messages' summaries share the error's messages, a failed child process st
   const invented = Object.assign(new Error('Command failed'), {output: [null, '', ''], pid: 1, status: null, signal: 'SIGS3CR3T'})
   assert.equal(failureSummary(invented), 'A command was stopped by a signal')
 })
+
+test("a summary in the SDK's own words is its messages too: a command's ending, a stage, the error's type; an author's is none", async () => {
+  const exited = caught(() => execFileSync(process.execPath, ['-e', 'process.exit(3)'], {stdio: 'pipe'}))
+  assert.deepEqual(failureSaid(new Error('Cannot fetch', {cause: exited}), 'sdk'), {
+    summary: 'A command exited with exit code 3',
+    words: [{id: 'sdk.command-exited', args: {code: 3}}],
+  })
+  assert.deepEqual(failureSaid(new Error('Authorization: Bearer s3cr3t')), {
+    summary: 'The extractor failed with Error',
+    words: [{id: 'sdk.extractor-failed-with-type', args: {type: 'Error'}}],
+  })
+  assert.deepEqual(failureSaid('a string').words, [{id: 'sdk.extractor-failed', args: {}}])
+  const broken = {
+    name: 'x/broken' as const,
+    run: () => {
+      throw new TypeError('s3cr3t')
+    },
+  }
+  const staged = await new Pipeline([broken]).run(new Context({}, [])).catch((error: unknown) => error)
+  assert.deepEqual(failureSaid(staged), {
+    summary: 'Stage "x/broken" failed with TypeError',
+    words: [{id: 'sdk.stage-failed-with-type', args: {stage: '"x/broken"', type: 'TypeError'}}],
+  })
+  // Messages shared are the extractor's own words, and so is a summary `fail()` reports: none.
+  assert.equal(failureSaid(new Error('Cannot read'), 'messages').words, undefined)
+  const failed = spawnSync(
+    process.execPath,
+    ['--input-type=module', '-e', `import {fail} from ${JSON.stringify(sdk)}\nfail('Nothing to read')`],
+    {encoding: 'utf8'},
+  )
+  const report: unknown = JSON.parse(failed.stdout)
+  assert.deepEqual(report, {protocolVersion: 0, failure: {summary: 'Nothing to read'}})
+})
+
+/** What `run` throws. */
+function caught(act: () => unknown): unknown {
+  try {
+    act()
+  } catch (error) {
+    return error
+  }
+  throw new Error('it threw nothing')
+}
 
 test('every copy of the SDK knows stdout holds its one document', async () => {
   const copy: unknown = await import(`${new URL('../src/extractor/report.ts', import.meta.url).href}?stdout-copy`)
@@ -470,7 +605,8 @@ test('a fail() in another error listener writes no second document, and a thrown
     (error: {stdout: string; stderr: string}) => {
       const written: unknown = JSON.parse(error.stdout)
       const failure = typeof written === 'object' && written !== null && 'failure' in written ? written.failure : undefined
-      return JSON.stringify(failure) === '{"summary":"The extractor failed"}' && error.stderr.includes('E_SCHEMA')
+      const said = '{"summary":"The extractor failed","words":[{"id":"sdk.extractor-failed","args":{}}]}'
+      return JSON.stringify(failure) === said && error.stderr.includes('E_SCHEMA')
     },
   )
 })

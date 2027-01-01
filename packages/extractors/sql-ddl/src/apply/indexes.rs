@@ -59,6 +59,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         // MySQL and SQL Server name indexes per table; the others per schema: Oracle's owner's, else the table's.
         let on = matches!(self.dialect, Dialect::Mysql | Dialect::MsSql).then_some(table.as_str());
         let owner = if oracle { schema } else { split(&table).0 };
+        let separate_indexes = matches!(self.dialect, Dialect::Postgres | Dialect::MsSql);
         let existing = local.as_ref().and_then(|local| self.index(owner, local, on));
         if existing.is_some() && index.if_not_exists {
             return true;
@@ -66,7 +67,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         if let Some((at, index)) = existing {
             // The existing one by the name it has, which in Oracle may be without its owner.
             let existing = &self.schema.tables[at];
-            if self.dialect == Dialect::Postgres && !existing.constraints[index].standalone_index() {
+            if separate_indexes && !existing.constraints[index].standalone_index() {
                 let name = name.as_deref().unwrap_or_default();
                 self.note(line, format!("creates index {name}, which backs a constraint"));
                 return true;
@@ -77,7 +78,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
                 line,
                 format!("creates index {name}, which already exists; the new definition replaces it"),
             );
-            if self.dialect == Dialect::Postgres {
+            if separate_indexes {
                 self.schema.tables[at].constraints.remove(index);
             } else {
                 self.drop_constraint(&owner, &stored, true, line);
@@ -86,7 +87,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         let Some(target) = self.schema.table_mut(&table) else {
             return false;
         };
-        if self.dialect == Dialect::Postgres && index.unique {
+        if separate_indexes && index.unique {
             data.insert(STANDALONE_UNIQUE_INDEX.to_owned(), json!(true));
         }
         target.constraints.push(Constraint {
@@ -114,9 +115,12 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         let target = &mut self.schema.tables[at];
         let before = target.constraints.len();
         let postgres = self.dialect == Dialect::Postgres;
-        target
-            .constraints
-            .retain(|c| (postgres && c.standalone_index()) || !drop_matches(c, &owner, name, case_insensitive));
+        target.constraints.retain(|c| {
+            if self.dialect == Dialect::MsSql {
+                return c.standalone_index() || !named(c.name.as_deref());
+            }
+            (postgres && c.standalone_index()) || !drop_matches(c, &owner, name, case_insensitive)
+        });
         // SQL Server's default constraints.
         for column in &mut target.columns {
             if column.default.as_ref().is_some_and(|d| named(d.name.as_deref())) {

@@ -6,10 +6,10 @@ use std::{
     time::Duration,
 };
 
-use super::{Recording, Request, Stepping, Theme, join_frames, record_stepping};
+use super::{ColorMode, Recording, Request, Stepping, join_frames, record_stepping};
 use crate::browser;
 use crate::runtime::DefinitionSource;
-use crate::snapshot::{CustomRenderer, Focus, Frame, Look, Size};
+use crate::snapshot::{CustomRenderer, Focus, Frame, Size};
 
 /// A small saved comparison the architecture renderer plays in three steps.
 const SERVICES: &str = include_str!("../../../../../examples/mermaid/test/fixtures/services.comparison.json");
@@ -37,9 +37,9 @@ fn prerequisites() -> Option<PathBuf> {
     }
 }
 
-/// Records a small comparison the architecture renderer plays in three steps, in `theme` and then `also`, hugging
+/// Records a small comparison the architecture renderer plays in three steps, in `color_mode` and then `also`, hugging
 /// its content as `compare` draws it, each sample stepped as `stepping` says.
-async fn record(browser: &Path, theme: Theme, also: &[Theme], fps: f64, stepping: Stepping) -> Recording {
+async fn record(browser: &Path, color_mode: ColorMode, also: &[ColorMode], fps: f64, stepping: Stepping) -> Recording {
     let document = serde_json::from_str(SERVICES).unwrap();
     let repo = tempfile::tempdir().unwrap();
     let request = Request {
@@ -54,8 +54,8 @@ async fn record(browser: &Path, theme: Theme, also: &[Theme], fps: f64, stepping
         mode: None,
         progress: None,
         focus: Focus::default(),
-        theme,
-        look: Look::Projections,
+        color_mode,
+        page_theme: None,
         fitted: true,
         frame: Frame::Card,
         matte: None,
@@ -92,15 +92,15 @@ fn same_frames(name: &str, recorded: &[super::PlaybackFrame], expected: &[super:
 const HISTORY_ENTRIES: usize = 50;
 
 /// A recording opens the page a fixed number of times, however many frames it draws, and steps it in place
-/// through the playback, drawing each frame as opening the page at it draws it; its other theme is drawn on the
-/// same page, as a recording in that theme alone draws it, opening nothing more.
+/// through the playback, drawing each frame as opening the page at it draws it; its other color mode is drawn on the
+/// same page, as a recording in that color mode alone draws it, opening nothing more.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_recording_steps_one_page_through_its_playback_and_draws_what_opening_it_again_draws() {
     let Some(browser) = prerequisites() else {
         return;
     };
-    let reopened = record(&browser, Theme::Light, &[], 2.0, Stepping::Reload).await;
-    let stepped = record(&browser, Theme::Light, &[], 2.0, Stepping::InPlace).await;
+    let reopened = record(&browser, ColorMode::Light, &[], 2.0, Stepping::Reload).await;
+    let stepped = record(&browser, ColorMode::Light, &[], 2.0, Stepping::InPlace).await;
     same_frames("stepped in place", &stepped.frames, &reopened.frames);
     assert!(stepped.frames.len() > 4, "{} frames", stepped.frames.len());
     assert!(
@@ -114,16 +114,16 @@ async fn a_recording_steps_one_page_through_its_playback_and_draws_what_opening_
         reopened.navigations,
         stepped.navigations
     );
-    let fewer = record(&browser, Theme::Light, &[Theme::Dark], 1.0, Stepping::InPlace).await;
+    let fewer = record(&browser, ColorMode::Light, &[ColorMode::Dark], 1.0, Stepping::InPlace).await;
     assert!(fewer.frames.len() < stepped.frames.len());
     assert_eq!(
         fewer.navigations, stepped.navigations,
-        "fewer frames and another theme open the page no more often"
+        "fewer frames and another color mode open the page no more often"
     );
-    let both = record(&browser, Theme::Light, &[Theme::Dark], 2.0, Stepping::InPlace).await;
+    let both = record(&browser, ColorMode::Light, &[ColorMode::Dark], 2.0, Stepping::InPlace).await;
     assert_eq!(both.navigations, stepped.navigations);
     same_frames("light, then dark", &both.frames, &stepped.frames);
-    let dark = record(&browser, Theme::Dark, &[], 2.0, Stepping::InPlace).await;
+    let dark = record(&browser, ColorMode::Dark, &[], 2.0, Stepping::InPlace).await;
     assert_eq!(both.others.len(), 1);
     same_frames("dark from the same page", &both.others[0], &dark.frames);
 }
@@ -213,8 +213,8 @@ async fn recording_a_large_comparison_opens_its_page_a_fixed_number_of_times_and
         mode: None,
         progress,
         focus: Focus::default(),
-        theme: Theme::Light,
-        look: Look::Projections,
+        color_mode: ColorMode::Light,
+        page_theme: None,
         fitted: true,
         frame: Frame::Card,
         matte: None,

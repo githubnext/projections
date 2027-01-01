@@ -138,7 +138,7 @@ pub fn label_format(mut item: Value, format: LabelFormat) -> Value {
 
 /// Sets an item's label from runs of code and text (`labelParts`), and
 /// returns it: the label is the runs joined. Empty runs are dropped and
-/// neighbours in one format joined; a label of one format is declared whole
+/// neighbors in one format joined; a label of one format is declared whole
 /// (`labelFormat`) instead, and an empty one not at all.
 pub fn label_parts(mut item: Value, parts: &[(LabelFormat, &str)]) -> Value {
     let mut runs: Vec<(LabelFormat, String)> = Vec::new();
@@ -234,7 +234,10 @@ pub fn pre_exported_schema(cx: &crate::Context, definition: &Value) -> Result<Va
 pub fn pre_exported_snapshot(cx: &crate::Context, filename: &str) -> Result<Value> {
     text(&json!(filename), "inputs.snapshot")?;
     let mut value = if cx.subject_exists(filename)? {
-        database_extraction(cx.read_json(filename)?)?
+        // A writer wrote it, exact numbers and all, which the extractor's own writer writes again.
+        let mut written = cx.read_json(filename)?;
+        crate::numbers::read_written(&mut written);
+        database_extraction(written)?
     } else {
         extraction("database/v0", vec![], vec![], None)
     };

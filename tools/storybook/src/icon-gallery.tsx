@@ -1,6 +1,6 @@
 // The icon stories' gallery: each icon drawn by the renderer kit (`Icon`, and `SvgIcon` in an SVG card's status line) and
 // by the host's summary bar, at text sizes and large, in panels that each carry one host theme's real tokens.
-import {Fragment, useInsertionEffect, useMemo, type CSSProperties, type ReactNode} from 'react'
+import {Fragment, useInsertionEffect, useMemo, type ReactNode} from 'react'
 import {
   themeStyle,
   type ProjectionController,
@@ -201,7 +201,7 @@ export function IconGallery({groups, panels, SummaryBar}: {groups: IconGroup[]; 
           {panels.map(panel => (
             <Fragment key={panel.id}>
               {panel.frame(
-                <section className="sb-icon-panel" style={themeStyle(panel.theme) as CSSProperties} data-icon-panel={panel.id}>
+                <section className="sb-icon-panel" style={themeStyle(panel.theme)} data-icon-panel={panel.id}>
                   <h2>{panel.title}</h2>
                   {groups.map(group => (
                     <IconTable key={group.title} group={group} SummaryBar={SummaryBar} />
@@ -231,7 +231,7 @@ export function IconVariantGallery({panels}: {panels: IconPanel[]}) {
           {panels.map(panel => (
             <Fragment key={panel.id}>
               {panel.frame(
-                <section className="sb-icon-panel" style={themeStyle(panel.theme) as CSSProperties} data-icon-panel={panel.id}>
+                <section className="sb-icon-panel" style={themeStyle(panel.theme)} data-icon-panel={panel.id}>
                   <h2>{panel.title}</h2>
                   <table className="sb-icon-table">
                     <thead>

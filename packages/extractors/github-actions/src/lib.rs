@@ -14,6 +14,8 @@ pub mod job;
 pub mod matrix;
 mod options;
 mod pipeline;
+#[cfg(feature = "scripts")]
+pub mod script;
 
 pub use options::{Options, options};
 pub use pipeline::{Pipeline, STAGE_GRAPH, STAGE_JOBS, STAGE_WORKFLOW, Stage, Workflows, defaults, graph, jobs, workflow};
@@ -21,7 +23,7 @@ pub use pipeline::{Pipeline, STAGE_GRAPH, STAGE_JOBS, STAGE_WORKFLOW, Stage, Wor
 use anyhow::Result;
 use constants::*;
 use projections_extractor_sdk::{
-    Context, Diagnostic, LabelFormat, extraction, fail, key, label_format, object, parse_yaml, relationship, strings,
+    Context, Diagnostic, LabelFormat, extraction, fail, key, label_format, numbers, object, parse_yaml, relationship, strings,
 };
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -182,9 +184,10 @@ impl<'c> Workflow<'c> {
         for (id, job) in jobs {
             let declaration = job.as_object().unwrap().clone();
             // A name that only a run can spell (`Build on ${{ matrix.os }}`) leaves the job's key as its label, as Actions does.
+            // As the workflow wrote it: the parsed YAML holds a string that starts with the integer mark with a second.
             let name = declaration
                 .get("name")
-                .and_then(Value::as_str)
+                .and_then(numbers::string)
                 .filter(|name| !expression::has_expression(name));
             read.push(Job {
                 id: id.clone(),

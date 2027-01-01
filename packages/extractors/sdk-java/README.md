@@ -12,8 +12,7 @@ Java 17 and depends on the JDK alone, and it passes every tier of the
 [conformance suite](../../../docs/contracts/extractors.md#conformance)
 (`.sdks/java.yaml`; the cases Java rules out are declared in
 [`gaps.json`](../../schemas/fixtures/sdk/gaps.json)). Its artifacts aren't
-published yet. Why it is built this way is
-[decision 0058](../../../.decisions/0058-java-sdk-jdk-alone.md).
+published yet. Why it is built this way is [below](#why-it-is-built-this-way).
 
 ```java
 import com.githubnext.projections.extractor.Extractor;
@@ -48,9 +47,28 @@ messages for output instead: you are then responsible for none of them holding a
 tool's output or a secret, and a tool's error still says only the SDK's words.
 Either way, a tool run with a `ToolCommand.purpose`, what the extractor was
 doing in your words, leads the summary with it
-(`Building the application failed: mvn exited with exit code 1`).
+(`Building the application failed: mvn exited with exit code 1`). A summary in
+the SDK's words is also in the failure report as `words`, messages of the SDKs'
+catalog (`packages/extractors/sdk/messages/en.json`), so a viewer can say it in
+their language; one from `Extractor.fail`, or with `Summaries.MESSAGES`, has
+none.
 
 ## Installing
+
+To start a projection's extractor in Java,
+`projections init <id> --language java` writes a starter, `Extract.java`, that
+Java's source launcher runs (Java 17 or newer, no build step): a pipeline of a
+`READ` stage, where your own reader goes, and a `DRAW` stage. It is the only
+file the starter writes: the Projections CLI embeds this SDK's jar and puts it
+on the class path of a custom extractor whose command starts with `java`, after
+any class path the command names, so a build that pins the SDK runs with its own
+copy. `projections __java-class-path` prints the jar's path, to run the
+extractor by hand. Until the SDK publishes to Maven Central, this is interim
+([0091](../../../.decisions/0091-sdks-bundled-until-their-registry-publishes.md)):
+the starter will then depend on the SDK from Maven Central instead.
+
+For a build of your own, a Maven or Gradle project, add the release's Maven
+repository instead.
 
 Until Maven Central is approved, every release attaches the SDK as a Maven
 repository, `githubnext-projections-maven-<version>.zip`, with its `.sha256`:
@@ -149,6 +167,16 @@ answers null for a field that is absent or JSON's null, and a setter given null
 removes the field. A list a getter answers is the record's own array, so
 `extraction.entities().add(entity)` adds to the extraction.
 
+A number past JavaScript's safe-integer range in an item's `data` or the
+`metadata` (`JsonNumber.of(Long.MAX_VALUE)`, a `BigInteger`, an integer-valued
+`double` such as `1e308`, or one read from a document) is written as an
+[exact number](../../../docs/contracts/extractions.md#exact-numbers),
+`{"exactNumber": "9223372036854775807"}`, and a real object that looks like one
+is escaped with `~`: `Request.write` does both, so an extractor never builds the
+form. `JsonNumber` remembers whether it's an integer or a double, so the two
+never share a text, and `Generations` reads a replayed value's exact numbers
+back as numbers.
+
 ## Stages over your own context
 
 A library's stages share a context of its own type: what it read and what it
@@ -195,10 +223,9 @@ Java the command starts
 ([`contract.json`](../../schemas/fixtures/sdk/contract.json)) and the published
 schemas; don't edit them, `tools fix --only sdkgen` regenerates them. Everything
 else is written by hand. `extractor-testing/` is the harness, `spring/` the
-`spring-di` built-in's library, `jpa/` a port of the `jpa-schema` built-in's
-library (not published; the built-in is still Rust), `cmd/` the built-ins'
-programs, `conformance/` the suite's driver, and `extractor/src/test/` the SDK's
-own tests.
+`spring-di` built-in's library, `jpa/` the `jpa-schema` built-in's library (not
+published yet), `cmd/` the built-ins' programs, `conformance/` the suite's
+driver, and `extractor/src/test/` the SDK's own tests.
 
 ## Built-ins in Java
 
@@ -215,14 +242,97 @@ inputs.
 
 The built-in's program is a project of its own under `cmd/<built-in>`, its one
 entry in a package of its own (`com.githubnext.projections.cmd.springdi.Main`
-for `spring-di`) that runs the library's default composition.
-`scripts/publish.mjs` builds each program, with its library and the SDK, into
-one jar of first-party code, for Java 17 with the JDK alone, in the gitignored
-`cmd/publish/`, which the CLI embeds; `npm run build` runs it, and omits the
-programs with a warning without a JDK 17 or newer, unless
-`PROJECTIONS_REQUIRE_HELPERS=1`, which releases and CI set. The built-in's Rust
-crate describes it and runs its jar with the repository's own JDK
-([`java-support`](../java-support/README.md)).
+for `spring-di`, `com.githubnext.projections.cmd.jpaschema.Main` for
+`jpa-schema`) that runs the library's default composition. `scripts/publish.mjs`
+builds each program, with its library and the SDK, into one jar of first-party
+code, for Java 17 with the JDK alone, in the gitignored `cmd/publish/`, which
+the CLI embeds; `npm run build` runs it, and omits the programs with a warning
+without a JDK 17 or newer, unless `PROJECTIONS_REQUIRE_HELPERS=1`, which
+releases and CI set. The built-in's Rust crate describes it and runs its jar
+([`java-support`](../java-support/README.md)): `spring-di`'s with the
+repository's own JDK, once it has required trust, and `jpa-schema`'s, which only
+reads files, with the machine's Java, untrusted.
+
+## Why it is built this way
+
+Every extractor SDK follows
+[decision 0111](../../../.decisions/0111-extractor-sdks-language-alone-and-idiomatic.md):
+it depends on its language alone, generates its types with `tools/sdkgen`, and
+follows its language's idioms. What that means here:
+
+The Java extractor SDK depends on the JDK alone and targets Java 17. Its core
+carries its own strict JSON reader and writer. Its types are records over JSON
+objects, generated by `tools/sdkgen`. Our build is `Build.java`, run by the
+JDK's source launcher, with no Maven, Gradle or test framework. Its names follow
+Java's idioms where they differ from the other SDKs':
+
+- Maven coordinates: the group `com.githubnext.projections`, and artifactIds
+  that stand on their own, `projections-extractor`,
+  `projections-extractor-testing`, and per ecosystem `projections-spring`
+  (`spring-di`'s library, and any other Spring extractor's) and
+  `projections-jpa`.
+- Packages: `com.githubnext.projections.extractor` (with `.json`, `.schema`,
+  `.domains` and `.testing`) and `com.githubnext.projections.extractors.<name>`
+  for a built-in's library.
+- Members: the concept table's names in Java's case (`Request.root()`,
+  `Extractor.run`, `Pipeline`, `Stage`), accessors without `get`, fluent
+  setters, and constants in `UPPER_SNAKE_CASE` (`Contract.PROTOCOL_VERSION`).
+
+### Why
+
+- **JDK alone.** Each SDK's core depends on its standard library alone
+  ([the proposal](../../../docs/design/proposals/extractor-sdks.md#consumption-in-our-own-builds)),
+  so a team adds the SDK and fetches nothing else. The JDK has no JSON parser,
+  and the SDK needs a strict one anyway: it refuses duplicate members, as the
+  Engine does, and keeps every number as written, so none loses precision. A
+  dependency on Jackson or Gson would put a version of a widely used library on
+  every team's classpath beside their own.
+- **Java 17.** It is the oldest Java still widely supported, and Spring Boot 3's
+  floor, which `spring-di` reads. It has records, sealed interfaces and
+  `instanceof` patterns. CI builds and tests on 17, so nothing newer creeps in.
+- **No Maven or Gradle in our build.** Our builds install packages only through
+  the committed registry
+  ([0013](../../../.decisions/0013-committed-registry.md)), and its Maven
+  endpoint isn't live. A build with no dependencies needs only `javac`, and a
+  test runner of 100 lines replaces JUnit. Any contributor with a JDK builds and
+  tests it.
+- **Records over JSON.** A typed view over the JSON it read decodes leniently
+  and writes back exactly, keeping fields this SDK doesn't know, with no
+  reflection and no generated decoder per type. Normalization checks the JSON's
+  shapes, so the SDK runs the protocol cases a typed list rules out in .NET and
+  Go.
+- **The names.** A jar is named after its artifactId (`extractor-0.13.0.jar`
+  says nothing), so established Java libraries prefix theirs:
+  `com.fasterxml.jackson.core:jackson-databind` and
+  `org.springframework.boot:spring-boot-starter`. Java's own records name
+  accessors without `get` (`record.name()`), and its constants are
+  `UPPER_SNAKE_CASE`. The owner asked for idiomatic Java where it differs from
+  mirroring .NET.
+- **Stages over any context.** `Stage<C>` and `Pipeline<C>` take a library's own
+  context type, so a reader written in plain Java, with no SDK in it, slots in
+  as a stage (the seam the planned `spring-routes` uses).
+
+### What follows
+
+- A Java built-in's library lives in this SDK's directory and builds with
+  `Build.java`; it may depend only on the SDK and the JDK.
+- Packaging writes a Maven repository layout (the POM, the jar, sources and
+  javadoc jars, checksums) as a release asset, which a team adds as a file
+  repository, until Maven Central is approved.
+- An aggregate of errors and a signal's name can't be expressed in Java, so the
+  conformance cases that need them are declared gaps.
+
+### Rejected alternatives
+
+- Jackson or Gson: a dependency for every team, at a version that may clash with
+  theirs, and neither refuses duplicate members by default.
+- Maven or Gradle to build the SDK: they fetch plugins from Maven Central, which
+  our builds don't reach until the registry serves Maven.
+- JUnit: a dependency from the same registry, for tests a small runner handles.
+- Bare artifactIds (`extractor`, `spring`): a jar named `extractor-0.13.0.jar`
+  doesn't say whose it is.
+- Mirroring .NET's names exactly (`Request.Root`, `ProtocolVersion`): they
+  aren't Java's case.
 
 ## Building and testing
 

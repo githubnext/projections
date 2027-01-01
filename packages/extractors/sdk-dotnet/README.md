@@ -42,7 +42,10 @@ them holding a tool's output or a secret, and a tool's error still says only the
 SDK's words. Either way, a tool run with a `ToolCommand.Purpose`, what the
 extractor was doing in your words, leads the summary with it
 (`Building the application failed: dotnet exited with exit code 1`); you are
-responsible for it holding no tool output and no secret.
+responsible for it holding no tool output and no secret. A summary in the SDK's
+words is also in the failure report as `words`, messages of the SDKs' catalog
+(`packages/extractors/sdk/messages/en.json`), so a viewer can say it in their
+language; one from `Extractor.Fail`, or with your messages shared, has none.
 
 On Windows, a tool resolved to a `.cmd` or `.bat` file (including a bare name
 found through `PATHEXT`) refuses arguments containing `" % & | < > ^ !` or a
@@ -50,6 +53,20 @@ line break. The error identifies the argument's position, not its contents:
 those characters cannot be passed literally to a batch file. Use a program
 rather than a batch file, or explicitly run `cmd.exe` with an authored command
 line.
+
+`Request.Write` writes a number past JavaScript's safe-integer range in an
+item's `data` or the `metadata` as an
+[exact number](../../../docs/contracts/extractions.md#exact-numbers), telling an
+integer from a double by its type: a `long`, `ulong`, `Int128` or `BigInteger`
+is an integer and a `double` or `float` a double. A number in a `JsonNode` that
+holds only JSON text (one `JsonNode.Parse` or `JsonSerializer.SerializeToNode`
+made) has lost its type, so it is read by its text: digits alone are an integer.
+The domain factories serialize their records so that a double stays one, but
+`JsonSerializer.SerializeToNode` with its default options writes a `double` from
+2^53 to 1e17 without an exponent (`1e16` as `10000000000000000`), which is then
+written as the integer `{"exactNumber": "10000000000000000"}` rather than the
+double `"1e+16"`. To keep such a double one, put it in the data as a value
+(`new JsonObject { ["max"] = 1e16 }`, or `JsonValue.Create(1e16)`).
 
 - `GitHubNext.Projections.Extractor`: the entry point (`Extractor.Run`,
   `Extractor.Fail`, which [publish](../../../docs/contracts/extractor-result.md)
@@ -71,6 +88,9 @@ line.
   [`.DotnetServices`](GitHubNext.Projections.Extractors.DotnetServices/README.md),
   [`.EfCore`](GitHubNext.Projections.Extractors.EfCore/README.md) and
   [`.PublicApi`](GitHubNext.Projections.Extractors.PublicApi/README.md)).
+- [`GitHubNext.Projections.Extractors.Aspire`](GitHubNext.Projections.Extractors.Aspire/README.md):
+  the library of `aspire-app-model`, which reads an Aspire AppHost's C# and
+  project files itself, with no helper or SDK, its named stages and `Defaults`.
 - [`GitHubNext.Projections.Extractors.Dotnet/`](GitHubNext.Projections.Extractors.Dotnet/README.md):
   the orchestration the .NET built-ins' libraries will share around the prebuilt
   helper (the project's build, the helper in its own process and failure
@@ -93,8 +113,9 @@ hand. `conformance/` is the suite's driver, and `test/` the SDK's own tests.
 ## Installing
 
 The packages aren't on NuGet.org yet, and the CLI still bundles `dotnet-di`,
-`efcore-schema` and `dotnet-public-api`, so a definition names them as it always
-has ([0036](../../../.decisions/0036-dotnet-extractors-bundled-until-nuget.md)).
+`efcore-schema`, `dotnet-public-api` and `aspire-app-model`, so a definition
+names them as it always has
+([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
 To build on a library now, for a local extractor or a stage of your own, take
 its packages from a release. Each release attaches every package as
 `GitHubNext.Projections.<name>.<version>.nupkg`, at the CLI's version, with a

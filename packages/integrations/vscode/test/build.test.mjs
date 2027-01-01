@@ -101,18 +101,15 @@ test('localizing keeps fragments and leaves other URLs alone; mixed bases are re
   assert.throws(() => schemaBase([{file: 'a/v0.json', schema: {$id: 'https://one.test/b/v0.json'}}]), /no \$id ending/u)
 })
 
-test('the manifest contributes the bundled schemas for definitions and comparator files', () => {
+test('the manifest contributes the bundled schemas for definitions, their catalogs and comparator files', () => {
   assert.deepEqual(manifest.contributes.jsonValidation, [
     {
-      fileMatch: [
-        '.github/projections/*/projection.json',
-        '.projections/*/projection.json',
-        '.github/projections/*.json',
-        '.projections/*.json',
-        '!.github/projections/environment.json',
-        '!.projections/environment.json',
-      ],
+      fileMatch: ['.github/projections/*/projection.json', '.projections/*/projection.json'],
       url: './dist/schemas/definition/v0.json',
+    },
+    {
+      fileMatch: ['.github/projections/*/messages/*.json', '.projections/*/messages/*.json'],
+      url: './dist/schemas/definition-catalog/v0.json',
     },
     {fileMatch: ['.github/projections/environment.json', '.projections/environment.json'], url: './dist/schemas/environment/v0.json'},
   ])
@@ -131,7 +128,6 @@ test('the manifest contributes the bundled schemas for definitions and comparato
     ],
   )
   assert.ok(manifest.activationEvents.includes('workspaceContains:.github/projections/*/projection.json'))
-  assert.ok(manifest.activationEvents.includes('workspaceContains:.github/projections/*.json'))
   assert.equal(manifest.private, true)
   assert.equal(manifest.icon, 'media/icon.png')
 })

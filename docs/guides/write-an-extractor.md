@@ -19,6 +19,10 @@ and draws its task graph: each task, and the tasks it depends on. The same shape
 fits any tool whose configuration you can read: an ORM's schema, a job queue's
 definitions, a router's routes.
 
+This guide uses the TypeScript SDK. The Ruby, Elixir, PHP and Swift SDKs are in
+progress: to contribute an extractor for one of those ecosystems, read
+[share an extractor](share-an-extractor.md#contribute-it-to-projections) first.
+
 You need Node.js 22.18 or later (it runs `.ts` files directly), npm, the
 [Projections CLI](../setup/install.md), and a Git repository with at least one
 commit, since Projections reads revisions through Git.
@@ -155,8 +159,6 @@ The read step turns the revision's files into the typed model your stages share.
 Keep it to reading: no items yet.
 
 ```ts
-import {readFileSync} from 'node:fs'
-import {join} from 'node:path'
 import type {Request} from '@githubnext/projections-sdk/extractor'
 import {parse, printParseErrorCode, type ParseError} from 'jsonc-parser'
 
@@ -180,7 +182,7 @@ export function readTurbo(request: Request, options: Options): Turbo | undefined
   if (!request.subjectExists(options.file)) return undefined
   // turbo.json may hold comments and trailing commas, which JSON.parse rejects.
   const errors: ParseError[] = []
-  const json = parse(readFileSync(join(request.root, options.file), 'utf8'), errors, {allowTrailingComma: true}) as {
+  const json = parse(request.readText(options.file), errors, {allowTrailingComma: true}) as {
     tasks?: Record<string, {dependsOn?: string[]; cache?: boolean; persistent?: boolean; outputs?: string[]}>
   }
   if (errors.length > 0) {
@@ -200,14 +202,22 @@ export function readTurbo(request: Request, options: Options): Turbo | undefined
 What the request gives you:
 
 - `request.root` is the project's directory in the revision being extracted,
-  your working tree or another commit's copy. Read files by path under it, never
-  relative to the current directory or to your script, which in a comparison
-  belong to only one of the two revisions.
+  your working tree or another commit's copy. Paths you give the request are
+  relative to it, never to the current directory or to your script, which in a
+  comparison belong to only one of the two revisions.
 - `request.files()` lists the revision's own files, relative to `root`. Use it
   to find files rather than walking `root`, which also holds `node_modules` and
   other files Git ignores. `request.checkout` is where the project's
   dependencies are installed, when your read step needs to load the project's
   own packages.
+- `request.readText(path)` and `request.readBytes(path)` read one of those
+  files: within the definition's scope, never through a symbolic link, and only
+  a file of the revision, so a file Git ignores isn't read. Read the revision
+  only through them, never `readFileSync`, which follows links
+  ([keep an extractor safe](extractor-safety.md)). A built-in that declares
+  `access: files` may be given a commit as Git objects, with nothing on disk:
+  `request.files()` lists its tree and these read its blobs with `git`, while
+  `request.root` says the request has none.
 - `request.subjectExists(path)` (and `request.subjectMatches(glob)`) checks
   whether the file your projection describes is in this revision. When it isn't,
   return no items: the extraction is then `absent`, with the path in
@@ -227,6 +237,7 @@ read step can load it from the examined revision and ask the library about it,
 as its own tools do, rather than parse the source:
 
 ```ts
+import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 
 const schema: Record<string, unknown> = await import(pathToFileURL(join(request.root, options.schema)).href)
@@ -563,20 +574,9 @@ this extractor.
 
 ## 9. Share it
 
-To use the extractor in more than one repository, publish it as a package that
-exports `extract`, `run`, `defaults`, each stage factory, the stage names, the
-options schema and the model's types. Node doesn't run TypeScript inside
-`node_modules`, so build it to JavaScript with declarations (`tsc` with
-`rewriteRelativeImportExtensions` and `declaration`) and point `exports` at the
-build. Depend on `@githubnext/projections-sdk` as a peer dependency, so a
-repository installs the version that matches its CLI, and move what the
-extractor imports when it runs (`jsonc-parser`, `typebox`) to `dependencies`. A
-repository then writes the two-line `main.ts` of step 5, or step 7's
-composition, against your package.
-
-Your stage names, the stage factories' options and the model's types are your
-package's public API: renaming or removing one is a breaking change under its
-semantic version.
+To use the extractor in more than one repository, publish it as a package, or
+contribute it to Projections as a built-in:
+[share an extractor](share-an-extractor.md) covers both.
 
 ## See also
 

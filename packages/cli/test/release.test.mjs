@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
+import {createHash} from 'node:crypto'
+import {readFileSync} from 'node:fs'
 import {chmod, mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
@@ -9,6 +11,7 @@ import {majorTagMove} from '../../../tools/scripts/major-tag.mjs'
 import {changelogAnchors, checkReleaseBody, fitReleaseBody, releaseBodyLimit} from '../../../tools/scripts/release-notes.mjs'
 import {normalizedChecksums} from '../../../tools/scripts/release-checksums.mjs'
 import {assetName, vsce} from '../../integrations/vscode/scripts/release-asset.mjs'
+import {NPM_PACKAGES} from '../../sdk/scripts/manifest.mjs'
 
 const read = file => readFile(new URL(`../../../${file}`, import.meta.url), 'utf8')
 const workflow = async file => YAML.parse(await read(`.github/workflows/${file}`))
@@ -48,7 +51,9 @@ function setting(toml, key) {
         .split('\n')
         .map(item => item.trim())
         .filter(Boolean)
-        .join(' ')}]`,
+        .join(' ')
+        // A formatted array ends its last item with a comma, which TOML allows.
+        .replace(/,$/u, '')}]`,
   )
   return new RegExp(`^${key}\\s*=\\s*(.+?)\\s*$`, 'm').exec(joined)?.[1]
 }
@@ -82,7 +87,7 @@ test('dist releases every target natively with attestations, no source tarball a
   assert.equal(setting(toml, 'publish-prereleases'), 'true')
   assert.equal(
     setting(toml, 'post-announce-jobs'),
-    '["./schemas-pages", "./publish-schemas", "./publish-npm", "./publish-nuget", "./tag-go-module", "./move-major-tag"]',
+    '["./schemas-pages", "./publish-schemas", "./publish-npm", "./publish-nuget", "./publish-packagist", "./publish-hex", "./publish-pypi", "./publish-rubygems", "./tag-go-module", "./sync-swift-mirror", "./move-major-tag"]',
   )
 })
 
@@ -92,7 +97,7 @@ test('the generated workflow pins every action and announces only after every pr
     if (job.uses) {
       assert.match(
         job.uses,
-        /^\$\/\.github\/workflows\/(release-inputs|release-proof|release-approval|schemas-pages|publish-schemas|publish-npm|publish-nuget|tag-go-module|move-major-tag)\.yml$/u,
+        /^\$\/\.github\/workflows\/(release-inputs|release-proof|release-approval|schemas-pages|publish-schemas|publish-npm|publish-nuget|publish-packagist|publish-hex|publish-pypi|publish-rubygems|tag-go-module|sync-swift-mirror|move-major-tag)\.yml$/u,
         name,
       )
     }
@@ -127,6 +132,10 @@ test('the generated workflow pins every action and announces only after every pr
     ['custom-publish-schemas', {contents: 'read', 'id-token': 'write'}],
     ['custom-publish-npm', {actions: 'write', contents: 'read', 'id-token': 'write'}],
     ['custom-publish-nuget', {actions: 'write', attestations: 'read', contents: 'read', 'id-token': 'write'}],
+    ['custom-publish-packagist', {actions: 'write', attestations: 'read', contents: 'read'}],
+    ['custom-publish-hex', {actions: 'write', attestations: 'read', contents: 'read', 'id-token': 'write'}],
+    ['custom-publish-pypi', {actions: 'write', attestations: 'read', contents: 'read', 'id-token': 'write'}],
+    ['custom-publish-rubygems', {actions: 'write', attestations: 'read', contents: 'read', 'id-token': 'write'}],
   ]) {
     assert.deepEqual(release.jobs[job].needs, ['plan', 'announce'], job)
     assert.deepEqual(release.jobs[job].permissions, permissions, job)
@@ -137,6 +146,9 @@ test('the generated workflow pins every action and announces only after every pr
   // The Go module's tag is created once the release is announced, with the workflow's token, which starts no workflow.
   assert.deepEqual(release.jobs['custom-tag-go-module'].needs, ['plan', 'announce'])
   assert.deepEqual(release.jobs['custom-tag-go-module'].permissions, {contents: 'write'})
+  // The Swift mirror is synced once the release is announced, with a deploy key rather than the workflow's token.
+  assert.deepEqual(release.jobs['custom-sync-swift-mirror'].needs, ['plan', 'announce'])
+  assert.deepEqual(release.jobs['custom-sync-swift-mirror'].permissions, {attestations: 'read', contents: 'read'})
 })
 
 test("a release tags the Go module with its version, under the module's directory, through the API", async () => {
@@ -373,7 +385,7 @@ test('the release pull request fails when its notes would be too long for a GitH
   )
 })
 
-test('every release attaches the package tarball, proved with the release CLI in a scaffolded renderer and without React', async () => {
+test('every release attaches the npm packages, the SDK proved with the release CLI in a scaffolded renderer and without React', async () => {
   const {steps, permissions} = (await workflow('release-proof.yml')).jobs.package
   assert.deepEqual(permissions, {contents: 'read'})
   const run = name => steps.find(step => step.name === name)?.run ?? ''
@@ -384,7 +396,11 @@ test('every release attaches the package tarball, proved with the release CLI in
   const check = steps.find(step => step.name === 'Check the version')
   assert.match(check.env.TAG, /fromJson\(inputs\.plan\)\.announcement_tag/u)
   assert.match(check.run, /tools -- version \$\{tag:\+--tag "\$tag"\}/u)
-  assert.match(run('Build and pack the package'), /node packages\/sdk\/scripts\/release-asset\.mjs release\n/u)
+  const pack = run('Build and pack the packages')
+  assert.match(pack, /node packages\/sdk\/scripts\/release-asset\.mjs release\n/u)
+  // Each package the release attaches is built first, so release-asset.mjs packs it.
+  const built = new Set(/for workspace in ([^;]+); do/u.exec(pack)[1].split(' '))
+  for (const directory of NPM_PACKAGES) assert.ok(built.has(directory), `${directory} is built`)
   const proof = 'Prove the tarball in a scaffolded renderer and a renderer without React'
   const prove = run(proof)
   assert.match(prove, /cli\/scripts\/release-asset\.mjs dist-archives x86_64-unknown-linux-musl projections cli-release/u)
@@ -393,9 +409,13 @@ test('every release attaches the package tarball, proved with the release CLI in
     prove,
     /PROJECTIONS_CLI="\$PWD\/cli-release\/projections" node packages\/sdk\/scripts\/check-pack\.mjs --tarball "release\/\$ASSET"/u,
   )
+  assert.equal(
+    run("Prove the Prisma extractor's tarball installed with the SDK's"),
+    'node packages/extractors/prisma-typescript/scripts/check-pack.mjs --release release',
+  )
   const upload = steps.at(-1)
-  assert.equal(upload.with.name, 'artifacts-npm-package', 'announce publishes every artifacts-* artifact')
-  assert.deepEqual(upload.with.path.trim().split('\n'), ['release/${{ env.ASSET }}', 'release/${{ env.ASSET }}.sha256'])
+  assert.equal(upload.with.name, 'artifacts-npm-packages', 'announce publishes every artifacts-* artifact')
+  assert.deepEqual(upload.with.path.trim().split('\n'), ['release/*.tgz', 'release/*.tgz.sha256'])
 })
 
 test('every release attaches the .NET packages, packed with the helper it embeds, checked and installed from a local folder', async () => {
@@ -462,6 +482,37 @@ test('NuGet.org publishing is inert until configured, needs a protected environm
     publish.steps.at(-1).run,
     /dotnet nuget push "\$package" .*--source https:\/\/api\.nuget\.org\/v3\/index\.json --skip-duplicate/u,
   )
+})
+
+test('Packagist publishing is inert until configured, needs a protected environment, and mirrors only the attested release asset', async t => {
+  const packagist = await workflow('publish-packagist.yml')
+  assert.deepEqual(packagist.permissions, {})
+  assert.deepEqual(Object.keys(packagist.on).toSorted(), ['workflow_call', 'workflow_dispatch'])
+  const {configured, dispatch, publish} = packagist.jobs
+  assert.equal(configured.steps[0].env.METHOD, '${{ vars.PACKAGIST_PUBLISHING }}')
+  assert.match(configured.steps[0].run, /^\s+mirror\) echo ready=true/mu, 'the mirror repository is the only method')
+  assert.deepEqual(configured.permissions, {actions: 'read'})
+  const protection = configured.steps[1]
+  assert.equal(protection.if, "steps.check.outputs.ready == 'true'")
+  assert.deepEqual(protection.env, {GH_TOKEN: '${{ github.token }}', ENVIRONMENT: 'packagist', TAGS: 'v*.*.*'})
+  await assertEnvironmentCheck(t, protection.run, 'packagist')
+  assert.match(dispatch.steps[0].run, /gh workflow run publish-packagist\.yml --repo "\$REPOSITORY" --ref "\$TAG" -f tag="\$TAG"/u)
+  assert.match(publish.if, /needs\.configured\.outputs\.ready == 'true' && inputs\.tag != ''/u)
+  assert.equal(publish.environment, 'packagist')
+  assert.deepEqual(publish.permissions, {contents: 'read', attestations: 'read'})
+  for (const step of publish.steps) {
+    assert.equal(step.uses, undefined, 'it runs no action')
+    if (step.run) assert.equal(step.run.includes('${{'), false, 'Expressions must enter through environment, not shell text')
+  }
+  const names = publish.steps.map(step => step.name ?? step.id)
+  const verify = publish.steps.find(step => step.name === "Download and verify the release's Composer package").run
+  assert.match(verify, /sha256sum --check --strict/u)
+  assert.match(verify, /--signer-workflow "\$REPOSITORY\/\.github\/workflows\/release-approval\.yml"/u)
+  const push = publish.steps.at(-1)
+  assert.ok(names.indexOf("Download and verify the release's Composer package") < names.indexOf(push.name), 'verified before a push')
+  assert.equal(push.env.TOKEN, '${{ secrets.PACKAGIST_MIRROR_TOKEN }}')
+  assert.match(push.run, /unzip -q "packages\/githubnext-projections-php-\$VERSION\.zip" -d mirror/u)
+  assert.match(push.run, /extraheader=\$header/u, 'the token never enters a URL')
 })
 
 test("NuGet publishing takes only the release approval's attestation at the release's tag, matched exactly", async t => {
@@ -558,6 +609,27 @@ test('npm publishing, once configured, needs a protected npm environment', async
   await assertEnvironmentCheck(t, protection.run, 'npm')
 })
 
+test('npm publishing publishes every npm package the release attaches, each after those it requires', async () => {
+  const {steps} = (await workflow('publish-npm.yml')).jobs.publish
+  const prepare = steps.find(step => step.id === 'prepare')
+  assert.deepEqual(prepare.env.PACKAGES.split(' '), NPM_PACKAGES)
+  assert.match(prepare.run, /node packages\/sdk\/scripts\/manifest\.mjs strip "\$\{unpublished\[@\]\}"/u)
+  const order = NPM_PACKAGES.map(directory =>
+    JSON.parse(readFileSync(new URL(`../../../${directory}/package.json`, import.meta.url), 'utf8')),
+  )
+  for (const [index, manifest] of order.entries()) {
+    const required = Object.keys({...manifest.dependencies, ...manifest.peerDependencies})
+    for (const later of order.slice(index + 1)) assert.ok(!required.includes(later.name), `${manifest.name} publishes after ${later.name}`)
+  }
+  const build = steps.find(step => step.name === 'Build and check the packages').run
+  for (const directory of NPM_PACKAGES) assert.ok(build.includes(` ${directory}`), `${directory} is built`)
+  for (const name of ['Publish with trusted publishing', 'Publish with a token']) {
+    const publish = steps.find(step => step.name === name)
+    assert.equal(publish.env.PACKAGES, '${{ steps.prepare.outputs.packages }}')
+    assert.match(publish.run, /for directory in \$PACKAGES; do\n.*publish --workspace "\$directory"/su)
+  }
+})
+
 test('every release attaches the Java SDK as a Maven repository, proved on Java 17 with its jars alone', async () => {
   const {steps, permissions} = (await workflow('release-proof.yml')).jobs['maven-package']
   assert.deepEqual(permissions, {contents: 'read'})
@@ -572,6 +644,825 @@ test('every release attaches the Java SDK as a Maven repository, proved on Java 
   const upload = steps.at(-1)
   assert.equal(upload.with.name, 'artifacts-maven-package', 'announce publishes every artifacts-* artifact')
   assert.deepEqual(upload.with.path.trim().split('\n'), ['release/${{ env.ASSET }}', 'release/${{ env.ASSET }}.sha256'])
+})
+
+test('every release attaches the Swift SDK as a source archive, proved by an extractor built on it', async () => {
+  const {steps, permissions} = (await workflow('release-proof.yml')).jobs['swift-package']
+  assert.deepEqual(permissions, {contents: 'read'})
+  assert.match(steps.find(step => step.name === 'Swift').run, /node tools\/scripts\/swift-toolchain\.mjs install/u)
+  const check = steps.find(step => step.name === 'Check the version')
+  assert.match(check.env.TAG, /fromJson\(inputs\.plan\)\.announcement_tag/u)
+  assert.match(check.run, /tools -- version \$\{tag:\+--tag "\$tag"\}/u)
+  const pack = steps.find(step => step.name === 'Pack and prove the source archive').run
+  assert.match(pack, /node packages\/extractors\/sdk-swift\/scripts\/release-asset\.mjs release\n/u)
+  assert.match(pack, /node packages\/extractors\/sdk-swift\/scripts\/check-package\.mjs --archive "release\/\$asset"/u)
+  const upload = steps.at(-1)
+  assert.equal(upload.with.name, 'artifacts-swift-package', 'announce publishes every artifacts-* artifact')
+  assert.deepEqual(upload.with.path.trim().split('\n'), ['release/${{ env.ASSET }}', 'release/${{ env.ASSET }}.sha256'])
+})
+
+test("the Swift archive is the same bytes every time, one directory tar reads, its README's links at the release's tag", async () => {
+  const swift = await import('../../extractors/sdk-swift/scripts/release-asset.mjs')
+  const {packageName, releaseReadme, tarGz} = swift
+  assert.equal(swift.assetName('0.13.0'), 'githubnext-projections-swift-0.13.0.tar.gz')
+  const files = [
+    {path: 'Package.swift', bytes: Buffer.from('// swift-tools-version: 6.4\n')},
+    {path: 'Sources/ProjectionsExtractor/Empty.swift', bytes: Buffer.alloc(0)},
+  ]
+  const archive = tarGz(packageName, files)
+  assert.deepEqual(archive, tarGz(packageName, files))
+  const directory = await mkdtemp(path.join(tmpdir(), 'projections-swift-archive-'))
+  try {
+    await writeFile(path.join(directory, 'a.tar.gz'), archive)
+    const listed = spawnSync('tar', ['-tzf', 'a.tar.gz'], {cwd: directory, encoding: 'utf8'})
+    assert.equal(listed.status, 0, listed.stderr)
+    assert.deepEqual(
+      listed.stdout.trim().split(/\r?\n/u),
+      files.map(file => `projections-swift/${file.path}`),
+    )
+  } finally {
+    await rm(directory, {recursive: true, force: true})
+  }
+  const readme =
+    '---\ndescription: x\n---\n\n# SDK\n\n[plan](../../../docs/a.md#b), [gaps](../../schemas/g.json), [x](https://x.test), [y](#y)\n'
+  assert.equal(
+    releaseReadme(readme, 'v0.13.0'),
+    '# SDK\n\n[plan](https://github.com/githubnext/projections/blob/v0.13.0/docs/a.md#b), ' +
+      '[gaps](https://github.com/githubnext/projections/blob/v0.13.0/packages/schemas/g.json), [x](https://x.test), [y](#y)\n',
+  )
+  assert.throws(() => releaseReadme('[out](../../../../elsewhere.md)', 'v0.13.0'), /outside the repository/u)
+})
+
+test('the Swift mirror is synced only once configured, from the attested release archive, and never moves a tag', async () => {
+  const mirror = await workflow('sync-swift-mirror.yml')
+  assert.deepEqual(mirror.permissions, {})
+  assert.deepEqual(Object.keys(mirror.on).toSorted(), ['workflow_call', 'workflow_dispatch'])
+  const {configured, sync} = mirror.jobs
+  assert.equal(configured.steps[0].env.MIRROR, '${{ vars.SWIFT_MIRROR }}')
+  assert.match(configured.steps[0].run, /::notice title=Swift mirror not synced::/u)
+  assert.equal(sync.if, 'needs.configured.outputs.mirror')
+  assert.equal(sync.environment, 'swift-mirror')
+  assert.deepEqual(sync.concurrency, {group: 'sync-swift-mirror', 'cancel-in-progress': false, queue: 'max'}, 'no release loses its sync')
+  assert.deepEqual(sync.permissions, {attestations: 'read', contents: 'read'})
+  for (const step of sync.steps) {
+    if (step.uses) assertLocked('sync-swift-mirror.yml', step.uses)
+    if (step.run) assert.equal(step.run.includes('${{'), false, 'Expressions must enter through environment, not shell text')
+  }
+  assert.equal(
+    sync.steps.some(step => step.uses?.startsWith('actions/checkout@')),
+    false,
+    'it syncs what the release attached, never a repack',
+  )
+  const verify = sync.steps.find(step => step.name === "Download and verify the release's archive").run
+  assert.match(verify, /sha256sum --check --strict/u)
+  assert.match(
+    verify,
+    /gh attestation verify "assets\/\$asset" --repo "\$REPOSITORY" \\\n\s+--signer-workflow "\$REPOSITORY\/\.github\/workflows\/release-approval\.yml"/u,
+  )
+  const push = sync.steps.find(step => step.name === 'Commit, tag and push')
+  assert.equal(push.env.DEPLOY_KEY, '${{ secrets.SWIFT_MIRROR_DEPLOY_KEY }}')
+  assert.match(push.run, /refspecs=\("\$commit:refs\/tags\/\$VERSION"\)/u, 'tagged with the version without its v')
+  assert.match(push.run, /git push -q --atomic "\$remote" "\$\{refspecs\[@\]\}"/u)
+  assert.doesNotMatch(push.run, /--force|\+refs/u, 'a version never moves')
+})
+
+test('every release attaches the PHP SDK as a Composer package archive, proved on PHP 8.3 with Composer', async () => {
+  const {steps, permissions} = (await workflow('release-proof.yml')).jobs['php-package']
+  assert.deepEqual(permissions, {contents: 'read'})
+  const check = steps.find(step => step.name === 'Check the version')
+  assert.match(check.env.TAG, /fromJson\(inputs\.plan\)\.announcement_tag/u)
+  assert.match(check.run, /tools -- version \$\{tag:\+--tag "\$tag"\}/u)
+  const pack = steps.find(step => step.name === 'Pack and prove the Composer package')
+  assert.equal(pack.env.PROJECTIONS_REQUIRE_COMPOSER, '1', 'the proof installs it with Composer, never skipping that')
+  assert.match(pack.run, /node packages\/extractors\/sdk-php\/scripts\/release-asset\.mjs release\n/u)
+  assert.match(pack.run, /node packages\/extractors\/sdk-php\/scripts\/check-package\.mjs --zip "release\/\$asset"/u)
+  const upload = steps.at(-1)
+  assert.equal(upload.with.name, 'artifacts-php-package', 'announce publishes every artifacts-* artifact')
+  assert.deepEqual(upload.with.path.trim().split('\n'), ['release/${{ env.ASSET }}', 'release/${{ env.ASSET }}.sha256'])
+})
+
+test('the Composer package proof refuses an archive whose entries could unpack elsewhere or be read wrong', async () => {
+  const {entries} = await import('../../extractors/sdk-php/scripts/check-package.mjs')
+  const {zip} = await import('../../extractors/sdk-php/scripts/release-asset.mjs')
+  const archive = name => zip([[name, Buffer.from('<?php\n')]])
+  assert.deepEqual([...entries(archive('src/A.php')).keys()], ['src/A.php'])
+  for (const name of ['../outside.php', '/etc/passwd', 'src\\A.php', 'C:A.php', 'src//A.php', './A.php']) {
+    assert.throws(() => entries(archive(name)), /isn't a path within the package/u, name)
+  }
+  const renamed = archive('src/A.php')
+  renamed[30] = 'x'.charCodeAt(0)
+  assert.throws(() => entries(renamed), /src\/A\.php's local header names xrc\/A\.php/u)
+  const corrupted = archive('src/A.php')
+  corrupted[30 + 'src/A.php'.length] ^= 1
+  assert.throws(() => entries(corrupted), /src\/A\.php's bytes don't match its checksum/u)
+  const shortened = archive('src/A.php')
+  shortened.writeUInt32LE(0, shortened.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02])) + 20)
+  assert.throws(() => entries(shortened), /src\/A\.php is stored in 0 bytes, not its 6/u)
+})
+
+test('every release attaches the Elixir SDK as a Hex package, proved on Elixir 1.16 with Hex', async () => {
+  const {steps, permissions} = (await workflow('release-proof.yml')).jobs['hex-package']
+  assert.deepEqual(permissions, {contents: 'read'})
+  const beam = steps.find(step => step.uses?.startsWith('erlef/setup-beam@'))
+  assertLocked('release-proof.yml', beam.uses)
+  assert.deepEqual(beam.with, {'otp-version': '25', 'elixir-version': '1.16'}, "the SDK's floor")
+  assert.notEqual(beam.with['install-hex'], false, 'Hex unpacks the tarball')
+  const check = steps.find(step => step.name === 'Check the version')
+  assert.match(check.run, /tools -- version \$\{tag:\+--tag "\$tag"\}/u)
+  const pack = steps.find(step => step.name === 'Pack and prove the Hex package')
+  assert.equal(pack.env.CI, 'true', 'the proof requires Hex')
+  assert.match(pack.run, /node packages\/extractors\/sdk-elixir\/scripts\/release-asset\.mjs release\n/u)
+  assert.match(pack.run, /node packages\/extractors\/sdk-elixir\/scripts\/check-hex\.mjs --tar "release\/\$asset"/u)
+  const upload = steps.at(-1)
+  assert.equal(upload.with.name, 'artifacts-hex-package', 'announce publishes every artifacts-* artifact')
+  assert.deepEqual(upload.with.path.trim().split('\n'), ['release/${{ env.ASSET }}', 'release/${{ env.ASSET }}.sha256'])
+})
+
+test("the Hex package is the same bytes every time, in Hex's format, with mix.exs's files", async () => {
+  const {packageFiles, packageTarball, sdkVersion} = await import('../../extractors/sdk-elixir/scripts/release-asset.mjs')
+  const {metadataProblems} = await import('../../extractors/sdk-elixir/scripts/check-hex.mjs')
+  const tarball = packageTarball('1.2.3')
+  assert.deepEqual(packageTarball('1.2.3'), tarball)
+  const entries = []
+  for (let at = 0; tarball[at];) {
+    const name = tarball.toString('utf8', at, at + 100).replace(/\0.*$/su, '')
+    const size = Number.parseInt(tarball.toString('ascii', at + 124, at + 135), 8)
+    assert.equal(tarball.toString('ascii', at + 136, at + 147), '07033241600', `${name}: 2000-01-01`)
+    entries.push([name, tarball.subarray(at + 512, at + 512 + size)])
+    at += 512 + Math.ceil(size / 512) * 512
+  }
+  assert.deepEqual(
+    entries.map(([name]) => name),
+    ['VERSION', 'CHECKSUM', 'metadata.config', 'contents.tar.gz'],
+  )
+  const [version, checksum, config, contents] = entries.map(([, bytes]) => bytes)
+  assert.equal(String(version), '3')
+  assert.equal(
+    String(checksum),
+    createHash('sha256')
+      .update(Buffer.concat([version, config, contents]))
+      .digest('hex')
+      .toUpperCase(),
+  )
+  assert.deepEqual([...contents.subarray(4, 10)], [0, 0, 0, 0, 2, 0], 'no gzip time, and OS 0')
+  assert.match(String(config), /^\{<<"version">>,<<"1\.2\.3">>\}\.$/mu)
+  assert.match(String(config), /^\{<<"requirements">>,\[\]\}\.$/mu, 'it depends on nothing')
+  const files = packageFiles()
+  assert.ok(files.includes('lib/projections/extractor.ex') && files.includes('LICENSE') && files.includes('mix.exs'))
+  assert.ok(!files.some(file => /^(?:test|conformance|scripts)\//u.test(file)), 'the tests, driver and scripts never ship')
+  const said = (lines, held = files) => [...lines, ...held.map(file => `file ${file}`), 'hex yes'].join('\n')
+  const good = ['name githubnext_projections', 'app githubnext_projections', `version ${sdkVersion()}`, 'requirements 0']
+  assert.deepEqual(metadataProblems(said(good), sdkVersion()), [])
+  assert.deepEqual(metadataProblems(said(good), '9.9.9'), [`The package's version is ${sdkVersion()}, not 9.9.9`])
+  assert.match(metadataProblems(said(good, files.slice(1)), sdkVersion())[0], /^The package holds /u)
+  assert.match(metadataProblems(said([...good.slice(0, 3), 'requirements 1']), sdkVersion())[0], /requirements is 1, not 0/u)
+})
+
+test('Hex publishing is inert until configured, needs a protected environment, and publishes only the attested release asset', async t => {
+  const hex = await workflow('publish-hex.yml')
+  assert.deepEqual(hex.permissions, {})
+  assert.deepEqual(Object.keys(hex.on).toSorted(), ['workflow_call', 'workflow_dispatch'])
+  const {configured, dispatch, publish} = hex.jobs
+  assert.equal(configured.steps[0].env.METHOD, '${{ vars.HEX_PUBLISHING }}')
+  assert.deepEqual(configured.permissions, {actions: 'read'})
+  const protection = configured.steps[1]
+  assert.equal(protection.if, "steps.check.outputs.ready == 'true'")
+  assert.deepEqual(protection.env, {GH_TOKEN: '${{ github.token }}', ENVIRONMENT: 'hex', TAGS: 'v*.*.*'})
+  await assertEnvironmentCheck(t, protection.run, 'hex')
+  assert.match(configured.steps[0].run, /^\s+trusted \| key\) echo ready=true/mu, 'workload identity, or a key for the first release')
+  // hex.pm's workload identity names one workflow file, so the release dispatches this one rather than calling it.
+  assert.match(dispatch.if, /needs\.configured\.outputs\.ready == 'true' && inputs\.plan != ''/u)
+  assert.match(dispatch.steps[0].run, /gh workflow run publish-hex\.yml --repo "\$REPOSITORY" --ref "\$TAG" -f tag="\$TAG"/u)
+  assert.match(publish.if, /needs\.configured\.outputs\.ready == 'true' && inputs\.tag != ''/u)
+  assert.equal(publish.environment, 'hex')
+  assert.deepEqual(publish.permissions, {contents: 'read', attestations: 'read', 'id-token': 'write'})
+  for (const step of publish.steps) {
+    assert.equal(step.uses, undefined, 'no action runs where the job can mint a Hex token')
+    if (step.run) assert.equal(step.run.includes('${{'), false, 'Expressions must enter through environment, not shell text')
+  }
+  const names = publish.steps.map(step => step.name ?? step.id)
+  assert.ok(names.indexOf("Download and verify the release's package") < names.indexOf('Publish'))
+  assert.equal(
+    publish.steps.findIndex(step => step.env?.HEX_API_KEY),
+    names.indexOf('Publish'),
+    'only the publish step sees the key',
+  )
+})
+
+test("Hex publishing verifies the attestation exactly, and publishes a version once, with the release's bytes", async t => {
+  const steps = (await workflow('publish-hex.yml')).jobs.publish.steps
+  const verify = steps.find(step => step.name === "Download and verify the release's package").run
+  const publish = steps.find(step => step.name === 'Publish').run
+  const directory = await mkdtemp(path.join(tmpdir(), 'projections-publish-hex-'))
+  t.after(() => rm(directory, {recursive: true, force: true}))
+  const bin = path.join(directory, 'bin')
+  await mkdir(bin)
+  // A fake gh: `release download` writes the tarball with its .sha256; `attestation verify` reports CERTIFICATE.
+  await writeFile(
+    path.join(bin, 'gh'),
+    `#!/usr/bin/env node
+const {createHash} = require('node:crypto')
+const {mkdirSync, writeFileSync} = require('node:fs')
+const args = process.argv.slice(2)
+if (args[0] === 'release') {
+  const dir = args[args.indexOf('--dir') + 1]
+  const name = 'githubnext_projections-1.2.3.tar'
+  mkdirSync(dir, {recursive: true})
+  writeFileSync(dir + '/' + name, 'package')
+  writeFileSync(dir + '/' + name + '.sha256', createHash('sha256').update('package').digest('hex') + '  ' + name + '\\n')
+} else {
+  process.stdout.write(JSON.stringify([{verificationResult: {signature: {certificate: JSON.parse(process.env.CERTIFICATE)}}}]))
+}
+`,
+  )
+  // A fake curl for GitHub's OIDC endpoint and hex.pm, which logs each request to ./calls: a release's GET answers
+  // EXISTING (a status and checksum), the audience AUDIENCE, the token exchange EXCHANGE, and a publish PUBLISHED.
+  await writeFile(
+    path.join(bin, 'curl'),
+    `#!/usr/bin/env node
+const {appendFileSync, writeFileSync} = require('node:fs')
+const args = process.argv.slice(2)
+const url = args.find(arg => /^https:/.test(arg))
+const output = args.includes('-o') ? args[args.indexOf('-o') + 1] : undefined
+const header = name => args.find(arg => arg.toLowerCase().startsWith(name + ': '))
+const data = args.flatMap((arg, at) => (args[at - 1] === '--data-urlencode' ? [arg] : []))
+appendFileSync('calls', JSON.stringify({url, authorization: header('authorization'), data, file: args.find(arg => arg.startsWith('@'))}) + '\\n')
+const write = body => (output ? writeFileSync(output, body) : process.stdout.write(body))
+if (url.includes('/releases/')) {
+  const [status, checksum] = process.env.EXISTING.split(' ')
+  write(JSON.stringify(checksum ? {checksum} : {}))
+  process.stdout.write(status)
+} else if (url.endsWith('/oidc/audience')) write(JSON.stringify({audience: process.env.AUDIENCE}))
+else if (url.startsWith('https://oidc.example/')) write(JSON.stringify({value: 'oidc-jwt'}))
+else if (url.endsWith('/oauth/token')) write(process.env.EXCHANGE)
+else if (url.endsWith('/oauth/revoke')) write('')
+else {
+  write(process.env.PUBLISHED)
+  process.stdout.write(process.env.PUBLISH_STATUS)
+}
+`,
+  )
+  await chmod(path.join(bin, 'gh'), 0o755)
+  await chmod(path.join(bin, 'curl'), 0o755)
+  const approved = {
+    issuer: 'https://token.actions.githubusercontent.com',
+    subjectAlternativeName: 'https://github.com/githubnext/projections/.github/workflows/release-approval.yml@refs/tags/v1.2.3',
+    sourceRepositoryRef: 'refs/tags/v1.2.3',
+    sourceRepositoryIdentifier: 1457238537,
+  }
+  const published = JSON.stringify({html_url: 'https://hex.pm/packages/githubnext_projections/1.2.3'})
+  const run = async (name, options = {}) => {
+    const cwd = path.join(directory, name)
+    await mkdir(cwd)
+    const env = {
+      ...process.env,
+      PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+      GH_TOKEN: 'token',
+      TAG: 'v1.2.3',
+      VERSION: '1.2.3',
+      REPOSITORY: 'githubnext/projections',
+      REPOSITORY_ID: '1457238537',
+      CERTIFICATE: JSON.stringify(options.certificate ?? approved),
+      GITHUB_ENV: path.join(cwd, 'github-env'),
+      ACTIONS_ID_TOKEN_REQUEST_URL: 'https://oidc.example/token?for=job',
+      ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'request-token',
+      METHOD: 'trusted',
+      HEX_API_KEY: '',
+      EXISTING: '404',
+      AUDIENCE: 'hexpm',
+      EXCHANGE: JSON.stringify({access_token: 'hex-token', token_type: 'bearer'}),
+      PUBLISHED: published,
+      PUBLISH_STATUS: '201',
+      ...options.env,
+    }
+    const verified = spawnSync('bash', ['-c', verify], {cwd, encoding: 'utf8', env})
+    const result =
+      verified.status === 0
+        ? spawnSync('bash', ['-c', publish], {cwd, encoding: 'utf8', env: {...env, PACKAGE: 'package/githubnext_projections-1.2.3.tar'}})
+        : verified
+    const calls = (await readFile(path.join(cwd, 'calls'), 'utf8').catch(() => ''))
+      .split('\n')
+      .filter(Boolean)
+      .map(line => JSON.parse(line))
+    const posts = calls.filter(call => call.url?.includes('/publish'))
+    return {code: result.status, output: verified.stdout + verified.stderr + result.stdout + result.stderr, calls, posts}
+  }
+  const checksum = createHash('sha256').update('package').digest('hex')
+  const publishUrl = 'https://hex.pm/api/publish?replace=false'
+
+  const trusted = await run('trusted')
+  assert.equal(trusted.code, 0, trusted.output)
+  assert.match(trusted.output, /Published githubnext_projections 1\.2\.3 to hex\.pm/u)
+  const exchange = trusted.calls.find(call => call.url === 'https://hex.pm/api/oauth/token')
+  assert.deepEqual(exchange.data, [
+    'grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer',
+    'assertion=oidc-jwt',
+    'scope=package:hexpm/githubnext_projections',
+  ])
+  assert.ok(
+    trusted.calls.some(call => call.url === 'https://oidc.example/token?for=job&audience=hexpm'),
+    'its own audience',
+  )
+  assert.deepEqual(trusted.posts, [
+    {url: publishUrl, authorization: 'Authorization: Bearer hex-token', data: [], file: '@package/githubnext_projections-1.2.3.tar'},
+  ])
+  assert.ok(
+    trusted.calls.some(call => call.url === 'https://hex.pm/api/oauth/revoke'),
+    'the token is revoked once used',
+  )
+
+  const key = await run('key', {env: {METHOD: 'key', HEX_API_KEY: 'hex-key'}})
+  assert.equal(key.code, 0, key.output)
+  assert.deepEqual(
+    key.posts.map(call => call.authorization),
+    ['Authorization: hex-key'],
+  )
+  assert.equal(
+    key.calls.some(call => call.url.includes('oauth') || call.url.includes('oidc')),
+    false,
+    'a key needs no token',
+  )
+
+  const staged = await run('staged', {
+    env: {
+      PUBLISHED: JSON.stringify({status: 'staged', expires_at: '2026-12-31T00:00:00Z', html_url: 'https://hex.pm/dashboard/staged/1'}),
+    },
+  })
+  assert.equal(staged.code, 0, staged.output)
+  assert.match(staged.output, /awaits an owner's approval on hex\.pm until 2026-12-31T00:00:00Z: https:\/\/hex\.pm\/dashboard\/staged\/1/u)
+  assert.doesNotMatch(staged.output, /Published/u, 'a staged release is not published yet')
+
+  const again = await run('again', {env: {EXISTING: `200 ${checksum}`}})
+  assert.equal(again.code, 0, again.output)
+  assert.deepEqual(again.posts, [], 'a version already on hex.pm is left as it is')
+  assert.equal(
+    again.calls.some(call => call.url.includes('oauth')),
+    false,
+    'and no token is minted for it',
+  )
+
+  for (const [why, options] of [
+    ['other bytes on hex.pm', {env: {EXISTING: `200 ${'0'.repeat(64)}`}}],
+    ['hex.pm unreachable', {env: {EXISTING: '503'}}],
+    ['another audience', {env: {AUDIENCE: 'registry.example'}}],
+    ['no workload identity', {env: {EXCHANGE: JSON.stringify({error: 'access_denied'})}}],
+    ['no key', {env: {METHOD: 'key'}}],
+    ['refused', {env: {PUBLISH_STATUS: '422', PUBLISHED: JSON.stringify({errors: {version: 'invalid'}})}}],
+    ['another tag', {certificate: {...approved, sourceRepositoryRef: 'refs/tags/v1.2.2'}}],
+    [
+      'another workflow',
+      {certificate: {...approved, subjectAlternativeName: approved.subjectAlternativeName.replace('approval', 'proof')}},
+    ],
+  ]) {
+    const failed = await run(why.replaceAll(' ', '-'), options)
+    assert.equal(failed.code, 1, `${why}: ${failed.output}`)
+    assert.match(failed.output, /Nothing was published/u, why)
+    if (why !== 'refused') assert.deepEqual(failed.posts, [], why)
+  }
+  const audience = await run('audience-checked', {env: {AUDIENCE: 'registry.example'}})
+  assert.equal(
+    audience.calls.some(call => call.url.startsWith('https://oidc.example/')),
+    false,
+    'no OIDC token for an audience the server chose',
+  )
+})
+
+test('every release attaches the Python distributions, built twice alike and proved on Python 3.9 by extractors installed from the wheels', async () => {
+  const {steps, permissions} = (await workflow('release-proof.yml')).jobs['python-dists']
+  assert.deepEqual(permissions, {contents: 'read'})
+  const python = steps.find(step => step.uses?.startsWith('actions/setup-python@'))
+  assertLocked('release-proof.yml', python.uses)
+  assert.deepEqual(python.with, {'python-version': '3.9'}, "the SDK's floor")
+  const check = steps.find(step => step.name === 'Check the version')
+  assert.match(check.run, /tools -- version \$\{tag:\+--tag "\$tag"\}/u)
+  const build = steps.find(step => step.name === 'Build and prove the Python distributions')
+  assert.equal(build.env.PYTHON, 'python', "setup-python's Python builds")
+  assert.match(build.run, /node packages\/extractors\/sdk-python\/scripts\/release-asset\.mjs release\n/u)
+  assert.match(build.run, /node packages\/extractors\/sdk-python\/scripts\/check-dists\.mjs --dir release/u)
+  const upload = steps.at(-1)
+  assert.equal(upload.with.name, 'artifacts-python-dists', 'announce publishes every artifact-* artifact')
+  assert.deepEqual(upload.with.path.trim().split('\n'), [
+    'release/*.whl',
+    'release/*.whl.sha256',
+    'release/*.tar.gz',
+    'release/*.tar.gz.sha256',
+  ])
+  const proof = await workflow('release-proof.yml')
+  assert.equal(proof.env.PIP_INDEX_URL, 'https://packagefeedproxy.microsoft.io/pypi/simple/', 'build and setuptools come through the proxy')
+})
+
+test('the Python distributions are named as PEP 440 spells the release, and the proof refuses one that drifts', async () => {
+  const {assetNames, distributions, pep440} = await import('../../extractors/sdk-python/scripts/release-asset.mjs')
+  const {distributionProblems} = await import('../../extractors/sdk-python/scripts/check-dists.mjs')
+  assert.deepEqual(
+    distributions.map(({name}) => name),
+    ['githubnext-projections', 'githubnext-projections-django', 'githubnext-projections-python'],
+    'the SDK first: the libraries depend on it',
+  )
+  assert.equal(pep440('1.2.3'), '1.2.3')
+  assert.equal(pep440('0.7.0-rc.4'), '0.7.0rc4')
+  assert.equal(pep440('0.2.0-beta.1'), '0.2.0b1')
+  assert.equal(pep440('0.2.0-alpha.2'), '0.2.0a2')
+  assert.throws(() => pep440('0.2.0-nightly.1'), /no PEP 440 spelling/u)
+  assert.throws(() => pep440('0.2.0-rc'), /no PEP 440 spelling/u)
+  assert.deepEqual(assetNames(distributions[1], '0.7.0-rc.4'), {
+    wheel: 'githubnext_projections_django-0.7.0rc4-py3-none-any.whl',
+    sdist: 'githubnext_projections_django-0.7.0rc4.tar.gz',
+  })
+
+  const [, django] = distributions
+  const files = ['projections_django/__init__.py', 'projections_django/schema/helper/requirements.txt']
+  const stem = 'githubnext_projections_django-1.2.3'
+  const fact = names => ({
+    names,
+    name: 'githubnext-projections-django',
+    version: '1.2.3',
+    requiresPython: '>=3.9',
+    license: 'MIT',
+    requires: ['githubnext-projections==1.2.3'],
+  })
+  const good = {
+    [`${stem}-py3-none-any.whl`]: fact([...files, `${stem}.dist-info/METADATA`, `${stem}.dist-info/licenses/LICENSE`]),
+    [`${stem}.tar.gz`]: fact([...files, 'LICENSE', 'pyproject.toml', 'PKG-INFO'].map(file => `${stem}/${file}`)),
+  }
+  assert.deepEqual(distributionProblems(django, good, '1.2.3', files), [])
+  const drift = (file, change) => ({...good, [file]: {...good[file], ...change}})
+  const wheel = `${stem}-py3-none-any.whl`
+  const sdist = `${stem}.tar.gz`
+  assert.deepEqual(distributionProblems(django, drift(wheel, {version: '1.2.2'}), '1.2.3', files), [
+    `${wheel}: version is "1.2.2", not "1.2.3"`,
+  ])
+  assert.deepEqual(distributionProblems(django, drift(wheel, {requires: ['githubnext-projections']}), '1.2.3', files), [
+    `${wheel}: it requires ["githubnext-projections"], not ["githubnext-projections==1.2.3"]`,
+  ])
+  assert.deepEqual(distributionProblems(django, drift(wheel, {names: [...good[wheel].names, 'tests/test_schema.py']}), '1.2.3', files), [
+    `${wheel} holds tests/test_schema.py, which isn't projections_django's`,
+  ])
+  assert.deepEqual(distributionProblems(django, drift(wheel, {names: good[wheel].names.slice(1)}), '1.2.3', files), [
+    `${wheel} lacks projections_django/__init__.py`,
+  ])
+  assert.deepEqual(
+    distributionProblems(django, drift(wheel, {names: good[wheel].names.filter(name => !name.endsWith('LICENSE'))}), '1.2.3', files),
+    [`${wheel} lacks its license`],
+  )
+  assert.deepEqual(
+    distributionProblems(
+      django,
+      drift(sdist, {names: [...good[sdist].names, `${stem}/projections_django/__pycache__/__init__.cpython-39.pyc`]}),
+      '1.2.3',
+      files,
+    ),
+    [`${sdist} holds ${stem}/projections_django/__pycache__/__init__.cpython-39.pyc, which no checkout has`],
+  )
+  assert.deepEqual(distributionProblems(django, {[wheel]: good[wheel]}, '1.2.3', files), [`${sdist} is missing`])
+  assert.deepEqual(
+    distributionProblems(distributions[0], {}, '1.2.3', []).length,
+    2,
+    'the SDK requires nothing, but its files must be there',
+  )
+})
+
+test('the Python distributions are built from the files Git tracks, less any deleted but not yet staged', async t => {
+  const {trackedFiles} = await import('../../extractors/sdk-python/scripts/release-asset.mjs')
+  const repository = await mkdtemp(path.join(tmpdir(), 'projections-python-tracked-'))
+  t.after(() => rm(repository, {recursive: true, force: true}))
+  await mkdir(path.join(repository, 'dist/pkg'), {recursive: true})
+  for (const file of ['pyproject.toml', 'pkg/__init__.py', 'pkg/unused.py', 'untracked.py']) {
+    await writeFile(path.join(repository, 'dist', file), '')
+  }
+  const git = (...args) => spawnSync('git', args, {cwd: repository, encoding: 'utf8'})
+  git('init', '-q')
+  git('add', 'dist/pyproject.toml', 'dist/pkg')
+  await rm(path.join(repository, 'dist/pkg/unused.py'))
+  assert.deepEqual(trackedFiles('dist', repository), ['pkg/__init__.py', 'pyproject.toml'])
+})
+
+test('PyPI publishing is inert until configured, needs a protected environment, and publishes only the attested release assets', async t => {
+  const pypi = await workflow('publish-pypi.yml')
+  assert.deepEqual(pypi.permissions, {})
+  assert.deepEqual(Object.keys(pypi.on).toSorted(), ['workflow_call', 'workflow_dispatch'])
+  const {configured, dispatch, publish} = pypi.jobs
+  assert.equal(configured.steps[0].env.METHOD, '${{ vars.PYPI_PUBLISHING }}')
+  assert.deepEqual(configured.permissions, {actions: 'read'})
+  assert.match(configured.steps[0].run, /^\s+trusted\) echo ready=true/mu, 'trusted publishing alone')
+  const protection = configured.steps[1]
+  assert.equal(protection.if, "steps.check.outputs.ready == 'true'")
+  assert.deepEqual(protection.env, {GH_TOKEN: '${{ github.token }}', ENVIRONMENT: 'pypi', TAGS: 'v*.*.*'})
+  await assertEnvironmentCheck(t, protection.run, 'pypi')
+  // PyPI's trusted publishers name one workflow file, so the release dispatches this one rather than calling it.
+  assert.match(dispatch.if, /needs\.configured\.outputs\.ready == 'true' && inputs\.plan != ''/u)
+  assert.match(dispatch.steps[0].run, /gh workflow run publish-pypi\.yml --repo "\$REPOSITORY" --ref "\$TAG" -f tag="\$TAG"/u)
+  assert.match(publish.if, /needs\.configured\.outputs\.ready == 'true' && inputs\.tag != ''/u)
+  assert.equal(publish.environment, 'pypi')
+  assert.deepEqual(publish.permissions, {contents: 'read', attestations: 'read', 'id-token': 'write'})
+  assert.equal(publish.env.PIP_INDEX_URL, 'https://packagefeedproxy.microsoft.io/pypi/simple/', 'twine comes through the proxy')
+  for (const step of publish.steps) {
+    assert.equal(step.uses, undefined, 'no action runs where the job can mint a PyPI token')
+    if (step.run) assert.equal(step.run.includes('${{'), false, 'Expressions must enter through environment, not shell text')
+  }
+  const names = publish.steps.map(step => step.name ?? step.id)
+  assert.deepEqual(names, [
+    'release',
+    "Download and verify the release's distributions",
+    'Install twine',
+    'Publish with trusted publishing',
+  ])
+
+  const release = publish.steps[0].run
+  const directory = await mkdtemp(path.join(tmpdir(), 'projections-pypi-release-'))
+  t.after(() => rm(directory, {recursive: true, force: true}))
+  const spell = tag => {
+    const output = path.join(directory, `${tag}.out`)
+    const result = spawnSync('bash', ['-c', release], {encoding: 'utf8', env: {...process.env, TAG: tag, GITHUB_OUTPUT: output}})
+    return result.status === 0 ? readFileSync(output, 'utf8') : `failed: ${result.stdout}`
+  }
+  assert.equal(spell('v1.2.3'), 'tag=v1.2.3\nversion=1.2.3\n')
+  assert.equal(spell('v0.7.0-rc.4'), 'tag=v0.7.0-rc.4\nversion=0.7.0rc4\n', "as PEP 440 spells it, as release-asset.mjs's pep440 does")
+  assert.equal(spell('v0.2.0-beta.1'), 'tag=v0.2.0-beta.1\nversion=0.2.0b1\n')
+  assert.match(spell('v0.2.0-nightly.1'), /^failed: .*No PEP 440 version/u)
+  assert.match(spell('main'), /^failed: .*Not a release tag/u)
+})
+
+test("PyPI publishing verifies every attestation exactly, and uploads each file once, with the release's bytes", async t => {
+  const steps = (await workflow('publish-pypi.yml')).jobs.publish.steps
+  const verify = steps.find(step => step.name === "Download and verify the release's distributions").run
+  const publish = steps.find(step => step.name === 'Publish with trusted publishing').run
+  const directory = await mkdtemp(path.join(tmpdir(), 'projections-publish-pypi-'))
+  t.after(() => rm(directory, {recursive: true, force: true}))
+  const bin = path.join(directory, 'bin')
+  await mkdir(bin)
+  const files = ['githubnext_projections', 'githubnext_projections_django', 'githubnext_projections_python'].flatMap(stem => [
+    `${stem}-1.2.3-py3-none-any.whl`,
+    `${stem}-1.2.3.tar.gz`,
+  ])
+  const digest = name => createHash('sha256').update(name).digest('hex')
+  // A fake gh: `release download` writes each distribution (its name its bytes) with its .sha256, but MISSING;
+  // `attestation verify` reports CERTIFICATE.
+  await writeFile(
+    path.join(bin, 'gh'),
+    `#!/usr/bin/env node
+const {createHash} = require('node:crypto')
+const {mkdirSync, writeFileSync} = require('node:fs')
+const args = process.argv.slice(2)
+if (args[0] === 'release') {
+  const dir = args[args.indexOf('--dir') + 1]
+  mkdirSync(dir, {recursive: true})
+  const names = args.flatMap((arg, at) => (args[at - 1] === '--pattern' && !arg.endsWith('.sha256') ? [arg] : []))
+  for (const name of names.filter(name => name !== process.env.MISSING)) {
+    writeFileSync(dir + '/' + name, name)
+    writeFileSync(dir + '/' + name + '.sha256', createHash('sha256').update(name).digest('hex') + '  ' + name + '\\n')
+  }
+} else {
+  process.stdout.write(JSON.stringify([{verificationResult: {signature: {certificate: JSON.parse(process.env.CERTIFICATE)}}}]))
+}
+`,
+  )
+  // A fake curl for PyPI and GitHub's OIDC endpoint, which logs each request to ./calls: a release's JSON answers
+  // EXISTING[project] (a status and its files' digests), the audience AUDIENCE, an OIDC request a token numbered by the
+  // count of calls, and the token exchange MINTED, or a token named after the OIDC token it was given.
+  await writeFile(
+    path.join(bin, 'curl'),
+    `#!/usr/bin/env node
+const {appendFileSync, readFileSync, writeFileSync} = require('node:fs')
+const args = process.argv.slice(2)
+const url = args.find(arg => /^https:/.test(arg))
+const output = args.includes('-o') ? args[args.indexOf('-o') + 1] : undefined
+const data = args.includes('--data') ? readFileSync(0, 'utf8') : undefined
+const calls = (() => { try { return readFileSync('calls', 'utf8').split('\\n').length } catch { return 1 } })()
+appendFileSync('calls', JSON.stringify({url, data}) + '\\n')
+const write = body => (output ? writeFileSync(output, body) : process.stdout.write(body))
+const project = /pypi\\.org\\/pypi\\/([^/]+)\\//.exec(url)?.[1]
+if (project) {
+  const [status, digests] = JSON.parse(process.env.EXISTING)[project] ?? [404, {}]
+  write(JSON.stringify({urls: Object.entries(digests).map(([filename, sha256]) => ({filename, digests: {sha256}}))}))
+  process.stdout.write(String(status))
+} else if (url.endsWith('/_/oidc/audience')) write(JSON.stringify({audience: process.env.AUDIENCE}))
+else if (url.startsWith('https://oidc.example/')) write(JSON.stringify({value: 'oidc-' + calls}))
+else if (url.endsWith('/_/oidc/mint-token')) write(process.env.MINTED || JSON.stringify({success: true, token: 'pypi-for-' + JSON.parse(data).token}))
+`,
+  )
+  // A fake twine, run as "$TWINE" -m twine upload …: logs the file and the token it was given, and exits TWINE_STATUS.
+  await writeFile(
+    path.join(bin, 'twine-python'),
+    `#!/usr/bin/env node
+const {appendFileSync} = require('node:fs')
+appendFileSync('uploads', JSON.stringify({args: process.argv.slice(2), user: process.env.TWINE_USERNAME, token: process.env.TWINE_PASSWORD}) + '\\n')
+process.exit(Number(process.env.TWINE_STATUS || 0))
+`,
+  )
+  for (const name of ['gh', 'curl', 'twine-python']) await chmod(path.join(bin, name), 0o755)
+  const approved = {
+    issuer: 'https://token.actions.githubusercontent.com',
+    subjectAlternativeName: 'https://github.com/githubnext/projections/.github/workflows/release-approval.yml@refs/tags/v1.2.3',
+    sourceRepositoryRef: 'refs/tags/v1.2.3',
+    sourceRepositoryIdentifier: 1457238537,
+  }
+  const lines = async (file, cwd) =>
+    (await readFile(path.join(cwd, file), 'utf8').catch(() => ''))
+      .split('\n')
+      .filter(Boolean)
+      .map(line => JSON.parse(line))
+  const run = async (name, options = {}) => {
+    const cwd = path.join(directory, name)
+    await mkdir(cwd)
+    const env = {
+      ...process.env,
+      PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+      GH_TOKEN: 'token',
+      TAG: 'v1.2.3',
+      VERSION: '1.2.3',
+      REPOSITORY: 'githubnext/projections',
+      REPOSITORY_ID: '1457238537',
+      CERTIFICATE: JSON.stringify(options.certificate ?? approved),
+      TWINE: path.join(bin, 'twine-python'),
+      ACTIONS_ID_TOKEN_REQUEST_URL: 'https://oidc.example/token?for=job',
+      ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'request-token',
+      EXISTING: '{}',
+      AUDIENCE: 'pypi',
+      MISSING: '',
+      MINTED: '',
+      TWINE_STATUS: '0',
+      ...options.env,
+    }
+    const verified = spawnSync('bash', ['-c', verify], {cwd, encoding: 'utf8', env})
+    const result = verified.status === 0 ? spawnSync('bash', ['-c', publish], {cwd, encoding: 'utf8', env}) : verified
+    const calls = await lines('calls', cwd)
+    return {
+      code: result.status,
+      output: verified.stdout + verified.stderr + (result === verified ? '' : result.stdout + result.stderr),
+      calls,
+      mints: calls.filter(call => call.url.endsWith('/mint-token')).map(call => JSON.parse(call.data).token),
+      uploads: await lines('uploads', cwd),
+    }
+  }
+
+  const fresh = await run('fresh')
+  assert.equal(fresh.code, 0, fresh.output)
+  assert.ok(
+    fresh.calls.some(call => call.url === 'https://oidc.example/token?for=job&audience=pypi'),
+    'its own audience',
+  )
+  assert.equal(fresh.mints.length, 3, 'a token for each project, each from an OIDC token of its own')
+  assert.equal(new Set(fresh.mints).size, 3)
+  assert.deepEqual(
+    fresh.uploads.map(upload => upload.args.at(-1)),
+    files.map(file => `dist/${file}`),
+    'every file, the SDK first',
+  )
+  for (const [at, upload] of fresh.uploads.entries()) {
+    assert.deepEqual(upload.args.slice(0, 3), ['-m', 'twine', 'upload'])
+    assert.equal(upload.args[upload.args.indexOf('--repository-url') + 1], 'https://upload.pypi.org/legacy/')
+    assert.equal(upload.user, '__token__')
+    assert.equal(upload.token, `pypi-for-${fresh.mints[Math.floor(at / 2)]}`, "its project's token, minted before its upload")
+  }
+
+  const everything = Object.fromEntries(
+    ['githubnext-projections', 'githubnext-projections-django', 'githubnext-projections-python'].map((project, at) => [
+      project,
+      [200, Object.fromEntries(files.slice(at * 2, at * 2 + 2).map(file => [file, digest(file)]))],
+    ]),
+  )
+  const again = await run('again', {env: {EXISTING: JSON.stringify(everything)}})
+  assert.equal(again.code, 0, again.output)
+  assert.deepEqual(again.uploads, [], 'files already on PyPI are left as they are')
+  assert.deepEqual(again.mints, [], 'and no token is minted for them')
+
+  const partial = await run('partial', {
+    env: {EXISTING: JSON.stringify({'githubnext-projections': [200, {[files[0]]: digest(files[0])}]})},
+  })
+  assert.equal(partial.code, 0, partial.output)
+  assert.deepEqual(
+    partial.uploads.map(upload => upload.args.at(-1)),
+    files.slice(1).map(file => `dist/${file}`),
+    "only what PyPI hasn't",
+  )
+  assert.equal(partial.mints.length, 3, "a token for each project with a file PyPI hasn't")
+
+  for (const [why, options] of [
+    ['other bytes on PyPI', {env: {EXISTING: JSON.stringify({'githubnext-projections': [200, {[files[0]]: '0'.repeat(64)}]})}}],
+    ['PyPI unreachable', {env: {EXISTING: JSON.stringify({'githubnext-projections': [503, {}]})}}],
+    ['another audience', {env: {AUDIENCE: 'registry.example'}}],
+    ['no trusted publisher', {env: {MINTED: JSON.stringify({message: 'Token request failed', errors: [{code: 'invalid-publisher'}]})}}],
+    ['refused', {env: {TWINE_STATUS: '1'}}],
+    ['a missing distribution', {env: {MISSING: files[3]}}],
+    ['another tag', {certificate: {...approved, sourceRepositoryRef: 'refs/tags/v1.2.2'}}],
+    [
+      'another workflow',
+      {certificate: {...approved, subjectAlternativeName: approved.subjectAlternativeName.replace('approval', 'proof')}},
+    ],
+  ]) {
+    const failed = await run(why.replaceAll(' ', '-'), options)
+    assert.equal(failed.code, 1, `${why}: ${failed.output}`)
+    assert.match(failed.output, /Nothing (?:more )?was published/u, why)
+    if (why === 'refused') {
+      assert.equal(failed.uploads.length, 1, 'it stops at the first file PyPI refuses')
+      assert.match(failed.output, /add its pending trusted publisher/u, 'saying how the first release creates the projects')
+    } else assert.deepEqual(failed.uploads, [], why)
+  }
+  const audience = await run('audience-checked', {env: {AUDIENCE: 'registry.example'}})
+  assert.equal(
+    audience.calls.some(call => call.url.startsWith('https://oidc.example/')),
+    false,
+    'no OIDC token for an audience the server chose',
+  )
+})
+
+test('every release attaches the Ruby SDK as a gem, built and proved on Ruby 3.3, its floor', async () => {
+  const {steps, permissions} = (await workflow('release-proof.yml')).jobs['gem-package']
+  assert.deepEqual(permissions, {contents: 'read'})
+  assert.equal(steps.find(step => step.uses?.startsWith('ruby/setup-ruby@')).with['ruby-version'], '3.3', "the SDK's floor")
+  const check = steps.find(step => step.name === 'Check the version')
+  assert.match(check.env.TAG, /fromJson\(inputs\.plan\)\.announcement_tag/u)
+  assert.match(check.run, /tools -- version \$\{tag:\+--tag "\$tag"\}/u)
+  const build = steps.find(step => step.name === 'Build and prove the gem').run
+  assert.match(build, /node packages\/extractors\/sdk-ruby\/scripts\/release-asset\.mjs release\n/u)
+  assert.match(build, /node packages\/extractors\/sdk-ruby\/scripts\/check-gem\.mjs --gem "release\/\$asset"/u)
+  const upload = steps.at(-1)
+  assert.equal(upload.with.name, 'artifacts-gem-package', 'announce publishes every artifacts-* artifact')
+  assert.deepEqual(upload.with.path.trim().split('\n'), ['release/${{ env.ASSET }}', 'release/${{ env.ASSET }}.sha256'])
+})
+
+test('rubygems.org publishing is inert until configured, needs a protected environment, and publishes only the attested gem', async t => {
+  const rubygems = await workflow('publish-rubygems.yml')
+  assert.deepEqual(rubygems.permissions, {})
+  assert.deepEqual(Object.keys(rubygems.on).toSorted(), ['workflow_call', 'workflow_dispatch'])
+  const {configured, dispatch, publish} = rubygems.jobs
+  assert.equal(configured.steps[0].env.METHOD, '${{ vars.RUBYGEMS_PUBLISHING }}')
+  assert.match(configured.steps[0].run, /^\s+trusted\)$/mu, 'trusted publishing is the only method')
+  assert.equal(configured.steps[0].env.OWNER, '${{ vars.RUBYGEMS_OWNER }}')
+  assert.match(configured.steps[0].run, /if \[ -z "\$OWNER" \]; then\n.*\n\s+exit 1/u, 'no owner, no publish')
+  assert.deepEqual(configured.permissions, {actions: 'read'})
+  const protection = configured.steps[1]
+  assert.equal(protection.if, "steps.check.outputs.ready == 'true'")
+  assert.deepEqual(protection.env, {GH_TOKEN: '${{ github.token }}', ENVIRONMENT: 'rubygems', TAGS: 'v*.*.*'})
+  await assertEnvironmentCheck(t, protection.run, 'rubygems')
+  assert.match(dispatch.if, /needs\.configured\.outputs\.ready == 'true'/u)
+  assert.match(dispatch.steps[0].run, /gh workflow run publish-rubygems\.yml --repo "\$REPOSITORY" --ref "\$TAG" -f tag="\$TAG"/u)
+  assert.match(publish.if, /needs\.configured\.outputs\.ready == 'true' && inputs\.tag != ''/u)
+  assert.equal(publish.environment, 'rubygems')
+  assert.deepEqual(publish.permissions, {contents: 'read', attestations: 'read', 'id-token': 'write'})
+  for (const step of publish.steps) {
+    assert.equal(step.uses, undefined, 'it uses no action, so no action sees the key')
+    if (step.run) assert.equal(step.run.includes('${{'), false, 'Expressions must enter through environment, not shell text')
+  }
+  const names = publish.steps.map(step => step.name ?? step.id)
+  assert.ok(
+    names.indexOf("Download and verify the release's gem") < names.indexOf('Publish with trusted publishing'),
+    'verified before a key exists',
+  )
+  const verify = publish.steps.find(step => step.name === "Download and verify the release's gem").run
+  assert.match(verify, /sha256sum --check --strict/u)
+  assert.match(verify, /githubnext-projections-"\$VERSION"\.gem\)/u, "only this release's version")
+  assert.match(verify, /gh attestation verify "\$package" --repo "\$REPOSITORY"/u)
+  const push = publish.steps.at(-1).run
+  assert.match(push, /audience=rubygems\.org/u)
+  assert.match(push, /\/api\/v1\/oidc\/trusted_publisher\/exchange_token/u)
+  assert.equal(publish.steps.at(-1).env.OWNER, '${{ vars.RUBYGEMS_OWNER }}')
+  assert.match(push, /--arg owner "\$OWNER" '\{jwt: \$jwt, owner: \$owner\}'/u, "a first push needs the pending publisher's owner")
+  assert.match(push, /GEM_HOST_API_KEY="\$key" gem push "\$package"/u)
+  assert.match(push, /any\(\.\[\]\?; \.number == \$version\)/u, 'a version already published is left as it is')
+})
+
+test('the gem proof expects the files Git tracks, less any deleted but not yet staged', async t => {
+  const {trackedFiles} = await import('../../extractors/sdk-ruby/scripts/check-gem.mjs')
+  const repository = await mkdtemp(path.join(tmpdir(), 'projections-ruby-tracked-'))
+  t.after(() => rm(repository, {recursive: true, force: true}))
+  await mkdir(path.join(repository, 'lib/x'), {recursive: true})
+  for (const file of ['README.md', 'LICENSE', 'lib/x.rb', 'lib/x/unused.rb', 'lib/x/untracked.rb']) {
+    await writeFile(path.join(repository, file), '')
+  }
+  const git = (...args) => spawnSync('git', args, {cwd: repository, encoding: 'utf8'})
+  git('init', '-q')
+  git('add', 'README.md', 'LICENSE', 'lib/x.rb', 'lib/x/unused.rb')
+  await rm(path.join(repository, 'lib/x/unused.rb'))
+  assert.deepEqual(trackedFiles(repository), ['LICENSE', 'README.md', 'lib/x.rb'])
+})
+
+test("the gem proof refuses a gem whose version, Ruby, dependencies or files aren't the release's", async () => {
+  const {expected, gemProblems} = await import('../../extractors/sdk-ruby/scripts/check-gem.mjs')
+  const files = ['LICENSE', 'README.md', 'lib/githubnext/projections.rb', 'lib/githubnext/projections/version.rb']
+  const facts = {...expected, version: '1.2.3', files}
+  assert.deepEqual(gemProblems(facts, '1.2.3', files), [])
+  assert.deepEqual(
+    gemProblems(
+      {
+        ...facts,
+        version: '1.2.2',
+        requiredRuby: '>= 3.2',
+        dependencies: [...expected.dependencies, ['json', '>= 0']],
+        files: [...files.slice(0, 3), 'test/run_test.rb'],
+      },
+      '1.2.3',
+      files,
+    ),
+    [
+      'requiredRuby is ">= 3.2", not ">= 3.3"',
+      'dependencies is [["fiddle","~> 1.1, >= 1.1.1"],["json",">= 0"]], not [["fiddle","~> 1.1, >= 1.1.1"]]',
+      'version is "1.2.2", not "1.2.3"',
+      "the gem holds test/run_test.rb, which isn't the SDK's library, README or license",
+      'the gem lacks lib/githubnext/projections/version.rb',
+    ],
+  )
 })
 
 test("the .NET pack check refuses packages that drift from packages.json, the release's version or commit, or the helper", async t => {
@@ -683,7 +1574,7 @@ test("the Maven proof finds Java 17 by setup-java's x64 and Arm names", async ()
 })
 
 /**
- * Holds an environment check (release-approval.yml's, publish-npm.yml's, publish-nuget.yml's) to failing closed: it passes only when the
+ * Holds an environment check (release-approval.yml's, publish-npm.yml's, publish-nuget.yml's, publish-hex.yml's, publish-pypi.yml's) to failing closed: it passes only when the
  * environment `name` exists, requires a reviewer and lets only v*.*.* tags deploy.
  */
 async function assertEnvironmentCheck(t, run, name) {

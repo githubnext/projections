@@ -6,6 +6,7 @@ import {coverageTable, measure, writeSummary, type WorkspaceCoverage} from '../.
 import {bound, TOOLS} from '../../lib/gates.ts'
 import {crateName, findUnit, hasScripts, inDependencyOrder, loadUnits, npmName, type Unit, unitsAt} from '../../lib/packages.ts'
 import {parseProblems, plain, tail, type Problem} from '../../lib/problems.ts'
+import {crashBacktrace} from '../../lib/swift-problems.ts'
 import {type Command, readJson, run} from '../../lib/repo.ts'
 import {availableMemory, gigabytes} from '../../lib/machine.ts'
 import {builds, cargoDecides} from '../../lib/builds.ts'
@@ -14,7 +15,10 @@ import {changeSet, UsageError} from './change-set.ts'
 import {failedStepTailLines, lowMemoryBytes, millisecondsPerSecond, testFailureLimit, testNextCommands} from '../../constants.ts'
 import {present} from '../../lib/guards.ts'
 import {solutionIn} from '../../lib/dotnet.ts'
+import {elixirTestCommand} from '../../lib/elixir.ts'
 import {floorJdk, floorOutput, javaBuild} from '../../lib/java.ts'
+import {phpTests} from '../../lib/php.ts'
+import {rake} from '../../lib/ruby.ts'
 
 export interface TestOptions {
   target?: string | undefined
@@ -56,6 +60,21 @@ export interface TestRun {
   coverage?: WorkspaceCoverage
 }
 
+/**
+ * What a failed run shows of its output besides its problems: a crash's backtrace, which its reason alone (a problem)
+ * can't locate, or, when no problem was found, the output's last lines.
+ */
+function failedTail(status: 'pass' | 'fail', problems: Problem[], ran: {output: string; missing?: string}): {tail?: string[]} {
+  const crashed = status === 'fail' ? crashBacktrace(plain(ran.output)) : undefined
+  if (crashed) {
+    return {tail: crashed}
+  } else if (status === 'fail' && !problems.length) {
+    return {tail: ran.missing ? [`${ran.missing} is not installed`] : tail(ran.output, failedStepTailLines)}
+  } else {
+    return {}
+  }
+}
+
 /** The workspaces `test --coverage` measures without a target: the renderer SDK, kit, testing and built-in renderers. */
 const COVERED_BY_DEFAULT = 'packages/renderers/'
 
@@ -80,6 +99,21 @@ export function counts(printed: string): {passed?: number; failed?: number} {
     seen = true
     if (match[2] === 'passed') passed += Number(match[1])
     else if (match[2] === 'failed') failed += Number(match[1])
+  }
+  // ExUnit's summary (mix test): `1 doctest, 12 tests, 0 failures, 11 excluded` (`(11 excluded)` from Elixir 1.19), its
+  // doctests counted beside its tests and those it didn't run (excluded, skipped) among them; from Elixir 1.20,
+  // `Result: 13 passed` or `Result: 12/13 passed`, of those that ran.
+  for (const match of output.matchAll(/^(?:(\d+) doctests?, )?(\d+) tests?, (\d+) failures?([^\r\n]*)/gmu)) {
+    seen = true
+    const failures = Number(match[3])
+    const notRun = [...(match[4] ?? '').matchAll(/\b(\d+) (?:excluded|skipped)\b/gu)].reduce((sum, item) => sum + Number(item[1]), 0)
+    passed += Number(match[1] ?? 0) + Number(match[2]) - failures - notRun
+    failed += failures
+  }
+  for (const match of output.matchAll(/^Result: (\d+)(?:\/(\d+))? passed\b/gmu)) {
+    seen = true
+    passed += Number(match[1])
+    failed += Number(match[2] ?? match[1]) - Number(match[1])
   }
   // Microsoft.Testing.Platform's summary (dotnet test): `  succeeded: 4` and `  failed: 0`.
   for (const match of output.matchAll(/^\s+(succeeded|failed): (\d+)\s*$/gmu)) {
@@ -128,6 +162,30 @@ function javaTests(unit: Unit, filter: string | undefined): Run[] {
   ]
 }
 
+/** A Swift package's Swift Testing tests (`swift test`; it has no XCTest ones), those whose name matches `filter`. */
+function swiftTest(unit: Unit, filter: string | undefined): Run {
+  const argv = ['swift', 'test', '--disable-xctest', ...(filter === undefined ? [] : ['--filter', filter])]
+  return {target: unit.path, command: {argv, cwd: unit.path}}
+}
+
+/** A Mix project's tests (`mix test`), those whose full name is `filter`. */
+function elixirTest(unit: Unit, filter: string | undefined): Run {
+  return {target: unit.path, command: {...elixirTestCommand(filter), cwd: unit.path}}
+}
+
+/** A PHP project's tests, by its own runner (`php -n tests/run.php`), those whose name holds `filter`. */
+function phpTest(unit: Unit, filter: string | undefined): Run {
+  return {target: unit.path, command: {argv: ['php', '-n', phpTests, ...(filter === undefined ? [] : [filter])], cwd: unit.path}}
+}
+
+/** A Ruby project's tests, by its own `Rakefile` (`rake test`), those whose name matches `filter` when there is one. */
+function rubyTest(unit: Unit, filter: string | undefined): Run {
+  // Rake's test task puts TESTOPTS into a shell command, so the pattern is quoted there, as a shell reads it. Minitest
+  // reads a pattern as everything between the first and the last `/`, so one inside it needs no escaping.
+  const named = filter === undefined ? [] : [`TESTOPTS=--name="/${filter.replaceAll(/["$\x60\\]/gu, '\\$&')}/"`]
+  return {target: unit.path, command: {argv: rake('test', ...named), cwd: unit.path}}
+}
+
 /** The target that runs the extractor SDKs' conformance suite (tools/scripts/sdk-conformance.mjs). */
 export const SDK_CONFORMANCE = 'sdk-conformance'
 
@@ -136,6 +194,9 @@ export const EXTRACTOR_CASES = 'extractor-cases'
 
 /** The target that runs the upgrade test (tools/scripts/upgrade.mjs): the latest release's extractions, compared by this checkout. */
 export const UPGRADE = 'upgrade'
+
+/** The workspace whose formatter the SDK conformance runner says a failure's words with. */
+const RENDERER_SDK = 'packages/renderers/sdk'
 
 /** The workspace whose build is the CLI the end-to-end cases run. */
 const CLI_WORKSPACE = 'packages/cli'
@@ -210,12 +271,19 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
   if (options.target === SDK_CONFORMANCE) {
     // The extractor SDKs' shared conformance suite: one runner, a driver per SDK (.sdks/).
     // The runner's own tests first, then the runner.
-    const tests = ['node', '--test', 'tools/scripts/sdk-conformance/ratchet.test.mjs', 'tools/scripts/sdk-conformance/filter.test.mjs']
+    const tests = [
+      'node',
+      '--test',
+      'tools/scripts/sdk-conformance/ratchet.test.mjs',
+      'tools/scripts/sdk-conformance/filter.test.mjs',
+      'tools/scripts/sdk-conformance/words.test.mjs',
+    ]
     const argv = ['node', 'tools/scripts/sdk-conformance.mjs', ...(filter === undefined ? [] : ['--filter', filter])]
     return {
       runs: [
         {target: SDK_CONFORMANCE, command: {argv: tests}},
-        {target: SDK_CONFORMANCE, command: {argv}},
+        // The runner says a report's words with the renderer SDK's formatter, built first when it is out of date.
+        {target: SDK_CONFORMANCE, command: {argv}, prepares: RENDERER_SDK},
       ],
       notes,
     }
@@ -293,6 +361,10 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
     runs.push(...units.filter(unit => unit.kinds.includes('go')).map(unit => goTest(unit, filter)))
     runs.push(...units.filter(unit => unit.kinds.includes('dotnet')).map(unit => dotnetTest(root, unit, filter)))
     runs.push(...units.filter(unit => unit.kinds.includes('java')).flatMap(unit => javaTests(unit, filter)))
+    runs.push(...units.filter(unit => unit.kinds.includes('swift')).map(unit => swiftTest(unit, filter)))
+    runs.push(...units.filter(unit => unit.kinds.includes('elixir')).map(unit => elixirTest(unit, filter)))
+    runs.push(...units.filter(unit => unit.kinds.includes('php')).map(unit => phpTest(unit, filter)))
+    runs.push(...units.filter(unit => unit.kinds.includes('ruby')).map(unit => rubyTest(unit, filter)))
     return {runs, notes}
   }
   const crates: string[] = []
@@ -301,6 +373,10 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
     if (unit.kinds.includes('go') && !options.coverage) runs.push(goTest(unit, filter))
     if (unit.kinds.includes('dotnet') && !options.coverage) runs.push(dotnetTest(root, unit, filter))
     if (unit.kinds.includes('java') && !options.coverage) runs.push(...javaTests(unit, filter))
+    if (unit.kinds.includes('swift') && !options.coverage) runs.push(swiftTest(unit, filter))
+    if (unit.kinds.includes('elixir') && !options.coverage) runs.push(elixirTest(unit, filter))
+    if (unit.kinds.includes('php') && !options.coverage) runs.push(phpTest(unit, filter))
+    if (unit.kinds.includes('ruby') && !options.coverage) runs.push(rubyTest(unit, filter))
     if (unit.kinds.includes('npm') && unit.scripts.includes('test')) {
       runs.push({
         target: unit.path,
@@ -330,9 +406,21 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
   runs.push(...cases)
   if (
     options.coverage &&
-    targets.some(unit => unit.kinds.some(kind => kind === 'crate' || kind === 'go' || kind === 'dotnet' || kind === 'java'))
+    targets.some(unit =>
+      unit.kinds.some(
+        kind =>
+          kind === 'crate' ||
+          kind === 'go' ||
+          kind === 'dotnet' ||
+          kind === 'java' ||
+          kind === 'swift' ||
+          kind === 'elixir' ||
+          kind === 'php' ||
+          kind === 'ruby',
+      ),
+    )
   ) {
-    notes.push('--coverage measures Node tests alone: Go, Rust, .NET and Java tests did not run.')
+    notes.push('--coverage measures Node tests alone: Go, Rust, .NET, Java, Swift, Elixir, PHP and Ruby tests did not run.')
   }
   if (!runs.length && targets.length) notes.push('The selected targets have no test script; pass --rust for their crates.')
   return {runs, notes}
@@ -419,9 +507,7 @@ export async function testReport(root: string, options: TestOptions, progress?: 
       durationMs: ran.durationMs,
       ...counts(ran.output),
       ...(status === 'fail' ? bound(problems, options.limit ?? testFailureLimit) : {}),
-      ...(status === 'fail' && !problems.length
-        ? {tail: ran.missing ? [`${ran.missing} is not installed`] : tail(ran.output, failedStepTailLines)}
-        : {}),
+      ...failedTail(status, problems, ran),
       ...(recording === undefined ? {} : {coverage: await measured(root, target, recording)}),
     })
     if (recording !== undefined && status === 'fail') notes.push(`${target}'s tests failed: its coverage counts only what ran.`)

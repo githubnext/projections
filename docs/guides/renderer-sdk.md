@@ -71,8 +71,8 @@ scrolling synchronized between them.
   appear on controls that take focus. The kit handles the rest for you. Once
   your handlers have handled an `init` or `environment`, the SDK marks the root
   `data-handled-color-mode` with its color mode, which
-  `--png --theme light,dark` waits for before capturing your frame in the new
-  theme.
+  `--png --color-mode light,dark` waits for before capturing your frame in the
+  new color mode.
 - `action` carries the `id` of a triggered `action` control.
 - `filter` (capability `filter`) carries `query`, `changesOnly`, `ids` (matching
   selection IDs, or `null`), and `scope` (what to lay out in Changes scope). Lay
@@ -372,10 +372,9 @@ change that adds it ("`v2-router.yml` doesn't exist at this revision. This
 change adds it."), "Workflow removed" after one that removes it, and otherwise
 "No workflow at this revision". Name the subject with `MountOptions.subjectNoun`
 (`workflow`); without it the titles are "Not added yet", "Removed" and "Not in
-this revision". A renderer that draws its sides through a transition draws
-`AbsentDomain` where it would otherwise say it is empty, and one whose empty
-state already says why sets `absent: 'renderer'` to draw absent revisions
-itself.
+this revision", which a renderer can [reword](renderer-kit-words.md). One that
+draws its sides through a transition draws `AbsentDomain` where it would say it
+is empty; one whose empty state already says why sets `absent: 'renderer'`.
 
 ## Theme tokens
 
@@ -388,8 +387,8 @@ a host omits, and `applyEnvironment` writes the full resolved set as
 token existing.
 
 Different hosts map their own design systems onto these names—the default UI
-uses shadcn's neutral palette, VS Code maps its theme variables, and the GitHub
-Copilot app's canvas viewer maps its canvas theme variables
+uses the built-in theme `projector`, VS Code maps its theme variables, and the
+GitHub Copilot app's canvas viewer maps its canvas theme variables
 (`copilotCanvasThemeTokens`). Every mapping preserves the contrast guarantees
 and keeps change colors and the categorical palette consistent:
 
@@ -550,6 +549,6 @@ and `-bare`). Summary bars draw facts' icons bare; card statuses stay filled.
 By default, the SDK ships Lucide icons (ISC) alongside its badge glyphs. Hosts
 with their own icon set swap in their outline icons—VS Code supplies codicons—so
 renderer icons blend right into the host UI. Hosts override icons like any other
-token (`hostTheme(mode, {'icon-warning': svgIconValue(svg)})`), and embedders or
-renderer authors can override `--projections-icon-<name>` in CSS or set
-`--projections-icon` on an individual element.
+token (`rendererTheme(mode, {'icon-warning': svgIconValue(svg)})`), and
+embedders or renderer authors can override `--projections-icon-<name>` in CSS or
+set `--projections-icon` on an individual element.

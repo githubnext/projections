@@ -3,6 +3,7 @@
 // The document, the engine's Worker and Wasm modules and the renderer documents are gzipped, in base64 (`Packed`), which
 // `unpackExport` inflates in the browser.
 import type {ComparisonDocument, ExtractionDocument} from '@githubnext/projections-schemas'
+import {isBuiltInThemeName, parseThemeSeed, type ThemeChoice} from '@githubnext/projections-host'
 import {bytesFromBase64} from '../base64.js'
 
 /** Bytes gzipped, in base64. */
@@ -35,19 +36,22 @@ export interface ExportFile {
    */
   origin?: string
   /**
-   * The look the page takes instead of Projections' own, for a surface it is shown in: `github`, GitHub's (a pull
-   * request artifact on GitHub).
+   * The theme the page is drawn in instead of Projections' own (`--theme THEME`, decision 0079): a built-in theme's
+   * name (`{name: 'github'}` for a pull request artifact on GitHub) or a seed, as the viewer takes one from its link.
    */
-  theme?: ExportTheme
+  theme?: ThemeChoice
+  /**
+   * The color mode the page opens in (`--color-mode light|dark`, decision 0079), below the reader's choice, a framing
+   * page's and the URL's `?color-mode=`; without it, the reader's system's.
+   */
+  colorMode?: 'light' | 'dark'
+  /** The surface showing the page names what it compares (a pull request page, its base and head): `InspectorHost.revisionsNamed`. */
+  revisionsNamed?: true
   /** `srcdoc`: renderer frames load their documents as `srcdoc`, for a page whose policy admits no `blob:` frames. */
   frames?: 'srcdoc'
   /** `panel`: the selection's details dock beside the view (`InspectorAppProps.detailsPanel`), not over it. */
   details?: 'panel'
 }
-
-/** The looks an exported page can take (`ExportFile.theme`). */
-export const exportThemes = ['github'] as const
-export type ExportTheme = (typeof exportThemes)[number]
 
 /** The page's data, inflated. */
 export interface ExportData {
@@ -57,13 +61,18 @@ export interface ExportData {
   custom?: string
   withheld?: string
   origin?: string
-  theme?: ExportTheme
+  theme?: ThemeChoice
+  colorMode?: 'light' | 'dark'
+  revisionsNamed?: true
   frames?: 'srcdoc'
   details?: 'panel'
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const strings = (record: unknown) => isRecord(record) && Object.values(record).every(item => typeof item === 'string')
+
+/** Whether `value` is absent or one of `allowed`. */
+const absentOr = (value: unknown, ...allowed: readonly unknown[]) => value === undefined || allowed.includes(value)
 
 const workerEngine = ['worker', 'wasm', 'comparator']
 const scriptEngine = ['script']
@@ -73,6 +82,15 @@ const isEngine = (value: unknown) =>
   isRecord(value) &&
   strings(value) &&
   [workerEngine, scriptEngine].some(keys => keys.length === Object.keys(value).length && keys.every(key => key in value))
+
+/** A written theme: a built-in theme's name or a seed the page accepts, and nothing else. */
+function isThemeChoice(value: unknown): value is ThemeChoice {
+  if (!isRecord(value)) return false
+  const keys = Object.keys(value)
+  if (keys.length !== 1) return false
+  else if (typeof value.name === 'string') return isBuiltInThemeName(value.name)
+  else return value.seed !== undefined && parseThemeSeed(value.seed).seed !== undefined
+}
 
 /** Whether `value` has the shape of the export data. */
 function isExport(value: unknown): value is ExportFile {
@@ -87,9 +105,11 @@ function isExport(value: unknown): value is ExportFile {
     (value.custom === undefined || typeof value.custom === 'string') &&
     (value.withheld === undefined || typeof value.withheld === 'string') &&
     (value.origin === undefined || typeof value.origin === 'string') &&
-    (value.theme === undefined || (exportThemes as readonly unknown[]).includes(value.theme)) &&
-    (value.frames === undefined || value.frames === 'srcdoc') &&
-    (value.details === undefined || value.details === 'panel')
+    (value.theme === undefined || isThemeChoice(value.theme)) &&
+    absentOr(value.colorMode, 'light', 'dark') &&
+    absentOr(value.revisionsNamed, true) &&
+    absentOr(value.frames, 'srcdoc') &&
+    absentOr(value.details, 'panel')
   )
 }
 
@@ -151,6 +171,8 @@ export async function unpackExport(file: ExportFile): Promise<ExportData> {
     ...(file.withheld === undefined ? {} : {withheld: file.withheld}),
     ...(file.origin === undefined ? {} : {origin: file.origin}),
     ...(file.theme === undefined ? {} : {theme: file.theme}),
+    ...(file.colorMode === undefined ? {} : {colorMode: file.colorMode}),
+    ...(file.revisionsNamed ? {revisionsNamed: true as const} : {}),
     ...(file.frames === undefined ? {} : {frames: file.frames}),
     ...(file.details === undefined ? {} : {details: file.details}),
   }

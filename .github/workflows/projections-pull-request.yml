@@ -20,7 +20,7 @@ concurrency:
 permissions: {}
 jobs:
   pull-request:
-    # Every completed run, a cancelled one included: it may have uploaded its artifact before it was cancelled, and a
+    # Every completed run, a canceled one included: it may have uploaded its artifact before it was canceled, and a
     # comparison that saw that artifact leaves the comment to this run's (decision 0066). One with none compares nothing
     # new.
     uses: $/.github/workflows/pull-request.yml
@@ -30,3 +30,6 @@ jobs:
       pull-requests: write # comment: the comment and the pull request artifacts
     with:
       pr-artifacts: true
+      # Between a version bump and its release, main's version is ahead of the latest release: the comparison installs
+      # the release before it rather than fail.
+      allow-previous-release: true

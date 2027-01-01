@@ -16,6 +16,7 @@ says so before each access, and one switch turns every access off
 | Verifying an `--artifact DIR`'s attestation                                                     | `--remote` beside `--artifact DIR` (a directory alone is read offline)             |
 | A commit's own Node packages, installed for a trusted extraction whose lockfiles differ         | `--trust` and `--remote`                                                           |
 | The files a partial clone (`git clone --filter`) lacks, fetched from its remote                 | Reading a revision whose files aren't here: the clone fetches them whatever you do |
+| A Helm chart's dependencies that its `charts/` directory lacks, for a chart a built-in renders  | `--trust` and `--remote`                                                           |
 | [Prepare steps](environments.md), extractors, renderer builds                                   | `--trust`: they are the repository's own code, and go online if they do            |
 
 Each access the CLI starts prints one line on stderr first:
@@ -50,8 +51,7 @@ every run, or for one repository's, when the command line doesn't. Otherwise it
 is off, except in the commands that serve a host (`serve`, `view` and `mcp`,
 which the VS Code extension, the viewer and the Copilot canvas run): there it is
 `auto`, so a person signed in to GitHub sees CI's extractions, each labeled as
-it is shown. `--ci`, and the configuration's `"ci"`, are its deprecated names:
-they still turn it on, with a warning, for one more minor release.
+it is shown.
 
 A host shows a side that came from the network where it shows the result: "CI
 run 4242 of owner/repo, downloaded just now", or "…, downloaded 18 Dec". The
@@ -80,7 +80,7 @@ themselves: they ask the CLI, which goes online as above.
 ## `--offline`
 
 `--offline`, `PROJECTIONS_OFFLINE=1` or `"network": "off"` in your user
-configuration turns every access in the table's first six rows off. Each one
+configuration turns every access in the table's first seven rows off. Each one
 that would have happened fails instead, saying which switch refused it: "Not
 listing this repository's open pull requests with gh: it needs the network,
 which --offline turns off". A commit's own Node packages install from the
@@ -103,7 +103,7 @@ covers Node packages: a commit whose lockfiles differ from the working tree's
 runs over the working tree's installed packages, and so with the extractor they
 hold, rather than its own. Other ecosystems' per-commit installs (Python, Go,
 the JVM and .NET) join as the built-ins move into their ecosystems' SDKs
-([decision 0067](../../.decisions/0067-built-ins-move-to-their-ecosystem-runtime.md))
+([decision 0092](../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md))
 and that support lands. Nothing installs, and nothing goes online. The
 extraction is `approximate` and says so: "the extractor was held fixed
 (--hold-extractor), so the working tree's installed packages, and the extractor
@@ -133,6 +133,15 @@ with the rest.
   planning a `directory`), or the services an application's startup reaches
   (`spring-di`, `dotnet-di`, `efcore-schema`). A mode that reads a saved result
   declares nothing.
+- **Some need `--remote` too.** `kubernetes-resources` and `tetragon-policies`
+  rendering a Helm chart fetch the dependencies its `charts/` directory lacks
+  (`helm dependency build`, as `Chart.lock` pins them) only with remote use on,
+  as the runner's installs are (`--remote`, the configuration's `"remote"`, or a
+  host's `projections.remote`), or with `"execution": {"network": true}` in the
+  definition: it's a step the chart's own CI takes before rendering. By default,
+  and offline, the chart renders from what `charts/` holds, and one that lacks a
+  dependency fails, naming `--remote`. A fetch is said on stderr before it
+  starts, and recorded as a warning with the extraction.
 - **A live service must be named** in the definition:
   `"execution": {"network": true}`, so the repository says so in review.
   `projections explore` proposes it that way; a definition without it fails,
@@ -170,9 +179,10 @@ Three checks keep it this way:
   catalog test requires every built-in that runs a tool to declare what it
   reaches.
 - **An offline job.** CI's `ubuntu-latest, Rust offline` job builds with the
-  network, then runs the Rust suites in a fresh network namespace with only
-  loopback up. A test that reaches the network fails there unless it says so:
-  with `#[ignore = "network"]` when it runs only on request, or by returning
-  early when `PROJECTIONS_TEST_WITHOUT_NETWORK` (which the offline job sets) is
-  set, so the other jobs still run it. `npm run check:network` counts those
-  against the number it records, so the count only changes on purpose.
+  network, then runs the Rust suites' binaries as built (nextest reuses them,
+  without Cargo) in a fresh network namespace with only loopback up. A test that
+  reaches the network fails there unless it says so: with
+  `#[ignore = "network"]` when it runs only on request, or by returning early
+  when `PROJECTIONS_TEST_WITHOUT_NETWORK` (which the offline job sets) is set,
+  so the other jobs still run it. `npm run check:network` counts those against
+  the number it records, so the count only changes on purpose.

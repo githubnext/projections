@@ -49,6 +49,7 @@ pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
         reaches: "the providers' cloud APIs and the state backend (terraform plan)",
         kind: NetworkKind::LiveService,
         offline: Offline::Unavailable(Some("read a saved plan with planJsonPath or planPath")),
+        remote_only: false,
     })
 }
 
@@ -82,4 +83,12 @@ pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
 /// The default pipeline of the `terraform-plan` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults)
+}
+
+/// The module a Starlark script loads to compose the built-in (experimental).
+pub use projections_extractor_terraform_plan::script::SCRIPT_MODULE;
+
+/// The pipeline `script` composes from the `terraform-plan` library's stages, and its own (experimental).
+pub fn collect_script(cx: &Context, script: &projections_extractor_terraform_plan::script::Script) -> Result<Value> {
+    projections_extractor_terraform_plan::script::collect_script(cx, script)
 }

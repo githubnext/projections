@@ -1,12 +1,12 @@
 // The compare command's apng input (render.mjs): each changed projection's comparison recorded as the viewer plays it,
-// one looping animated PNG a theme, and which of them the publish command commits. No dependencies.
+// one looping animated PNG a color mode, and which of them the publish command commits. No dependencies.
 import {copyFileSync, mkdtempSync, readFileSync, rmSync, statSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
-import {predatesAnimation, predatesBothThemes, sha256, snapshotThemes} from '../lib.mjs'
+import {drawInColorModes, predatesAnimation, predatesBothColorModes, sha256, snapshotColorModes} from '../lib.mjs'
 import {explainMaxWidth, maxWidthArguments} from '../max-width.mjs'
 import {maxImageBytes, maxImagesBytes} from '../publish-target.mjs'
-import {animationName, annotation, keepNotes, maxAnimationSeconds, themes} from './lib.mjs'
+import {animationName, annotation, keepNotes, maxAnimationSeconds, colorModes} from './lib.mjs'
 
 /** Bytes in the megabyte the log and notes count in. */
 const megabyte = 1024 * 1024
@@ -16,13 +16,13 @@ const megabytes = bytes => `${(bytes / megabyte).toFixed(1)} MB`
 const overrun = `it was still recording at the end of its share of the comparison's ${maxAnimationSeconds / 60} minutes of recording`
 
 /**
- * Draws the playback of the comparison `id` in every theme (`snapshotThemes`) into `directory`, as one looping animated
+ * Draws the playback of the comparison `id` in every color mode (`snapshotColorModes`) into `directory`, as one looping animated
  * PNG each at its `animationName`, by calling `run` with the `show` options that say what to draw where: once with
- * `--theme light,dark`, which records the playback on one page in each theme (writing `--apng <id>.animated.png` as
- * each theme's `recordedAnimationName`, which the caller renames to its `animationName`), or, with a CLI from before that (it
- * refuses two themes for --apng, `predatesBothThemeAnimations`), once for each theme (`--apng FILE --theme THEME`),
- * with the same `maxWidth` as `drawThemes`. A CLI from before `--apng` refuses it before doing anything
- * (`predatesAnimation`), and nothing more is tried. Returns each run's `{themes, result}`.
+ * `--color-mode light,dark` (`drawInColorModes`), which records the playback on one page in each color mode (writing `--apng <id>.animated.png` as
+ * each color mode's `recordedAnimationName`, which the caller renames to its `animationName`), or, with a CLI from before that (it
+ * refuses two color modes for --apng, `predatesBothColorModeAnimations`), once for each color mode (`--apng FILE --color-mode MODE`),
+ * with the same `maxWidth` as `drawColorModes`. A CLI from before `--apng` refuses it before doing anything
+ * (`predatesAnimation`), and nothing more is tried. Returns each run's `{colorModes, result}`.
  * @param {string} directory
  * @param {string} id
  * @param {(drawing: string[]) => any} run
@@ -31,41 +31,43 @@ const overrun = `it was still recording at the end of its share of the compariso
 async function drawAnimations(directory, id, run, {maxWidth} = {}) {
   const sizing = maxWidthArguments(maxWidth)
   const draw = async drawing => explainMaxWidth(await run([...drawing, ...sizing]))
-  const both = await draw(['--apng', path.join(directory, `${id}.animated.png`), '--theme', snapshotThemes.join(',')])
-  if (!predatesBothThemeAnimations(both)) return [{themes: snapshotThemes, result: both}]
-  console.log('This CLI records one theme a run, so each theme is recorded on its own')
+  const both = await drawInColorModes(draw, ['--apng', path.join(directory, `${id}.animated.png`)], snapshotColorModes.join(','))
+  if (!predatesBothColorModeAnimations(both)) return [{colorModes: snapshotColorModes, result: both}]
+  console.log('This CLI records one color mode a run, so each color mode is recorded on its own')
   const runs = []
-  for (const theme of snapshotThemes) {
-    const result = await draw(['--apng', path.join(directory, animationName(id, theme)), '--theme', theme])
-    runs.push({themes: [theme], result})
+  for (const colorMode of snapshotColorModes) {
+    const result = await drawInColorModes(draw, ['--apng', path.join(directory, animationName(id, colorMode))], colorMode)
+    runs.push({colorModes: [colorMode], result})
     if (result.status !== 0) break
   }
   return runs
 }
 
 /**
- * Whether a CLI run refused `--apng FILE --theme light,dark`, as a CLI from before recording both themes in one run
- * does: one that takes two themes for stills but one for --apng (`--frames and --apng draw one --theme`), or one from
- * before two themes at all (`predatesBothThemes`). See `drawAnimations`.
+ * Whether a CLI run refused `--apng FILE --theme light,dark`, as a CLI from before recording both color modes in one run
+ * does: one that takes two color modes for stills but one for --apng (`--frames and --apng draw one --theme`), or one from
+ * before two color modes at all (`predatesBothColorModes`). See `drawAnimations`.
  */
-function predatesBothThemeAnimations(result) {
-  return predatesBothThemes(result) || (result.status === 1 && /--frames and --apng draw one --theme/u.test(String(result.stderr ?? '')))
+function predatesBothColorModeAnimations(result) {
+  return (
+    predatesBothColorModes(result) || (result.status === 1 && /--frames and --apng draw one --theme/u.test(String(result.stderr ?? '')))
+  )
 }
 
 /**
- * Where a run that records every theme (`drawAnimations`) writes `theme`'s animated image: `--apng <id>.animated.png`
- * with the theme before its extension, as the CLI names each theme's file.
+ * Where a run that records every color mode (`drawAnimations`) writes `colorMode`'s animated image: `--apng <id>.animated.png`
+ * with the color mode before its extension, as the CLI names each color mode's file.
  */
-function recordedAnimationName(id, theme) {
-  return `${id}.animated.${theme}.png`
+function recordedAnimationName(id, colorMode) {
+  return `${id}.animated.${colorMode}.png`
 }
 
 /**
  * Records the comparison `id` light and dark into `directory` with `show` (the CLI's `show --from` on its comparison,
  * given what to draw where and the `timeout` that stops it at `deadline`, a `performance.now()` time, after which its
  * result says `timedOut`) and `maxWidth`,
- * as its images are drawn (lib.mjs's `drawAnimations`): `{animations}`, both themes' (each with the `bytes`
- * publishedAnimations weighs) or none, as one theme alone would show the other theme's readers the wrong one. What
+ * as its images are drawn (lib.mjs's `drawAnimations`): `{animations}`, both color modes' (each with the `bytes`
+ * publishedAnimations weighs) or none, as one color mode alone would show the other color mode's readers the wrong one. What
  * the CLI said is added to `notes`, and why it couldn't, which is warned about. `{refused: true}` when the CLI is from
  * before --apng.
  * @param {{maxWidth?: string, notes: string[], failure: (result: any) => string, deadline: number}} options
@@ -80,12 +82,12 @@ async function recordAnimations(directory, id, show, options) {
   }
 }
 
-/** recordAnimations, recorded into `staging` and copied into `directory` only once every theme is recorded. */
+/** recordAnimations, recorded into `staging` and copied into `directory` only once every color mode is recorded. */
 async function recordAnimationsIn(staging, directory, id, show, {maxWidth, notes, failure, deadline}) {
   const animations = []
   // At least a millisecond: a timeout of 0 is none at all.
   const bounded = drawing => show(drawing, {timeout: Math.max(1, Math.ceil(deadline - performance.now()))})
-  for (const {themes: recorded, result} of await drawAnimations(staging, id, bounded, {maxWidth})) {
+  for (const {colorModes: recorded, result} of await drawAnimations(staging, id, bounded, {maxWidth})) {
     if (predatesAnimation(result)) return {animations: [], refused: true}
     if (result.status !== 0) {
       // Whether the timeout stopped it, as the run says: a timer can fire a little before the clock reaches the deadline.
@@ -95,14 +97,14 @@ async function recordAnimationsIn(staging, directory, id, show, {maxWidth, notes
       break
     }
     keepNotes(id, result.stderr, notes)
-    for (const theme of recorded) {
-      // A run that recorded every theme wrote each beside the file it was given (`recordedAnimationName`).
-      const file = recorded.length > 1 ? recordedAnimationName(id, theme) : animationName(id, theme)
+    for (const colorMode of recorded) {
+      // A run that recorded every color mode wrote each beside the file it was given (`recordedAnimationName`).
+      const file = recorded.length > 1 ? recordedAnimationName(id, colorMode) : animationName(id, colorMode)
       const bytes = readFileSync(path.join(staging, file))
-      animations.push({theme, path: animationName(id, theme), sha256: sha256(bytes), bytes: bytes.length, file})
+      animations.push({colorMode, path: animationName(id, colorMode), sha256: sha256(bytes), bytes: bytes.length, file})
     }
   }
-  if (animations.length !== themes.length) return {animations: []}
+  if (animations.length !== colorModes.length) return {animations: []}
   for (const animation of animations) copyFileSync(path.join(staging, animation.file), path.join(directory, animation.path))
   return {animations: animations.map(({file, ...animation}) => animation)}
 }
@@ -176,9 +178,9 @@ export function publishedAnimations(directory, projections, seconds) {
     if (projection.animations.every(image => image.bytes <= maxImageBytes) && total + bytes <= maxImagesBytes) {
       total += bytes
       listed.push(
-        ...projection.animations.map(({theme, path: file, sha256: digest}) => ({
+        ...projection.animations.map(({colorMode, path: file, sha256: digest}) => ({
           id: projection.id,
-          theme,
+          colorMode,
           path: file,
           sha256: digest,
           animated: true,

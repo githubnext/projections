@@ -3,7 +3,7 @@ import {execFileSync} from 'node:child_process'
 import {mkdtemp, mkdir, realpath, rename, writeFile, rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {cli, startHarness, type Harness} from './harness.js'
+import {cli, firstPaint, startHarness, type Harness} from './harness.js'
 import {chooseMode, showAs, closeToolbarMenus, openFilter} from './toolbar.js'
 import type {ComparisonDocument, ExtractionDocument} from '@githubnext/projections-schemas'
 
@@ -40,24 +40,24 @@ const test = base.extend<{app: FixtureApp}>({
     let review: Harness | undefined
     try {
       git('init', '--quiet')
-      await mkdir(join(repo, '.projections'))
+      for (const id of ['architecture', 'slow', 'files', 'broken']) await mkdir(join(repo, '.projections', id), {recursive: true})
       const definition = {
         id: 'architecture',
         title: 'Checkout architecture',
         renderer: 'architecture',
         extractor: {command: [process.execPath, 'collect.mjs']},
       }
-      await writeFile(join(repo, '.projections/architecture.json'), JSON.stringify(definition))
+      await writeFile(join(repo, '.projections/architecture/projection.json'), JSON.stringify(definition))
       await writeFile(
-        join(repo, '.projections/slow.json'),
+        join(repo, '.projections/slow/projection.json'),
         JSON.stringify({...definition, id: 'slow', title: 'Slow extractor', extractor: {command: ['/bin/sh', 'slow.sh']}}),
       )
       await writeFile(
-        join(repo, '.projections/files.json'),
+        join(repo, '.projections/files/projection.json'),
         JSON.stringify({id: 'files', title: 'Repository files', renderer: 'file-packing', extractor: 'repository-map'}),
       )
       await writeFile(
-        join(repo, '.projections/broken.json'),
+        join(repo, '.projections/broken/projection.json'),
         JSON.stringify({...definition, id: 'broken', title: 'Failing extractor', extractor: {command: ['/bin/sh', 'fail.sh']}}),
       )
       // Extractors read the examined revision through request.repository.root.
@@ -224,7 +224,7 @@ async function setRef(page: Page, side: 'Before' | 'After' | 'Revision', ref: st
 async function chooseTheme(page: Page, name: 'System' | 'Light' | 'Dark') {
   await page.getByRole('toolbar', {name: 'Inspector'}).getByRole('button', {name: 'Settings', exact: true}).click()
   const menu = page.getByRole('menu')
-  await menu.getByRole('group', {name: 'Theme'}).getByRole('menuitemradio', {name, exact: true}).click()
+  await menu.getByRole('group', {name: 'Color mode'}).getByRole('menuitemradio', {name, exact: true}).click()
   await expect(menu).toHaveCount(0)
 }
 
@@ -382,7 +382,7 @@ test('real local Git extractions of a Before → After pair, in-browser comparis
 test("Definition from applies another revision's definition to both sides, extracted again", async ({page, app}) => {
   test.slow()
   await writeFile(
-    join(app.repo, '.projections/architecture.json'),
+    join(app.repo, '.projections/architecture/projection.json'),
     JSON.stringify({
       id: 'architecture',
       title: 'Draft architecture',
@@ -414,12 +414,12 @@ test('actual slow extractor is cancellable and untrusted startup cannot execute'
   await expect(page.locator('.pi-empty')).toContainText(/Extracting HEAD(~1)?…/u)
   await page.locator('.pi-empty').getByRole('button', {name: 'Cancel', exact: true}).click()
   await sidebar(page)
-  await expect(page.locator('[data-revision="HEAD~1"]')).toHaveAttribute('data-status', 'cancelled')
-  await expect(page.locator('[data-revision="HEAD"]')).toHaveAttribute('data-status', 'cancelled')
+  await expect(page.locator('[data-revision="HEAD~1"]')).toHaveAttribute('data-status', 'canceled')
+  await expect(page.locator('[data-revision="HEAD"]')).toHaveAttribute('data-status', 'canceled')
   await page.locator('[data-revision="working-tree"]').getByRole('button', {name: 'Extract Working tree', exact: true}).click()
   await expect(page.locator('[data-revision="working-tree"]')).toHaveAttribute('data-status', 'running')
   await page.getByRole('button', {name: 'Cancel extraction', exact: true}).click()
-  await expect(page.locator('[data-revision="working-tree"]')).toHaveAttribute('data-status', 'cancelled')
+  await expect(page.locator('[data-revision="working-tree"]')).toHaveAttribute('data-status', 'canceled')
   await expect(page.locator('.ph')).toHaveCount(0)
   await page.goto(app.untrustedUrl)
   await chooseProjection(page, 'Slow extractor')
@@ -474,8 +474,8 @@ test('Cancel pressed just as the next extraction starts cancels it, and nothing 
   await chooseProjection(page, 'Slow extractor')
   await trust(page)
   await sidebar(page)
-  await expect(page.locator('[data-revision="HEAD~1"]')).toHaveAttribute('data-status', 'cancelled')
-  await expect(page.locator('[data-revision="HEAD"]')).toHaveAttribute('data-status', 'cancelled')
+  await expect(page.locator('[data-revision="HEAD~1"]')).toHaveAttribute('data-status', 'canceled')
+  await expect(page.locator('[data-revision="HEAD"]')).toHaveAttribute('data-status', 'canceled')
   await expect(page.getByRole('button', {name: 'Cancel extraction', exact: true})).toHaveCount(0)
 })
 
@@ -492,7 +492,7 @@ test('a focused title-bar control keeps focus while the bar fits itself to a new
   // Saving the definition extracts again: the status changes, and with it what the bar holds, so the bar measures its
   // plans again. It never tries the ones that would remount the control in the person's hands.
   await save(
-    join(app.repo, '.projections/architecture.json'),
+    join(app.repo, '.projections/architecture/projection.json'),
     JSON.stringify({id: 'architecture', title: 'Saved', renderer: 'architecture', extractor: {command: [process.execPath, 'collect.mjs']}}),
   )
   await expect(status).toContainText(/ · replayed /u, {timeout: 20_000})
@@ -520,7 +520,7 @@ test('the status line names the pair and why it was last replayed', async ({page
   await expect(status).toHaveAttribute('title', /^HEAD~1 → HEAD · extracted at /u)
   // Saving the projection's code replays both sides, and the line names the change.
   await save(
-    join(app.repo, '.projections/architecture.json'),
+    join(app.repo, '.projections/architecture/projection.json'),
     JSON.stringify({
       id: 'architecture',
       title: 'Saved architecture',
@@ -617,8 +617,9 @@ test('saving the projection re-extracts both sides; one side failing leaves the 
     "if (state.includes('\"legacy\"') && !state.includes('\"worker\"')) { process.stdout.write(JSON.stringify(failure)); process.stderr.write('legacy has no worker\\n'); process.exit(3) }",
     'process.stdout.write(state)',
   ].join('\n')
+  await mkdir(join(app.repo, '.projections/picky'), {recursive: true})
   await writeFile(
-    join(app.repo, '.projections/picky.json'),
+    join(app.repo, '.projections/picky/projection.json'),
     JSON.stringify({
       id: 'picky',
       title: 'Picky extractor',
@@ -650,7 +651,7 @@ test('saving the projection re-extracts both sides; one side failing leaves the 
   await page.keyboard.press(`${mod}+j`)
   // Saving a fixed extractor re-extracts both sides, which then compare.
   await writeFile(
-    join(app.repo, '.projections/picky.json'),
+    join(app.repo, '.projections/picky/projection.json'),
     JSON.stringify({
       id: 'picky',
       title: 'Picky extractor',
@@ -696,7 +697,7 @@ test('a projection is three parts: override the renderer and the comparator for 
   await parts.getByRole('button', {name: 'Save to definition…'}).click()
   const saveDialog = page.getByRole('dialog', {name: 'Save to definition'})
   // Once the runner previews the edit, the diff is its exact edit of the file: the fixture's one-line JSON, rewritten pretty.
-  await expect(saveDialog.getByRole('button', {name: /^Save to .*architecture\.json$/u})).toBeEnabled()
+  await expect(saveDialog.getByRole('button', {name: /^Save to .*architecture\/projection\.json$/u})).toBeEnabled()
   await expect(saveDialog.locator('[data-kind="removed"]').filter({hasText: '"renderer":"architecture"'})).toHaveCount(1)
   await expect(saveDialog.locator('[data-kind="added"]').filter({hasText: '"renderer": "graph"'})).toHaveCount(1)
   await expect(saveDialog.getByRole('button', {name: 'Copy definition JSON'})).toBeVisible()
@@ -869,8 +870,9 @@ test('the built-in renderer presents a saved review in a sandboxed frame', async
 test('the snapshot page presents the served document chrome-free and marks when every pane has painted', async ({page, app}) => {
   const snapshot = (query: string) => app.reviewUrl.replace('/#', `/?view=snapshot&${query}#`)
   const html = page.locator('html')
-  await page.goto(snapshot('mode=side-by-side&theme=dark&before-subject=Add%20the%20inventory%20worker'))
-  await expect(html).toHaveAttribute('data-projections-snapshot', 'ready')
+  await page.goto(snapshot('mode=side-by-side&color-mode=dark&before-subject=Add%20the%20inventory%20worker'))
+  // Two panes of the graph renderer, each a 2.8 MB bundle served and compiled cold.
+  await expect(html).toHaveAttribute('data-projections-snapshot', 'ready', firstPaint)
   await expect(page.locator('#snapshot[data-mode="side-by-side"]')).toBeVisible()
   await expect(page.locator('iframe.ph-frame')).toHaveCount(2)
   for (const frame of await page.locator('iframe.ph-frame').all()) await expect(frame).toHaveAttribute('sandbox', 'allow-scripts')
@@ -888,14 +890,14 @@ test('the snapshot page presents the served document chrome-free and marks when 
   // By default one card frames the stage, the legend and the summary bar, on no page background.
   await expect(page.locator('#snapshot[data-frame="card"] .pi-snapshot-card [data-summary-bar]')).toBeVisible()
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
-  // Ready in the theme it draws in, which a capture switches in place (`--theme light,dark`): it marks itself ready again
+  // Ready in the theme it draws in, which a capture switches in place (`--color-mode light,dark`): it marks itself ready again
   // in the new one, its frames as they were.
-  await expect(html).toHaveAttribute('data-projections-snapshot-theme', 'dark')
+  await expect(html).toHaveAttribute('data-projections-snapshot-color-mode', 'dark')
   const switched = await page.evaluate(() =>
-    dispatchEvent(new CustomEvent('projections-snapshot-theme', {detail: 'light', cancelable: true})),
+    dispatchEvent(new CustomEvent('projections-snapshot-color-mode', {detail: 'light', cancelable: true})),
   )
   expect(switched).toBe(false)
-  await expect(html).toHaveAttribute('data-projections-snapshot-theme', 'light')
+  await expect(html).toHaveAttribute('data-projections-snapshot-color-mode', 'light')
   await expect(html).toHaveAttribute('data-projections-snapshot', 'ready')
   await expect(page.locator('.pj-root.pi-snapshot')).toHaveAttribute('data-color-mode', 'light')
   await expect(page.locator('iframe.ph-frame')).toHaveCount(2)
@@ -974,9 +976,9 @@ async function hidingHarness(
   const names = ['billing', 'catalog', 'search', 'shipping', 'reviews']
   const volatile = varied ? {volatile: [{kinds: ['service'], path: '/data/latencyMs', tolerance: {relative: 0.2}}]} : {}
   const extraction = (entities: object[]) => ({protocolVersion: 0, schema: 'architecture/v0', ...volatile, entities, relationships: []})
-  await mkdir(join(directory, '.projections'))
+  await mkdir(join(directory, '.projections/architecture'), {recursive: true})
   await writeFile(
-    join(directory, '.projections/architecture.json'),
+    join(directory, '.projections/architecture/projection.json'),
     JSON.stringify({
       id: 'architecture',
       title: 'Shop architecture',
@@ -1246,6 +1248,27 @@ test('keyboard first: the command palette, sidebar and panel shortcuts', async (
   await expect(page.getByRole('button', {name: /^Set After .* as Before$/u})).toHaveAttribute('aria-pressed', 'true')
 })
 
+test('the panel shortcut closes a panel the moment it opens', async ({page, app}, testInfo) => {
+  test.skip(testInfo.project.name.includes('mobile'), 'Keyboard shortcuts are for desktop')
+  await page.goto(app.reviewUrl)
+  await expect(page.locator('.ph[data-renderer-status="ready"]')).toBeVisible()
+  // Pressed as the panel appears, after React draws it and before its effects replace the shortcuts' listener.
+  await page.evaluate(mac => {
+    const observer = new MutationObserver(() => {
+      if (!document.querySelector('section[aria-label="Panel"]')) return
+      observer.disconnect()
+      dispatchEvent(new KeyboardEvent('keydown', {key: 'j', code: 'KeyJ', metaKey: mac, ctrlKey: !mac, bubbles: true}))
+      document.body.dataset.panelShortcut = 'pressed'
+    })
+    observer.observe(document.body, {childList: true, subtree: true})
+  }, process.platform === 'darwin')
+  await page.keyboard.press(`${mod}+k`)
+  await page.keyboard.type('panel diagnostics')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('body')).toHaveAttribute('data-panel-shortcut', 'pressed')
+  await expect(page.getByRole('region', {name: 'Panel'})).toHaveCount(0)
+})
+
 test('the Explorer: open by default, ⌘B toggles it, its width is remembered, a drawer on phones', async ({page, app}, testInfo) => {
   await page.goto(app.url)
   await expect(page.locator('.pi-activity[data-watching]')).toBeAttached()
@@ -1418,7 +1441,7 @@ test('the Settings gear is a toolbar item whose menu chooses the theme from the 
   await expect(menu).toBeVisible()
   await expect(gear).toHaveAttribute('aria-expanded', 'true')
   expect(await menu.evaluate(element => Boolean(element.closest('.pj-root')))).toBe(true)
-  const theme = menu.getByRole('group', {name: 'Theme'})
+  const theme = menu.getByRole('group', {name: 'Color mode'})
   await expect(theme.getByRole('menuitemradio')).toHaveText(['System', 'Light', 'Dark'])
   await expect(theme.getByRole('menuitemradio', {name: 'System'})).toHaveAttribute('aria-checked', 'true')
   await expect(theme.getByRole('menuitemradio', {name: 'System'})).toBeFocused()

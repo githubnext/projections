@@ -1,5 +1,6 @@
 import {bookmarkStemLength, bookmarkTitleLength, shortCommitDigits} from './constants.ts'
 import {isFullCommit} from './commits.ts'
+import {isCanceled} from './canceled.ts'
 /*
  * What the Viewing view's Bookmarks and Recent changes read and write: a run over the recent commits (`/api/sweep`)
  * as it lists them, the bookmarks file, and the renderers' scenarios the Definition view lists. Nothing here imports
@@ -71,7 +72,7 @@ export function sweepProgress(
   if (sweep.status === 'running') {
     return `Checking recent commits… ${sweep.cells.length} of ${sweep.changes.length * Math.max(1, projections) || '…'}`
   }
-  if (sweep.status === 'cancelled') return 'Checking recent commits cancelled'
+  if (isCanceled(sweep.status)) return 'Checking recent commits canceled'
   if (sweep.status === 'failed') return 'Checking recent commits failed'
   return ''
 }

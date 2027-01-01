@@ -52,10 +52,10 @@ Built-in extractors that use it by default:
   circles wrapping their contents.
 - **Colors.** Programming and markup languages use muted GitHub language colors
   (TypeScript blue, Rust tan, Go cyan) so change rings always stand out. Data,
-  config, docs, and asset files draw distinct colors from the theme palette, and
-  the rarest types share a neutral gray. Language colors match `code-statistics`
-  and stay consistent from Before to After. The host renders the legend with the
-  largest types followed by "N other types".
+  config, docs, and asset files draw distinct colors from the categorical
+  palette, and the rarest types share a neutral gray. Language colors match
+  `code-statistics` and stay consistent from Before to After. The host renders
+  the legend with the largest types followed by "N other types".
 - **Kinds and flags (weighted hierarchies).** Leaves are colored by entity kind.
   You can assign a semantic color in `presentation.kinds` (for example,
   `"secret": {"color": "danger"}`, mapped to theme tokens); remaining kinds pick
@@ -117,9 +117,14 @@ Animated, Swipe, and Diff—and `presentation.mode` picks which one opens first.
   outline, and added files appear in their new spots.
 
 Changed circles get a colored ring (dashed for removals) and a status label
-(`+ Added`, `− Removed`, `~ Modified`) inside the circle when space permits,
-falling back to the glyph alone or to the accessible name on the smallest
-circles. All marks follow the host's highlighting toggle.
+inside the circle when space permits: the change's icon (its bare mark, not
+encircled) and word (`Added`, `Removed`), or what changed in a modified file
+(`77 → 158 lines`), which needs no icon. Smaller circles show the icon alone,
+centered on the fill their ring leaves and drawn in the label's ink, as the ring
+carries the change's color. Where the whole icon doesn't fit that fill, it
+shrinks to fit, down to the kit's smallest icon size; circles too small even for
+that, and a folder's status where it would cover what the folder holds, state it
+in their accessible name. All marks follow the host's highlighting toggle.
 
 The **summary bar** counts files and directories along with their deltas
 (`412 files +6 −2 ~31 · 58 directories +1`), with each figure acting as a

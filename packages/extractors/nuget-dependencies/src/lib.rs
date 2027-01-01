@@ -11,7 +11,7 @@ use projections_extractor_nuget::{defaults, extract};
 use projections_extractor_sdk::{Context, Descriptor, Trust};
 use serde_json::{Value, json};
 
-pub use projections_extractor_nuget::requires_trust;
+pub use projections_extractor_nuget::{project_files, requires_trust};
 
 pub const ID: &str = "nuget-dependencies";
 
@@ -69,4 +69,12 @@ pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
 /// The default pipeline of the `nuget` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults)
+}
+
+/// The module a Starlark script loads to compose the built-in (experimental).
+pub use projections_extractor_nuget::script::SCRIPT_MODULE;
+
+/// The pipeline `script` composes from the `nuget` library's stages, and its own (experimental).
+pub fn collect_script(cx: &Context, script: &projections_extractor_nuget::script::Script) -> Result<Value> {
+    projections_extractor_nuget::script::collect_script(cx, script)
 }

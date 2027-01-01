@@ -11,7 +11,8 @@ consumers might break.
 - ID: `typescript-public-api`
 - Extraction schema: [`api/v0`](../../reference/schemas/api.md)
 - Drawn by default with: [`api`](../renderers/api.md)
-- Needs `--trust`: No (`none`)
+- Needs `--trust`: When it runs ecosystem tools or repository code
+  (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Suggested when the repository has: `tsconfig*.json`, `**/tsconfig*.json`
 
@@ -28,9 +29,10 @@ export stands out immediately. Pair it with the
 [`api-compatibility`](#classify-changes-as-breaking) comparator file to classify
 changes as breaking, additive, or compatible.
 
-It needs no `--trust`: it loads the TypeScript compiler from your checkout and
-type-checks your source files without executing your code, running builds, or
-evaluating config scripts.
+It needs `--trust`: it loads the TypeScript compiler installed in your checkout
+(`node_modules/typescript`), and loading a package installed in the repository
+runs repository code. It then type-checks your source files without running
+them, running builds, or evaluating config scripts.
 
 Because it only inspects exported symbols, applications with no public API won't
 have much to show. For other languages, see

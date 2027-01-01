@@ -10,12 +10,12 @@ export interface ToolbarRowGeometry {
   fill: number
   /** The row holds the playback group and nothing else. */
   playbackOnly: boolean
-  /** The row centres its mode region (`ToolbarRow`'s `centred`). */
-  centred: boolean
+  /** The row centers its mode region (`ToolbarRow`'s `centered`). */
+  centered: boolean
 }
 
 /**
- * Where row 1's mode region (the mode and scope switches) sits: its content box's centre less the row's, and the room
+ * Where row 1's mode region (the mode and scope switches) sits: its content box's center less the row's, and the room
  * between that box and the nearest control of the regions beside it.
  */
 export interface ClusterGeometry {
@@ -60,10 +60,10 @@ export const toolbarGeometry = (page: Page) =>
               radio => !radio.textContent.trim(),
             ),
           playbackOnly: items.length === 1 && Boolean(items[0]!.querySelector('[role="group"][aria-label="Comparison playback"]')),
-          centred: row.hasAttribute('data-centred'),
+          centered: row.hasAttribute('data-centered'),
         }
       })
-      // The span of a region's drawn controls, not its box (a centred mode region pads itself).
+      // The span of a region's drawn controls, not its box (a centered mode region pads itself).
       const span = (region: Element | null | undefined) => {
         const boxes = [...(region?.querySelectorAll('button, select, input, [role="radiogroup"]') ?? [])].filter(shown).map(box)
         return boxes.length

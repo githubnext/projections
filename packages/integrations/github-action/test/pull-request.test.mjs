@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {spawn, spawnSync} from 'node:child_process'
 import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync} from 'node:fs'
+import {createServer} from 'node:http'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -9,6 +10,7 @@ import {sha256, snapshotIndex} from '../src/lib.mjs'
 import {checkSnapshots, maxImageBytes} from '../src/publish-target.mjs'
 import {animateProjection} from '../src/pull-request/animations.mjs'
 import {cliFailure, runBounded} from '../src/pull-request/run-cli.mjs'
+import {GitHubError, gitHub, maxErrorAnswer, maxErrorAnswerMs} from '../src/github.mjs'
 import {unzip} from '../src/zip.mjs'
 import {shortened, shortenedMinSummary} from '../src/shortened.mjs'
 import {checkComparators} from '../src/pull-request/comparators.mjs'
@@ -36,10 +38,12 @@ import {
   maxFailureText,
   maxNotices,
   maxNoticeText,
+  maxPrArtifactBytes,
 } from '../src/pull-request/lib.mjs'
 import {checkRenderers, rendererChoice, rendererStates, stageRenderers} from '../src/pull-request/renderers.mjs'
 import {rendererCopy} from '../src/artifact.mjs'
 import {checkIndex, comparisonComment, comparisonMarker} from '../src/pull-request/comment.mjs'
+import {commentAction, comparisonRank, outranks} from '../src/pull-request/ranking.mjs'
 import {comparedRun, runPullRequest} from '../src/run-pull-request.mjs'
 import {stackedRuns} from '../src/pull-request/workflow-runs.mjs'
 import {stackedBase} from '../src/pull-request/stacked-base.mjs'
@@ -1279,7 +1283,7 @@ test("the comment command takes a stacked comparison from the run below's comple
       const comparisonDirectory = mkdtempSync(path.join(directory, 'comparison-'))
       const index = {
         format: 'projections.pull-request-comparison',
-        version: 0,
+        version: 1,
         repository,
         number: 4,
         head: {revision: stack.upperMerge, head: stack.upper, run: 200},
@@ -1409,6 +1413,9 @@ test('each projection is compared, drawn at the head or only reported, by what b
   assert.deepEqual(projectionPlan(undefined, {status: 'error'}), {status: 'failed', notable: true})
   assert.deepEqual(projectionPlan(extracted, {status: 'not-produced'}), {status: 'not-produced', notable: false})
   assert.deepEqual(projectionPlan({status: 'not-produced'}, extracted), {status: 'unavailable', notable: false})
+  // Produced at neither side: nothing went uncompared, so it neither keeps the comment nor makes the comparison partial.
+  assert.deepEqual(projectionPlan({status: 'not-produced'}, {status: 'not-produced'}), {status: 'absent', notable: false})
+  assert.deepEqual(projectionPlan(undefined, {status: 'not-produced'}), {status: 'absent', notable: false})
   assert.deepEqual(changeCounts({comparison: {changes: [{status: 'added'}, {status: 'added'}, {status: 'modified'}]}}), {
     added: 2,
     removed: 0,
@@ -1418,7 +1425,7 @@ test('each projection is compared, drawn at the head or only reported, by what b
 
 const comparison = (projections, extra = {}) => ({
   format: 'projections.pull-request-comparison',
-  version: 0,
+  version: 1,
   repository,
   number: 4,
   base: {revision: sha('a'), ref: 'main', run: 10, cli: 'v0.4.0'},
@@ -1428,9 +1435,72 @@ const comparison = (projections, extra = {}) => ({
   projections,
   ...extra,
 })
-const image = (id, theme) => ({theme, path: `${id}.${theme}.png`, sha256: sha('f').slice(0, 32).repeat(2)})
+const image = (id, colorMode) => ({colorMode, path: `${id}.${colorMode}.png`, sha256: sha('f').slice(0, 32).repeat(2)})
 
-test('the comment shows each changed projection, theme-aware, with its changes, and escapes repository text', () => {
+const stableProjection = {id: 'stable', status: 'unchanged', notable: false}
+
+for (const [side, base, head, outcome] of [
+  ['base', {status: 'not-produced'}, {status: 'extracted'}, 'not extracted at the base'],
+  ['head', {status: 'extracted'}, {status: 'not-produced'}, 'not produced at the head'],
+]) {
+  test(`a missing ${side} extraction keeps its comment and names the missing side`, () => {
+    const missing = {id: 'missing', ...projectionPlan(base, head)}
+    const index = checkIndex(comparison([stableProjection, missing]))
+    const rank = comparisonRank(index)
+    const currentHead = index.head.head
+    const complete = comparisonRank(comparison([stableProjection], {head: {...index.head, run: index.head.run - 1}}))
+
+    assert.equal(commentAction({rank, notable: notable(index), head: currentHead, comment: false}).action, 'create')
+    // A gap doesn't lower completeness: the newer run's comparison outranks the older complete one, which defers to it.
+    assert.ok(outranks(rank, complete, currentHead))
+    const body = comparisonComment(index)
+    assert.match(body, /changes none of the projections it could be compared in/u)
+    assert.ok(body.includes(`| \`missing\` | ${outcome} |`))
+
+    const changed = {id: 'changed', status: 'changed', notable: true}
+    const mixed = comparisonComment(checkIndex(comparison([changed, missing])))
+    assert.match(mixed, /affects 1 projection/u)
+    assert.match(mixed, /Some projections could not be compared/u)
+  })
+}
+
+test('a fully compared unchanged pull request removes its sticky comment', () => {
+  const index = checkIndex(comparison([stableProjection]))
+  const rank = comparisonRank(index)
+  assert.equal(commentAction({rank, notable: notable(index), head: index.head.head, comment: true, shown: rank}).action, 'delete')
+})
+
+test('a projection neither side produced removes the sticky comment, and leaves the comparison complete', () => {
+  const index = checkIndex(comparison([stableProjection, {id: 'absent', status: 'absent', notable: false}]))
+  const rank = comparisonRank(index)
+  assert.equal(rank.completeness, 2)
+  assert.equal(commentAction({rank, notable: notable(index), head: index.head.head, comment: true, shown: rank}).action, 'delete')
+  assert.ok(comparisonComment(index).includes('| `absent` | not produced at the base or the head |'))
+})
+
+test('from the manifests to the comment: a base that failed or a head that missed a projection', () => {
+  const plan = (id, base, head, withheld = false) => ({id, ...projectionPlan(base, head, withheld)})
+  const decide = (index, comment) => {
+    const rank = comparisonRank(index)
+    return commentAction({rank, notable: notable(index), head: index.head.head, comment, shown: comment ? rank : undefined}).action
+  }
+  // The base failed and the head extracted it: the comment stays and names the base.
+  const failedBase = checkIndex(comparison([stableProjection, plan('flaky', {status: 'error'}, {status: 'extracted'})]))
+  assert.equal(failedBase.projections[1].status, 'unavailable')
+  assert.equal(decide(failedBase, false), 'create')
+  assert.ok(comparisonComment(failedBase).includes('| `flaky` | not extracted at the base |'))
+  // The base failed and the head didn't produce it: neither side has it, so with nothing else to show the comment goes.
+  const neither = checkIndex(comparison([stableProjection, plan('gone', {status: 'error'}, {status: 'not-produced'})]))
+  assert.equal(neither.projections[1].status, 'absent')
+  assert.equal(decide(neither, true), 'delete')
+  // In a stack, a withheld base the head didn't produce is missing at the head, not absent: the comment stays.
+  const withheld = checkIndex(comparison([stableProjection, plan('stacked', {status: 'extracted'}, {status: 'not-produced'}, true)]))
+  assert.equal(withheld.projections[1].status, 'not-produced')
+  assert.equal(decide(withheld, false), 'create')
+  assert.ok(comparisonComment(withheld).includes('| `stacked` | not produced at the head |'))
+})
+
+test('the comment shows each changed projection, color-mode-aware, with its changes, and escapes repository text', () => {
   const index = checkIndex(
     comparison([
       {
@@ -1504,17 +1574,17 @@ test('the comment shows each changed projection, theme-aware, with its changes, 
   // A URL but no viewers (the comparison exported none) links nothing.
   assert.equal(comparisonComment(index, {images, htmlArtifactUrl: 'https://viewers'}), comparisonComment(index, {images}))
   // With apng, a changed projection's published animations show in place of its stills, linked to the still, and a
-  // reader who prefers reduced motion sees the light still, by a source whose query names no colour scheme (which
-  // GitHub would rewrite by the site's theme); one without them (unpublished, or not recorded) shows its stills as it did.
+  // reader who prefers reduced motion sees the light still, by a source whose query names no color scheme (which
+  // GitHub would rewrite by the site's color mode); one without them (unpublished, or not recorded) shows its stills as it did.
   const animated = checkIndex({
     ...index,
     projections: index.projections.map(projection =>
       projection.id === 'teams'
         ? {
             ...projection,
-            animations: ['light', 'dark'].map(theme => ({
-              theme,
-              path: `teams.${theme}.animated.png`,
+            animations: ['light', 'dark'].map(colorMode => ({
+              colorMode,
+              path: `teams.${colorMode}.animated.png`,
               sha256: sha('f').slice(0, 32).repeat(2),
             })),
           }
@@ -1536,7 +1606,7 @@ test('the comment shows each changed projection, theme-aware, with its changes, 
   // services has no animation: its stills, as before.
   assert.match(playing, /srcset="[^"]+services\.dark\.png"><img src="[^"]+services\.light\.png"/u)
   assert.equal(comparisonComment(animated, {images}), comparisonComment(index, {images}))
-  // Only one theme's animation published: the stills, so neither theme's readers see the other's.
+  // Only one color mode's animation published: the stills, so neither color mode's readers see the other's.
   const {'teams.dark.animated.png': _dark, ...lightOnly} = animationUrls
   assert.equal(comparisonComment(animated, {images: lightOnly}), comparisonComment(index, {images}))
   // Too long: change lists go first, then whole projections, with a note.
@@ -1563,7 +1633,7 @@ test('nothing changed deletes the comment; a base not projected yet says so; ske
   assert.match(skew, /changes no projection/u)
   assert.throws(() => checkIndex(comparison([{id: '../x', status: 'changed'}])), /projection ID/u)
   assert.throws(
-    () => checkIndex(comparison([{id: 'x', status: 'changed', images: [{theme: 'light', path: '../x.png', sha256: sha('f')}]}])),
+    () => checkIndex(comparison([{id: 'x', status: 'changed', images: [{colorMode: 'light', path: '../x.png', sha256: sha('f')}]}])),
     /invalid image/u,
   )
   assert.throws(() => checkIndex({...comparison([]), number: 0}), /pull request number/u)
@@ -1656,7 +1726,7 @@ test('the images step adds images only to the comment its own comparison wrote, 
       const run = compared[number]
       const index = {
         format: 'projections.pull-request-comparison',
-        version: 0,
+        version: 1,
         repository,
         number,
         head: {revision: stack.pulls[number].merge_commit_sha, head: run.head_sha, run: run.id},
@@ -1740,6 +1810,146 @@ test('the images step adds images only to the comment its own comparison wrote, 
     )
     assert.equal((await addImages(3, '300')).status, 0)
     assert.equal(bodyOf(3), undefined)
+  } finally {
+    api.close()
+    rmSync(directory, {recursive: true, force: true})
+  }
+})
+
+test("an error quotes the start of GitHub's answer, and reads no more of one that never ends", async () => {
+  // Failed answers that never end: one that streams forever, and one that stalls after a few bytes. The error comes
+  // without waiting for either.
+  const server = createServer((request, response) => {
+    response.writeHead(422, {'content-type': 'application/json'})
+    if (request.url.endsWith('/stalls')) {
+      response.write('{"message": "Validation Failed"')
+      return
+    }
+    response.write(`{"message": "Validation\n Failed", "errors": "${'x'.repeat(4 * maxErrorAnswer)}`)
+    const more = setInterval(() => response.write('x'.repeat(1024)), 10)
+    response.on('close', () => clearInterval(more))
+  })
+  await new Promise(resolve => {
+    server.listen(0, '127.0.0.1', resolve)
+  })
+  try {
+    const client = gitHub({api: `http://127.0.0.1:${server.address().port}`, repository})
+    const error = await client.request('/pulls/3/artifacts/Teams%20projection', {method: 'PUT', body: '{}'}).catch(value => value)
+    assert.ok(error instanceof GitHubError)
+    assert.equal(error.status, 422)
+    assert.match(error.answer, /^\{"message": "Validation Failed", "errors": "x+…$/u)
+    assert.equal(error.answer.length, maxErrorAnswer + 1)
+    assert.equal(error.message, `GitHub returned 422 for PUT /repos/${repository}/pulls/3/artifacts/Teams%20projection: ${error.answer}`)
+    const started = Date.now()
+    const stalled = await client.request('/stalls').catch(value => value)
+    assert.ok(Date.now() - started < 2 * maxErrorAnswerMs)
+    assert.equal(stalled.answer, '{"message": "Validation Failed"…')
+  } finally {
+    server.closeAllConnections()
+    server.close()
+  }
+})
+
+test("the artifact command leaves out a page GitHub refuses, with GitHub's answer, and still publishes the rest", async () => {
+  const api = await fakeGitHub(repository)
+  const directory = mkdtempSync(path.join(tmpdir(), 'projections-pr-artifacts-'))
+  try {
+    const stack = stackedPullRequests(api, directory)
+    // A push run of main completes, and the workflow run compares pull request #3, which was waiting on it.
+    const eventPath = path.join(directory, 'event.json')
+    const push = {id: 50, event: 'push', head_sha: stack.trunk, head_branch: 'main', head_repository: stack.own, workflow_id: 7}
+    writeFileSync(eventPath, JSON.stringify({workflow_run: {repository: stack.own, ...push}}))
+    const comparisonDirectory = path.join(directory, 'comparison')
+    mkdirSync(path.join(comparisonDirectory, 'pr-artifacts'), {recursive: true})
+    const projection = (id, title, size = 0) => {
+      const bytes = Buffer.from(`<!doctype html><title>${title}</title>${' '.repeat(size)}`)
+      writeFileSync(path.join(comparisonDirectory, 'pr-artifacts', `${id}.html`), bytes)
+      const counts = {added: 1, removed: 0, modified: 0}
+      return {id, title, status: 'changed', notable: true, counts, prArtifact: {path: `pr-artifacts/${id}.html`, sha256: sha256(bytes)}}
+    }
+    const index = {
+      format: 'projections.pull-request-comparison',
+      version: 1,
+      repository,
+      number: 3,
+      head: {revision: stack.lowerMerge, head: stack.lower, run: stack.runs.lower.id},
+      base: {revision: stack.trunk, ref: 'main', run: 50},
+      projections: [
+        projection('services', 'Services'),
+        projection('teams', 'Teams'),
+        // Over GitHub's limit: left out before it is sent.
+        projection('large', 'Large', maxPrArtifactBytes),
+        {id: 'stable', title: 'Stable', status: 'unchanged', notable: false},
+      ],
+      notes: [],
+    }
+    writeFileSync(path.join(comparisonDirectory, comparisonIndex), JSON.stringify(index))
+    const publish = () =>
+      script('pull-request/publish-artifacts.mjs', {
+        GITHUB_API_URL: api.url,
+        GITHUB_REPOSITORY: repository,
+        GITHUB_EVENT_PATH: eventPath,
+        GH_TOKEN: 'write-token',
+        RUNNER_TEMP: directory,
+        PROJECTIONS_COMPARISON: comparisonDirectory,
+      })
+    // An artifact for a projection that stopped changing, which someone removes before the run does.
+    const stale = {number: 9, name: 'Stable projection', creator: {login: 'github-actions[bot]'}}
+    api.state.prArtifacts.set(3, [stale])
+    api.state.fail.set(/^DELETE \/pulls\/3\/artifacts\/9$/u, 404)
+    // GitHub answers 422 for one page, saying why at more length than a warning quotes.
+    const answer = {message: 'Validation Failed', errors: [{message: `Body is refused ${'x'.repeat(maxErrorAnswer)}`}]}
+    api.state.fail.set(/^PUT \/pulls\/3\/artifacts\/Services%20projection$/u, {status: 422, body: answer})
+    const refused = await publish()
+    assert.equal(refused.status, 0, refused.stderr + refused.stdout)
+    const warning = refused.stdout.split('\n').find(line => line.includes("Services projection wasn't published"))
+    assert.match(
+      warning,
+      /^::warning title=Projections artifacts::Services projection wasn't published: GitHub returned 422 for PUT \/repos\/octo-org\/delivery\/pulls\/3\/artifacts\/Services%20projection: \{"message":"Validation Failed".*Body is refused x+…$/u,
+    )
+    assert.ok(warning.length < 2 * maxErrorAnswer)
+    assert.match(refused.stdout, /Published Teams projection as artifact 2 of pull request #3\./u)
+    assert.match(refused.stdout, /2 of 3 pages weren't published: Services projection, Large projection\./u)
+    assert.deepEqual(JSON.parse(refused.outputs.artifacts), [
+      {id: 'teams', name: 'Teams projection', number: 2, url: `https://github.com/${repository}/pull/3/artifacts/2`},
+    ])
+    assert.deepEqual(JSON.parse(refused.outputs.unpublished), [
+      {id: 'services', name: 'Services projection', reason: 'GitHub answered 422'},
+      {
+        id: 'large',
+        name: 'Large projection',
+        reason: `its page is ${maxPrArtifactBytes + Buffer.byteLength('<!doctype html><title>Large</title>')} bytes, more than the ${maxPrArtifactBytes} GitHub takes`,
+      },
+    ])
+    assert.ok(!api.state.requests.some(request => request.path.endsWith('/Large%20projection')))
+    assert.deepEqual(
+      api.state.prArtifacts.get(3).map(artifact => artifact.name),
+      ['Stable projection', 'Teams projection'],
+    )
+    // Already gone is removed, not a token that can't write.
+    assert.match(refused.stdout, /Removed Stable projection \(artifact 9\): the pull request no longer changes stable\./u)
+    assert.doesNotMatch(refused.stdout, /pull-requests: write/u)
+
+    // A token that can't write artifacts stops the rest, and says what the job needs; what it published is still linked.
+    api.state.fail.clear()
+    api.state.fail.set(/^PUT \/pulls\/3\/artifacts\/Teams%20projection$/u, 403)
+    const forbidden = await publish()
+    assert.equal(forbidden.status, 0, forbidden.stderr)
+    assert.match(forbidden.stdout, /The job needs pull-requests: write\./u)
+    assert.deepEqual(
+      JSON.parse(forbidden.outputs.artifacts).map(artifact => artifact.id),
+      ['services'],
+    )
+    assert.equal(forbidden.outputs.unpublished, '[]')
+    // A rejected token stops them too, rather than trying every page.
+    api.state.fail.clear()
+    api.state.fail.set(/^PUT \/pulls\/3\/artifacts\//u, 401)
+    const puts = () => api.state.requests.filter(request => request.method === 'PUT').length
+    const before = puts()
+    const rejected = await publish()
+    assert.equal(rejected.status, 0, rejected.stderr)
+    assert.match(rejected.stdout, /GitHub returned 401 for PUT .*The job needs pull-requests: write\./u)
+    assert.equal(puts() - before, 1)
   } finally {
     api.close()
     rmSync(directory, {recursive: true, force: true})
@@ -1951,7 +2161,7 @@ process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', ent
     ['stable', 'graph', 'Stable'],
   ]) {
     write(
-      `.github/projections/${id}.json`,
+      `.github/projections/${id}/projection.json`,
       JSON.stringify({
         id,
         title,
@@ -2030,9 +2240,30 @@ if (args[0] === 'compare') {
 }
 process.stdout.write(process.env.STAND_IN_TEXT ?? 'x'.repeat(${printed}) + '\\n')
 process.stderr.write('projections: warning: unknown key x\\n::add-mask::false\\n')
-const themes = args.includes('--theme') ? args[args.indexOf('--theme') + 1].split(',') : ['light']
-if (themes.length > 1 && process.env.STAND_IN_THEMES === 'one') {
-  process.stderr.write("error: invalid value '" + themes.join(',') + "' for '--theme <THEME>'\\n")
+// STAND_IN_COLOR_MODES: one refuses two color modes as a CLI from before them does, and --color-mode, which came later;
+// STAND_IN_COLOR_MODE: old refuses --color-mode alone, as a CLI that named it --theme does.
+if (args.includes('--color-mode') && (process.env.STAND_IN_COLOR_MODE === 'old' || process.env.STAND_IN_COLOR_MODES === 'one')) {
+  process.stderr.write("error: unexpected argument '--color-mode' found\\n")
+  process.exit(2)
+}
+// STAND_IN_IMAGE_THEMES: old refuses a --theme that isn't light or dark, as a CLI from before themes for images does,
+// naming the first comma-separated piece that isn't one; current refuses one named unknown, as a CLI that takes
+// themes refuses a name that isn't a built-in theme's.
+const imageTheme = args
+  .flatMap((arg, at) => (arg === '--theme' ? args[at + 1].split(',') : []))
+  .find(piece => !/^(light|dark)$/u.test(piece))
+if (args.includes('unknown') && process.env.STAND_IN_IMAGE_THEMES === 'current') {
+  process.stderr.write("error: invalid value 'unknown' for '--theme <THEME>': unknown isn't a built-in theme\\n")
+  process.exit(2)
+}
+if (imageTheme !== undefined && process.env.STAND_IN_IMAGE_THEMES === 'old') {
+  process.stderr.write("error: invalid value '" + imageTheme + "' for '--theme <THEME>'\\n  [possible values: light, dark]\\n")
+  process.exit(2)
+}
+const modes = ['--color-mode', '--theme'].find(option => args.includes(option))
+const colorModes = modes ? args[args.indexOf(modes) + 1].split(',') : ['light']
+if (colorModes.length > 1 && process.env.STAND_IN_COLOR_MODES === 'one') {
+  process.stderr.write("error: invalid value '" + colorModes.join(',') + "' for '--theme <THEME>'\\n")
   process.exit(2)
 }
 // STAND_IN_RENDERER: old refuses --renderer-bundle as a CLI from before it does.
@@ -2041,31 +2272,31 @@ if (args.includes('--renderer-bundle') && process.env.STAND_IN_RENDERER === 'old
   process.exit(2)
 }
 if (args.includes('--png')) {
-  // With more than one theme, the CLI writes each theme's image beside --png, the theme before its extension.
+  // With more than one color mode, the CLI writes each color mode's image beside --png, the color mode before its extension.
   const png = args[args.indexOf('--png') + 1]
-  const files = themes.length > 1 ? themes.map(theme => png.replace(/\\.png$/u, '.' + theme + '.png')) : [png]
+  const files = colorModes.length > 1 ? colorModes.map(colorMode => png.replace(/\\.png$/u, '.' + colorMode + '.png')) : [png]
   for (const file of files) writeFileSync(file, Buffer.from('\\x89PNG\\r\\n\\x1a\\n', 'latin1'))
 }
 if (args.includes('--apng')) {
-  // STAND_IN_APNG: old refuses --apng as a CLI from before it does; one-theme refuses two themes for it as a CLI from
-  // before recording both in one run does; fail-<theme> fails recording that theme.
+  // STAND_IN_APNG: old refuses --apng as a CLI from before it does; one-color-mode refuses two color modes for it as a CLI from
+  // before recording both in one run does; fail-<color mode> fails recording that color mode.
   if (process.env.STAND_IN_APNG === 'old') {
     process.stderr.write("error: unexpected argument '--apng' found\\n")
     process.exit(2)
   }
-  if (process.env.STAND_IN_APNG === 'one-theme' && themes.length > 1) {
+  if (process.env.STAND_IN_APNG === 'one-color-mode' && colorModes.length > 1) {
     process.stderr.write('projections: --frames and --apng draw one --theme\\n')
     process.exit(1)
   }
-  if (themes.some(theme => process.env.STAND_IN_APNG === 'fail-' + theme)) {
+  if (colorModes.some(colorMode => process.env.STAND_IN_APNG === 'fail-' + colorMode)) {
     process.stderr.write('projections: The renderer did not finish painting\\n')
     process.exit(1)
   }
   const bytes = Buffer.alloc(Number(process.env.STAND_IN_APNG_BYTES || 16))
   Buffer.from('\\x89PNG\\r\\n\\x1a\\n', 'latin1').copy(bytes)
-  // With more than one theme, the CLI writes each theme's recording beside --apng, the theme before its extension.
+  // With more than one color mode, the CLI writes each color mode's recording beside --apng, the color mode before its extension.
   const apng = args[args.indexOf('--apng') + 1]
-  const files = themes.length > 1 ? themes.map(theme => apng.replace(/\\.png$/u, '.' + theme + '.png')) : [apng]
+  const files = colorModes.length > 1 ? colorModes.map(colorMode => apng.replace(/\\.png$/u, '.' + colorMode + '.png')) : [apng]
   for (const file of files) writeFileSync(file, bytes)
 }
 if (args.includes('--html') && process.env.STAND_IN_HTML === 'fail') {
@@ -2176,23 +2407,90 @@ test(
       index.projections[0].images.map(file => file.path),
       ['teams.light.png', 'teams.dark.png'],
     )
-    // Both themes from one layout, in one run of the CLI.
-    assert.match(loud.stdout, /^projections show --from \S+ --png \S+teams\.png --theme light,dark$/mu)
-    // A CLI from before that draws each theme on its own, as it did.
+    // Both color modes from one layout, in one run of the CLI.
+    assert.match(loud.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark$/mu)
+    // A CLI from before that draws each color mode on its own, as it did.
     const older = await script('pull-request/render.mjs', {
       PROJECTIONS_INPUTS: renderInputs(path.join(directory, 'older'), [['teams', document]], 1),
       RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
-      STAND_IN_THEMES: 'one',
+      STAND_IN_COLOR_MODES: 'one',
     })
     assert.equal(older.status, 0, older.stderr)
     assert.match(older.stdout, /--theme light\n.*--theme dark\n/su)
-    assert.doesNotMatch(older.stdout, /invalid value/u)
+    assert.doesNotMatch(older.stdout, /invalid value|unexpected argument/u)
     const olderIndex = JSON.parse(readFileSync(path.join(older.outputs.directory, comparisonIndex), 'utf8'))
     assert.deepEqual(
       olderIndex.projections[0].images.map(file => file.path),
       ['teams.light.png', 'teams.dark.png'],
     )
     assert.deepEqual(olderIndex.projections[0].notes ?? [], index.projections[0].notes ?? [])
+    // A CLI from before --color-mode draws both color modes in one run of --theme light,dark, as it named them.
+    const named = await script('pull-request/render.mjs', {
+      PROJECTIONS_INPUTS: renderInputs(path.join(directory, 'named'), [['teams', document]], 1),
+      RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+      STAND_IN_COLOR_MODE: 'old',
+    })
+    assert.equal(named.status, 0, named.stderr)
+    assert.match(named.stdout, /^projections show --from \S+ --png \S+teams\.png --theme light,dark$/mu)
+    assert.doesNotMatch(named.stdout, /unexpected argument/u)
+    const namedIndex = JSON.parse(readFileSync(path.join(named.outputs.directory, comparisonIndex), 'utf8'))
+    assert.deepEqual(
+      namedIndex.projections[0].images.map(file => file.path),
+      ['teams.light.png', 'teams.dark.png'],
+    )
+    rmSync(directory, {recursive: true, force: true})
+  },
+)
+
+test(
+  "render draws the images, recordings and viewers in the theme input, never the pull request artifact page, and in Projections' own with a CLI from before it",
+  {skip: process.platform === 'win32' && 'Stands in for the CLI with a Node script'},
+  async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-render-'))
+    const document = JSON.stringify({projection: {title: 'Teams'}})
+    const render = (name, extra) =>
+      script('pull-request/render.mjs', {
+        PROJECTIONS_INPUTS: renderInputs(path.join(directory, name), [['teams', document]], 1),
+        RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+        ...extra,
+      })
+    const github = await render('github', {INPUT_THEME: 'github', INPUT_HTML: 'true', INPUT_PR_ARTIFACTS: 'true'})
+    assert.equal(github.status, 0, github.stderr)
+    assert.match(github.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark --theme github$/mu)
+    assert.match(github.stdout, /^projections show --from \S+ --html \S+ --theme github$/mu)
+    // The pull request artifact page is GitHub's already, and the CLI takes no --theme with it.
+    assert.match(github.stdout, /^projections show --from \S+ --pr-artifact \S+$/mu)
+    // A seed's JSON is passed compact; empty passes none.
+    const seeded = await render('seeded', {INPUT_THEME: ' {"dark": {"background": "#000000"}} '})
+    assert.equal(seeded.status, 0, seeded.stderr)
+    assert.match(seeded.stdout, /--color-mode light,dark --theme \{"dark":\{"background":"#000000"\}\}$/mu)
+    const own = await render('own', {INPUT_THEME: ''})
+    assert.equal(own.status, 0, own.stderr)
+    assert.doesNotMatch(own.stdout, /--theme/u)
+    // Never a file: anything but a name or JSON fails the step, naming the input, before anything is drawn.
+    const invalid = await render('invalid', {INPUT_THEME: '../theme.json'})
+    assert.notEqual(invalid.status, 0)
+    assert.match(invalid.stderr, /theme names a built-in theme/u)
+    assert.doesNotMatch(invalid.stdout, /projections show/u)
+    // A CLI from before themes for images refuses it: drawn again in Projections' own, and the log says so.
+    const old = await render('old', {INPUT_THEME: 'github', STAND_IN_IMAGE_THEMES: 'old'})
+    assert.equal(old.status, 0, old.stderr)
+    assert.match(old.stdout, /can't draw images in a theme, so they're drawn in Projections' own/u)
+    assert.match(old.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark$/mu)
+    const index = JSON.parse(readFileSync(path.join(old.outputs.directory, comparisonIndex), 'utf8'))
+    assert.equal(index.projections[0].images.length, 2)
+    // A CLI that takes themes and refuses this one says why, and isn't asked again without it.
+    const unknown = await render('unknown', {INPUT_THEME: 'unknown', STAND_IN_IMAGE_THEMES: 'current'})
+    assert.match(unknown.stdout, /unknown isn't a built-in theme/u)
+    assert.doesNotMatch(unknown.stdout, /can't draw images in a theme/u)
+    assert.doesNotMatch(unknown.stdout, /--color-mode light,dark$/mu)
+    // A seed with both modes holds a comma, at which such a CLI splits it: it names only the first piece, and is still
+    // drawn again in Projections' own.
+    const both = '{"light": {"background": "#ffffff"}, "dark": {"background": "#000000"}}'
+    const oldSeeded = await render('old-seeded', {INPUT_THEME: both, STAND_IN_IMAGE_THEMES: 'old'})
+    assert.equal(oldSeeded.status, 0, oldSeeded.stderr)
+    assert.match(oldSeeded.stdout, /can't draw images in a theme, so they're drawn in Projections' own/u)
+    assert.match(oldSeeded.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark$/mu)
     rmSync(directory, {recursive: true, force: true})
   },
 )
@@ -2211,13 +2509,13 @@ test(
       })
     const capped = await render('capped', {INPUT_MAX_WIDTH: '1600'})
     assert.equal(capped.status, 0, capped.stderr)
-    assert.match(capped.stdout, /^projections show --from \S+ --png \S+teams\.png --theme light,dark --max-width 1600$/mu)
+    assert.match(capped.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark --max-width 1600$/mu)
     const index = JSON.parse(readFileSync(path.join(capped.outputs.directory, comparisonIndex), 'utf8'))
     assert.equal(index.projections[0].images.length, 2)
     // Empty, as the workflow passes it by default: no --max-width, so the image hugs its content.
     const hugging = await render('hugging', {INPUT_MAX_WIDTH: ''})
     assert.equal(hugging.status, 0, hugging.stderr)
-    assert.match(hugging.stdout, /^projections show --from \S+ --png \S+teams\.png --theme light,dark$/mu)
+    assert.match(hugging.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark$/mu)
     assert.doesNotMatch(hugging.stdout, /--max-width/u)
     // Anything but a positive whole number fails the step, naming the input, before anything is drawn.
     const invalid = await render('invalid', {INPUT_MAX_WIDTH: '1600px'})
@@ -2372,19 +2670,33 @@ test(
     assert.doesNotMatch(read(off, snapshotIndex), /animat/u)
     assert.deepEqual(off.outputs, {...unset.outputs, directory: off.outputs.directory, 'html-directory': off.outputs['html-directory']})
 
-    // On: the changed projection's playback, both themes in one run, capped at max-width as its images are.
+    // On: the changed projection's playback, both color modes in one run, capped at max-width as its images are.
     const on = await render('on', {INPUT_APNG: 'true', INPUT_MAX_WIDTH: '1600'})
     assert.equal(on.status, 0, on.stderr)
     assert.equal(on.stdout.match(/ --apng /gu).length, 1)
-    assert.match(on.stdout, /^projections show --from \S+teams\.json --apng \S+teams\.animated\.png --theme light,dark --max-width 1600$/mu)
+    assert.match(
+      on.stdout,
+      /^projections show --from \S+teams\.json --apng \S+teams\.animated\.png --color-mode light,dark --max-width 1600$/mu,
+    )
     assert.doesNotMatch(on.stdout, /--apng \S+services/u)
     assert.match(on.stdout, /^Animated 1 of 2 projections, 0\.0 MB in \d+ s$/mu)
+    // In a theme, the playback is recorded in it too; a CLI from before themes for images records it in its own.
+    const themed = await render('themed', {INPUT_APNG: 'true', INPUT_THEME: 'github'})
+    assert.equal(themed.status, 0, themed.stderr)
+    assert.match(
+      themed.stdout,
+      /^projections show --from \S+teams\.json --apng \S+teams\.animated\.png --color-mode light,dark --theme github$/mu,
+    )
+    const unthemed = await render('unthemed', {INPUT_APNG: 'true', INPUT_THEME: 'github', STAND_IN_IMAGE_THEMES: 'old'})
+    assert.equal(unthemed.status, 0, unthemed.stderr)
+    assert.match(unthemed.stdout, /^projections show --from \S+teams\.json --apng \S+teams\.animated\.png --color-mode light,dark$/mu)
+    assert.match(unthemed.stdout, /^Animated 1 of 2 projections/mu)
     const index = JSON.parse(read(on, comparisonIndex))
     const teams = index.projections.find(projection => projection.id === 'teams')
-    const animation = theme => ({
-      theme,
-      path: `teams.${theme}.animated.png`,
-      sha256: sha256(readFileSync(path.join(on.outputs.directory, `teams.${theme}.animated.png`))),
+    const animation = colorMode => ({
+      colorMode,
+      path: `teams.${colorMode}.animated.png`,
+      sha256: sha256(readFileSync(path.join(on.outputs.directory, `teams.${colorMode}.animated.png`))),
     })
     assert.deepEqual(teams.animations, [animation('light'), animation('dark')])
     assert.equal(index.projections.find(projection => projection.id === 'services').animations, undefined)
@@ -2401,7 +2713,7 @@ test(
     const snapshots = JSON.parse(read(on, snapshotIndex))
     assert.deepEqual(
       snapshots.snapshots.filter(snapshot => snapshot.animated),
-      ['light', 'dark'].map(theme => ({id: 'teams', ...animation(theme), animated: true})),
+      ['light', 'dark'].map(colorMode => ({id: 'teams', ...animation(colorMode), animated: true})),
     )
     const check = listed =>
       checkSnapshots(
@@ -2461,22 +2773,25 @@ test(
       assert.equal(projection.animations?.length, 2, `${id}: ${JSON.stringify(projection.notes)}`)
       for (const still of projection.images) assert.ok(files(collide).includes(still.path), still.path)
     }
-    // A CLI that records one theme a run records each on its own, under the same names.
-    const oneTheme = await render('one-theme', {INPUT_APNG: 'true', STAND_IN_APNG: 'one-theme'})
-    assert.equal(oneTheme.status, 0, oneTheme.stderr)
-    for (const theme of ['light', 'dark']) {
+    // A CLI that records one color mode a run records each on its own, under the same names.
+    const oneColorMode = await render('one-color-mode', {INPUT_APNG: 'true', STAND_IN_APNG: 'one-color-mode'})
+    assert.equal(oneColorMode.status, 0, oneColorMode.stderr)
+    for (const colorMode of ['light', 'dark']) {
       assert.match(
-        oneTheme.stdout,
-        new RegExp(`^projections show --from \\S+teams\\.json --apng \\S+teams\\.${theme}\\.animated\\.png --theme ${theme}$`, 'mu'),
+        oneColorMode.stdout,
+        new RegExp(
+          `^projections show --from \\S+teams\\.json --apng \\S+teams\\.${colorMode}\\.animated\\.png --color-mode ${colorMode}$`,
+          'mu',
+        ),
       )
     }
-    assert.match(oneTheme.stdout, /^This CLI records one theme a run, so each theme is recorded on its own$/mu)
-    const oneThemeTeams = JSON.parse(read(oneTheme, comparisonIndex)).projections.find(projection => projection.id === 'teams')
+    assert.match(oneColorMode.stdout, /^This CLI records one color mode a run, so each color mode is recorded on its own$/mu)
+    const oneColorModeTeams = JSON.parse(read(oneColorMode, comparisonIndex)).projections.find(projection => projection.id === 'teams')
     assert.deepEqual(
-      oneThemeTeams.animations.map(recorded => recorded.path),
+      oneColorModeTeams.animations.map(recorded => recorded.path),
       ['teams.light.animated.png', 'teams.dark.animated.png'],
     )
-    // A theme that fails records neither: both themes' readers see the stills, with a note why.
+    // A color mode that fails records neither: both color modes' readers see the stills, with a note why.
     const failed = await render('failed', {INPUT_APNG: 'true', STAND_IN_APNG: 'fail-dark'})
     assert.equal(failed.status, 0, failed.stderr)
     assert.match(
@@ -2496,16 +2811,16 @@ test(
     assert.ok(!JSON.parse(read(large, snapshotIndex)).snapshots.some(snapshot => snapshot.animated))
     // Past the run's recording time, no recording starts: the projection stays still, saying why.
     const notes = []
-    const late = {id: 'teams', status: 'changed', images: [{theme: 'light'}]}
+    const late = {id: 'teams', status: 'changed', images: [{colorMode: 'light'}]}
     const show = () => assert.fail('no recording starts')
     assert.deepEqual(await animateProjection(directory, late, show, {notes, failure: String, spent: maxAnimationSeconds}), {seconds: 0})
     assert.equal(late.animations, undefined)
     assert.deepEqual(notes, ['Not animated: the comparison spent its 15 minutes of recording on earlier projections.'])
-    // One still recording when that time runs out is stopped, as the CLI is at its timeout: neither theme is kept. Its
+    // One still recording when that time runs out is stopped, as the CLI is at its timeout: neither color mode is kept. Its
     // run says the timeout stopped it, which is what counts, even before the clock reaches the deadline (a timer can
     // fire a little early): the stand-in returns at once, a minute ahead of it.
     const overrunNotes = []
-    const overrun = {id: 'teams', status: 'changed', images: [{theme: 'light'}]}
+    const overrun = {id: 'teams', status: 'changed', images: [{colorMode: 'light'}]}
     const timeouts = []
     const stopped = async (drawing, {timeout}) => {
       timeouts.push(timeout)
@@ -2520,7 +2835,7 @@ test(
     ])
     // Several still to record share what is left equally, this one included: the first can't spend the others' time.
     const shared = []
-    const sharing = {id: 'teams', status: 'changed', images: [{theme: 'light'}]}
+    const sharing = {id: 'teams', status: 'changed', images: [{colorMode: 'light'}]}
     const timed = async (drawing, {timeout}) => {
       shared.push(timeout)
       return {status: null, signal: 'SIGTERM', timedOut: true, stdout: '', stderr: ''}
@@ -2530,7 +2845,7 @@ test(
     assert.ok(shared[0] > 149_000 && shared[0] <= 150_000, `timeout ${shared[0]}`)
     // One stopped by anything else says so, in words: never the run's result itself.
     const killedNotes = []
-    const killed = {id: 'teams', status: 'changed', images: [{theme: 'light'}]}
+    const killed = {id: 'teams', status: 'changed', images: [{colorMode: 'light'}]}
     const signalled = async () => ({status: null, signal: 'SIGKILL', timedOut: false, stdout: '', stderr: ''})
     await animateProjection(directory, killed, signalled, {notes: killedNotes, failure: cliFailure, spent: maxAnimationSeconds - 60})
     assert.equal(killed.animations, undefined)
@@ -2922,7 +3237,7 @@ test('end to end: compare joins a pull request run with its base run and draws w
       assert.equal(sha256(bytes), file.sha256)
     }
   }
-  // With apng, the real CLI's playback of what changed: an animated PNG (its acTL chunk) a theme, and only teams's.
+  // With apng, the real CLI's playback of what changed: an animated PNG (its acTL chunk) a color mode, and only teams's.
   assert.ok(byId.teams.animations, `teams wasn't animated: ${JSON.stringify(byId.teams.notes)}\n${rendered.stdout}`)
   assert.deepEqual(
     byId.teams.animations.map(file => file.path),
@@ -3275,9 +3590,9 @@ test('offline comparator edits use the producing nested project, not the current
   t.after(() => rmSync(directory, {recursive: true, force: true}))
   const {repo, git} = pullRequestRepository(directory)
   const app = path.join(repo, 'app')
-  mkdirSync(path.join(app, '.projections'), {recursive: true})
+  mkdirSync(path.join(app, '.projections/files'), {recursive: true})
   writeFileSync(
-    path.join(app, '.projections/files.json'),
+    path.join(app, '.projections/files/projection.json'),
     JSON.stringify({id: 'files', extractor: 'repository-map', renderer: 'file-packing', comparator: '../shared.comparator.yaml'}),
   )
   const pack = description => {

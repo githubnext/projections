@@ -40,6 +40,10 @@ exclude:
     - 'docs/reference/**'
     - 'docs/agents/**'
     - 'packages/comparators/rules/language.json'
+    # Producers' English catalogs (decision 0119): MessageFormat 2 sources by message ID, each one JSON string however
+    # many variants its `.match` has.
+    - 'packages/comparators/*/messages/*.json'
+    - 'packages/extractors/sdk/messages/*.json'
     # The token estimator's fitted weight tables, written by tools/scripts/tokens/calibrate.py, which is measured, and
     # their copies in the SDKs, and the SDK contract's constants and messages, written by tools/sdkgen, which is measured.
     - 'packages/tokens/weights/**'
@@ -62,7 +66,28 @@ exclude:
     - 'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/json/JsonMessages.java'
     - 'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/schema/**'
     - 'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/domains/**'
+    - 'packages/extractors/sdk-swift/Sources/ProjectionsExtractor/Generated/**'
+    - 'packages/extractors/sdk-elixir/lib/projections/contract.ex'
+    - 'packages/extractors/sdk-elixir/lib/projections/messages.ex'
+    - 'packages/extractors/sdk-elixir/lib/projections/token_weights.ex'
+    - 'packages/extractors/sdk-elixir/lib/projections/schema/**'
+    - 'packages/extractors/sdk-elixir/lib/projections/domains/**'
+    # The Elixir reader's character table, written by packages/extractors/elixir-support/tests/characters.rs, which is
+    # measured.
+    - 'packages/extractors/sdk-elixir/elixir/lib/projections/elixir/unicode.ex'
+    - 'packages/extractors/sdk-php/src/Contract.php'
+    - 'packages/extractors/sdk-php/src/Messages.php'
+    - 'packages/extractors/sdk-php/src/TokenWeights.php'
+    - 'packages/extractors/sdk-php/src/Schema/**'
+    - 'packages/extractors/sdk-php/src/Domains/**'
+    - 'packages/extractors/sdk-ruby/lib/githubnext/projections/contract.rb'
+    - 'packages/extractors/sdk-ruby/lib/githubnext/projections/token_weights.rb'
+    - 'packages/extractors/sdk-ruby/lib/githubnext/projections/schema.rb'
+    - 'packages/extractors/sdk-ruby/lib/githubnext/projections/domains.rb'
+    - 'packages/extractors/sdk-ruby/lib/githubnext/projections/domains/**'
     - '.github/workflows/release.yml'
+    # The CI planner's rules: configuration data that grows with each language and platform.
+    - '.github/ci-rules.json'
     - '.github/ci-rules.schema.json'
     - 'tools/cli/test/ci-plan.cases.schema.json'
     - 'docs/maintainers/ci-plan.md'
@@ -70,6 +95,8 @@ exclude:
     - 'packages/renderers/sdk/vendor/**'
     # tomli, unchanged from its PyPI release, which projections_python reads TOML with on every Python.
     - 'packages/extractors/sdk-python/python/projections_python/_vendor/**'
+    # The license texts of the packages the drizzle-schema helper bundles, as upstream ships them (notices/README.md there).
+    - 'packages/extractors/drizzle-typescript/notices/*/**'
     # Pristine shadcn/ui registry items, the base of the three-way merge in packages/host/core/scripts/shadcn/update.mjs.
     - 'packages/host/core/src/ui/components/upstream/**'
     # A comparator is one file by design (one file is one comparator and its digest; the format has no include), so
@@ -104,10 +131,16 @@ warnings:
 variances:
   .github/workflows/ci.yml:
     kind: declarative
-    reason: "The Projections workflow's jobs: GitHub Actions resolves a job's `needs` only within its own workflow, so every job ci-ok aggregates, its plan output and its ci-ok and ci-miss entries live here. Each job's steps live in a composite action under .github/actions/, except windows-node's suites, each a line that adds its failure to the job's."
+    reason: "The Projections workflow's jobs: GitHub Actions resolves a job's `needs` only within its own workflow, so every job ci-ok aggregates, its plan output and its ci-ok and ci-miss entries live here. Each job's steps live in a composite action under .github/actions/, except windows-node's suites, each a line that adds its failure to the job's, and the toolchain they need that no composite action installs (Swift's)."
     metrics:
       scc.code_lines:
-        max: 512
+        max: 527
+  docs/contracts/extractors.md:
+    kind: declarative
+    reason: "The extractor contract, with the SDK concept table tools/sdkgen writes from packages/schemas/src/sdk-concepts.ts: a row names a concept in every SDK, one column each, and a Markdown table row can't wrap."
+    metrics:
+      filesystem.longest_line:
+        max: 467
   packages/cli/src/tools/catalog.rs:
     kind: declarative
     reason: "Agent tool descriptions: each tool's description is one literal that MCP clients and the VS Code extension's language model tools receive verbatim (packages/integrations/vscode/package.json is generated from it). rustfmt can't wrap a literal."
@@ -210,6 +243,24 @@ variances:
     metrics:
       filesystem.longest_line:
         max: 530
+  packages/renderers/database/src/styles.css:
+    kind: cohesion
+    reason: "The database renderer's canvas, cards, rows and tags in one sheet, each part's rules beside the parts it sits in. Writing its two-value paddings and margins as their block and inline halves (CSS logical properties, .decisions/0094-css-logical-properties.md) took it past 500 lines with nothing new in it."
+    metrics:
+      scc.code_lines:
+        max: 503
+  packages/renderers/kit/styles/layout.css:
+    kind: cohesion
+    reason: "The kit's layout components (groups, entity cards, their fields and relationships) in one sheet, each part's rules beside the parts it sits in. Writing its two-value paddings and margins as their block and inline halves (CSS logical properties, .decisions/0094-css-logical-properties.md) took it past 500 lines with nothing new in it."
+    metrics:
+      scc.code_lines:
+        max: 507
+  packages/renderers/kit/styles/table.css:
+    kind: cohesion
+    reason: "The kit's data table: its rows, cells and the lines between them in one sheet, as the table guide describes them (docs/guides/renderer-kit-tables.md). Writing its two-value paddings and margins as their block and inline halves (CSS logical properties, .decisions/0094-css-logical-properties.md) took it past 500 lines with nothing new in it."
+    metrics:
+      scc.code_lines:
+        max: 502
   packages/renderers/sdk/icons.css:
     kind: declarative
     reason: "Each drawn icon's bare glyph default is one percent-encoded SVG data URL (the SDK's bareIconValues, which icons.test.mjs holds it equal to), each straight stroke in it carrying its own one-pixel, non-scaling width. CSS can't split a url() token, and oxfmt can't wrap one."

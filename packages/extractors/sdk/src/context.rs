@@ -72,6 +72,8 @@ pub struct Context {
     environment: BTreeMap<String, String>,
     /// The revision's files in the scope, repository-relative.
     repository_files: OnceLock<Vec<String>>,
+    /// Whether they were given ([`Context::with_files`]) rather than listed by this context.
+    files_given: bool,
     /// Those in the project, project-relative.
     files: OnceLock<Vec<String>>,
     tools: Box<Tools>,
@@ -180,6 +182,8 @@ impl Context {
                 Some(PathBuf::from(file))
             }
         };
+        // A tool named without a directory is found as the runner finds a program, for this run's trust.
+        let lookup = crate::process::Lookup::of(&request);
         Ok(Self {
             extractor: extractor.to_owned(),
             request,
@@ -191,8 +195,9 @@ impl Context {
             listing,
             environment: std::env::vars().collect(),
             repository_files: OnceLock::new(),
+            files_given: false,
             files: OnceLock::new(),
-            tools: Box::new(crate::process::run_invocation),
+            tools: Box::new(move |invocation| crate::process::run_invocation(invocation, &lookup)),
             helpers: Box::new(|| Ok(None)),
             comparisons: None,
             diagnostics: Mutex::default(),
@@ -264,9 +269,18 @@ impl Context {
 
     /// Uses `files` (repository-relative) as the revision's files instead of
     /// walking the root.
-    pub fn with_files(self, files: Vec<String>) -> Self {
-        let _ = self.repository_files.set(files);
+    pub fn with_files(mut self, files: Vec<String>) -> Self {
+        // In place of any listing already made, and of the project's files derived from it.
+        self.repository_files = OnceLock::from(files);
+        self.files = OnceLock::new();
+        self.files_given = true;
         self
+    }
+
+    /// Whether the revision's files were given ([`Context::with_files`]) rather than listed by this context: a bridge
+    /// that hands the request to a program of its own passes a given list on, so the program reads the same files.
+    pub fn files_given(&self) -> bool {
+        self.files_given
     }
 
     /// The name of the extractor this process runs.
@@ -434,8 +448,14 @@ impl Context {
     /// and doesn't report `presence` itself, its `presence`: `absent` when none
     /// exists, else `present`. A `missingInputs` that isn't an array of strings is left as
     /// given, for the runner to report. Fails when none exists but the extractor
-    /// returned items: an absent subject has none. [`crate::serve`] applies it
-    /// to what an extractor returns.
+    /// returned items: an absent subject has none. It is the extraction's
+    /// writer: each number past JavaScript's safe-integer range in its free-form
+    /// data, and each integer [`crate::numbers::parse`] kept, becomes an exact
+    /// number, `{"exactNumber": "9223372036854775807"}`, and a real object that
+    /// looks like one is escaped with `~` ("Exact numbers" and "Reserved forms"
+    /// in the extractions contract). [`crate::serve`] applies it to what
+    /// an extractor returns, and [`crate::testing::extract`] to what a test
+    /// extracts.
     pub fn finish(&self, mut extraction: Value) -> Result<Value> {
         let missing = self.missing_with_anchors(extraction["presence"] == "absent");
         let Some(object) = extraction.as_object_mut() else {
@@ -445,6 +465,7 @@ impl Context {
             missing::add(object, missing);
         }
         self.report_presence(object)?;
+        crate::numbers::write(object);
         Ok(extraction)
     }
 
@@ -653,7 +674,7 @@ impl Context {
     /// Adds text to the diagnostics written to stderr when the extractor finishes, whole, without the credentials of
     /// its URLs: for what a failure says is in the run's log, such as all a failed helper wrote, which
     /// [`Context::diagnose`] would cut to the end of the diagnostics. It comes before the rest of the diagnostics, in
-    /// the order it was added. Its size is what its writer kept, such as a tool's stderr as [`Context::run`] keeps it
+    /// the order it was added. Its size is what its writer kept, such as a tool's stderr as [`crate::ToolCommand`] keeps it
     /// ([`crate::MAX_STDERR`]); the runner keeps the last 1 MiB of an extractor's stderr.
     pub fn diagnose_whole(&self, text: &str) {
         if text.is_empty() {

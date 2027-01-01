@@ -1,5 +1,8 @@
-/** Where the helper's options (`--only`) start in `process.argv`: after Node.js, the helper, the extractor and the checkout. */
-export const HELPER_OPTIONS_START = 4
+/**
+ * Where the checkout is in `process.argv`, after Node.js, the helper and the extractor: when it is given, the helper's
+ * options (`--only`) follow it, else they start there.
+ */
+export const HELPER_CHECKOUT_ARGUMENT = 3
 
 /** TypeScript's "Cannot find module '{0}' or its corresponding type declarations." */
 export const TS_CANNOT_FIND_MODULE = 2307
@@ -32,6 +35,8 @@ export const MINIMUM_NODE = 20
 export const MAX_REQUEST_BYTES = 2 * 1024 * 1024
 /** The largest input file the helper reads; a larger one is a generated or vendored file, not one to extract. */
 export const MAX_INPUT_FILE_BYTES = 32 * 1024 * 1024
+/** How many links one installed package's path may go through before it is refused as a loop, as the system's own limit. */
+export const MAX_INSTALLED_LINKS = 40
 /** How deeply the helper's JSON parser lets a document nest before it refuses it, so none can exhaust the stack. */
 export const MAX_JSON_DEPTH = 64
 

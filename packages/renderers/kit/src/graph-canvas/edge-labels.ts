@@ -44,7 +44,7 @@ export interface EdgeLabelPart {
 }
 
 /** What `edgeLabels` reads from a drawn relationship. */
-export interface LabelledEdge {
+export interface LabeledEdge {
   /** Its drawn key (a rewired relationship draws two). */
   key: string
   /** The card it starts at, as an entity row. */
@@ -58,6 +58,13 @@ export interface LabelledEdge {
   /** Its emphasis as drawn (`DrawnLink.emphasis`): played step by step, its own step's. */
   emphasis: number
 }
+
+/**
+ * `LabeledEdge` under its earlier, UK spelling.
+ *
+ * @deprecated Use `LabeledEdge` (deprecations: renderer-uk-names).
+ */
+export type LabelledEdge = LabeledEdge
 
 /** What `edgeLabels` knows of the drawing. */
 export interface EdgeLabelContext {
@@ -101,19 +108,19 @@ export function labelText(label: Pick<EdgeLabel, 'parts'>): string {
  * unchanged reference never looks removed beside a removed wait. A pair a kind of which no declared vocabulary names
  * (`declaredKindLabels`) carries no label and keeps a route each, as a pair with nothing to say.
  */
-export function edgeLabels(edges: readonly LabelledEdge[], context: EdgeLabelContext): {labels: EdgeLabel[]; merged: ReadonlySet<string>} {
-  const pairs = new Map<string, LabelledEdge[]>()
+export function edgeLabels(edges: readonly LabeledEdge[], context: EdgeLabelContext): {labels: EdgeLabel[]; merged: ReadonlySet<string>} {
+  const pairs = new Map<string, LabeledEdge[]>()
   for (const edge of edges) {
     if (!kindsAmbiguous(context.kindsBetween(edge.fromId, edge.toId))) continue
     const pair = JSON.stringify([edge.fromId, edge.toId])
     pairs.set(pair, [...(pairs.get(pair) ?? []), edge])
   }
-  const tone = (edge: LabelledEdge): EdgeLabelTone => (context.comparing ? (changeTones.get(edge.change) ?? 'muted') : 'muted')
+  const tone = (edge: LabeledEdge): EdgeLabelTone => (context.comparing ? (changeTones.get(edge.change) ?? 'muted') : 'muted')
   const labels: EdgeLabel[] = []
   const merged = new Set<string>()
   for (const members of pairs.values()) {
     if (members.some(member => context.kindLabel(member.kind) === undefined)) continue
-    const alike = new Map<string, LabelledEdge[]>()
+    const alike = new Map<string, LabeledEdge[]>()
     for (const member of members) alike.set(member.change, [...(alike.get(member.change) ?? []), member])
     for (const [carrier, ...others] of alike.values()) {
       if (!carrier) continue

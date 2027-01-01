@@ -52,7 +52,7 @@ const (
 	Text LabelFormat = "text"
 )
 
-// Parts joins runs of code and text into a label and its parts: empty runs are dropped and neighbours in one format
+// Parts joins runs of code and text into a label and its parts: empty runs are dropped and neighbors in one format
 // joined. A label of one format comes back as that format with no parts, and an empty one as neither.
 func Parts(runs ...LabelPart) (label string, format LabelFormat, parts []LabelPart) {
 	for _, run := range runs {
@@ -202,13 +202,16 @@ func itemNamed(name string, evidence []Evidence) string {
 	return fmt.Sprintf("%s (%s:%d)", name, first.Source, first.Location.Line)
 }
 
-// Write writes the normalized extraction to w as JSON, and returns it. A value JSON can't hold (a non-finite number,
-// a channel) is an error naming its item.
+// Write writes the normalized extraction to w as JSON, and returns it as written. It is the extraction's writer: in
+// its items' Data and its Metadata, a number past JavaScript's safe-integer range (an integer of any width, a
+// *big.Int, an integer-valued float, or a json.Number) is an exact number, {"exactNumber": "<text>"}, a real map that
+// looks like one is escaped with ~ ("Exact numbers" in the extractions contract). A value JSON can't hold (a non-finite number, a channel) is an error naming its item.
 func Write(w io.Writer, e Extraction) (Extraction, error) {
 	normalized, err := Normalize(e)
 	if err != nil {
 		return normalized, err
 	}
+	normalized = written(normalized)
 	for _, entity := range normalized.Entities {
 		if _, err := marshal(entity); err != nil {
 			return normalized, unrepresentable(quoted(entity.ID), err)

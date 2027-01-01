@@ -1,6 +1,6 @@
 // The documents the viewer commands print: `view show`, `current`, `refresh` and `screenshot`.
 import Type from 'typebox'
-import {Count, Document, Nullable, Passed} from './cli-common.js'
+import {Count, Document, Nullable, Passed, VersionedDocument} from './cli-common.js'
 import {Closed, define} from './support.js'
 
 // Viewer ---------------------------------------------------------------------------------------------------------
@@ -104,7 +104,10 @@ export const CliScreenshotSchema = define(
             after: Passed('The revision after, or `null` for a scenario.'),
             mode: Nullable(Type.String()),
             progress: Passed('The comparison progress drawn.'),
-            theme: Type.String(),
+            theme: Type.String({
+              description: 'The color mode drawn, `light` or `dark`, under its former name; `colorMode` holds the same.',
+            }),
+            colorMode: Type.Optional(Type.String({description: 'The color mode drawn, `light` or `dark`.'})),
             width: Count,
             height: Count,
             notices: Type.Array(Type.String()),
@@ -129,7 +132,10 @@ export const CliScreenshotSchema = define(
             page: Type.Literal(true),
             viewer: Type.String(),
             projection: Type.String(),
-            theme: Type.String(),
+            theme: Type.String({
+              description: 'The color mode drawn, `light` or `dark`, under its former name; `colorMode` holds the same.',
+            }),
+            colorMode: Type.Optional(Type.String({description: 'The color mode drawn, `light` or `dark`.'})),
             width: Count,
             height: Count,
             notices: Type.Array(Type.String()),
@@ -146,4 +152,75 @@ export const CliScreenshotSchema = define(
     ],
     {description: 'The PNG `projections view screenshot --json` wrote, and what it shows.'},
   ),
+)
+
+/**
+ * The JSON Schema of version 1 of `projections.screenshot`, what `projections view screenshot --json` prints (decision
+ * 0122): version 0's, with the color mode drawn in `colorMode` alone, no longer also in `theme`.
+ */
+export const CliScreenshotV1Schema = define(
+  'cli/screenshot',
+  undefined,
+  Type.Union(
+    [
+      define(
+        'cli/screenshot',
+        'rendered',
+        VersionedDocument(
+          'projections.screenshot',
+          1,
+          {
+            projection: Passed('The projection drawn.'),
+            scenario: Passed('The scenario drawn, or `null`.'),
+            before: Passed('The revision before, or `null`.'),
+            after: Passed('The revision after, or `null` for a scenario.'),
+            mode: Nullable(Type.String()),
+            progress: Passed('The comparison progress drawn.'),
+            colorMode: Type.String({description: 'The color mode drawn, `light` or `dark`.'}),
+            width: Count,
+            height: Count,
+            notices: Type.Array(Type.String()),
+            complete: Type.Optional(
+              Type.Boolean({
+                description:
+                  'False when the renderer did not finish painting in time: the image shows only what it had drawn, and the command fails.',
+              }),
+            ),
+            bytes: Count,
+            defaults: Type.Optional(Type.String({description: 'Which of the projection and revisions came from what the viewer shows.'})),
+          },
+          {description: 'A projection rendered by its renderer.'},
+        ),
+        1,
+      ),
+      define(
+        'cli/screenshot',
+        'page',
+        VersionedDocument(
+          'projections.screenshot',
+          1,
+          {
+            page: Type.Literal(true),
+            viewer: Type.String(),
+            projection: Type.String(),
+            colorMode: Type.String({description: 'The color mode drawn, `light` or `dark`.'}),
+            width: Count,
+            height: Count,
+            notices: Type.Array(Type.String()),
+            bytes: Count,
+          },
+          {description: "The viewer's page, captured with `--page`."},
+        ),
+        1,
+      ),
+      define(
+        'cli/screenshot',
+        'refusal',
+        Closed({error: Type.String()}, {description: 'The viewer refused; the command fails. It has no `format`.'}),
+        1,
+      ),
+    ],
+    {description: 'The PNG `projections view screenshot --json` wrote, and what it shows.'},
+  ),
+  1,
 )

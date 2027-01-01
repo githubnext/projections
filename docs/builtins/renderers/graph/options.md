@@ -78,7 +78,11 @@ the canvas:
   field updates.
 
 - **Size by** shows one compact value (`12K`) beside the kind. The legend names
-  its field. To show units or several numbers, set
+  its field. When a value changes by less than its rounding (2,893 to 2,890
+  files), the card writes both with the digits that tell them apart (`2.893K`,
+  then `2.89K`), in every mode and at every frame, so its number keeps one form
+  and changes once. `projections check` lists such a card as exempt from Neutral
+  endpoints, with the reason. To show units or several numbers, set
   [`metrics`](../../../guides/architecture-card-facts.md#card-header-metrics)
   instead.
 - **Badges** renders a field's values as compact monospace pills beneath the
@@ -90,6 +94,11 @@ the canvas:
   shield-check icon—useful for high-priority facts such as formal verification.
 - **Tags** renders values last as a quiet monospace line without pill borders
   (for example, where a component runs).
+
+A [presentation field](../../../design/presentation-data.md) shown as a badge,
+label, highlight, tag, Size by or header metric is never marked as changed: in
+**Diff** the card shows the After value unmarked, and while scrubbing each
+revision shows its own.
 
 In **Diff**, cards list only changes not shown inline. A list or object with one
 or two edits shows each by path with old and new values

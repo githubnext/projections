@@ -100,6 +100,7 @@ impl Fake {
                             message: format!("{} exited with exit code 1", argv[0]),
                             stdout: failed_build.clone().unwrap().into_bytes(),
                             stderr: Vec::new(),
+                            words: Vec::new(),
                         }
                         .into());
                     }
@@ -109,6 +110,7 @@ impl Fake {
                             message: format!("{} exited with exit code 1", argv[0]),
                             stdout: failed_report.clone().unwrap_or_default().into_bytes(),
                             stderr: failed_helper.clone().unwrap().into_bytes(),
+                            words: Vec::new(),
                         }
                         .into());
                     }
@@ -329,6 +331,7 @@ fn a_failure_is_told_by_its_first_error_even_past_the_end_its_message_keeps() {
             .into(),
         stdout: output.into_bytes(),
         stderr: Vec::new(),
+        words: Vec::new(),
     }
     .into();
     assert_eq!(
@@ -345,6 +348,7 @@ fn an_error_with_an_applications_own_code_is_an_error() {
                   /r/App.csproj : error ERR_CONFIG: The configuration is broken. [/r/App.csproj]\n"
             .to_vec(),
         stderr: Vec::new(),
+        words: Vec::new(),
     }
     .into();
     assert_eq!(
@@ -363,6 +367,7 @@ fn a_warning_that_says_error_is_no_error() {
             message: "dotnet exited with exit code 1".into(),
             stdout: stdout.as_bytes().to_vec(),
             stderr: Vec::new(),
+            words: Vec::new(),
         }
         .into()
     };
@@ -953,4 +958,51 @@ fn a_dotnet_given_by_hand_is_rejected_as_the_input_is() {
         let expected = format!("{:#}", Dotnet::executable(&input).unwrap_err());
         assert_eq!(format!("{:#}", Dotnet::resolve(&cx, given).unwrap_err()), expected, "{given:?}");
     }
+}
+
+#[test]
+fn a_received_path_spelling_holding_the_repository_never_reaches_dotnet() {
+    let scratch = Scratch::temporary("path-spellings").unwrap();
+    let base = projections_extractor_sdk::canonical(&scratch.0).unwrap();
+    let (root, machine, helpers) = (base.join("repository"), base.join("machine"), base.join("collectors"));
+    fs::create_dir_all(root.join("bin")).unwrap();
+    fs::create_dir_all(&machine).unwrap();
+    let dotnet = machine.join(format!("dotnet{}", std::env::consts::EXE_SUFFIX));
+    fs::write(&dotnet, "").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&dotnet, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    fs::create_dir_all(helpers.join("helpers").join("dotnet-programs")).unwrap();
+    fs::write(helpers.join("helpers").join("dotnet-programs").join("program.dll"), "").unwrap();
+    // A second spelling, granted, holding the repository's `bin` (on Windows, the one a child would see).
+    let definition = json!({"id": "dotnet-public-api", "extractor": "dotnet-public-api", "execution": {"environment": ["Path"]}});
+    let both = std::env::join_paths([root.join("bin"), machine.clone()])
+        .unwrap()
+        .into_string()
+        .unwrap();
+    let environments = Arc::new(Mutex::new(Vec::new()));
+    let recorded = environments.clone();
+    let cx = Context::new("dotnet-public-api", testing::request(&root, definition, false))
+        .unwrap()
+        .with_environment(BTreeMap::from([
+            ("PATH".to_owned(), machine.to_string_lossy().into_owned()),
+            ("Path".to_owned(), both),
+        ]))
+        .with_files(vec![])
+        .with_helpers(move || Ok(Some(helpers.clone())))
+        .with_tools(move |invocation| {
+            recorded.lock().unwrap().push(invocation.environment.clone());
+            Ok(Output {
+                stdout: String::new(),
+                stderr: String::new(),
+            })
+        });
+    let _ = reading_program(&cx, &CONTRACT, "program.dll");
+    let environments = environments.lock().unwrap();
+    let environment = environments.first().expect("dotnet ran");
+    let spellings: Vec<&String> = environment.keys().filter(|name| name.eq_ignore_ascii_case("PATH")).collect();
+    assert_eq!(spellings, ["PATH"], "{environment:?}");
+    assert!(!environment["PATH"].contains(&*root.to_string_lossy()), "{environment:?}");
 }

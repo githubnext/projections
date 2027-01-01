@@ -44,7 +44,7 @@
     {
       "id": "field-presence",
       "title": "Fields gained, lost and changed",
-      "description": "One link gains an aliases list and its relationship an optional flag, another loses its deprecated flag, and a third changes its transport: a gained field shows only its new value, a lost one only its old value struck, and only the changed one reads old \u2192 new.",
+      "description": "One link gains an aliases list and its relationship an optional flag, another loses its deprecated flag, and a third changes its transport: a gained field shows only its new value, a lost one only its old value struck, and only the changed one reads old → new.",
       "renderer": "graph",
       "before": "fixtures/field-presence-before.json",
       "after": "fixtures/field-presence-after.json"
@@ -1236,6 +1236,63 @@
       }
     },
     {
+      "renderer": "graph",
+      "id": "size-within-rounding",
+      "title": "A card's number changes by less than its rounding",
+      "description": "Cards are sized by their files, and fixtures goes from 2,893 to 2,890 files, both 2.9K. The card writes the two values as precisely as it takes to tell them apart, 2.893K at Before and 2.89K at After, in one form at every frame: the number changes once, while its step plays, the old value giving way to the new, so the change never reads as 2.9K to 2.9K.",
+      "presentation": {
+        "rendererOptions": {
+          "sizeBy": "/data/files"
+        }
+      },
+      "before": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "fixtures",
+            "kind": "path",
+            "label": "fixtures/**",
+            "data": {
+              "files": 2893
+            }
+          },
+          {
+            "id": "other",
+            "kind": "path",
+            "label": "docs/**",
+            "data": {
+              "files": 14
+            }
+          }
+        ],
+        "relationships": []
+      },
+      "after": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "fixtures",
+            "kind": "path",
+            "label": "fixtures/**",
+            "data": {
+              "files": 2890
+            }
+          },
+          {
+            "id": "other",
+            "kind": "path",
+            "label": "docs/**",
+            "data": {
+              "files": 14
+            }
+          }
+        ],
+        "relationships": []
+      }
+    },
+    {
       "renderer": "architecture",
       "id": "architecture-icons",
       "title": "Card icons",
@@ -2091,6 +2148,14 @@
       "after": "fixtures/aspire-branches-after.json"
     },
     {
+      "renderer": "architecture",
+      "id": "container-images",
+      "title": "Container images: a base image unpinned and a check dropped",
+      "description": "What container-images reads from a synthetic storefront's Dockerfile and worker Containerfile: the build stage's node image moves to another digest, caddy is bumped and the health check's checksum changes under the same version, jq is installed, and the worker builds on python:latest, drops its migration tool's checksum check and unpins libpq. Each stage builds on its image, and how it pins it is on that relationship.",
+      "before": "fixtures/container-images-before.json",
+      "after": "fixtures/container-images-after.json"
+    },
+    {
       "renderer": "infrastructure",
       "id": "terraform-database-replacement",
       "title": "Terraform: the database is replaced",
@@ -2121,6 +2186,14 @@
       "description": "A private-endpoints subnet with its network security group and a Key Vault private endpoint arrive in the virtual network; the VM is resized and the vault closes public access.",
       "before": "fixtures/azure-before.json",
       "after": "fixtures/azure-after.json"
+    },
+    {
+      "renderer": "infrastructure",
+      "id": "crd-int64-maximum",
+      "title": "Kubernetes: a CRD field's bound takes int64's range",
+      "description": "A CustomResourceDefinition read by kubernetes-resources: a job's priority, an int64, raises its maximum from 1000 to 9223372036854775807, past JavaScript's safe-integer range, so the extraction writes it as an exact number, and its timeout's maximum rises from 3600 to 86400. The card lists both changes with their exact old and new values.",
+      "before": "fixtures/crd-int64-before.json",
+      "after": "fixtures/crd-int64-after.json"
     },
     {
       "renderer": "infrastructure",

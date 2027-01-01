@@ -72,4 +72,55 @@ impl Runner {
     pub(super) fn node_module(&self) -> Option<PathBuf> {
         crate::node::directory_in(&self.cache_base().ok()?).ok()
     }
+
+    /// The Java extractor SDK's jar ([`crate::java::jar_in`]), unpacked in this runner's cache, when a custom
+    /// extractor's `argv` takes it on its class path ([`crate::java::takes_class_path`]) and the launcher options its
+    /// `environment` passes name none, or the failure that says this CLI was built without it. Interim,
+    /// `.decisions/0091-sdks-bundled-until-their-registry-publishes.md`.
+    pub(super) fn java_sdk(
+        &self,
+        custom: bool,
+        argv: &[String],
+        environment: &BTreeMap<String, String>,
+    ) -> anyhow::Result<Option<PathBuf>> {
+        use anyhow::Context as _;
+        let options = environment.get(crate::java::OPTIONS_VARIABLE).map(String::as_str);
+        if !custom || !crate::java::takes_class_path(argv) || crate::java::options_name_class_path(options) {
+            return Ok(None);
+        }
+        let jar = crate::java::jar_in(self.cache_base().ok().as_deref())?.context(crate::java::MISSING)?;
+        Ok(Some(jar))
+    }
+
+    /// The Swift extractor SDK's package ([`crate::swift::package_in`]), unpacked in this runner's cache and named in
+    /// `environment`'s [`crate::swift::VARIABLE`], when a custom extractor's `argv` builds and runs a package
+    /// ([`crate::swift::runs_package`]) and its environment names no SDK of its own, which comes first; or the failure
+    /// that says this CLI has no copy of it. Interim, `.decisions/0091-sdks-bundled-until-their-registry-publishes.md`.
+    pub(super) fn swift_sdk(
+        &self,
+        custom: bool,
+        argv: &[String],
+        environment: &mut BTreeMap<String, String>,
+    ) -> anyhow::Result<Option<PathBuf>> {
+        use anyhow::Context as _;
+        let own = environment.get(crate::swift::VARIABLE).is_some_and(|value| !value.is_empty());
+        if !custom || !crate::swift::runs_package(argv) || own {
+            return Ok(None);
+        }
+        let package = crate::swift::package_in(self.cache_base().ok().as_deref())?.context(crate::swift::MISSING)?;
+        environment.insert(crate::swift::VARIABLE.to_owned(), package.to_string_lossy().into_owned());
+        Ok(Some(package))
+    }
+}
+
+/// `argv` building with SwiftPM in the projection's extractor cache, else this run's `temporary` directory, never the
+/// examined repository, when it is a custom extractor's `swift run` ([`crate::swift::built_in`]), with whichever SDK.
+pub(super) fn swift_build<'a>(
+    argv: &'a [String],
+    custom: bool,
+    caches: &crate::toolchain_caches::Lease,
+    temporary: Option<&super::temporary::Temporary>,
+) -> anyhow::Result<std::borrow::Cow<'a, [String]>> {
+    let cache = caches.extractor_cache().or(temporary.map(super::temporary::Temporary::path));
+    crate::swift::built_in(argv, custom && crate::swift::runs_package(argv), cache)
 }

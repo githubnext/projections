@@ -136,7 +136,8 @@ pub(crate) fn presentation_defaults(value: &Value) -> Result<Value> {
 /// never changes it.
 pub fn recorded_definition(definition: &Value) -> Value {
     let mut recorded = definition.clone();
-    let Some(extractor) = definition["extractor"].as_str() else {
+    // A scripted built-in (`{builtin, script}`) reads with its built-in's words too.
+    let Some(extractor) = crate::extractors::builtin(definition) else {
         return recorded;
     };
     if let Some((singular, plural)) = crate::extractors::noun(extractor)

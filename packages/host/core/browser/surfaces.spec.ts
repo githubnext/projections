@@ -54,6 +54,30 @@ const tokenValue = (page: Page, name: string) =>
   page.evaluate(value => (globalThis as unknown as {__pj: {token: (name: string) => number[]}}).__pj.token(value), name)
 
 /**
+ * Waits until the animations and transitions in the regions `tintedRegions` reads have ended, and those any of them
+ * started in turn: a fill read mid-transition is a blend of two tokens. None running counts only once it holds after the
+ * next frame too, which starts a transition a style change still due (a slow runner's hover leaving) brings.
+ */
+const settled = (page: Page) =>
+  page.evaluate(async scopes => {
+    const running = () =>
+      [...document.querySelectorAll(scopes)]
+        .flatMap(element => element.getAnimations({subtree: true}))
+        .filter(animation => animation.playState !== 'finished')
+    const nextFrame = () =>
+      new Promise<void>(resolve => {
+        requestAnimationFrame(() => resolve())
+      })
+    for (;;) {
+      for (let animations = running(); animations.length; animations = running()) {
+        await Promise.allSettled(animations.map(animation => animation.finished))
+      }
+      await nextFrame()
+      if (running().length === 0) return
+    }
+  }, regionSelectors)
+
+/**
  * Every element in the chrome's views, detail card, legend and notices whose fill is a change `-muted` color (its
  * background color, or a background image over the raised surface) or the lens's muted selection, with the edge
  * colors it draws: its borders, outline and box shadows.
@@ -128,9 +152,11 @@ for (const scheme of ['light', 'dark'] as const) {
     // The detail card: a raised card, its header a band.
     await page.locator('.ph-table-view tbody [data-row-id] button').first().click()
     await expect(page.locator('.ph-detail-card')).toBeVisible()
-    // Off the selected row, so its fill is the selection's, not a hover's mid-transition.
+    // Off the selected row, so its fill is the selection's, once its hover's transition has ended: a fixed wait read a
+    // slow runner's row mid-blend, a tint no token has.
     await page.mouse.move(0, 0)
-    await page.waitForTimeout(300)
+    await expect(page.locator('.ph-table-view tbody [data-row-id]:hover')).toHaveCount(0)
+    await settled(page)
     const details = await paint(page.locator('.ph-detail-card'))
     expect(details.background).toEqual(raised)
     expect(details.top).toEqual(divider)

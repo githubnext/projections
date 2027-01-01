@@ -1,7 +1,7 @@
 //! The record of the programs this extractor process started through [`super::launch`]: each program as started, why,
 //! the directory it ran in and how it ended, which the extractor reports as `started` when the runner asks
-//! ([`REPORT_STARTED`], docs/contracts/extractor-started.md). It is an audit trail of our own
-//! code, not a guarantee: what those programs start is invisible to it.
+//! ([`REPORT_STARTED`], docs/contracts/extractor-started.md). It is an audit trail of that
+//! code, not a guarantee: what those programs start in turn is invisible to it.
 
 use serde_json::{Map, Value, json};
 use std::{

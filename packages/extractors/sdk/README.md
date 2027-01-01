@@ -127,8 +127,8 @@ example with tests.
   examined repository, the directory it runs in or the checkout either is in,
   and on Windows only as an `.exe`. Under `--trust` on Windows, a batch file
   (`npm.cmd`) runs as the runner starts one.
-- `launch`: Projections' own code starts programs only through one place per
-  language, so a run lists what our code started. In this SDK that place is
+- `launch`: the Rust SDK and the Rust built-ins start programs through one
+  recorded place, so a run lists what that code started. That place is
   `launch::launch`, which `cx.tool` and the SDK's own Git start through; use it
   directly only for what `cx.tool` can't run, such as a server the extractor
   speaks to while it runs. Each start is recorded (program, purpose, directory,

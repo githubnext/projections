@@ -1,10 +1,10 @@
-//! Projections' own code starts programs only through one place per language, so a run lists what our code started.
-//! In the Rust SDK that place is [`launch`]: the tool runner behind [`crate::Context::tool`], the SDK's own Git, and a
+//! The Rust SDK and the Rust built-ins start programs through one recorded place, so a run lists what that code
+//! started. That place is [`launch`]: the tool runner behind [`crate::Context::tool`], the SDK's own Git, and a
 //! program an extractor speaks to while it runs (an MCP server) all start through it. Each start is recorded
 //! ([`started`]), and when the runner asks ([`REPORT_STARTED`]) the extractor reports the record beside its extraction
 //! or failure report as `started`, which the runner adds to its own (`--verbose`, and a failed extraction's log). The
-//! record is an audit trail of our own code, not a guarantee: what those programs start, and what third-party libraries
-//! start internally, is invisible to it.
+//! record is an audit trail of that code, not a guarantee: what those programs start in turn, and what third-party
+//! libraries start internally, is invisible to it.
 //!
 //! Run a tool with [`crate::Context::tool`]: it checks trust, gives the tool its environment and bounds its output.
 //! Use [`launch`] itself only for what that can't run, such as a program the extractor speaks to while it runs.

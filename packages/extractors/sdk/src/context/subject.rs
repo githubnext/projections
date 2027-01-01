@@ -62,10 +62,21 @@ impl Context {
     /// lists them. One that matches none is a missing input when no anchor
     /// exists, as [`Context::subject_exists`] records it. Like a
     /// path anchor, a pattern without a wildcard outside a declared scope is an
-    /// error; one with a wildcard is matched within the scope.
+    /// error; one with a wildcard is matched within the scope. Its `.` and `..`
+    /// steps are resolved by their text, as a path anchor's are, and one that
+    /// climbs above the repository is an error.
     pub fn subject_matches(&self, pattern: &str, files: &[String]) -> Result<bool> {
         let original = pattern;
-        let pattern = &anchor_name(pattern, true)?;
+        let mut pattern = anchor_name(pattern, true)?;
+        if pattern.split('/').any(|step| step == "." || step == "..") {
+            self.anchor_path(original, &pattern)?;
+            pattern = crate::paths::lexical(&pattern);
+            ensure!(
+                !pattern.is_empty(),
+                say(messages::ANCHOR_INVALID, &[("anchor", &quoted(&Value::from(original)))])
+            );
+        }
+        let pattern = &pattern;
         self.require_in_scope(original, pattern, true)?;
         let glob = crate::glob(pattern)?;
         let matches = files.iter().any(|file| glob.is_match(file));
@@ -203,12 +214,14 @@ impl Context {
 }
 
 /// An anchor as the extraction names it: without a leading `./` or a trailing `/`; `""` for the project itself, which
-/// only a path anchor (`glob` false) may name, as `""` itself. One that is blank otherwise, or absolute, is an error; a
-/// path anchor may leave the project with `..`, but not the repository, which [`Context::subject_exists`] checks.
+/// only a path anchor (`glob` false) may name, as `""` itself. One that holds a `\`, as no declared path may
+/// ([`crate::declared`]), is blank otherwise, or is absolute, is an error; an anchor may leave the project with `..`,
+/// but not the repository, which [`Context::subject_exists`] and [`Context::subject_matches`] check.
 fn anchor_name(anchor: &str, glob: bool) -> Result<String> {
     if anchor.is_empty() && !glob {
         return Ok(String::new());
     }
+    crate::declared(anchor)?;
     let invalid = || say(messages::ANCHOR_INVALID, &[("anchor", &quoted(&Value::from(anchor)))]);
     ensure!(!anchor.trim().is_empty(), invalid());
     if anchor.starts_with('/') {

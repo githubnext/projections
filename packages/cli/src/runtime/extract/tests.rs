@@ -35,3 +35,31 @@ fn a_scripted_built_in_reads_what_the_built_in_reads_unless_its_definition_decla
     scripted["execution"] = json!({"scope": [".github/workflows"]});
     assert_eq!(effective_scope(&scripted), Some(vec![".github/workflows".to_owned()]));
 }
+
+#[test]
+fn a_built_in_input_path_it_cant_be_scoped_to_fails_rather_than_widening_its_scope() {
+    let scoped = |document: &str| json!({"id": "api", "extractor": "openapi-spec", "inputs": {"document": document}});
+    // A declared path's `..` is resolved by its text.
+    assert_eq!(
+        effective_scope(&scoped("api/../openapi.yaml")),
+        Some(vec!["openapi.yaml".to_owned()])
+    );
+    for (document, message) in [
+        (
+            "api\\openapi.yaml",
+            "inputs: Use / to separate the folders of a declared path, not \\: api\\openapi.yaml",
+        ),
+        ("../openapi.yaml", "inputs name ../openapi.yaml, which leaves the repository"),
+    ] {
+        let definition = scoped(document);
+        let error = crate::project::check(&definition).unwrap_err();
+        assert_eq!(crate::artifact::error_pointer(&error).as_deref(), Some("/inputs"), "{document}");
+        assert!(format!("{error:#}").starts_with(message), "{document}: {error:#}");
+        // Were it run unchecked, it would read nothing, never the whole revision.
+        assert_eq!(
+            effective_scope(&definition),
+            Some(vec![super::super::scope::NOTHING.to_owned()]),
+            "{document}"
+        );
+    }
+}

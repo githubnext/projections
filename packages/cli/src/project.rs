@@ -9,7 +9,7 @@
 //! with it. [`resolve`] turns one into a repository-relative path.
 //! See docs/runner/execution.md#nested-projects.
 
-use anyhow::{Result, bail, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use serde_json::Value;
 use std::{path::Path, sync::OnceLock};
 
@@ -102,6 +102,24 @@ pub fn resolve(relative: &str) -> Result<String> {
     projections_extractor_sdk::project_path(prefix(), relative)
 }
 
+/// The files a built-in's inputs name, repository-relative, when it reads only
+/// those: the scope it applies when its definition declares none, or `None`.
+/// Fails when one holds a `\`, as no declared path may, or leaves the
+/// repository: a scope that can't apply is never widened to the whole revision.
+pub fn implied_scope(definition: &Value) -> Result<Option<Vec<String>>> {
+    let Some(named) = crate::extractors::builtin(definition).and_then(|builtin| crate::extractors::scope(builtin, &definition["inputs"]))
+    else {
+        return Ok(None);
+    };
+    let mut resolved = Vec::new();
+    for path in named {
+        crate::artifact::declared(&path, "inputs")?;
+        let within = resolve(&path);
+        resolved.push(within.with_context(|| format!("inputs name {path}, which leaves the repository"))?);
+    }
+    Ok(Some(resolved))
+}
+
 /// Fails, naming the field, when a path a definition declares (its sources,
 /// comparator file, renderer bundle or scope) leaves the repository from this
 /// project.
@@ -129,6 +147,14 @@ pub fn check(definition: &Value) -> Result<()> {
     }
     for (index, path) in definition["execution"]["scope"].as_array().into_iter().flatten().enumerate() {
         paths.push((format!("/execution/scope/{index}"), path));
+    }
+    // The files a built-in's inputs name scope it, so one it can't be scoped to fails here rather than widening it.
+    if let Err(error) = implied_scope(definition) {
+        return Err(crate::artifact::FieldError {
+            pointer: "/inputs".into(),
+            message: format!("{error:#}"),
+        }
+        .into());
     }
     for (pointer, path) in paths {
         let path = path.as_str().unwrap_or_default();

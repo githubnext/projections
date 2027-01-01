@@ -63,6 +63,35 @@ pub fn exported_path(recorded: &str) -> String {
     recorded.replace(EXPORTED_SEPARATORS, "/")
 }
 
+/// Fails, with the shared words saying to use `/`, when `declared`, a path as a definition declares it (an input, a
+/// subject anchor or a scope), holds a `\`. A declared path has `/` as its only separator on every system, so a `\`
+/// is refused rather than read as a separator on Windows and a file-name character elsewhere. Only declared paths are
+/// held to it: a file the revision lists may hold a `\` in its name where the system allows one, and a path a tool
+/// recorded in a file it exported keeps either separator ([`exported_path`]).
+pub fn declared(declared: &str) -> Result<()> {
+    ensure!(
+        !declared.contains('\\'),
+        crate::say::say(crate::contract::messages::PATH_BACKSLASH, &[("path", declared)])
+    );
+    Ok(())
+}
+
+/// `pattern`, a path or glob in the project, with its `.` steps dropped and each `..` resolved against the step before
+/// it, by their text alone; the `..` steps that climb out of the project stay at its start.
+pub(crate) fn lexical(pattern: &str) -> String {
+    let mut steps: Vec<&str> = Vec::new();
+    for step in pattern.split('/') {
+        match step {
+            "" | "." => {}
+            ".." if steps.last().is_some_and(|last| *last != "..") => {
+                steps.pop();
+            }
+            step => steps.push(step),
+        }
+    }
+    steps.join("/")
+}
+
 /// `relative`, a path in the project `project` (repository-relative, empty for
 /// the repository's root), as a repository-relative `/`-separated path, joined
 /// lexically: `.` and empty segments drop, and each `..` climbs one directory,

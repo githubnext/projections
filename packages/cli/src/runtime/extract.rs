@@ -546,32 +546,25 @@ pub fn determinism(definition: &Value) -> projections_extractor_sdk::Determinism
 /// built-in's scope, so a script that changes nothing reads what the built-in
 /// does; one that reads more declares it. Its paths are relative to the project;
 /// one that resolves to the repository's root means the whole revision (`None`).
+/// Loading a definition checks its paths ([`crate::project::check`]), so one
+/// still refused here ([`crate::project::implied_scope`]) reads nothing rather than everything.
 pub fn effective_scope(definition: &Value) -> Option<Vec<String>> {
     let builtin = extractors::builtin(definition);
     if definition_scope(definition).is_none() && builtin.is_some_and(|id| extractors::reads_beyond_project(id, &definition["inputs"])) {
         return None;
     }
-    let paths = definition_scope(definition)
-        .or_else(|| {
-            let builtin = builtin?;
-            let scope = extractors::scope(builtin, &definition["inputs"])?;
-            artifact::scope(&json!(scope)).ok().map(|value| {
-                value
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|path| path.as_str().map(str::to_owned))
-                    .collect()
-            })
-        })
-        .or_else(|| (!crate::project::prefix().is_empty()).then(|| vec![".".to_owned()]))?;
-    let mut resolved = Vec::new();
-    for path in paths {
-        let path = crate::project::resolve(&path).ok()?;
-        if path.is_empty() {
-            return None;
+    let resolved: Result<Vec<String>> = match definition_scope(definition) {
+        Some(paths) => paths.iter().map(|path| crate::project::resolve(path)).collect(),
+        // Else the nested project itself, or at the repository's root the whole revision.
+        None => {
+            crate::project::implied_scope(definition).map(|implied| implied.unwrap_or_else(|| vec![crate::project::prefix().to_owned()]))
         }
-        resolved.push(path);
+    };
+    let Ok(mut resolved) = resolved else {
+        return Some(vec![super::scope::NOTHING.to_owned()]);
+    };
+    if resolved.iter().any(String::is_empty) {
+        return None;
     }
     resolved.sort();
     resolved.dedup();

@@ -5,9 +5,12 @@ settled decisions it changes are restated in the decision-records reset, not
 here.
 
 Projections runs a repository's projections as a test runner runs its tests:
-whether to run them at all is the host's choice. Every program Projections
-starts goes through one place in each language, so a run can say what it
-started. That record is for auditing; it isn't a guarantee.
+whether to run them at all is the host's choice.
+
+Separately, for auditing: Projections' own code starts programs only through one
+place per language, so a run lists what our code started. What those programs
+start in turn, and what a third-party extension or library starts internally, is
+invisible to it.
 
 ## Why
 
@@ -67,27 +70,30 @@ What stays exactly as it is:
   projects only the commit it checked out
   ([0003](../../.decisions/0003-ci-job-projects-own-commit.md)).
 
-## Knowing what ran
+## What our code started
 
-Running code is special even when we can't promise anything about it, so
-Projections is built to know when it does it:
+Running code is special even when we can't promise anything about it.
+Projections' own code starts programs only through one place per language, so a
+run lists what our code started:
 
-- **One chokepoint per language.** The CLI starts every process through its
-  runner, and each extractor SDK starts every program through its tool API
-  (`Context::tool` in Rust, and the equivalent in each SDK). Nothing in
-  Projections' own code starts a process any other way.
-- **A record of each start.** For each program started, the record keeps the
-  program as it was resolved, why it was started, the directory it ran in and
-  how it ended. An SDK reports its starts with its result, and the runner merges
-  them with its own. `--verbose` prints them, and the run's log keeps them.
-- **A lint keeps it that way.** Clippy's `disallowed-methods` and
+- **One chokepoint per language.** In the CLI, that's its runner. In each
+  extractor SDK, it's its tool API (`Context::tool` in Rust, and the equivalent
+  in each SDK).
+- **A list of what our code started.** For each program our code started, it
+  records the program as it was resolved, why it was started, the directory it
+  ran in and how it ended. An SDK reports what it started with its result, and
+  the runner merges that with its own list. `--verbose` prints the list, and the
+  run's log keeps it.
+- **A lint keeps our code in the chokepoint.** Clippy's `disallowed-methods` and
   `check:processes`, modelled on [`check:network`](network-inventory.md), flag a
-  process start outside the chokepoint in any language Projections ships.
+  process start outside the chokepoint in our own code, in every language
+  Projections ships.
 
-This is a record, not a sandbox. An extractor you write can start processes
-however it likes, and the programs it starts can start others. The record says
-what Projections' own code started and why, which is what you need to audit a
-run, and it claims nothing more.
+This is only about our own code. What a listed program starts in turn is
+invisible to it, and so is whatever a third-party extension or library starts
+internally, including an extractor you write that doesn't use the SDK's tool
+API. The list is an audit trail of our code, not an account of everything a run
+starts, and it isn't a boundary.
 
 ## Migration
 

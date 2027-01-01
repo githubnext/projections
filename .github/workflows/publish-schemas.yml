@@ -162,13 +162,13 @@ jobs:
             echo "A prerelease: the schemas at their IDs are unchanged."
             exit 0
           fi
-          # Only the newest stable release of its major version replaces them: an older release published again, or
-          # one whose run finished after a newer release's, leaves the newer release's schemas at their IDs.
-          major=${TAG%%.*}
+          # Only the newest stable release replaces them: an older release published again, or one whose run finished
+          # after a newer release's, leaves the newer release's schemas at their IDs. Of every major version: a schema's
+          # major isn't the CLI's, so releases of different CLI majors publish the same IDs.
           newest=$(gh release list --repo "$REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1000 \
-            --json tagName --jq '.[].tagName' | { grep -E "^${major}\.[0-9]+\.[0-9]+$" || true; } | sort -V | tail -n 1)
+            --json tagName --jq '.[].tagName' | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V | tail -n 1)
           if [ "$newest" != "$TAG" ]; then
-            echo "::notice title=Schemas at their IDs unchanged::${newest:-No stable release} is the newest stable $major release, not $TAG, so the schemas at their IDs stay as they are."
+            echo "::notice title=Schemas at their IDs unchanged::${newest:-No stable release} is the newest stable release, not $TAG, so the schemas at their IDs stay as they are."
             exit 0
           fi
           az storage blob upload-batch --auth-mode login --account-name "$ACCOUNT" --destination "$CONTAINER" \

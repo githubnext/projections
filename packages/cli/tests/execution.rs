@@ -693,6 +693,16 @@ fn ci_artifact_comparators_come_from_the_definition_commit_or_its_verified_copy(
     let judged = imported.compare("probe", &before, &revision).unwrap();
     assert_eq!(judged["comparator"], expected["comparator"]);
     assert!(judged["notices"].to_string().contains("changes the comparator"));
+    // Recorded as an entry too, in the CLI's words.
+    let entries = judged["noticeEntries"].as_array().unwrap();
+    assert_eq!(
+        entries.last().unwrap()["words"],
+        json!([{"id": "cli.comparator-file-changed", "args": {"projection": "probe"}}])
+    );
+    assert_eq!(
+        entries.last().unwrap()["message"],
+        "The head changes the comparator file for probe."
+    );
     let other = pack(&before, rules, b"other");
     let mismatch = repository
         .runner()
@@ -1237,7 +1247,15 @@ fn ci_artifacts_join_a_pull_requests_merge_commit_and_say_what_ci_has_not_projec
     assert!(compared.notices.contains(&pending), "{:?}", compared.notices);
     // The run recorded that it didn't produce another projection at the merge commit, and why.
     runner.show("files", &merge, None).unwrap();
-    let notices = runner.take_ci_notices();
+    let said = runner.take_ci_notices();
+    assert_eq!(
+        said[0].words(),
+        Some(
+            &json!([{"id": "cli.extracted-here", "args": {"projection": "files", "commit": short(&merge),
+            "reason": "run 4300 didn't produce it (BUILD_OUTPUTS_UNAVAILABLE: no file matches out/*.csv)"}}])
+        )
+    );
+    let notices: Vec<&str> = said.iter().map(|notice| notice.english()).collect();
     assert_eq!(
         notices,
         [format!(
@@ -1361,7 +1379,8 @@ fn a_projections_workflow_only_on_a_branch_is_named_rather_than_blamed_on_a_path
             .with_ci_artifacts(Vec::new(), true, workflows);
         let document = runner.show("probe", &first, None).unwrap();
         let calls = fs::read_to_string(bin.path().join("calls.log")).unwrap();
-        (document, runner.take_ci_notices(), calls)
+        let notices: Vec<String> = runner.take_ci_notices().iter().map(|notice| notice.english().to_owned()).collect();
+        (document, notices, calls)
     };
     let notice = |reason: &str| {
         format!(
@@ -3209,6 +3228,60 @@ fn build_outputs_are_read_in_place_though_git_ignores_them() {
             .any(|text| text.as_str().unwrap().contains("execution.buildOutputs (ignored/*.txt)")),
         "{}",
         document["provenance"]["limitations"]
+    );
+}
+
+#[test]
+fn provenance_records_each_limitation_as_an_entry_in_the_clis_words() {
+    let (repository, _) = with_build_outputs();
+    let warned = r#"{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"one","kind":"item","label":"one"}],"relationships":[],"warnings":[{"message":"skipped a.sql"}]}"#;
+    fs::create_dir_all(repository.path().join(".projections/warned")).unwrap();
+    fs::write(
+        repository.path().join(".projections/warned/projection.json"),
+        serde_json::to_vec(&json!({"id":"warned","renderer":"graph",
+            "extractor":{"command":["/bin/sh","-c",format!("printf '%s' '{warned}'")]},
+            "execution":{"buildOutputs":["ignored/*.txt"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let runner = repository.runner();
+    // Its entries are its limitations, in order: each the same English, with the words the CLI said it in.
+    let words = |document: &Value| {
+        let provenance = &document["provenance"];
+        let entries = provenance["limitationEntries"].as_array().unwrap();
+        let english: Vec<&Value> = entries.iter().map(|entry| &entry["message"]).collect();
+        assert_eq!(english, provenance["limitations"].as_array().unwrap().iter().collect::<Vec<_>>());
+        assert!(
+            entries.iter().all(|entry| entry["words"].as_array().unwrap().len() == 1),
+            "{entries:?}"
+        );
+        entries.iter().map(|entry| entry["words"][0].clone()).collect::<Vec<Value>>()
+    };
+    let document = runner.show("warned", "working-tree", None).unwrap();
+    let said = words(&document);
+    assert_eq!(said[0], json!({"id": "cli.isolation", "args": {"isolation": "none"}}));
+    assert_eq!(said[1], json!({"id": "cli.toolchains-not-pinned", "args": {}}));
+    assert!(
+        said.contains(&json!({"id": "cli.build-outputs-read", "args": {"count": 1, "globs": ["ignored/*.txt"]}})),
+        "{said:?}"
+    );
+    assert!(
+        said.contains(&json!({"id": "cli.extractor-warned", "args": {"warning": "skipped a.sql"}})),
+        "{said:?}"
+    );
+    assert!(
+        document["provenance"]["limitations"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("The extractor warned: skipped a.sql"))
+    );
+    fs::write(repository.path().join("ignored/second.txt"), "more").unwrap();
+    let document = runner.show("warned", "working-tree", None).unwrap();
+    assert!(words(&document).contains(&json!({"id": "cli.build-outputs-read", "args": {"count": 2, "globs": ["ignored/*.txt"]}})));
+    assert!(
+        document["provenance"]["limitations"]
+            .to_string()
+            .contains("Read 2 files matching execution.buildOutputs (ignored/*.txt)")
     );
 }
 

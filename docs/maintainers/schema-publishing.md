@@ -15,6 +15,20 @@ There are two ways to host them, with the same URLs:
   Moving to it is a DNS change: point the name at Front Door instead of GitHub
   Pages.
 
+## Replacing a field
+
+Schemas evolve additively within a major version
+([0212](../../.decisions/0212-schemas-evolve-additively.md)), so a field in a
+published schema is replaced in three steps:
+
+1. **Readers first.** Readers accept both the old and the new form, while
+   writers keep writing the old one.
+2. **Writers switch.** In a later release, writers write only the new form.
+   Readers still accept the old one, which the schema marks `deprecated` and
+   `packages/schemas/removed-in-v1.json` lists with its replacement and upgrade.
+3. **The next major leaves it out.** Code for that version reads older documents
+   through one upgrade step at its edge.
+
 ## GitHub Pages
 
 ### How a release publishes
@@ -110,21 +124,31 @@ workflow announces a release. You can also run it manually from the Actions tab
 — useful for republishing or for the initial publish right after provisioning —
 by choosing the release tag under **Use workflow from** and passing it as `tag`.
 
-The workflow runs three steps:
+The workflow runs three steps in two jobs, so no code from the release runs
+while a job can get the `schemas` environment's OIDC token:
 
-1. **Validate the committed schemas.** It runs
-   `node packages/schemas/scripts/publication.mjs` (the same check `npm test`
-   runs) to verify every `$id` and `$ref` points to the schemas host, every
-   reference resolves, and the committed files match what the TypeBox sources
-   generate.
+1. **Validate and stage the committed schemas.** A job with only read access to
+   the repository runs `node packages/schemas/scripts/publication.mjs` (the same
+   check `npm test` runs) to verify every `$id` and `$ref` points to the schemas
+   host, every reference resolves, and the committed files match what the
+   TypeBox sources generate. It stages the files to publish and uploads them as
+   the run's `schemas` artifact.
+
+The publish job, in the `schemas` environment, checks out nothing: it downloads
+that artifact, signs in to Azure and uploads the files.
+
 2. **Upload immutable snapshots.** Each schema is uploaded to
    `<name>/v<major>/<release>.json` with a one-year immutable cache header.
    Snapshots are never overwritten — if a snapshot already exists with different
    content, the job fails.
 3. **Update the rolling major-version files.** For stable releases (any version
    without a prerelease suffix, such as `0.2.0`), it updates each
-   `<name>/v<major>.json` with a five-minute cache header. Prereleases like
-   `0.3.0-beta.1` only write snapshots.
+   `<name>/v<major>.json` with a five-minute cache header, but only when the
+   release is the newest stable release. An older release published again, or
+   one whose run finishes after a newer release's, leaves the newer release's
+   files in place. That holds across CLI major versions too, since a schema's
+   major version isn't the CLI's. A patch to an older CLI major publishes its
+   snapshots only. Prereleases like `0.3.0-beta.1` only write snapshots.
 
 The workflow never deletes blobs. Until the repository variables below are
 configured, it simply logs a notice and exits cleanly.

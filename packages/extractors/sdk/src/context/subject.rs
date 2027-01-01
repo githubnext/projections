@@ -62,10 +62,12 @@ impl Context {
     /// lists them. One that matches none is a missing input when no anchor
     /// exists, as [`Context::subject_exists`] records it. Like a
     /// path anchor, a pattern without a wildcard outside a declared scope is an
-    /// error; one with a wildcard is matched within the scope.
+    /// error; one with a wildcard is matched within the scope. Its `.` and `..`
+    /// steps are resolved by their text, as a path anchor's are, and one that
+    /// climbs above the repository is an error.
     pub fn subject_matches(&self, pattern: &str, files: &[String]) -> Result<bool> {
         let original = pattern;
-        let pattern = &anchor_name(pattern, true)?;
+        let pattern = &self.glob_anchor(pattern)?;
         self.require_in_scope(original, pattern, true)?;
         let glob = crate::glob(pattern)?;
         let matches = files.iter().any(|file| glob.is_match(file));
@@ -81,15 +83,12 @@ impl Context {
     /// wildcard outside a declared scope isn't one this extractor can check, so
     /// it is left out, and it is an error only when every one is.
     pub fn subject_matches_any(&self, patterns: &[&str], files: &[String]) -> Result<bool> {
-        // As subject_matches normalizes them, so an alternative is matched as it is anchored.
-        let patterns: Vec<&str> = patterns
-            .iter()
-            .map(|pattern| pattern.trim_start_matches("./").trim_end_matches('/'))
-            .collect();
+        // Each as written: subject_matches normalizes it as the glob a built-in selects with does ([`Self::glob_anchor`]).
+        let patterns: Vec<&str> = patterns.to_vec();
         // Only an alternative outside the scope is left out: one that isn't a valid anchor is still an error.
         let mut reachable = vec![];
         for pattern in &patterns {
-            let name = anchor_name(pattern, true)?;
+            let name = self.glob_anchor(pattern)?;
             if self.outside_scope(pattern, &name, true)?.is_none() {
                 reachable.push(*pattern);
             }
@@ -97,7 +96,7 @@ impl Context {
         let patterns = if reachable.is_empty() { patterns } else { reachable };
         let mut matching = vec![];
         for pattern in &patterns {
-            let glob = crate::glob(pattern)?;
+            let glob = crate::glob(&self.glob_anchor(pattern)?)?;
             if files.iter().any(|file| glob.is_match(file)) {
                 matching.push(*pattern);
             }
@@ -107,6 +106,24 @@ impl Context {
             self.subject_matches(pattern, files)?;
         }
         Ok(!matching.is_empty())
+    }
+
+    /// The glob anchor `pattern` as the extraction names it ([`anchor_name`]),
+    /// with its `.` and `..` steps resolved by their text as [`crate::glob`]
+    /// resolves them, so it names what a built-in selects with that glob: an
+    /// error when it climbs above the repository, or resolves to nothing.
+    fn glob_anchor(&self, pattern: &str) -> Result<String> {
+        let name = anchor_name(pattern, true)?;
+        if !crate::paths::has_dot_steps(pattern) {
+            return Ok(name);
+        }
+        let resolved = crate::paths::glob_pattern(pattern);
+        self.anchor_path(pattern, &resolved)?;
+        ensure!(
+            !resolved.is_empty(),
+            say(messages::ANCHOR_INVALID, &[("anchor", &quoted(&Value::from(pattern)))])
+        );
+        Ok(resolved)
     }
 
     /// The anchor `name`, as `relative` gave it, as a repository path: an
@@ -203,12 +220,14 @@ impl Context {
 }
 
 /// An anchor as the extraction names it: without a leading `./` or a trailing `/`; `""` for the project itself, which
-/// only a path anchor (`glob` false) may name, as `""` itself. One that is blank otherwise, or absolute, is an error; a
-/// path anchor may leave the project with `..`, but not the repository, which [`Context::subject_exists`] checks.
+/// only a path anchor (`glob` false) may name, as `""` itself. One that holds a `\`, as no declared path may
+/// ([`crate::declared`]), is blank otherwise, or is absolute, is an error; an anchor may leave the project with `..`,
+/// but not the repository, which [`Context::subject_exists`] and [`Context::subject_matches`] check.
 fn anchor_name(anchor: &str, glob: bool) -> Result<String> {
     if anchor.is_empty() && !glob {
         return Ok(String::new());
     }
+    crate::declared(anchor)?;
     let invalid = || say(messages::ANCHOR_INVALID, &[("anchor", &quoted(&Value::from(anchor)))]);
     ensure!(!anchor.trim().is_empty(), invalid());
     if anchor.starts_with('/') {

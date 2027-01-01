@@ -262,11 +262,14 @@ public static class RepositoryPaths
         return segments;
     }
 
-    /// <summary>Whether <paramref name="path" /> holds a NUL or starts at a root or (on Windows) a drive.</summary>
+    /// <summary>
+    /// Whether <paramref name="path" /> holds a NUL or starts at a root, or on Windows holds a <c>:</c> in any segment: a
+    /// drive (<c>src/D:cache</c>), or an alternate data stream.
+    /// </summary>
     private static bool LeavesAtOnce(string path) =>
         path.Contains('\0', StringComparison.Ordinal)
         || (path.Length > 0 && Separators.Contains(path[0]))
-        || (OperatingSystem.IsWindows() && path.Length > 1 && path[1] == ':');
+        || (OperatingSystem.IsWindows() && path.Contains(':', StringComparison.Ordinal));
 
     private static ExtractorInputException OutsideRepository(string relative) =>
         new($"Path must stay within the repository: {relative}", relative);

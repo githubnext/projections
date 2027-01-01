@@ -751,7 +751,7 @@ test('a failed child process whose details cannot be read still keeps what it wr
 })
 
 test('a command line is never parsed for its program', () => {
-  // Node's error can't say whether a shell ran the command, so no part of it is named (.decisions/0031).
+  // Node's error can't say whether a shell ran the command, so no part of it is named (.decisions/0217).
   const executed = (cmd: string) => Object.assign(new Error(`Command failed: ${cmd}`), {cmd, code: 1, killed: false, signal: null})
   for (const commandLine of ['git fetch', 'AUTH_TOKEN=s3cr3t git fetch', "PASSWORD='first s3cr3t last' false"]) {
     assert.equal(failureSummary(executed(commandLine)), 'A command exited with exit code 1')

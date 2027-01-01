@@ -6,7 +6,7 @@
 # It's GitHub's documented cleanup (docs.github.com, "Managing caches": force deleting cache entries) with
 # `pull_request_target`, because a fork's pull request runs `pull_request` with a read-only token, and its runs save
 # caches in this repository too. It checks out nothing and runs no code from the pull request
-# (decision 0001 rules out only that): `gh` deletes by the event's pull request number, with `actions: write` in this
+# (decision 0201 rules out only that): `gh` deletes by the event's pull request number, with `actions: write` in this
 # job alone.
 name: Pull request caches
 on:

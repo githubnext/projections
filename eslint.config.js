@@ -300,6 +300,8 @@ export default defineConfig(
       'packages/host/core/**',
       // Re-exports `loadRendererCatalog` alongside `rendererCatalog` for hosts wrapping a custom request.
       'packages/host/inspector/src/mount.tsx',
+      // Reads the catalog written into the exported page; `startInspector` reports its failure and retries it.
+      'packages/host/inspector/src/export/page.ts',
       '**/test/**',
       '**/browser/**',
       '**/*.{test,spec}.*',
@@ -545,7 +547,7 @@ export default defineConfig(
   },
   {
     // Inline styles use CSS logical properties, as stylesheets do (npm run check:styles): `marginInlineStart`, not
-    // `marginLeft` (tools/scripts/logical-rule.mjs, .decisions/0094-css-logical-properties.md). Tests and their fixtures
+    // `marginLeft` (tools/scripts/logical-rule.mjs, docs/maintainers/linting.md). Tests and their fixtures
     // place things where they check them, and the screenshot sources under docs/ are sample projects.
     files: ['**/*.{ts,tsx,js,mjs}'],
     ignores: ['**/test/**', '**/tests/**', '**/browser/**', '**/playwright/**', '**/*.{test,spec}.{ts,tsx,js,mjs}', 'docs/**'],

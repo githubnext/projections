@@ -1,4 +1,4 @@
-//! The `terraform-infrastructure` built-in's Starlark scripts (**experimental**, decision 0100): the module a script loads,
+//! The `terraform-infrastructure` built-in's Starlark scripts (**experimental**, decision 0210): the module a script loads,
 //! `@projections/plan`, over the graph the graph stage draws. With the `scripts` feature.
 //!
 //! The module exports `plan`: the stage names (`plan.GRAPH` is [`STAGE_GRAPH`], and so on), a factory for each
@@ -62,6 +62,7 @@ const RULES: GraphRules = GraphRules {
     // Addresses, which have no namespace of their own: a script's own IDs have one, so none is an address another
     // revision plans (one this plan destroys, say).
     drawn_ids: &[UNNAMESPACED],
+    drawn_kinds: &[],
     owns: &[],
 };
 

@@ -94,7 +94,7 @@ runs:
     # The Java SDK's checks (checks: the java gate), tests and conformance driver (node), and the Java built-ins'
     # programs, which the Rust suites build and run (jpa-schema's with the machine's Java), build with JDK 25, the
     # newest long-term release: every class for --release 17, its floor, and the jar's Java 22 classes
-    # (.decisions/0060). The java gate also runs the packed jar on Java 17, and
+    # (.decisions/0218). The java gate also runs the packed jar on Java 17, and
     # `tools test` the tests: each finds it by setup-java's x64 or Arm name (floorJdk in
     # packages/extractors/sdk-java/scripts/check-maven.mjs and in tools/cli/src/lib/java.ts).
     - uses: actions/setup-java@v6.3.0
@@ -123,9 +123,10 @@ runs:
         fi
         node tools/scripts/swift-toolchain.mjs install
     # The Elixir SDK's checks (checks: the elixir gate) and tests and conformance driver (node), and the Rust suites and the
-    # upgrade test's cases of the built-ins that run an Elixir program (rust, upgrade; .decisions/0102), on its floor,
-    # Elixir 1.16 on OTP 25 (packages/extractors/sdk-elixir/README.md). hex.pm builds OTP 25 for Ubuntu 24.04 and not later, and its build runs on
-    # later Ubuntus, so Linux asks for that one (setup-beam picks builds by ImageOS).
+    # upgrade test's cases of the built-ins that run an Elixir program (rust, upgrade;
+    # docs/builtins/README.md#interim-bundling), on its floor, Elixir 1.16 on OTP 25
+    # (packages/extractors/sdk-elixir/README.md). hex.pm builds OTP 25 for Ubuntu 24.04 and not later, and its build
+    # runs on later Ubuntus, so Linux asks for that one (setup-beam picks builds by ImageOS).
     - if: (contains(inputs.part, 'checks') || contains(inputs.part, 'node') || contains(inputs.part, 'rust') || contains(inputs.part, 'upgrade')) && runner.os == 'Linux'
       uses: erlef/setup-beam@v1.24.1
       env: {ImageOS: ubuntu24}
@@ -184,6 +185,13 @@ runs:
       with:
         path: ${{ runner.temp }}/projections-upgrade
         key: projections-upgrade-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(format('{0}/tools/scripts/upgrade/release.json', inputs.workspace)) }}
+    # macOS's Rust suites start Chrome for their browser snapshots on a busy 3-core runner, where the kernel can end one
+    # with SIGKILL under memory pressure: the memory, and what the kernel killed, for a failure to say.
+    - if: runner.os == 'macOS' && contains(inputs.part, 'rust')
+      name: Sample memory during the Rust suites
+      shell: bash
+      working-directory: ${{ inputs.workspace }}
+      run: node tools/scripts/browser-diagnostics.mjs start "$RUNNER_TEMP/browser-diagnostics"
     - shell: bash
       working-directory: ${{ inputs.workspace }}
       env:
@@ -333,6 +341,28 @@ runs:
           npm run test:gh
           npm run test:packed
         fi
+    # Every run that wasn't cancelled, as the browser action does on macOS: it stops the sampler, and a passing run's
+    # lowest memory is the baseline a failing one is read against.
+    - if: ${{ !cancelled() && runner.os == 'macOS' && contains(inputs.part, 'rust') }}
+      id: rust-diagnostics
+      name: What ended browser processes, and the memory at its lowest
+      shell: bash
+      working-directory: ${{ inputs.workspace }}
+      env:
+        NEXTEST_PARTITION: ${{ inputs.nextest-partition }}
+      run: |
+        node tools/scripts/browser-diagnostics.mjs report "$RUNNER_TEMP/browser-diagnostics"
+        # One artifact per slice: slice:2/2 is slice-2-of-2.
+        slice=${NEXTEST_PARTITION:-all}
+        slice=${slice//:/-}
+        echo "name=public-rust-failure-macOS-${slice//\//-of-}" >> "$GITHUB_OUTPUT"
+    - if: failure() && steps.rust-diagnostics.outputs.name != ''
+      uses: actions/upload-artifact@v7.0.2
+      with:
+        name: ${{ steps.rust-diagnostics.outputs.name }}
+        path: ${{ runner.temp }}/browser-diagnostics/
+        if-no-files-found: ignore
+        retention-days: 7
     - if: failure() && contains(inputs.part, 'browser')
       uses: actions/upload-artifact@v7.0.2
       with:

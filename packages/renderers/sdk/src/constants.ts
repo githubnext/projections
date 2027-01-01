@@ -75,7 +75,7 @@ export const changeMarkRise = 4
 /**
  * The margin after a change mark's box, CSS px. Its glyph, in the box's odd 11px image at its start
  * (`bareIconMaskSize`), inks to 3px short of the box's end, so the count after it is 2px from its ink: an icon is
- * clearly nearer its own count than the pair before it (decision 0044).
+ * clearly nearer its own count than the pair before it (packages/renderers/README.md#change-marks).
  */
 export const changeMarkGap = -1
 
@@ -149,7 +149,7 @@ export const domainNameSuffixes: readonly string[] = ['ai', 'co', 'com', 'dev', 
 
 /**
  * The language of every noun a message words (`:kit:noun`), whose plural rules choose its form: English, the language
- * nouns are declared in until catalogs give them others (decision 0099).
+ * nouns are declared in until catalogs give them others (decision 0222).
  */
 export const nounLocale = 'en'
 

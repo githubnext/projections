@@ -4,6 +4,9 @@ name: Publish schemas
 # release writes immutable snapshots, <name>/v<major>/<release>.json; a stable release then replaces each
 # <name>/v<major>.json. Nothing is ever deleted. Run it by hand to publish a release again.
 #
+# The stage job checks and stages the schemas without a credential; the publish job holds the schemas environment's
+# OIDC token and only uploads what was staged, so no code from the release runs while it can get one.
+#
 # Inert until configured: without the SCHEMAS_* repository variables (docs/maintainers/schema-publishing.md), it only says so.
 on:
   workflow_call:
@@ -92,38 +95,18 @@ jobs:
             "$scratch/policies.json" > /dev/null \
             || fail "Only $TAGS tags may deploy to the $ENVIRONMENT environment, but its deployment policies are $(jq -c '[.branch_policies[]? | {name, type}]' "$scratch/policies.json")."
           echo "$ENVIRONMENT requires a reviewer, and only $TAGS tags may deploy to it."
-  # The tag's commit is on the default branch or a release/* branch, and the release environment approved it
-  # (.github/actions/release-provenance): a guard against release mistakes, such as a publish started by hand for the
-  # wrong tag. It isn't a security boundary: it runs from the workflow files at the tag's own commit, so the
-  # schemas environment's protection rules are what guard the publish.
-  provenance:
+  # Everything that runs the repository's code, without a credential: checks the release's schemas and stages the
+  # files to publish. The publish job only uploads them, so no code from the release runs while a job can get the
+  # environment's OIDC token.
+  stage:
     needs: configured
     if: needs.configured.outputs.ready == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      deployments: read
-    steps:
-      - uses: $/.github/actions/release-provenance
-        with:
-          tag: ${{ inputs.tag || (inputs.plan && fromJson(inputs.plan).announcement_tag) || '' }}
-  publish:
-    needs: [configured, provenance]
-    if: needs.configured.outputs.ready == 'true'
-    runs-on: ubuntu-24.04
     timeout-minutes: 20
-    # Azure trusts this environment's OIDC token (a federated credential on the publishing identity).
-    environment: schemas
-    concurrency:
-      group: publish-schemas
-      cancel-in-progress: false
     permissions:
       contents: read
-      id-token: write
-    env:
-      ACCOUNT: ${{ vars.SCHEMAS_STORAGE_ACCOUNT }}
-      CONTAINER: ${{ vars.SCHEMAS_STORAGE_CONTAINER || '$web' }}
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
     steps:
       - id: release
         shell: bash
@@ -144,6 +127,7 @@ jobs:
       - uses: actions/setup-node@v6.5.0
         with:
           node-version-file: .node-version
+          package-manager-cache: false
       - name: Check and stage the release's schemas
         shell: bash
         env:
@@ -153,6 +137,51 @@ jobs:
           npm run build --workspace @githubnext/projections-schemas
           npm test --workspace @githubnext/projections-schemas
           node packages/schemas/scripts/publication.mjs --release "$TAG" --out "$RUNNER_TEMP/schemas"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: schemas
+          path: ${{ runner.temp }}/schemas
+          if-no-files-found: error
+          retention-days: 7
+  # The tag's commit is on the default branch or a release/* branch, and the release environment approved it
+  # (.github/actions/release-provenance): a guard against release mistakes, such as a publish started by hand for the
+  # wrong tag. It isn't a security boundary: it runs from the workflow files at the tag's own commit, so the
+  # schemas environment's protection rules are what guard the publish.
+  provenance:
+    needs: configured
+    if: needs.configured.outputs.ready == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      deployments: read
+    steps:
+      - uses: $/.github/actions/release-provenance
+        with:
+          tag: ${{ inputs.tag || (inputs.plan && fromJson(inputs.plan).announcement_tag) || '' }}
+  # Uploads the files the stage job staged, with the environment's credential, and runs nothing from the repository:
+  # it checks out nothing.
+  publish:
+    needs: [stage, provenance]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Azure trusts this environment's OIDC token (a federated credential on the publishing identity).
+    environment: schemas
+    concurrency:
+      group: publish-schemas
+      cancel-in-progress: false
+    # contents: read lists the releases; the job checks out nothing.
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      ACCOUNT: ${{ vars.SCHEMAS_STORAGE_ACCOUNT }}
+      CONTAINER: ${{ vars.SCHEMAS_STORAGE_CONTAINER || '$web' }}
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: schemas
+          path: ${{ runner.temp }}/schemas
       - uses: azure/login@v3.1.1
         with:
           client-id: ${{ vars.SCHEMAS_AZURE_CLIENT_ID }}
@@ -186,10 +215,23 @@ jobs:
       - name: Replace the schemas at their IDs
         shell: bash
         working-directory: ${{ runner.temp }}/schemas
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          TAG: ${{ needs.stage.outputs.tag }}
         run: |
           set -euo pipefail
           if [ ! -d current ]; then
             echo "A prerelease: the schemas at their IDs are unchanged."
+            exit 0
+          fi
+          # Only the newest stable release replaces them: an older release published again, or one whose run finished
+          # after a newer release's, leaves the newer release's schemas at their IDs. Of every major version: a schema's
+          # major isn't the CLI's, so releases of different CLI majors publish the same IDs.
+          newest=$(gh release list --repo "$REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1000 \
+            --json tagName --jq '.[].tagName' | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V | tail -n 1)
+          if [ "$newest" != "$TAG" ]; then
+            echo "::notice title=Schemas at their IDs unchanged::${newest:-No stable release} is the newest stable release, not $TAG, so the schemas at their IDs stay as they are."
             exit 0
           fi
           az storage blob upload-batch --auth-mode login --account-name "$ACCOUNT" --destination "$CONTAINER" \

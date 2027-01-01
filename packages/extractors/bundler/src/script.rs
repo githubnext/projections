@@ -1,4 +1,4 @@
-//! The `bundler-dependencies` built-in's Starlark scripts (**experimental**, decision 0100): the module a script loads,
+//! The `bundler-dependencies` built-in's Starlark scripts (**experimental**, decision 0210): the module a script loads,
 //! `@projections/bundler`, over the graph the graph stage draws. With the `scripts` feature.
 //!
 //! The module exports `bundler`: the stage names (`bundler.GRAPH` is [`STAGE_GRAPH`], and so on), a factory for each
@@ -64,6 +64,7 @@ const RULES: GraphRules = GraphRules {
         "plugin",
     ],
     drawn_ids: &["package:", "project-root"],
+    drawn_kinds: &[],
     owns: &[],
 };
 

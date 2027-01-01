@@ -1,4 +1,4 @@
-//! The `tetragon-policies` built-in's Starlark scripts (**experimental**, decision 0100): the module a script loads,
+//! The `tetragon-policies` built-in's Starlark scripts (**experimental**, decision 0210): the module a script loads,
 //! `@projections/tetragon`, over the policies the policies stage reads. With the `scripts` feature.
 //!
 //! The module exports `tetragon`: the stage names (`tetragon.POLICIES` is [`STAGE_POLICIES`], and so on), a factory
@@ -141,6 +141,7 @@ const RULES: GraphRules = GraphRules {
         "filters:",
     ],
     // A policy's probes, and a probe's selectors, go with it when a script removes it, as what they contain does.
+    drawn_kinds: &[],
     owns: &["declares", "filters"],
 };
 

@@ -1,4 +1,4 @@
-//! The `workspace-dependencies` built-in's Starlark scripts (**experimental**, decision 0100): the module a script loads,
+//! The `workspace-dependencies` built-in's Starlark scripts (**experimental**, decision 0210): the module a script loads,
 //! `@projections/workspace`, over the graph the graph stage draws. With the `scripts` feature.
 //!
 //! The module exports `workspace`: the stage names (`workspace.GRAPH` is [`STAGE_GRAPH`], and so on), a factory for each
@@ -48,6 +48,7 @@ const RULES: GraphRules = GraphRules {
     // them: a script never supplies one, even where the built-in drew none.
     drawn_values: &["workspaceMember", "path", "name", "version", "source", "sources", "integrity"],
     drawn_ids: &["package:", "workspace:", "workspace-root"],
+    drawn_kinds: &[],
     owns: &[],
 };
 

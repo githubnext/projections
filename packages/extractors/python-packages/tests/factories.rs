@@ -64,11 +64,29 @@ fn the_projects_stage_rejects_what_the_inputs_reject() {
             Some(&["../x.txt"][..]),
             json!({"root": "nope", "requirements": ["../x.txt"]}),
         ),
+        // A declared path separates its folders with `/` alone.
+        ("pkg\\tools", None, json!({"root": "pkg\\tools"})),
+        (".", Some(&["reqs\\*.txt"][..]), json!({"requirements": ["reqs\\*.txt"]})),
     ] {
         let failure = run(directory.path(), by_hand(root, requirements)).expect_err(&inputs.to_string());
         let input = options(&json!({"inputs": inputs})).unwrap_err();
         assert_eq!(format!("{failure:#}"), format!("{input:#}"), "{inputs}");
     }
+}
+
+/// A root the definition declares with a `\` is refused, on every system, even where the revision lists a folder of
+/// that name (as POSIX allows).
+#[cfg(unix)]
+#[test]
+fn a_declared_root_with_a_backslash_is_refused_even_where_one_is_listed() {
+    let directory = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(directory.path().join("pkg\\tools")).unwrap();
+    std::fs::write(directory.path().join("pkg\\tools/pyproject.toml"), "[project]\nname = \"tools\"\n").unwrap();
+    let failure = run(directory.path(), by_hand("pkg\\tools", None)).unwrap_err();
+    assert!(
+        format!("{failure:#}").contains("Use / to separate the folders of a declared path, not \\: pkg\\tools"),
+        "{failure:#}"
+    );
 }
 
 #[test]

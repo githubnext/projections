@@ -15,11 +15,10 @@ by hand.
 ## Why
 
 Pull requests run only part of CI
-([decision 0051](../../.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md)):
-Linux and Chromium, plus what their files reach. A break that only macOS,
-Windows or WebKit shows is found after it merges, by the next full run. Until
-someone fixes it, `main` is red, which
-[decision 0027](../../.decisions/0027-no-merge-queue.md) allows.
+([what CI runs](../../CONTRIBUTING.md#what-ci-runs)): Linux and Chromium, plus
+what their files reach. A break that only macOS, Windows or WebKit shows is
+found after it merges, by the next full run. Until someone fixes it, `main` is
+red, which [decision 0226](../../.decisions/0226-merge-on-own-checks.md) allows.
 
 In December 2026 the nightly run failed six days in a row, each time on
 something different, so no recent commit was known to be good everywhere, which
@@ -36,14 +35,13 @@ commit doesn't stop being good because an advisory appeared later). The runs of
 a commit are the Projections workflow's push, nightly and manual runs of it; a
 pull request's runs test its merge with `main`, not the commit itself, so they
 don't count. Full runs are the nightly run, manual runs and a version bump's
-push
-([0051](../../.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md)).
+push ([what CI runs](../../CONTRIBUTING.md#what-ci-runs)).
 
 - **Only a first pass counts.** Neither a re-run nor a second run does. A test
   that fails and then passes on the same commit, in the same run or another, is
-  a flaky test ([0014](../../.decisions/0014-failing-check-is-evidence.md),
-  [flaky tests](flaky-tests.md)), not a pass, and a commit that any run failed
-  on, a smoke run included, never becomes known good.
+  a flaky test ([AGENTS.md](../../AGENTS.md), [flaky tests](flaky-tests.md)),
+  not a pass, and a commit that any run failed on, a smoke run included, never
+  becomes known good.
 - **It's not a guarantee.** A later run can still fail on the commit the branch
   points at, and the branch can't move back. Before relying on its commit, check
   that no run of it has failed since.
@@ -86,16 +84,13 @@ request that merges like any other, never automatically.
 
 ## Releasing
 
-[Releasing](releasing.md#cutting-a-release) describes how a release is cut
-today, and `last-known-good` doesn't change it: the version bump merges into
-`main`, and the tag goes on the bump's own commit once that commit's full run
-passes. Use the last known good commit as a check before opening the version
-pull request: if `main` has failed full runs since it, fix those first, or the
-bump's own full run is likely to fail too.
-
-Cutting the release from the last known good commit instead, so that its code
-and its approved notes are pinned together and later merges can't change either,
-is proposed in
-[pinning a release](../design/proposals/last-known-good.md#pinning-a-release).
-It needs changes to `tools version`, the `release-fragments` gate and the
-release approval that haven't been made, so don't release that way yet.
+A release is cut from a known good commit:
+`npm run tools -- version <version> --at <commit>` reads the commit's runs of
+the Projections workflow with `gh` and refuses it unless it's known good by the
+rule above. Then it creates the `release/<version>` branch there and bumps on
+it, so the release folds exactly the fragments the commit holds. It needs a
+clean working tree, can't run with `--offline`, and when the bump stops before
+changing anything, it puts the checkout back. Use the last known good commit,
+after checking that no run of it has failed since it moved; until the branch
+exists, fetch `main` and pass the commit ID of one found by hand, as above.
+[Releasing](releasing.md#cutting-a-release) has the steps.

@@ -526,7 +526,10 @@ pub fn determinism(id: &str, inputs: &Value) -> Option<projections_extractor_sdk
 /// inputs name them (a workflow, schema files or folders, restored assets), the
 /// projection with the directories of the projects outside it that a NuGet
 /// restore names (`../Shared/Shared.csproj`), or `None` when it reads the whole
-/// revision.
+/// revision. Each is the path it names, never a glob, though it may hold a `[`
+/// or `{` (`obj/[old]/project.assets.json`): the runner never matches one as a
+/// pattern, and a glob input (a `jpa-schema` source with a wildcard) scopes
+/// nothing.
 pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
     let paths = |value: &Value| -> Option<Vec<String>> {
         let paths: Vec<String> = match value {
@@ -556,6 +559,22 @@ pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
         "openapi-spec" => paths(&inputs["document"]),
         "drizzle-schema" => inputs.get("out").and_then(paths),
         _ => None,
+    }
+}
+
+/// The inputs of the built-in extractor `id` that decide its scope, [`scope`] drawing it from them or
+/// [`reads_beyond_project`] widening it: each a path, or a list of them, as the definition declares them, globs among
+/// them.
+pub fn scope_inputs(id: &str) -> &'static [&'static str] {
+    match id {
+        "github-actions-jobs" => &["workflowPath"],
+        "prisma-schema" => &["snapshot"],
+        "jpa-schema" => &["snapshot", "sources"],
+        "nuget-dependencies" => &["assetsPaths", "projects"],
+        "openrewrite-data-tables" => &["tables"],
+        "openapi-spec" => &["document"],
+        "drizzle-schema" => &["out"],
+        _ => &[],
     }
 }
 

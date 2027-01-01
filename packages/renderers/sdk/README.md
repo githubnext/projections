@@ -439,7 +439,10 @@ license and where its unmodified source is. The build fails when a bundled
 package declares no license. Inside this repository,
 `@githubnext/projections-renderer-sdk/notices` (Node, build time) exposes the
 same helpers (`bundleNotices`, `bundledPackages`, `packageNotice`,
-`noticeSections`, `mergeNotices`) for other bundlers.
+`noticeSections`, `mergeNotices`) for other bundlers, and `groupNotices`, which
+merges notices files so each distinct license text appears once, after every
+package it covers (each with its version, license, license file and own
+copyright notices).
 
 ### Development server
 

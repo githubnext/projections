@@ -1,4 +1,4 @@
-"""The pipeline an extractor library runs (.decisions/0019): named stages over one shared context, which a team composes
+"""The pipeline an extractor library runs (.decisions/0209): named stages over one shared context, which a team composes
 with stages of its own (`before`, `after`, `replace`, `without`), and the graph the stages add items to. The TypeScript,
 Rust, Go and C# SDKs have the same pipeline, with the same names and messages."""
 

@@ -1,4 +1,4 @@
-//! The `mix-dependencies` built-in's Starlark scripts (**experimental**, decision 0100): the module a script loads,
+//! The `mix-dependencies` built-in's Starlark scripts (**experimental**, decision 0210): the module a script loads,
 //! `@projections/mix`, over the graph the graph stage draws. With the `scripts` feature.
 //!
 //! The module exports `mix`: the stage names (`mix.GRAPH` is [`STAGE_GRAPH`], and so on), a factory for each
@@ -60,6 +60,7 @@ const RULES: GraphRules = GraphRules {
         "unreferenced",
     ],
     drawn_ids: &["project:", "package:", "project-root"],
+    drawn_kinds: &[],
     owns: &[],
 };
 

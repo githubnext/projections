@@ -1059,6 +1059,40 @@ fn without_an_environment_borrowed_dependencies_are_labelled_approximate() {
 }
 
 #[test]
+fn a_borrowed_lockfile_concerns_an_extraction_where_its_scopes_glob_matches_in_the_commit() {
+    let repository = Repository::new(INSTALL, false);
+    for (path, text) in [
+        ("packages/api/src/a.txt", "a"),
+        ("packages/api/package-lock.json", "{}"),
+        ("packages/web/package-lock.json", "{}"),
+    ] {
+        fs::create_dir_all(repository.path().join(path).parent().unwrap()).unwrap();
+        fs::write(repository.path().join(path), text).unwrap();
+    }
+    let definition = repository.path().join(".projections/probe/projection.json");
+    let mut probe: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();
+    probe["execution"]["scope"] = json!(["packages/*/src", ".projections"]);
+    crate::support::write(&definition, serde_json::to_vec(&probe).unwrap()).unwrap();
+    let first = commit(repository.path());
+    fs::write(repository.path().join("src.txt"), "second").unwrap();
+    commit(repository.path());
+    // `packages/web/src` is only in the working tree, so the commit's scope doesn't reach web's lockfile.
+    fs::create_dir_all(repository.path().join("packages/web/src")).unwrap();
+    fs::write(repository.path().join("packages/web/src/b.txt"), "b").unwrap();
+    fs::write(repository.path().join("packages/web/package-lock.json"), r#"{"v":2}"#).unwrap();
+    let runner = repository.runner(true);
+    let document = runner.show("probe", &first, None).unwrap();
+    assert_eq!(document["provenance"]["execution"]["fidelity"], "exact", "{document}");
+    // It reaches api's, above `packages/api/src`, which the commit holds: approximate, naming it.
+    fs::write(repository.path().join("packages/api/package-lock.json"), r#"{"v":2}"#).unwrap();
+    let document = runner.show("probe", &first, None).unwrap();
+    assert_eq!(document["provenance"]["execution"]["fidelity"], "approximate", "{document}");
+    let limitations = document["provenance"]["limitations"].to_string();
+    assert!(limitations.contains("packages/api/package-lock.json"), "{limitations}");
+    assert!(!limitations.contains("packages/web/package-lock.json"), "{limitations}");
+}
+
+#[test]
 fn a_borrowed_lockfile_reached_through_a_link_keys_the_extraction_by_what_it_holds() {
     let repository = Repository::new(INSTALL, false);
     let path = repository.path();

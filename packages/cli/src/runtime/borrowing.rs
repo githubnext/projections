@@ -170,9 +170,10 @@ mod tests {
         assert!(resolved.concerns("packages/api/package-lock.json"));
         assert!(resolved.concerns("packages/api/src/package-lock.json"));
         assert!(!resolved.concerns("packages/web/package-lock.json"));
-        // A glob that matches nothing there reaches no lockfile below the root.
-        let nothing = Reads::of(&definition, None).resolved(Some(&[super::super::scope::NOTHING.to_owned()]));
+        // A glob that matches nothing there reaches no lockfile, not even one under the path naming nothing.
+        let nothing = Reads::of(&definition, None).resolved(Some(&[]));
         assert!(!nothing.concerns("packages/api/package-lock.json"));
+        assert!(!nothing.concerns("package-lock.json"));
         assert!(
             Reads::of(
                 &json!({"extractor": {"command": ["node", "x.mjs"]}, "execution": {"scope": ["**/src"]}}),

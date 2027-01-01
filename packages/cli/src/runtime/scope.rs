@@ -241,6 +241,16 @@ pub fn irregular_at(root: Option<&Path>) -> impl Fn(&str) -> bool + '_ {
     move |path| root.is_some_and(|root| std::fs::symlink_metadata(root.join(path)).is_ok_and(|stat| !stat.is_file()))
 }
 
+/// The paths `held`, a scope as a revision whose files are `files` holds it ([`expand`]), names there: none when it is
+/// only the path that names nothing ([`NOTHING`]), which a reader such as Git needs but no other should take for a
+/// directory.
+pub fn named(held: &[String], files: &[String]) -> Vec<String> {
+    match held {
+        [only] if *only == nothing(files) => Vec::new(),
+        _ => held.to_vec(),
+    }
+}
+
 /// A resolved `scope` with the build outputs the extractor is given (`{path}`, repository-relative): in its scope (they
 /// must be), though Git, which resolved its globs, doesn't hold them.
 pub fn with_outputs(scope: &[String], outputs: &[serde_json::Value]) -> Vec<String> {
@@ -376,6 +386,15 @@ mod tests {
         assert!(!irregular("file.json") && !irregular("missing.json"));
         assert!(irregular("folder.json"));
         assert!(!irregular_at(None)("folder.json"));
+    }
+
+    #[test]
+    fn a_scope_whose_globs_match_nothing_names_no_path() {
+        let files = strings(&["src/a.ts"]);
+        let held = expand(&scope_of(&["**/*.kt"]), &files);
+        assert_eq!(held, [NOTHING]);
+        assert!(named(&held, &files).is_empty());
+        assert_eq!(named(&strings(&["src"]), &files), strings(&["src"]));
     }
 
     #[test]

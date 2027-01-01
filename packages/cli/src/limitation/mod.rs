@@ -77,6 +77,9 @@ pub(crate) const DEPENDENCIES_BORROWED: &str = "cli.dependencies-borrowed";
 pub(crate) const LOCKFILES_MATCH: &str = "cli.lockfiles-match";
 /// A sparse workspace without a declared scope, so a full worktree.
 pub(crate) const SPARSE_WITHOUT_SCOPE: &str = "cli.sparse-without-scope";
+/// A sparse workspace whose scope doesn't hold the `directories` the commit's Node packages are installed in, so a full
+/// worktree.
+pub(crate) const SPARSE_WITHOUT_INSTALL: &str = "cli.sparse-without-install";
 /// A stale `index.lock` removed from a leased workspace.
 pub(crate) const STALE_INDEX_LOCK: &str = "cli.stale-index-lock";
 /// A checkout that couldn't be cloned copy-on-write, with the `error`.
@@ -86,7 +89,7 @@ pub(crate) const TOO_LARGE_TO_COPY: &str = "cli.too-large-to-copy";
 
 /// Every ID a limitation has.
 #[cfg(test)]
-pub(crate) const IDS: [&str; 34] = [
+pub(crate) const IDS: [&str; 35] = [
     ISOLATION,
     TOOLCHAINS_NOT_PINNED,
     SUPPLIED_OUTPUT,
@@ -118,6 +121,7 @@ pub(crate) const IDS: [&str; 34] = [
     DEPENDENCIES_BORROWED,
     LOCKFILES_MATCH,
     SPARSE_WITHOUT_SCOPE,
+    SPARSE_WITHOUT_INSTALL,
     STALE_INDEX_LOCK,
     CLONE_FALLBACK,
     TOO_LARGE_TO_COPY,
@@ -345,6 +349,12 @@ pub(crate) fn lockfiles_match() -> Limitation {
 
 pub(crate) fn sparse_without_scope() -> Limitation {
     Limitation::said(Message::new(SPARSE_WITHOUT_SCOPE))
+}
+
+/// A sparse workspace whose scope doesn't hold `directories` (repository-relative, `.` for the root), where the commit's
+/// Node packages are installed.
+pub(crate) fn sparse_without_install(directories: &[String]) -> Limitation {
+    Limitation::said(Message::new(SPARSE_WITHOUT_INSTALL).arg("directories", directories.join(", ")))
 }
 
 pub(crate) fn stale_index_lock() -> Limitation {

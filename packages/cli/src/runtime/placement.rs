@@ -107,6 +107,37 @@ impl Runner {
         Ok(placement)
     }
 
+    /// `strategy`, unless it is a sparse checkout of `scope` (as the commit holds it) that doesn't hold a directory the
+    /// run installs the commit's Node packages in ([`Runner::node_install`]): installing there would miss its
+    /// `package.json` and lockfile, so a full worktree is used, and `limitations` say so. The run installs them only when
+    /// it is trusted, holds no extractor fixed and runs none of its environment's prepare steps.
+    fn holding_installs(
+        &self,
+        strategy: crate::workspaces::Strategy,
+        examined: &Revision,
+        definition: &Value,
+        environment: Option<&crate::environment::Environment>,
+        scope: Option<&[String]>,
+        limitations: &mut Vec<Limitation>,
+    ) -> Result<crate::workspaces::Strategy> {
+        let (crate::workspaces::Strategy::Sparse, Some(scope)) = (strategy, scope) else {
+            return Ok(strategy);
+        };
+        if !self.trust || self.holds_extractor() || !super::unprepared::selected(definition, environment).is_empty() {
+            return Ok(strategy);
+        }
+        let differing = self.borrowed_lockfiles_for(examined, definition)?;
+        let Some(install) = self.node_install(examined, definition, &differing) else {
+            return Ok(strategy);
+        };
+        let outside = install.outside(scope);
+        if outside.is_empty() {
+            return Ok(strategy);
+        }
+        limitations.push(limitation::sparse_without_install(&outside));
+        Ok(crate::workspaces::Strategy::Worktree)
+    }
+
     /// [`Runner::place`], before its scope is resolved.
     fn place_anywhere(&self, examined: &Revision, program: &Revision, definition: &Value, files_only: bool) -> Result<Placement> {
         let repository = self.repository_root()?;
@@ -273,8 +304,16 @@ impl Runner {
         let commit = examined.repository["commit"].as_str().unwrap_or_default();
         let scope = examined.scope(definition);
         let mut limitations = Vec::new();
+        let strategy = self.holding_installs(
+            choice.strategy,
+            examined,
+            definition,
+            environment.as_ref(),
+            scope.as_deref(),
+            &mut limitations,
+        )?;
         let mut scratches = Vec::new();
-        let (mode, source, strategy, root, records, lease, paths) = match choice.strategy {
+        let (mode, source, strategy, root, records, lease, paths) = match strategy {
             crate::workspaces::Strategy::None => bail!(
                 "This toolchain extractor needs commit {} checked out, and the workspace strategy is none ({}). {}",
                 short(commit),

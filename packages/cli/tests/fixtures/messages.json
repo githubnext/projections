@@ -618,6 +618,13 @@
       "english": "The sparse workspace strategy needs a declared scope; this projection has none, so a full worktree was used."
     },
     {
+      "id": "cli.sparse-without-install",
+      "args": {
+        "directories": "., packages/api"
+      },
+      "english": "The sparse workspace's scope doesn't hold ., packages/api, where this commit's Node packages are installed, so a full worktree was used."
+    },
+    {
       "id": "cli.stale-index-lock",
       "args": {},
       "english": "Removed a stale Git index.lock left in this workspace by an interrupted run."

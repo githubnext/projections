@@ -66,6 +66,23 @@ pub(super) struct Install {
 }
 
 impl Install {
+    /// The directories it installs in that `scope` (as a revision holds it) doesn't hold, repository-relative, `.` for
+    /// the root: a sparse checkout of that scope lacks their `package.json` and lockfile.
+    pub(super) fn outside(&self, scope: &[String]) -> Vec<String> {
+        self.lockfiles
+            .iter()
+            .map(|lockfile| lockfile.rsplit_once('/').map_or("", |(parent, _)| parent))
+            .filter(|directory| !super::scope::holds(scope, directory))
+            .map(|directory| {
+                if directory.is_empty() {
+                    ".".to_owned()
+                } else {
+                    directory.to_owned()
+                }
+            })
+            .collect()
+    }
+
     /// The commands it runs, each with its lockfile: `npm ci --ignore-scripts … (package-lock.json)`.
     pub(super) fn commands(&self) -> String {
         self.command_list().join("; ")
@@ -191,10 +208,10 @@ impl<'a> ProjectFiles<'a> {
     }
 
     /// Whether the definition may read `file` (repository-relative): it is at or under a path of its scope.
-    /// The definition's scope as the revision resolves it ([`Revision::scope`]); `None` when it may read the whole
-    /// revision.
-    pub(super) fn scope(&self) -> Option<&[String]> {
-        self.scope.as_deref()
+    /// The paths the definition's scope names in the revision ([`Revision::scope`], [`super::scope::named`]): none
+    /// when its globs match nothing there; `None` when it may read the whole revision.
+    pub(super) fn scope(&self) -> Option<Vec<String>> {
+        self.scope.as_deref().map(|scope| super::scope::named(scope, &self.revision.files))
     }
 
     fn in_scope(&self, file: &str) -> bool {
@@ -380,7 +397,7 @@ impl Runner {
             return None;
         }
         // Only those that concern it ([`super::borrowing`]): a renderer's beside what it reads is Projections' own.
-        let reads = super::borrowing::Reads::of(definition, Some(&files)).resolved(files.scope());
+        let reads = super::borrowing::Reads::of(definition, Some(&files)).resolved(files.scope().as_deref());
         let mut lockfiles = governing(examined, definition);
         lockfiles.retain(|lockfile| reads.concerns(lockfile));
         let changed: Vec<String> = lockfiles.iter().filter(|path| differing.contains(path)).cloned().collect();

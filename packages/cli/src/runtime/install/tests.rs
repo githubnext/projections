@@ -266,3 +266,17 @@ fn step_ids_are_filename_safe_and_unique() {
     assert_eq!(ancestors("a/b").collect::<Vec<_>>(), ["a/b", "a", ""]);
     assert_eq!(ancestors("").collect::<Vec<_>>(), [""]);
 }
+
+#[test]
+fn an_install_outside_a_sparse_scope_is_named() {
+    let files = [
+        ("package-lock.json", "{}"),
+        ("packages/api/package-lock.json", "{}"),
+        ("packages/api/src/index.ts", ""),
+    ];
+    let definition = json!({"extractor": "typescript-public-api", "inputs": {"entrypoints": ["packages/api/src/index.ts"]}});
+    let found = install(&files, definition, &["packages/api/package-lock.json"]).expect("an install");
+    // A scope of the sources alone holds neither the package's directory nor the root, where its installs run.
+    assert_eq!(found.outside(&["packages/api/src".to_owned()]), [".", "packages/api"]);
+    assert_eq!(found.outside(&["packages/api".to_owned()]), ["."]);
+}

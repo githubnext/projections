@@ -105,7 +105,22 @@ function stagger(ctx: RoutingContext, a: Segment, b: Segment): boolean {
       if (kept) return true
     }
   }
-  return false
+  // Among boundaries, where a corridor beside them still crosses the other: one goes round them on their grid.
+  return ctx.boundaries.length > 0 && [a, b].some(segment => roundBoundaries(ctx, segment, fixed))
+}
+
+/** `segment` routed round the cards and boundaries on their grid (`RoutePlan.grid`); whether that untangled the pair. */
+function roundBoundaries(ctx: RoutingContext, segment: Segment, fixed: () => boolean): boolean {
+  if (segment.grid !== undefined) return false
+  return trial(
+    ctx,
+    [segment],
+    () => {
+      replan(segment, {grid: 0})
+      build(ctx, segment)
+    },
+    () => segment.grid !== undefined && !!segment.route && segment.route === ctx.gridRoute(segment, 0, segment.start) && fixed(),
+  )
 }
 
 /** `segment`'s run moved early or late in its band, keeping full turns; whether that untangled the pair (else it's put back). */
@@ -122,7 +137,8 @@ function shift(ctx: RoutingContext, segment: Segment, other: Segment, fixed: () 
       if (Math.abs(run - now) < trackSpacing) continue
       replan(segment, {run})
       build(ctx, segment)
-      if (fixed() || recorridor(ctx, other, fixed)) return true
+      // Only a run it still turns on there: one the boundaries round cards turn away sends it another way, no shift.
+      if (segment.band && (fixed() || recorridor(ctx, other, fixed))) return true
     }
     return false
   })

@@ -1,6 +1,7 @@
 // What routing works with: its geometry (the cards and their faces along the axis), built once and never changed, and
 // its state (each route's segments, the corridors found, crowding and the budget), which the passes change.
-import type {Point} from '../../edge-arrows.js'
+import type {ArrowBox, Point} from '../../edge-arrows.js'
+import type {ArrowBoundary} from '../../edge-arrows/boundaries.js'
 import {polylinesCross} from '../../routes/crossings.js'
 import {crossingMeter, type CrossingMeter} from '../../routes/crossing-work.js'
 import {crossingSampleSpacing, positionTolerance, routePolishSamples, sharedEndRadius} from '../../constants.js'
@@ -9,6 +10,7 @@ import type {LayoutEdge} from '../model.js'
 import {straightRuns} from '../geometry.js'
 import {leaveByBundle} from './departures.js'
 import {clearance, routeClearance} from './clearance.js'
+import {routeBoundaries, type RouteBoundaries} from './boundaries.js'
 import {replan, Segment} from './segment.js'
 
 export {replan, Segment, type DrawnRoute, type RoutePlan} from './segment.js'
@@ -38,6 +40,8 @@ export interface RoutingInput {
   readonly gap: number
   /** Whether the cards are on a grid of columns, so `polylines` go around every card (see `snapToGrid`). */
   readonly grid?: boolean
+  /** The boundaries round cards, by ID (see `layoutBoundaries`): routes keep to them. */
+  readonly boundaries?: RouteBoundaries
 }
 
 export {routeClearance}
@@ -75,6 +79,20 @@ export interface RoutingGeometry {
   readonly firstGap: (id: string) => number
   /** The far face of the last layer of cards before a card: where the gap above its in face begins. */
   readonly previousLayer: (id: string) => number
+  /** The boundaries round cards, as top-left boxes with their headings: routes keep to them (see `keeps`). */
+  readonly boundaries: readonly ArrowBoundary[]
+  /** The boundaries a segment's route may run inside: those holding its relationship's ends. */
+  readonly ownOf: (segment: Segment) => ReadonlySet<ArrowBoundary>
+  /** Whether a segment's route keeps to the boundaries round cards (see `respectsBoundaries`): always, with none. */
+  readonly keeps: (segment: Segment, route: Spline) => boolean
+  /** A card's box by its top-left corner, as the grid routes round it. */
+  readonly cornerBox: (id: string) => ArrowBox
+  /**
+   * A segment's route from `start` round the cards and boundaries on their grid, `offset` across from the middles of
+   * the gaps between them (see `boundaryRoute`): undefined where none keeps to them. A pure function of the geometry,
+   * found once for each segment's ends, lead and offset.
+   */
+  readonly gridRoute: (segment: Segment, offset: number, start: Point) => Spline | undefined
 }
 
 /** A straight run of a route across the layers: where it is along the axis, and its span across it. */
@@ -226,6 +244,11 @@ export function routingGeometry(given: RoutingInput): RoutingGeometry {
     }
     return value
   }
+  const cornerBox = (id: string): ArrowBox => {
+    const {x, y, width, height} = box(id)
+    return {x: x - width / 2, y: y - height / 2, width, height}
+  }
+  const {boundaries, ownOf, keeps, gridRoute} = routeBoundaries(input, cornerBox, axis, [...cards].map(cornerBox))
   return Object.freeze({
     input,
     cards,
@@ -243,6 +266,11 @@ export function routingGeometry(given: RoutingInput): RoutingGeometry {
     cardsNear,
     firstGap,
     previousLayer,
+    boundaries,
+    ownOf,
+    keeps,
+    cornerBox,
+    gridRoute,
   })
 }
 

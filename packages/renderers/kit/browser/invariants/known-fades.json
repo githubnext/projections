@@ -37,11 +37,6 @@
         "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
       }
     },
-    "graph/openrewrite-junit5-migration": {
-      "depends-on:project%3ALarkspur%2520Core:artifact%3Aorg.mockito%3Amockito-core": {
-        "reason": "Not a route redraw: one of its cards fades out and back in mid-move, and a relationship is never drawn more present than its cards."
-      }
-    },
     "graph/service-platform": {
       "orders->postgres": {
         "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
@@ -58,9 +53,6 @@
       }
     },
     "graph/terraform-modules-nat-per-az": {
-      "references:aws_subnet.private:local.tags": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
       "references:aws_subnet.public:var.name": {
         "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
       }

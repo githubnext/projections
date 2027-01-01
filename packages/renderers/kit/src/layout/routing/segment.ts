@@ -17,6 +17,11 @@ export interface RoutePlan {
   readonly around?: boolean | undefined
   /** Leaves its card's out face across from its port (see `slide`), being the card's only route out. */
   readonly slides?: boolean | undefined
+  /**
+   * Goes round the cards and the boundaries round them on their grid (`RoutingGeometry.gridRoute`), this far across from
+   * the middles of the gaps between them (0: down the middle), to keep off a route it would cross or run along.
+   */
+  readonly grid?: number | undefined
 }
 
 /** A segment's route as drawn from its plan (`draw`): derived, set only by `build`. */
@@ -103,6 +108,9 @@ export class Segment {
   }
   get slides(): boolean | undefined {
     return this.plan.slides
+  }
+  get grid(): number | undefined {
+    return this.plan.grid
   }
   get route(): Spline | undefined {
     return this.drawn?.route

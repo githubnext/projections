@@ -37,7 +37,7 @@ export interface Pass {
 }
 
 /** What drawing a route from its plan reads (`draw`): the whole plan, and the courses of the routes it weighs. */
-const drawing = ['start', 'end', 'slides', 'late', 'around', 'run', 'route'] as const satisfies readonly SegmentField[]
+const drawing = ['start', 'end', 'slides', 'late', 'around', 'grid', 'run', 'route'] as const satisfies readonly SegmentField[]
 /** What drawing a route again writes: its drawn route. */
 const redrawn = ['route', 'bend', 'band', 'track'] as const satisfies readonly SegmentField[]
 /** What a pass that moves runs reads besides: where each route turns. */
@@ -70,9 +70,9 @@ export const passes: Readonly<Record<PassName, Pass>> = {
     run: separateRuns,
   },
   untangle: {
-    does: 'Untangles routes converging on one card: turns early or late, swaps trunks, takes another way or swaps ports.',
+    does: 'Untangles routes converging on one card: turns early or late, swaps trunks, takes another way (round the boundaries too) or swaps ports.',
     reads: [...drawing, ...turning],
-    writes: ['start', 'end', 'run', 'late', 'around', ...redrawn],
+    writes: ['start', 'end', 'run', 'late', 'around', 'grid', ...redrawn],
     crowds: false,
     budget: passPolishSamples.untangle,
     run: untangleConverging,
@@ -96,7 +96,7 @@ export const passes: Readonly<Record<PassName, Pass>> = {
   unhide: {
     does: 'Moves a route off one drawn differently that it still runs along, crossing routes if it must.',
     reads: [...drawing, ...turning],
-    writes: ['run', ...redrawn],
+    writes: ['run', 'grid', ...redrawn],
     crowds: false,
     budget: passPolishSamples.unhide,
     run: unhide,

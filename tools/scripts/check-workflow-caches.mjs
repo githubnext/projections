@@ -23,22 +23,44 @@ export function writable(permissions) {
   }
 }
 
-/** The secrets `job` reads in its expressions, the workflow's own token aside. */
-export function secretsRead(job) {
-  const names = new Set()
+/**
+ * A reference to the secrets context in an expression: `secrets.NAME`, `secrets.*`, `secrets[…]`, or the whole context
+ * (`toJSON(secrets)`). A property of another context, such as `inputs.secrets`, isn't one.
+ */
+const secretReference = /(?<![\w.-])secrets(?![\w-])(?:\s*\.\s*([\w-]+|\*)|\s*(\[))?/gu
+
+/** A string literal in an expression, single-quoted with '' for a quote: its text is no reference. */
+const stringLiteral = /'(?:[^']|'')*'/gu
+
+/** How a secret reference reads: `secrets.NAME`, `secrets.*`, `secrets[…]`, or `secrets` for the whole context. */
+function secretLabel(name, index) {
+  if (name !== undefined) return `secrets.${name}`
+  else if (index !== undefined) return 'secrets[…]'
+  else return 'secrets'
+}
+
+/** The secrets `values` (a job, say) read in their expressions, the workflow's own token aside. */
+export function secretsRead(...values) {
+  const labels = new Set()
   const visit = value => {
     if (typeof value === 'string') {
       for (const [expression] of value.matchAll(/\$\{\{.*?\}\}/gsu)) {
-        for (const [, name] of expression.matchAll(/\bsecrets(?:\.([\w-]+)|\[)/gu)) {
-          if (name !== 'GITHUB_TOKEN') names.add(name ?? 'secrets[…]')
+        for (const [, name, index] of expression.replaceAll(stringLiteral, "''").matchAll(secretReference)) {
+          if (name !== 'GITHUB_TOKEN') labels.add(secretLabel(name, index))
         }
       }
     } else if (value && typeof value === 'object') {
       Object.values(value).forEach(visit)
     }
   }
-  visit(job)
-  return [...names]
+  values.forEach(visit)
+  return [...labels]
+}
+
+/** The workflow-level `env` values `job` gets: those its own `env` doesn't set again. */
+function workflowEnv(job, workflow) {
+  const own = job.env && typeof job.env === 'object' ? job.env : {}
+  return Object.entries(workflow.env && typeof workflow.env === 'object' ? workflow.env : {}).filter(([key]) => !(key in own))
 }
 
 /**
@@ -53,20 +75,20 @@ function permissionsOf(job, workflow, inherited) {
 
 /**
  * Why `job` holds credentials, or undefined when it doesn't: it runs in an environment, its token can write (or may,
- * when nothing sets its permissions), or it reads a secret. `inherited` is the calling job's permissions and name, for a
+ * when nothing sets its permissions), or it reads a secret, in its own expressions or its workflow's `env`. `inherited` is the calling job's permissions and name, for a
  * job in a reusable workflow.
  */
 export function credentials(job, workflow = {}, inherited = {}) {
   const {permissions, set, from} = permissionsOf(job, workflow, inherited)
   const via = from === undefined ? '' : `, from ${from}`
   const scopes = writable(permissions)
-  const secrets = secretsRead(job)
+  const secrets = secretsRead(job, workflowEnv(job, workflow))
   if (job.environment !== undefined) {
     const environment = typeof job.environment === 'object' ? job.environment.name : job.environment
     return `it runs in the ${environment} environment`
   } else if (!set) return `nothing sets its permissions${via}, so its token has the repository's default, which may write`
   else if (scopes.length) return `its token can write ${scopes.join(', ')}${via}`
-  else if (secrets.length) return `it reads the secret ${secrets.join(', ')}`
+  else if (secrets.length) return `it reads ${secrets.join(', ')}`
   else return undefined
 }
 

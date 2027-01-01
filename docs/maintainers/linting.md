@@ -412,10 +412,11 @@ cache. A cache is shared by the repository's runs, pull requests' included, so a
 job with credentials that restored one would run what another run saved.
 `npm run check:workflow-caches` (`tools/scripts/check-workflow-caches.mjs`, a
 `tools check --fast` gate) finds each job that runs in an environment, whose
-token can write or reads a secret. Its permissions are its own, else its
-workflow's, else those of the job that calls its reusable workflow; a job that
-nothing sets permissions for gets the repository's default, which may write. In
-each such job, no step restores or saves a cache (`actions/cache`,
+token can write or that reads a secret (in its own expressions or its workflow's
+`env`, the whole `secrets` context included). Its permissions are its own, else
+its workflow's, else those of the job that calls its reusable workflow; a job
+that nothing sets permissions for gets the repository's default, which may
+write. In each such job, no step restores or saves a cache (`actions/cache`,
 `Swatinem/rust-cache` or any action whose repository's name has `cache` in it),
 and every setup action sets its caching off explicitly, even where off is its
 default, so that a later version, or a `packageManager` field in `package.json`,

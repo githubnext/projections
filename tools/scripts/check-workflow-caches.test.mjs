@@ -32,7 +32,15 @@ test('a job holds credentials through an environment, a token that can or may wr
   assert.match(credentials({}, {}, {permissions: {contents: 'write'}, caller: 'a.yml’s call job'}), /write contents, from a/u)
   assert.equal(credentials({permissions: {contents: 'read'}}, {}, {permissions: {contents: 'write'}}), undefined)
   assert.equal(credentials({permissions: {}, steps: [{env: {TOKEN: expression('secrets.GITHUB_TOKEN')}}]}), undefined)
-  assert.match(credentials({permissions: {}, steps: [{env: {KEY: expression('secrets.DEPLOY_KEY')}}]}), /secret DEPLOY_KEY/u)
+  assert.match(credentials({permissions: {}, steps: [{env: {KEY: expression('secrets.DEPLOY_KEY')}}]}), /reads secrets\.DEPLOY_KEY/u)
+  assert.match(credentials({permissions: {}, env: {ALL: expression('toJSON(secrets)')}}), /reads secrets$/u)
+  assert.match(credentials({permissions: {}, env: {ANY: expression('secrets.*')}}), /reads secrets\.\*/u)
+  assert.match(credentials({permissions: {}, env: {ONE: expression('secrets[inputs.name]')}}), /reads secrets\[…\]/u)
+  const quoted = {permissions: {}, env: {TEXT: expression("format('secrets.{0}', inputs.secrets)")}}
+  assert.equal(credentials(quoted), undefined)
+  const workflow = {permissions: {contents: 'read'}, env: {KEY: expression('secrets.DEPLOY_KEY')}}
+  assert.match(credentials({}, workflow), /reads secrets\.DEPLOY_KEY/u)
+  assert.equal(credentials({env: {KEY: 'plain'}}, workflow), undefined)
 })
 
 test('composite actions and reusable workflows a credentialed job runs are checked, at their own lines', () => {

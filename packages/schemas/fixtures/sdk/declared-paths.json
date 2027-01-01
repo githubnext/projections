@@ -1,0 +1,1159 @@
+{
+  "version": 0,
+  "description": "Paths as a definition declares them, read with readText and checked as subject anchors (subjectExists, subjectMatches): resolved from the project lexically, with `.` and `..` as steps and `/` as the only separator; leaving the project but never the repository; never read through a link, whether it leads out of the revision or within it. A declared path (an anchor, path or glob) that holds a `\\` is refused, saying to use `/`, on every system; a file the revision lists whose name holds one (which only POSIX systems can hold) is still read. Each case is a protocol case: its revision holds `files`, files with text (`contents`) and `links`, some to files beside it (`outside`), with the runner's file list when `listed`, and for an SDK that reads only from the runner's copy with no links in it (its `linkFree` systems in .sdks/), that copy. A case expects the checks' values (`expected`), an `error` message, or any error (`refused`), whose words are the SDK's own. A `posix` case runs on POSIX systems alone.",
+  "cases": [
+    {
+      "id": "a-path-in-the-project-is-read",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "packages/app",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "packages/app/a.txt": "a",
+        "packages/app/src/c.txt": "c",
+        "packages/shared/b.txt": "b",
+        "x.txt": "x"
+      },
+      "checks": [
+        [
+          "readText",
+          "a.txt"
+        ]
+      ],
+      "expected": [
+        "a"
+      ]
+    },
+    {
+      "id": "dot-and-empty-segments-are-dropped",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "packages/app",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "packages/app/a.txt": "a",
+        "packages/app/src/c.txt": "c",
+        "packages/shared/b.txt": "b",
+        "x.txt": "x"
+      },
+      "checks": [
+        [
+          "readText",
+          "./src/.//c.txt"
+        ]
+      ],
+      "expected": [
+        "c"
+      ]
+    },
+    {
+      "id": "a-path-may-leave-the-project-for-a-sibling",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "packages/app",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "packages/app/a.txt": "a",
+        "packages/app/src/c.txt": "c",
+        "packages/shared/b.txt": "b",
+        "x.txt": "x"
+      },
+      "checks": [
+        [
+          "readText",
+          "../shared/b.txt"
+        ]
+      ],
+      "expected": [
+        "b"
+      ]
+    },
+    {
+      "id": "a-path-may-leave-the-project-for-the-repository-root",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "packages/app",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "packages/app/a.txt": "a",
+        "packages/app/src/c.txt": "c",
+        "packages/shared/b.txt": "b",
+        "x.txt": "x"
+      },
+      "checks": [
+        [
+          "readText",
+          "../../x.txt"
+        ]
+      ],
+      "expected": [
+        "x"
+      ]
+    },
+    {
+      "id": "a-path-may-climb-out-of-the-project-and-back",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "packages/app",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "packages/app/a.txt": "a",
+        "packages/app/src/c.txt": "c",
+        "packages/shared/b.txt": "b",
+        "x.txt": "x"
+      },
+      "checks": [
+        [
+          "readText",
+          "../app/src/../a.txt"
+        ]
+      ],
+      "expected": [
+        "a"
+      ]
+    },
+    {
+      "id": "a-path-may-leave-the-project-in-git-objects",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "git-objects",
+          "root": "/revision",
+          "project": "packages/app",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "packages/app/a.txt": "a",
+        "packages/app/src/c.txt": "c",
+        "packages/shared/b.txt": "b",
+        "x.txt": "x"
+      },
+      "checks": [
+        [
+          "readText",
+          "../shared/b.txt"
+        ]
+      ],
+      "expected": [
+        "b"
+      ]
+    },
+    {
+      "id": "a-path-may-not-leave-the-repository",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "packages/app/a.txt": "a",
+        "packages/app/src/c.txt": "c",
+        "packages/shared/b.txt": "b",
+        "x.txt": "x"
+      },
+      "checks": [
+        [
+          "readText",
+          "../x.txt"
+        ]
+      ],
+      "error": "Path must stay within the repository: ../x.txt"
+    },
+    {
+      "id": "a-path-may-not-leave-the-repository-from-a-nested-project",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "packages/app",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "packages/app/a.txt": "a",
+        "packages/app/src/c.txt": "c",
+        "packages/shared/b.txt": "b",
+        "x.txt": "x"
+      },
+      "checks": [
+        [
+          "readText",
+          "../../../x.txt"
+        ]
+      ],
+      "error": "Path must stay within the repository: ../../../x.txt"
+    },
+    {
+      "id": "a-path-that-climbs-above-the-repository-on-its-way-is-refused",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "packages/app",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "packages/app/a.txt": "a",
+        "packages/app/src/c.txt": "c",
+        "packages/shared/b.txt": "b",
+        "x.txt": "x"
+      },
+      "checks": [
+        [
+          "readText",
+          "../../../packages/app/a.txt"
+        ]
+      ],
+      "error": "Path must stay within the repository: ../../../packages/app/a.txt"
+    },
+    {
+      "id": "an-absolute-path-is-refused",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "packages/app/a.txt": "a",
+        "packages/app/src/c.txt": "c",
+        "packages/shared/b.txt": "b",
+        "x.txt": "x"
+      },
+      "checks": [
+        [
+          "readText",
+          "/x.txt"
+        ]
+      ],
+      "error": "Path must stay within the repository: /x.txt"
+    },
+    {
+      "id": "a-path-with-a-nul-is-refused",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "packages/app",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "packages/app/a.txt": "a",
+        "packages/app/src/c.txt": "c",
+        "packages/shared/b.txt": "b",
+        "x.txt": "x"
+      },
+      "checks": [
+        [
+          "readText",
+          "a.txt\u0000"
+        ]
+      ],
+      "refused": true
+    },
+    {
+      "id": "an-anchor-may-leave-the-project-for-a-sibling",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "packages/app",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "packages/app/a.txt": "a",
+        "packages/app/src/c.txt": "c",
+        "packages/shared/b.txt": "b",
+        "x.txt": "x"
+      },
+      "checks": [
+        [
+          "subjectExists",
+          "../shared/b.txt"
+        ]
+      ],
+      "expected": [
+        true
+      ]
+    },
+    {
+      "id": "an-anchor-may-name-a-folder-beside-the-project",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "packages/app",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "packages/app/a.txt": "a",
+        "packages/app/src/c.txt": "c",
+        "packages/shared/b.txt": "b",
+        "x.txt": "x"
+      },
+      "checks": [
+        [
+          "subjectExists",
+          "../shared"
+        ]
+      ],
+      "expected": [
+        true
+      ]
+    },
+    {
+      "id": "an-anchor-with-dot-dot-inside-the-project",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "packages/app",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "packages/app/a.txt": "a",
+        "packages/app/src/c.txt": "c",
+        "packages/shared/b.txt": "b",
+        "x.txt": "x"
+      },
+      "checks": [
+        [
+          "subjectExists",
+          "src/../a.txt"
+        ]
+      ],
+      "expected": [
+        true
+      ]
+    },
+    {
+      "id": "an-anchor-beside-the-project-that-is-missing-is-absent",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "packages/app",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "packages/app/a.txt": "a",
+        "packages/app/src/c.txt": "c",
+        "packages/shared/b.txt": "b",
+        "x.txt": "x"
+      },
+      "checks": [
+        [
+          "subjectExists",
+          "../shared/missing.txt"
+        ]
+      ],
+      "expected": [
+        false
+      ]
+    },
+    {
+      "id": "an-anchor-may-not-leave-the-repository-from-a-nested-project",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "packages/app",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "packages/app/a.txt": "a",
+        "packages/app/src/c.txt": "c",
+        "packages/shared/b.txt": "b",
+        "x.txt": "x"
+      },
+      "checks": [
+        [
+          "subjectExists",
+          "../../../x.txt"
+        ]
+      ],
+      "error": "The anchor \"../../../x.txt\" isn't within the repository; name it relative to the project"
+    },
+    {
+      "id": "a-glob-anchor-is-resolved-lexically",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "packages/app",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "packages/app/a.txt": "a",
+        "packages/app/src/c.txt": "c",
+        "packages/shared/b.txt": "b",
+        "x.txt": "x"
+      },
+      "checks": [
+        [
+          "subjectMatches",
+          "src/../*.txt"
+        ]
+      ],
+      "expected": [
+        true
+      ]
+    },
+    {
+      "id": "a-glob-anchor-may-not-leave-the-repository",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "packages/app",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "packages/app/a.txt": "a",
+        "packages/app/src/c.txt": "c",
+        "packages/shared/b.txt": "b",
+        "x.txt": "x"
+      },
+      "checks": [
+        [
+          "subjectMatches",
+          "../../../*.txt"
+        ]
+      ],
+      "error": "The anchor \"../../../*.txt\" isn't within the repository; name it relative to the project"
+    },
+    {
+      "id": "dot-dot-after-a-link-is-resolved-by-text",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "x.txt": "x",
+        "real/sub/y.txt": "y"
+      },
+      "links": {
+        "link": "real/sub"
+      },
+      "checks": [
+        [
+          "readText",
+          "link/../x.txt"
+        ]
+      ],
+      "expected": [
+        "x"
+      ]
+    },
+    {
+      "id": "a-link-to-a-folder-outside-the-revision-is-never-followed",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "x.txt": "x"
+      },
+      "outside": {
+        "folder/secret.txt": "secret"
+      },
+      "links": {
+        "out": "outside:folder"
+      },
+      "checks": [
+        [
+          "readText",
+          "out/secret.txt"
+        ]
+      ],
+      "refused": true
+    },
+    {
+      "id": "a-link-to-a-file-outside-the-revision-is-never-read",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "x.txt": "x"
+      },
+      "outside": {
+        "secret.txt": "secret"
+      },
+      "links": {
+        "secret.txt": "outside:secret.txt"
+      },
+      "checks": [
+        [
+          "readText",
+          "secret.txt"
+        ]
+      ],
+      "refused": true
+    },
+    {
+      "id": "a-link-to-a-file-inside-the-revision-is-never-read",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "x.txt": "x"
+      },
+      "links": {
+        "alias.txt": "x.txt"
+      },
+      "checks": [
+        [
+          "readText",
+          "alias.txt"
+        ]
+      ],
+      "refused": true
+    },
+    {
+      "id": "a-link-to-a-folder-inside-the-revision-is-never-followed",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "x.txt": "x",
+        "real/y.txt": "y"
+      },
+      "links": {
+        "alias": "real"
+      },
+      "checks": [
+        [
+          "readText",
+          "alias/y.txt"
+        ]
+      ],
+      "refused": true
+    },
+    {
+      "id": "a-declared-anchor-with-a-backslash-is-refused",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "packages/app",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "packages/app/a.txt": "a",
+        "packages/app/src/c.txt": "c",
+        "packages/shared/b.txt": "b",
+        "x.txt": "x"
+      },
+      "checks": [
+        [
+          "subjectExists",
+          "src\\c.txt"
+        ]
+      ],
+      "error": "Use / to separate the folders of a declared path, not \\: src\\c.txt"
+    },
+    {
+      "id": "a-declared-anchor-climbing-with-backslashes-is-refused",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "packages/app",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "packages/app/a.txt": "a",
+        "packages/app/src/c.txt": "c",
+        "packages/shared/b.txt": "b",
+        "x.txt": "x"
+      },
+      "checks": [
+        [
+          "subjectExists",
+          "..\\shared\\b.txt"
+        ]
+      ],
+      "error": "Use / to separate the folders of a declared path, not \\: ..\\shared\\b.txt"
+    },
+    {
+      "id": "a-declared-anchor-rooted-at-a-backslash-is-refused",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "packages/app",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "packages/app/a.txt": "a",
+        "packages/app/src/c.txt": "c",
+        "packages/shared/b.txt": "b",
+        "x.txt": "x"
+      },
+      "checks": [
+        [
+          "subjectExists",
+          "\\x.txt"
+        ]
+      ],
+      "error": "Use / to separate the folders of a declared path, not \\: \\x.txt"
+    },
+    {
+      "id": "a-glob-anchor-with-a-backslash-is-refused",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "packages/app",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "packages/app/a.txt": "a",
+        "packages/app/src/c.txt": "c",
+        "packages/shared/b.txt": "b",
+        "x.txt": "x"
+      },
+      "checks": [
+        [
+          "subjectMatches",
+          "src\\*.txt"
+        ]
+      ],
+      "error": "Use / to separate the folders of a declared path, not \\: src\\*.txt"
+    },
+    {
+      "id": "a-listed-file-with-a-backslash-in-its-name-is-read",
+      "stdin": {
+        "protocolVersion": 0,
+        "projection": {
+          "id": "paths",
+          "definition": {
+            "id": "paths"
+          }
+        },
+        "repository": {
+          "mode": "materialized",
+          "root": "/revision",
+          "project": "",
+          "revision": {
+            "kind": "commit",
+            "ref": "HEAD",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "capabilities": {
+          "trusted": true,
+          "network": false
+        }
+      },
+      "contents": {
+        "a\\b.txt": "ab"
+      },
+      "listed": true,
+      "posix": true,
+      "checks": [
+        [
+          "readText",
+          "a\\b.txt"
+        ]
+      ],
+      "expected": [
+        "ab"
+      ]
+    }
+  ]
+}

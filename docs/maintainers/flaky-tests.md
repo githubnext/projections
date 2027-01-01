@@ -57,3 +57,8 @@ test fails without the fix.
   (0xC0000005) on windows-node's `test:installed`, once, on December 31. The
   proof now turns those steps off, as .NET extraction does (`FIRST_RUN` in
   dotnet-support). Watch whether the crash comes back.
+- **A budget measured on a warm cache.** Only main saves the Rust caches, and
+  GitHub evicts the least recently used once the repository passes 10 GB. On
+  January 1 the windows-build cache was evicted, and 8 of 24 pull request builds
+  in windows-integration stopped at the step's 25 minutes. Set a step's budget
+  from its cold time too.

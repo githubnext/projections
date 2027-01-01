@@ -484,12 +484,13 @@ jobs:
         run: git config --global core.autocrlf false
       - uses: actions/checkout@v6.1.0
         with: {persist-credentials: false}
-      # The build takes 6 to 15 minutes. A runner that takes much longer is degraded (one took 57 minutes, each phase 5
-      # to 10 times slower than usual): it fails here, not at the job's limit, so a rerun starts sooner. The steps that
-      # run after another fails need the build: a build that timed out doesn't run them.
+      # The build takes 13 to 25 minutes with main's Rust cache, and 16 to 27 without it (after the cache is evicted, or
+      # when Cargo.lock changes). A runner that takes much longer is degraded (one took 57 minutes, each phase 5 to 10
+      # times slower than usual): it fails here, not at the job's limit, so a rerun starts sooner. The steps that run
+      # after another fails need the build: a build that timed out doesn't run them.
       - id: build
         uses: $/.github/actions/windows-build
-        timeout-minutes: 25
+        timeout-minutes: 40
         with: {cache-key: windows-build}
       - name: Browser smoke test
         if: matrix.part == 'browser'

@@ -45,20 +45,21 @@ fn short_commit(side: &Value) -> Option<&str> {
         .map(|commit| &commit[..SHORT_COMMIT])
 }
 
-/// How a reader draws `document`'s page with its custom renderer: replay the document the workflow saved with
-/// `show --from`, which extracts nothing. A comparison then draws with its base's renderer, running none of the pull
-/// request's code.
+/// How a reader draws `document`'s page with its custom renderer: replay the document the page was made from with
+/// `show --from`, which extracts nothing and draws a comparison with the repository's renderer at the base commit it
+/// records, running none of the pull request's code.
 fn with_renderer(document: &Value) -> String {
     let id = Some(document_renderer::projection(document))
         .filter(|id| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte)))
         .unwrap_or("<id>");
-    let replay = format!("projections show --from {id}.json --trust --html {id}.html");
     if document["format"] == "projections.comparison" {
         format!(
-            "download comparisons/{id}.json from the workflow run's artifact and run {replay} in a clone of the repository, then open the page it writes. It draws with the base branch's renderer and runs none of the pull request's code"
+            "run projections show --from {id}.json --trust --html {id}.html on the comparison the page was made from (in CI, comparisons/{id}.json in the workflow run's artifact), then open the page it writes. It draws with the renderer at the comparison's base commit and runs none of the pull request's code"
         )
     } else {
-        format!("run {replay} on the saved extraction in a clone of the repository, then open the page it writes")
+        format!(
+            "run projections show --from {id}.json --trust --html {id}.html on the extraction the page was made from, then open the page it writes"
+        )
     }
 }
 
@@ -188,14 +189,16 @@ mod tests {
         );
         assert_eq!(
             oversize_notice(&request(&document, None), 3_300_000).unwrap(),
-            "The custom renderer Service map (3.0 MiB) would make this page 3.1 MiB, over GitHub's 1 MiB limit for an artifact. To view it with the renderer, run projections show --from map.json --trust --html map.html on the saved extraction in a clone of the repository, then open the page it writes."
+            "The custom renderer Service map (3.0 MiB) would make this page 3.1 MiB, over GitHub's 1 MiB limit for an artifact. To view it with the renderer, run projections show --from map.json --trust --html map.html on the extraction the page was made from, then open the page it writes."
         );
-        // A comparison is replayed from the workflow's artifact, with the base's renderer, never rerun.
-        let side = json!({"provenance": {"definition": document["provenance"]["definition"]}});
-        let comparison = json!({"format": "projections.comparison", "before": side, "after": side});
+        // A comparison is replayed with the renderer at its base commit, never rerun.
+        let definition = &document["provenance"]["definition"];
+        let side = |commit: &str| json!({"provenance": {"definition": definition, "revision": {"commit": commit}}});
+        let comparison = json!({"format": "projections.comparison",
+            "before": side("b2c19f831ce26ce1e2cc3d22ec120a8485efd56f"), "after": side("0123456789abcdef0123456789abcdef01234567")});
         assert_eq!(
             with_renderer(&comparison),
-            "download comparisons/map.json from the workflow run's artifact and run projections show --from map.json --trust --html map.html in a clone of the repository, then open the page it writes. It draws with the base branch's renderer and runs none of the pull request's code"
+            "run projections show --from map.json --trust --html map.html on the comparison the page was made from (in CI, comparisons/map.json in the workflow run's artifact), then open the page it writes. It draws with the renderer at the comparison's base commit and runs none of the pull request's code"
         );
     }
 

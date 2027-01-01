@@ -10,10 +10,11 @@ use serde_json::{Value, json};
 use std::fs;
 
 /// A team's repository: its services and web app, a generated schema, and its README.
-const FILES: [&str; 5] = [
+const FILES: [&str; 6] = [
     "README.md",
     "services/billing/invoice.rs",
     "services/billing/generated/schema.rs",
+    "services/billing/generated/nested/generated/output.rs",
     "services/orders/order.rs",
     "web/app.ts",
 ];
@@ -124,7 +125,7 @@ def pipeline(options, inputs):
 
 def generated(context):
     for directory in context.entities(kind = "directory"):
-        if directory["label"] == "generated":
+        if directory["label"] == "generated" and context.entity(directory["id"]):
             context.remove(directory["id"])
 "#,
     );

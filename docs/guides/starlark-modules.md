@@ -412,6 +412,7 @@ def pipeline(options, inputs):
 
 def generated(context):
     for directory in context.entities(kind = "directory"):
-        if directory["label"] == "generated":
+        # One inside another generated directory went with it.
+        if directory["label"] == "generated" and context.entity(directory["id"]):
             context.remove(directory["id"])
 ```

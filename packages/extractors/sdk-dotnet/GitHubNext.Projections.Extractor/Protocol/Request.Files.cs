@@ -128,10 +128,11 @@ public sealed partial class Request
             start.ArgumentList.Add(argument);
         }
 
-        using var git = Process.Start(start) ?? throw new InvalidOperationException("Git didn't start");
+        using var git = Launch.Start(start, "Listing the checkout's files with Git", out var started);
         var stderr = git.StandardError.ReadToEndAsync();
         var output = git.StandardOutput.ReadToEnd();
         git.WaitForExit();
+        started.Ended(git.ExitCode);
         if (git.ExitCode != 0)
         {
             throw new InvalidOperationException($"git {string.Join(' ', arguments)} failed in {directory}: {stderr.Result.Trim()}");

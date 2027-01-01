@@ -487,7 +487,8 @@ public final class Request {
 
     /**
      * Writes {@code extraction} to {@code output} as the protocol's JSON, with the warnings {@link #warn} reported
-     * beside it (the runner takes them off before reading it). Call {@link #finish} first; the entry point does both.
+     * beside it (the runner takes them off before reading it), and the programs this process started
+     * ({@link Launch#started()}) when the runner asks for them. Call {@link #finish} first; the entry point does both.
      * In its items' {@code data} and its {@code metadata}, each number past JavaScript's safe-integer range is written as
      * an exact number, {@code {"exactNumber": "<text>"}} ({@link JsonNumber#exactText()}), and a real object that looks
      * like one is escaped with {@code ~} ("Exact numbers" and "Reserved forms" in the extractions contract). The
@@ -501,12 +502,14 @@ public final class Request {
         if (!warnings.isEmpty()) {
             document.put("warnings", Output.diagnostics(warnings));
         }
+        Launch.report(document);
         Output.writeJson(document, output);
     }
 
     /**
-     * The failure report for {@code failure}, with the warnings reported so far:
-     * {@code {"protocolVersion": 0, "failure": {"summary", "first"}, "warnings"}}.
+     * The failure report for {@code failure}, with the warnings reported so far, and the programs this process started
+     * when the runner asks for them: {@code {"protocolVersion": 0, "failure": {"summary", "first"}, "warnings",
+     * "started"}}.
      *
      * @param failure the failure
      * @return the report
@@ -632,7 +635,14 @@ public final class Request {
         Integer extractionLimit = capped ? extraction : null;
         Path directory = command.workingDirectory() != null ? command.workingDirectory() : Path.of(root());
         return command.purposed(() -> ToolRunner.run(
-                command.tool(), command.arguments(), directory, command.stdinBytes(), environment, limit, extractionLimit));
+                command.tool(),
+                command.arguments(),
+                directory,
+                command.stdinBytes(),
+                environment,
+                limit,
+                extractionLimit,
+                command.purpose()));
     }
 
     /**

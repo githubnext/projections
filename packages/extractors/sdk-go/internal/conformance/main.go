@@ -23,6 +23,10 @@ func main() {
 		publishing()
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "--started" {
+		starting()
+		return
+	}
 	var given struct {
 		Family string          `json:"family"`
 		Case   json.RawMessage `json:"case"`
@@ -37,6 +41,7 @@ func main() {
 		"round-trip":   roundTrip,
 		"failures":     failures,
 		"result":       result,
+		"started":      started,
 		"composition":  composition,
 		"preservation": preservation,
 		"well-formed":  wellFormed,

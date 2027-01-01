@@ -169,6 +169,38 @@ public sealed class ProcessesTests
     }
 
     [Fact]
+    public void AToolIsRecordedAsTheProgramItsPathFoundAndOneItFoundNoneOfAsNotStarted()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var directory = Directory.CreateTempSubdirectory("projections-started-").FullName;
+        try
+        {
+            var tool = Path.Join(directory, "only-here");
+            File.WriteAllText(tool, "#!/bin/sh\nexit 0\n");
+            File.SetUnixFileMode(tool, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            var path = new Dictionary<string, string> { ["PATH"] = directory };
+            var purpose = $"Recording {Guid.NewGuid()}";
+
+            new ToolCommand("only-here") { Environment = path, WorkingDirectory = directory, Purpose = $"  {purpose} " }.Run();
+            Assert.Throws<ToolNotStartedException>(() => new ToolCommand("not-anywhere") { Environment = path, WorkingDirectory = directory, Purpose = purpose }.Run());
+
+            var starts = Launch.Started().Where(start => start.Purpose == purpose).ToList();
+            Assert.Equal(new StartedProgram(tool, purpose, directory, StartedProgram.Exited, 0, null), starts[0]);
+            Assert.Equal(("not-anywhere", StartedProgram.NotStarted, directory), (starts[1].Program, starts[1].Outcome, starts[1].Directory));
+            Assert.False(string.IsNullOrWhiteSpace(starts[1].Reason));
+            Assert.Equal(2, starts.Count);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public void AToolThatDidNotStartLeadsEitherSummaryWithItsPurpose()
     {
         var missing = Path.Join(Path.GetTempPath(), "projections-no-such-tool");

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -90,7 +89,7 @@ func walk(directory string) ([]string, error) {
 // listed is what Git lists in the checkout directory, relative to it: tracked files and untracked ones it doesn't
 // ignore.
 func listed(directory string) ([]string, error) {
-	command := exec.Command("git", "-c", "core.fsmonitor=false", "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+	command := NewLaunch(gitPurpose, "git", "-c", "core.fsmonitor=false", "ls-files", "-z", "--cached", "--others", "--exclude-standard")
 	command.Dir = directory
 	var stderr bytes.Buffer
 	command.Stderr = &stderr

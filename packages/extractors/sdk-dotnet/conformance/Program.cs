@@ -2,10 +2,15 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using GitHubNext.Projections.Extractor.Conformance;
 
-// Run as a result case's extractor, it is that extractor.
+// Run as a result or started case's extractor, it is that extractor.
 if (args is [ResultFamily.Argument])
 {
     return ResultFamily.Publishing();
+}
+
+if (args is [StartedFamily.Argument])
+{
+    return StartedFamily.Starting();
 }
 
 // Reads {"family", "case"} on stdin and writes {"value"} or {"error"} on stdout. Every case runs in this process: the

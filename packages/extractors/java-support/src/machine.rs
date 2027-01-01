@@ -10,7 +10,7 @@
 
 use crate::{Program, TOO_OLD, jar};
 use anyhow::{Context as _, Result, bail};
-use projections_extractor_sdk::{Context, Diagnostic, Failed, Failure, Scratch, exported, fail, parse_json, take_warnings};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Failure, Scratch, exported, fail, launch, parse_json, take_warnings};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -32,8 +32,12 @@ pub fn run_machine_program(cx: &Context, program: &Program) -> Result<Value> {
     let jar = jar(cx, program)?;
     let scratch = Scratch::temporary("java")?;
     let repository = repositories(cx);
-    let (environment, path) = isolated(cx, &repository);
+    let (mut environment, path) = isolated(cx, &repository);
     let java = resolve(JAVA, path.as_deref(), &repository).map_err(|error| missing_java(program.id, &format!("{error:#}")))?;
+    // The program reports what it started (its Git) beside its extraction or failure report when this extractor does.
+    if launch::reporting() {
+        environment.insert(launch::REPORT_STARTED.to_owned(), "1".to_owned());
+    }
     let listing = scratch.0.join(LISTING);
     std::fs::write(&listing, serde_json::to_vec(cx.repository_files()?)?)?;
     let mut request = cx.request().clone();
@@ -59,6 +63,7 @@ pub fn run_machine_program(cx: &Context, program: &Program) -> Result<Value> {
         for warning in take_warnings(object) {
             cx.warn(warning);
         }
+        launch::adopt_reported(object);
     }
     exported(value, program.schema)
 }

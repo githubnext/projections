@@ -9,7 +9,7 @@
 //! nothing fetched. The program reads the revision's files as the runner lists them, through the Go SDK, and its `PATH`
 //! holds only the machine's `git`, found outside the repository as its `go` is.
 
-use crate::{HELPER_ASSET, MINIMUM_GO, go_version};
+use crate::{HELPER_ASSET, MINIMUM_GO, adopted, go_version, reporting};
 use anyhow::{Context as _, Result, bail};
 use projections_extractor_sdk::{Context, Diagnostic, Failed, Scratch, fail, numbers, take_warnings};
 use serde_json::{Value, json};
@@ -67,18 +67,15 @@ pub fn run_machine_program(cx: &Context, package: &str) -> Result<Value> {
     if let Some(fields) = request.as_object_mut() {
         fields.remove("result");
     }
-    let output = cx
-        .tool(go.to_string_lossy())
+    let output = reporting(cx.tool(go.to_string_lossy()).env_clear().envs(environment))
         .args(["run", "-mod=mod", "-buildvcs=false", package])
         .dir(&helper)
         .stdin(serde_json::to_string(&request)?)
-        .env_clear()
-        .envs(environment)
         .skip_trust_check()
         .run_reporting()
         .map_err(|error| program_failure(extractor, error))?;
-    let mut value: Value =
-        serde_json::from_str(&output.stdout).with_context(|| format!("The {extractor} program did not write an extraction"))?;
+    let mut value =
+        adopted(serde_json::from_str(&output.stdout).with_context(|| format!("The {extractor} program did not write an extraction"))?);
     if let Some(object) = value.as_object_mut() {
         for warning in take_warnings(object) {
             cx.warn(warning);

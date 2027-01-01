@@ -12,7 +12,7 @@ mod machine;
 pub use machine::{JAVA, machine_java, machine_path, run_machine_program};
 
 use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Context, Diagnostic, Failed, Failure, exported, fail, parse_json, take_warnings, tool_failure};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Failure, exported, fail, launch, parse_json, take_warnings, tool_failure};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
@@ -52,7 +52,7 @@ pub fn program(cx: &Context, program: &Program) -> Result<Value> {
     let jar = jar(cx, program)?;
     let mut names = cx.granted()?;
     names.extend(FORWARDED.map(str::to_owned));
-    let environment = cx.environment(&names);
+    let mut environment = cx.environment(&names);
     let java = jdk_tool(
         environment.get("JAVA_HOME").map(String::as_str),
         "java",
@@ -67,6 +67,11 @@ pub fn program(cx: &Context, program: &Program) -> Result<Value> {
     // The helper's scratch directory is in the temporary directory extraction runs with, which the JVM doesn't read
     // from TMPDIR itself.
     let temporary = format!("-Djava.io.tmpdir={}", std::env::temp_dir().display());
+    // The program reports what it started (its tools and Git) beside its extraction or failure report when this
+    // extractor does.
+    if launch::reporting() {
+        environment.insert(launch::REPORT_STARTED.to_owned(), "1".to_owned());
+    }
     let output = cx
         .tool(&java)
         .arg(temporary)
@@ -83,6 +88,7 @@ pub fn program(cx: &Context, program: &Program) -> Result<Value> {
         for warning in take_warnings(object) {
             cx.warn(warning);
         }
+        launch::adopt_reported(object);
     }
     exported(value, program.schema)
 }

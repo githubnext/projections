@@ -46,7 +46,7 @@ final class ToolRunner {
      * {@code stdin} to it. Stdout is bounded to {@code limit} bytes (at most {@link Contract#MAX_STDOUT}): a tool that
      * writes more fails, saying how much it wrote, counted up to {@link Contract#MAX_STDOUT}, and that its command's own
      * limit was {@code limit} when {@code extractionLimit} is set. Only the last {@link Contract#MAX_STDERR} bytes of
-     * stderr are kept.
+     * stderr are kept. It starts through {@link Launch}, recorded for {@code purpose} (null for none) with how it ended.
      */
     static ToolOutput run(
             String tool,
@@ -55,7 +55,8 @@ final class ToolRunner {
             byte[] stdin,
             Map<String, String> environment,
             int limit,
-            Integer extractionLimit) {
+            Integer extractionLimit,
+            String purpose) {
         int bounded = Math.max(0, Math.min(limit, Contract.MAX_STDOUT));
         if (tool.isEmpty() || tool.indexOf('\0') >= 0 || arguments.stream().anyMatch(argument -> argument.indexOf('\0') >= 0)) {
             throw new IllegalArgumentException("Extractor command must be a nonempty argv without NULs");
@@ -63,6 +64,7 @@ final class ToolRunner {
         // A name without a path is the tool's own PATH's to find, as every SDK finds it, never this process's.
         String program = ToolPath.resolved(tool, environment, directory);
         if (program == null) {
+            Launch.notStarted(tool, purpose, directory, "No program named " + tool + " on the tool's PATH");
             throw new ToolNotStartedException(tool, null);
         }
         List<String> command = new ArrayList<>();
@@ -72,12 +74,13 @@ final class ToolRunner {
         ProcessBuilder builder = new ProcessBuilder(command).directory(directory.toFile());
         builder.environment().clear();
         builder.environment().putAll(environment);
-        Process process;
+        Launch.Start start;
         try {
-            process = builder.start();
+            start = Launch.start(builder, purpose);
         } catch (IOException | RuntimeException notStarted) {
             throw new ToolNotStartedException(tool, notStarted);
         }
+        Process process = start.process();
         CompletableFuture<Void> writer = CompletableFuture.runAsync(() -> write(process.getOutputStream(), stdin), THREAD);
         CompletableFuture<Written> stdout =
                 CompletableFuture.supplyAsync(() -> bounded(process.getInputStream(), bounded), THREAD);
@@ -94,10 +97,16 @@ final class ToolRunner {
             }
             diagnostic = awaited(stderr);
             exit = process.waitFor();
+            if (output.count() > Contract.MAX_STDOUT) {
+                start.stopped();
+            } else {
+                start.exited(exit);
+            }
             awaited(writer);
         } catch (InterruptedException interrupted) {
             // The caller asked this thread to stop: the tool stops too, and the interrupt stays for the caller to see.
             stop(process);
+            start.stopped();
             List.of(writer, stdout, stderr).forEach(pipe -> pipe.cancel(true));
             Thread.currentThread().interrupt();
             throw new ToolException(INTERRUPTED, tool, interrupted);

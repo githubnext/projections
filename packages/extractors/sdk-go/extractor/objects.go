@@ -50,20 +50,20 @@ type treeEntry struct {
 
 // catFile is a running `git cat-file --batch`: what it reads object IDs from, and what it writes them to.
 type catFile struct {
-	command *exec.Cmd
+	command *Launch
 	input   io.WriteCloser
 	output  *bufio.Reader
 }
 
 // gitCommand is git with arguments, configured as the runner configures it: no system or global configuration, hooks,
 // pager, filesystem monitor, replacement objects, optional locks, prompts or fetching of missing objects.
-func gitCommand(directory string, arguments ...string) *exec.Cmd {
+func gitCommand(directory string, arguments ...string) *Launch {
 	noConfiguration := "/dev/null"
 	if runtime.GOOS == "windows" {
 		noConfiguration = "NUL"
 	}
 	argv := append([]string{"--git-dir", directory, "--no-pager", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"}, arguments...)
-	command := exec.Command("git", argv...)
+	command := NewLaunch(gitPurpose, "git", argv...)
 	command.Env = append(os.Environ(),
 		"GIT_CONFIG_NOSYSTEM=1",
 		"GIT_CONFIG_GLOBAL="+noConfiguration,
@@ -212,5 +212,6 @@ func (g *gitObjects) stop() {
 	_ = g.batch.input.Close()
 	_ = g.batch.command.Process.Kill()
 	_ = g.batch.command.Wait()
+	g.batch.command.Stopped()
 	g.batch = nil
 }

@@ -197,7 +197,8 @@ public final class ToolCommand {
         int limit = maxStdout == null ? Contract.DEFAULT_STDOUT : maxStdout;
         Integer extraction = maxStdout != null && maxStdout < Contract.MAX_STDOUT ? Contract.MAX_STDOUT : null;
         Path directory = workingDirectory == null ? Path.of("").toAbsolutePath() : workingDirectory;
-        return purposed(() -> ToolRunner.run(tool, arguments, directory, stdinBytes(), environment, limit, extraction));
+        return purposed(() -> ToolRunner.run(
+                tool, arguments, directory, stdinBytes(), environment, limit, extraction, purpose));
     }
 
     /** What {@code run} returns; a {@link ToolException} it throws says this command's purpose, on one line. */

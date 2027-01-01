@@ -42,6 +42,9 @@ final class GitTree {
     /** How much of a blob too large to read is dropped at a time. */
     private static final int SKIP_CHUNK_BYTES = 64 * 1024;
 
+    /** Why the SDK starts Git, as the record of the programs it started says it ({@link Launch}). */
+    static final String GIT_PURPOSE = "Reading the revision with Git";
+
     /** Ends each {@code git cat-file --batch} once its reader is unreachable: its input closes, and it exits. */
     private static final Cleaner CLEANER = Cleaner.create();
 
@@ -159,12 +162,14 @@ final class GitTree {
     /** The {@code git cat-file --batch} that reads blob IDs from its standard input, started when first needed. */
     private Batch started() throws IOException {
         if (batch == null) {
-            Process process;
+            Launch.Start start;
             try {
-                process = git(directory, "cat-file", "--batch").redirectError(ProcessBuilder.Redirect.DISCARD).start();
+                start = Launch.start(
+                        git(directory, "cat-file", "--batch").redirectError(ProcessBuilder.Redirect.DISCARD), GIT_PURPOSE);
             } catch (IOException unstarted) {
                 throw new IOException("Could not start git, which reading the revision needs", unstarted);
             }
+            Process process = start.process();
             OutputStream input = process.getOutputStream();
             batch = new Batch(process, input, new BufferedInputStream(process.getInputStream()));
             CLEANER.register(this, () -> {
@@ -174,6 +179,7 @@ final class GitTree {
                     // Git ends on its own once nothing writes to it; there's nothing more to do.
                 }
                 process.destroy();
+                start.stopped();
             });
         }
         return batch;
@@ -211,9 +217,11 @@ final class GitTree {
                 .redirectError(ProcessBuilder.Redirect.DISCARD)
                 .redirectInput(ProcessBuilder.Redirect.from(new File(ToolPath.windows() ? "NUL" : "/dev/null")));
         try {
-            Process git = command.start();
+            Launch.Start start = Launch.start(command, GIT_PURPOSE);
+            Process git = start.process();
             byte[] output = git.getInputStream().readAllBytes();
             int exit = git.waitFor();
+            start.exited(exit);
             if (exit != 0) {
                 throw new IllegalStateException(
                         "git --git-dir " + directory + " ls-tree -r -z --full-tree " + tree + " failed in " + here);

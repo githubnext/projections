@@ -88,6 +88,7 @@ public sealed class ToolCommand
             Input(),
             Environment,
             MaxStdout ?? Contract.DefaultStdout,
+            Purpose,
             MaxStdout < Contract.MaxStdout ? Contract.MaxStdout : null));
 
     /// <summary>

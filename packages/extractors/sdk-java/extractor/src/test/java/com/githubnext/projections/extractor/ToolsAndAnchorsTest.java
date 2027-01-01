@@ -5,6 +5,8 @@ import static com.githubnext.projections.extractor.TestRunner.assertThrows;
 import static com.githubnext.projections.extractor.TestRunner.assertTrue;
 
 import com.githubnext.projections.extractor.TestRunner.Test;
+import com.githubnext.projections.extractor.json.Json;
+import com.githubnext.projections.extractor.json.JsonString;
 import com.githubnext.projections.extractor.schema.Extraction;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -12,6 +14,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 
 final class ToolsAndAnchorsTest {
@@ -47,6 +50,38 @@ final class ToolsAndAnchorsTest {
         assertTrue(Thread.interrupted(), "the interrupt stays set for the caller");
         assertTrue(System.nanoTime() - started < 30_000_000_000L, "the tool stopped rather than ran its minute");
         interrupter.join();
+    }
+
+    @Test
+    void recordsEachToolWithItsPurposeItsDirectoryAndHowItEnded() throws Exception {
+        Path project = Files.createTempDirectory("projections-java-sdk");
+        Request request = Request.read(String.format(ExtractorTest.REQUEST, project.toString().replace("\\", "\\\\")));
+        ToolCommand exiting = ToolFixture.command("exit", "0").purpose("  Listing the flags ");
+        request.run(exiting);
+        assertThrows(ToolFailedException.class, () -> request.run(ToolFixture.command("exit", "3")));
+        // Not on the tool's own PATH, so it never reaches the JDK: still recorded, as not started.
+        assertThrows(ToolNotStartedException.class, () -> request.run(
+                new ToolCommand("projections-no-such-tool").environment("PATH", project.toString()).purpose("Reading")));
+        List<Launch.Started> started = Launch.started();
+        Launch.Started exited = started.get(started.size() - 3);
+        assertEqual(exiting.tool(), exited.program());
+        assertEqual("Listing the flags", exited.purpose());
+        assertEqual(project.toAbsolutePath().toString(), exited.directory());
+        assertEqual(Launch.Outcome.EXITED, exited.outcome());
+        assertEqual(0, exited.exitCode());
+        Launch.Started failed = started.get(started.size() - 2);
+        assertEqual(null, failed.purpose());
+        assertEqual(3, failed.exitCode());
+        Launch.Started missing = started.get(started.size() - 1);
+        assertEqual("projections-no-such-tool", missing.program());
+        assertEqual("Reading", missing.purpose());
+        assertEqual(Launch.Outcome.NOT_STARTED, missing.outcome());
+        assertTrue(!missing.reason().isBlank(), "a reason");
+        assertEqual(
+                "{\"program\":\"projections-no-such-tool\",\"purpose\":\"Reading\",\"directory\":"
+                        + Json.write(JsonString.of(missing.directory())) + ",\"outcome\":\"not-started\",\"reason\":"
+                        + Json.write(JsonString.of(missing.reason())) + "}",
+                Json.write(missing.toJson()));
     }
 
     @Test

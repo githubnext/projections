@@ -12,7 +12,10 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-/** What an extractor writes on stdout: its extraction's JSON, or a failure report, with the warnings beside it. */
+/**
+ * What an extractor writes on stdout: its extraction's JSON, or a failure report, with the warnings beside it, and the
+ * programs it started when the runner asks ({@link Launch#report}).
+ */
 final class Output {
     private Output() {}
 
@@ -39,6 +42,7 @@ final class Output {
         if (!warnings.isEmpty()) {
             report.put("warnings", diagnostics(warnings));
         }
+        Launch.report(report);
         return (JsonObject) wellFormed(report);
     }
 

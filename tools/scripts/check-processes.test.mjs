@@ -1,10 +1,23 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {findings, languages, pythonTestFile, rustTestFile, rustWithoutTests, scriptTestFile} from './check-processes.mjs'
+import {
+  csharpTestFile,
+  findings,
+  goTestFile,
+  javaTestFile,
+  languages,
+  pythonTestFile,
+  rustTestFile,
+  rustWithoutTests,
+  scriptTestFile,
+} from './check-processes.mjs'
 
 const rust = languages.find(language => language.name === 'Rust')
 const script = languages.find(language => language.name === 'TypeScript and JavaScript')
 const python = languages.find(language => language.name === 'Python')
+const go = languages.find(language => language.name === 'Go')
+const csharp = languages.find(language => language.name === 'C#')
+const java = languages.find(language => language.name === 'Java')
 
 test('a Rust process start outside the chokepoint is found', () => {
   assert.deepEqual(findings('let output = Command::new("git").output();', rust), [1])
@@ -128,4 +141,94 @@ test('the TypeScript and Python sources read are the SDKs and the extractors, te
   assert.equal(pythonTestFile('packages/extractors/sdk-python/python/tests/test_helper.py'), true)
   assert.deepEqual(script.chokepoints, ['packages/sdk/src/extractor/launch.ts', 'packages/extractors/typescript-support/src/launch.ts'])
   assert.deepEqual(python.chokepoints, ['packages/cli/python/projections/_launch.py'])
+})
+
+test('a Go process start outside the chokepoint is found', () => {
+  const text = [
+    'command := exec.Command("git", "status")',
+    'command = exec.CommandContext(ctx, "go")',
+    'command = &exec.Cmd{Path: "/bin/sh"}',
+    'process, err := os.StartProcess("/bin/sh", nil, attributes)',
+    'err = syscall.Exec("/bin/sh", nil, nil)',
+    'pid, err := syscall.ForkExec("/bin/sh", nil, nil)',
+    'import run "os/exec"',
+    // A comment's opening in a string or a raw string opens none.
+    'opener, raw := "/*", `//`; command = exec.Command("git")',
+  ].join('\n')
+  assert.deepEqual(findings(text, go), [1, 2, 3, 4, 5, 6, 7, 8])
+})
+
+test('a Go comment, a string or an exit error starts nothing', () => {
+  const text = [
+    '// exec.Command("git") would search this process\'s PATH',
+    '/* os.StartProcess( */',
+    'import "os/exec"',
+    'const advice = "use extractor.NewLaunch, not exec.Command"',
+    'var exited *exec.ExitError',
+    'func gitCommand(directory string) *exec.Cmd {\n\tcommand := extractor.NewLaunch("", "git")',
+    "var quote = '\"'",
+    'command := extractor.NewLaunch("Reading the revision with Git", "git")',
+  ].join('\n')
+  assert.deepEqual(findings(text, go), [])
+})
+
+test('Go tests and the conformance driver are not read, nor Go outside the Go SDK module', () => {
+  assert.equal(go.read('packages/extractors/sdk-go/goprogram/tool.go'), true)
+  assert.equal(go.read('packages/extractors/sdk-go/extractor/tool_run.go'), true)
+  for (const path of [
+    'packages/extractors/sdk-go/extractor/tool_test.go',
+    'packages/extractors/sdk-go/internal/conformance/failures.go',
+    'packages/cli/templates/extract.go',
+  ]) {
+    assert.equal(go.read(path), false, path)
+  }
+  assert.equal(goTestFile('packages/extractors/sdk-go/extractor/launch.go'), false)
+  assert.deepEqual(go.chokepoints, ['packages/extractors/sdk-go/extractor/launch.go'])
+})
+
+test('a C# process start outside the chokepoint is found, and a start info alone starts nothing', () => {
+  const text = [
+    'using var git = Process.Start(start);',
+    'var process = new System.Diagnostics.Process { StartInfo = start };',
+    'var other = new Process();',
+    'var start = new ProcessStartInfo("git") { RedirectStandardOutput = true };',
+    '// Process.Start(start) would start it unrecorded',
+    'var said = @"a ""quoted"" // not a comment"; var git2 = Process.Start(start);',
+    'var process3 = Launch.Start(start, "Reading the revision with Git", out var started);',
+  ].join('\n')
+  assert.deepEqual(findings(text, csharp), [1, 2, 3, 6])
+  assert.equal(csharp.read('packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Processes/ToolRunner.cs'), true)
+  for (const path of [
+    'packages/extractors/sdk-dotnet/test/GitHubNext.Projections.Extractor.Tests/PathsTests.cs',
+    'packages/extractors/sdk-dotnet/conformance/Families/Result.cs',
+  ]) {
+    assert.equal(csharp.read(path), false, path)
+  }
+  assert.equal(csharpTestFile('packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Processes/Launch.cs'), false)
+})
+
+test('a Java process start outside the chokepoint is found, and a builder or a thread alone starts nothing', () => {
+  const text = [
+    'Process git = new ProcessBuilder("git", "status").start();',
+    'Process old = Runtime.getRuntime().exec(new String[] {"git"});',
+    'List<Process> all = ProcessBuilder.startPipeline(builders);',
+    'ProcessBuilder builder = new ProcessBuilder(command).directory(directory.toFile());',
+    'thread.start();',
+    'new Thread(task).start();',
+    '// builder.start() would start it unrecorded',
+    'String block = """',
+    '    builder.start() in a text block',
+    '    """; Launch.Start start = Launch.start(builder, "Reading the revision with Git");',
+  ].join('\n')
+  assert.deepEqual(findings(text, java), [1, 2, 3, 9])
+  assert.equal(java.read('packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/ToolRunner.java'), true)
+  for (const path of [
+    'packages/extractors/sdk-java/Build.java',
+    'packages/extractors/sdk-java/extractor/src/test/java/com/githubnext/projections/extractor/GitObjectsTest.java',
+    'packages/extractors/sdk-java/spring-routes/tests/Check.java',
+    'packages/extractors/sdk-java/conformance/src/main/java/com/githubnext/projections/extractor/conformance/ResultFamily.java',
+  ]) {
+    assert.equal(java.read(path), false, path)
+  }
+  assert.equal(javaTestFile('packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/Launch.java'), false)
 })

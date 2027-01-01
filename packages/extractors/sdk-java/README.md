@@ -137,7 +137,17 @@ attaches it (`scripts/check-maven.mjs`).
   that declares `access: files`), is listed from its tree and read with `git`,
   as the Rust SDK reads it: a symbolic link is listed but never read, a
   submodule isn't a file, and `Request.root` and `Request.resolvePath` say the
-  request has no `repository.root`.
+  request has no `repository.root`. The Java SDK starts programs through one
+  recorded place, `Launch`, so a run lists what that code started: the tool
+  runner (`Request.run`, `ToolCommand.run`) and the SDK's own Git start through
+  it, and each start is recorded (program, purpose, directory, how it ended).
+  The extractor reports them as `started` beside its extraction or failure
+  report when the runner asks
+  ([the programs an extractor started](../../../docs/contracts/extractor-started.md)).
+  The list is an audit trail of that code, not a guarantee: what those programs
+  start, and what third-party libraries start internally, is invisible to it.
+  Run a tool with `Request.run`; use `Launch.start` only for what that can't
+  run, such as a program the extractor speaks to while it runs.
 - `com.githubnext.projections.extractor.json`: JSON values (`JsonValue`,
   `JsonObject`, `JsonArray`, `JsonString`, `JsonNumber`, `JsonBoolean`,
   `JsonNull`), and `Json`, which reads them strictly and writes them as

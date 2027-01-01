@@ -54,6 +54,18 @@ those characters cannot be passed literally to a batch file. Use a program
 rather than a batch file, or explicitly run `cmd.exe` with an authored command
 line.
 
+The .NET SDK starts programs through one recorded place, so a run lists what
+that code started: `Launch.Start`, which `Request.Run`, `ToolCommand.Run`, the
+SDK's own Git and the built-ins' programs start through. Use it directly only
+for what `Request.Run` can't run, such as a program the extractor keeps running
+while it reads from it, and say how it ended with the `ProgramStart` it gives
+back. Each start is recorded (program, purpose, directory, how it ended), and
+the extractor reports them as `started` beside its extraction or failure report
+when the runner asks
+([the programs an extractor started](../../../docs/contracts/extractor-started.md)).
+The list is an audit trail of that code, not a guarantee: what those programs
+start, and what third-party libraries start internally, is invisible to it.
+
 `Request.Write` writes a number past JavaScript's safe-integer range in an
 item's `data` or the `metadata` as an
 [exact number](../../../docs/contracts/extractions.md#exact-numbers), telling an
@@ -74,9 +86,9 @@ double `"1e+16"`. To keep such a double one, put it in the data as a value
   free for any output, and `Extractor.Log`, which writes diagnostics to stderr);
   the request, its accessors, the revision's files and the subject's anchors;
   warnings and failures; paths read inside the revision and tools run with
-  bounded output (`Request.ReadText`, `Request.Run`); canonical JSON, generated
-  values and token estimates; pipelines of stages (`Pipeline<TContext>`,
-  `Stage<TContext>`, `Graph`).
+  bounded output (`Request.ReadText`, `Request.Run`) and the programs started
+  (`Launch`); canonical JSON, generated values and token estimates; pipelines of
+  stages (`Pipeline<TContext>`, `Stage<TContext>`, `Graph`).
 - `GitHubNext.Projections.Extractor.Testing`: the extension conformance harness
   (`Preservation.Compose`).
 - `GitHubNext.Projections.Extractors.DotnetServices`, `.EfCore` and

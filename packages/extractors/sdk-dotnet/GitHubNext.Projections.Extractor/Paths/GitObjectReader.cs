@@ -27,6 +27,7 @@ internal sealed class GitObjectReader : IDisposable
     private readonly Dictionary<string, (string Mode, string Blob)> _entries;
     private readonly Lock _lock = new();
     private Process? _batch;
+    private ProgramStart? _batchStart;
 
     private GitObjectReader(string directory, string tree, Dictionary<string, (string Mode, string Blob)> entries)
     {
@@ -58,11 +59,12 @@ internal sealed class GitObjectReader : IDisposable
             throw new InvalidOperationException("repository.git.tree must be a Git object ID");
         }
 
-        using var git = Start(directory, ["ls-tree", "-r", "-z", "--full-tree", tree]);
+        using var git = Start(directory, ["ls-tree", "-r", "-z", "--full-tree", tree], "Listing the revision's files with Git", out var started);
         var stderr = git.StandardError.ReadToEndAsync();
         using var listing = new MemoryStream();
         git.StandardOutput.BaseStream.CopyTo(listing);
         git.WaitForExit();
+        started.Ended(git.ExitCode);
         if (git.ExitCode != 0)
         {
             // What Git wrote is the run's log, never the failure the extractor reports.
@@ -175,7 +177,7 @@ internal sealed class GitObjectReader : IDisposable
     /// <summary>The <c>git cat-file --batch</c> that reads blob IDs from its standard input.</summary>
     private Process Batch()
     {
-        var git = Start(_directory, ["cat-file", "--batch"], input: true);
+        var git = Start(_directory, ["cat-file", "--batch"], "Reading the revision's files with Git", out _batchStart, input: true);
         // What it writes to stderr isn't the extractor's to log: read and left.
         git.ErrorDataReceived += (_, _) => { };
         git.BeginErrorReadLine();
@@ -220,7 +222,7 @@ internal sealed class GitObjectReader : IDisposable
     }
 
     /// <summary>Git with <paramref name="arguments"/>, configured as the runner configures it, its output read here.</summary>
-    private static Process Start(string directory, string[] arguments, bool input = false)
+    private static Process Start(string directory, string[] arguments, string purpose, out ProgramStart started, bool input = false)
     {
         var start = new ProcessStartInfo("git")
         {
@@ -243,7 +245,7 @@ internal sealed class GitObjectReader : IDisposable
         start.Environment["GIT_NO_LAZY_FETCH"] = "1";
         try
         {
-            return Process.Start(start) ?? throw new InvalidOperationException("Could not start git, which reading the revision needs");
+            return Launch.Start(start, purpose, out started);
         }
         catch (System.ComponentModel.Win32Exception error)
         {
@@ -259,6 +261,8 @@ internal sealed class GitObjectReader : IDisposable
             return;
         }
 
+        // Not needed any more: stopped, whether it was still running or not.
+        _batchStart?.Stopped();
         try
         {
             batch.StandardInput.Close();

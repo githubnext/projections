@@ -89,13 +89,16 @@ final class RevisionFiles {
         command.add("git");
         command.addAll(List.of(arguments));
         try {
-            Process git = new ProcessBuilder(command)
-                    .directory(new File(directory))
-                    .redirectError(ProcessBuilder.Redirect.DISCARD)
-                    .redirectInput(ProcessBuilder.Redirect.from(new File(nullDevice())))
-                    .start();
+            Launch.Start start = Launch.start(
+                    new ProcessBuilder(command)
+                            .directory(new File(directory))
+                            .redirectError(ProcessBuilder.Redirect.DISCARD)
+                            .redirectInput(ProcessBuilder.Redirect.from(new File(nullDevice()))),
+                    GitTree.GIT_PURPOSE);
+            Process git = start.process();
             byte[] output = git.getInputStream().readAllBytes();
             int exit = git.waitFor();
+            start.exited(exit);
             if (exit != 0) {
                 throw new IllegalStateException("git " + String.join(" ", arguments) + " failed in " + directory);
             }

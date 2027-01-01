@@ -62,7 +62,8 @@ public sealed partial class Request
 
     /// <summary>
     /// Writes <paramref name="extraction"/> to <paramref name="output"/> as the protocol's JSON, with the warnings
-    /// <see cref="Warn"/> reported beside it (the runner takes them off before reading it). Call <see cref="Finish"/>
+    /// <see cref="Warn"/> reported beside it (the runner takes them off before reading it), and the programs this process
+    /// started when the runner asks for them (<see cref="Launch.ReportStarted"/>). Call <see cref="Finish"/>
     /// first; the entry point does both. It is the extraction's writer: in its items' data and its metadata, a number
     /// past JavaScript's safe-integer range (a <c>long</c>, <c>ulong</c>, <c>Int128</c>, <c>BigInteger</c>, an
     /// integer-valued <c>double</c>, or a JSON number) is an exact number, <c>{"exactNumber": "&lt;text&gt;"}</c>, and
@@ -78,12 +79,14 @@ public sealed partial class Request
             document["warnings"] = JsonSerializer.SerializeToNode(_warnings, Words.Unescaped);
         }
 
+        Launch.AddStarted(document);
         WriteJson(document, output);
     }
 
     /// <summary>
-    /// The failure report for <paramref name="failure"/>, with the warnings reported so far:
-    /// <c>{"protocolVersion": 0, "failure": {"summary", "first", "words"}, "warnings"}</c>.
+    /// The failure report for <paramref name="failure"/>, with the warnings reported so far and the programs this process
+    /// started when the runner asks for them (<see cref="Launch.ReportStarted"/>):
+    /// <c>{"protocolVersion": 0, "failure": {"summary", "first", "words"}, "warnings", "started"}</c>.
     /// </summary>
     public JsonObject FailureReport(ExtractorFailedException failure) => Report(failure, _warnings);
 
@@ -119,6 +122,7 @@ public sealed partial class Request
             report["warnings"] = JsonSerializer.SerializeToNode(warnings, Words.Unescaped);
         }
 
+        Launch.AddStarted(report);
         return report;
     }
 

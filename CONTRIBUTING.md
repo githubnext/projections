@@ -403,7 +403,8 @@ A few special cases to know about:
   locks them, and a test ensures the two stay in sync.
 - dist generates `release.yml`'s action pins from `[dist.github-action-commits]`
   in `dist-workspace.toml` (exact tags despite the table name) and the download
-  step from `.github/release-build-setup.yml`. Update tags there, run
+  step from `.github/release-build-setup.yml`. Update tags there (also on a
+  Dependabot pull request that moves one, which fails the dist check), run
   `node tools/scripts/dist.mjs`, and then re-run `gh actions-lock`.
 
 ### Vulnerabilities in dependencies
@@ -418,11 +419,11 @@ proxy doesn't reliably serve npm's audit endpoint, so `.npmrc` and CI set
   ([decision 0123](.decisions/0123-dependency-advisories-block-only-their-change.md)).
 - **Dependabot** (`.github/dependabot.yml`) opens security updates only,
   grouping fixes into one pull request per ecosystem when an advisory affects a
-  locked npm package or Rust crate, and alerting on what's already locked.
-  Routine version updates are disabled (`open-pull-requests-limit: 0`; see
-  [Dependency updates](#dependency-updates)). Because security updates have no
-  cooldown, CI may need to wait up to a week before the proxy serves a brand-new
-  fix.
+  locked npm package, Rust crate or workflow action (its lockfile entries too),
+  and alerting on what's already locked. Routine version updates are disabled
+  (`open-pull-requests-limit: 0`; see
+  [Dependency updates](#dependency-updates)). With no cooldown, CI may wait up
+  to a week for the proxy to serve an npm or Rust fix.
 - **OSV** (`npm run check:advisories`, nightly in the **Advisories** workflow)
   scans everything locked and blocks nothing. See
   [dependency advisories](docs/maintainers/dependency-advisories.md) for both

@@ -1,5 +1,0 @@
----
-section: behavior-changes
----
-
-- **The GitHub Action's `trust` input is deprecated: the Action runs your projections' code as a test runner runs tests** (#0000). The Action no longer passes `--trust`, ignores `trust`, and warns once in the log while a workflow sets it, until 0.19.0: remove it from the step. Run the step on pull requests as you run their tests: on `pull_request` (never `pull_request_target`), with read-only `permissions`, no secrets and `persist-credentials: false` ([Add Projections to CI](docs/setup/ci.md#pull-requests)). On `pull_request_target`, `workflow_run` and `issue_comment`, whose jobs have the base repository's token and secrets, the Action projects nothing, whatever commit the job checked out, and says to run it on `pull_request` instead. Its artifact's manifest now always records `trust: true`, so the pull request comment, pull request artifacts and hosted views draw with the repository's custom renderer as the base branch's push run packaged it, and snapshots draw with it too.

@@ -82,7 +82,7 @@ export const sdkFamilies: readonly SdkFamily[] = [
     tier: 'paths-and-processes',
     cases: 'sdk/declared-paths.json',
     description:
-      'Protocol cases that read paths and check anchors as a definition declares them (.decisions/0112): resolved lexically, leaving the project but never the repository, never through a link, and with `/` as their only separator; the text or answer each gives, or why it is refused. Its revisions hold contents, links and a folder outside them.',
+      'Protocol cases that read paths and check anchors as a definition declares them: resolved lexically, leaving the project but never the repository, never through a link, and with `/` as their only separator; the text or answer each gives, or why it is refused. Its revisions hold contents, links and a folder outside them.',
   },
   {
     name: 'tokens',

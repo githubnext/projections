@@ -129,14 +129,13 @@ lists both):
 - **`scope-globs`**: subject anchors checked against `repository.declaredScope`,
   generated from the runner's own glob matcher (`runtime/scope/corpus.rs`).
 - **`declared-paths`**: protocol cases that read paths and check subject anchors
-  as a definition declares them
-  ([0112](../../.decisions/0112-declared-paths-stay-in-the-repository.md)):
-  resolved lexically from the project, leaving it but never the repository,
-  never read through a link, and refused when they hold a `\`, saying to use
-  `/`. A file the revision lists whose name holds a `\` is still read. Their
-  revisions also hold files with text, links, and files beside the revision a
-  link may lead to; an SDK that reads only from the runner's copy with no links
-  in it (its `linkFree` systems in `.sdks/`) is given that copy.
+  as a definition declares them: resolved lexically from the project, leaving it
+  but never the repository, never read through a link, and refused when they
+  hold a `\`, saying to use `/`. A file the revision lists whose name holds a
+  `\` is still read. Their revisions also hold files with text, links, and files
+  beside the revision a link may lead to; an SDK that reads only from the
+  runner's copy with no links in it (its `linkFree` systems in `.sdks/`) is
+  given that copy.
 - **`round-trip`**: a request or an extraction that uses every property. The SDK
   decodes it into its types and encodes it, unchanged.
 - **`contract`**: each of the contract's constants, by name. The SDK answers the

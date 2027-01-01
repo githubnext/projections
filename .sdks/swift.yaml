@@ -11,7 +11,7 @@ driver:
   run: {argv: ['{out}/build/debug/ProjectionsConformance']}
 tiers: [core, paths-and-processes, generated-values, tokens, pipeline]
 # Foundation opens no file relative to its folder on Windows, so there the SDK reads the revision's files only from the
-# runner's copy with no links in it (.decisions/0072), which the conformance runner gives its driver.
+# runner's copy with no links in it, which the conformance runner gives its driver.
 linkFree: [windows]
 # The built-ins check reads a library, an entry and a conformance test in this language with this.
 gate: tools/scripts/check-built-ins/languages/swift.mjs

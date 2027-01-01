@@ -79,7 +79,7 @@
       "items": {"enum": ["linux", "macos", "windows"]},
       "minItems": 1,
       "uniqueItems": true,
-      "description": "The systems on which the SDK reads the revision's files only from the runner's copy with no links in it (extractor.linkFree, .decisions/0072), which the conformance runner then gives its driver."
+      "description": "The systems on which the SDK reads the revision's files only from the runner's copy with no links in it (extractor.linkFree), which the conformance runner then gives its driver."
     },
     "gate": {"type": "string", "pattern": "^tools/scripts/check-built-ins/languages/[a-z]+\\.mjs$"}
   },

@@ -218,7 +218,7 @@ export const SdkSchema = Closed({
       minItems: 1,
       uniqueItems: true,
       description:
-        "The systems on which the SDK reads the revision's files only from the runner's copy with no links in it (extractor.linkFree, .decisions/0072), which the conformance runner then gives its driver.",
+        "The systems on which the SDK reads the revision's files only from the runner's copy with no links in it (extractor.linkFree), which the conformance runner then gives its driver.",
     }),
   ),
   /** The built-ins check's adapter for the language, when a built-in's library may be in this SDK. */

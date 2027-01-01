@@ -13,6 +13,6 @@ driver:
   run: {argv: [php, -n, packages/extractors/sdk-php/conformance/driver.php]}
 tiers: [core, paths-and-processes, generated-values, tokens, pipeline, extension-harness]
 # PHP opens a file relative to its folder only through Linux's /proc/self/fd, so elsewhere the SDK reads the revision's
-# files only from the runner's copy with no links in it (.decisions/0072), which the conformance runner gives its driver.
+# files only from the runner's copy with no links in it, which the conformance runner gives its driver.
 linkFree: [macos, windows]
 gate: tools/scripts/check-built-ins/languages/php.mjs

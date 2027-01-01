@@ -50,6 +50,7 @@ const RULES: GraphRules = GraphRules {
     // them: a script never supplies one, even where the built-in drew none.
     drawn_values: &["name", "version", "source", "workspaceMember"],
     drawn_ids: &["cargo:"],
+    drawn_kinds: &[],
     owns: &[],
 };
 

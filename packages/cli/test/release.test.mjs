@@ -235,18 +235,36 @@ test("only a stable release that is its major version's newest moves the major v
   assert.match(majorTagMove('v0.1.0', releases).reason, /v0\.2\.0 is newer than v0\.1\.0, so v0 stays/u, 'never backwards')
   assert.match(majorTagMove('v0.3.0-beta.1', releases).reason, /not a stable release tag/u)
   assert.match(majorTagMove('v0.9.0', releases).reason, /not a published stable release/u, 'a draft')
-  const job = (await workflow('move-major-tag.yml')).jobs.move
-  // The tag ruleset's only bypass is a deploy key, whose private half is a secret of the major-tag environment.
+  const {decide, move: job} = (await workflow('move-major-tag.yml')).jobs
+  // The decision runs the repository's script without the key, in a job with no environment.
+  assert.deepEqual(decide.permissions, {contents: 'read'})
+  assert.equal(decide.environment, undefined)
+  const decision = decide.steps.find(step => step.id === 'decide')
+  assert.equal(decision.run.includes('${{'), false, 'Expressions must enter through environment, not shell text')
+  assert.match(decision.run, /node tools\/scripts\/major-tag\.mjs "\$TAG"/u)
+  // The tag's target is read before the release list, so a move in between fails the lease.
+  const targetRead = decision.run.indexOf('git/ref/tags/$expected')
+  assert.ok(targetRead >= 0 && targetRead < decision.run.indexOf('gh release list'), 'the target is read before the release list')
+  // Deciding and moving run one release at a time, so no two decisions share a target.
+  const moveTag = await workflow('move-major-tag.yml')
+  assert.deepEqual(moveTag.concurrency, {group: 'move-major-tag', 'cancel-in-progress': false})
+  assert.equal(job.concurrency, undefined, 'a job in the same group as its workflow would wait on itself')
+  // The tag ruleset's only bypass is a deploy key, whose private half is a secret of the major-tag environment. The job
+  // that holds it checks out nothing and runs no Node.
   assert.deepEqual(job.permissions, {contents: 'read'})
   assert.equal(job.environment, 'major-tag')
+  assert.equal(job.if, "needs.decide.outputs.major != ''")
+  assert.ok(!job.steps.some(step => step.uses), 'the move job runs no action, a checkout or Node among them')
   const move = job.steps.find(step => step.name === 'Move the tag')
   assert.equal(move.run.includes('${{'), false, 'Expressions must enter through environment, not shell text')
+  assert.doesNotMatch(move.run, /\bnode\b/u)
   assert.equal(move.env.DEPLOY_KEY, '${{ secrets.MAJOR_TAG_DEPLOY_KEY }}')
-  assert.match(move.run, /node tools\/scripts\/major-tag\.mjs "\$TAG"/u)
-  assert.match(move.run, /push -q --force "\$remote" "\$commit:refs\/tags\/\$major"/u)
+  // It pushes only if the tag still points where the decision saw it.
+  assert.match(move.run, /if \[ "\$current" != "\$DECIDED" \]; then/u)
+  assert.match(move.run, /push -q --force-with-lease="refs\/tags\/\$MAJOR:\$DECIDED" "\$remote" "\$COMMIT:refs\/tags\/\$MAJOR"/u)
   assert.match(move.run, /remote="git@github\.com:\$REPOSITORY\.git"/u)
   assert.match(move.run, /StrictHostKeyChecking=yes/u)
-  for (const step of job.steps) if (step.uses) assertLocked('move-major-tag.yml', step.uses)
+  for (const step of decide.steps) if (step.uses) assertLocked('move-major-tag.yml', step.uses)
 })
 
 /** Whether a workflow expression can be as long as the release notes: the whole plan or manifest, or its notes. */
@@ -609,11 +627,12 @@ test('npm publishing, once configured, needs a protected npm environment', async
   await assertEnvironmentCheck(t, protection.run, 'npm')
 })
 
-test('npm publishing publishes every npm package the release attaches, each after those it requires', async () => {
-  const {steps} = (await workflow('publish-npm.yml')).jobs.publish
-  const prepare = steps.find(step => step.id === 'prepare')
-  assert.deepEqual(prepare.env.PACKAGES.split(' '), NPM_PACKAGES)
-  assert.match(prepare.run, /node packages\/sdk\/scripts\/manifest\.mjs strip "\$\{unpublished\[@\]\}"/u)
+test('npm publishing packs every npm package the release attaches, each after those it requires, and publishes the tarballs', async () => {
+  const {pack, publish} = (await workflow('publish-npm.yml')).jobs
+  const packing = pack.steps.find(step => step.name === 'Pack the packages')
+  assert.deepEqual(packing.env.PACKAGES.split(' '), NPM_PACKAGES)
+  assert.match(packing.run, /node packages\/sdk\/scripts\/manifest\.mjs strip \$PACKAGES/u)
+  assert.match(packing.run, /for directory in \$PACKAGES; do\n.*npm pack --ignore-scripts --workspace "\$directory"/su)
   const order = NPM_PACKAGES.map(directory =>
     JSON.parse(readFileSync(new URL(`../../../${directory}/package.json`, import.meta.url), 'utf8')),
   )
@@ -621,12 +640,18 @@ test('npm publishing publishes every npm package the release attaches, each afte
     const required = Object.keys({...manifest.dependencies, ...manifest.peerDependencies})
     for (const later of order.slice(index + 1)) assert.ok(!required.includes(later.name), `${manifest.name} publishes after ${later.name}`)
   }
-  const build = steps.find(step => step.name === 'Build and check the packages').run
+  const build = pack.steps.find(step => step.name === 'Build and check the packages').run
   for (const directory of NPM_PACKAGES) assert.ok(build.includes(` ${directory}`), `${directory} is built`)
+  // The release's code runs without a credential: the job that holds one checks out nothing and publishes the tarballs
+  // in the order they were packed.
+  assert.deepEqual(pack.permissions, {contents: 'read'})
+  assert.deepEqual(publish.permissions, {'id-token': 'write'})
+  assert.ok(!publish.steps.some(step => step.uses?.startsWith('actions/checkout@')), 'the publish job checks out nothing')
+  assert.match(publish.steps.find(step => step.id === 'prepare').run, /done < order/u)
   for (const name of ['Publish with trusted publishing', 'Publish with a token']) {
-    const publish = steps.find(step => step.name === name)
-    assert.equal(publish.env.PACKAGES, '${{ steps.prepare.outputs.packages }}')
-    assert.match(publish.run, /for directory in \$PACKAGES; do\n.*publish --workspace "\$directory"/su)
+    const step = publish.steps.find(candidate => candidate.name === name)
+    assert.equal(step.env.TARBALLS, '${{ steps.prepare.outputs.tarballs }}')
+    assert.match(step.run, /for file in \$TARBALLS; do\n.*npm --ignore-scripts publish "\.\/\$file"/su)
   }
 })
 

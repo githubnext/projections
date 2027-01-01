@@ -16,12 +16,14 @@ use anyhow::{Context, Result, anyhow, ensure};
 
 use super::{ProcessOutput, Runner};
 use crate::supervision::Group;
+use pipes::joined_into;
 use program::found_from;
 
 mod failure;
 mod launch;
 mod paths;
 mod permitted;
+mod pipes;
 pub(crate) mod started;
 pub use failure::ProcessFailure;
 pub(super) use failure::SHOWN_BYTES;
@@ -249,7 +251,8 @@ impl Runner {
             None => (bounds.drain, 0),
         };
         let stdout = super::output::read_bounded(Box::new(stdout), bounds.stdout, drain, tail, sender);
-        let stderr = super::output::read_tail(Box::new(stderr), STDERR_TAIL, bounds.log.map(Path::to_path_buf));
+        let log_access = super::output::LogAccess::default();
+        let stderr = super::output::read_tail(Box::new(stderr), STDERR_TAIL, bounds.log.map(Path::to_path_buf), log_access.clone());
         let start = Instant::now();
         let mut failure = None;
         let mut timed_out = false;
@@ -289,8 +292,12 @@ impl Runner {
             child.1 = true;
         }
         child.2.drain()?;
-        let mut read = stdout.join().map_err(|_| anyhow!("Output reader panicked"))?;
-        let diagnostic = stderr.join().map_err(|_| anyhow!("Diagnostic reader panicked"))?;
+        let ended = Instant::now() + super::constants::READER_BOUND;
+        // A pipe still open is the run's failure, unless it already has one, and what its reader kept is lost with it.
+        let mut read = joined_into(stdout, ended, &shown, ("stdout", "Output reader panicked"), &mut failure).unwrap_or_default();
+        let diagnostic = joined_into(stderr, ended, &shown, ("stderr", "Diagnostic reader panicked"), &mut failure).unwrap_or_default();
+        // Past here the run settles its log: a reader it stopped waiting for writes to it no more.
+        log_access.revoke();
         // Once the process and every one it started have ended, nothing writes its result any more.
         let succeeded = status.success() && failure.is_none();
         let (printed, unpublished) =
@@ -303,7 +310,7 @@ impl Runner {
         if let Some(message) = read.failure {
             failure.get_or_insert(anyhow!(message));
         }
-        if let Err(error) = writer.join().map_err(|_| anyhow!("Input writer panicked"))?
+        if let Some(Err(error)) = joined_into(writer, ended, &shown, ("stdin", "Input writer panicked"), &mut failure)
             && error.kind() != std::io::ErrorKind::BrokenPipe
         {
             failure.get_or_insert(anyhow!(error));
@@ -398,7 +405,7 @@ impl Runner {
                     if keep < count && *written <= log_limit {
                         let _ = log.write_all(b"\n[log truncated]\n");
                     }
-                    *written += count as u64;
+                    *written = written.saturating_add(count as u64);
                 }
             })
         };
@@ -431,8 +438,13 @@ impl Runner {
         // Settled once it has ended, whatever becomes of what it wrote.
         start.settled(status, timed_out);
         child.2.drain()?;
-        let _ = stdout.join();
-        let _ = stderr.join();
+        let ended = Instant::now() + super::constants::READER_BOUND;
+        let shown = program_name(argv);
+        joined_into(stdout, ended, &shown, ("stdout", "Log writer panicked"), &mut failure);
+        joined_into(stderr, ended, &shown, ("stderr", "Log writer panicked"), &mut failure);
+        // A copier it stopped waiting for writes to the log no more: its caller may write the step's failure there, and a
+        // later attempt's log has the same name. Past the limit, a copier writes nothing, not even the truncation note.
+        file.lock().unwrap_or_else(std::sync::PoisonError::into_inner).1 = u64::MAX;
         match failure {
             Some(error) => Err(error),
             None => Ok(status),

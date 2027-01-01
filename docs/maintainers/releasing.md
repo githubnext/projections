@@ -464,10 +464,12 @@ squash-merges ([merging](merging.md)).
    any fixes made since the release (the input names the release's commit):
    `gh workflow run tag-go-module.yml --ref main -f tag=v0.2.0`.
 
-   Moving the major-version tag runs in `move-major-tag.yml` inside the
-   `major-tag` environment, pushing over SSH with the deploy key. It never moves
-   the tag backward or onto a prerelease, and creates it if it doesn't exist
-   yet. If you ever need to re-run it for a release, invoke:
+   Moving the major-version tag runs in `move-major-tag.yml`. A job without the
+   deploy key decides which tag moves (`tools/scripts/major-tag.mjs`). A job in
+   the `major-tag` environment, which checks out nothing, then pushes over SSH
+   with the key, but only if the tag still points where the decision saw it. It
+   never moves the tag backward or onto a prerelease, and creates it if it
+   doesn't exist yet. If you ever need to re-run it for a release, invoke:
    `gh workflow run move-major-tag.yml --ref v0.2.0 -f tag=v0.2.0`.
 
 7. Once the stable release is published, move the upgrade test to it: the

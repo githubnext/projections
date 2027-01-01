@@ -141,6 +141,7 @@ const RULES: GraphRules = GraphRules {
         "filters:",
     ],
     // A policy's probes, and a probe's selectors, go with it when a script removes it, as what they contain does.
+    drawn_kinds: &[],
     owns: &["declares", "filters"],
 };
 

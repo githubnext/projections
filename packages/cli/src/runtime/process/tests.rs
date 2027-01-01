@@ -153,3 +153,177 @@ fn a_failure_names_a_bare_program_as_written_not_as_the_file_found_for_it() {
     let message = format!("{error:#}");
     assert!(message.starts_with("tool exited with "), "{message}");
 }
+
+/// What tells [`leaves_a_holder`] to start [`holds_its_output`] outside its process group, and that one to hold on.
+#[cfg(unix)]
+const LEAVE_HOLDER: &str = "PROJECTIONS_TEST_LEAVE_HOLDER";
+
+/// What tells [`leaves_a_holder`] to run on after it starts the holder, past the test's timeout.
+#[cfg(unix)]
+const LINGER: &str = "PROJECTIONS_TEST_LINGER";
+
+/// The child: it starts [`holds_its_output`] in a process group of its own, which inherits its stdout and stderr, as a
+/// daemon or a credential helper would, and ends at once.
+#[cfg(unix)]
+#[test]
+#[ignore = "the child the held-output test starts"]
+#[expect(clippy::zombie_processes, reason = "it leaves the holder running: that is what the test needs")]
+fn leaves_a_holder() {
+    use std::os::unix::process::CommandExt;
+    if std::env::var_os(LEAVE_HOLDER).is_none() {
+        return;
+    }
+    std::process::Command::new(std::env::current_exe().unwrap())
+        .args([
+            "runtime::process::tests::holds_its_output",
+            "--exact",
+            "--ignored",
+            "--test-threads=1",
+        ])
+        .process_group(0)
+        .spawn()
+        .unwrap();
+    if std::env::var_os(LINGER).is_some() {
+        std::thread::sleep(Duration::from_secs(30));
+    }
+}
+
+/// The process [`leaves_a_holder`] leaves behind: it holds the pipes it inherited for longer than the test waits.
+#[cfg(unix)]
+#[test]
+#[ignore = "the process the held-output test's child leaves behind"]
+fn holds_its_output() {
+    use std::io::Write;
+    if std::env::var_os(LEAVE_HOLDER).is_none() {
+        return;
+    }
+    if std::env::var_os(WRITE_LATE).is_none() {
+        std::thread::sleep(Duration::from_secs(20));
+        return;
+    }
+    // Past the runner's bound, more than it keeps of stderr, so a reader still running would write its log.
+    std::thread::sleep(Duration::from_secs(7));
+    let late = "late\n".repeat(2 * MIB as usize / 5);
+    let _ = std::io::stdout().write_all(late.as_bytes());
+    let _ = std::io::stderr().write_all(late.as_bytes());
+}
+
+/// What tells [`holds_its_output`] to write past the runner's bound rather than hold still.
+#[cfg(unix)]
+const WRITE_LATE: &str = "PROJECTIONS_TEST_WRITE_LATE";
+
+/// Runs [`leaves_a_holder`] within `timeout_ms`, with `environment` added: the error, and how long the run took.
+#[cfg(unix)]
+fn leave_a_holder(timeout_ms: u64, environment: &[(&str, &str)]) -> (String, Duration) {
+    let (message, took, _) = leave_a_holder_logged(timeout_ms, environment);
+    (message, took)
+}
+
+/// [`leave_a_holder`] with a log: the error, how long the run took, and the log's path, in a directory kept for the
+/// test.
+#[cfg(unix)]
+fn leave_a_holder_logged(timeout_ms: u64, environment: &[(&str, &str)]) -> (String, Duration, tempfile::TempDir) {
+    let directory = tempfile::tempdir().unwrap();
+    let log = directory.path().join("stderr.log");
+    let runner = Runner::new(directory.path().into(), false);
+    let program = std::env::current_exe().unwrap().to_string_lossy().into_owned();
+    let argv: Vec<String> = [
+        program.as_str(),
+        "runtime::process::tests::leaves_a_holder",
+        "--exact",
+        "--ignored",
+        "--test-threads=1",
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    let environment: BTreeMap<String, String> = [(LEAVE_HOLDER, "1")]
+        .iter()
+        .chain(environment)
+        .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+        .collect();
+    let bounds = Bounds {
+        stdout: MIB as usize,
+        drain: MIB as usize,
+        log: Some(&log),
+        memory: None,
+        running: None,
+        result: None,
+        workspace: None,
+        own: false,
+        builtin: true,
+    };
+    let start = Instant::now();
+    let error = runner
+        .run_within(&argv, directory.path(), None, timeout_ms, &environment, &bounds)
+        .unwrap_err();
+    (format!("{error:#}"), start.elapsed(), directory)
+}
+
+#[cfg(unix)]
+#[test]
+fn a_process_that_leaves_another_holding_its_output_fails_saying_so_rather_than_waiting() {
+    let (message, took) = leave_a_holder(120_000, &[]);
+    assert!(message.contains("ended, but its stdout stayed open"), "{message}");
+    assert!(message.contains("outside its process group"), "{message}");
+    // Within the bound of the child's end, not when the holder lets go.
+    assert!(took < Duration::from_secs(15), "{took:?}");
+}
+
+/// A run that timed out fails with its timeout, though what it left behind holds its output too.
+#[cfg(unix)]
+#[test]
+fn a_timed_out_process_that_leaves_another_holding_its_output_fails_with_its_timeout() {
+    let (message, took) = leave_a_holder(1_000, &[(LINGER, "1")]);
+    assert!(message.contains("timed out after 1000 ms"), "{message}");
+    assert!(!message.contains("stayed open"), "{message}");
+    assert!(took < Duration::from_secs(15), "{took:?}");
+}
+
+/// What a process left holding the pipes writes after the runner stopped waiting for it never reaches the run's log.
+#[cfg(unix)]
+#[test]
+fn what_a_holder_writes_after_the_run_stopped_waiting_never_reaches_its_log() {
+    let (message, _, directory) = leave_a_holder_logged(120_000, &[(WRITE_LATE, "1")]);
+    assert!(message.contains("stayed open"), "{message}");
+    let log = directory.path().join("stderr.log");
+    let before = std::fs::read(&log).ok();
+    // Past when the holder writes.
+    std::thread::sleep(Duration::from_secs(8));
+    assert_eq!(std::fs::read(&log).ok(), before);
+}
+
+/// A prepare step's log holds what its caller writes once the step has failed, not what a process it left writes later.
+#[cfg(unix)]
+#[test]
+fn a_prepare_step_s_log_keeps_what_is_written_after_it_whatever_it_left_behind_writes() {
+    let directory = tempfile::tempdir().unwrap();
+    let runner = Runner::new(directory.path().into(), true);
+    let program = std::env::current_exe().unwrap().to_string_lossy().into_owned();
+    let argv: Vec<String> = [
+        program.as_str(),
+        "runtime::process::tests::leaves_a_holder",
+        "--exact",
+        "--ignored",
+        "--test-threads=1",
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    let environment = BTreeMap::from([(LEAVE_HOLDER.to_owned(), "1".to_owned()), (WRITE_LATE.to_owned(), "1".to_owned())]);
+    let log = directory.path().join("prepare.log");
+    let error = runner
+        .run_logged(
+            &argv,
+            directory.path(),
+            directory.path(),
+            &environment,
+            Duration::from_secs(120),
+            &log,
+            MIB,
+        )
+        .unwrap_err();
+    assert!(format!("{error:#}").contains("stayed open"), "{error:#}");
+    // As the caller writes the step's failure.
+    std::fs::write(&log, "the step failed\n").unwrap();
+    std::thread::sleep(Duration::from_secs(8));
+    assert_eq!(std::fs::read_to_string(&log).unwrap(), "the step failed\n");
+}

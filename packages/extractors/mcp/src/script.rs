@@ -62,6 +62,7 @@ const RULES: GraphRules = GraphRules {
         "size",
     ],
     drawn_ids: &["tool:", "prompt:", "resource:", "resource-template:"],
+    drawn_kinds: &[],
     owns: &[],
 };
 

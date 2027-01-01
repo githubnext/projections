@@ -66,6 +66,7 @@ const RULES: GraphRules = GraphRules {
     ],
     // And the relationships, `depends-on:` and `imports:`, which share the items' IDs.
     drawn_ids: &["xcode:", "swiftpm:", "depends-on:", "imports:"],
+    drawn_kinds: &[],
     owns: &[],
 };
 

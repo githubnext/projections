@@ -20,19 +20,43 @@ class ZzDiagnoseQuietChildTest < Minitest::Test
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       # The one stall so far came with the quiet test first in its process: each run is that test alone, in a new one.
       script = "require #{File.join(here, "tools_test.rb").dump}"
-      output, = Open3.capture2e(RbConfig.ruby, "-I#{lib}", "-I#{here}", "-r#{File.join(here, "test_helper")}",
-                                "-r#{File.join(here, "zz_probe")}", "-e", script, "--", "--seed", seed.to_s, "-v",
-                                "-n", QUIET)
+      outside = nil
+      output = Open3.popen2e(RbConfig.ruby, "-I#{lib}", "-I#{here}", "-r#{File.join(here, "test_helper")}",
+                             "-r#{File.join(here, "zz_probe")}", "-e", script, "--", "--seed", seed.to_s, "-v",
+                             "-n", QUIET) do |stdin, both, waiter|
+        stdin.close
+        reader = Thread.new { both.read }
+        # Seen from outside, as a stuck process can't say: the test process's tree 15 and 25 s in, with each one's CPU
+        # time, so the two say what is still working.
+        outside = "15s #{tree(waiter.pid)}; 25s #{reader.join(10) ? "done" : tree(waiter.pid)}" unless reader.join(15)
+        reader.value
+      end
       times << (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).round
       names = output.scan(/^\w+#(\w+) = ([\d.]+) s = (\S)/)
       index = names.index { |name, _, _| name == QUIET }
       quiet = index && names[index]
       next unless quiet.nil? || quiet[2] != "." || quiet[1].to_f > 20
 
-      previous = index && index.positive? ? names[index - 1][0].sub(/\Atest_/, "")[0, 60] : "first"
       probe = output[/PROBE[^\n]*/] || "no probe"
-      found << "seed #{seed}: quiet #{quiet&.values_at(1, 2)&.join(" ")} after #{previous}; #{probe[0, 1200]}"
+      ending = output.lines.last(6).join.gsub(/\s+/, " ")[-500..] || output
+      found << "seed #{seed}: outside #{outside}; #{probe[0, 600]}; output ends #{ending}"
     end
-    flunk("DIAG first-in-process runs #{RUNS}: stalls #{found.size}; times #{times.minmax}; #{found.first(2).join(" | ")}")
+    flunk("DIAG first-in-process runs #{RUNS}: stalls #{found.size}; times #{times.minmax}; #{found.first(3).join(" | ")}")
+  end
+
+  # `pid` and its descendants, each as pid<parent:name:CPU time.
+  def tree(pid)
+    script = "Get-CimInstance Win32_Process | ForEach-Object { \"$($_.ProcessId)<$($_.ParentProcessId):$($_.Name):$([int64](($_.UserModeTime + $_.KernelModeTime) / 10000))ms\" }"
+    entries = IO.popen(["powershell", "-NoProfile", "-Command", script], err: File::NULL, &:read).split
+    family = [pid.to_s]
+    3.times do
+      entries.each do |entry|
+        child, parent, = entry.split(/[<:]/, 3)
+        family << child if family.include?(parent) && !family.include?(child)
+      end
+    end
+    entries.select { |entry| family.include?(entry.split(/[<:]/, 3).first) }.join(",")
+  rescue SystemCallError => error
+    "unknown (#{error.class})"
   end
 end

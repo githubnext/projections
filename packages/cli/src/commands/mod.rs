@@ -19,13 +19,14 @@ mod tokens;
 mod view;
 mod view_page;
 mod view_process;
+mod view_result;
 
 pub use authoring::{Check, Extractor, Init, Language, Validate, check, extractor, init, validate};
 pub use canvas::{Canvas, canvas};
 pub use enforce::{Enforce, enforce};
 pub use environment::{Cache, Doctor, Prepare, Workspace, cache, doctor, prepare, workspace};
 pub use explore::{Adopt, Explore, adopt, explore};
-pub use image::{ColorMode, FocusOn, ImageMode, Png, Side, ThemeArgument};
+pub use image::{ColorMode, FocusOn, ImageMode, Png, Side};
 pub use list::{List, list};
 pub use migrate::{Migrate, migrate};
 pub use review::{Bookmark, PullRequest, bookmark, pull_request};
@@ -99,9 +100,6 @@ pub struct Sources {
     /// Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh, never a fork's) and, with --trust, install a commit's own Node packages when its lockfiles differ; auto: when gh is signed in [default: the configuration's remote, else auto for serve, view and mcp, off otherwise]
     #[arg(long, value_enum, value_name = "WHEN", num_args = 0..=1, require_equals = true, default_missing_value = "on")]
     pub remote: Option<RemoteChoice>,
-    /// Deprecated: --remote replaces it
-    #[arg(long, hide = true)]
-    pub ci: bool,
     /// A workflow file (path or file name) whose runs are the Projections workflow for --remote; repeatable [default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch]
     #[arg(long, value_name = "FILE")]
     pub ci_workflow: Vec<String>,
@@ -169,17 +167,10 @@ impl WorkspaceStrategy {
 
 impl Sources {
     fn policy(&self) -> crate::runtime::ExecutionPolicy {
-        if self.ci {
-            crate::network::ci_deprecated("--ci");
-        }
         crate::runtime::ExecutionPolicy {
             cache: !self.no_cache,
             artifacts: self.artifact.clone(),
-            remote: match (self.remote, self.ci) {
-                (Some(choice), _) => choice.remote(),
-                (None, true) => crate::network::Remote::On,
-                (None, false) => crate::network::Remote::Unset,
-            },
+            remote: self.remote.map_or(crate::network::Remote::Unset, RemoteChoice::remote),
             hosting: false,
             ci_workflows: self.ci_workflow.clone(),
             in_place: self.in_place,

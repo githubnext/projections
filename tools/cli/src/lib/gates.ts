@@ -14,7 +14,8 @@ import {versionProblems} from './release-check.ts'
 import {deprecationProblems} from './deprecations.ts'
 import {changelogProblems, fragmentDirectory, fragmentFiles} from './changelog.ts'
 import {cargoVersion} from './release.ts'
-import {foldedOnMergedSide, releaseSince, type VersionChange} from './release-fragments.ts'
+import {foldedOnMergedSide, mergedSideOutOfReach, releaseSince, type VersionChange} from './release-fragments.ts'
+import {releaseCommitPlan} from './release-commit.ts'
 import {existsSync} from 'node:fs'
 import {filesShownPerCommand, gateProblemLimit} from '../constants.ts'
 import {join} from 'node:path'
@@ -92,6 +93,9 @@ function releaseFragmentsPlan(context: GateContext): Plan {
   // next release, and only one at a path it folded is left over. Otherwise every fragment still here is, and so is
   // every one under a bump not committed yet, which the merge at HEAD says nothing about.
   const committed = cargoVersion(git(context.root, ['show', 'HEAD:./Cargo.toml']) ?? '') === release.to
+  if (committed && mergedSideOutOfReach(context.root)) {
+    return {skip: "a merge whose release side this shallow checkout doesn't hold: the release-fragments job reads it"}
+  }
   const folded = committed ? foldedOnMergedSide(context.root) : undefined
   const mergingBack = folded !== undefined && folded.size > 0
   const leftOver = (file: string) => !mergingBack || folded.has(file)
@@ -263,6 +267,14 @@ export const gates: Gate[] = [
       'Every changelog fragment in changelog.d/ names a section and holds one-line list items, and CHANGELOG.md has no Unreleased section (npm run check:changelog)',
     plan: context => ({internal: () => changelogProblems(context.root)}),
     fix: `${TOOLS} changelog`,
+  },
+  {
+    name: 'release-commit',
+    fast: true,
+    description:
+      "A release's version commit is exactly what tools version writes at its cut, beyond CHANGELOG.md and the fragments it folded, so it may run the release set (tools/cli/src/lib/release-commit.ts)",
+    plan: context => releaseCommitPlan(context.root, context.base),
+    fix: `${TOOLS} version <version> --at <cut>`,
   },
   {
     name: 'release-fragments',

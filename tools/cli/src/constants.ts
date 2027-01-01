@@ -42,6 +42,10 @@ export const decimalRadix = 10
  * repository, or a full log, fits with room to spare.
  */
 export const gitOutputBytes = 64 * 1024 * 1024
+/** The most output, in bytes, the OSV scan may print as JSON for `tools version`'s advisory listing. */
+export const advisoryListingBytes = 16 * 1024 * 1024
+/** How long `tools version` waits for the OSV scan, in milliseconds, before listing it as failed: two minutes. */
+export const advisoryListingTimeoutMs = 2 * 60 * 1000
 /** The most output, in bytes, `git archive` of the CI planner and its rules may write for `ci replay` (256 MiB). */
 export const plannerArchiveBytes = 1 << 28
 /**
@@ -245,7 +249,12 @@ export const ciPrices = {
     // earlier bases.
     'public-product (macos-latest, Rust 1/2)': 12.4,
     'public-product (macos-latest, Rust 2/2)': 10.3,
-    'public-product (macos-latest, Node)': 22.4,
+    // The checks and Node parts it ran as one job until 2026-12-31, when a cold Rust cache on a slow runner took that
+    // job past its 90 minutes: each estimated from the phases of the 2026-12-30 nightly's combined job (59 minutes).
+    // The checks: setup 3 and `check:no-test` 21; the Node part: setup 3, the build 12, the suites 34.5 and the Action
+    // end to end 0.5.
+    'public-product (macos-latest, checks)': 24,
+    'public-product (macos-latest, Node)': 50,
     verus: 2,
     windows: 21.1,
     'windows-node': 19.9,

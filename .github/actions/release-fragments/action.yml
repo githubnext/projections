@@ -17,11 +17,16 @@ runs:
     - shell: bash
       run: |
         if git rev-parse --verify --quiet 'HEAD^2' >/dev/null && ! git diff --quiet 'HEAD^1' HEAD -- Cargo.toml; then
-          for _ in $(seq 1 30); do
+          reached() {
             oldest=$(git rev-list --first-parent 'HEAD^2' '^HEAD^1' | tail -1)
-            if git merge-base 'HEAD^1' 'HEAD^2' >/dev/null 2>&1 && { [ -z "$oldest" ] || git cat-file -e "$oldest^1" 2>/dev/null; }; then break; fi
+            git merge-base 'HEAD^1' 'HEAD^2' >/dev/null 2>&1 && { [ -z "$oldest" ] || git cat-file -e "$oldest^1" 2>/dev/null; }
+          }
+          for _ in $(seq 1 30); do
+            reached && break
             git fetch --quiet --no-tags --deepen=100 origin "$(git rev-parse HEAD)"
           done
+          # The gate skips a merge whose release side it can't read, so a history still out of reach fails here instead.
+          reached || { echo "::error::Couldn't fetch the release branch's history back to where it met main."; exit 1; }
         fi
     # The base is the commit this one adds to: the checkout's first parent (a pull request's base branch, or main's
     # previous commit). The checkout fetches two commits, so it is among them.

@@ -213,7 +213,7 @@ export function useGraphZoom(
       width: box.width,
       height: box.height,
     }))
-    const align = orientation === 'vertical' ? 'centre' : 'top-left'
+    const align = orientation === 'vertical' ? 'center' : 'top-left'
     // Flush with the host's stage inset, the leftmost card opens that inset from the view's edge.
     return view =>
       contentStart(
@@ -286,9 +286,9 @@ function focusOpening({
   drawn: GraphPadding
   /** The bands the host's overlays take at the view's top and bottom, CSS px (0 without a cover), the bottom at least the footer strip's. */
   bands: {top: number; bottom: number}
-}): {zoom: number; start: ScrollStart; centred: boolean} | undefined {
+}): {zoom: number; start: ScrollStart; centered: boolean} | undefined {
   if (!fit) return undefined
-  if (!area || !request) return request?.fit ? {zoom: 1, start: {x: 0, y: 0}, centred: false} : undefined
+  if (!area || !request) return request?.fit ? {zoom: 1, start: {x: 0, y: 0}, centered: false} : undefined
   const {box} = area
   // The scale at which a box fills the room the padding and the host's bands leave.
   const roomFor = (on: ContentBox) =>
@@ -300,7 +300,7 @@ function focusOpening({
   // The area is fitted, at most at full size and, unless the request asks to fit (`fit`), not below the floor.
   const scale = Math.max(fit, request.fit ? fitted : Math.max(fitted, floor))
   const fits = fitted >= scale * (1 - layoutEpsilon)
-  const centredOn =
+  const centeredOn =
     (on: ContentBox): ScrollStart =>
     ({scale: viewScale, width, height}) => ({
       left: (on.x + on.width / 2 - content.x) * viewScale + drawn.x - width / 2,
@@ -309,12 +309,12 @@ function focusOpening({
     })
   // Centred where the area fits; else centred on the item it names, with as much of what it connects to as the view
   // holds round it; else (the changes) on the part of the view's size that holds the most of them.
-  if (fits) return {zoom: scale / fit, start: centredOn(box), centred: true}
+  if (fits) return {zoom: scale / fit, start: centeredOn(box), centered: true}
   // The item itself (an entity's card, or a relationship's two ends) is opened whole, below the floor if it must be:
   // it is what was asked for, and cropping draws nothing the view cuts.
   if (area.item) {
     const whole = Math.max(fit, Math.min(scale, roomFor(area.item)))
-    return {zoom: whole / fit, start: centredOn(area.item), centred: true}
+    return {zoom: whole / fit, start: centeredOn(area.item), centered: true}
   }
   // The changes, more than the view holds: the part of the view's size that holds the most of them, the first such
   // along the layers (the top of a graph laid out top to bottom), with the view's edges between cards rather than
@@ -331,7 +331,7 @@ function focusOpening({
     }
   }
   // The start already keeps clear of the host's bands, so the view isn't moved clear of its cover again.
-  return {zoom: scale / fit, start: uncutStart(reading, area, content, drawn, bands), centred: true}
+  return {zoom: scale / fit, start: uncutStart(reading, area, content, drawn, bands), centered: true}
 }
 
 /**

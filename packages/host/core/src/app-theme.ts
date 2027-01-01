@@ -31,14 +31,14 @@ import {
   textContrast,
   whiteCardContrast,
 } from './constants.js'
-import type {ThemeSeedColors} from './theme-seed.js'
+import type {ThemeSeedMode} from './theme-seed.js'
 
 /**
- * One color mode of a theme, as a theme seed's mode has it (`ThemeSeedColors`): colors as sRGB (`#rrggbb(aa)`, `rgb()`,
+ * One color mode of a theme, as a theme seed's mode has it (`ThemeSeedMode`): colors as sRGB (`#rrggbb(aa)`, `rgb()`,
  * `rgba()`), families as plain font lists. Here any may be missing, as an app's variables can be: a missing one keeps
  * the token set's default, and without a `background` there is no theme.
  */
-type ThemeColors = Readonly<{[Key in keyof ThemeSeedColors]?: string | undefined}>
+type ThemeColors = Readonly<{[Key in keyof ThemeSeedMode]?: string | undefined}>
 
 /**
  * How an app theme draws its rules and card edges: `contrast` (the default) lifts the app's border to 3:1 against

@@ -66,6 +66,9 @@ paths:
   - "packages/extractors/laravel-schema/**"
   - "packages/extractors/laravel-routes/**"
   - "packages/extractors/sdk-php/laravel/**"
+  - "packages/extractors/swift-public-api/**"
+  - "packages/extractors/swift-api/**"
+  - "packages/extractors/swift-runtime/**"
   - "packages/extractors/sdk-dotnet/**"
   - "packages/extractors/sdk-python/**"
   - "packages/extractors/sdk-java/cmd/**"
@@ -163,6 +166,11 @@ every ecosystem keeps the bridges alike, so each can be deleted the same way.
   - **Ruby**: `rails-schema` and `rails-routes`; `githubnext-projections-rails`
     (`GitHubNext::Projections::Rails`); RubyGems; Ruby 3.3 or newer;
     `helpers/ruby-sdk` and `helpers/ruby-extractors`.
+  - **Swift**: `swift-public-api`; `projections-swift-api`
+    (`ProjectionsSwiftAPI`); its mirror, `githubnext/projections-swift-api`;
+    Swift 6.4 or newer on `PATH`, with which the bridge builds the program into
+    the per-user cache on first use; `helpers/swift-sdk` and
+    `helpers/swift-extractors`.
   - **TypeScript**: `drizzle-schema`; `@githubnext/projections-drizzle`; npm;
     Node.js 20.19 or newer (22.12 or newer on Node.js 22) on `PATH` outside the
     repository, which runs one bundled program of the built-in's entry, its

@@ -4,7 +4,7 @@ import {isContainment} from '@githubnext/projections-renderer-sdk/presentation'
 import type {ComparisonModel} from './model.js'
 import {changesScope, isFold, scopedModel, type ScopedParts} from './scope.js'
 import {sides} from './scope-parts.js'
-import {connectingContext, type NeighbourGroup} from './scope-neighbourhood.js'
+import {connectingContext, type NeighborGroup} from './scope-neighborhood.js'
 
 /** Which relationships `followContext` follows, by kind: to an item's sources (`incoming`), or its targets (`outgoing`). */
 export interface ContextPaths {
@@ -135,7 +135,7 @@ export interface SubsetContext {
   /** Row IDs drawn as context, none the scope shows. */
   ids: string[]
   /** Neighbours drawn as one card each (`connectingContext`), by the group card's ID. */
-  groups: ReadonlyMap<string, NeighbourGroup>
+  groups: ReadonlyMap<string, NeighborGroup>
 }
 
 /**

@@ -1,7 +1,7 @@
 import {test as base, expect} from '@playwright/test'
-import type {Theme} from './smoke.spec.js'
+import type {ColorMode} from './smoke.spec.js'
 
-const test = base.extend<{theme: Theme}>({theme: ['light', {option: true}]})
+const test = base.extend<{colorMode: ColorMode}>({colorMode: ['light', {option: true}]})
 
 /**
  * The default UI's prebuilt views fill the story canvas: a planned toolbar (never wrapped: one row, or in animated mode
@@ -21,9 +21,11 @@ const sizes = [
 
 for (const id of stories) {
   for (const {name, width, height} of sizes) {
-    test(`${id} plans its toolbar rows and gives the stage at least 80% of the view's height at ${name}`, async ({page, theme}) => {
+    test(`${id} plans its toolbar rows and gives the stage at least 80% of the view's height at ${name}`, async ({page, colorMode}) => {
       await page.setViewportSize({width, height})
-      await page.goto(new URL(`iframe.html?id=${id}&viewMode=story&globals=theme:${theme}`, process.env.PROJECTIONS_STORYBOOK_URL).href)
+      await page.goto(
+        new URL(`iframe.html?id=${id}&viewMode=story&globals=colorMode:${colorMode}`, process.env.PROJECTIONS_STORYBOOK_URL).href,
+      )
       await expect(page.locator('.ph[data-renderer-status="ready"]')).toBeVisible()
       const measured = await page.evaluate(() => {
         const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()

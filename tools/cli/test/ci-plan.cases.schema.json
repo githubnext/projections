@@ -75,10 +75,14 @@
                   },
                   {
                     "type": "string",
+                    "const": "release"
+                  },
+                  {
+                    "type": "string",
                     "const": "change"
                   }
                 ],
-                "description": "How the plan is made: a draft's cheap jobs, the smoke set, or following the change"
+                "description": "How the plan is made: a draft's cheap jobs, the smoke set, the release set, or following the change"
               },
               "platforms": {
                 "type": "boolean",

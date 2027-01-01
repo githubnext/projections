@@ -27,18 +27,42 @@ export function releaseSince(root: string, base: string): VersionChange | undefi
 const versionAt = (root: string, commit: string): string | undefined => cargoVersion(git(root, ['show', `${commit}:./Cargo.toml`]) ?? '')
 
 /**
+ * Whether the checkout is a merge whose second parent's side it can't read back to where the sides met: a shallow
+ * clone, such as CI's two-commit checkouts. Only the `release-fragments` job deepens its own to read it.
+ */
+export function mergedSideOutOfReach(root: string): boolean {
+  if (git(root, ['rev-parse', '--verify', '--quiet', 'HEAD^2']) === undefined) return false
+  if (git(root, ['rev-parse', '--is-shallow-repository']) !== 'true') return false
+  const oldest = git(root, ['rev-list', '--first-parent', 'HEAD^2', '^HEAD^1'])?.split('\n').findLast(Boolean)
+  const met = git(root, ['merge-base', 'HEAD^1', 'HEAD^2']) !== undefined
+  return !met || (oldest !== undefined && git(root, ['rev-parse', '--verify', '--quiet', `${oldest}^1`]) === undefined)
+}
+
+/**
  * When the checkout is a merge (a pull request's merge commit, or a release branch merged back into main), the
- * fragments the merged side's version commit folded: what it deleted from changelog.d/. The version commit is the
- * oldest commit on the merged side's first-parent chain, since the sides met, that changes the release version. Read
- * from that commit itself, so a later merge of main into the release branch that brings a folded fragment back doesn't
- * hide it. Empty when the merged side folded nothing; undefined for a commit with one parent, or when Git can't tell,
+ * fragments the release side's version commit folded: what it deleted from changelog.d/. The version commit is the
+ * oldest commit on that side's first-parent chain, since the sides met, that changes the release version. Read from
+ * that commit itself, so a later merge of main into the release branch that brings a folded fragment back doesn't
+ * hide it. Empty when neither side folded anything; undefined for a commit with one parent, or when Git can't tell,
  * so the gate stays strict.
  */
 export function foldedOnMergedSide(root: string): Set<string> | undefined {
-  const merged = git(root, ['rev-parse', '--verify', '--quiet', 'HEAD^2'])
-  const side = merged === undefined ? undefined : git(root, ['rev-list', '--first-parent', merged, '^HEAD^1'])
-  if (side === undefined) return undefined
-  const version = side
+  if (git(root, ['rev-parse', '--verify', '--quiet', 'HEAD^2']) === undefined) return undefined
+  // A pull request's merge, or a release branch merged back, has the release on its second parent; main merged into a
+  // release branch to resolve a conflict has it on its first. The side whose own commits change the version is it.
+  const sides = [foldedOnSide(root, 'HEAD^2', 'HEAD^1'), foldedOnSide(root, 'HEAD^1', 'HEAD^2')]
+  if (sides.includes(undefined)) return undefined
+  return sides.find(folded => folded !== undefined && folded.size > 0) ?? new Set()
+}
+
+/**
+ * The fragments the version commit on `side`'s first-parent chain, since it met `other`, folded: the oldest commit
+ * there that changes the release version. Empty when that chain changes no version; undefined when Git can't tell.
+ */
+function foldedOnSide(root: string, side: string, other: string): Set<string> | undefined {
+  const chain = git(root, ['rev-list', '--first-parent', side, `^${other}`])
+  if (chain === undefined) return undefined
+  const version = chain
     .split('\n')
     .filter(Boolean)
     .toReversed()

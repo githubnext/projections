@@ -72,7 +72,7 @@ pub(super) fn acquire_in(directory: &Path, cancel: &AtomicBool, patience: Durati
                 Err(TryLockError::Error(_)) => return Ok(Slot { _lock: None }),
             }
         }
-        ensure!(!cancel.load(Ordering::SeqCst), "Cancelled");
+        ensure!(!cancel.load(Ordering::SeqCst), "Canceled");
         if Instant::now() >= deadline {
             return Ok(Slot { _lock: None });
         }

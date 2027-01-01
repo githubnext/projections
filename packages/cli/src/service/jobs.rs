@@ -55,8 +55,8 @@ pub(super) enum JobState {
     Failed {
         diagnostics: Vec<Value>,
     },
-    /// Cancelled before it ran, or while it ran, with what it collected regardless.
-    Cancelled(Option<Collected>),
+    /// Canceled before it ran, or while it ran, with what it collected regardless.
+    Canceled(Option<Collected>),
 }
 
 impl JobState {
@@ -65,7 +65,7 @@ impl JobState {
             Self::Queued | Self::Running => "running",
             Self::Completed(_) => "completed",
             Self::Failed { .. } => "failed",
-            Self::Cancelled(_) => "cancelled",
+            Self::Canceled(_) => "canceled",
         }
     }
 
@@ -78,8 +78,8 @@ impl Job {
     pub(super) fn value(&self) -> Value {
         let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let (diagnostics, collected): (&[Value], Option<&Collected>) = match &*state {
-            JobState::Queued | JobState::Running | JobState::Cancelled(None) => (&[], None),
-            JobState::Completed(collected) | JobState::Cancelled(Some(collected)) => (&[], Some(collected)),
+            JobState::Queued | JobState::Running | JobState::Canceled(None) => (&[], None),
+            JobState::Completed(collected) | JobState::Canceled(Some(collected)) => (&[], Some(collected)),
             JobState::Failed { diagnostics } => (diagnostics, None),
         };
         let notices: &[String] = collected.map_or(&[], |collected| &collected.notices);
@@ -280,7 +280,7 @@ fn spawn(state: &Arc<ServiceState>, work: impl FnOnce(&Runner) -> Result<Collect
         let _turn = queue.collecting.lock().await;
         // Cancelled (or the service closed) while it waited: it never runs.
         if job.runner.cancel.load(Ordering::SeqCst) {
-            job.set(JobState::Cancelled(None));
+            job.set(JobState::Canceled(None));
             job.finished.notify_waiters();
             return;
         }
@@ -289,9 +289,9 @@ fn spawn(state: &Arc<ServiceState>, work: impl FnOnce(&Runner) -> Result<Collect
         let collected = tokio::task::spawn_blocking(move || work(&runner)).await;
         let cancelled = job.runner.cancel.load(Ordering::SeqCst);
         job.set(match collected {
-            Ok(Ok(collected)) if cancelled => JobState::Cancelled(Some(collected)),
+            Ok(Ok(collected)) if cancelled => JobState::Canceled(Some(collected)),
             Ok(Ok(collected)) => JobState::Completed(collected),
-            _ if cancelled => JobState::Cancelled(None),
+            _ if cancelled => JobState::Canceled(None),
             Ok(Err(error)) => JobState::Failed {
                 diagnostics: error_diagnostics(&error),
             },

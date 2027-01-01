@@ -20,7 +20,6 @@
           "coverage": false,
           "renderer-coverage": false,
           "mutants-diff": false,
-          "advisories": false,
           "actions-lock": false,
           "quick": false
         },
@@ -212,7 +211,6 @@
       "expect": {
         "jobs": {
           "windows": false,
-          "advisories": false,
           "mutants-diff": false,
           "verus": false,
           "coverage": false
@@ -240,29 +238,11 @@
         "allBrowserJobs": true,
         "jobs": {
           "actions-lock": true,
-          "advisories": true,
           "release-config": true,
           "mutants-diff": true,
           "docs": true
         },
         "platforms": true
-      }
-    },
-    {
-      "name": "A dependency manifest or lockfile runs the advisory scan, which dependency review can let a locked advisory past",
-      "each": true,
-      "files": [
-        "packages/extractors/prisma-typescript/package.json",
-        "packages/engine/Cargo.toml",
-        "packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/packages.lock.json",
-        "packages/extractors/sdk-go/go.mod",
-        "packages/extractors/sdk-python/django/projections_django/schema/helper/requirements.txt"
-      ],
-      "expect": {
-        "full": false,
-        "jobs": {
-          "advisories": true
-        }
       }
     },
     {
@@ -302,7 +282,6 @@
           "windows-node": false,
           "package": false,
           "renderer-coverage": false,
-          "advisories": true,
           "actions-lock": true,
           "quick": false
         },
@@ -459,7 +438,13 @@
       ],
       "expect": {
         "jobs": {
-          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust", "macos-latest, Node"]
+          "public-product": [
+            "ubuntu-latest, checks",
+            "ubuntu-latest, Node",
+            "ubuntu-latest, Rust",
+            "macos-latest, checks",
+            "macos-latest, Node"
+          ]
         }
       }
     },
@@ -473,7 +458,31 @@
       ],
       "expect": {
         "jobs": {
-          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust", "macos-latest, Node"],
+          "public-product": [
+            "ubuntu-latest, checks",
+            "ubuntu-latest, Node",
+            "ubuntu-latest, Rust",
+            "macos-latest, checks",
+            "macos-latest, Node"
+          ],
+          "windows-node": true
+        }
+      }
+    },
+    {
+      "name": "The Swift built-ins' library, its manifest among it, runs the upgrade test as the Rust built-ins' code does, beside the macOS checks and windows-node its reads need",
+      "each": true,
+      "files": ["packages/extractors/swift-api/Sources/ProjectionsSwiftAPI/Model.swift", "packages/extractors/swift-api/Package.swift"],
+      "expect": {
+        "jobs": {
+          "public-product": [
+            "ubuntu-latest, checks",
+            "ubuntu-latest, Node",
+            "ubuntu-latest, Rust",
+            "ubuntu-latest, upgrade",
+            "macos-latest, checks",
+            "macos-latest, Node"
+          ],
           "windows-node": true
         }
       }
@@ -492,7 +501,13 @@
         "full": false,
         "platforms": true,
         "jobs": {
-          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust", "macos-latest, Node"],
+          "public-product": [
+            "ubuntu-latest, checks",
+            "ubuntu-latest, Node",
+            "ubuntu-latest, Rust",
+            "macos-latest, checks",
+            "macos-latest, Node"
+          ],
           "windows-node": true
         }
       }
@@ -509,7 +524,13 @@
         "full": false,
         "platforms": true,
         "jobs": {
-          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust", "macos-latest, Node"],
+          "public-product": [
+            "ubuntu-latest, checks",
+            "ubuntu-latest, Node",
+            "ubuntu-latest, Rust",
+            "macos-latest, checks",
+            "macos-latest, Node"
+          ],
           "windows-node": true
         }
       }
@@ -690,6 +711,7 @@
             "ubuntu-latest, Rust",
             "macos-latest, Rust 1/2",
             "macos-latest, Rust 2/2",
+            "macos-latest, checks",
             "macos-latest, Node"
           ],
           "windows-node": true,
@@ -739,7 +761,7 @@
         "Cargo.lock"
       ],
       "expect": {
-        "productIncludes": ["macos-latest, Rust 1/2", "macos-latest, Rust 2/2", "macos-latest, Node"]
+        "productIncludes": ["macos-latest, Rust 1/2", "macos-latest, Rust 2/2", "macos-latest, checks", "macos-latest, Node"]
       },
       "labels": ["ci:platforms"]
     },

@@ -197,29 +197,17 @@
     <script>
       const frame = document.getElementById('artifact')
       const protocol = {protocol: 'projections-embed', version: 1}
-      // The themes this page offers, as the design tokens the bridge reads.
+      // The themes this page offers: each a color mode and, for its own, a theme seed for that mode.
       const themes = {
         light: {colorMode: 'light'},
         dark: {colorMode: 'dark'},
         dimmed: {
           colorMode: 'dark',
-          tokens: {
-            'bgColor-default': '#212830',
-            'fgColor-default': '#d1d7e0',
-            'fgColor-muted': '#9198a1',
-            'borderColor-default': '#3d444d',
-            'fgColor-accent': '#478be6',
-          },
+          seed: {dark: {background: '#212830', text: '#d1d7e0', muted: '#9198a1', border: '#3d444d', accent: '#478be6'}},
         },
         sepia: {
           colorMode: 'light',
-          tokens: {
-            'bgColor-default': '#f4ecd8',
-            'fgColor-default': '#3b3024',
-            'fgColor-muted': '#6b5d4b',
-            'borderColor-default': '#d8c8a8',
-            'fgColor-accent': '#9a4d1c',
-          },
+          seed: {light: {background: '#f4ecd8', text: '#3b3024', muted: '#6b5d4b', border: '#d8c8a8', accent: '#9a4d1c'}},
         },
       }
       let ready = null // the artifact's `ready`: its projection and revisions

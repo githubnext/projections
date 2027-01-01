@@ -7,7 +7,7 @@
     "labels": ["ci:full"]
   },
   "smoke": {
-    "description": "A push to main runs a Linux smoke set: the build, the checks and the Node and Rust suites, the advisory scan and the workflow lockfile, and the CLI's and the minimal example renderer's browser suites in Chromium. The merged pull request ran its plan; the nightly run runs everything",
+    "description": "A push to main runs a Linux smoke set: the build, the checks and the Node and Rust suites, the workflow lockfile, and the CLI's and the minimal example renderer's browser suites in Chromium. The merged pull request ran its plan; the nightly run runs everything",
     "events": ["push"],
     "full": {
       "description": "A push that changes the root Cargo.toml, where the release version is: the release commit's own full run (docs/maintainers/releasing.md)",
@@ -15,17 +15,27 @@
     },
     "jobs": {
       "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust"],
-      "advisories": true,
       "actions-lock": true
     },
     "suites": ["packages/cli", "examples/renderers/minimal"]
+  },
+  "release": {
+    "description": "A release's version commit, a push to a release branch that is the version bump alone (tools version: the manifests' and lockfiles' version lines, CHANGELOG.md and the folded fragments), runs the checks that could catch what the bump changes: tools check over every language's build with the new manifests, the lockfiles and notices (public-product's Linux checks and quick), the documentation (docs), the packages as published (package), and dist's plan and the notes (release-config). No code changed since the cut, whose own full run passed on its first attempt, and the release workflow builds and verifies every artifact before its approval",
+    "jobs": {
+      "quick": true,
+      "docs": true,
+      "public-product": ["ubuntu-latest, checks"],
+      "package": true,
+      "release-config": true,
+      "actions-lock": true
+    }
   },
   "platforms": {
     "description": "macOS, Windows and WebKit run in full runs (nightly included), with the ci:platforms label, and for platform-dependent code; a break on them alone is caught nightly (decision 0051)",
     "labels": ["ci:platforms"],
     "when": {"if": "platform-dependent"},
     "jobs": {
-      "public-product": ["macos-latest, Rust 1/2", "macos-latest, Rust 2/2", "macos-latest, Node"],
+      "public-product": ["macos-latest, Rust 1/2", "macos-latest, Rust 2/2", "macos-latest, checks", "macos-latest, Node"],
       "dotnet": ["windows-2025"],
       "windows": true,
       "windows-node": true,
@@ -207,8 +217,7 @@
               "packages/extractors/sdk/src/process**",
               "packages/extractors/sdk/src/tools**",
               "packages/extractors/sdk/src/paths.rs",
-              "packages/extractors/swift-api/src/locations.rs",
-              "packages/extractors/swift-public-api/tests/swift.rs",
+              "packages/extractors/swift-api/**",
               "packages/extractors/sdk-java/extractor/src/main/java/**/Windows*.java",
               "packages/extractors/sdk-java/extractor/src/test/java/**/WindowsArgumentsTest.java",
               "packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Paths/NoFollow.cs",
@@ -258,7 +267,7 @@
       "when": {"not": "docsOnly"}
     },
     "public-product": {
-      "description": "The full check: static checks, types and lint, the Node and Rust suites, generated documentation and the self-projection. Each runner's parts run as parallel jobs (three on Linux, three on macOS, where the Rust suites, CPU-bound on its three cores, run in two nextest slices), so none is the run's long pole.",
+      "description": "The full check: static checks, types and lint, the Node and Rust suites, generated documentation and the self-projection. Each runner's parts run as parallel jobs (three on Linux, four on macOS, where the Rust suites, CPU-bound on its three cores, run in two nextest slices), so none is the run's long pole.",
       "matrix": [
         {
           "name": "ubuntu-latest, checks",
@@ -301,6 +310,7 @@
               "packages/extractors/**/*.py",
               "packages/extractors/**/*.cs",
               "packages/extractors/**/*.csproj",
+              "packages/extractors/swift-api/**/*.swift",
               "packages/extractors/**/Cargo.toml",
               "packages/extractors/**/tests/fixtures/**",
               "packages/extractors/**/tests/cases/**",
@@ -336,18 +346,32 @@
           "with": {"os": "macos-latest", "part": "rust", "partition": "slice:2/2"}
         },
         {
-          "name": "macos-latest, Node",
-          "description": "Rust, the GitHub Action, the CLI's packaging scripts, the Java SDK's no-follow reads and processes and the Java libraries that read a revision, the Swift SDK's OS-dependent code, the PHP SDK, the Elixir SDK's reads and tool runner, or the Ruby SDK's OS-conditional code: the checks (those SDKs' tests among them), the Node suites and the installed CLI",
+          "name": "macos-latest, checks",
+          "description": "Rust, the GitHub Action, the CLI's packaging scripts, the Java SDK's no-follow reads and processes and the Java libraries that read a revision, the Swift SDK's OS-dependent code, the PHP SDK, the Elixir SDK's reads and tool runner, or the Ruby SDK's OS-conditional code: the static checks, the build, types and lint, those SDKs' checks among them",
           "when": {
             "any": [
               {"if": "os-specific"},
               {"if": "java-os-specific"},
               {"if": "swift-os-specific"},
-              {"changes": ["packages/extractors/sdk-elixir/**"]},
+              {"changes": ["packages/extractors/sdk-elixir/**", "packages/extractors/swift-api/**"]},
               {"contains": ["\\bGem\\.win_platform\\?"]}
             ]
           },
-          "with": {"os": "macos-latest", "part": "checks node"}
+          "with": {"os": "macos-latest", "part": "checks"}
+        },
+        {
+          "name": "macos-latest, Node",
+          "description": "Rust, the GitHub Action, the CLI's packaging scripts, the Java SDK's no-follow reads and processes and the Java libraries that read a revision, the Swift SDK's OS-dependent code, the PHP SDK, the Elixir SDK's reads and tool runner, or the Ruby SDK's OS-conditional code: the Node suites (those SDKs' tests among them), the installed CLI and the GitHub Action end to end",
+          "when": {
+            "any": [
+              {"if": "os-specific"},
+              {"if": "java-os-specific"},
+              {"if": "swift-os-specific"},
+              {"changes": ["packages/extractors/sdk-elixir/**", "packages/extractors/swift-api/**"]},
+              {"contains": ["\\bGem\\.win_platform\\?"]}
+            ]
+          },
+          "with": {"os": "macos-latest", "part": "node"}
         }
       ]
     },
@@ -428,26 +452,6 @@
       "when": {"changes": {"facts": "mutants"}},
       "shards": 6,
       "events": ["pull_request"]
-    },
-    "advisories": {
-      "description": "The OSV scan of the locked dependencies (the root npm and Cargo lockfiles, NuGet lockfiles, go.mod files and Python requirements and lockfiles) for known advisories, including ones dependency review lets through: a manifest or lockfile of those ecosystems",
-      "when": {
-        "changes": [
-          "**/package.json",
-          "**/package-lock.json",
-          "**/Cargo.toml",
-          "**/Cargo.lock",
-          "**/*.csproj",
-          "**/packages.lock.json",
-          "**/Directory.Packages.props",
-          "**/go.mod",
-          "**/go.sum",
-          "**/requirements*.txt",
-          "**/pyproject.toml",
-          "**/uv.lock",
-          "**/poetry.lock"
-        ]
-      }
     },
     "actions-lock": {
       "description": "The workflow dependency lockfile verifies upstream: a change to a workflow or an action, and full runs",

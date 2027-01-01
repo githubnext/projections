@@ -93,6 +93,10 @@ for a local preview. Review the release notes and commit everything together
 [Cutting a release](#cutting-a-release) says what happens next. For a
 prerelease, use a version like `0.2.0-beta.1`.
 
+The bump also lists the advisories in dependencies changed since the previous
+release, to weigh before tagging; they never fail the release (see
+[dependency advisories](dependency-advisories.md#at-a-release)).
+
 ## Checking the version
 
 ```sh
@@ -269,36 +273,31 @@ first release:
 ## Cutting a release
 
 A release is cut on a `release/<version>` branch from a known good commit, so
-pull requests keep merging into `main` the whole time: nothing pauses
-([decision 0124](../../.decisions/0124-releases-cut-on-a-branch-and-merged-back.md)).
+pull requests keep merging into `main` the whole time: nothing pauses. Only the
+release branch merges back with a merge commit; every other pull request
+squash-merges ([merging](merging.md)).
 
-1. **Cut.** Pick the cut, usually
+1. **Cut.** Pick the cut, a `main` commit whose own full run passed on its first
+   attempt with no run of it failed, usually
    [the last known good commit](last-known-good.md), and run
    `npm run tools -- version 0.2.0 --at <cut>` (see
    [bumping the version](#bumping-the-version)), review and edit the notes in
    `CHANGELOG.md`, commit the result as one commit, the version commit, and push
    the branch: `git push -u origin release/0.2.0`.
-2. **Prove the version commit.** Every push to a `release/*` branch runs the
-   Projections workflow in full, on every platform, so the push runs the version
-   commit's own full run. Wait for its `ci-ok` to pass: a release is tagged only
-   on a commit whose own full run passed
-   ([decision 0051](../../.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md)),
-   and the release approval refuses to publish without one. An older cut's push
-   runs nothing, so `tools version --at` says to start it by hand:
-   `gh workflow run ci.yml --ref release/0.2.0`, which also runs it again. If it
-   fails, fix it on `main` and cut again: the tag goes on the version commit
-   itself.
+2. **Prove the version commit.** A push to a `release/*` branch whose commit is
+   the bump alone runs the release set (`release` in `.github/ci-rules.json`):
+   the builds, lockfiles, documentation, packages and dist's plan the bump could
+   break. Anything else there runs everything. Wait for its `ci-ok`, re-running
+   a flaky job if one fails; the release approval needs it and a known good cut.
+   An older cut's push runs nothing, and `tools version --at` says to start it.
+   A real failure is fixed on `main`, then cut again.
 3. **Merge back.** Open a pull request from `release/0.2.0` into `main`, with
    the `no changelog` label, and have its notes approved. Merge it with **Create
    a merge commit**, not squash: only a release branch merging back uses a merge
    commit, so the version commit, and the tag on it, stay on `main`'s history.
-   CI fails any other merge commit on `main`. The `release-fragments` gate
-   checks the merge: fragments that merged into `main` after the cut stay in
-   `changelog.d/` for the next release, and only a fragment at a path the
-   version commit folded fails it. If the pull request conflicts, merge `main`
-   into the release branch and resolve it there (see
-   [merge-back conflicts](merging.md#merge-back-conflicts)); the version commit
-   stays the one to tag, not the branch's new head.
+   CI fails any other merge commit on `main`. Fragments that merged into `main`
+   after the cut stay for the next release. On a conflict, see
+   [merge-back conflicts](merging.md#merge-back-conflicts).
 4. **Tag the version commit**, by its full commit ID, before or after the merge
    back. Tag rulesets restrict `v*.*.*` creation to maintainers and prevent
    moving or deleting tags afterward:

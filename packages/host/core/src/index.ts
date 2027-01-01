@@ -43,7 +43,7 @@ export type {
   ScopeHidden,
   StageBinding,
 } from './projection.js'
-export {paintState, paintedAtFrameSize} from './projection/paint.js'
+export {paintState, paintedAtFrameSize, unpaintedPane, type UnpaintedPane} from './projection/paint.js'
 export type {PaintState, Painted} from './projection/paint.js'
 export {ProjectionStage} from './stage.js'
 // eslint-disable-next-line @typescript-eslint/no-deprecated -- The English title stays exported until it is removed.
@@ -168,10 +168,9 @@ export type {
   EmbeddingAnnotation,
   EmbeddingCapability,
   EmbeddingRect,
-  EmbeddingThemeColorKey,
-  EmbeddingThemeColors,
+  EmbeddingSeed,
 } from './embedding/protocol.js'
-export {embeddingTheme, embeddingThemeColors, embeddingThemeTokens} from './embedding/theme.js'
+export {embeddingThemeSeed} from './embedding/theme.js'
 export type {EmbeddingTheme} from './embedding/theme.js'
 export * as embeddingLimits from './embedding/constants.js'
 export type {ProjectionStageProps} from './stage.js'
@@ -242,7 +241,7 @@ export type {AppThemeRules} from './app-theme.js'
 export {copilotCanvasThemeTokens, copilotCanvasVariableNames, readCopilotCanvasTheme} from './copilot-canvas-theme.js'
 export type {CopilotCanvasTheme, CopilotCanvasVariables} from './copilot-canvas-theme.js'
 export {formatThemeSeed, parseThemeSeed, parseThemeSeedText, themeSeedKeys, themeSeedMaxLength, themeSeedTokens} from './theme-seed.js'
-export type {ThemeSeed, ThemeSeedColors, ThemeSeedResult} from './theme-seed.js'
+export type {ThemeSeed, ThemeSeedMode, ThemeSeedResult} from './theme-seed.js'
 export {githubThemeTokens} from './github-theme.js'
 export {builtInThemeNames, builtInThemes, isBuiltInThemeName} from './built-in-themes.js'
 export type {BuiltInTheme, BuiltInThemeName} from './built-in-themes.js'

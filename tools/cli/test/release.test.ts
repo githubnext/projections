@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {spawnSync} from 'node:child_process'
+import {execFileSync, spawnSync} from 'node:child_process'
 import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {dirname, join} from 'node:path'
@@ -13,6 +13,9 @@ import {CreditError} from '../src/lib/changelog-credit.ts'
 import {distAllowance, releaseBodyLimit} from '../src/lib/release-notes.ts'
 import {isRecord, isString, optional, parseJson, recordOf, shape} from '../src/lib/guards.ts'
 import type {CommitRun} from '../src/lib/last-known-good.ts'
+import {notVersionBump} from '../src/lib/ci-release.ts'
+import {releaseCommitProblems} from '../src/lib/release-commit.ts'
+import {listReleaseAdvisories} from '../src/lib/release-advisories.ts'
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 
@@ -333,6 +336,86 @@ test('the release bump fails when its notes would be too long for a GitHub relea
   }
 })
 
+test('the release bump lists advisories since the previous release to weigh, never as a problem, and --offline skips it', () => {
+  const root = repository()
+  try {
+    writeFileSync(join(root, 'CHANGELOG.md'), '# Changelog\n')
+    const offline = versionReport(root, {set: '0.2.0', offline: true, advisories: () => assert.fail('an offline bump lists no advisories')})
+    assert.equal(offline.advisories, undefined)
+    const listing = {
+      since: 'v0.1.0',
+      findings: [
+        {id: 'GHSA-25qv-j4h4-x525', ecosystem: 'npm', name: 'ws', version: '8.23.0', allowed: false, summary: 'DoS'},
+        {id: 'RUSTSEC-2024-0436', ecosystem: 'crates.io', name: 'paste', version: '1.0.15', allowed: true, summary: 'Unmaintained'},
+      ],
+      due: [{ids: ['RUSTSEC-2020-0163'], revisit: '0.2.0', reason: 'Only the binary calls it', exit: 'A tokei release'}],
+    }
+    const listed: string[] = []
+    const report = versionReport(root, {
+      set: '0.2.0',
+      lookup: () => new Map(),
+      advisories: (_root, version) => {
+        listed.push(version)
+        return listing
+      },
+    })
+    assert.deepEqual(listed, ['0.2.0'])
+    assert.equal(report.status, 'pass')
+    assert.deepEqual(report.advisories, listing)
+    assert.match(report.next[0] ?? '', /1 unallowed advisories in dependencies changed since v0\.1\.0, 1 allowances due to revisit/u)
+    // OSV out of reach: the allowances due, read locally, are still named.
+    const unreachable = versionReport(root, {
+      set: '0.2.0',
+      lookup: () => new Map(),
+      advisories: () => ({...listing, findings: [], error: 'OSV /querybatch answered 503'}),
+    })
+    assert.equal(unreachable.status, 'pass')
+    assert.match(
+      unreachable.next[0] ?? '',
+      /Couldn't list advisories since v0\.1\.0 \(OSV \/querybatch answered 503\), and 1 allowances are due/u,
+    )
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
+test('the release listing runs the OSV scan since the newest release tag, and reports a scan that fails', () => {
+  const root = mkdtempSync(join(tmpdir(), 'tools-release-advisories-'))
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=Tools', '-c', 'user.email=tools@example.com', '-c', 'commit.gpgsign=false', ...args], {cwd: root})
+  const scanner = (body: string) => {
+    mkdirSync(join(root, 'tools/scripts'), {recursive: true})
+    writeFileSync(join(root, 'tools/scripts/osv-scan.mjs'), body)
+  }
+  try {
+    git('init', '-q')
+    git('commit', '-q', '--allow-empty', '-m', 'first')
+    assert.equal(listReleaseAdvisories(root, '0.2.0'), undefined)
+    git('tag', 'v0')
+    git('tag', 'v0.1.0')
+    git('commit', '-q', '--allow-empty', '-m', 'second')
+    // A stand-in scan that echoes its arguments in a finding's summary.
+    scanner(`console.log(JSON.stringify({
+  findings: [{id: 'GHSA-1', ecosystem: 'npm', name: 'ws', version: '8.0.0', allowed: false, summary: process.argv.slice(2).join(' ')}],
+  due: [{ids: ['RUSTSEC-1'], revisit: '0.2.0', reason: ['Only the binary calls it.', 'Nothing links it.'], exit: 'A release'}],
+}))`)
+    const listing = listReleaseAdvisories(root, '0.2.0')
+    // The major tag v0 isn't a release.
+    assert.equal(listing?.since, 'v0.1.0')
+    assert.equal(listing.findings[0]?.summary, '--base v0.1.0 --warn --json --revisit 0.2.0')
+    assert.deepEqual(listing.due, [
+      {ids: ['RUSTSEC-1'], revisit: '0.2.0', reason: 'Only the binary calls it. Nothing links it.', exit: 'A release'},
+    ])
+    assert.equal(listing.error, undefined)
+    scanner(`console.log(JSON.stringify({findings: 'none', due: []}))`)
+    assert.match(listReleaseAdvisories(root, '0.2.0')?.error ?? '', /OSV scan/u)
+    scanner(`process.stderr.write('offline'); process.exit(2)`)
+    assert.match(listReleaseAdvisories(root, '0.2.0')?.error ?? '', /Command failed/u)
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
 test('a major release fails while its removal ledger still lists fields, naming each, and changes nothing', () => {
   const root = repository()
   try {
@@ -545,6 +628,7 @@ test('--at prepares the release on a new branch at a known good commit, folding 
       set: '0.2.0',
       at: cut,
       lookup: merged,
+      advisories: () => undefined,
       runs: commit => {
         asked.push(commit)
         return [fullRun(7)]
@@ -600,6 +684,74 @@ test('--at refuses a commit with a failed run, or none that passed, and changes 
       () => versionReport(root, {set: '0.2.0', at: cut, offline: true}),
       (error: unknown) => error instanceof UsageError && error.message.includes('--offline'),
     )
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
+test("the bump sets the VERSION the Ruby SDK's generated reference shows, and the check names it when it disagrees", () => {
+  const root = repository()
+  try {
+    mkdirSync(join(root, 'docs/reference'), {recursive: true})
+    writeFileSync(join(root, 'docs/reference/ruby-extractor-sdk.md'), '### `VERSION`\n\n```ruby\nVERSION = "0.0.9"\n```\n')
+    assert.deepEqual(
+      versionProblems(root)
+        .filter(problem => problem.file === 'docs/reference/ruby-extractor-sdk.md')
+        .map(problem => [problem.line, problem.message]),
+      [[4, "The Ruby SDK's reference shows VERSION 0.0.9, not the release version 0.1.0: npm run docs:generate"]],
+    )
+    assert.ok(setReleaseVersion(root, '0.2.0').includes('docs/reference/ruby-extractor-sdk.md'))
+    assert.match(read(root, 'docs/reference/ruby-extractor-sdk.md'), /^VERSION = "0\.2\.0"$/mu)
+    assert.deepEqual(
+      versionProblems(root).filter(problem => problem.file === 'docs/reference/ruby-extractor-sdk.md'),
+      [],
+    )
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
+test("a commit is a release's version commit only when its change is the bump alone", () => {
+  const root = repository()
+  try {
+    writeFileSync(join(root, 'CHANGELOG.md'), '# Changelog\n')
+    mkdirSync(join(root, 'changelog.d'))
+    writeFileSync(join(root, 'changelog.d/credit.json'), JSON.stringify({team: [], agents: []}))
+    writeFileSync(join(root, 'changelog.d/2.md'), '---\nsection: fixes\ncredit: none\n---\n\n- **Fix**.\n')
+    gitIn(root, 'init', '--quiet')
+    gitIn(root, 'add', '-A')
+    gitIn(root, 'commit', '--quiet', '-m', 'cut')
+    versionReport(root, {set: '0.2.0', offline: true})
+    gitIn(root, 'add', '-A')
+    gitIn(root, 'commit', '--quiet', '-m', 'Release 0.2.0')
+    assert.equal(notVersionBump(root, 'HEAD^1'), undefined)
+    assert.deepEqual(releaseCommitProblems(root, 'HEAD^1', '0.2.0'), [])
+
+    // A dependency that happens to share the release's version looks like the bump line by line; the gate, which
+    // bumps the cut again, finds it.
+    const sdk = read(root, 'packages/sdk/Cargo.toml').replace('serde = { version = "0.1.0" }', 'serde = { version = "0.2.0" }')
+    writeFileSync(join(root, 'packages/sdk/Cargo.toml'), sdk)
+    gitIn(root, 'commit', '--quiet', '--amend', '-am', 'Release 0.2.0, and serde')
+    assert.equal(notVersionBump(root, 'HEAD^1'), undefined)
+    assert.deepEqual(
+      releaseCommitProblems(root, 'HEAD^1', '0.2.0').map(problem => problem.file),
+      ['packages/sdk/Cargo.toml'],
+    )
+
+    // An edit beside the version on a line the bump sets, or to any other file, is more than the bump.
+    gitIn(root, 'reset', '--quiet', '--hard', 'HEAD^1')
+    versionReport(root, {set: '0.2.0', offline: true})
+    const core = read(root, 'packages/js/sdk/package.json').replace('"version": "0.2.0"', '"version": "0.2.0", "private": true')
+    writeFileSync(join(root, 'packages/js/sdk/package.json'), core)
+    gitIn(root, 'add', '-A')
+    gitIn(root, 'commit', '--quiet', '-m', 'Release 0.2.0, and private')
+    assert.match(notVersionBump(root, 'HEAD^1') ?? '', /packages\/js\/sdk\/package\.json changes a line beyond its version/u)
+    gitIn(root, 'reset', '--quiet', '--hard', 'HEAD^1')
+    versionReport(root, {set: '0.2.0', offline: true})
+    writeFileSync(join(root, 'packages/py/notes.txt'), 'new\n')
+    gitIn(root, 'add', '-A')
+    gitIn(root, 'commit', '--quiet', '-m', 'Release 0.2.0, and a file')
+    assert.match(notVersionBump(root, 'HEAD^1') ?? '', /packages\/py\/notes\.txt \(A\) isn't a file the bump edits/u)
   } finally {
     rmSync(root, {recursive: true, force: true})
   }

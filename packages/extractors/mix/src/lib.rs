@@ -237,7 +237,10 @@ impl<'c> Database<'c> {
         if !self.present {
             return Ok(());
         }
-        let graph = graph(&self.projects, self.lockfile.as_deref(), &self.lock_path);
+        let mut graph = graph(&self.projects, self.lockfile.as_deref(), &self.lock_path);
+        // What the lockfile says is drawn as it says it, never as a number: its data in the form the writer reads.
+        projections_extractor_sdk::numbers::mark_data(&mut graph.entities);
+        projections_extractor_sdk::numbers::mark_data(&mut graph.relationships);
         self.entities.extend(graph.entities);
         self.relationships.extend(graph.relationships);
         self.metadata.extend(graph.metadata);

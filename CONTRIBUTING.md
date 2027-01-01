@@ -179,9 +179,9 @@ suites. Generated files are never linted as authored code. CI runs the same
 public composite action on both Linux and macOS, so passing locally on macOS
 doesn't guarantee those remote matrix jobs will pass. Rust suites run with
 [cargo-nextest](https://nexte.st)—giving each test its own process via
-`npm run test:rust:nextest`, while `.config/nextest.toml` keeps the .NET suites
-serialized because they share a published helper—and restore dependency build
-outputs from a cache populated on pushes to `main`.
+`npm run test:rust:nextest`, while `.config/nextest.toml` serializes the .NET
+suites, which share a published helper, and fails a hung test by name—and
+restore dependency build outputs from a cache populated on pushes to `main`.
 
 - **Linux** runs the browser suites in dedicated jobs (sharding the larger ones)
   that test one build of the workspace, which `browser-build` makes once a run,
@@ -194,8 +194,8 @@ outputs from a cache populated on pushes to `main`.
   proof, and file-system checks, and `windows-integration` runs the CLI browser
   suite, a renderer smoke test and the GitHub Action end to end in one job and
   the VS Code extension in VS Code in another.
-- **macOS** runs the Rust suites in two nextest slices and everything else in a
-  third job, and also runs the renderers in WebKit.
+- **macOS** runs the Rust suites in two nextest slices, the checks and the Node
+  suites in a job each, and also runs the renderers in WebKit.
 
 Windows, macOS and WebKit run nightly and in every full run, and on a pull
 request only when its change is platform-dependent or it has the `ci:platforms`
@@ -224,13 +224,13 @@ What runs where
 | Pull request, ready for review                                         | The jobs its change reaches, on Linux, with the browser suites in Chromium                                                                                                                                                    |
 | …with platform-dependent code or `ci:platforms`                        | Those jobs on macOS and Windows too, and the browser suites in WebKit too                                                                                                                                                     |
 | …with `ci:full`, or changing CI itself, a toolchain or a root manifest | Everything, on every platform                                                                                                                                                                                                 |
-| Push to `main`                                                         | The smoke set, on Linux: `public-product`'s Linux jobs, `advisories`, `actions-lock`, and the CLI's and minimal example's browser suites in Chromium; documentation alone runs `docs`                                         |
-| Push that changes the root `Cargo.toml`, or to a `release/*` branch    | Everything, on every platform: the release commit's own full run                                                                                                                                                              |
+| Push to `main`                                                         | The smoke set, on Linux: `public-product`'s Linux jobs, `actions-lock`, and the CLI's and minimal example's browser suites in Chromium; documentation alone runs `docs`                                                       |
+| Push that changes the root `Cargo.toml`, or to a `release/*` branch    | Everything, on every platform; a release's version commit, the bump alone, runs the release set (`release` in the rules) on Linux                                                                                             |
 | Nightly and manual runs                                                | Everything, on every platform                                                                                                                                                                                                 |
 
 A break that shows only on macOS, Windows or WebKit is caught by the nightly
 run, and `main` may be red until it's fixed, as it may between releases
-([decision 0124](.decisions/0124-releases-cut-on-a-branch-and-merged-back.md)).
+([decision 0027](.decisions/0027-no-merge-queue.md)).
 
 Pull requests run only the jobs their changes reach, as
 [`.github/ci-rules.json`](.github/ci-rules.json) decides. The first job,
@@ -412,10 +412,10 @@ GitHub handles vulnerability gating here rather than `npm audit`—the package
 proxy doesn't reliably serve npm's audit endpoint, so `.npmrc` and CI set
 `audit=false` and no check calls it.
 
-- **Dependency review** (the `dependency-review` job in
-  `.github/workflows/ci.yml`) blocks any pull request that adds or upgrades a
-  dependency with a known high or critical advisory in `package-lock.json`,
-  `Cargo.lock`, or any other manifest GitHub's dependency graph inspects.
+- **Dependency review** (the `dependency-review` job, which `ci-ok` requires)
+  blocks a pull request that adds a dependency, or moves one to a version, with
+  a known advisory, and nothing else
+  ([decision 0123](.decisions/0123-dependency-advisories-block-only-their-change.md)).
 - **Dependabot** (`.github/dependabot.yml`) opens security updates only,
   grouping fixes into one pull request per ecosystem when an advisory affects a
   locked npm package or Rust crate, and alerting on what's already locked.
@@ -423,16 +423,15 @@ proxy doesn't reliably serve npm's audit endpoint, so `.npmrc` and CI set
   [Dependency updates](#dependency-updates)). Because security updates have no
   cooldown, CI may need to wait up to a week before the proxy serves a brand-new
   fix.
-- **OSV** (`npm run check:advisories`, run in the `advisories` job nightly, on
-  `main` and on pull requests that change a dependency manifest or lockfile)
-  scans the locked npm, Cargo, NuGet, Go and Python dependencies for any known
-  advisory, including maintenance notices and ones dependency review lets
-  through. See
-  [dependency advisories](docs/maintainers/dependency-advisories.md) for allowed
-  exceptions and overrides patching transitive dependencies.
+- **OSV** (`npm run check:advisories`, nightly in the **Advisories** workflow)
+  scans everything locked and blocks nothing. See
+  [dependency advisories](docs/maintainers/dependency-advisories.md) for both
+  checks, allowances and overrides.
 
-If dependency review flags your change, upgrade to a fixed version or explain in
-the pull request why the advisory doesn't apply—never dismiss it silently.
+If the `dependency-review` job flags your change, move to a fixed version, or,
+if the advisory doesn't apply, allow it with its reason in
+`.github/advisory-allowances.json` in the same pull request—never dismiss it
+silently.
 
 ### Documentation
 
@@ -547,19 +546,19 @@ When you deprecate something (an API, a flag, a setting, a value Projections
 emits, a schema field, a built-in), keep the old form working with a warning
 that names its replacement, and, in the same pull request:
 
-- add its entry to [`.deprecations.yaml`](.deprecations.yaml): what it is, what
-  replaces it, the release that deprecates it, the release it must be gone by
-  (`remove`, usually the next minor), where it lives, and its removal's tracking
-  issue, which you open or cite (0048);
+- add its entry to [`.deprecations.yaml`](.deprecations.yaml), its schedule
+  ([0126](.decisions/0126-scheduled-removals-in-deprecations-yaml.md)): what it
+  is, what replaces it, the release that deprecates it, the release it must be
+  gone by (`remove`, usually the next minor) and where it lives;
 - name that entry in every deprecation marker in code, `(deprecations: <id>)`:
   ``@deprecated Use `newName` (deprecations: old-name).``, or
   ``note = "use `new_name` (deprecations: old-name)"`` in Rust;
 - add a [changelog fragment](changelog.d/README.md) for the release notes'
   behavior changes section that names the replacement.
 
-Removing it deletes the entry and closes the issue in the same pull request. A
-release can't be cut while an entry is due by it, and `tools check` fails a
-marker that names no entry or an entry whose locations no longer match (see
+Removing it deletes the entry in the same pull request. A release can't be cut
+while an entry is due by it, and `tools check` fails a marker that names no
+entry or an entry whose locations no longer match (see
 [scheduled removals](docs/maintainers/scheduled-removals.md)).
 
 ## Licenses and notices

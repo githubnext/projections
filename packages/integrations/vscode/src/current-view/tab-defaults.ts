@@ -16,7 +16,7 @@ export function tabView(facts: TabFacts): Record<string, unknown> {
     parts: facts.parts ?? null,
     mode: page?.mode ?? null,
     progress: page?.progress ?? null,
-    theme: page?.colorMode ?? null,
+    colorMode: page?.colorMode ?? null,
     width: positive(page?.width) ?? null,
     height: positive(page?.height) ?? null,
     definitionRevision: facts.definitionRevision ?? null,

@@ -163,7 +163,8 @@ test("public-product's output is the workflow's matrix.include: each chosen entr
   const macos = [
     {name: 'macos-latest, Rust 1/2', os: 'macos-latest', part: 'rust', partition: 'slice:1/2'},
     {name: 'macos-latest, Rust 2/2', os: 'macos-latest', part: 'rust', partition: 'slice:2/2'},
-    {name: 'macos-latest, Node', os: 'macos-latest', part: 'checks node'},
+    {name: 'macos-latest, checks', os: 'macos-latest', part: 'checks'},
+    {name: 'macos-latest, Node', os: 'macos-latest', part: 'node'},
   ]
   assert.deepEqual(include(['README.md']), [])
   assert.deepEqual(include(['packages/renderers/database/src/styles.css']), linux)
@@ -376,7 +377,7 @@ test("a push is compared with the branch's commit before it, or runs everything 
   assert.match(present(pushBaseFull(pushBase('', false, known)), 'missing'), /new branch/u)
   assert.match(present(pushBaseFull(pushBase(sha, true, known)), 'forced'), /force-push/u)
   assert.match(present(pushBaseFull(pushBase(sha, false, () => false)), 'unfetched'), /couldn't be fetched/u)
-  assert.match(present(pushBaseFull(pushBase(sha, false, known, 'refs/heads/release/0.16.0')), 'release'), /release branch/u)
+  assert.deepEqual(pushBase(sha, false, known, 'refs/heads/release/0.16.0'), {release: 'HEAD^1'})
   assert.deepEqual(pushBase(sha, false, known, 'refs/heads/main'), {since: sha})
   // A push of a code commit then a documentation commit: the plan sees both, not just the last.
   const commits = ['packages/engine/src/lib.rs', 'README.md']
@@ -386,6 +387,28 @@ test("a push is compared with the branch's commit before it, or runs everything 
   const unknown = ciPlan(facts, rules, {paths: ['README.md'], event: 'push', reasons: ['a force-push']})
   assert.deepEqual(unknown.full, ['a force-push'])
   assert.ok(unknown.platforms.length > 0)
+})
+
+test("a release's version commit runs the release set alone, though it changes the root manifests", () => {
+  const bump = ['Cargo.toml', 'Cargo.lock', 'package.json', 'package-lock.json', 'CHANGELOG.md', 'changelog.d/2112.md']
+  const plan = ciPlan(facts, rules, {paths: bump, event: 'push', release: true})
+  assert.equal(plan.mode, 'release')
+  assert.deepEqual(plan.full, [])
+  assert.deepEqual(plan.platforms, [])
+  assert.deepEqual(plan.suites, [])
+  const running = Object.entries(plan.jobs)
+    .filter(([, value]) => value === true || (Array.isArray(value) && value.length > 0))
+    .map(([name, value]) => (Array.isArray(value) ? `${name}: ${value.join(', ')}` : name))
+  assert.deepEqual(running.toSorted(), [
+    'actions-lock',
+    'docs',
+    'package',
+    'public-product: ubuntu-latest, checks',
+    'quick',
+    'release-config',
+  ])
+  // The same files without the release flag (a pull request, or a push that is more than the bump) run everything.
+  assert.ok(ciPlan(facts, rules, {paths: bump, event: 'push'}).full.length > 0)
 })
 
 test('ci-plan.mjs plans a push from --before, across every commit since it', () => {

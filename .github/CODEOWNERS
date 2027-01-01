@@ -19,24 +19,21 @@
 /tools/scripts/release-checksums.mjs @agorischek
 /tools/scripts/release-notes.mjs @agorischek
 /tools/scripts/major-tag.mjs @agorischek
-# The tools CLI, which publish-npm runs (tools version) with id-token: write.
-/tools/cli/ @agorischek
+/tools/cli/src/lib/release-*.ts @agorischek
 **/scripts/release-asset.mjs @agorischek
 **/scripts/publish.mjs @agorischek
 /packages/sdk/scripts/manifest.mjs @agorischek
 /packages/schemas/scripts/publication.mjs @agorischek
 
-# Code that runs when a package is built, installed or packed: Cargo build scripts and the modules they include, the
-# npm registry every install resolves through, and every package.json, whose scripts and lifecycle hooks the release
-# workflows run (npm ci, and each workspace's build in publish-npm).
+# Code that runs when a package is built, installed or packed: Cargo build scripts, the npm registry every install
+# resolves through, and the packages whose package.json runs a script on pack.
 /packages/cli/build.rs @agorischek
-/packages/cli/src/version.rs @agorischek
 /packages/vendor/starlark/build.rs @agorischek
 /.npmrc @agorischek
-package.json @agorischek
+/packages/comparators/runtime/js/package.json @agorischek
+/packages/engine/js/package.json @agorischek
 
-# The GitHub Action: its definitions and the code they run with the caller's token (and major-tag.mjs imports).
-/packages/integrations/github-action/src/ @agorischek
+# The GitHub Action's definitions: the action and its sub-actions.
 /action.yml @agorischek
 /artifact/action.yml @agorischek
 /comment/action.yml @agorischek

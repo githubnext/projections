@@ -14,6 +14,10 @@ test('a setup action in a credentialed job sets its caching off explicitly, and 
     'actions/setup-node sets cache, which turns its cache on',
   ])
   assert.deepEqual(messages('actions/setup-go', {cache: expression('inputs.cache')}), ['actions/setup-go needs cache: false'])
+  assert.deepEqual(messages('actions/setup-node', {'Package-Manager-Cache': false}), [])
+  assert.deepEqual(messages('actions/setup-node', {'package-manager-cache': false, Cache: 'npm'}), [
+    'actions/setup-node sets Cache, which turns its cache on',
+  ])
   assert.deepEqual(messages('gradle/actions/setup-gradle', {'cache-disabled': true}), [])
   assert.deepEqual(messages('actions/setup-python', {}), [])
   assert.deepEqual(messages('actions/setup-python', {cache: 'pip'}), ['actions/setup-python sets cache, which turns its cache on'])
@@ -37,6 +41,8 @@ test('a job holds credentials through an environment, a token that can or may wr
   assert.match(credentials({permissions: {}, env: {ANY: expression('secrets.*')}}), /reads secrets\.\*/u)
   assert.match(credentials({permissions: {}, env: {ONE: expression('secrets[inputs.name]')}}), /reads secrets\[…\]/u)
   const quoted = {permissions: {}, env: {TEXT: expression("format('secrets.{0}', inputs.secrets, inputs . secrets)")}}
+  const payload = {permissions: {}, env: {DATA: expression("github.event.client_payload.secrets['secrets.DEPLOY_KEY']")}}
+  assert.equal(credentials(payload), undefined)
   const braces = {permissions: {}, env: {KEY: expression("format('}}{0}', secrets.DEPLOY_KEY)")}}
   assert.match(credentials(braces), /reads secrets\.DEPLOY_KEY/u)
   for (const token of ["secrets['GITHUB_TOKEN']", 'secrets.github_token', "Secrets['github_token']"]) {

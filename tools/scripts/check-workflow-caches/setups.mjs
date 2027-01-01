@@ -70,10 +70,18 @@ export function violations(name, inputs = {}) {
     return [{input: undefined, message: `${name} isn't in ${table}: read its cache inputs at the locked version and add it`}]
   } else if (setup === undefined) return []
   const off = Object.entries(setup.off ?? {})
-    .filter(([input, value]) => !literally(inputs[input], value))
-    .map(([input, value]) => ({input: input in inputs ? input : undefined, message: `${name} needs ${input}: ${value}`}))
-  const unset = (setup.unset ?? [])
-    .filter(input => isSet(inputs[input]))
-    .map(input => ({input, message: `${name} sets ${input}, which turns its cache on`}))
+    .map(([input, value]) => ({input, value, written: spellings(inputs, input)}))
+    .filter(({value, written}) => !written.length || written.some(key => !literally(inputs[key], value)))
+    .map(({input, value, written}) => ({input: written[0], message: `${name} needs ${input}: ${value}`}))
+  const unset = (setup.unset ?? []).flatMap(input =>
+    spellings(inputs, input)
+      .filter(key => isSet(inputs[key]))
+      .map(key => ({input: key, message: `${name} sets ${key}, which turns its cache on`})),
+  )
   return [...off, ...unset]
+}
+
+/** The keys of `inputs` that name `input`: Actions reads input names whatever their case. */
+function spellings(inputs, input) {
+  return Object.keys(inputs).filter(key => key.toLowerCase() === input)
 }

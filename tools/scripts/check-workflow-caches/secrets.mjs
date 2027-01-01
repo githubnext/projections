@@ -14,8 +14,11 @@ const actionsExpression = /\$\{\{(?:'[^']*'|[^'}]|\}(?!\}))*\}\}/gu
  */
 const secretReference = /(?<![\w-])(?<!\.\s*)secrets(?![\w-])(?:\s*\.\s*([\w-]+|\*)|\s*\[\s*'((?:[^']|'')*)'\s*\]|\s*(\[))?/giu
 
-/** A string literal in an expression, single-quoted with '' for a quote, and whether it keys the secrets context. */
-const stringLiteral = /(secrets\s*\[\s*)?'(?:[^']|'')*'/giu
+/**
+ * A string literal in an expression, single-quoted with '' for a quote, and whether it keys the secrets context (not a
+ * property named `secrets` of another one).
+ */
+const stringLiteral = /((?<![\w-])(?<!\.\s*)secrets\s*\[\s*)?'(?:[^']|'')*'/giu
 
 /** `expression` with its string literals emptied, all but a secret's literal key: their text is no reference. */
 function withoutLiterals(expression) {

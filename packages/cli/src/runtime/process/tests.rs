@@ -251,6 +251,7 @@ fn leave_a_holder_logged(timeout_ms: u64, environment: &[(&str, &str)]) -> (Stri
         workspace: None,
         own: false,
         builtin: true,
+        purpose: "test",
     };
     let start = Instant::now();
     let error = runner

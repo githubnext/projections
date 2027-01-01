@@ -2472,6 +2472,21 @@ fn html_pages_hold_custom_renderers_under_the_trust_rule() {
     let ((custom, _), notes) = export("merged-trusted.html", &["show", &merged, "-p", "files", "--trust"]);
     assert!(!notes.contains("note:"), "{notes}");
     assert!(marked(&custom, "merged"));
+    // The custom renderer, built with the same fonts as the page script, names them rather than holding a second copy.
+    let custom = custom.unwrap();
+    assert!(
+        custom.contains("projections-font:"),
+        "the custom renderer names the page script's fonts"
+    );
+    assert!(
+        !custom.contains("data:font/woff2"),
+        "the custom renderer holds no second copy of the page script's fonts"
+    );
+    assert_eq!(
+        export_data(&output.path().join("merged-trusted.html"))["customFontsShared"],
+        true,
+        "the page puts the fonts back in it"
+    );
     let ((custom, builtins), notes) = export("withheld.html", &["show", &changed, "-p", "files"]);
     assert!(notes.contains("needs --trust"), "{notes}");
     assert!(custom.is_none(), "a changed renderer is left out without --trust");

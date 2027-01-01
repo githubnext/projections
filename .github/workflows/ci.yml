@@ -406,8 +406,8 @@ jobs:
       - uses: $/.github/actions/windows-build
         with: {cache-key: windows-test, build: 'build:rust-suites'}
       - uses: $/.github/actions/rust-suites
-        with:
-          shard: ${{ matrix.shard }}/2
+        # Clippy on the extractor SDK crates with the second slice, as the doctests run with the first.
+        with: {shard: '${{ matrix.shard }}/2', sdk-clippy: '${{ matrix.shard == 1 }}'}
   # Native Windows, Node: every workspace's Node suites, the CLI's own (its Rust suites run in `windows`), the installed
   # CLI proof, and the checks whose result can depend on the platform (paths, file names, line endings, processes). The
   # checks that read only text (format, lint, types, considered, generated docs) give the same result everywhere and run

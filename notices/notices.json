@@ -323,13 +323,13 @@
     {
       "directory": "wasmi",
       "crates": {
-        "wasmi": ["2.0.0"],
-        "wasmi_collections": ["2.0.0"],
-        "wasmi_core": ["2.0.0"],
-        "wasmi_ir": ["2.0.0"]
+        "wasmi": ["2.0.6"],
+        "wasmi_collections": ["2.0.6"],
+        "wasmi_core": ["2.0.6"],
+        "wasmi_ir": ["2.0.6"]
       },
       "repository": "https://github.com/wasmi-labs/wasmi",
-      "tag": "v2.0.0",
+      "tag": "v2.0.6",
       "files": {"LICENSE-APACHE": "LICENSE-APACHE", "LICENSE-MIT": "LICENSE-MIT"}
     },
     {

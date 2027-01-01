@@ -684,6 +684,12 @@ test('--at refuses a commit with a failed run, or none that passed, and changes 
       () => versionReport(root, {set: '0.2.0', at: cut, offline: true}),
       (error: unknown) => error instanceof UsageError && error.message.includes('--offline'),
     )
+    // A cut already at the version has no bump to make.
+    assert.throws(
+      () => versionReport(root, {set: '0.1.0', at: cut, lookup: merged, runs: () => [fullRun(7)]}),
+      (error: unknown) => error instanceof UsageError && error.message.includes('is already at 0.1.0'),
+    )
+    assert.equal(gitIn(root, 'branch', '--list', 'release/*'), '')
   } finally {
     rmSync(root, {recursive: true, force: true})
   }

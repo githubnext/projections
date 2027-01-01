@@ -91,13 +91,16 @@ impl Runner {
     ) -> Result<String> {
         // A pure extraction is a function of the files; an environmental one
         // also of the environment it ran in.
-        let environment = match determinism(definition) {
+        let mut environment = match determinism(definition) {
             projections_extractor_sdk::Determinism::Pure => None,
             _ => Some(json!([
                 self.fingerprint(definition)?,
                 self.dependencies(examined, program, definition, files_only)?
             ])),
         };
+        if let Some(allowed) = self.remote_network(definition) {
+            environment = Some(json!([environment, {"network": allowed}]));
+        }
         // A custom program from another revision may read files it doesn't declare.
         let program_tree = if program.repository == examined.repository || definition["extractor"].is_string() {
             None
@@ -117,6 +120,15 @@ impl Runner {
             project: crate::project::prefix(),
             executables,
         })
+    }
+
+    /// Whether `definition`'s extractor may use the network, for one whose need only `--remote` meets
+    /// ([`projections_extractor_sdk::Network::remote_only`]): what it reads then differs (a chart's locked dependencies
+    /// rather than the ones it vendors), so a run with it never reuses one without it, pure or not.
+    pub(super) fn remote_network(&self, definition: &Value) -> Option<bool> {
+        crate::extractors::network(definition)
+            .is_some_and(|need| need.remote_only)
+            .then(|| crate::network::declared::allowed(self, definition, self.isolation.is_some()))
     }
 
     /// What a toolchain extraction of `examined` would use as dependencies, for
@@ -379,11 +391,16 @@ impl Runner {
         Some(document)
     }
 
-    /// Gives a reused extraction this run's revision record and definition.
+    /// Gives a reused extraction this run's revision record and definition,
+    /// without the catalogs of the definition it was made with, which this
+    /// run's may not word ([`Runner::record_catalogs`] records this run's).
     pub(super) fn restamp(document: &mut Value, examined: &Revision, definition: &Value) {
         let id = definition["id"].as_str().unwrap_or_default();
         document["provenance"]["revision"] = examined.repository.clone();
         document["provenance"]["definition"] = artifact::recorded_definition(definition);
+        if let Some(provenance) = document["provenance"].as_object_mut() {
+            provenance.remove("definitionCatalogs");
+        }
         document["projection"] = json!({"id": id,
             "title": definition["title"].as_str().unwrap_or(id), "renderer": definition["renderer"]});
     }

@@ -12,14 +12,15 @@ import {
   listedCount,
   partOwners,
   connectingContext,
-  isNeighbourGroup,
-  neighbourGroupMinimum,
+  isNeighborGroup,
+  neighborGroupMinimum,
   unconnectedCards,
   placingContext,
   scopedModel,
   showsNoChanges,
 } from '../dist/index.js'
 import {drawnBeyondScope, subsetContext} from '../dist/scope-context.js'
+import {currentFocus, currentRowId, withCurrentRowIds} from '../dist/scope-neighbor-ids.js'
 
 const ids = items => items.map(entry => (entry.type === 'fold' ? `[${entry.items.join(' ')}]` : entry.item))
 
@@ -532,7 +533,7 @@ test("a card's neighbours that nothing else needs are grouped by direction and k
   const {ids: extra, groups} = subsetContext(all, scope, undefined, 'graph', 'omit', true)
   // `json` is both packages' neighbour, and `rake` is alone of its kind: each drawn on its own.
   assert.deepEqual(extra.toSorted(), ['app>json', 'app>rake', 'json', 'rake', 'web>json'])
-  assert.equal(neighbourGroupMinimum, 2)
+  assert.equal(neighborGroupMinimum, 2)
   const [group] = [...groups.values()]
   assert.deepEqual(
     [groups.size, group.anchor, group.direction, group.kind, group.members],
@@ -545,7 +546,7 @@ test("a card's neighbours that nothing else needs are grouped by direction and k
   const card = scoped.model.entities.find(row => row.id === group.id)
   assert.deepEqual(
     [card.status, card.after.kind, card.after.label, card.after.data],
-    ['unchanged', 'package', 'package (3) unchanged', {count: 3}],
+    ['unchanged', 'package', 'package (3) unchanged', {count: 3, hide: 'Hide unchanged package (3)'}],
   )
   const packages = kind => (kind === 'package' ? {singular: 'package', plural: 'packages'} : undefined)
   const declared = scopedModel(all, shown, 'omit', new Set(), groups, packages).model.entities.find(row => row.id === group.id)
@@ -553,9 +554,47 @@ test("a card's neighbours that nothing else needs are grouped by direction and k
   const link = scoped.model.relationships.find(row => row.id === `${group.id}:link`)
   // A canvas tells a group's card and link from every other row in any view, as one fades out of a view without it.
   assert.deepEqual(
-    [...scoped.model.entities, ...scoped.model.relationships].filter(row => isNeighbourGroup(row.id)).map(row => row.id),
+    [...scoped.model.entities, ...scoped.model.relationships].filter(row => isNeighborGroup(row.id)).map(row => row.id),
     [group.id, `${group.id}:link`],
   )
+  // Its ID starts `pk-fold:neighbors:`. An ID a host kept from before, `pk-fold:neighbours:`, names the same card.
+  assert.ok(group.id.startsWith('pk-fold:neighbors:'))
+  const earlier = group.id.replace('pk-fold:neighbors:', 'pk-fold:neighbours:')
+  assert.equal(isNeighborGroup(earlier), true)
+  assert.deepEqual([currentRowId(earlier), currentRowId('app'), currentRowId(null)], [group.id, 'app', null])
+  assert.deepEqual(currentFocus({id: earlier, open: true}), {id: group.id, open: true})
+  // A host's selection reaches the interactions that reveal and pulse it under the current prefix too.
+  const listeners = []
+  const client = {
+    channel: 'c',
+    subscribe: listener => {
+      listeners.push(listener)
+      return () => listeners.splice(listeners.indexOf(listener), 1)
+    },
+  }
+  const heard = []
+  // `connectRenderer` rings the ID as the host named it first; the card is rung again under its current ID, each time.
+  const rung = []
+  let released = 0
+  const rings = () => ({controller: {set: targets => rung.push(targets)}, release: () => (released += 1)})
+  const unsubscribe = withCurrentRowIds(client, rings).subscribe(message => heard.push(message))
+  for (const listener of listeners) {
+    listener({type: 'select', id: earlier, path: 'p'})
+    listener({type: 'select', id: earlier, path: 'p'})
+    listener({type: 'select', id: null})
+    listener({type: 'hover', id: 'app'})
+    listener({type: 'hover', id: earlier})
+  }
+  assert.deepEqual(heard, [
+    {type: 'select', id: group.id, path: 'p'},
+    {type: 'select', id: group.id, path: 'p'},
+    {type: 'select', id: null},
+    {type: 'hover', id: 'app'},
+    {type: 'hover', id: group.id},
+  ])
+  assert.deepEqual(rung, [{selected: group.id}, {selected: group.id}, {hovered: group.id}])
+  unsubscribe()
+  assert.deepEqual([listeners.length, released], [0, 1])
   assert.deepEqual([link.status, link.after.kind, link.after.from, link.after.to], ['unchanged', 'depends-on', 'app', group.id])
   assert.equal(
     scoped.model.entities.some(row => group.members.includes(row.id)),

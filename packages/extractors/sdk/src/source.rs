@@ -5,7 +5,8 @@
 //! a temporary materialization (every file under it belongs to the revision) or
 //! a checkout (the user's working tree, read in place, or a workspace), whose
 //! revision is what Git lists: tracked and untracked files that aren't ignored.
-//! Git objects are read with one `git cat-file --batch` process, on demand.
+//! Git objects are read with one `git cat-file --batch` process, on demand, and
+//! the tree is listed when the extractor first lists or reads it.
 //! A declared scope narrows the files and refuses reads outside it.
 
 use crate::paths::{path, read_beneath, repository_files, repository_path};
@@ -14,7 +15,7 @@ use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 /// One file of the examined revision.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,8 +40,16 @@ pub(crate) struct GitObjects {
     directory: PathBuf,
     tree: String,
     /// Each file's mode and blob, listed without sizes: in a partial clone, Git would fetch every blob it lacks, one
-    /// request at a time, to size it, however few of them the extractor reads.
-    entries: BTreeMap<String, (String, String)>,
+    /// request at a time, to size it, however few of them the extractor reads. Listed when first needed
+    /// ([`GitObjects::entries`]): an extractor that hands the revision to a program of its own, which reads the tree
+    /// itself, never pays for a listing it doesn't use.
+    entries: OnceLock<BTreeMap<String, (String, String)>>,
+    /// Held while the tree is listed, so threads that first need it together share one `git ls-tree`; a listing that
+    /// fails is not kept, so the next one lists the tree again.
+    listing: Mutex<()>,
+    /// How many times it ran `git ls-tree`, which its tests count.
+    #[cfg(test)]
+    listings: std::sync::atomic::AtomicUsize,
     batch: Mutex<Option<Batch>>,
     /// The sizes looked up so far ([`GitObjects::size`]), on a `git cat-file --batch-check` of their own.
     sizes: Mutex<(Option<Batch>, BTreeMap<String, u64>)>,
@@ -60,9 +69,10 @@ impl Drop for Batch {
 }
 
 /// Git, configured as the runner configures it: no system or global
-/// configuration, hooks, filesystem monitor or replacement objects.
-pub(crate) fn git(directory: Option<&Path>, cwd: Option<&Path>, args: &[&str]) -> Command {
-    let mut command = Command::new("git");
+/// configuration, hooks, filesystem monitor or replacement objects. It is the
+/// machine's Git, found as a program run without trust is ([`git_program`]).
+pub(crate) fn git(directory: Option<&Path>, cwd: Option<&Path>, args: &[&str]) -> Result<Command> {
+    let mut command = Command::new(git_program(directory, cwd)?);
     if let Some(directory) = directory {
         command.arg("--git-dir").arg(directory);
     }
@@ -79,7 +89,28 @@ pub(crate) fn git(directory: Option<&Path>, cwd: Option<&Path>, args: &[&str]) -
     if let Some(cwd) = cwd {
         command.current_dir(cwd);
     }
-    command
+    Ok(command)
+}
+
+/// The Git an extractor reads the revision with, on this process's `PATH`: never one the examined repository holds, as
+/// the runner finds the programs it starts without trust ([`crate::programs::search`]). Never in a relative or empty
+/// `PATH` entry, the Git directory `directory`, the directory Git runs in (`cwd`), this process's, or the checkout
+/// each of those is in ([`crate::programs::enclosing_checkout`]); by its absolute path; and on Windows only as `git.exe`,
+/// never a batch file of the name.
+fn git_program(directory: Option<&Path>, cwd: Option<&Path>) -> Result<PathBuf> {
+    git_program_on(directory, cwd, &std::env::var_os("PATH").unwrap_or_default(), cfg!(windows))
+}
+
+/// [`git_program`] on the search path `path`, as `windows` would, or not.
+fn git_program_on(directory: Option<&Path>, cwd: Option<&Path>, path: &std::ffi::OsStr, windows: bool) -> Result<PathBuf> {
+    let here = std::env::current_dir().ok();
+    let places: Vec<&Path> = [directory, cwd, here.as_deref()].into_iter().flatten().collect();
+    let checkouts: Vec<PathBuf> = places.iter().map(|place| crate::programs::enclosing_checkout(place)).collect();
+    let excluded: Vec<&Path> = places.iter().copied().chain(checkouts.iter().map(PathBuf::as_path)).collect();
+    let name = if windows { "git.exe" } else { "git" };
+    crate::programs::search(name, path, windows, Some(&excluded)).with_context(|| {
+        "Could not start git, which reading the revision needs: there is no git on PATH outside the repository and the directory it runs in"
+    })
 }
 
 /// What `command` wrote to stdout. When Git fails, its error is a [`crate::Failure`], so what Git wrote stays in the
@@ -91,10 +122,12 @@ fn git_output(mut command: Command) -> Result<Vec<u8>> {
         .output()
         .context("Could not start git, which reading the revision needs")?;
     if !output.status.success() {
+        let (message, words) = crate::process::ending::said("git", output.status);
         return Err(crate::Failure {
-            message: crate::process::ending::ended("git", output.status),
+            message,
             stdout: Vec::new(),
             stderr: output.stderr,
+            words,
         }
         .into());
     }
@@ -107,7 +140,36 @@ impl GitObjects {
             tree.len() >= 40 && tree.bytes().all(|byte| byte.is_ascii_hexdigit()),
             "repository.git.tree must be a Git object ID"
         );
-        let listing = git_output(git(Some(directory), None, &["ls-tree", "-r", "-z", "--full-tree", tree]))?;
+        Ok(Self {
+            directory: directory.to_path_buf(),
+            tree: tree.to_owned(),
+            entries: OnceLock::new(),
+            listing: Mutex::new(()),
+            #[cfg(test)]
+            listings: std::sync::atomic::AtomicUsize::new(0),
+            batch: Mutex::new(None),
+            sizes: Mutex::new((None, BTreeMap::new())),
+        })
+    }
+
+    /// Each file of the tree, by its repository-relative path: its mode and blob, listed with `git ls-tree` the first
+    /// time they're asked for.
+    fn entries(&self) -> Result<&BTreeMap<String, (String, String)>> {
+        if let Some(entries) = self.entries.get() {
+            return Ok(entries);
+        }
+        let _listing = self.listing.lock().map_err(|_| anyhow!("Git reader lock"))?;
+        // Another thread may have listed it while this one waited.
+        if let Some(entries) = self.entries.get() {
+            return Ok(entries);
+        }
+        #[cfg(test)]
+        self.listings.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let listing = git_output(git(
+            Some(&self.directory),
+            None,
+            &["ls-tree", "-r", "-z", "--full-tree", &self.tree],
+        )?)?;
         let mut entries = BTreeMap::new();
         for line in std::str::from_utf8(&listing)
             .context("Git tree paths are not UTF-8")?
@@ -127,18 +189,12 @@ impl GitObjects {
             }
             entries.insert(name.to_owned(), (parts[0].to_owned(), parts[2].to_owned()));
         }
-        Ok(Self {
-            directory: directory.to_path_buf(),
-            tree: tree.to_owned(),
-            entries,
-            batch: Mutex::new(None),
-            sizes: Mutex::new((None, BTreeMap::new())),
-        })
+        Ok(self.entries.get_or_init(|| entries))
     }
 
     /// A `git cat-file` reading object IDs from its standard input, one per line.
     fn start(&self, mode: &str) -> Result<Batch> {
-        let mut child = git(Some(&self.directory), None, &["cat-file", mode])
+        let mut child = git(Some(&self.directory), None, &["cat-file", mode])?
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -176,8 +232,8 @@ impl GitObjects {
         Ok(size)
     }
 
-    fn files(&self) -> Vec<String> {
-        self.entries.keys().cloned().collect()
+    fn files(&self) -> Result<Vec<String>> {
+        Ok(self.entries()?.keys().cloned().collect())
     }
 
     fn blob(&self, object: &str, maximum: usize) -> Result<Vec<u8>> {
@@ -216,7 +272,7 @@ fn checkout_files(root: &Path) -> Result<Vec<String>> {
         None,
         Some(root),
         &["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-    ))?;
+    )?)?;
     let mut files: Vec<String> = std::str::from_utf8(&listing)
         .context("Repository paths are not UTF-8")?
         .split('\0')
@@ -243,7 +299,7 @@ impl Reader {
         match self {
             Self::Directory { root, listed: false } => repository_files(root),
             Self::Directory { root, listed: true } => checkout_files(root),
-            Self::Objects(objects) => Ok(objects.files()),
+            Self::Objects(objects) => objects.files(),
         }
     }
 
@@ -259,7 +315,7 @@ impl Reader {
             }
             Self::Objects(objects) => {
                 let (mode, object) = objects
-                    .entries
+                    .entries()?
                     .get(relative)
                     .with_context(|| format!("Cannot access extractor input {relative}"))?;
                 Ok(FileEntry {
@@ -280,7 +336,7 @@ impl Reader {
             }
             Self::Objects(objects) => {
                 let (mode, object) = objects
-                    .entries
+                    .entries()?
                     .get(relative)
                     .with_context(|| format!("Cannot open extractor input {relative}"))?;
                 if mode == "120000" {
@@ -332,13 +388,148 @@ pub(crate) fn listed_files(listing: &Path) -> Result<Vec<String>> {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+    use std::process::Command;
+    use std::sync::Barrier;
+    use std::sync::atomic::Ordering;
+
+    /// Runs `git` in `root` and answers what it printed, without the machine's system or global configuration (an
+    /// `excludesFile` there could leave the fixture uncommitted).
+    fn git(root: &Path, args: &[&str]) -> String {
+        let output = Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+            .args(args)
+            .current_dir(root)
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", if cfg!(windows) { "NUL" } else { "/dev/null" })
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        String::from_utf8(output.stdout).unwrap().trim().to_owned()
+    }
+
+    #[test]
+    fn threads_that_first_read_git_objects_together_share_one_listing() {
+        let root = tempfile::tempdir().unwrap();
+        git(root.path(), &["init", "-q"]);
+        std::fs::write(root.path().join("a.txt"), "alpha").unwrap();
+        git(root.path(), &["add", "-A"]);
+        git(root.path(), &["commit", "-qm", "one"]);
+        let tree = git(root.path(), &["rev-parse", "HEAD^{tree}"]);
+        let objects = super::GitObjects::open(&root.path().join(".git"), &tree).unwrap();
+        const READERS: usize = 8;
+        let start = Barrier::new(READERS);
+        std::thread::scope(|scope| {
+            let readers: Vec<_> = (0..READERS)
+                .map(|_| {
+                    scope.spawn(|| {
+                        start.wait();
+                        objects.files().unwrap()
+                    })
+                })
+                .collect();
+            for reader in readers {
+                assert_eq!(reader.join().unwrap(), ["a.txt"]);
+            }
+        });
+        assert_eq!(objects.listings.load(Ordering::SeqCst), 1);
+    }
+
+    /// A `.git` directory Git takes for a checkout's.
+    fn checkout_in(directory: &std::path::Path) {
+        std::fs::create_dir_all(directory.join(".git").join("objects")).unwrap();
+        std::fs::create_dir_all(directory.join(".git").join("refs")).unwrap();
+        std::fs::write(directory.join(".git").join("HEAD"), "ref: refs/heads/main\n").unwrap();
+    }
+
+    /// A program named `name` in `directory` that runs.
+    fn program(directory: &std::path::Path, name: &str) -> std::path::PathBuf {
+        std::fs::create_dir_all(directory).unwrap();
+        let file = directory.join(name);
+        std::fs::write(&file, "#!/bin/sh\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        file
+    }
+
+    #[test]
+    fn git_is_never_one_a_relative_path_entry_finds_where_the_extractor_runs() {
+        // A relative directory on PATH, as this process's own directory (where the extractor runs) finds it.
+        let planted = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
+        program(planted.path(), "git");
+        let relative = std::ffi::OsString::from(planted.path().file_name().unwrap());
+        assert!(super::git_program_on(None, None, &relative, false).is_err());
+        // An empty entry too, which the system's lookup reads as the directory it runs in.
+        let empty = std::ffi::OsString::from(":");
+        assert!(super::git_program_on(None, Some(planted.path()), &empty, false).is_err());
+    }
+
+    #[test]
+    fn git_is_never_one_a_sibling_worktree_of_the_checkout_plants() {
+        let scratch = tempfile::tempdir().unwrap();
+        let base = crate::canonical(scratch.path()).unwrap();
+        let (_, one, two) = crate::programs::tests::linked_worktrees(&base);
+        program(&two.join("bin"), "git.exe");
+        let installed = program(&base.join("machine"), "git.exe");
+        // As on Windows, so the files need no execute bit; from the worktree being read.
+        let both = std::env::join_paths([two.join("bin"), base.join("machine")]).unwrap();
+        assert_eq!(super::git_program_on(None, Some(&one), &both, true).unwrap(), installed);
+        let planted = std::env::join_paths([two.join("bin")]).unwrap();
+        assert!(super::git_program_on(None, Some(&one), &planted, true).is_err());
+    }
+
+    #[test]
+    fn git_reading_a_bare_repository_is_never_one_its_worktree_plants() {
+        let scratch = tempfile::tempdir().unwrap();
+        let base = crate::canonical(scratch.path()).unwrap();
+        let (bare, _, two) = crate::programs::tests::bare_with_worktrees(&base);
+        program(&two.join("bin"), "git.exe");
+        let installed = program(&base.join("machine"), "git.exe");
+        let both = std::env::join_paths([two.join("bin"), base.join("machine")]).unwrap();
+        // Only the Git directory is known, as when reading a commit from Git objects.
+        assert_eq!(super::git_program_on(Some(&bare), None, &both, true).unwrap(), installed);
+    }
+
+    #[test]
+    fn git_is_never_one_the_checkout_plants_in_a_directory_on_path() {
+        let scratch = tempfile::tempdir().unwrap();
+        let base = crate::canonical(scratch.path()).unwrap();
+        let (checkout, machine) = (base.join("checkout"), base.join("machine"));
+        checkout_in(&checkout);
+        std::fs::create_dir_all(checkout.join("sub")).unwrap();
+        program(&checkout.join("bin"), "git");
+        let installed = program(&machine, "git");
+        // From a subdirectory of the checkout, with its `bin` first on PATH: the machine's Git, never the checkout's.
+        let both = std::env::join_paths([checkout.join("bin"), machine.clone()]).unwrap();
+        let found = super::git_program_on(None, Some(&checkout.join("sub")), &both, false).unwrap();
+        assert_eq!(found, installed);
+        let planted = std::env::join_paths([checkout.join("bin")]).unwrap();
+        let error = super::git_program_on(None, Some(&checkout.join("sub")), &planted, false).unwrap_err();
+        assert!(format!("{error:#}").contains("no git on PATH outside the repository"), "{error:#}");
+        // Reading Git's objects, the checkout its Git directory is in is excluded too.
+        assert!(super::git_program_on(Some(&checkout.join(".git")), None, &planted, false).is_err());
+        // A `.git` file planted in the subdirectory that names no Git directory doesn't move the boundary down to it.
+        std::fs::write(checkout.join("sub").join(".git"), "junk\n").unwrap();
+        assert!(super::git_program_on(None, Some(&checkout.join("sub")), &planted, false).is_err());
+        std::fs::remove_file(checkout.join("sub").join(".git")).unwrap();
+        // On Windows, only `git.exe`, never a batch file of the name earlier on PATH.
+        program(&machine, "git.cmd");
+        let exe = program(&machine, "git.exe");
+        assert_eq!(super::git_program_on(None, Some(&checkout), &both, true).unwrap(), exe);
+    }
+
     #[test]
     fn what_a_failed_git_wrote_is_no_part_of_the_failure_reported() {
         // Git names the directory it can't read on stderr, so a canary in its name is what Git wrote.
         let root = tempfile::tempdir().unwrap();
         let directory = root.path().join("pj-canary-git-dir");
         std::fs::create_dir(&directory).unwrap();
-        let Err(error) = super::GitObjects::open(&directory, &"0".repeat(40)) else {
+        // Git runs when the tree is first listed.
+        let objects = super::GitObjects::open(&directory, &"0".repeat(40)).unwrap();
+        let Err(error) = objects.files() else {
             panic!("an empty directory is not a Git directory");
         };
         assert!(error.downcast_ref::<crate::Failure>().is_some(), "{error:#}");

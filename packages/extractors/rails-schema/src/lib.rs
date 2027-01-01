@@ -1,19 +1,27 @@
 //! Rails schema: the tables, columns, keys, indexes and foreign keys a Rails application's `db/schema.rb` or
-//! `db/structure.sql` declares, read without running Ruby or a database.
+//! `db/structure.sql` declares, read without running the application or a database.
 //!
 //! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the public
-//! `projections-extractor-active-record` library, and its extraction is that library's default composition,
-//! `extract(cx, defaults)`, as a custom extractor that composes its own conventions on top runs it. This crate only
-//! describes it.
+//! Ruby library `githubnext-projections-rails` (`packages/extractors/sdk-ruby/rails`), and its extraction is that
+//! library's default composition, run by its program (`packages/extractors/sdk-ruby/cmd/rails-schema`) as a custom
+//! extractor that composes its own conventions on top runs it. This crate describes it, reads a pre-exported snapshot,
+//! which needs no Ruby, and runs the program.
 
 use anyhow::Result;
-use projections_extractor_active_record::{defaults, extract};
-use projections_extractor_sdk::{Context, Descriptor, Trust};
+use projections_extractor_ruby_support::program::{LAUNCHER, Program};
+use projections_extractor_sdk::{Context, Descriptor, Diagnostic, Failed, Trust, database_extraction, fail, pre_exported_schema, text};
 use serde_json::{Value, json};
 
-pub use projections_extractor_active_record::{shown_type, sql_format};
-
 pub const ID: &str = "rails-schema";
+
+/// The built-in's program, which composes `GitHubNext::Projections::Rails::Schema`'s `defaults`. Interim, as the bridge
+/// that runs it is (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
+const PROGRAM: Program = Program {
+    id: ID,
+    libraries: &["rails/lib"],
+    schema: "database/v0",
+    validate,
+};
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -89,7 +97,48 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     hints
 }
 
-/// The default pipeline of the `active-record` library's stages.
+/// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed: the
+/// machine's Ruby, which runs its program; none for a snapshot, which it reads itself.
+pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
+    if inputs.get("snapshot").is_some() {
+        return Vec::new();
+    }
+    vec![projections_extractor_sdk::Program::fixed(
+        LAUNCHER,
+        "install Ruby 3.3 or newer (https://www.ruby-lang.org/en/downloads/) on PATH, outside the repository, which runs the built-in's program; only its standard library is used",
+    )]
+}
+
+/// The default composition of the `githubnext-projections-rails` library's stages, run by its program; a snapshot is
+/// read here, as the library reads it, so it needs no Ruby.
 pub fn collect(cx: &Context) -> Result<Value> {
-    extract(cx, defaults)
+    if cx.definition()["inputs"].get("snapshot").is_some() {
+        return snapshot(cx);
+    }
+    projections_extractor_ruby_support::program::run(cx, &PROGRAM)
+}
+
+/// The pre-exported schema `inputs.snapshot` names, failing as the library does.
+fn snapshot(cx: &Context) -> Result<Value> {
+    text(&cx.definition()["inputs"]["snapshot"], "inputs.snapshot").map_err(|error| {
+        fail(
+            "inputs.snapshot isn't a file's path: set it to the pre-exported schema's",
+            Some(Diagnostic::new(format!("{error:#}"))),
+        )
+    })?;
+    pre_exported_schema(cx, cx.definition()).map_err(|error| {
+        // A failure added as context is found by the error, not by its chain.
+        if error.downcast_ref::<Failed>().is_some() || error.chain().any(|cause| cause.is::<Failed>()) {
+            return error;
+        }
+        fail(
+            "The snapshot inputs.snapshot names isn't a database extraction: export it again",
+            Some(Diagnostic::new(format!("{error:#}"))),
+        )
+    })
+}
+
+/// That every column has a type, as `database/v0` requires.
+fn validate(value: &Value) -> Result<()> {
+    database_extraction(value.clone()).map(|_| ())
 }

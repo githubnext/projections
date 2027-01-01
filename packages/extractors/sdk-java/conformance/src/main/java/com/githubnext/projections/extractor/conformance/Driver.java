@@ -50,6 +50,7 @@ public final class Driver {
             "result", ResultFamily::answer,
             "composition", PipelineFamilies::composition,
             "preservation", PipelineFamilies::preservation,
+            "well-formed", PipelineFamilies::wellFormed,
             "tokens", TokensFamily::answer);
 
     private Driver() {}
@@ -122,7 +123,9 @@ public final class Driver {
         if (result == null) {
             return checked;
         }
-        Extraction extraction = request.finish(Extraction.of(result.deepCopy()));
+        JsonObject built = result.deepCopy();
+        Native.build(request, built);
+        Extraction extraction = request.finish(Extraction.of(built));
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         request.write(extraction, output);
         return Json.parse(output.toByteArray());

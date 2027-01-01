@@ -1,6 +1,7 @@
 """Tests of the `projections` Python module: python3 -m unittest discover -s packages/cli/python/tests."""
 
 import contextlib
+import decimal
 import io
 import builtins
 import json
@@ -152,10 +153,49 @@ class ResultTest(unittest.TestCase):
                 projections.result()
 
     def test_names_the_item_json_cannot_hold(self):
-        for value, message in [({1, 2}, "set"), (float("nan"), "Out of range")]:
+        cyclic = {}
+        cyclic["self"] = cyclic
+        listed = []
+        listed.append(listed)
+        for value, message in [({1, 2}, "set"), (float("nan"), "Out of range"), (cyclic, "Circular"), (listed, "Circular")]:
             with self.subTest(message=message), fresh_result() as stdout, self.assertRaisesRegex(ValueError, f'"b".*{message}'):
                 projections.result(entities=[{"id": "a", "kind": "k", "label": "A"}, {"id": "b", "kind": "k", "label": "B", "data": {"v": value}}])
             self.assertEqual(stdout.buffer.getvalue(), b"", "nothing is written")
+
+
+    def test_writes_a_doubles_exponent_form_whatever_the_decimal_context(self):
+        with fresh_result() as stdout, decimal.localcontext() as context:
+            context.prec = 6
+            projections.result(entities=[{"id": "a", "kind": "k", "label": "A", "data": {"v": float(2**63)}}])
+        written = json.loads(stdout.buffer.getvalue().decode("utf-8"))
+        self.assertEqual(written["entities"][0]["data"]["v"], {"exactNumber": "9.223372036854776e+18"})
+
+    def test_writes_a_number_subclass_by_its_value_not_its_display_text(self):
+        class Shown(int):
+            def __str__(self):
+                return "large"
+
+        class Drawn(float):
+            def __repr__(self):
+                return "large"
+
+            def is_integer(self):
+                return False
+
+            def __abs__(self):
+                return 0.0
+
+        with fresh_result() as stdout:
+            projections.result(entities=[{"id": "a", "kind": "k", "label": "A", "data": {"i": Shown(2**63), "f": Drawn(1e308)}}])
+        written = json.loads(stdout.buffer.getvalue().decode("utf-8"))["entities"][0]["data"]
+        self.assertEqual(written, {"i": {"exactNumber": "9223372036854775808"}, "f": {"exactNumber": "1e+308"}})
+
+    def test_reads_an_exact_number_whose_text_isnt_canonical_as_an_ordinary_object(self):
+        from projections._exact_numbers import _decoded
+
+        for text in ["n/a", "007", "+5", "1E+20", "1e20", "1e+05", ""]:
+            with self.subTest(text=text):
+                self.assertEqual(_decoded({"exactNumber": text}), {"exactNumber": text})
 
 
 class CanonicalTest(unittest.TestCase):
@@ -240,6 +280,29 @@ class FailureTest(unittest.TestCase):
             sys.excepthook, sys.stdin = saved_hook, saved_stdin
         self.assertTrue(installed)
 
+
+    def test_a_failure_report_in_the_sdks_words_carries_them_as_its_messages_and_fails_own_none(self):
+        saved, shown = sys.excepthook, []
+        sys.excepthook = lambda *uncaught: shown.append(uncaught)
+        try:
+            projections._report._report_failures()
+            with fresh_result() as stdout, contextlib.redirect_stderr(io.StringIO()):
+                sys.excepthook(RuntimeError, RuntimeError("Cannot read s3cr3t.yaml"), None)
+            uncaught = json.loads(stdout.buffer.getvalue().decode("utf-8"))
+            with fresh_result() as stdout, contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit):
+                    projections.fail("The schema has no tables")
+            failed = json.loads(stdout.buffer.getvalue().decode("utf-8"))
+        finally:
+            sys.excepthook = saved
+        self.assertEqual(
+            uncaught["failure"],
+            {
+                "summary": "The extractor failed with RuntimeError",
+                "words": [{"id": "sdk.extractor-failed-with-type", "args": {"type": "RuntimeError"}}],
+            },
+        )
+        self.assertEqual(failed["failure"], {"summary": "The schema has no tables"})
 
     def test_a_cleanup_error_after_fail_writes_no_second_report(self):
         saved, shown = sys.excepthook, []
@@ -554,11 +617,22 @@ class FailureTest(unittest.TestCase):
                 raise RuntimeError("Cannot read the schema") from failed
             except RuntimeError as error:
                 summary = projections._report._failure_summary(error)
+                said = projections._report._failure_said(error)[1]
         # Any other message could repeat what it was given or wrote: an exception holding it says only how it ended.
         # Never named: a command, even a list, may be a command line, which isn't parsed (.decisions/0031).
         self.assertEqual(summary, "A command exited with exit code 3")
+        self.assertEqual(said, [{"id": "sdk.command-exited", "args": {"code": 3}}])
         timed_out = subprocess.TimeoutExpired("curl -H 'Authorization: Bearer s3cr3t' https://example.test", 5)
         self.assertEqual(projections._report._failure_summary(timed_out), "A command timed out")
+        self.assertEqual(projections._report._failure_said(timed_out)[1], [{"id": "sdk.command-timed-out", "args": {}}])
+        self.assertEqual(
+            projections._report._failure_said(subprocess.CalledProcessError(-200, "make"))[1],
+            [{"id": "sdk.command-stopped", "args": {"by": "number", "signal": 200}}],
+        )
+        self.assertEqual(
+            projections._report._failure_said(RuntimeError("s3cr3t"))[1],
+            [{"id": "sdk.extractor-failed-with-type", "args": {"type": "RuntimeError"}}],
+        )
 
     def test_a_message_raised_while_handling_a_failed_subprocess_does_not_repeat_it(self):
         # Raised in its `except` without `from`, the wrapper holds the subprocess only as its context.

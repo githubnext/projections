@@ -7,6 +7,11 @@ import {pathPrecision} from '../../constants.js'
 import {changeTextFill} from '../../emphasis.js'
 import {useRef, type CSSProperties} from 'react'
 import {useFilteredWith} from './filtered-with.js'
+import {formatKitMessage} from '../../messages.js'
+import {useKitMessages} from '../messages.js'
+
+/** A point as the `data-edge-label-center` attribute writes it: `x,y`. */
+const pointText = ({x, y}: {x: number; y: number}) => `${x},${y}`
 
 /**
  * A part's paint: muted text by its class, or its change hue blended in by its emphasis (`changeTextFill`), with the
@@ -29,7 +34,7 @@ export function EdgeLabelLayer({
   recedes,
   inkOf,
 }: {
-  placed: readonly PlacedEdgeLabel[]
+  placed: readonly (PlacedEdgeLabel & {center: PlacedEdgeLabel['centre']})[]
   opacityOf: (key: string) => number
   /** The color the arrow carrying a label is stroked in (`edgePaint`), its pill's fill and border are tinted from. */
   inkOf: (key: string) => string | undefined
@@ -44,7 +49,7 @@ export function EdgeLabelLayer({
   if (!placed.length) return null
   return (
     <g ref={layer} className="pk-edge-labels" aria-hidden="true">
-      {placed.map(({label, box, centre, hang, crowded}) => (
+      {placed.map(({label, box, center, hang, crowded}) => (
         <g
           key={label.key}
           className={`pk-edge-label${recedes(label.key) ? ' receded' : ''}`}
@@ -54,7 +59,7 @@ export function EdgeLabelLayer({
           {...(crowded ? {'data-edge-label-crowded': ''} : {})}
           data-edge-label-of={label.key}
           data-projections-label={label.key}
-          data-edge-label-centre={`${centre.x},${centre.y}`}
+          data-edge-label-center={pointText(center)}
         >
           <title>{labelText(label)}</title>
           <PillShape box={box} />
@@ -106,7 +111,9 @@ function inkStyle(ink: string | undefined): (CSSProperties & Record<'--pk-edge-l
  * while it has nothing to say, so the stage never resizes as it plays.
  */
 export function EdgeLabelNote({hidden, reserved}: {hidden: readonly EdgeLabel[]; reserved: boolean}) {
+  const messages = useKitMessages()
   const count = hidden.length
+  const noRoomNote = (labels: number) => formatKitMessage('graph.labels-without-room', {count: labels}, messages)
   if (!count && !reserved) return null
   if (!count) {
     return (
@@ -125,9 +132,4 @@ export function EdgeLabelNote({hidden, reserved}: {hidden: readonly EdgeLabel[];
       {noRoomNote(count)}
     </div>
   )
-}
-
-/** What the note says of `count` labels that had no room. */
-function noRoomNote(count: number): string {
-  return `${count} edge ${count === 1 ? 'label' : 'labels'} had no room: hover an edge for its kinds.`
 }

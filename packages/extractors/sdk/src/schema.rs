@@ -6,6 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+use std::collections::BTreeMap;
 
 /// The document an extractor receives on stdin.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -231,7 +232,8 @@ pub struct Extraction {
     pub presentation: Option<Vec<Presentation>>,
     /// Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The
     /// extraction describes the revision without them, so a comparison shows their contents as added or removed, with a
-    /// notice. Part of the digest.
+    /// notice. Part of the digest. The Engine also refuses an entry that holds a NUL, which extraction/v0 can't state
+    /// as a constraint: a schema never narrows within its major version.
     #[serde(rename = "missingInputs", default, skip_serializing_if = "Option::is_none")]
     pub missing_inputs: Option<Vec<String>>,
     /// Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the
@@ -244,6 +246,12 @@ pub struct Extraction {
     /// Data about the extraction as a whole.
     #[serde(rename = "metadata", default, skip_serializing_if = "Option::is_none")]
     pub metadata: Option<Map<String, Value>>,
+    /// The identity claims the projection's `correspondence` makes, by item ID, which the runner writes when it applies
+    /// it: each key an item of the extraction, and each claim one of that item's `previousIds`. Comparators match these
+    /// claims before the item's other `previousIds`, so a claim the projection configures wins over one the extractor
+    /// wrote. Extractors don't write it. Not part of the digest, like `previousIds`.
+    #[serde(rename = "correspondence", default, skip_serializing_if = "Option::is_none")]
+    pub correspondence: Option<BTreeMap<String, Vec<String>>>,
 }
 
 /// One thing an extraction describes.

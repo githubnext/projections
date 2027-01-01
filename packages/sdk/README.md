@@ -42,6 +42,7 @@ npm test             # builds, then runs the renderer checks on every scenario
 | `@githubnext/projections-sdk/extractor/testing` | `fixtureRequest` (a request for a fixture directory), `isolated`, `matchGolden` (golden files), and `compose`, the conformance check for a pipeline composed on top of a built-in's (Node, test time) |
 | `@githubnext/projections-sdk/extractors/effect-di` | The `effect-di` built-in's library: its analysis, stages, default pipeline and `run`, to compose a convention of your own on top (Node; [Extending](../extractors/effect-di/README.md#extending)) |
 | `@githubnext/projections-sdk/extractors/nestjs-di` | The `nestjs-di` built-in's library: its analysis of the container Nest composes, stages, default pipeline and `run`, to compose a convention of your own on top (Node; [Extending](../extractors/nestjs-di/README.md#extending)) |
+| `@githubnext/projections-sdk/extractors/nestjs-routes` | The `nestjs-routes` built-in's library: its TypeScript scanner, controller model and path builder, stages, default pipeline and `run`, to compose a convention of your own on top. It reads files alone, with no compiler or installed packages (Node; [Extending](../extractors/nestjs-routes/README.md#extending)) |
 | `@githubnext/projections-sdk/extractors/typescript-public-api` | The `typescript-public-api` built-in's library: its analysis, its model of the public API, convention utilities (JSDoc tags, generated files, re-exports), stages, default pipeline and `run`, to compose a convention of your own on top (Node; [Extending](../extractors/typescript-public-api/README.md#extending)) |
 
 React and react-dom are optional peer dependencies, for `/kit/react` and
@@ -74,6 +75,40 @@ the
 and the
 [contracts](https://github.com/githubnext/projections/blob/main/docs/contracts.md).
 
+## Reading a revision
+
+An extractor's `request` lists the revision's own files (`files()`) and reads
+them (`readText`, `readBytes`), from a directory or from a commit's Git objects.
+`exists(path)` and `isDir(path)` tell whether a path is a file or folder of the
+revision, as the Rust SDK's `Context::exists` and `Context::is_dir` do. They
+allow exactly this: the path is read lexically, so `.` and `..` resolve and it
+may leave the project (a folder beside a nested project, `../libs`), but never
+the repository; and links are never followed, so a symbolic link or junction at
+the path itself is a file of the revision, and one at any folder on the way is
+refused. Paths out of the repository and links on the way are errors. The
+subject's anchors decide the extraction's `presence`: `subjectExists`,
+`subjectMatches` and `subjectMatchesAny` check and record one, and
+`subjectFound(anchor, exists)` records one the extractor checked itself, as the
+Rust SDK's `Context::subject_found` does.
+
+To list a checkout or read a commit from Git objects, the SDK runs Git: the one
+the `PROJECTIONS_GIT` variable names, by its absolute path, when it is set, else
+`git` on `PATH`. The runner sets it, for a built-in it runs without `--trust`,
+to the Git it found on `PATH` outside the examined repository, or to `-` when it
+found none: then whatever needs Git fails ("git is needed on PATH, outside the
+repository: install Git") and never runs one by name. You don't set it.
+
+Every read refuses a link: a file is opened without following one below the
+project's root, on macOS by the kernel at any component, and on Linux by opening
+each folder relative to the one before it. Node can't open a file relative to
+its folder on Windows, so there the path is checked before and after the read: a
+link or junction in the revision is refused, but one another process swaps in
+while the file is opened isn't caught. To rule that out, declare
+`extractor.linkFree: ["windows"]`: the runner then gives the request a copy of
+the revision's files with no links in it, `repository.linkFree.root`, and the
+SDK reads there by path, where a link the revision holds reads as absent
+([a copy with no links in it](../../docs/runner/link-free.md)).
+
 ## Composing extractor libraries
 
 [Write an extractor in TypeScript](https://github.com/githubnext/projections/blob/main/docs/guides/write-an-extractor.md)
@@ -84,10 +119,11 @@ lists every export.
 An extractor is a pipeline of named stages sharing a context. A library exposes
 its typed facts and its stages. Each library supplies its own analysis, default
 stages, reserved namespaces and runner. `/extractors/effect-di`,
-`/extractors/nestjs-di` and `/extractors/typescript-public-api` are three; each
-one's Extending section
+`/extractors/nestjs-di`, `/extractors/nestjs-routes` and
+`/extractors/typescript-public-api` are four; each one's Extending section
 ([effect-di](../extractors/effect-di/README.md#extending),
 [nestjs-di](../extractors/nestjs-di/README.md#extending),
+[nestjs-routes](../extractors/nestjs-routes/README.md#extending),
 [typescript-public-api](../extractors/typescript-public-api/README.md#extending))
 shows a convention composed on top of it. A convention adds its own entries
 before the library's reach stage:

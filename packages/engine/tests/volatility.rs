@@ -164,6 +164,17 @@ fn declarations_are_validated() {
             {"path": "/data/*/~0~1", "tolerance": {"spread": "/data/*/s"}},
         ]),
     );
+    // Kinds lists that would join to the same string, even in UTF-16 order,
+    // are still different kinds.
+    normalized(
+        json!([]),
+        json!([
+            {"path": "/data/x", "kinds": ["a", "b"]},
+            {"path": "/data/x", "kinds": ["a\u{0}b"]},
+            {"path": "/data/x", "kinds": ["\u{FFFF}", "\u{10000}"]},
+            {"path": "/data/x", "kinds": ["\u{10000}\u{0}\u{FFFF}"]},
+        ]),
+    );
 }
 
 #[test]
@@ -519,6 +530,52 @@ fn placed_generic_parameters_on_one_side_only_are_no_change() {
     assert!(!moved.unchanged());
     // Another native fact on one side is still a change, beside `placed` or not.
     assert!(!assess(declared(json!({})), declared(json!({"virtual": true, "placed": placed}))).unchanged());
+}
+
+#[test]
+fn placed_constraints_on_one_side_only_are_no_change() {
+    let declarations = declarations_of(&normalized(json!([]), json!([])), &normalized(json!([]), json!([])));
+    let declared = |placed: Value| {
+        item(json!({"contract": {
+            "declaration": "method",
+            "signatures": [{"parameters": [], "returns": {"text": "System.Void"},
+                "typeParameters": [{"name": "T", "constraints": ["System.IComparable<T>"]}]}],
+            "native": {"placed": placed},
+        }}))
+    };
+    let assess = |a: Value, b: Value| assessed(&declarations, &a, &b);
+    // An older extraction placed a generic method's types, but not its constraints.
+    let older = json!({"returns": "System.Void"});
+    let placed = json!({"returns": "System.Void", "constraints": [["System.IComparable<`0.0>"]]});
+    assert!(assess(declared(older.clone()), declared(placed.clone())).unchanged());
+    assert!(assess(declared(placed.clone()), declared(older.clone())).unchanged());
+    // Both sides placed: a generic parameter that moved is a change, and so is the rest of `placed`.
+    let moved = json!({"returns": "System.Void", "constraints": [["System.IComparable<`0.1>"]]});
+    assert!(!assess(declared(placed), declared(moved)).unchanged());
+    let retyped = json!({"returns": "`0.0", "constraints": [["System.IComparable<`0.0>"]]});
+    assert!(!assess(declared(older), declared(retyped)).unchanged());
+}
+
+#[test]
+fn placed_supertypes_on_one_side_only_are_no_change() {
+    let declarations = declarations_of(&normalized(json!([]), json!([])), &normalized(json!([]), json!([])));
+    let declared = |placed: Value| {
+        item(json!({"contract": {
+            "declaration": "class",
+            "typeParameters": [{"name": "T", "constraints": ["System.IComparable<T>"]}],
+            "supertypes": [{"relation": "implements", "type": "IMarker<T>"}],
+            "native": {"placed": placed},
+        }}))
+    };
+    let assess = |a: Value, b: Value| assessed(&declarations, &a, &b);
+    let constraints = json!([["System.IComparable<`0.0>"]]);
+    let partial = json!({"constraints": constraints});
+    let placed = json!({"constraints": constraints, "supertypes": ["IMarker<`0.0>"]});
+    assert!(assess(declared(partial.clone()), declared(placed.clone())).unchanged());
+    assert!(assess(declared(placed.clone()), declared(partial)).unchanged());
+    // Both sides placed: a generic parameter that moved is a change.
+    let moved = json!({"constraints": constraints, "supertypes": ["IMarker<`1.0>"]});
+    assert!(!assess(declared(placed), declared(moved)).unchanged());
 }
 
 #[test]

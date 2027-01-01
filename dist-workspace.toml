@@ -41,24 +41,52 @@ publish-prereleases = true
 plan-jobs = ["./release-inputs"]
 github-build-setup = "../release-build-setup.yml"
 # Each native executable is proved on its own platform and published under its gh
-# precompiled-extension name; @githubnext/projections-sdk is packed, proved and attached
-# as githubnext-projections-sdk-<version>.tgz, which renderers depend on by URL; and the .NET
+# precompiled-extension name; @githubnext/projections-sdk and @githubnext/projections-prisma are
+# packed, proved and attached as githubnext-projections-sdk-<version>.tgz and
+# githubnext-projections-prisma-<version>.tgz, which renderers and extractors depend on by URL; and the .NET
 # extractor SDK's packages are packed, proved and attached as GitHubNext.Projections.*.<version>.nupkg,
-# which teams add as a local folder source.
+# which teams add as a local folder source; and the Python distributions are built, proved and attached as wheels and
+# sdists, which teams install with pip.
 global-artifacts-jobs = ["./release-proof"]
 # Once every artifact is proved, the release waits for a person to approve the `release` environment, which
 # attests the assets; dist announces only then (release-approval.yml, docs/maintainers/releasing.md).
 publish-jobs = ["./release-approval"]
 # Once the release is announced, its JSON Schemas are published to the schemas host, which GitHub Pages serves
 # (schemas-pages.yml, which dispatches itself on the default branch, hence actions: write) and Azure can serve instead
-# (publish-schemas.yml; both in docs/maintainers/schema-publishing.md), @githubnext/projections-sdk to npm
+# (publish-schemas.yml; both in docs/maintainers/schema-publishing.md), the npm packages to npm
 # (publish-npm.yml, docs/maintainers/npm-publishing.md; inert until npm publishing is approved, then it dispatches
 # itself, hence actions: write, so npm's trusted publishing sees publish-npm.yml), the .NET packages the release attached
 # to NuGet.org (publish-nuget.yml, docs/maintainers/nuget-publishing.md; inert until NuGet.org publishing is approved,
-# then it dispatches itself as publish-npm.yml does, and verifies the release's attestations), the Go extractor SDK is tagged
-# packages/extractors/sdk-go/<tag> so `go get` resolves it (tag-go-module.yml), and a stable release moves its major
+# then it dispatches itself as publish-npm.yml does, and verifies the release's attestations), the PHP SDK's archive the
+# release attached to its mirror repository, which Packagist reads (publish-packagist.yml,
+# docs/maintainers/packagist-publishing.md; inert until Packagist publishing is approved, then it dispatches itself and
+# verifies the release's attestations as publish-nuget.yml does), the Elixir SDK's package
+# the release attached to hex.pm (publish-hex.yml, docs/maintainers/hex-publishing.md; inert until hex.pm publishing is
+# configured, then it dispatches itself as publish-nuget.yml does, verifies the release's attestation and publishes
+# through hex.pm's workload identity, or an API key for the first release), the Python distributions the release
+# attached to PyPI (publish-pypi.yml, docs/maintainers/pypi-publishing.md; inert until PyPI publishing is configured,
+# then it dispatches itself as publish-nuget.yml does, verifies the release's attestations and publishes through PyPI's
+# trusted publishing), the Ruby
+# extractor SDK's gem the release attached to rubygems.org (publish-rubygems.yml, docs/maintainers/rubygems-publishing.md;
+# inert until rubygems.org publishing is approved, then it dispatches itself and verifies the release's attestation as
+# publish-nuget.yml does), the Go extractor SDK is tagged
+# packages/extractors/sdk-go/<tag> so `go get` resolves it (tag-go-module.yml), the Swift extractor SDK's source archive is
+# committed and tagged in its mirror repository, githubnext/projections-swift, which SwiftPM resolves (sync-swift-mirror.yml,
+# docs/maintainers/swift-mirror.md; inert until configured, and it verifies the release's attestation), and a stable release moves its major
 # version tag, v0, which `uses: githubnext/projections@v0` follows (move-major-tag.yml).
-post-announce-jobs = ["./schemas-pages", "./publish-schemas", "./publish-npm", "./publish-nuget", "./tag-go-module", "./move-major-tag"]
+post-announce-jobs = [
+  "./schemas-pages",
+  "./publish-schemas",
+  "./publish-npm",
+  "./publish-nuget",
+  "./publish-packagist",
+  "./publish-hex",
+  "./publish-pypi",
+  "./publish-rubygems",
+  "./tag-go-module",
+  "./sync-swift-mirror",
+  "./move-major-tag",
+]
 
 [dist.github-custom-job-permissions]
 release-proof = { contents = "read" }
@@ -67,7 +95,12 @@ schemas-pages = { actions = "write", contents = "read", deployments = "read", id
 publish-schemas = { contents = "read", id-token = "write" }
 publish-npm = { actions = "write", contents = "read", id-token = "write" }
 publish-nuget = { actions = "write", attestations = "read", contents = "read", id-token = "write" }
+publish-packagist = { actions = "write", attestations = "read", contents = "read" }
+publish-hex = { actions = "write", attestations = "read", contents = "read", id-token = "write" }
+publish-pypi = { actions = "write", attestations = "read", contents = "read", id-token = "write" }
+publish-rubygems = { actions = "write", attestations = "read", contents = "read", id-token = "write" }
 tag-go-module = { contents = "write" }
+sync-swift-mirror = { attestations = "read", contents = "read" }
 move-major-tag = { contents = "read" }
 
 [dist.github-custom-runners]

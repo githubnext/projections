@@ -240,6 +240,7 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
     progress,
     highlighting,
     selectedId,
+    selectionVersion,
     onSelect,
     emphasis: emphasisOf,
     controls,
@@ -376,7 +377,7 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
       .flatMap(item => cellOf(item).map(cell => ({key: item.id, ...cell})))
   const partList = {
     parts: routeParts,
-    options: {side, diff, comparing, emphasis: emphasisOf, compatibility, onSelect, selectedId, presentation},
+    options: {side, diff, comparing, emphasis: emphasisOf, compatibility, onSelect, selectedId, selectionVersion, presentation},
   }
   const row = (entry: Folded<EntityChange<Entity>>) => {
     if (entry.type === 'fold') {

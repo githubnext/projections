@@ -129,7 +129,7 @@ class Failures(unittest.TestCase):
             for app in ["shop/core", "blog/core"]:
                 write(root, f"{app}/migrations/__init__.py", "")
                 write(root, f"{app}/migrations/0001_initial.py", initial)
-            self.assertIn("The apps in blog/core and shop/core are both labelled core", run(root, {}))
+            self.assertIn("The apps in blog/core and shop/core are both labeled core", run(root, {}))
             write(
                 root,
                 "blog/core/migrations/0002_broken.py",
@@ -170,7 +170,9 @@ class Main(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             extraction = json.loads(result.stdout)
             self.assertEqual(extraction["presence"], "present")
-            self.assertEqual([entity["id"] for entity in extraction["entities"]][:2], ["table:ledger_entry", "column:table%3Aledger_entry/id"])
+            ids = [entity["id"] for entity in extraction["entities"]]
+            self.assertIn("table:ledger_entry", ids)
+            self.assertIn("column:table%3Aledger_entry/id", ids)
             self.assertEqual(result.stderr, "ledger/migrations/0002_none.py has no Migration class\n")
 
     def test_main_writes_the_failure_report(self):

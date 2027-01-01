@@ -91,6 +91,13 @@ pub fn options(definition: &Value) -> Result<Options> {
 pub(crate) fn check_assets_paths(paths: &[String]) -> Result<()> {
     for path in paths {
         text(&json!(path), "inputs.assetsPaths").map_err(|error| failing(ASSETS_PATHS, None, error))?;
+        if rooted(path) {
+            return Err(failing(
+                ASSETS_PATHS,
+                None,
+                anyhow!("inputs.assetsPaths names files relative to the project, not {path}"),
+            ));
+        }
     }
     if paths.is_empty() {
         return Err(failing(
@@ -102,10 +109,18 @@ pub(crate) fn check_assets_paths(paths: &[String]) -> Result<()> {
     Ok(())
 }
 
-/// That `projects` are what `inputs.projects` must be: at least one project file, each a nonempty string without NULs.
+/// That `projects` are what `inputs.projects` must be: at least one project file, each a nonempty string without NULs,
+/// relative to the project.
 pub(crate) fn check_projects(projects: &[String]) -> Result<()> {
     for project in projects {
         text(&json!(project), "inputs.projects").map_err(|error| failing(PROJECTS, None, error))?;
+        if rooted(project) {
+            return Err(failing(
+                PROJECTS,
+                None,
+                anyhow!("inputs.projects names files relative to the project, not {project}"),
+            ));
+        }
     }
     if projects.is_empty() {
         return Err(failing(
@@ -121,4 +136,34 @@ pub(crate) fn check_projects(projects: &[String]) -> Result<()> {
 pub(crate) fn check_dotnet(dotnet: &str) -> Result<()> {
     text(&json!(dotnet), "inputs.dotnet").map_err(invalid_dotnet)?;
     Ok(())
+}
+
+/// The definition's inputs as a Starlark script's `pipeline(options, inputs)` receives them (experimental): all of them,
+/// the built-in's own and any the script reads for its own settings, untouched.
+#[cfg(feature = "scripts")]
+pub(crate) fn script_inputs(definition: &Value) -> Value {
+    match &definition["inputs"] {
+        Value::Null => serde_json::json!({}),
+        inputs => inputs.clone(),
+    }
+}
+
+/// The [`Options`] a script's stage factory is given, read and checked as the inputs of the same names are, so a
+/// factory fails as the definition would: a `None` is left unset.
+#[cfg(feature = "scripts")]
+pub(crate) fn stage_options(given: &Value) -> Result<Options> {
+    let inputs: serde_json::Map<String, Value> = given
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(_, value)| !value.is_null())
+        .map(|(name, value)| (name.clone(), value.clone()))
+        .collect();
+    options(&serde_json::json!({ "inputs": inputs }))
+}
+
+/// Whether `path` starts at a root (`/tmp/x`), or on Windows a share or drive (`\\share\x`, `C:\x`), so it can't be
+/// relative to the project: as the SDK's paths read it, where `:` and `\` are a file name's own elsewhere.
+fn rooted(path: &str) -> bool {
+    path.starts_with('/') || (cfg!(windows) && (path.starts_with('\\') || path.as_bytes().get(1) == Some(&b':')))
 }

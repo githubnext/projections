@@ -87,6 +87,18 @@ Every change must uphold these. CI, lint or a test enforces most of them.
   read shell text that a repository file contains, such as a Containerfile's
   `RUN` lines, as data to extract, provided it never runs that text and redacts
   what it puts in the extraction. ([0055](0055-shell-text-as-data.md))
+- Every extractor SDK and built-in resolves a path a definition declares in the
+  same way. The path is resolved from the project lexically, without asking the
+  file system, with `/` as its only separator and `.` and `..` as steps: a
+  declared path that contains `\` is an input error that says to use `/`. It may
+  leave the project but never the repository: an absolute path, or one whose
+  `..` steps climb above the repository's root, is an input error. It is never
+  read through a symlink or junction at any component, either by opening each
+  component relative to the directory before it
+  ([0073](0073-reads-open-relative-to-each-directory.md)) or by reading the
+  runner's copy with no links in it
+  ([0072](0072-runner-gives-a-link-free-copy.md)).
+  ([0112](0112-declared-paths-stay-in-the-repository.md))
 
 <!-- end generated: invariants -->
 
@@ -138,6 +150,14 @@ Write a record only when all three hold:
 1. There was a real choice between plausible alternatives.
 2. The reason isn't evident from the code or configuration.
 3. Someone, often an agent, is likely to propose the alternative again.
+
+A record states what stays true after the work is done: a lasting rule, design
+or principle. A one-time migration, move, plan or schedule ("every built-in
+moves now", a list of what moves where) isn't a record: it goes in the pull
+request, an issue or a [design proposal](../docs/design/proposals/README.md).
+Before writing one, run `decisions <topic>` to check whether an existing record
+already states the rule, and cite or supersede it instead of adding a
+near-duplicate.
 
 Tool choices and how-tos that configuration and CI already enforce don't get
 records: they go in [CONTRIBUTING.md](../CONTRIBUTING.md) or

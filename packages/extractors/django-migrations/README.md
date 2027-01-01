@@ -23,12 +23,12 @@ It reads files only, as text: no Django, project dependencies, settings or
 database, and no `--trust`. It needs Python 3.9 or newer on `PATH`, outside the
 repository, which runs its program (a revision without migrations needs none);
 nothing is installed for you
-([0067](https://github.com/githubnext/projections/pull/1844)). Every revision
-can be read, however old its dependencies, a pull request's base from Git
-objects included, and a sweep reads each revision in about the time it takes to
-list its files. [`django-schema`](../django-schema/README.md), which imports the
-project and reads Django's model registry, is the alternative for a project that
-wants exactly what Django builds at runtime, or has no migrations.
+([0092](../../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
+Every revision can be read, however old its dependencies, a pull request's base
+from Git objects included, and a sweep reads each revision in about the time it
+takes to list its files. [`django-schema`](../django-schema/README.md), which
+imports the project and reads Django's model registry, is the alternative for a
+project that wants exactly what Django builds at runtime, or has no migrations.
 
 - `inputs.apps`: globs of the app directories to read (the directories that hold
   a `migrations/` package); without it, every app. A reusable library names its
@@ -57,8 +57,8 @@ stages, run by its program
 ([`cmd/django-migrations/main.py`](../sdk-python/cmd/django-migrations/main.py)).
 This crate describes it and runs the program through the interim
 [`python-support`](../python-support/README.md) bridge
-([0061](../../../.decisions/0061-python-extractors-bundled-until-pypi.md)). A
-project's own migration operations, or another library's, are operations it
+([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
+A project's own migration operations, or another library's, are operations it
 defines in a small custom extractor; see [Extending](#extending).
 
 ## How migrations are read

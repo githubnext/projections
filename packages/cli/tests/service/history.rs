@@ -258,9 +258,11 @@ async fn sweeps_run_projections_across_recent_commits() {
     );
     assert_eq!(fixture.get(&query).await.status, 404);
     assert_eq!(fixture.get("/api/sweep/thumbnail").await.status, 400);
-    // A colour mode: light (the default) or dark, nothing else.
-    assert_eq!(fixture.get(&format!("{query}&theme=dark")).await.status, 404);
-    assert_eq!(fixture.get(&format!("{query}&theme=purple")).await.status, 400);
+    // A color mode: light (the default) or dark, nothing else. `theme=` isn't read (decision 0122), so even a value
+    // that is no color mode is ignored.
+    assert_eq!(fixture.get(&format!("{query}&color-mode=dark")).await.status, 404);
+    assert_eq!(fixture.get(&format!("{query}&color-mode=purple")).await.status, 400);
+    assert_eq!(fixture.get(&format!("{query}&theme=purple")).await.status, 404);
 
     // Bad requests are refused before any work.
     for body in [json!({"last": 0}), json!({"last": 101}), json!({"projections": "example"})] {

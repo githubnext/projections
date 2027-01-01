@@ -44,12 +44,13 @@ mod document;
 mod failure;
 mod headers;
 mod inline;
-mod json;
 mod media;
 mod messages;
 mod operations;
 mod options;
 mod schemas;
+#[cfg(feature = "scripts")]
+pub mod script;
 mod security;
 mod shared;
 mod text;
@@ -90,7 +91,7 @@ const UNPARSED: &str = "The API document doesn't parse as JSON or YAML: fix its 
 pub fn parse(path: &str, source: &str) -> Result<Value> {
     let source = without_bom(source);
     if is_json(path, source) {
-        json::parse(source).map_err(|error| {
+        projections_extractor_sdk::numbers::parse(source).map_err(|error| {
             let mut first = Diagnostic::new(format!("Not valid JSON: {error}"));
             first = match error.line() {
                 0 => first.at(path, None),

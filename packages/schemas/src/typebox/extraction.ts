@@ -347,7 +347,8 @@ export const ExtractionSchema = define(
           maxItems: maxMissingInputs,
           uniqueItems: true,
           description:
-            "Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest.",
+            "Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest. " +
+            "The Engine also refuses an entry that holds a NUL, which extraction/v0 can't state as a constraint: a schema never narrows within its major version.",
         }),
       ),
       presence: Type.Optional(
@@ -360,6 +361,14 @@ export const ExtractionSchema = define(
         }),
       ),
       metadata: Type.Optional(annotated(Data, {description: 'Data about the extraction as a whole.'})),
+      correspondence: Type.Optional(
+        Dictionary(Type.Array(Text, {minItems: 1, uniqueItems: true}), {
+          propertyNames: {minLength: 1},
+          description:
+            "The identity claims the projection's `correspondence` makes, by item ID, which the runner writes when it applies it: each key an item of the extraction, and each claim one of that item's `previousIds`. " +
+            "Comparators match these claims before the item's other `previousIds`, so a claim the projection configures wins over one the extractor wrote. Extractors don't write it. Not part of the digest, like `previousIds`.",
+        }),
+      ),
     },
     {
       description: 'One aspect of the code at one revision, as produced by an extractor on stdout.',

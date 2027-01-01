@@ -1,7 +1,7 @@
 //! The comparator module ABI requires zero imports and three exports. This
 //! builds the module from the current source and inspects its sections.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 fn leb(bytes: &[u8], cursor: &mut usize) -> u64 {
@@ -91,9 +91,16 @@ fn inspect(bytes: &[u8]) -> Module {
     module
 }
 
-fn build() -> PathBuf {
+/// Builds the default comparator module and reads it while holding the lock every test that builds
+/// into `target/comparator-module-test` takes: a build that finds a module
+/// fresh still links it into place again, so a test reading it meanwhile,
+/// in another process or thread, would find no file.
+fn build() -> Vec<u8> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let target = root.join("target/comparator-module-test");
+    std::fs::create_dir_all(&target).unwrap();
+    let lock = std::fs::File::create(target.join("build.lock")).unwrap();
+    lock.lock().unwrap();
     let status = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
         .current_dir(&root)
         .args([
@@ -118,12 +125,12 @@ fn build() -> PathBuf {
         .status()
         .expect("run cargo");
     assert!(status.success(), "build the comparator module");
-    target.join("wasm32-unknown-unknown/release/projections_comparator_default.wasm")
+    std::fs::read(target.join("wasm32-unknown-unknown/release/projections_comparator_default.wasm")).unwrap()
 }
 
 #[test]
 fn module_has_zero_imports_and_the_comparator_abi_exports() {
-    let module = inspect(&std::fs::read(build()).unwrap());
+    let module = inspect(&build());
     assert_eq!(module.imports, 0, "comparator modules must not import anything");
     let export = |wanted: &str| {
         module

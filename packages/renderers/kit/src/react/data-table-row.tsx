@@ -6,7 +6,7 @@ import {shownSide} from '@githubnext/projections-renderer-sdk/crossover'
 import {changeMark} from '../diff/model.js'
 import {isChanged} from '../emphasis.js'
 import {useDrawnItem} from './drawn-report.js'
-import {sortedVersion, type TableRow, type TableValue} from '../table.js'
+import {sameTableValue, sortedVersion, tableValueText, type TableRow, type TableValue} from '../table.js'
 import {toneAttributes, type Tone} from '../tone.js'
 import {ChangeGlyph, ChangeStatus} from './components.js'
 import {aliasesMark} from './aliases-mark.js'
@@ -27,7 +27,7 @@ function formatted(value: TableValue, locale: string | undefined): string | unde
   if (value === undefined || value === null || value === '' || (typeof value === 'number' && Number.isNaN(value))) return undefined
   if (typeof value === 'number') return value.toLocaleString(locale)
   if (typeof value === 'boolean') return value ? 'yes' : 'no'
-  return value
+  return tableValueText(value)
 }
 
 /** Whether a row's cell is a change: only a changed row's are, as an unchanged one may differ within a volatile value's tolerance. */
@@ -38,7 +38,7 @@ function cellDiffers<T>(row: TableRow<T>, column: DataTableColumn<T>): boolean {
     row.after !== undefined &&
     (column.changed
       ? column.changed(row.before, row.after)
-      : column.value !== undefined && !Object.is(column.value(row.before), column.value(row.after)))
+      : column.value !== undefined && !sameTableValue(column.value(row.before), column.value(row.after)))
   )
 }
 
@@ -219,8 +219,8 @@ export function Row<T>({
       })}
       {statusColumn && (
         <div role="cell" className="pk-table-cell pk-table-status">
-          {/* Centred on whole pixels in a row as tall as its wrapped lines. */}
-          <ChangeStatus change={row} emphasis={emphasis} className="pk-pixel-centred" />
+          {/* Centered on whole pixels in a row as tall as its wrapped lines. */}
+          <ChangeStatus change={row} emphasis={emphasis} className="pk-pixel-centered" />
         </div>
       )}
     </div>
@@ -255,7 +255,7 @@ function HeadingCell<T>({
   const heading = status ? (
     <>
       {children}
-      <ChangeGlyph change={row} emphasis={emphasis} className="pk-table-glyph pk-pixel-centred" />
+      <ChangeGlyph change={row} emphasis={emphasis} className="pk-table-glyph pk-pixel-centered" />
     </>
   ) : (
     children

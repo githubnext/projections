@@ -236,7 +236,8 @@ Extraction = TypedDict(
         "presentation": list["Presentation"],
         # Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The
         # extraction describes the revision without them, so a comparison shows their contents as added or removed, with
-        # a notice. Part of the digest.
+        # a notice. Part of the digest. The Engine also refuses an entry that holds a NUL, which extraction/v0 can't
+        # state as a constraint: a schema never narrows within its major version.
         "missingInputs": list[str],
         # Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the
         # examined revision. `present`: it does, though it may be empty. `absent`: it doesn't (for example a workflow
@@ -246,6 +247,11 @@ Extraction = TypedDict(
         "presence": "Presence",
         # Data about the extraction as a whole.
         "metadata": Mapping[str, Any],
+        # The identity claims the projection's `correspondence` makes, by item ID, which the runner writes when it
+        # applies it: each key an item of the extraction, and each claim one of that item's `previousIds`. Comparators
+        # match these claims before the item's other `previousIds`, so a claim the projection configures wins over one
+        # the extractor wrote. Extractors don't write it. Not part of the digest, like `previousIds`.
+        "correspondence": Mapping[str, list[str]],
     },
     total=False,
 )

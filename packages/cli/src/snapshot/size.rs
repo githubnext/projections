@@ -37,9 +37,9 @@ pub(super) fn check_fitted(size: Size, frame: Frame, fitted: bool) -> Result<()>
 const FIRST_HEIGHT: u32 = 800;
 
 /// How much more than an exact box's side its content may ask for, CSS px, and still be drawn at the zoom the box's
-/// other side sets: what measuring the same content in another theme, or at a size rounded to whole pixels, differs by
-/// (the box's room and its renderer's fit take it), so an exact image drawn alone is the one drawn from another theme's
-/// layout at that size (`themes`).
+/// other side sets: what measuring the same content in another color mode, or at a size rounded to whole pixels, differs by
+/// (the box's room and its renderer's fit take it), so an exact image drawn alone is the one drawn from another color mode's
+/// layout at that size (`color_modes`).
 const SLACK: f64 = 4.0;
 
 /// The least width, CSS px, a hugging image gives its summary bar before the bar wraps: content narrower than this is
@@ -294,14 +294,10 @@ pub(super) fn with_room(url: &str, zoom: f64) -> String {
     if room > 1 { format!("{base}{ROOM}{room}") } else { base }
 }
 
-/// Whether `focus` opens the image on all of the content: no focus at all, or `--focus all` (with `--fit` or not), but not
-/// a comparison's changes, nor `--fit` alone, which opens a comparison on them.
+/// Whether `focus` opens the image on all of the content: anything but `--focus changes`. With no focus, or only `--fit`,
+/// every view opens at its start (a diff included), and `--fit` fits all of it.
 pub(super) fn whole(focus: &super::Focus) -> bool {
-    match focus.on {
-        Some(super::FocusOn::All) => true,
-        Some(super::FocusOn::Changes) => false,
-        None => !focus.fit,
-    }
+    focus.on != Some(super::FocusOn::Changes)
 }
 
 /// The room, CSS px, a page captured at `zoom` keeps around the card frame: a whole pixel of the image's.
@@ -433,7 +429,7 @@ mod tests {
     #[test]
     fn content_a_few_pixels_past_an_exact_side_takes_the_other_side_s_zoom() {
         // 900 px wide content 2121 px wide is drawn at 900 / 2121; a height that asks for 2 px more than that zoom gives
-        // it (as the same content can, measured in another theme) leaves the zoom as the width sets it.
+        // it (as the same content can, measured in another color mode) leaves the zoom as the width sets it.
         let size = Size::exact(900, 400);
         let zoom = 900.0 / 2121.0;
         let laid = layout(size, size.limits(1.0), [2121.0, 400.0 / zoom + 2.0], LARGEST);
@@ -449,7 +445,7 @@ mod tests {
         assert!(whole(&focus(Some(super::super::FocusOn::All), false)));
         assert!(whole(&focus(Some(super::super::FocusOn::All), true)));
         assert!(!whole(&focus(Some(super::super::FocusOn::Changes), false)));
-        assert!(!whole(&focus(None, true)), "--fit alone opens a comparison on its changes");
+        assert!(whole(&focus(None, true)), "--fit alone fits all of the content");
     }
 
     #[test]

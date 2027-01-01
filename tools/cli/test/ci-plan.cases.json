@@ -20,8 +20,8 @@
           "coverage": false,
           "renderer-coverage": false,
           "mutants-diff": false,
-          "advisories": false,
           "actions-lock": false,
+          "workflow-lint": false,
           "quick": false
         },
         "browser": [],
@@ -77,6 +77,16 @@
         "platforms": true,
         "jobs": {
           "dotnet": ["ubuntu-24.04", "windows-2025"]
+        }
+      }
+    },
+    {
+      "name": "The Elixir SDK runs its tools through /bin/sh or cmd.exe: a change to it runs its tests on macOS and Windows without a label",
+      "files": ["packages/extractors/sdk-elixir/lib/projections/tool_process.ex"],
+      "expect": {
+        "platforms": true,
+        "jobs": {
+          "windows-node": true
         }
       }
     },
@@ -202,7 +212,6 @@
       "expect": {
         "jobs": {
           "windows": false,
-          "advisories": false,
           "mutants-diff": false,
           "verus": false,
           "coverage": false
@@ -213,7 +222,7 @@
       }
     },
     {
-      "name": "CI itself (the planner and the scripts browser jobs run included), toolchain, lockfile and rules changes, and unrecognised files, run every job on every platform",
+      "name": "CI itself (the planner and the scripts browser jobs run included), toolchain, lockfile and rules changes, and unrecognized files, run every job on every platform",
       "each": true,
       "files": [
         ".github/workflows/ci.yml",
@@ -230,29 +239,12 @@
         "allBrowserJobs": true,
         "jobs": {
           "actions-lock": true,
-          "advisories": true,
+          "workflow-lint": true,
           "release-config": true,
           "mutants-diff": true,
           "docs": true
         },
         "platforms": true
-      }
-    },
-    {
-      "name": "A dependency manifest or lockfile runs the advisory scan, which dependency review can let a locked advisory past",
-      "each": true,
-      "files": [
-        "packages/extractors/prisma-typescript/package.json",
-        "packages/engine/Cargo.toml",
-        "packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/packages.lock.json",
-        "packages/extractors/sdk-go/go.mod",
-        "packages/extractors/sdk-python/django/projections_django/schema/helper/requirements.txt"
-      ],
-      "expect": {
-        "full": false,
-        "jobs": {
-          "advisories": true
-        }
       }
     },
     {
@@ -292,7 +284,6 @@
           "windows-node": false,
           "package": false,
           "renderer-coverage": false,
-          "advisories": true,
           "actions-lock": true,
           "quick": false
         },
@@ -353,14 +344,15 @@
           "verus": false,
           "windows": false,
           "mutants-diff": false,
-          "actions-lock": false
+          "actions-lock": false,
+          "workflow-lint": false
         },
         "browser": [],
         "macos": []
       }
     },
     {
-      "name": "A draft that changes CI runs its cheap checks and the workflow lockfile, not everything",
+      "name": "A draft that changes CI runs its cheap checks, the workflow lockfile and the workflow lint, not everything",
       "files": [".github/workflows/ci.yml"],
       "draft": true,
       "expect": {
@@ -369,6 +361,7 @@
         "jobs": {
           "quick": true,
           "actions-lock": true,
+          "workflow-lint": true,
           "public-product": []
         },
         "browser": []
@@ -449,7 +442,52 @@
       ],
       "expect": {
         "jobs": {
-          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust", "macos-latest, Node"]
+          "public-product": [
+            "ubuntu-latest, checks",
+            "ubuntu-latest, Node",
+            "ubuntu-latest, Rust",
+            "macos-latest, checks",
+            "macos-latest, Node"
+          ]
+        }
+      }
+    },
+    {
+      "name": "The Swift SDK's OS-dependent code and the toolchain CI installs run the macOS checks, where Swift reads through openat, and windows-node, which installs the toolchain on Windows, but not the macOS Rust suites",
+      "each": true,
+      "files": [
+        "packages/extractors/sdk-swift/Sources/ProjectionsExtractor/Platform/Paths/RepositoryPaths.swift",
+        "packages/extractors/sdk-swift/Tests/ProjectionsExtractorTests/Platform/PathsTests.swift",
+        "tools/scripts/swift-toolchain.mjs"
+      ],
+      "expect": {
+        "jobs": {
+          "public-product": [
+            "ubuntu-latest, checks",
+            "ubuntu-latest, Node",
+            "ubuntu-latest, Rust",
+            "macos-latest, checks",
+            "macos-latest, Node"
+          ],
+          "windows-node": true
+        }
+      }
+    },
+    {
+      "name": "The Swift built-ins' library, its manifest among it, runs the upgrade test as the Rust built-ins' code does, beside the macOS checks and windows-node its reads need",
+      "each": true,
+      "files": ["packages/extractors/swift-api/Sources/ProjectionsSwiftAPI/Model.swift", "packages/extractors/swift-api/Package.swift"],
+      "expect": {
+        "jobs": {
+          "public-product": [
+            "ubuntu-latest, checks",
+            "ubuntu-latest, Node",
+            "ubuntu-latest, Rust",
+            "ubuntu-latest, upgrade",
+            "macos-latest, checks",
+            "macos-latest, Node"
+          ],
+          "windows-node": true
         }
       }
     },
@@ -467,7 +505,36 @@
         "full": false,
         "platforms": true,
         "jobs": {
-          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust", "macos-latest, Node"],
+          "public-product": [
+            "ubuntu-latest, checks",
+            "ubuntu-latest, Node",
+            "ubuntu-latest, Rust",
+            "macos-latest, checks",
+            "macos-latest, Node"
+          ],
+          "windows-node": true
+        }
+      }
+    },
+    {
+      "name": "The Ruby SDK's no-follow reads, processes and their tests run the platforms, macOS's Node part and windows-node among them, where Ruby reads through openat and NtCreateFile",
+      "each": true,
+      "files": [
+        "packages/extractors/sdk-ruby/lib/githubnext/projections/no_follow.rb",
+        "packages/extractors/sdk-ruby/lib/githubnext/projections/tools.rb",
+        "packages/extractors/sdk-ruby/test/paths_test.rb"
+      ],
+      "expect": {
+        "full": false,
+        "platforms": true,
+        "jobs": {
+          "public-product": [
+            "ubuntu-latest, checks",
+            "ubuntu-latest, Node",
+            "ubuntu-latest, Rust",
+            "macos-latest, checks",
+            "macos-latest, Node"
+          ],
           "windows-node": true
         }
       }
@@ -638,6 +705,20 @@
       }
     },
     {
+      "name": "zizmor's configuration and pin, and Dependabot's configuration, run the workflow lint and the Linux checks",
+      "each": true,
+      "files": [".github/zizmor.yml", ".github/requirements-zizmor.txt", ".github/dependabot.yml"],
+      "expect": {
+        "full": false,
+        "jobs": {
+          "workflow-lint": true,
+          "actions-lock": false,
+          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust"]
+        },
+        "browser": []
+      }
+    },
+    {
       "name": "The GitHub Action's definition runs it on every platform",
       "files": ["action.yml"],
       "expect": {
@@ -648,6 +729,7 @@
             "ubuntu-latest, Rust",
             "macos-latest, Rust 1/2",
             "macos-latest, Rust 2/2",
+            "macos-latest, checks",
             "macos-latest, Node"
           ],
           "windows-node": true,
@@ -697,7 +779,7 @@
         "Cargo.lock"
       ],
       "expect": {
-        "productIncludes": ["macos-latest, Rust 1/2", "macos-latest, Rust 2/2", "macos-latest, Node"]
+        "productIncludes": ["macos-latest, Rust 1/2", "macos-latest, Rust 2/2", "macos-latest, checks", "macos-latest, Node"]
       },
       "labels": ["ci:platforms"]
     },

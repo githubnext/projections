@@ -67,4 +67,5 @@ export {actionCollapseOrder, toolbarPlans, useToolbarLayout} from './toolbar-lay
 export {fitWidth} from './fit-plan.js'
 export type {ToolbarAction, ToolbarContent, ToolbarPlan} from './toolbar-layout.js'
 export {useColorMode} from './lib/color-mode.js'
-export {projectorRendererTokens, shadcnRendererTokens} from './lib/tokens.js'
+export {projectorRendererTokens} from './lib/tokens.js'
+export {HostMessagesContext, useHostMessage, useHostMessages} from './messages.js'

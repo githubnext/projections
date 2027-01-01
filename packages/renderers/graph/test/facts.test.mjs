@@ -17,6 +17,7 @@ import {
   cardChanges,
   metricFields,
   shownMetrics,
+  eitherUnionForm,
   parallelKinds,
   pointerField,
   unknownIconFacts,
@@ -82,6 +83,29 @@ test("a document's fields are offered as badges (scalars and lists) and colors (
   )
 })
 
+test("a field's exact numbers badge, color and size cards as numbers, and their changes are never hidden", async () => {
+  const max = {exactNumber: '9223372036854775807'}
+  const one = entity('db', 'store', {connections: max, ports: [5432, max], name: {'~exactNumber': 'x'}})
+  assert.deepEqual(badgeValues(one, 'connections'), ['9223372036854775807'])
+  assert.deepEqual(badgeValues(one, 'ports'), ['5432', '9223372036854775807'])
+  assert.deepEqual(badgeValues(one, 'name'), [])
+  assert.equal(colorValue(one, '/data/connections'), '9223372036854775807')
+  const was = extraction([entity('db', 'store', {connections: 10})], [])
+  const now = extraction([entity('db', 'store', {connections: max})], [])
+  const sized = comparisonModel(was, now, await engine.compare(was, now))
+  assert.deepEqual(factFields(sized).numbers, ['connections'])
+  // A header can't tell two exact numbers apart, so their change keeps its own line.
+  assert.deepEqual(shownMetrics(sized.entities[0], [{field: 'connections', unit: 'connections'}]), [])
+  // The size field likewise, and the change line says both values exactly, never compacted or only named.
+  assert.deepEqual(shownMetrics(sized.entities[0], [{field: 'connections'}]), [])
+  assert.deepEqual(cardChanges(sized.entities[0], [], 'en'), [{key: 'connections', before: '10', after: '9223372036854775807'}])
+  const next = extraction([entity('db', 'store', {connections: {exactNumber: '9223372036854775806'}})], [])
+  const both = comparisonModel(now, next, await engine.compare(now, next))
+  assert.deepEqual(cardChanges(both.entities[0], [], 'en'), [
+    {key: 'connections', before: '9223372036854775807', after: '9223372036854775806'},
+  ])
+})
+
 test('badges and colors read lists, strings, numbers and booleans', () => {
   const read = after.entities[2]
   assert.deepEqual(badgeValues(read, 'capabilities'), ['jsonValue'])
@@ -108,7 +132,8 @@ test('the legend lists card colors then relationship kinds, every one its own co
   )
   const tokens = facts.legend.items.map(item => item.token ?? item.color)
   assert.equal(new Set(tokens).size, tokens.length)
-  assert.deepEqual(facts.badges(after.entities[2]), ['jsonValue'])
+  // Each badge names the field it shows, so the diff never marks a presentation field's (`CardBadge.field`).
+  assert.deepEqual(facts.badges(after.entities[2]), [{text: 'jsonValue', field: 'capabilities'}])
   assert.equal(facts.accent(after.entities[2]).label, 'scope: internal')
   assert.equal(facts.accent(after.entities[3]), undefined, 'a card without the field has no accent')
   assert.match(facts.relationshipColor(before.relationships[2]), /^var\(--projections-chart-\d+\)$/u)
@@ -153,6 +178,8 @@ test('a numeric field sizes cards and a text field is their subtitle', () => {
   assert.equal(facts.subtitle(helper), undefined)
   // The number reads compact at the right of the kind line, and the legend says what it is.
   assert.deepEqual([facts.detail(engineCard), facts.detail(host), facts.detail(helper)], ['23K', '900', undefined])
+  // It names its field, so the diff never marks a presentation field's (`GraphCanvasProps.detailField`).
+  assert.equal(facts.detailField, 'code')
   assert.deepEqual(facts.legend, {title: 'Cards', items: [{label: 'Number on each card: code'}]})
 })
 
@@ -181,6 +208,7 @@ test('header metrics replace size by, keeping zero and precision and leaving non
     },
   )
   assert.equal(facts.detail, undefined)
+  assert.equal(facts.detailField, undefined)
   assert.equal(facts.legend, undefined)
   assert.deepEqual(facts.metrics(row.before), [
     {path: '/data/lines', unit: 'lines', value: '1.8T'},
@@ -192,7 +220,10 @@ test('header metrics replace size by, keeping zero and precision and leaving non
 
 test('labels are worded badges, before the code badges', () => {
   const facts = cardFacts(one, {badges: '/data/runs', labels: '/data/traits', colorBy: 'none', kinds: [], colorMode: 'light'})
-  assert.deepEqual(facts.badges(sized.entities[0]), [{text: 'property tests', prose: true}, 'cli'])
+  assert.deepEqual(facts.badges(sized.entities[0]), [
+    {text: 'property tests', prose: true, field: 'traits'},
+    {text: 'cli', field: 'runs'},
+  ])
   assert.deepEqual(facts.badges(sized.entities[1]), [])
 })
 
@@ -270,9 +301,9 @@ test('highlights come first and tags last, each in its own tone', () => {
     colorMode: 'light',
   })
   assert.deepEqual(facts.badges(sized.entities[0]), [
-    {text: 'property tests', tone: 'highlight'},
-    {text: 'Rust', prose: true},
-    {text: 'cli', tone: 'quiet'},
+    {text: 'property tests', tone: 'highlight', field: 'traits'},
+    {text: 'Rust', prose: true, field: 'language'},
+    {text: 'cli', tone: 'quiet', field: 'runs'},
   ])
 })
 
@@ -483,6 +514,20 @@ test('an unchanged card stays compact when it shares a changed metric', async ()
 
   const named = cardFacts(metricsModel, {...options, metrics: [{field: 'files', unit: 'files'}]})
   assert.deepEqual(named.metrics(neighbor), [{path: '/data/files', unit: 'files', value: '2.9K'}])
+
+  // The changed card keeps those digits at every frame, its endpoints included: its form is taken over both revisions,
+  // which it says, so the endpoint check reports it as exempt. The unchanged card, at its own precision, doesn't.
+  const row = id => metricsModel.entities.find(entry => entry.id === id)
+  const [changed, unchanged] = [row('fixtures'), row('docs')]
+  for (const marked of [facts, named]) {
+    assert.match(marked.unionForm(changed), /as precisely as it takes to tell its two values apart/u)
+    assert.equal(marked.unionForm(unchanged), undefined)
+  }
+  // A presentation's own union form still applies, row by row, to the cards a header number doesn't mark.
+  const shared = shown => (shown.after?.id === 'docs' ? 'listed in both' : undefined)
+  const either = eitherUnionForm(facts.unionForm, shared)
+  assert.match(either(changed), /tell its two values apart/u)
+  assert.equal(either(unchanged), 'listed in both')
 })
 
 test("a field naming icons picks each card's icon; an unknown name draws none and the summary warns of it", async () => {

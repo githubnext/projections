@@ -102,8 +102,6 @@ example with tests.
   - `environment(names)`: the base tool environment plus the named variables
     this process received, which are exactly the ones the definition grants
     through `execution.environment`;
-  - `run(cwd, argv, stdin, environment)`: runs a tool as a child process, which
-    stays in the runner's supervision, and records its stderr as a diagnostic;
   - `helper(installed, source)`: your executable's own helper files, from the
     directory you configure with `with_helpers` or their source location.
   - `compare(request)`: two extractions' comparison by the default comparator or
@@ -123,11 +121,18 @@ example with tests.
   `run_reporting` leaves out the generic installation advice and `run_json`
   parses its stdout. A failure's summary leads with the `purpose`, which you
   keep free of tool output and secrets; use `fail()` to share a reason of your
-  own. The positional `execute`, `execute_reporting` and `Context::run` are
-  deprecated and run through it.
+  own. A program named without a directory is found on the `PATH` it runs with,
+  as the runner finds the programs it starts, and starts by its absolute path:
+  never in a relative directory, and in a run without `--trust` never in the
+  examined repository, the directory it runs in or the checkout either is in,
+  and on Windows only as an `.exe`. Under `--trust` on Windows, a batch file
+  (`npm.cmd`) runs as the runner starts one.
 - `path`, `read_source`, `read_json` and `read_file`: repository-contained paths
   that never traverse symlinks, and bounded reads. JSON is parsed by the
-  Engine's strict parser, which rejects duplicate keys and unsafe numbers.
+  Engine's strict parser, which rejects duplicate keys and unsafe numbers;
+  `numbers::parse` reads a document's JSON with every integer exact instead, and
+  `numbers::string` and `numbers::text` read what it parsed as the document
+  wrote it.
 - `open_beneath`, `read_beneath`, `read_link_beneath` and `link_beneath`: open a
   file (or read a link's target) below a root, each directory opened relative to
   the one before it, so a link at any component is refused at the open itself,
@@ -138,7 +143,21 @@ example with tests.
   extractions with stable, escaped identities; `normalize_extraction` checks and
   normalizes an extraction your data holds, such as a fixture, and `review` is
   the Engine's review of a comparison it holds (whether it changed and how many
-  changes are reviewable), to record rather than count its `changes`.
+  changes are reviewable), to record rather than count its `changes`. The
+  extraction's writer, `Context::finish` (which `serve` and `testing::extract`
+  call), writes each number past JavaScript's safe-integer range in its
+  free-form data, such as an `int64` bound of `9223372036854775807` copied from
+  a manifest, as an exact number, `{"exactNumber": "9223372036854775807"}`, and
+  escapes a real object that looks like one (see
+  [exact numbers](../../../docs/contracts/extractions.md#exact-numbers)), so an
+  extractor copies what a document says as it is. Reading the request does the
+  reverse: a generated value `Generations` replays comes back as the numbers it
+  held (`i64`, `u64`, an integer past 64 bits as `numbers::parse` keeps one,
+  `f64`, or a double's text no `f64` holds, such as `1e+400`, kept the same
+  way), so writing one again gives what was stored. Such a number is a string
+  that starts with U+E000, which `numbers::parse` gives a document's own such
+  string a second one of; a string an extractor makes itself that starts with
+  U+E000 and a number's text reads as that number.
 - `database::Emitter` builds a `database/v0` extraction's table → constraint →
   column graph the way the built-in schema extractors do: it adds tables'
   columns, constraints (`database::Constraint`) and foreign keys
@@ -156,10 +175,40 @@ example with tests.
   may use either.
 - `Scratch::temporary`: a private build directory in the system's temporary
   directory, removed on drop.
+- `programs`: how to find a program on a search path when the examined
+  repository mustn't choose what runs, as the runner finds the programs it
+  starts without `--trust`: `programs::search` passes over relative directories
+  and the ones you exclude (the repository, the directory it runs in), returns
+  an absolute path, and on Windows tries a bare name's extensions in a pinned
+  order; `programs::enclosing_checkout` says where the checkout a directory is
+  in begins, as Git finds it, and `programs::checkouts` lists a Git directory's
+  checkouts, each of which `search` keeps out with an excluded checkout;
+  `programs::path_of` reads the `PATH` a child process sees, however Windows
+  spells it. The SDK finds the Git it reads the revision with, and the tools
+  `cx.tool` runs, this way. `programs::confine` gives the environment of a
+  program a bridge starts without `--trust` (a built-in in another language, and
+  its version probe) a `PATH` of only the absolute directories outside the
+  repository (`programs::repository_directories`), with those of the programs
+  that program runs by name, such as its SDK's `git`, first, and fails when
+  another file of such a name would run first; `programs::child_path` is the
+  same rule for an environment and the directories you exclude. When no
+  directory is left, the search path is `programs::NO_SEARCH_PATH` (`/dev/null`
+  on Unix, empty on Windows), never an empty one, which Unix reads as the
+  working directory; `programs::or_no_search_path` gives it for a search path
+  you build. `programs::runs_as_written` says whether a name runs as a path
+  rather than being found on `PATH`. `programs::interpreter` finds an
+  interpreter a bridge starts (Python, Ruby, PHP, `dotnet`) by one rule for
+  every name, dotted (`python3.12`) or not: the first `program` (on Windows,
+  `program.exe`) in an absolute directory of the path that
+  `programs::admissible` approves outside the directories you exclude, and, when
+  there is none, whether one of them was kept out.
 - With the `testing` feature, `testing::context` and `testing::trusted` build a
-  context for a directory without a runner, and `golden` compares JSON with a
-  golden file. `Context::with_tools`, `with_environment` and `with_files`
-  substitute tools, variables and files.
+  context for a directory without a runner, `testing::git_objects` a request
+  that reads a commit from Git objects, `testing::skip_without` skips a test
+  that needs a toolchain or fails it where `PROJECTIONS_REQUIRE_TOOLCHAINS`
+  names one, and `golden` compares JSON with a golden file.
+  `Context::with_tools`, `with_environment` and `with_files` substitute tools,
+  variables and files.
 
 `Descriptor`, `Trust`, `Access` and `Determinism` describe a built-in extractor
 in the `projections catalog`; other extractors don't need them.

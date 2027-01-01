@@ -129,9 +129,11 @@ composes `EfCoreSchema.Defaults()`. `dotnet-di`'s is
 `GitHubNext.Projections.Extractors.DotnetServices`, the same way, over the
 application's service collection (`DotnetDi.Defaults()`), and
 `dotnet-public-api`'s is `GitHubNext.Projections.Extractors.PublicApi`, over the
-project's Roslyn compilation (`DotnetPublicApi.Defaults()`). When a built-in's
-library moves to its ecosystem's SDK, the Rust library it replaces is removed in
-the same release, with a migration note.
+project's Roslyn compilation (`DotnetPublicApi.Defaults()`).
+`aspire-app-model`'s is `GitHubNext.Projections.Extractors.Aspire`, which reads
+an AppHost's C# source itself, with no helper (`AspireAppModel.Defaults`). When
+a built-in's library moves to its ecosystem's SDK, the Rust library it replaces
+is removed in the same release, with a migration note.
 
 **The extension point** is the same entry the built-in uses. A team writes a
 custom extractor that calls it with the default pipeline plus its own stages.
@@ -293,7 +295,7 @@ the `graph` renderer's architecture layout without forking it.
 | `typescript-public-api`      | Rust runner + Node (`typescript-support`)          | program loader, declaration model → exports, symbols                                                          | M      |
 | `effect-di`                  | Rust runner + Node (`typescript-support`)          | loader, layer model → services, provisions, layers                                                            | M      |
 | `nestjs-di`                  | Rust runner + Node (`typescript-support`)          | container loader, registration model → modules, registrations, dependencies                                   | M      |
-| `nestjs-routes`              | Rust (reads TypeScript without Node)               | TypeScript scanner, controller model, path builder → files, scan, controllers, applications, routes, entities | M      |
+| `nestjs-routes`              | Rust runner + Node (`typescript-support`)          | TypeScript scanner, controller model, path builder → files, scan, controllers, applications, routes, entities | M      |
 | `bundler-dependencies`       | Rust (`ruby-support`)                              | `Gemfile.lock`/gemspec readers → graph, sources                                                               | M      |
 | `rails-schema`               | Rust (`ruby-support`)                              | Ruby reader, SQL reader, schema model, schema DSL → files, schemas, entities                                  | L      |
 | `rails-routes`               | Rust (`ruby-support`)                              | Ruby reader, mapper/resource/scope model, routing DSL → files, evaluate, entities                             | L      |
@@ -317,7 +319,7 @@ the `graph` renderer's architecture layout without forking it.
 | `terraform-modules`          | Rust                                               | HCL expressions, values, references → modules, graph                                                          | L      |
 | `azure-what-if`              | Rust (+ `az` when running)                         | payload and resource-ID model → resources, references                                                         | M      |
 | `kubernetes-resources`       | Rust                                               | manifest and object model → namespaces, networking, workloads, scaling, access                                | done   |
-| `aspire-app-model`           | Rust                                               | lexer, parser, MSBuild reader → resources, references                                                         | L      |
+| `aspire-app-model`           | Rust runner + C# (`sdk-dotnet`'s `Aspire`)         | lexer, parser, MSBuild reader → resources, references                                                         | L      |
 | `github-actions-jobs`        | Rust                                               | workflow and job model, expression and matrix evaluation → jobs, needs, services                              | M      |
 | `github-agentic-workflows`   | Rust                                               | document and import model, capability and trigger model → workflows, capabilities                             | L      |
 | `tetragon-policies`          | Rust (+ `helm`/`kustomize` when rendering)         | CRD and policy model, selectors → hooks, scopes, enrichment                                                   | L      |
@@ -368,7 +370,8 @@ core instead of each inventing one. The waves are the plan; progress is the
 3. **.NET.** `dotnet-public-api`, `dotnet-di` and `efcore-schema` become C#
    extractors on the .NET SDK, each running the helper privately
    ([phase 1](proposals/extractor-sdks.md#phase-1-the-net-sdk-and-its-libraries)),
-   then `nuget-dependencies`, which stays bundled, in Rust.
+   then `aspire-app-model`, which reads the AppHost's C# itself, and
+   `nuget-dependencies`, which stays bundled, in Rust.
 4. **Ruby and Elixir readers.** `ruby-support` and `elixir-support` become
    public Rust crates, followed by `rails-routes`, `rails-schema` and
    `bundler-dependencies`, then `phoenix-routes`, `ecto-schema` and
@@ -380,15 +383,14 @@ core instead of each inventing one. The waves are the plan; progress is the
    `database`, `dependency-injection` and `github-actions` move their models and
    stages into SDK exports.
 6. **Standalone Rust readers.** `openapi-spec`, `jpa-schema`, `spring-di`,
-   `aspire-app-model`, `terraform-*`, `composer-dependencies`,
-   `python-dependencies`, `django-*`, `python-public-api`, the Swift trio,
-   `rust-public-api`, `workspace-dependencies`, `cargo-dependencies` and the
-   rest. Each gets its parser and model published as a library crate with a
-   default composition. Do the ones teams extend most often first: OpenAPI, JPA,
-   Spring and Terraform. Where the extractor SDKs proposal moves a built-in out
-   to an extractor in its ecosystem (JPA, Spring, Django and the public APIs,
-   among these), its Rust crate is interim: the release that ships the extractor
-   removes it.
+   `terraform-*`, `composer-dependencies`, `python-dependencies`, `django-*`,
+   `python-public-api`, the Swift trio, `rust-public-api`,
+   `workspace-dependencies`, `cargo-dependencies` and the rest. Each gets its
+   parser and model published as a library crate with a default composition. Do
+   the ones teams extend most often first: OpenAPI, JPA, Spring and Terraform.
+   Where the extractor SDKs proposal moves a built-in out to an extractor in its
+   ecosystem (JPA, Spring, Django and the public APIs, among these), its Rust
+   crate is interim: the release that ships the extractor removes it.
 7. **Small and development-only built-ins.** `code-statistics`,
    `repository-map`, `command-output`, `renderer-scenarios` and `gallery` come
    last because they have little to extend.

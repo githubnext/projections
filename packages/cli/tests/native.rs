@@ -47,8 +47,8 @@ fn fixture_in(format: &str) -> tempfile::TempDir {
 fn mapped_fixture() -> tempfile::TempDir {
     let root = fixture();
     fs::create_dir_all(root.path().join(".projections")).unwrap();
-    fs::write(
-        root.path().join(".projections/repository-map.json"),
+    crate::support::write(
+        root.path().join(".projections/repository-map/projection.json"),
         serde_json::to_vec(&json!({"id":"repository-map","extractor":"repository-map","renderer":"file-packing"})).unwrap(),
     )
     .unwrap();
@@ -68,8 +68,8 @@ fn state(label: &str) -> Value {
 
 fn definition(root: &Path, id: &str, command: Vec<String>) {
     fs::create_dir_all(root.join(".projections")).unwrap();
-    fs::write(
-        root.join(format!(".projections/{id}.json")),
+    crate::support::write(
+        root.join(format!(".projections/{id}/projection.json")),
         serde_json::to_vec(&json!({"id":id,"extractor":{"command":command},"renderer":"graph"})).unwrap(),
     )
     .unwrap();
@@ -234,8 +234,8 @@ fn git_finds_its_own_programs_through_the_exec_path() {
     fs::set_permissions(&wrapper, fs::Permissions::from_mode(0o755)).unwrap();
     let repo = fixture();
     fs::create_dir_all(repo.path().join(".projections")).unwrap();
-    fs::write(
-        repo.path().join(".projections/files.json"),
+    crate::support::write(
+        repo.path().join(".projections/files/projection.json"),
         serde_json::to_vec(&json!({"id":"files","extractor":"repository-map","renderer":"file-packing"})).unwrap(),
     )
     .unwrap();
@@ -278,8 +278,8 @@ fn native_argv_trust_preflight_is_for_both_revisions() {
         ],
     );
     let before = commit(root.path());
-    fs::write(
-        root.path().join(".projections/service.json"),
+    crate::support::write(
+        root.path().join(".projections/service/projection.json"),
         serde_json::to_vec(&json!({"id":"service","extractor":"repository-map","renderer":"file-packing"})).unwrap(),
     )
     .unwrap();
@@ -356,7 +356,7 @@ fn failed_process_retains_bounded_raw_output_and_deadline_cleans_descendants() {
             .run_argv(&["/bin/sh".into()], root.path(), None, 1000, &env)
             .unwrap_err()
             .to_string()
-            .contains("cancelled")
+            .contains("canceled")
     );
 }
 
@@ -458,8 +458,8 @@ fn bookmarks_saved_before_their_projection_was_written_compare_with_the_working_
     let b = commit(repo);
     // A projection authored after both of the bookmark's revisions, not yet committed.
     fs::create_dir_all(repo.join(".projections")).unwrap();
-    fs::write(
-        repo.join(".projections/late.json"),
+    crate::support::write(
+        repo.join(".projections/late/projection.json"),
         serde_json::to_vec(&json!({"id":"late","extractor":"repository-map","renderer":"file-packing"})).unwrap(),
     )
     .unwrap();
@@ -572,8 +572,8 @@ fn compare_does_not_take_unreadable_definitions_for_absent_ones() {
     let b = commit(repo);
     fs::remove_file(repo.join(".projections")).unwrap();
     fs::create_dir_all(repo.join(".projections")).unwrap();
-    fs::write(
-        repo.join(".projections/late.json"),
+    crate::support::write(
+        repo.join(".projections/late/projection.json"),
         serde_json::to_vec(&json!({"id":"late","extractor":"repository-map","renderer":"file-packing"})).unwrap(),
     )
     .unwrap();
@@ -689,8 +689,8 @@ fn acquires_pull_request(format: &str) {
     let root = fixture_in(format);
     let marker = root.path().join("must-not-execute");
     fs::create_dir_all(root.path().join(".projections")).unwrap();
-    fs::write(
-        root.path().join(".projections/files.json"),
+    crate::support::write(
+        root.path().join(".projections/files/projection.json"),
         serde_json::to_vec(&json!({"id":"files","extractor":"repository-map","renderer":"file-packing"})).unwrap(),
     )
     .unwrap();
@@ -733,8 +733,8 @@ fn pr_reads_only_the_pull_request_s_committed_definitions_and_says_so() {
     let after = commit(root.path());
     // Adopted in the checkout but never committed, so neither of the pull request's revisions defines it.
     fs::create_dir_all(root.path().join(".projections")).unwrap();
-    fs::write(
-        root.path().join(".projections/files.json"),
+    crate::support::write(
+        root.path().join(".projections/files/projection.json"),
         serde_json::to_vec(&json!({"id":"files","extractor":"repository-map","renderer":"file-packing"})).unwrap(),
     )
     .unwrap();
@@ -790,8 +790,8 @@ fn pr_reads_only_the_pull_request_s_committed_definitions_and_says_so() {
     // A projection both revisions define keeps its own failure, even when the comparison can't read its definition.
     fs::remove_file(root.path().join(".projections")).unwrap();
     fs::create_dir_all(root.path().join(".projections")).unwrap();
-    fs::write(
-        root.path().join(".projections/files.json"),
+    crate::support::write(
+        root.path().join(".projections/files/projection.json"),
         serde_json::to_vec(&json!({"id":"files","extractor":"repository-map","renderer":"file-packing"})).unwrap(),
     )
     .unwrap();
@@ -868,8 +868,8 @@ fn review_pull_request(root: &Path, before: &str, after: &str, arguments: &[&str
 fn a_pull_request_too_large_for_its_cache_is_reported_as_such() {
     let root = fixture();
     fs::create_dir_all(root.path().join(".projections")).unwrap();
-    fs::write(
-        root.path().join(".projections/files.json"),
+    crate::support::write(
+        root.path().join(".projections/files/projection.json"),
         serde_json::to_vec(&json!({"id":"files","extractor":"repository-map","renderer":"file-packing"})).unwrap(),
     )
     .unwrap();
@@ -935,7 +935,7 @@ fn a_pull_request_too_large_for_its_cache_is_reported_as_such() {
     assert_eq!(error["code"], "ERROR", "{error}");
     let message = error["message"].as_str().unwrap();
     assert!(
-        message.contains("pull request #11") && message.contains("256 MiB") && !message.contains("cancelled"),
+        message.contains("pull request #11") && message.contains("256 MiB") && !message.contains("canceled"),
         "{message}"
     );
     assert!(error.get("stderr").is_none(), "{error}");
@@ -1003,7 +1003,7 @@ fn sigterm_cancels_the_native_cli_and_reaps_its_collector() {
     }
     assert!(!remaining, "Collector survived native CLI SIGTERM");
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("cancelled"), "{stderr}");
+    assert!(stderr.contains("canceled"), "{stderr}");
     // The CLI stopped the extractor; the extractor didn't fail.
     assert!(
         stderr.contains("A shutdown request") && !stderr.contains("The extractor failed"),
@@ -1063,8 +1063,8 @@ fn a_comparison_without_changes_names_what_the_projection_tracks() {
         if let Some(noun) = noun {
             definition["presentation"] = json!({"noun": noun});
         }
-        fs::write(
-            repo.join(format!(".projections/{id}.json")),
+        crate::support::write(
+            repo.join(format!(".projections/{id}/projection.json")),
             serde_json::to_vec(&definition).unwrap(),
         )
         .unwrap();
@@ -1155,6 +1155,75 @@ fn a_comparison_without_changes_names_what_the_projection_tracks() {
     );
 }
 
+/// A list the extractor couldn't read never shows as one that didn't change: `show` and `compare` print the limitation
+/// that says so, as the JSON document records it.
+#[test]
+fn the_text_says_what_an_extractor_could_not_read() {
+    let root = fixture();
+    let path = no_node_path();
+    let repo = root.path();
+    fs::create_dir_all(repo.join(".projections")).unwrap();
+    crate::support::write(
+        repo.join(".projections/python/projection.json"),
+        serde_json::to_vec(&json!({"id":"python","extractor":"python-dependencies","renderer":"graph"})).unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        repo.join("setup.py"),
+        "from setuptools import setup\n\nrequirements = open('requirements.in').read().splitlines()\nsetup(name='demo', install_requires=requirements)\n",
+    )
+    .unwrap();
+    fs::write(repo.join("requirements.in"), "numpy\n").unwrap();
+    let before = commit(repo);
+    fs::write(repo.join("requirements.in"), "numpy\nrequests\n").unwrap();
+    let after = commit(repo);
+    let unread = "\n  setup.py passes install_requires to setup() as a value it computes (line 4)";
+
+    let (ok, text, stderr) = run(repo, path.path(), &["show", &after, "-p", "python"]);
+    assert!(ok, "{stderr}");
+    assert!(text.contains("\n\nLimitations (") && text.contains(unread), "{text}");
+
+    let (ok, text, stderr) = run(repo, path.path(), &["compare", &format!("{before}..{after}"), "-p", "python"]);
+    assert!(ok, "{stderr}");
+    assert!(
+        text.contains("\nNo dependency changes. Both revisions present the same items.\n\nLimitations ("),
+        "{text}"
+    );
+    assert_eq!(text.matches(unread).count(), 1, "{text}");
+}
+
+/// An extraction's text can't steer the terminal: plain text shows its control characters and bidirectional overrides
+/// as escapes, while `--json` keeps them as the extractor wrote them.
+#[test]
+#[cfg_attr(windows, ignore = "Runs a /bin/sh extractor")]
+fn plain_text_escapes_what_an_extractor_wrote_and_json_keeps_it() {
+    let root = fixture();
+    let path = no_node_path();
+    let label = "evil\r\x1b[2Jok\u{202e}gpj.exe";
+    let limitation = "Could not read \x1b[8mhidden\x1b[0m.";
+    let mut extraction = state(label);
+    extraction["metadata"] = json!({"limitations": [limitation]});
+    let raw = serde_json::to_string(&extraction).unwrap();
+    definition(
+        root.path(),
+        "custom",
+        vec!["/bin/sh".into(), "-c".into(), format!("printf '%s' '{raw}'")],
+    );
+    let revision = commit(root.path());
+
+    let (ok, text, stderr) = run(root.path(), path.path(), &["show", &revision, "-p", "custom", "--trust"]);
+    assert!(ok, "{stderr}");
+    assert!(!text.contains(['\x1b', '\r', '\u{202e}']), "{text:?}");
+    assert!(text.contains("\n  evil\\r\\x1b[2Jok\\u{202e}gpj.exe [one]\n"), "{text:?}");
+    assert!(text.contains("\n  Could not read \\x1b[8mhidden\\x1b[0m.\n"), "{text:?}");
+
+    let (ok, json_text, stderr) = run(root.path(), path.path(), &["show", &revision, "-p", "custom", "--trust", "--json"]);
+    assert!(ok, "{stderr}");
+    let document: Value = serde_json::from_str(&json_text).unwrap();
+    assert_eq!(document["extraction"]["entities"][0]["label"], label);
+    assert_eq!(document["extraction"]["metadata"]["limitations"], json!([limitation]));
+}
+
 #[test]
 #[cfg_attr(windows, ignore = "Runs a /bin/sh extractor")]
 fn v2_show_compare_definition_source_and_comparators() {
@@ -1174,8 +1243,8 @@ fn v2_show_compare_definition_source_and_comparators() {
     )
     .unwrap();
     fs::create_dir_all(repo.join(".projections")).unwrap();
-    fs::write(
-        repo.join(".projections/svc.json"),
+    crate::support::write(
+        repo.join(".projections/svc/projection.json"),
         serde_json::to_vec(&json!({"id":"svc","title":"Services","renderer":"graph",
             "extractor":{"command":["/bin/sh","extract.sh"],"sources":["extract.sh"]},
             "comparator":{"file":"tools/order.comparator.yaml","options":{"priority":["two"]}}}))
@@ -1193,8 +1262,8 @@ fn v2_show_compare_definition_source_and_comparators() {
     fs::write(repo.join("state.json"), serde_json::to_vec(&next).unwrap()).unwrap();
     fs::write(repo.join("extract.sh"), format!("# revised\n{script}")).unwrap();
     let b = commit(repo);
-    fs::write(
-        repo.join(".projections/late.json"),
+    crate::support::write(
+        repo.join(".projections/late/projection.json"),
         serde_json::to_vec(&json!({"id":"late","extractor":"repository-map","renderer":"file-packing"})).unwrap(),
     )
     .unwrap();
@@ -1566,15 +1635,15 @@ fn renderer_trust_and_comparison_notices() {
     let repo = root.path();
     renderer(repo, "<!doctype html><p>base</p>");
     fs::create_dir_all(repo.join(".projections")).unwrap();
-    fs::write(
-        repo.join(".projections/ui.json"),
+    crate::support::write(
+        repo.join(".projections/ui/projection.json"),
         serde_json::to_vec(&json!({"id":"ui","extractor":"repository-map","renderer":{"bundle":"ui"}})).unwrap(),
     )
     .unwrap();
     let a = commit(repo);
     renderer(repo, "<!doctype html><p>head</p>");
-    fs::write(
-        repo.join(".projections/late.json"),
+    crate::support::write(
+        repo.join(".projections/late/projection.json"),
         serde_json::to_vec(&json!({"id":"late","extractor":"repository-map","renderer":"file-packing"})).unwrap(),
     )
     .unwrap();
@@ -1697,7 +1766,11 @@ fn presentation_defaults_pass_through_without_changing_the_definition_digest() {
         if let Some(presentation) = presentation {
             definition["presentation"] = presentation;
         }
-        fs::write(repo.join(".projections/files.json"), serde_json::to_vec(&definition).unwrap()).unwrap();
+        crate::support::write(
+            repo.join(".projections/files/projection.json"),
+            serde_json::to_vec(&definition).unwrap(),
+        )
+        .unwrap();
     };
     write(None);
     let a = commit(repo);
@@ -1774,7 +1847,11 @@ fn renderer_sources_stay_out_of_the_definition_digest() {
     fs::create_dir_all(repo.join("viewer/src")).unwrap();
     let definition = json!({"id":"files","extractor":"repository-map",
         "renderer":{"bundle":"viewer/dist","sources":["viewer/src"]}});
-    fs::write(repo.join(".projections/files.json"), serde_json::to_vec(&definition).unwrap()).unwrap();
+    crate::support::write(
+        repo.join(".projections/files/projection.json"),
+        serde_json::to_vec(&definition).unwrap(),
+    )
+    .unwrap();
     fs::write(repo.join("viewer/src/draw.js"), "export const draw = 1").unwrap();
     let a = commit(repo);
     // Only the renderer changes: what draws the extractions, not what produces them.
@@ -1849,8 +1926,8 @@ fn submodules_are_skipped_with_limitations_and_notices_unless_explicitly_require
         ],
     );
     fs::create_dir_all(repo.join(".projections")).unwrap();
-    fs::write(
-        repo.join(".projections/files.json"),
+    crate::support::write(
+        repo.join(".projections/files/projection.json"),
         r#"{"id":"files","extractor":"repository-map","renderer":"file-packing"}"#,
     )
     .unwrap();
@@ -1888,8 +1965,8 @@ fn submodules_are_skipped_with_limitations_and_notices_unless_explicitly_require
     assert!(notices.contains("vendor/lib"), "{notices}");
 
     // A scope that excludes the submodule hears nothing about it.
-    fs::write(
-        repo.join(".projections/scoped.json"),
+    crate::support::write(
+        repo.join(".projections/scoped/projection.json"),
         r#"{"id":"scoped","extractor":"repository-map","renderer":"file-packing","execution":{"scope":["second.txt"]}}"#,
     )
     .unwrap();
@@ -1911,8 +1988,8 @@ fn submodules_are_skipped_with_limitations_and_notices_unless_explicitly_require
     assert!(!comparison.to_string().contains("vendor/lib"), "{}", comparison["notices"]);
 
     // A projection that explicitly requires a path inside the submodule still fails.
-    fs::write(
-        repo.join(".projections/inside.json"),
+    crate::support::write(
+        repo.join(".projections/inside/projection.json"),
         r#"{"id":"inside","renderer":"graph","extractor":{"command":["/bin/sh","vendor/lib/extract.sh"],"sources":["vendor/lib/extract.sh"]}}"#,
     )
     .unwrap();
@@ -2054,7 +2131,7 @@ fn paths_colliding_on_a_case_insensitive_file_system_are_skipped_and_named() {
     )
     .unwrap();
     definition(repo, "probe", vec!["/bin/sh".into(), "probe.sh".into()]);
-    git(repo, &["add", "state.json", "probe.sh", ".projections/probe.json"]);
+    git(repo, &["add", "state.json", "probe.sh", ".projections/probe/projection.json"]);
     git(repo, &["commit", "--quiet", "-m", "probe"]);
     let examined = git(repo, &["rev-parse", "HEAD"]);
     fs::write(repo.join("file.txt"), "later").unwrap();
@@ -2070,7 +2147,7 @@ fn paths_colliding_on_a_case_insensitive_file_system_are_skipped_and_named() {
 
     // An extractor program that collided fails, naming it, rather than running the file that took its name.
     definition(repo, "runner", vec!["./run.sh".into()]);
-    git(repo, &["add", ".projections/runner.json"]);
+    git(repo, &["add", ".projections/runner/projection.json"]);
     git(repo, &["commit", "--quiet", "-m", "runner"]);
     for name in ["RUN.sh", "run.sh"] {
         let crafted = crafted_commit(repo, "100755", name, "#!/bin/sh\n/bin/cat state.json\n");
@@ -2109,8 +2186,8 @@ impl Rewrite<'_> {
     fn revision(&self, pattern: &str, sources: &[(&str, &str)]) -> String {
         let repo = self.0;
         fs::create_dir_all(repo.join(".projections")).unwrap();
-        fs::write(
-            repo.join(".projections/types.json"),
+        crate::support::write(
+            repo.join(".projections/types/projection.json"),
             serde_json::to_vec(
                 &json!({"id":"types","extractor":"openrewrite-data-tables","renderer":"architecture",
                 "inputs":{"tables":"tables"}}),
@@ -2278,8 +2355,8 @@ fn a_sparse_checkout_records_the_configuration_it_left_out_as_the_commit_does() 
     let repo = root.path();
     fs::create_dir_all(repo.join(".projections")).unwrap();
     fs::create_dir_all(repo.join("config")).unwrap();
-    fs::write(
-        repo.join(".projections/files.json"),
+    crate::support::write(
+        repo.join(".projections/files/projection.json"),
         serde_json::to_vec(&json!({"id":"files","extractor":"repository-map","renderer":"file-packing",
             "configuration":["config/*.yml"]}))
         .unwrap(),

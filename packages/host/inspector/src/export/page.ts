@@ -14,15 +14,16 @@ import {
 } from '../mount.js'
 import {InspectorRequestError, type InspectorTransport} from '../transport.js'
 import {addBundledFonts} from '../fonts.js'
-import {githubThemeTokens, setRendererDocuments} from '@githubnext/projections-host'
+import {setRendererDocuments} from '@githubnext/projections-host'
 import {createJsEngine, type JsModuleFactory} from '@githubnext/projections-engine/browser'
-import {bundledTheme} from '../viewer/theme.js'
+import {bundledTheme, urlColorMode} from '../viewer/theme.js'
 import {readExport, unpackExport, type ExportData} from './data.js'
 import {httpNotFound} from '../constants.js'
 import {watchLoading} from './loading.js'
 import {holdLoad} from './load-hold.js'
 import {exportEmbedding, type ExportEmbedding} from './embedding.js'
 import {withBundledFonts} from './fonts.js'
+import {exportPageTheme} from './theme.js'
 
 /** The origin the page's transport names. It is never fetched: `.invalid` never resolves, and nothing here fetches. */
 const origin = 'https://projections.invalid'
@@ -147,17 +148,20 @@ export function mountExport(element: HTMLElement, held: ExportData, nonce: strin
     relayRendererFrames(customRenderers, () => Promise.resolve(url))
   }
   if (data.frames === 'srcdoc') srcdocFrames(data, nonce)
-  // GitHub's look is a pull request artifact's, on a page that names the pull request's base and head. A page that frames
-  // the file may give it its own color mode and colors over the embedding bridge.
-  const github = data.theme === 'github'
+  // The page takes the theme it was written with (GitHub's, `github`, on a pull request artifact, a page that names the
+  // pull request's base and head), or the one in its URL (`exportPageTheme`), and opens in the color mode its URL names
+  // (`?color-mode=`), else the one written into it. A page that frames the file may give it its own color mode and
+  // colors over the embedding bridge, over all of them.
   const bridge = embedding?.bridge
-  const theme = github || bridge ? bundledTheme(document, github ? githubThemeTokens : undefined, bridge?.theme) : undefined
+  const own = exportPageTheme(data.theme, location.search).modes
+  const pinned = urlColorMode(location.search) ?? data.colorMode
+  const theme = bridge || pinned || Object.keys(own).length ? bundledTheme(document, own, bridge?.theme, pinned) : undefined
   const annotations = bridge && {
     get: bridge.annotations.get,
     subscribe: bridge.annotations.subscribe,
     onActivate: bridge.annotationActivated,
   }
-  const host = theme ? {theme, ...(github ? {revisionsNamed: true} : {}), ...(annotations ? {annotations} : {})} : undefined
+  const host = theme ? {theme, ...(data.revisionsNamed ? {revisionsNamed: true} : {}), ...(annotations ? {annotations} : {})} : undefined
   const mounted = mountInspector(element, {
     transport: exportTransport(data),
     assets: exportAssets(data, nonce),

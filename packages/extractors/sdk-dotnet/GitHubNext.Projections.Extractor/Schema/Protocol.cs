@@ -382,7 +382,8 @@ public sealed partial class Extraction
     /// <summary>
     /// Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The
     /// extraction describes the revision without them, so a comparison shows their contents as added or removed, with a
-    /// notice. Part of the digest.
+    /// notice. Part of the digest. The Engine also refuses an entry that holds a NUL, which extraction/v0 can't state
+    /// as a constraint: a schema never narrows within its major version.
     /// </summary>
     [JsonPropertyName("missingInputs")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -405,6 +406,16 @@ public sealed partial class Extraction
     [JsonPropertyName("metadata")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public JsonObject? Metadata { get; set; }
+
+    /// <summary>
+    /// The identity claims the projection's <c>correspondence</c> makes, by item ID, which the runner writes when it
+    /// applies it: each key an item of the extraction, and each claim one of that item's <c>previousIds</c>.
+    /// Comparators match these claims before the item's other <c>previousIds</c>, so a claim the projection configures
+    /// wins over one the extractor wrote. Extractors don't write it. Not part of the digest, like <c>previousIds</c>.
+    /// </summary>
+    [JsonPropertyName("correspondence")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, List<string>>? Correspondence { get; set; }
 }
 
 /// <summary>

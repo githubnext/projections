@@ -5,6 +5,7 @@ import {existsSync, readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {git, matches, walk, type Command} from './repo.ts'
 import {markerProbeLength} from '../constants.ts'
+import {sdkgenGenerator} from './sdkgen-generator.ts'
 
 /** What a generator needs before it can run. */
 export type Need = 'build' | 'cli' | 'nightly' | 'rust' | 'dist' | 'network' | 'browser' | 'toolchains'
@@ -32,6 +33,12 @@ export interface Generator {
 const npm = (...argv: string[]): Command => ({argv: ['npm', ...argv]})
 const node = (...argv: string[]): Command => ({argv: ['node', ...argv]})
 
+/** A Rust test that writes its committed file with the variable `update` set to `1`, and checks it without. */
+const cargoTest = (crate: string, test: string, update: string): Pick<Generator, 'generate' | 'check' | 'needs' | 'fix'> => {
+  const argv = ['cargo', 'test', '--locked', '-p', crate, '--test', test]
+  return {generate: [{argv, env: {[update]: '1'}}], check: {mode: 'script', commands: [{argv}]}, needs: ['rust'], fix: true}
+}
+
 export const generators: Generator[] = [
   {
     name: 'reference-docs',
@@ -48,6 +55,10 @@ export const generators: Generator[] = [
       'packages/extractors/catalog/**',
       'packages/extractors/sdk/src/**',
       'packages/extractors/sdk-go/extractor/**',
+      'packages/extractors/sdk-swift/Package.swift',
+      'packages/extractors/sdk-swift/Sources/**',
+      // The Elixir and Ruby SDKs' sources.
+      'packages/extractors/sdk-*/lib/**',
       'packages/cli/python/projections/**',
       'packages/extractors/sdk-php/src/**',
       'docs/setup/**',
@@ -114,63 +125,7 @@ export const generators: Generator[] = [
     needs: ['cli'],
     fix: true,
   },
-  {
-    name: 'sdkgen',
-    description:
-      "What every extractor SDK shares, from one source: the SDK contract's constants, shared messages and token weight tables as modules of the TypeScript, Python, Go, Rust, .NET, Java and PHP SDKs, the protocol's and domain schemas' types (Go structs, Rust's schema module, Python TypedDicts, C# classes, Java records over JSON, PHP readonly classes), and the extractor contract's concept table",
-    outputs: [
-      'packages/sdk/src/extractor/constants/contract.generated.ts',
-      'packages/sdk/src/extractor/constants/token-weights.generated.ts',
-      'packages/cli/python/projections/_contract.py',
-      'packages/cli/python/projections/_token_weights.py',
-      'packages/extractors/sdk-go/extractor/contract.go',
-      'packages/extractors/sdk-go/extractor/pipeline/contract.go',
-      'packages/extractors/sdk-go/extractor/token_weights.go',
-      'packages/extractors/sdk/src/contract.rs',
-      'packages/extractors/sdk-go/extractor/protocol.go',
-      'packages/extractors/sdk/src/schema.rs',
-      'packages/cli/python/projections/schema.py',
-      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Contract/Contract.cs',
-      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Contract/Messages.cs',
-      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Contract/TokenWeights.cs',
-      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Schema/Protocol.cs',
-      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Schema/Domains/Api.cs',
-      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Schema/Domains/Database.cs',
-      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet/Facts/FactsDocument.cs',
-      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet/Facts/SharedFacts.cs',
-      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet/Facts/DiFacts.cs',
-      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet/Facts/EfCoreFacts.cs',
-      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet/Facts/ApiFacts.cs',
-      'packages/extractors/dotnet-support/helper/FactKinds.cs',
-      'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/Contract.java',
-      'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/Messages.java',
-      'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/TokenWeights.java',
-      'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/json/JsonMessages.java',
-      'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/schema/*.java',
-      'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/domains/*.java',
-      'packages/extractors/sdk-php/src/Contract.php',
-      'packages/extractors/sdk-php/src/Messages.php',
-      'packages/extractors/sdk-php/src/TokenWeights.php',
-      'packages/extractors/sdk-php/src/Schema/*.php',
-      'packages/extractors/sdk-php/src/Domains/*.php',
-      'packages/extractors/sdk-php/src/Domains/*/*.php',
-      'docs/contracts/extractors.md',
-    ],
-    // The contract's and the schemas' sources too: `tools fix --affected` plans once, before the schemas generator
-    // rewrites what sdkgen reads.
-    inputs: [
-      'packages/schemas/src/**',
-      'packages/schemas/fixtures/sdk/contract.json',
-      'packages/schemas/schemas/**/*.json',
-      'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet/Facts/schemas/*.json',
-      'packages/tokens/weights/*.json',
-      'tools/sdkgen/**',
-    ],
-    generate: [node('tools/sdkgen/sdkgen.mjs')],
-    check: {mode: 'script', commands: [node('tools/sdkgen/sdkgen.mjs', '--check')]},
-    needs: [],
-    fix: true,
-  },
+  sdkgenGenerator,
   {
     name: 'node-extractor-module',
     description:
@@ -255,7 +210,7 @@ export const generators: Generator[] = [
   },
   {
     name: 'host-vscode-notices',
-    description: 'packages/host/vscode-ui/THIRD_PARTY_NOTICES.md, the licences of what the VS Code UI bundles',
+    description: 'packages/host/vscode-ui/THIRD_PARTY_NOTICES.md, the licenses of what the VS Code UI bundles',
     outputs: ['packages/host/vscode-ui/THIRD_PARTY_NOTICES.md'],
     inputs: [
       'packages/host/vscode-ui/package.json',
@@ -283,30 +238,14 @@ export const generators: Generator[] = [
     description: "packages/comparators/rules/language.json, the rules language's manifest (the interpreter's identity)",
     outputs: ['packages/comparators/rules/language.json'],
     inputs: ['packages/comparators/rules/src/**'],
-    generate: [
-      {argv: ['cargo', 'test', '--locked', '-p', 'projections-comparator-rules', '--test', 'language'], env: {UPDATE_LANGUAGE: '1'}},
-    ],
-    check: {mode: 'script', commands: [{argv: ['cargo', 'test', '--locked', '-p', 'projections-comparator-rules', '--test', 'language']}]},
-    needs: ['rust'],
-    fix: true,
+    ...cargoTest('projections-comparator-rules', 'language', 'UPDATE_LANGUAGE'),
   },
   {
     name: 'verification-fixtures',
     description: "packages/schemas/fixtures/verifications.json: verification documents the rules evaluator made, for their readers' tests",
     outputs: ['packages/schemas/fixtures/verifications.json'],
     inputs: ['packages/comparators/rules/src/**', 'packages/comparators/rules/tests/verifications.rs'],
-    generate: [
-      {
-        argv: ['cargo', 'test', '--locked', '-p', 'projections-comparator-rules', '--test', 'verifications'],
-        env: {UPDATE_VERIFICATIONS: '1'},
-      },
-    ],
-    check: {
-      mode: 'script',
-      commands: [{argv: ['cargo', 'test', '--locked', '-p', 'projections-comparator-rules', '--test', 'verifications']}],
-    },
-    needs: ['rust'],
-    fix: true,
+    ...cargoTest('projections-comparator-rules', 'verifications', 'UPDATE_VERIFICATIONS'),
   },
   {
     name: 'python-identifiers',
@@ -314,18 +253,15 @@ export const generators: Generator[] = [
       "The Python library's table of an import name's letters and digits (projections_python/api/_identifiers.py), from the pinned Rust toolchain's char::is_alphabetic and char::is_alphanumeric",
     outputs: ['packages/extractors/sdk-python/python/projections_python/api/_identifiers.py'],
     inputs: ['rust-toolchain.toml', 'packages/extractors/python-api/tests/identifiers.rs'],
-    generate: [
-      {
-        argv: ['cargo', 'test', '--locked', '-p', 'projections-extractor-python-api', '--test', 'identifiers'],
-        env: {UPDATE_IDENTIFIERS: '1'},
-      },
-    ],
-    check: {
-      mode: 'script',
-      commands: [{argv: ['cargo', 'test', '--locked', '-p', 'projections-extractor-python-api', '--test', 'identifiers']}],
-    },
-    needs: ['rust'],
-    fix: true,
+    ...cargoTest('projections-extractor-python-api', 'identifiers', 'UPDATE_IDENTIFIERS'),
+  },
+  {
+    name: 'elixir-characters',
+    description:
+      "The Elixir reader's table of character classes and lowercase mapping (sdk-elixir/elixir/lib/projections/elixir/unicode.ex), from the pinned Rust toolchain's char",
+    outputs: ['packages/extractors/sdk-elixir/elixir/lib/projections/elixir/unicode.ex'],
+    inputs: ['rust-toolchain.toml', 'packages/extractors/elixir-support/tests/characters.rs'],
+    ...cargoTest('projections-extractor-elixir-support', 'characters', 'UPDATE_CHARACTERS'),
   },
   {
     name: 'ci-schemas',

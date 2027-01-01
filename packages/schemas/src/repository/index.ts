@@ -22,6 +22,7 @@ export const repositorySchemas: RepositorySchema[] = [
     schema: tooling.StagesPendingSchema,
   },
   {name: 'silent-failures', title: 'Silent failure probes', files: '.silent-failures.yaml', schema: tooling.SilentFailuresSchema},
+  {name: 'deprecations', title: 'Scheduled removals', files: '.deprecations.yaml', schema: tooling.DeprecationsSchema},
   {name: 'upgrade-cases', title: 'Upgrade test cases', files: 'tools/scripts/upgrade/cases.yaml', schema: tooling.UpgradeCasesSchema},
   {
     name: 'upgrade-known',
@@ -39,6 +40,12 @@ export const repositorySchemas: RepositorySchema[] = [
   {name: 'verus', title: 'Verus pins', files: 'packages/engine/verified/verus.toml', schema: tooling.VerusSchema},
   {name: 'coverage-gates', title: 'Rust coverage gates', files: '.cargo/coverage.json', schema: tooling.CoverageGatesSchema},
   {name: 'notices', title: 'Third-party notices', files: 'notices/notices.json', schema: tooling.NoticesSchema},
+  {
+    name: 'removed-in-v1',
+    title: 'Fields removed in v1',
+    files: 'packages/schemas/removed-in-v1.json',
+    schema: tooling.RemovedInV1Schema,
+  },
   {
     name: 'machines-baseline',
     title: 'Lifecycle rule baseline',
@@ -151,7 +158,7 @@ export const repositorySchemas: RepositorySchema[] = [
   {
     name: 'sdk-cases',
     title: 'Extractor SDK conformance cases',
-    files: 'packages/schemas/fixtures/sdk/{composition,preservation,failures,result}.json',
+    files: 'packages/schemas/fixtures/sdk/{composition,preservation,well-formed,failures,result}.json',
     schema: fixtures.SdkCasesSchema,
   },
   {

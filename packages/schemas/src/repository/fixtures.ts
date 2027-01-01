@@ -326,7 +326,8 @@ export const TokenEstimatesSchema = Closed({
  * `repository.root`, then reads `accessors`, calls the request's methods in `checks` (each `[name, argument]`), reports
  * the `warnings` listed, and calls result() with `result` or fail() with `fail` (`[summary, first?]`), and expects
  * `expected` (the checks' values without a `result`), the failure report on stdout (`report`), an `error` or a message
- * starting with `errorStartsWith`.
+ * starting with `errorStartsWith`. A case's `generations` are the generation store's entries (`path`, `basis`, `value`)
+ * its request replays.
  */
 export const ExtractorHelpersSchema = Closed({
   version: Type.Literal(0),
@@ -361,6 +362,11 @@ export const ExtractorHelpersSchema = Closed({
         ]),
         Type.Object({files: Type.Optional(Type.Array(Type.String({minLength: 1}), {minItems: 1}))}),
         Type.Object({warnings: Type.Optional(Type.Array(Type.Unknown(), {minItems: 1}))}),
+        Type.Object({
+          generations: Type.Optional(
+            Type.Array(Closed({path: Type.String({minLength: 1}), basis: Text, value: Type.Unknown()}), {minItems: 1}),
+          ),
+        }),
         Type.Union([
           Type.Object({expected: Type.Unknown()}, {required: ['expected']}),
           Type.Object({report: Type.Unknown()}, {required: ['report']}),
@@ -376,7 +382,7 @@ export const ExtractorHelpersSchema = Closed({
 
 const Camel = Type.String({pattern: '^[a-z][a-zA-Z0-9]*$'})
 const Kebab = Type.String({pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$'})
-const Language = Type.Enum(['typescript', 'python', 'rust', 'go', 'dotnet', 'java', 'php'])
+const Language = Type.Enum(['typescript', 'python', 'rust', 'go', 'dotnet', 'java', 'swift', 'elixir', 'php', 'ruby'])
 const Cell = Type.Union([Type.Array(Type.String({minLength: 1}), {minItems: 1}), Closed({gap: Text})])
 
 /**
@@ -400,7 +406,21 @@ export const SdkContractSchema = Closed({
   ),
   concepts: Type.Array(
     Type.Union([
-      Closed({concept: Text, cells: Closed({typescript: Cell, python: Cell, rust: Cell, go: Cell, dotnet: Cell, java: Cell, php: Cell})}),
+      Closed({
+        concept: Text,
+        cells: Closed({
+          typescript: Cell,
+          python: Cell,
+          rust: Cell,
+          go: Cell,
+          dotnet: Cell,
+          java: Cell,
+          swift: Cell,
+          elixir: Cell,
+          php: Cell,
+          ruby: Cell,
+        }),
+      }),
       Closed({
         concept: Text,
         constants: Type.Array(Camel, {minItems: 1}),
@@ -412,7 +432,10 @@ export const SdkContractSchema = Closed({
             go: Type.Optional(Text),
             dotnet: Type.Optional(Text),
             java: Type.Optional(Text),
+            swift: Type.Optional(Text),
+            elixir: Type.Optional(Text),
             php: Type.Optional(Text),
+            ruby: Type.Optional(Text),
           }),
         ),
       }),
@@ -452,7 +475,10 @@ export const SdkGapsSchema = Closed({
     go: Type.Optional(Dictionary(Text, {propertyNames: {pattern: '^[a-z-]+/[a-z0-9-]+$'}})),
     dotnet: Type.Optional(Dictionary(Text, {propertyNames: {pattern: '^[a-z-]+/[a-z0-9-]+$'}})),
     java: Type.Optional(Dictionary(Text, {propertyNames: {pattern: '^[a-z-]+/[a-z0-9-]+$'}})),
+    swift: Type.Optional(Dictionary(Text, {propertyNames: {pattern: '^[a-z-]+/[a-z0-9-]+$'}})),
+    elixir: Type.Optional(Dictionary(Text, {propertyNames: {pattern: '^[a-z-]+/[a-z0-9-]+$'}})),
     php: Type.Optional(Dictionary(Text, {propertyNames: {pattern: '^[a-z-]+/[a-z0-9-]+$'}})),
+    ruby: Type.Optional(Dictionary(Text, {propertyNames: {pattern: '^[a-z-]+/[a-z0-9-]+$'}})),
   }),
 })
 

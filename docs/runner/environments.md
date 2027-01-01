@@ -187,10 +187,8 @@ Projections picks the workspace strategy in this precedence order:
 
 In `config.json`, `"remote": true` turns on `--remote` by default, and
 `"network": "off"` turns every network access off, as `--offline` does
-([network use](network.md)). `"ci": true` is the deprecated name for
-`"remote": true`, which it still turns on for one more minor release. And
-`"ciWorkflows": [".github/workflows/ci.yml"]` restricts which workflow runs
-`--remote` accepts, just like
+([network use](network.md)). `"ciWorkflows": [".github/workflows/ci.yml"]`
+restricts which workflow runs `--remote` accepts, just like
 [`--ci-workflow`](caches.md#ci-artifacts-as-a-source).
 `"toolchainCaches": {"go": {"budgetBytes": 4294967296}}` sets the budget of the
 Go build cache Projections keeps, `"goModules"` that of its Go module cache,
@@ -328,13 +326,15 @@ Installing runs the package manager on the commit's lockfile and may download
 what it names from your registry, so it happens only with `--trust` and
 `--remote` (or `"remote": true` in your user configuration; see
 [network use](network.md#--remote)); a trusted run reuses an install its
-workspace already holds without `--remote`. Without `--trust`, an extraction
-whose lockfile differs borrows your installation and its limitation says to pass
-`--trust` and `--remote`. `--hold-extractor` borrows it on purpose, installing
-nothing, and says so. A commit installed this way uses its own TypeScript, which
-can print an unchanged declaration differently from your working tree's version.
-Declared prepare steps replace this install entirely: declare them when the
-project needs its install scripts, a build, or other setup.
+workspace already holds without `--remote`. Otherwise an extraction whose
+lockfile differs borrows your installation and its limitation says what to pass.
+The TypeScript built-ins load these packages, which runs repository code, so
+they run only with `--trust` in any case. `--hold-extractor` borrows it on
+purpose, installing nothing, and says so. A commit installed this way uses its
+own TypeScript, which can print an unchanged declaration differently from your
+working tree's version. Declared prepare steps replace this install entirely:
+declare them when the project needs its install scripts, a build, or other
+setup.
 
 ### A Python virtual environment
 

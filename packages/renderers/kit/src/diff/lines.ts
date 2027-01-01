@@ -1,6 +1,7 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {fieldChanges, fieldStatus, namedDataField, sameValue} from './fields.js'
+import {nestedFields} from './nested.js'
 import {changedPathLimit, changeValueLength} from '../constants.js'
 import {formatChange, formatValue, listMembers, valueLiteral, type ListMembers} from './values.js'
 
@@ -150,41 +151,20 @@ export function fieldLineValues(line: Pick<FieldLine, 'before' | 'after'>): Fiel
   return {status: 'modified', before, after}
 }
 
-/** A list's members lost and gained in words, as a card draws them (`listMembers`): `ruby removed and jruby added`. */
-function membersWords({added, removed}: ListMembers): string {
-  const parts = [...(removed.length ? [`${removed.join(' and ')} removed`] : []), ...(added.length ? [`${added.join(' and ')} added`] : [])]
-  return parts.join(' and ')
-}
-
-/**
- * A line's change in words, for an accessible name: `version 1.6 to 1.7`, `aliases localLink added`,
- * `indirect true removed` or, with a phrase, `@acme/web requires ^5.1.0 to ^5.2.0`; a summary line is its words alone,
- * after the field it names (`payload changed`). A modified list whose members the card draws says them
- * (`platforms ruby removed and jruby added`), since its two values may read alike (`list of 5 items`).
- */
-export function fieldLineWords(line: FieldLine): string {
-  if (line.summary) return line.field === undefined ? summaryText(line) : `${line.field} ${summaryText(line)}`
-  const key = line.phrase === undefined ? line.key : `${line.key} ${line.phrase}`
-  const values = fieldLineValues(line)
-  if (values.status === 'modified' && line.members) return `${key} ${membersWords(line.members)}`
-  if (values.status === 'modified') return `${key} ${values.before} to ${values.after}`
-  return `${key} ${values.value} ${values.status}`
-}
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
-
 /**
  * What differs between two values, down to the leaves: objects by key
  * (`hardwareProfile.vmSize`) and arrays of the same length by index
  * (`ingress[0].from_port`), in key order; anything else, or arrays whose
- * length changed, whole.
+ * length changed, whole. An exact number is a leaf (`limits.max`, never
+ * `limits.max.exactNumber`).
  */
 export function leafChanges(a: unknown, b: unknown, path: string): {key: string; before: unknown; after: unknown}[] {
   if (sameValue(a, b)) return []
-  if (isRecord(a) && isRecord(b)) {
-    return [...new Set([...Object.keys(a), ...Object.keys(b)])]
+  const [x, y] = [nestedFields(a), nestedFields(b)]
+  if (x && y) {
+    return [...new Set([...Object.keys(x), ...Object.keys(y)])]
       .toSorted()
-      .flatMap(key => leafChanges(a[key], b[key], path ? `${path}.${key}` : key))
+      .flatMap(key => leafChanges(x[key], y[key], path ? `${path}.${key}` : key))
   }
   if (Array.isArray(a) && Array.isArray(b) && a.length === b.length && path) {
     return a.flatMap((value, index) => leafChanges(value, b[index], `${path}[${index}]`))

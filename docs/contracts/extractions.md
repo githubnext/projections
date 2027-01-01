@@ -50,7 +50,13 @@ entities and relationships, and every relationship endpoint must point to an
 existing entity. `previousIds` declares identity continuity across renames or
 restructures, and never authorizes fuzzy or label-based matching. Multiple items
 in the same collection may claim the same previous ID to represent a split, but
-a claim can never name a current ID or span across collections.
+a claim can never name a current ID or span across collections. The optional
+top-level `correspondence`, which the runner writes when a definition configures
+[`correspondence`](definitions.md) and extractors don't, names the claims among
+an item's `previousIds` that the projection configured, keyed by item ID:
+comparators match them before the item's other claims. Each key must be an item
+of the extraction and each claim one of its `previousIds`; like `previousIds`,
+it isn't part of the digest.
 
 Domain schemas add structural rules for their item kinds:
 
@@ -148,9 +154,9 @@ canonical text.
 - **Who writes it.** Each extractor SDK's output writer converts the numbers an
   extractor holds as it writes the extraction, so extractors never build the
   form themselves. A writer keeps what it's given: an integer already read into
-  a double has lost its digits, so exactness needs exact readers too. The SDKs'
-  writers take this on in turn; until an SDK's does, an extractor written with
-  it writes the form itself.
+  a double has lost its digits, so exactness needs exact readers too. The Rust,
+  TypeScript, Python, Go, .NET, Java, Elixir, PHP and Swift SDKs' writers do.
+  Without such a writer, an extractor writes the form itself.
 - **Comparison.** Because the text is canonical, the Engine's structural
   comparison is exact: two exact numbers are equal exactly when their numbers
   and numeric types are, and a value that crosses the range between revisions is
@@ -158,9 +164,17 @@ canonical text.
   Engine doesn't interpret the form. It's an object like any other, and an
   extractor that writes the bare number still gets `unsafe-integer`, whose
   message names this form.
-- **Reading.** A renderer that reads the form shows its text as the number, and
-  unescapes a [collision](#reserved-forms). One that doesn't shows the object,
-  which is visible rather than wrong.
+- **Reading.** The renderer SDK reads it: `isExactNumber`, `valueText` (a
+  number's exact text, a JSON number's or an exact number's), `numberValue` (its
+  nearest double, for sorting and scales, never for showing) and
+  `unescapeReserved` (a real object escaped because it looks like a form, as its
+  document wrote it). The kit's `formatValue`, `valueLiteral` and `formatChange`
+  write an exact number as its bare number, its value components (`ValueChange`,
+  `Fact`, `Field` and the rest) draw one passed straight from the data as its
+  exact text
+  ([renderer kit guide](../guides/renderer-kit-type.md#exact-numbers)), and the
+  built-in renderers and the CLI's brief show it exactly. A renderer that
+  doesn't read the form shows the object, which is visible rather than wrong.
 
 See [exact numbers](../design/proposals/exact-numbers.md) for the design.
 
@@ -186,8 +200,19 @@ and a real `{"~exactNumber": 5}` is written `{"~~exactNumber": 5}`. Readers that
 interpret reserved forms strip exactly one `~`. Escaping is reversible, touches
 only objects of exactly that shape, and never fails.
 
-- Each extractor SDK's output writer escapes as it writes, before it writes its
-  own reserved forms, so no extractor or builder escapes for itself.
+- Each extractor SDK's output writer that writes exact numbers (the Rust,
+  TypeScript, Python, Go, .NET, Java, Elixir, PHP and Swift SDKs') escapes as it
+  writes, before it writes its own reserved forms, so no extractor or builder
+  escapes for itself.
+- Each extractor SDK's request reader (the Rust, TypeScript, Python, Go, .NET,
+  Java, Elixir, PHP and Swift SDKs') reads back what a writer wrote in a
+  generated value the generation store replays: each exact number becomes the
+  language's exact number type and each escaped key loses one `~`. So writing a
+  replayed value again gives what a writer stored (a writer never tags a number
+  within the safe range, so a stored `{"exactNumber": "12"}` is read, and
+  written again, as `12`). A single-key `exactNumber` object whose text isn't
+  canonical (`"n/a"`, `"007"`, `"1E+20"`) holds no exact number: it's read as an
+  ordinary object, which writing again escapes.
 - `data` and `metadata` themselves are never forms or escaped; the values inside
   them are, however deep.
 - The Engine reads paths literally: a volatile `path`, a tolerance's `spread` or

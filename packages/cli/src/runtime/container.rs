@@ -4,7 +4,7 @@
 
 use std::{collections::BTreeMap, path::Path};
 
-use anyhow::{Context, Result, anyhow, ensure};
+use anyhow::{Context, Result, anyhow, bail, ensure};
 use serde_json::{Value, json};
 
 use super::{ProcessFailure, ProcessOutput, Runner};
@@ -25,6 +25,9 @@ pub(super) struct ContainerRun<'a> {
     /// The Node extractor module's directory, mounted read-only at
     /// [`crate::node::CONTAINER_DIRECTORY`] and preloaded into a bare `node`.
     pub(super) node: Option<&'a Path>,
+    /// The Swift extractor SDK's package, mounted read-only at [`crate::swift::CONTAINER_DIRECTORY`] and named in
+    /// [`crate::swift::VARIABLE`] for a `swift run`, which builds in [`crate::swift::CONTAINER_SCRATCH`].
+    pub(super) swift: Option<&'a Path>,
     /// The Java extractor SDK's jar, mounted read-only at [`crate::java::CONTAINER_JAR`] and put on a bare `java`'s
     /// class path.
     pub(super) java: Option<&'a Path>,
@@ -41,11 +44,15 @@ impl Runner {
         let name = format!("projections-{}", uuid::Uuid::new_v4());
         let acquisition = Runner::new(root.to_owned(), false);
         let host_environment = self.environment(&[])?;
-        // A bare `java` given the SDK keeps the class path the image sets, which a class path option would replace.
-        let image_environment = run
-            .java
-            .map(|_| image_environment(&acquisition, engine, image, root, &host_environment))
-            .unwrap_or_default();
+        let path = super::process::path_of(&host_environment);
+        let engine = &engine_program(engine, path.as_deref(), &[&self.repo, root], cfg!(windows))?;
+        // A bare `java` given the SDK keeps the class path the image sets, which a class path option would replace, and a
+        // `swift run` the SDK the image names.
+        let image_environment = if run.java.is_some() || run.swift.is_some() {
+            image_environment(&acquisition, engine, image, root, &host_environment)
+        } else {
+            Vec::new()
+        };
         let create = create_argv(engine, image, &name, &run, paths, &image_environment)?;
         let created = acquisition.run_argv(&create, root, None, 30_000, &host_environment);
         if created.as_ref().err().is_some_and(|error| {
@@ -97,6 +104,9 @@ impl Runner {
             .as_object_mut()
             .expect("request repository")
             .remove("checkout");
+        // The engine is the runner's own program, found as without trust whatever the run's trust, so a repository
+        // can't put its own `docker` on PATH and run on the host instead of in the container.
+        let bounds = super::process::Bounds { own: true, ..run.bounds };
         self.run_bounded(
             &[
                 engine.into(),
@@ -109,7 +119,7 @@ impl Runner {
             Some(&serde_json::to_string(&request)?),
             run.timeout,
             host_environment,
-            &run.bounds,
+            &bounds,
         )
     }
 }
@@ -145,6 +155,7 @@ fn create_argv(
         selected,
         python,
         node,
+        swift,
         java,
         ..
     } = *run;
@@ -265,6 +276,34 @@ fn create_argv(
         let inherited = variable(crate::java::VARIABLE);
         argv = crate::java::class_path(&argv, crate::java::CONTAINER_JAR, ':', inherited);
     }
+    // A `swift run` builds, and keeps its temporary files, in a tmpfs of its own that, unlike /tmp, may hold what it
+    // runs. The bundled SDK's package is mounted read-only for its manifest, unless the image names an SDK of its own.
+    if crate::swift::runs_package(&argv) {
+        create.extend(["--tmpfs".into(), crate::swift::CONTAINER_SCRATCH_MOUNT.into()]);
+        let own = crate::swift::names_sdk(image_environment);
+        if let Some(package) = swift.filter(|_| !own) {
+            // A mount can't name a path with a comma: the run fails here, saying so, rather than without its SDK later.
+            let Some(package) = package.to_str().filter(|package| !package.contains(',')) else {
+                bail!(
+                    "The Swift extractor SDK's package is at {}, a path a container mount can't name (it has a comma); \
+                     set {} to a directory whose path has none",
+                    package.display(),
+                    crate::cache::VARIABLE
+                );
+            };
+            create.extend([
+                "--mount".into(),
+                format!("type=bind,src={package},dst={},readonly", crate::swift::CONTAINER_DIRECTORY),
+            ]);
+            container_environment.insert(crate::swift::VARIABLE.to_owned(), crate::swift::CONTAINER_DIRECTORY.to_owned());
+        } else {
+            // Any other value names a path on the host (the runner's to the bundled package, or one the definition
+            // grants), which means nothing in the container: the image's own SDK, if it names one, applies.
+            container_environment.remove(crate::swift::VARIABLE);
+        }
+        container_environment.insert("TMPDIR".to_owned(), crate::swift::CONTAINER_TEMPORARY.to_owned());
+        argv = crate::swift::scratch_path(&argv, crate::swift::CONTAINER_SCRATCH).into_owned();
+    }
     for (key, value) in container_environment {
         create.extend(["--env".into(), format!("{key}={value}")]);
     }
@@ -296,6 +335,24 @@ fn container_environment(environment: &BTreeMap<String, String>, selected: &[Str
         }
     }
     container
+}
+
+/// The file `engine` runs as for every step of a container run (`create`, `image inspect`, `start`, `rm`): the runner's
+/// own program, found once on `path` as without trust whatever the run's trust, never in `excluded` (the checkout and
+/// the revision's workspace) or a relative directory, and on `windows` only as its `.exe`, by its absolute path.
+fn engine_program(engine: &str, path: Option<&std::ffi::OsStr>, excluded: &[&Path], windows: bool) -> Result<String> {
+    let name = if windows && super::is_bare(engine) {
+        format!("{engine}.exe")
+    } else {
+        engine.to_owned()
+    };
+    super::located(&name, path, super::Finding::Untrusted(excluded)).map_err(|error| {
+        super::StartFailure {
+            program: engine.to_owned(),
+            error,
+        }
+        .into()
+    })
 }
 
 /// Removes the container; a container that is already gone is fine.
@@ -334,118 +391,4 @@ fn remove(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::container_environment;
-    use std::collections::BTreeMap;
-
-    #[test]
-    fn a_container_mounts_its_result_directory_each_file_bounded_by_the_kernel() {
-        let parent = tempfile::tempdir().unwrap();
-        let result = super::super::result_file::ResultFile::new(parent.path(), 100 * 1024 * 1024).unwrap();
-        let root = tempfile::tempdir().unwrap();
-        let (request, environment) = (serde_json::json!({}), BTreeMap::new());
-        let run = super::ContainerRun {
-            argv: &["node".to_owned()],
-            root: root.path(),
-            program: root.path(),
-            project: "",
-            request: &request,
-            timeout: 1000,
-            environment: &environment,
-            selected: &[],
-            python: None,
-            node: None,
-            java: None,
-            bounds: super::super::process::Bounds {
-                stdout: 1,
-                drain: 1,
-                log: None,
-                memory: None,
-                running: None,
-                result: Some(&result),
-            },
-        };
-        let argv = super::create_argv("docker", "image", "name", &run, super::paths(&run).unwrap(), &[]).unwrap();
-        let mount = format!("type=bind,src={},dst=/result", result.directory().display());
-        assert!(argv.windows(2).any(|pair| pair == ["--mount", mount.as_str()]), "{argv:?}");
-        // Twice the larger bound, here the definition's 100 MiB.
-        assert!(argv.windows(2).any(|pair| pair == ["--ulimit", "fsize=209715200"]), "{argv:?}");
-    }
-
-    #[test]
-    fn a_container_mounts_the_java_sdk_and_puts_it_on_a_bare_javas_class_path() {
-        let root = tempfile::tempdir().unwrap();
-        let jar = root.path().join("projections-extractor.jar");
-        let (request, environment) = (serde_json::json!({}), BTreeMap::new());
-        let run = super::ContainerRun {
-            argv: &["java".to_owned(), "Extract.java".to_owned()],
-            root: root.path(),
-            program: root.path(),
-            project: "",
-            request: &request,
-            timeout: 1000,
-            environment: &environment,
-            selected: &[],
-            python: None,
-            node: None,
-            java: Some(&jar),
-            bounds: super::super::process::Bounds {
-                stdout: 1,
-                drain: 1,
-                log: None,
-                memory: None,
-                running: None,
-                result: None,
-            },
-        };
-        let argv = super::create_argv("docker", "image", "name", &run, super::paths(&run).unwrap(), &[]).unwrap();
-        let mount = format!("type=bind,src={},dst={},readonly", jar.display(), crate::java::CONTAINER_JAR);
-        assert!(argv.windows(2).any(|pair| pair == ["--mount", mount.as_str()]), "{argv:?}");
-        assert!(
-            argv.ends_with(&["image", "java", "-cp", &format!(".:{}", crate::java::CONTAINER_JAR), "Extract.java"].map(str::to_owned)),
-            "{argv:?}"
-        );
-        // The class path the image sets stays first.
-        let image = ["PATH=/usr/bin".to_owned(), "CLASSPATH=/opt/x/*".to_owned()];
-        let argv = super::create_argv("docker", "image", "name", &run, super::paths(&run).unwrap(), &image).unwrap();
-        assert!(
-            argv.ends_with(
-                &[
-                    "image",
-                    "java",
-                    "-cp",
-                    &format!("/opt/x/*:{}", crate::java::CONTAINER_JAR),
-                    "Extract.java"
-                ]
-                .map(str::to_owned)
-            ),
-            "{argv:?}"
-        );
-        // Launcher options the image sets that name a class path keep it: the command runs as written.
-        let image = ["JDK_JAVA_OPTIONS=-cp /opt/libs/*".to_owned()];
-        let argv = super::create_argv("docker", "image", "name", &run, super::paths(&run).unwrap(), &image).unwrap();
-        assert!(argv.ends_with(&["image", "java", "Extract.java"].map(str::to_owned)), "{argv:?}");
-        assert!(
-            !argv.iter().any(|argument| argument.contains(crate::java::CONTAINER_JAR)),
-            "{argv:?}"
-        );
-    }
-
-    #[test]
-    fn a_container_gets_none_of_the_hosts_machine_variables_unless_granted() {
-        let host = BTreeMap::from(
-            [
-                ("PATH", r"C:\Windows"),
-                ("OS", "Windows_NT"),
-                ("ComSpec", r"C:\Windows\cmd.exe"),
-                ("LANG", "C.UTF-8"),
-            ]
-            .map(|(name, value)| (name.to_owned(), value.to_owned())),
-        );
-        let container = container_environment(&host, &["ComSpec".to_owned()]);
-        assert!(!container.contains_key("PATH") && !container.contains_key("OS"), "{container:?}");
-        assert_eq!(container["ComSpec"], r"C:\Windows\cmd.exe");
-        assert_eq!(container["LANG"], "C.UTF-8");
-        assert_eq!(container["HOME"], "/tmp");
-    }
-}
+mod tests;

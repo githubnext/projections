@@ -11,7 +11,7 @@ pub(super) fn detect(root: &Path, files: &[String], candidate: &Value) -> Vec<su
         .map(|message| super::Need::new(super::Kind::Install, message))
         .into_iter()
         .collect();
-    if definition["extractor"] == "workspace-dependencies" {
+    if crate::extractors::builtin(definition) == Some("workspace-dependencies") {
         let project = crate::project::directory(root);
         let scope = crate::runtime::effective_scope(definition);
         let in_scope = |file: &str| match &scope {

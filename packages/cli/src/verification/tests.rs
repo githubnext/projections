@@ -1,5 +1,5 @@
 use super::{batch_item, enforce, overall, painted_enforce, rule_outcome, verification};
-use crate::colour::Paint;
+use crate::color::Paint;
 use serde_json::{Value, json};
 
 /// A failing verification with one result of each outcome, and every note a verification can carry.
@@ -144,7 +144,7 @@ fn a_rule_outcome_agrees_with_its_mark_and_names_the_exceptions_that_fail_it() {
 #[test]
 fn an_enforcement_is_coloured_only_when_asked() {
     let document = json!({"enforcement": "fail", "projections": [failing()]});
-    let painted = painted_enforce(&document, Paint::COLOUR);
+    let painted = painted_enforce(&document, Paint::COLOR);
     assert!(painted.starts_with("\x1b[31m✗\x1b[0m layers (.github/projections/layers.rules.yaml): \x1b[31mfail\x1b[0m\n"));
     assert!(painted.contains("      \x1b[2m· api depends on db. (excepted at /rules/0/exceptions/0)\x1b[0m\n"));
     assert!(painted.contains("  \x1b[33m!\x1b[0m size [advisory]"));
@@ -159,4 +159,26 @@ fn several_enforcements_fail_when_any_fails_else_warn_when_any_warns() {
     assert_eq!(overall(&["pass", "warn", "pass"]), "warn");
     assert_eq!(overall(&["pass", "pass"]), "pass");
     assert_eq!(overall(&[]), "pass");
+}
+
+#[test]
+fn what_a_verification_quotes_is_escaped_so_it_cannot_steer_the_terminal() {
+    let mut quoting = failing();
+    quoting["selectors"] = json!({"apps\x1b[8m": {"unmatchedGlobs": [{"field": "data.path\r", "glob": "apps/\x1b[2J**"}]}});
+    quoting["results"][0]["violations"][0]["message"] = json!("ui\u{202e} depends on\x1b[0m db.");
+    quoting["results"][0]["violations"][1]["message"] = json!("api\x08 depends on db.");
+    let text = verification(&quoting);
+    assert!(
+        text.contains("  ! Selector `apps\\x1b[8m`: `data.path\\r` apps/\\x1b[2J** matched nothing.\n"),
+        "{text:?}"
+    );
+    assert!(text.contains("      ✗ ui\\u{202e} depends on\\x1b[0m db.\n"), "{text:?}");
+    assert!(
+        text.contains("      · api\\x08 depends on db. (excepted at /rules/0/exceptions/0)\n"),
+        "{text:?}"
+    );
+    assert!(
+        !text.chars().any(|character| character.is_control() && character != '\n'),
+        "{text:?}"
+    );
 }

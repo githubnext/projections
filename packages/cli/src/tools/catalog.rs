@@ -218,7 +218,7 @@ pub fn catalog() -> Vec<Tool> {
         Tool {
             name: "screenshot",
             title: "Screenshot a projection",
-            description: "Render a projection as a PNG image with its real renderer in a headless browser, as projections compare --png does, and return the image: to see what the person sees, or to check a renderer's output. Without arguments it renders what the current view shows (its projection, revisions or scenario, comparison mode, playback position, theme and size), whether or not you can see the person's screen. Extracting runs the projection's extractor; one that is repository code needs trust. Needs Chrome, Chromium or Edge.",
+            description: "Render a projection as a PNG image with its real renderer in a headless browser, as projections compare --png does, and return the image: to see what the person sees, or to check a renderer's output. Without arguments it renders what the current view shows (its projection, revisions or scenario, comparison mode, playback position, color mode and size), whether or not you can see the person's screen. Extracting runs the projection's extractor; one that is repository code needs trust. Needs Chrome, Chromium or Edge.",
             input_schema: object(
                 json!({
                     "projection": projection_id("The projection ID; default the current view's (current_view)"),
@@ -226,14 +226,15 @@ pub fn catalog() -> Vec<Tool> {
                     "after": revision(after),
                     "mode": {"type": "string", "enum": ["side-by-side", "animated", "diff"], "description": "How to present a comparison; default the current view's, else the renderer's"},
                     "progress": {"type": "number", "minimum": 0, "maximum": 1, "description": "Animated mode: the transition's progress, 0 (before) to 1 (after); default the current view's playback position"},
-                    "theme": {"type": "string", "enum": ["light", "dark"], "description": "Default the current view's, else light"},
+                    "colorMode": {"type": "string", "enum": ["light", "dark"], "description": "The color mode to draw in; default the current view's, else light"},
+                    "theme": {"type": "string", "minLength": 1, "maxLength": 4096, "description": "The theme to draw in, as projections view --theme takes one: a built-in theme's name (projector, Projections' own; github; claude; chatgpt; t3code) or a theme seed's JSON, {\"light\": {\"background\": …}, \"dark\": {…}}; default projector"},
                     "width": {"type": "integer", "minimum": 320, "maximum": 2560, "description": "The image's width in CSS pixels, exactly: wider content is scaled down to fit; default the current view's, else as wide as the content. Not with maxWidth"},
                     "maxWidth": {"type": "integer", "minimum": 320, "maximum": 2560, "description": "The most the image's width is, in CSS pixels: it hugs the content up to this. Not with width"},
                     "height": {"type": "integer", "minimum": 240, "maximum": 1600, "description": "The image's height in CSS pixels, exactly: the card fills it, and taller content is scaled down to fit. Not with maxHeight"},
                     "maxHeight": {"type": "integer", "minimum": 240, "maximum": 1600, "description": "The most the image's height is, in CSS pixels: it hugs the content up to this; default the current view's, else as tall as the content. Not with height"},
                     "definitionRevision": revision("The revision whose definition extracts every side; default the current view's, else working-tree"),
-                    "focus": {"type": "string", "enum": ["changes", "all"], "description": "Open the image on a comparison's changes or on everything; default the renderer's choice (a diff opens on its changes when they don't all fit)"},
-                    "entity": {"type": "string", "description": "Open the image on one item, by its ID, centred with what it connects to"},
+                    "focus": {"type": "string", "enum": ["changes", "all"], "description": "Open the image on a comparison's changes or on everything; default the start of the view, a diff included"},
+                    "entity": {"type": "string", "description": "Open the image on one item, by its ID, centered with what it connects to"},
                     "fit": {"type": "boolean", "description": "Fit what the image opens on whole, even when its text is drawn smaller than the renderer would open at"},
                     "scenario": {"type": "string", "minLength": 1, "maxLength": 200, "description": "A scenario from the projection's renderer scenarios (scenarios.json) to render instead of revisions; with neither before nor after, default the one the current view shows"},
                     "viewer": viewer(),

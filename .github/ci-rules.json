@@ -7,7 +7,7 @@
     "labels": ["ci:full"]
   },
   "smoke": {
-    "description": "A push to main runs a Linux smoke set: the build, the checks and the Node and Rust suites, the advisory scan and the workflow lockfile, and the CLI's and the minimal example renderer's browser suites in Chromium. The merged pull request ran its plan; the nightly run runs everything",
+    "description": "A push to main runs a Linux smoke set: the build, the checks and the Node and Rust suites, the workflow lockfile, and the CLI's and the minimal example renderer's browser suites in Chromium. The merged pull request ran its plan; the nightly run runs everything",
     "events": ["push"],
     "full": {
       "description": "A push that changes the root Cargo.toml, where the release version is: the release commit's own full run (docs/maintainers/releasing.md)",
@@ -15,7 +15,6 @@
     },
     "jobs": {
       "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust"],
-      "advisories": true,
       "actions-lock": true
     },
     "suites": ["packages/cli", "examples/renderers/minimal"]
@@ -25,7 +24,7 @@
     "labels": ["ci:platforms"],
     "when": {"if": "platform-dependent"},
     "jobs": {
-      "public-product": ["macos-latest, Rust 1/2", "macos-latest, Rust 2/2", "macos-latest, Node"],
+      "public-product": ["macos-latest, Rust 1/2", "macos-latest, Rust 2/2", "macos-latest, checks", "macos-latest, Node"],
       "dotnet": ["windows-2025"],
       "windows": true,
       "windows-node": true,
@@ -34,8 +33,8 @@
     "projects": ["webkit-desktop", "webkit-mobile"]
   },
   "draft": {
-    "description": "A draft pull request runs its cheap checks alone: format, lint, cargo check, a typecheck and the repository rules over what changed, documentation's checks and the workflow lockfile. Marking it ready for review runs its plan",
-    "jobs": ["docs", "quick", "actions-lock"],
+    "description": "A draft pull request runs its cheap checks alone: format, lint, cargo check, a typecheck and the repository rules over what changed, documentation's checks, the workflow lockfile and the workflow lint. Marking it ready for review runs its plan",
+    "jobs": ["docs", "quick", "actions-lock", "workflow-lint"],
     "only": ["quick"]
   },
   "files": [
@@ -87,6 +86,8 @@
         "rustfmt.toml",
         ".github/actionlint.yaml",
         ".github/dependabot.yml",
+        ".github/zizmor.yml",
+        ".github/requirements-zizmor.txt",
         ".dollarlint.toml",
         ".github/projections/**",
         ".projections-bookmarks.json",
@@ -136,7 +137,7 @@
       "exclude": ["@browser-only"]
     },
     "cli": {"description": "The CLI", "include": ["packages/cli"]},
-    "sdk": {"description": "The SDK, @githubnext/projections-sdk", "include": ["packages/sdk"]},
+    "npm-packages": {"description": "The npm packages", "include": ["packages/sdk", "packages/extractors/prisma-typescript"]},
     "inspector": {
       "description": "The Inspector, whose stage the renderer harness draws every renderer in",
       "include": ["packages/host/inspector"]
@@ -152,9 +153,12 @@
   },
   "conditions": {
     "rust": {
-      "description": "Rust: a Rust source, manifest, lockfile or toolchain, or any file of a crate",
+      "description": "Rust: a Rust source, manifest, lockfile or toolchain, any file of a crate, or the Elixir SDK and libraries, whose programs the Elixir built-ins' crates run",
       "when": {
-        "any": [{"changes": ["**/*.rs", "**/Cargo.toml", "**/Cargo.lock", "rust-toolchain.toml"]}, {"touches": "crates"}]
+        "any": [
+          {"changes": ["**/*.rs", "**/Cargo.toml", "**/Cargo.lock", "rust-toolchain.toml", "packages/extractors/sdk-elixir/**"]},
+          {"touches": "crates"}
+        ]
       }
     },
     "java-os-specific": {
@@ -176,6 +180,10 @@
         ]
       }
     },
+    "swift-os-specific": {
+      "description": "The Swift SDK's OS-dependent sources and tests (under Platform/) and the toolchain CI installs: what macOS checks beyond Linux for Swift, whose reads there go through openat and whose tools run as macOS runs processes",
+      "when": {"changes": ["packages/extractors/sdk-swift/**/Platform/**", "tools/scripts/swift-toolchain.mjs"]}
+    },
     "os-specific": {
       "description": "Rust, the GitHub Action or the CLI's packaging scripts: what macOS checks beyond Linux",
       "when": {
@@ -183,9 +191,10 @@
       }
     },
     "platform-dependent": {
-      "description": "OS-dependent code: the CLI's OS layer (processes, supervision, streams, signals, executables, links, toolchain caches), the Rust, Java and PHP SDKs' processes, tools and paths, Java's spring and jpa libraries (tests included), the .NET SDK's no-follow reads, packaging, the GitHub Action and VS Code extension, files guarded for one OS, and edits to OS-conditional code",
+      "description": "OS-dependent code: the CLI's OS layer (processes, supervision, streams, signals, executables, links, toolchain caches), the Rust, Java, Swift, PHP and Elixir SDKs' processes, tools, paths, Java's spring and jpa libraries and tests, the .NET SDK's no-follow reads, packaging, the GitHub Action and VS Code extension, files guarded for one OS, and edits to OS-conditional code",
       "when": {
         "any": [
+          {"if": "java-os-specific"},
           {
             "changes": [
               "packages/cli/src/supervision**",
@@ -199,23 +208,13 @@
               "packages/extractors/sdk/src/process**",
               "packages/extractors/sdk/src/tools**",
               "packages/extractors/sdk/src/paths.rs",
-              "packages/extractors/swift-api/src/locations.rs",
-              "packages/extractors/swift-public-api/tests/swift.rs",
-              "packages/extractors/sdk-java/extractor/src/main/java22/**",
-              "packages/extractors/sdk-java/extractor/src/test/java22/**",
-              "packages/extractors/sdk-java/extractor/src/main/java/**/NoFollow.java",
-              "packages/extractors/sdk-java/extractor/src/main/java/**/NativeReads.java",
-              "packages/extractors/sdk-java/extractor/src/main/java/**/RepositoryPaths.java",
+              "packages/extractors/swift-api/**",
               "packages/extractors/sdk-java/extractor/src/main/java/**/Windows*.java",
-              "packages/extractors/sdk-java/extractor/src/main/java/**/Tool*.java",
-              "packages/extractors/sdk-java/extractor/src/test/java/**/PathsTest.java",
-              "packages/extractors/sdk-java/extractor/src/test/java/**/ToolsAndAnchorsTest.java",
               "packages/extractors/sdk-java/extractor/src/test/java/**/WindowsArgumentsTest.java",
-              "packages/extractors/sdk-java/spring/pom.xml",
-              "packages/extractors/sdk-java/spring/src/**",
-              "packages/extractors/sdk-java/jpa/src/**",
               "packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Paths/NoFollow.cs",
-              "packages/extractors/sdk-php/**",
+              "packages/extractors/sdk-elixir/**",
+              "packages/sdk/src/extractors/typescript-public-api/**",
+              "packages/sdk/test/typescript-public-api-host.test.ts",
               "packages/cli/scripts/**",
               "**/action.yml",
               "packages/integrations/github-action/**",
@@ -233,10 +232,11 @@
               "**/*_unix*.go"
             ]
           },
+          {"if": "swift-os-specific"},
           {
             "contains": [
               "\\bcfg(?:_attr)?!?\\([^)]*?(?<![\\w\"-])(?:windows|unix)(?![\\w\"-])|\\btarget_(?:os|family)\\b\\s*=",
-              "\\b(?:process\\.platform|path\\.win32|os\\.EOL|runtime\\.GOOS|sys\\.platform|RuntimeInformation\\.IsOSPlatform|OperatingSystem\\.Is(?:Windows|Linux|MacOS))\\b|\\b(?:os\\.platform|platform\\.system)\\(\\)|^[ +-]?//go:build\\b"
+              "\\b(?:process\\.platform|path\\.win32|os\\.EOL|runtime\\.GOOS|sys\\.platform|RuntimeInformation\\.IsOSPlatform|OperatingSystem\\.Is(?:Windows|Linux|MacOS))\\b|\\bGem\\.win_platform\\?|\\b(?:os\\.platform|platform\\.system)\\(\\)|^[ +-]?//go:build\\b"
             ]
           },
           "osGuarded"
@@ -258,7 +258,7 @@
       "when": {"not": "docsOnly"}
     },
     "public-product": {
-      "description": "The full check: static checks, types and lint, the Node and Rust suites, generated documentation and the self-projection. Each runner's parts run as parallel jobs (three on Linux, three on macOS, where the Rust suites, CPU-bound on its three cores, run in two nextest slices), so none is the run's long pole.",
+      "description": "The full check: static checks, types and lint, the Node and Rust suites, generated documentation and the self-projection. Each runner's parts run as parallel jobs (three on Linux, four on macOS, where the Rust suites, CPU-bound on its three cores, run in two nextest slices), so none is the run's long pole.",
       "matrix": [
         {
           "name": "ubuntu-latest, checks",
@@ -301,6 +301,7 @@
               "packages/extractors/**/*.py",
               "packages/extractors/**/*.cs",
               "packages/extractors/**/*.csproj",
+              "packages/extractors/swift-api/**/*.swift",
               "packages/extractors/**/Cargo.toml",
               "packages/extractors/**/tests/fixtures/**",
               "packages/extractors/**/tests/cases/**",
@@ -336,10 +337,32 @@
           "with": {"os": "macos-latest", "part": "rust", "partition": "slice:2/2"}
         },
         {
+          "name": "macos-latest, checks",
+          "description": "Rust, the GitHub Action, the CLI's packaging scripts, the Java SDK's no-follow reads and processes and the Java libraries that read a revision, the Swift SDK's OS-dependent code, the PHP SDK, the Elixir SDK's reads and tool runner, or the Ruby SDK's OS-conditional code: the static checks, the build, types and lint, those SDKs' checks among them",
+          "when": {
+            "any": [
+              {"if": "os-specific"},
+              {"if": "java-os-specific"},
+              {"if": "swift-os-specific"},
+              {"changes": ["packages/extractors/sdk-elixir/**", "packages/extractors/swift-api/**"]},
+              {"contains": ["\\bGem\\.win_platform\\?"]}
+            ]
+          },
+          "with": {"os": "macos-latest", "part": "checks"}
+        },
+        {
           "name": "macos-latest, Node",
-          "description": "Rust, the GitHub Action, the CLI's packaging scripts, or the Java SDK's no-follow reads and processes and the Java libraries that read a revision, or the PHP SDK: the checks (the Java and PHP SDKs' tests among them), the Node suites and the installed CLI",
-          "when": {"any": [{"if": "os-specific"}, {"if": "java-os-specific"}]},
-          "with": {"os": "macos-latest", "part": "checks node"}
+          "description": "Rust, the GitHub Action, the CLI's packaging scripts, the Java SDK's no-follow reads and processes and the Java libraries that read a revision, the Swift SDK's OS-dependent code, the PHP SDK, the Elixir SDK's reads and tool runner, or the Ruby SDK's OS-conditional code: the Node suites (those SDKs' tests among them), the installed CLI and the GitHub Action end to end",
+          "when": {
+            "any": [
+              {"if": "os-specific"},
+              {"if": "java-os-specific"},
+              {"if": "swift-os-specific"},
+              {"changes": ["packages/extractors/sdk-elixir/**", "packages/extractors/swift-api/**"]},
+              {"contains": ["\\bGem\\.win_platform\\?"]}
+            ]
+          },
+          "with": {"os": "macos-latest", "part": "node"}
         }
       ]
     },
@@ -370,8 +393,8 @@
       "shards": 2
     },
     "windows-node": {
-      "description": "The Node suites and file-system checks on Windows",
-      "when": {"if": "platform"}
+      "description": "The Node suites and file-system checks on Windows, and the Swift toolchain it installs there, which a change to the installer alone (code of no workspace) still runs",
+      "when": {"any": [{"if": "platform"}, {"if": "swift-os-specific"}]}
     },
     "windows-integration": {
       "description": "The CLI's browser suite, a renderer smoke test, the VS Code extension and the GitHub Action on Windows, as two parallel jobs",
@@ -391,8 +414,8 @@
       ]
     },
     "package": {
-      "description": "@githubnext/projections-sdk as published, with a scaffolded renderer the CLI checks in the Inspector: the SDK, Rust, or the CLI and what it serves",
-      "when": {"any": [{"if": "rust"}, {"reaches": "sdk"}, {"reaches": "cli"}]}
+      "description": "The npm packages as published: @githubnext/projections-sdk with a scaffolded renderer the CLI checks in the Inspector, and @githubnext/projections-prisma installed beside it: either package, Rust, or the CLI and what it serves",
+      "when": {"any": [{"if": "rust"}, {"reaches": "npm-packages"}, {"reaches": "cli"}]}
     },
     "release-config": {
       "description": "The release workflow matches dist-workspace.toml, dist plans the release, and an untagged release's notes fit a GitHub release: the release configuration and notes dist reads",
@@ -421,29 +444,22 @@
       "shards": 6,
       "events": ["pull_request"]
     },
-    "advisories": {
-      "description": "The OSV scan of the locked dependencies (the root npm and Cargo lockfiles, NuGet lockfiles, go.mod files and Python requirements and lockfiles) for known advisories, including ones dependency review lets through: a manifest or lockfile of those ecosystems",
-      "when": {
-        "changes": [
-          "**/package.json",
-          "**/package-lock.json",
-          "**/Cargo.toml",
-          "**/Cargo.lock",
-          "**/*.csproj",
-          "**/packages.lock.json",
-          "**/Directory.Packages.props",
-          "**/go.mod",
-          "**/go.sum",
-          "**/requirements*.txt",
-          "**/pyproject.toml",
-          "**/uv.lock",
-          "**/poetry.lock"
-        ]
-      }
-    },
     "actions-lock": {
       "description": "The workflow dependency lockfile verifies upstream: a change to a workflow or an action, and full runs",
       "when": {"changes": [".github/workflows/**", ".github/actions/**", "**/action.yml"]}
+    },
+    "workflow-lint": {
+      "description": "zizmor audits the workflows, the actions and Dependabot's configuration: a change to any of them or to zizmor's configuration or pin, and full runs",
+      "when": {
+        "changes": [
+          ".github/workflows/**",
+          ".github/actions/**",
+          "**/action.yml",
+          ".github/dependabot.yml",
+          ".github/zizmor.yml",
+          ".github/requirements-zizmor.txt"
+        ]
+      }
     }
   },
   "browser": {

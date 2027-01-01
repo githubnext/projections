@@ -285,8 +285,8 @@ test("a projection tab's page paints its skeleton before any script: toolbar, lo
   )
   assert.match(html, /<div class="pj-skeleton-bar"/u)
   // The real dimensions: a 35px toolbar with a hairline, a 22px summary strip, VS Code's colors only; no delay.
-  assert.match(html, /\.pj-skeleton-toolbar\{[^}]*height:35px;border-bottom:1px solid var\(--vscode-contrastBorder/u)
-  assert.match(html, /\.pj-skeleton-bar\{[^}]*height:22px;border-top:1px solid/u)
+  assert.match(html, /\.pj-skeleton-toolbar\{[^}]*height:35px;border-block-end:1px solid var\(--vscode-contrastBorder/u)
+  assert.match(html, /\.pj-skeleton-bar\{[^}]*height:22px;border-block-start:1px solid/u)
   assert.doesNotMatch(html.slice(html.indexOf('.pj-skeleton{'), html.indexOf('</style>')), /animation-delay|300ms/u)
   assert.match(html, /prefers-reduced-motion:reduce\)\{\.pj-skeleton \.codicon-modifier-spin\{animation:none\}/u)
   // One revision: the same empty strip. A definition that can't load: no skeleton, its failure instead.
@@ -324,7 +324,8 @@ test('the backend must speak a supported protocol and a compatible version; the 
   assert.throws(() => parseInfo(null), /unsupported protocol/u)
   const fromPath = {path: 'projections', source: 'path'}
   assert.equal(incompatibility(info, '0.4.0', fromPath), undefined)
-  assert.match(incompatibility({...info, protocol: 2}, '0.4.0', fromPath), /speaks protocol 2; this extension speaks 1/u)
+  assert.equal(incompatibility({...info, protocol: 2}, '0.4.0', fromPath), undefined)
+  assert.match(incompatibility({...info, protocol: 3}, '0.4.0', fromPath), /speaks protocol 3; this extension speaks 1, 2/u)
   assert.match(
     incompatibility(info, '0.5.0', fromPath),
     /projections 0\.4\.2 at projections \(on PATH\) is not compatible with the Projections extension 0\.5\.0/u,

@@ -7,6 +7,22 @@ export const MILLI_PER_TOKEN = 1000
 export const HEX_RADIX = 16
 /** The values a byte takes, which a scope glob's class picks among. */
 export const BYTE_VALUES = 256
+/**
+ * The deepest that a scope glob's alternatives which write something may nest: the runner's matcher writes each as two
+ * nested levels of a regular expression, whose parser takes 250 at most, so it compiles none nested 125 deep.
+ */
+export const MAX_ALTERNATES_DEPTH = 124
+/**
+ * The deepest a scope glob's regular expression may nest in the runner's matcher: regex-syntax's limit, which globset's
+ * regex compiler keeps. A sequence, class or star inside alternatives nests a level more, so a glob within
+ * `MAX_ALTERNATES_DEPTH` can still nest past it (`{a{a{…},b},b}` does at 84 groups).
+ */
+export const MAX_EXPRESSION_NESTING = 250
+/**
+ * How deep the runner's matcher's `**\/` (`(?:/?|.*\/)`) and `/**\/` (`(?:/|/.*\/)`) nest: a group, an alternation, a
+ * sequence and a repetition.
+ */
+export const RECURSIVE_NESTING = 4
 /** The first code point past ASCII. */
 export const FIRST_NON_ASCII = 0x80
 /** How many errors deep a failure's summary follows an error's `cause`: a cycle ends there. */
@@ -23,6 +39,8 @@ export const LONE_SURROGATE = /[\uD800-\uDFFF]/gu
 /** What a failure's summary calls a failed child process: Projections names a program only from its own tool runner. */
 export const A_COMMAND = 'A command'
 
+/** The most messages a failure's words have, as the schemas allow one `words` list (`maxWordsMessages`). */
+export const MAX_WORDS = 4
 /** The most characters a summary of an uncaught error keeps, as the Rust SDK's: a reason is one line someone reads. */
 export const MAX_SUMMARY_CHARS = 1000
 /**
@@ -37,11 +55,34 @@ export const MAX_EXTRACTION_DEPTH = 50
 export const KIBIBYTE = 1024
 /** A mebibyte, for sizes said to people. */
 export const MEBIBYTE = KIBIBYTE * KIBIBYTE
+/** Tenths in one: a size in mebibytes is said to one decimal. */
+export const TENTHS = 10
 /**
  * How much of a failed tool's output its message keeps, in bytes: with the extractor's context around it, it stays
  * inside the 4,096 characters of an extractor's stderr that the runner shows.
  */
 export const SHOWN_TOOL_BYTES = 3 * KIBIBYTE
+
+/** The most bytes `request.readText()` reads, and `request.readBytes()` by default: 32 MiB, as every SDK reads. */
+export const MAX_READ_BYTES = 32 * MEBIBYTE
+/** How much of a file a read takes at a time past what its size said, when it grew since. */
+export const READ_CHUNK_BYTES = 64 * KIBIBYTE
+/** Milliseconds in a second, to say a wait in seconds. */
+export const MILLISECONDS_PER_SECOND = 1000
+/** How long a read from Git objects waits for the reader's answer before it gives up on the reader. */
+export const READER_WAIT_MS = 60_000
+/** macOS's `O_NOFOLLOW_ANY` (macOS 11 and later): `open` refuses a symbolic link at any component of the path. */
+export const O_NOFOLLOW_ANY = 0x2000_0000
+/** The most bytes Git's listing of a revision may write: a tree of every file a repository can hold. */
+export const MAX_GIT_LISTING_BYTES = 1024 * MEBIBYTE
+/** The fewest hexadecimal digits a full Git object ID has (SHA-1's; SHA-256's has more). */
+export const MIN_OBJECT_ID_DIGITS = 40
+/** The first code point that isn't a control character, which Windows allows in a file's name. */
+export const FIRST_PRINTABLE = 0x20
+/** The length of a numbered Windows device's name (`COM`, `LPT`) without its port. */
+export const DEVICE_STEM = 3
+/** The fields of a Git tree entry's record, before its name: its mode, its kind and its object. */
+export const TREE_FIELDS = 3
 
 /**
  * The mode of the result file an extractor publishes ([publish.ts](./publish.ts)): readable by anyone who reaches it,

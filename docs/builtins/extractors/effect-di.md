@@ -12,15 +12,18 @@ changes in wiring and lifetime across revisions.
   [`architecture/v0`](../../reference/schemas/architecture.md)
 - Drawn by default with:
   [`dependency-injection`](../renderers/dependency-injection.md)
-- Needs `--trust`: No (`none`)
+- Needs `--trust`: When it runs ecosystem tools or repository code
+  (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Suggested when the repository has: `package.json`, `**/package.json`
 
 <!-- end generated: facts -->
 
 Run your package manager's install first. The extractor uses the project's
-installed TypeScript 5 or 6 compiler and Effect declarations. It reads source
-and types without importing the application or running a Layer.
+installed TypeScript 5 or 6 compiler and Effect declarations. Loading that
+compiler runs a package installed in the repository, which is repository code,
+so the extractor needs `--trust`. It reads source and types without importing
+the application or running a Layer.
 
 ```sh
 projections explore

@@ -21,8 +21,8 @@ and `behaviorChecks`):
 <!-- check-groups:start -->
 
 - **Look**, which pass a marked subtree by and list it: `card-insets`,
-  `centred-pixels`, `chip-density`, `code-font`, `dashes-removed`,
-  `frame-edges`, `identifiers`, `label-centring`, `link-craft`, `link-shape`,
+  `centered-pixels`, `chip-density`, `code-font`, `dashes-removed`,
+  `frame-edges`, `identifiers`, `label-centering`, `link-craft`, `link-shape`,
   `mixed-treatments`, `nested-accents`, `palette`, `region-insets`, `spacing`,
   `stage-surface`, `status-bands`, `touching`, `type-scale`,
   `unchecked-surfaces`.
@@ -30,10 +30,10 @@ and `behaviorChecks`):
   `changes-shown`, `content-top`, `diff-changes`, `diff-clipping`,
   `diff-neutral`, `drawn-reported`, `extraction-status`, `foot-clear`,
   `header-counts`, `highlight-scope`, `kind-lines`, `label-lines`, `legend`,
-  `link-routes`, `neutral-endpoints`, `opens-fitted`, `pane-marks`,
-  `phone-overflow`, `quiet-endpoints`, `read-only`, `relationships`,
-  `repeated-headers`, `rings`, `scope-hidden`, `scope-switch`, `selection`,
-  `stable-layout`, `stage-frame`, `stage-insets`, `stage-overflow`,
+  `link-routes`, `neutral-endpoints`, `opens-at-start`, `opens-fitted`,
+  `pane-marks`, `phone-overflow`, `quiet-endpoints`, `read-only`,
+  `relationships`, `repeated-headers`, `rings`, `scope-hidden`, `scope-switch`,
+  `selection`, `stable-layout`, `stage-frame`, `stage-insets`, `stage-overflow`,
   `status-glyphs`, `status-text`, `step-holds`, `still-controls`,
   `subject-icons`, `summary`, `text-breaks`, `wrap-before-cut`.
 

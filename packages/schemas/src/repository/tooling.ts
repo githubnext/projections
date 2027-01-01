@@ -17,6 +17,100 @@ export const StagesPendingSchema = Closed({
   options: Type.Array(Text, {description: "Libraries that read the definition's inputs outside their options module."}),
 })
 
+/**
+ * `packages/schemas/removed-in-v1.json`: every node a v0 schema marks deprecated, with what replaces it and how v1's
+ * upgrade step handles it (decision 0093; tools/scripts/check-removed-in-v1.mjs).
+ */
+export const RemovedInV1Schema = Closed({
+  description: Text,
+  removals: Type.Array(
+    Closed({
+      schema: Type.String({
+        pattern: '^[a-z][a-z0-9-]*(/[a-z][a-z0-9-]*)*/v0$',
+        description: 'The v0 schema, by ID, such as `extraction/v0`.',
+      }),
+      pointer: Type.String({
+        pattern: '^(/([^~]|~[01])*)*$',
+        description: 'An RFC 6901 pointer to the deprecated node in that schema; empty for the whole schema.',
+      }),
+      replacement: Type.String({minLength: 1, pattern: '\\S', description: 'What replaces it.'}),
+      upgrade: Type.String({minLength: 1, pattern: '\\S', description: "How v1's upgrade step handles a v0 document that uses it."}),
+      decision: Type.String({pattern: '^[0-9]{4}$', description: 'The decision record behind the removal.'}),
+    }),
+  ),
+  removed: Type.Optional(
+    Type.Array(
+      Closed({
+        schema: Type.String({pattern: '^[a-z][a-z0-9-]*(/[a-z][a-z0-9-]*)*/v0$', description: 'The v0 schema, by ID.'}),
+        pointer: Type.String({pattern: '^(/([^~]|~[01])*)*$', description: 'The deprecated node in that schema.'}),
+        replacement: Type.String({minLength: 1, pattern: '\\S', description: 'What replaced it in v1.'}),
+        decision: Type.String({pattern: '^[0-9]{4}$', description: 'The decision record behind the removal.'}),
+      }),
+      {description: "Removals v1 has shipped: moved here by hand from removals, which a major release's ledger must have emptied."},
+    ),
+  ),
+})
+
+const LocationPath = Type.String({
+  minLength: 1,
+  pattern: '^[^/\\\\][^\\\\]*$',
+  description: 'A repository-relative path, or a glob (`*` within a path segment, `**` across them), that must match a file or directory.',
+})
+
+/** A release version, MAJOR.MINOR.PATCH, such as `0.16.0`, that `description` says the meaning of. */
+const releaseVersion = (description: string) => Type.String({pattern: '^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$', description})
+
+/**
+ * `.deprecations.yaml`: everything deprecated that is scheduled for removal, with the release it must be gone by.
+ * `npm run tools -- version` refuses to bump to that release while the entry is there, and `tools check` (the
+ * `deprecations` gate) checks each entry's locations and that every deprecation marker in `packages/` names one
+ * (docs/maintainers/scheduled-removals.md).
+ */
+export const DeprecationsSchema = Closed({
+  deprecations: Type.Array(
+    Closed({
+      id: Type.String({
+        pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$',
+        description: 'A stable name for the entry, which deprecation markers in code name: `(deprecations: <id>)`.',
+      }),
+      kind: Type.Union(
+        [
+          Type.Literal('api', {description: 'A function, type, option or export of a published package, crate or SDK'}),
+          Type.Literal('flag', {description: 'A command-line flag or argument, or a query parameter of a CLI endpoint'}),
+          Type.Literal('setting', {description: "A configuration key or input: the user configuration, a definition's, an Action's"}),
+          Type.Literal('value', {description: 'A value Projections writes or emits: a status, a name or an ID in its output'}),
+          Type.Literal('schema', {description: 'A field or value of a JSON Schema, left out of a new version of that schema'}),
+          Type.Literal('protocol', {description: 'A message or field of a protocol between a host and what it embeds or runs'}),
+          Type.Literal('layout', {description: 'A file layout or format Projections reads from a repository'}),
+          Type.Literal('built-in', {description: 'A built-in extractor or renderer, or a library one is built from'}),
+        ],
+        {description: 'What sort of thing is deprecated.'},
+      ),
+      what: Type.String({minLength: 1, pattern: '\\S', description: 'What is deprecated, by the name its users know it by.'}),
+      replacement: Type.String({minLength: 1, pattern: '\\S', description: 'What replaces it, as its users would move to it.'}),
+      deprecated: releaseVersion('The release that first shipped it deprecated.'),
+      remove: releaseVersion(
+        'The release it must be gone by: `npm run tools -- version` refuses to bump to it, or to anything later, while this entry remains.',
+      ),
+      locations: Type.Array(
+        Type.Union([
+          LocationPath,
+          Closed({
+            path: LocationPath,
+            contains: Type.String({minLength: 1, description: 'Text a file the path matches must contain, such as the deprecated name.'}),
+          }),
+        ]),
+        {minItems: 1, description: 'Where it lives: what its removal deletes or edits. A location that no longer matches fails the check.'},
+      ),
+      note: Type.Optional(
+        Type.String({minLength: 1, pattern: '\\S', description: 'Why the removal waits for this release, or what it takes.'}),
+      ),
+      decision: Type.Optional(Type.String({pattern: '^[0-9]{4}$', description: 'The decision record behind the deprecation.'})),
+      issue: Type.Optional(Type.Integer({minimum: 1, description: 'The issue that describes the removal, in this repository.'})),
+    }),
+  ),
+})
+
 /** `.portability.yaml`: the operating-system assumptions in shipped code that are intended (tools/scripts/check-portability.mjs). */
 export const PortabilitySchema = Closed({
   allow: Type.Array(
@@ -111,7 +205,7 @@ const SdkCommand = Closed({
  * conformance runner (tools/scripts/sdk-conformance.mjs) and extractor-sdks.test.mjs read it.
  */
 export const SdkSchema = Closed({
-  language: Type.Enum(['typescript', 'python', 'rust', 'go', 'dotnet', 'java', 'php']),
+  language: Type.Enum(['typescript', 'python', 'rust', 'go', 'dotnet', 'java', 'swift', 'elixir', 'php', 'ruby']),
   title: Text,
   root: RepositoryPath,
   packages: Type.Array(RepositoryPath, {minItems: 1, description: "The directories of the SDK's public sources."}),
@@ -294,8 +388,10 @@ export const UpgradeCasesSchema = Closed({
             Type.Literal('sh'),
             Type.Literal('python'),
             Type.Literal('go'),
+            Type.Literal('java'),
             Type.Literal('dotnet'),
             Type.Literal('dotnet-programs'),
+            Type.Literal('swift'),
           ]),
           {
             minItems: 1,

@@ -46,7 +46,7 @@ const WARNING: &str = r#"<svg aria-hidden="true" width="24" height="24" viewBox=
 ///
 /// GitHub's preview runs the page's HTML in a frame that allows inline scripts but no WebAssembly, Workers, network
 /// or `blob:` frames, and inserts it as the body's `innerHTML`, where `<script>` elements never run. So the page holds
-/// the engine as JavaScript, loads renderer frames as `srcdoc`, takes GitHub's look, starts its scripts from one image's
+/// the engine as JavaScript, loads renderer frames as `srcdoc`, takes GitHub's theme, starts its scripts from one image's
 /// `onload` (the only part that depends on how the preview inserts it), and shows a loading indicator from its first
 /// paint, with no script, until the view has drawn. Where scripts never run, the comparison in words shows instead.
 pub struct PrArtifact {
@@ -200,7 +200,7 @@ body:has(> #root > .projections-fallback) > .projections-loading {{ animation: p
 .projections-loading-content {{ position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 40ch; }}
 .projections-loading-spinner {{ flex: none; animation: projections-spin {SPIN} linear infinite; }}
 .projections-loading-hourglass {{ display: none; flex: none; }}
-.projections-loading-slow {{ position: absolute; top: 100%; margin-top: 8px; white-space: nowrap; font-size: 0.875em; animation: projections-reveal 0s {SLOW_DELAY} both; }}
+.projections-loading-slow {{ position: absolute; inset-block-start: 100%; margin-block-start: 8px; white-space: nowrap; font-size: 0.875em; animation: projections-reveal 0s {SLOW_DELAY} both; }}
 .projections-loading-failure {{ display: none; flex-direction: column; align-items: center; gap: 8px; max-width: 48ch; }}
 .projections-loading-failure strong {{ color: {TEXT_LIGHT}; font-weight: 600; }}
 @media (prefers-color-scheme: dark) {{ .projections-loading-failure strong {{ color: {TEXT_DARK}; }} }}

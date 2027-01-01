@@ -6,8 +6,27 @@ import tempfile
 import unittest
 
 from projections_python._toml import TomlError, loads
-from projections_python.api.interpreter import InterpreterError, _checkouts, _config_value, _split_path, resolve
+from projections_python.api.interpreter import (
+    InterpreterError,
+    _absolute,
+    _checkouts,
+    _config_value,
+    _interpreter_name,
+    _on_path,
+    _split_path,
+    resolve,
+)
 from projections_python.api.requires import Requirement, declared, oldest, unmet
+
+# As this platform names an interpreter on PATH: `python3.exe` on Windows, which the search tries for `python3`.
+PYTHON3 = "python3.exe" if os.name == "nt" else "python3"
+
+
+def script(file: str, mode: int = 0o755) -> None:
+    """A script at `file` with `mode`: one that may run, by default."""
+    with open(file, "w", encoding="utf-8") as handle:
+        handle.write("#!/bin/sh\n")
+    os.chmod(file, mode)
 
 
 class RequiresTest(unittest.TestCase):
@@ -91,20 +110,19 @@ class InterpreterTest(unittest.TestCase):
             os.makedirs(os.path.join(repository, "bin"))
             os.makedirs(tools)
             for directory in (os.path.join(repository, "bin"), tools):
-                with open(os.path.join(directory, "python3"), "w", encoding="utf-8") as file:
-                    file.write("#!/bin/sh\n")
+                script(os.path.join(directory, PYTHON3))
             repositories = [repository]
             path = os.pathsep.join([os.path.join(repository, "bin"), tools])
             # On PATH, one in the repository is passed over; named by its absolute path or a relative one, it is refused.
-            self.assertEqual(resolve("python3", path, repositories), os.path.join(tools, "python3"))
+            self.assertEqual(resolve("python3", path, repositories), os.path.join(tools, PYTHON3))
             with self.assertRaises(InterpreterError):
                 resolve("python3", os.path.join(repository, "bin"), repositories)
             with self.assertRaises(InterpreterError):
-                resolve(os.path.join(repository, "bin", "python3"), None, repositories)
+                resolve(os.path.join(repository, "bin", PYTHON3), None, repositories)
             with self.assertRaises(InterpreterError):
                 resolve("bin/python3", path, repositories)
             # Outside it, it is found.
-            self.assertEqual(resolve("python3", tools, repositories), os.path.join(tools, "python3"))
+            self.assertEqual(resolve("python3", tools, repositories), os.path.join(tools, PYTHON3))
             with self.assertRaises(InterpreterError):
                 resolve("python9", tools, repositories)
             # A link outside the repository to an interpreter inside it is refused too.
@@ -155,20 +173,65 @@ class InterpreterTest(unittest.TestCase):
         )
         self.assertEqual(_split_path('/usr/bin:"/opt/x"', False), ["/usr/bin", '"/opt/x"'])
 
-    def test_a_relative_path_entry_is_checked_and_returned_as_the_absolute_file_it_names(self):
+    def test_an_absolute_directory_is_one_rust_takes_for_absolute(self):
+        self.assertTrue(_absolute("C:\\Tools", True))
+        self.assertTrue(_absolute("\\\\server\\share\\Tools", True))
+        # Relative to the current drive, or to the drive's current directory: not absolute.
+        self.assertFalse(_absolute("\\Tools", True))
+        self.assertFalse(_absolute("C:Tools", True))
+        self.assertFalse(_absolute("tools", True))
+        self.assertTrue(_absolute("/usr/bin", False))
+        self.assertFalse(_absolute("bin", False))
+
+    def test_a_relative_path_entry_is_passed_over_and_an_absolute_one_after_it_found(self):
         with tempfile.TemporaryDirectory() as scratch:
             scratch = os.path.realpath(scratch)
-            os.makedirs(os.path.join(scratch, "tools"))
-            with open(os.path.join(scratch, "tools", "python3"), "w", encoding="utf-8") as file:
-                file.write("#!/bin/sh\n")
+            for directory in ("tools", "machine"):
+                os.makedirs(os.path.join(scratch, directory))
+                script(os.path.join(scratch, directory, PYTHON3))
+            machine = os.path.join(scratch, "machine")
             caller = os.getcwd()
             os.chdir(scratch)
             # Back out before the directory goes: Windows won't remove the working directory.
             try:
-                found = resolve("python3", "tools", [])
+                found = resolve("python3", os.pathsep.join(["tools", machine]), [])
+                with self.assertRaises(InterpreterError):
+                    resolve("python3", "tools", [])
             finally:
                 os.chdir(caller)
-            self.assertEqual(found, os.path.join(scratch, "tools", "python3"))
+            self.assertEqual(found, os.path.join(machine, PYTHON3))
+
+    def test_an_interpreter_is_the_first_that_may_run_by_the_rust_sdks_rule(self):
+        # Paired with python-api's `interpreter.rs` test and the Rust SDK's `programs::interpreter`.
+        with tempfile.TemporaryDirectory() as scratch:
+            scratch = os.path.realpath(scratch)
+            early, late = os.path.join(scratch, "early"), os.path.join(scratch, "late")
+            os.makedirs(early)
+            os.makedirs(late)
+            name = "python3.12.exe" if os.name == "nt" else "python3.12"
+            # One that can't run earlier on PATH is passed over for one that can (Windows has no execute bit).
+            if os.name != "nt":
+                script(os.path.join(early, name), 0o644)
+            script(os.path.join(late, name))
+            self.assertEqual(resolve("python3.12", os.pathsep.join([early, late]), []), os.path.join(late, name))
+            # Empty and relative entries are never searched, even one naming a directory that holds it from here.
+            caller = os.getcwd()
+            os.chdir(scratch)
+            try:
+                self.assertEqual(_on_path("python3.12", os.pathsep.join(["", "late"]), os.name == "nt"), [])
+            finally:
+                os.chdir(caller)
+            # On Windows only `.exe` counts, so an extensionless shim of the name earlier on PATH is passed over.
+            self.assertEqual(_interpreter_name("python3.12", True), "python3.12.exe")
+            self.assertEqual(_interpreter_name("python3.12.EXE", True), "python3.12.EXE")
+            self.assertEqual(_interpreter_name("python3.12", False), "python3.12")
+            if os.name == "nt":
+                shims = os.path.join(scratch, "shims")
+                os.makedirs(shims)
+                script(os.path.join(shims, "python3.12"))
+                self.assertEqual(
+                    _on_path("python3.12", os.pathsep.join([shims, late]), True), [os.path.join(late, "python3.12.exe")]
+                )
 
 
 if __name__ == "__main__":

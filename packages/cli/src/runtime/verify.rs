@@ -32,8 +32,7 @@ pub struct Verify {
     pub recording: bool,
 }
 
-/// Where a projection's rules file may be: `rules.yaml` (or `.yml`) in its
-/// folder, or, in the deprecated flat layout, `<id>.rules.yaml` beside its definition.
+/// Where a projection's rules file may be: `rules.yaml` (or `.yml`) in its folder.
 pub fn rules_paths(id: &str) -> Vec<String> {
     candidates(id).into_iter().filter(|path| !layout::is_rule_tests(path)).collect()
 }
@@ -52,8 +51,7 @@ fn candidates(id: &str) -> Vec<String> {
 
 impl Runner {
     /// The rules a projection has at `reference`: its folder's `rules.yaml`,
-    /// and `rules.test.yaml` when it has tests (or the flat layout's
-    /// `<id>.rules.yaml` and `<id>.rules.test.yaml`).
+    /// and `rules.test.yaml` when it has tests.
     pub fn rules_source(&self, reference: &str, id: &str) -> Result<Option<RulesSource>> {
         let paths = candidates(id);
         let revision = self.capture_paths(reference, Some(&paths))?;
@@ -143,16 +141,6 @@ impl Runner {
                 ),
             ));
         }
-        let flat: Vec<(String, String)> = definition_directories()
-            .iter()
-            .flat_map(|directory| {
-                present
-                    .iter()
-                    .filter(|path| layout::is_flat_rules(directory, id, path))
-                    .map(|path| (path.clone(), layout::folder_rules(directory, id, path)))
-            })
-            .collect();
-        layout::warn_flat(&self.repo, &flat);
         let read = |path: &String| -> Result<String> {
             if !revision.is_regular(path) {
                 bail!("{path} must be a regular file");

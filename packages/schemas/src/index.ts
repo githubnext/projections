@@ -146,7 +146,7 @@ export interface Volatile extends Static<typeof VolatileSchema> {}
 /**
  * A `data` field an extraction supplies in its ecosystem's own idiom for presentation, beside the structured fields a
  * comparison judges: a difference in it is never a change when both extractions of a comparison declare it (decision
- * 0074).
+ * 0211).
  */
 export interface Presentation extends Static<typeof PresentationSchema> {}
 /**

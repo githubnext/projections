@@ -96,7 +96,15 @@ impl Revision {
     /// A definition's scope as this revision holds it: its globs resolved to the paths they match among the revision's
     /// files ([`super::scope::expand`]). `None` when it reads the whole revision.
     pub(super) fn scope(&self, definition: &Value) -> Option<Vec<String>> {
-        super::effective_scope(definition).map(|scope| super::scope::expand(&scope, &self.files))
+        self.scope_on(definition, self.directory())
+    }
+
+    /// [`Revision::scope`] as the revision stands at `root`, when it is on disk there: a file a built-in's input names
+    /// that is anything but a regular file there (a directory an ignored file is in, say) grants nothing
+    /// ([`super::scope::expand_on`]).
+    pub(super) fn scope_on(&self, definition: &Value, root: Option<&Path>) -> Option<Vec<String>> {
+        let directory = super::scope::irregular_at(root);
+        super::effective_scope(definition).map(|scope| super::scope::expand_on(&scope, &self.files, &directory))
     }
 
     pub(super) fn is_commit(&self) -> bool {

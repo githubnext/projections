@@ -3,7 +3,7 @@ defmodule Projections.Elixir.MixProject do
   # Projections at its version. It depends on Elixir and OTP alone.
   use Mix.Project
 
-  @version "0.15.0"
+  @version "0.16.0"
 
   def project do
     [

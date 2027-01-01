@@ -109,6 +109,7 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
     let mut cancelled = OnDrop(Some(move || stop.store(true, std::sync::atomic::Ordering::SeqCst)));
     let rendered = crate::snapshot::render_with(
         crate::snapshot::Request {
+            locale: None,
             document,
             definition_revision: Some(definition.clone()),
             renderer_bundle: input["savedBundle"].as_str().map(std::path::PathBuf::from),

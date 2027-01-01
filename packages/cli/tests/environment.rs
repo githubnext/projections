@@ -1313,6 +1313,26 @@ fn the_strategies_fall_back_and_explain_themselves() {
     }
 }
 
+#[cfg(unix)]
+#[test]
+fn without_a_workspace_the_run_says_so_before_reading_a_lockfile() {
+    use std::os::unix::fs::PermissionsExt;
+    let repository = Repository::new(INSTALL, false);
+    let first = git(repository.path(), &["rev-parse", "HEAD"]);
+    fs::write(repository.path().join("src.txt"), "second").unwrap();
+    commit(repository.path());
+    // A working-tree lockfile that can't be read: planning the commit's packages would fail on it.
+    let lockfile = repository.path().join("package-lock.json");
+    fs::set_permissions(&lockfile, fs::Permissions::from_mode(0o000)).unwrap();
+    let error = repository
+        .runner(true)
+        .with_workspace(Some(Strategy::None))
+        .show("probe", &first, None)
+        .unwrap_err();
+    fs::set_permissions(&lockfile, fs::Permissions::from_mode(0o644)).unwrap();
+    assert!(format!("{error:#}").contains("the workspace strategy is none"), "{error:#}");
+}
+
 #[test]
 fn a_sparse_workspace_holds_only_the_scope() {
     let repository = Repository::new(INSTALL, false);

@@ -275,10 +275,10 @@ impl Runner {
         let mut limitations = Vec::new();
         // Declared, but they run repository code, which runs only with --trust.
         let selected = super::unprepared::selected(definition, environment.as_ref());
-        // The environment's steps prepare its packages, or else the run borrows or installs them as one plan says.
-        let plan = (selected.is_empty() || !self.trust)
-            .then(|| self.plan_packages(examined, definition))
-            .transpose()?;
+        // The environment's steps prepare its packages, or else the run borrows or installs them as one plan says; without
+        // a workspace there is nothing to plan, and the run fails saying how to get one.
+        let plans = choice.strategy != crate::workspaces::Strategy::None && (selected.is_empty() || !self.trust);
+        let plan = plans.then(|| self.plan_packages(examined, definition)).transpose()?;
         let installing = plan.as_ref().and_then(|plan| plan.installing(self));
         let strategy = holding_installs(choice.strategy, installing, scope.as_deref(), &mut limitations);
         let mut scratches = Vec::new();

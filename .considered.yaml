@@ -1,6 +1,6 @@
 # File standards for hand-written code (docs/maintainers/file-standards.md). `considered variance add` rewrites
 # this file without its comments; add variances by hand, or restore the comments after. The variances stay sorted by
-# path with a blank line before each, so changes to neighbouring ones merge cleanly: `node tools/scripts/considered.mjs
+# path with a blank line before each, so changes to neighboring ones merge cleanly: `node tools/scripts/considered.mjs
 # format` lays them out, `lower` keeps them so, and the check fails when they aren't.
 kinds:
   - cohesion

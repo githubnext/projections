@@ -113,6 +113,25 @@ test('lowering leaves the variances laid out', () => {
   assert.equal(layoutProblem(lowered), undefined)
 })
 
+test('an anchor sorting would put after its alias moves to its first use, the data unchanged', () => {
+  const anchored = `variances:
+  b.rs:
+    metrics:
+      scc.complexity:
+        max: 60
+    reason: &proofs 'Proofs count as branches.'
+  a.rs:
+    metrics:
+      scc.complexity:
+        max: 70
+    reason: *proofs
+`
+  const laidOut = layout(anchored)
+  assert.deepEqual(parse(laidOut), parse(anchored))
+  assert.ok(laidOut.indexOf('&proofs') < laidOut.indexOf('*proofs'))
+  assert.equal(layoutProblem(laidOut), undefined)
+})
+
 test('laid out, a ceiling lowered on one side and the next variance renamed on the other merge without a conflict', () => {
   const base = layout(unsorted)
   const ours = base.replace('max: 600', 'max: 590')

@@ -273,6 +273,13 @@ test('considered violations', () => {
   assert.deepEqual(parseConsidered('considered v0.1.6 is not installed.'), [])
 })
 
+test('considered variances not laid out', () => {
+  const layout = 'its variances must be sorted by path'
+  assert.deepEqual(parseConsidered(`${JSON.stringify({violations: [], stale: [], layout})}\n`), [
+    {file: '.considered.yaml', line: undefined, message: layout},
+  ])
+})
+
 test('considered variances above their file’s actual value', () => {
   const report = {
     violations: [],

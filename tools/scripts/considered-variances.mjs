@@ -2,7 +2,7 @@
 // reports every variance it applied with the file's actual value, and a variance whose ceiling is above that value, or
 // that no longer applies (the file is back within the standard, excluded or gone), is stale. tools/scripts/considered.mjs
 // fails on a stale variance, and `node tools/scripts/considered.mjs lower` lowers or removes it.
-import {parse, parseDocument} from 'yaml'
+import {Alias, isAlias, parse, parseDocument, visit} from 'yaml'
 
 export const lowerCommand = 'node tools/scripts/considered.mjs lower'
 
@@ -43,7 +43,7 @@ export const formatCommand = 'node tools/scripts/considered.mjs format'
 
 /**
  * Sorts `document`'s variances by path and puts a blank line before each: a change to one variance then never touches
- * the lines of another, so two pull requests that change neighbouring variances merge without a conflict.
+ * the lines of another, so two pull requests that change neighboring variances merge without a conflict.
  */
 function layOut(document) {
   const variances = document.get('variances')
@@ -51,6 +51,33 @@ function layOut(document) {
   variances.items.sort((a, b) => (String(a.key) < String(b.key) ? -1 : Number(String(a.key) > String(b.key))))
   for (const [index, item] of variances.items.entries()) {
     if (item.key && typeof item.key === 'object') item.key.spaceBefore = index > 0
+  }
+  anchorFirst(variances)
+}
+
+/**
+ * Moves each anchor in `collection` to its first use in document order, where sorting may have put one of its aliases
+ * before it: YAML can only refer to an anchor after it. The anchored value takes the first alias's place, and an alias
+ * takes its own.
+ */
+function anchorFirst(collection) {
+  const uses = []
+  visit(collection, {
+    Pair(_, pair) {
+      const value = pair.value
+      if (isAlias(value)) uses.push({pair, name: value.source})
+      else if (value && typeof value === 'object' && value.anchor) uses.push({pair, name: value.anchor, anchored: value})
+    },
+  })
+  const anchoredBy = new Map(uses.filter(use => use.anchored).map(use => [use.name, use]))
+  const seen = new Set()
+  for (const use of uses) {
+    if (seen.has(use.name)) continue
+    seen.add(use.name)
+    const anchor = anchoredBy.get(use.name)
+    if (use.anchored || !anchor) continue
+    use.pair.value = anchor.anchored
+    anchor.pair.value = new Alias(use.name)
   }
 }
 
@@ -64,7 +91,7 @@ export function layout(text) {
 /** A line that says `text` isn't laid out, or undefined when it is. */
 export function layoutProblem(text) {
   if (layout(text) === text) return undefined
-  return `.considered.yaml: its variances must be sorted by path with a blank line before each, so changes to neighbouring variances don't conflict; lay it out with ${formatCommand}`
+  return `.considered.yaml: its variances must be sorted by path with a blank line before each, so changes to neighboring variances don't conflict; lay it out with ${formatCommand}`
 }
 
 /** `text` (.considered.yaml) with each stale variance set to its file's actual value, or removed, comments kept. */

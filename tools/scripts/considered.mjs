@@ -6,7 +6,8 @@
 //
 //   node tools/scripts/considered.mjs [check] [--json|--sarif]   check the repository (npm run check:considered), and
 //                                                                 that no variance allows more than its file has
-//   node tools/scripts/considered.mjs lower                      step each variance down to its file's actual value
+//   node tools/scripts/considered.mjs lower                      step each variance down to its file's actual value,
+//                                                                 and lay the file out as `format` does
 //   node tools/scripts/considered.mjs format                     sort the variances and put a blank line before each
 //   node tools/scripts/considered.mjs install                    download the pinned release for this platform
 //   node tools/scripts/considered.mjs --where                    print the binary it would run, or fail
@@ -113,8 +114,8 @@ async function check(args) {
   const checks = await variances()
   if (!json && !checks) return
   const {result, report, config, stale} = measure(checks)
-  // Laid out as every writer lays it out, so changes to neighbouring variances merge without a conflict.
-  const layout = checks.layoutProblem(config)
+  // Laid out as every writer lays it out, so changes to neighboring variances merge without a conflict.
+  const layout = checks?.layoutProblem(config)
   if (json) {
     process.stderr.write(result.stderr)
     console.log(JSON.stringify({...report, stale, ...(layout ? {layout} : {})}, null, 2))
@@ -142,8 +143,12 @@ async function stepDown() {
   const checks = await variances()
   if (!checks) process.exit(2)
   const {config, stale} = measure(checks)
-  if (!stale.length) return console.log('Every variance in .considered.yaml is at its file’s actual value')
-  writeFileSync(join(root, '.considered.yaml'), checks.lower(config, stale))
+  // Laid out whether or not a variance steps down, so this one command fixes every failure of the variance checks.
+  const lowered = checks.lower(config, stale)
+  if (lowered !== config) writeFileSync(join(root, '.considered.yaml'), lowered)
+  if (!stale.length) {
+    return console.log(`Every variance in .considered.yaml is at its file’s actual value${lowered === config ? '' : '; laid the file out'}`)
+  }
   for (const {subject, metric, approved, actual} of stale) {
     console.log(`${subject}: ${metric} ${actual === undefined ? 'variance removed' : `${approved.max ?? approved.min} → ${actual}`}`)
   }

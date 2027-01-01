@@ -1,8 +1,8 @@
 # Customize a built-in with a Starlark script
 
 > **Experimental.** Starlark scripts are an experiment
-> ([decision 0120](../../.decisions/0120-every-built-in-can-be-customized.md)),
-> offered by the built-ins whose sections follow and those
+> ([decision 0210](../../.decisions/0210-conventions-are-code.md)), offered by
+> the built-ins whose sections follow and those
 > [built-in modules for Starlark scripts](starlark-modules.md) lists. What a
 > script can call may change in any release; the changelog says when it does.
 
@@ -20,7 +20,7 @@ files. A script composes the built-in's pipeline exactly as a custom extractor
 in Rust or TypeScript does: it starts from the built-in's `defaults(options)`
 and puts stages of its own `before` or `after` one of the built-in's, `replace`s
 one or leaves one out (`without`), by the built-in's stage names
-([named stages](../../.decisions/0019-extractors-are-stage-pipelines.md)).
+([named stages](../../.decisions/0209-built-ins-from-public-parts.md)).
 
 ## A script
 
@@ -65,16 +65,14 @@ A script runs only with **`--trust`**, like any custom extractor. It's code from
 the repository, and the evaluator isn't a security boundary: its maintainers say
 it shouldn't be considered secure against malicious code, and its memory
 management uses `unsafe` Rust. Running scripts in a sandbox the operating system
-enforces is what would let them run without `--trust`
-([0053](../../.decisions/0053-a-definition-names-its-script-and-built-in.md)).
+enforces is what would let them run without `--trust`.
 
 Otherwise the CLI treats a scripted definition as its built-in:
 `projections doctor` checks the programs the built-in runs with the definition's
 inputs, and the network it reaches with them is declared and gated (`--offline`,
 `--remote`) as the built-in's is, and it reads what the built-in reads: the
-scope its inputs imply, so a script that changes nothing can't rename an item
-([0127](../../.decisions/0127-a-scripted-built-in-reads-what-the-built-in-reads.md)).
-A script whose stages read other files lists them in `execution.scope`, which
+scope its inputs imply, so a script that changes nothing can't rename an item. A
+script whose stages read other files lists them in `execution.scope`, which
 replaces that scope. Two differences: sweeps don't take the built-in's relevance
 hints for it (give it `relevance` of its own), and `projections doctor` doesn't
 check the version of a lockfile the inputs name, since the script may read
@@ -467,6 +465,6 @@ projection's extraction, so it shows either before CI does.
 
 A single expression in an option (a predicate, a value) is CEL's job where an
 extractor offers it; anything that needs a stage is code
-([0039](../../.decisions/0039-cel-and-starlark-boundary.md)). The
+([0210](../../.decisions/0210-conventions-are-code.md)). The
 [proposal](../design/proposals/embedded-transform-language.md) explains why
 Starlark, and what's still open.

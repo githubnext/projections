@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Advisory allowances",
-  "description": "The dependency advisories the repository accepts (decision 0123, docs/maintainers/dependency-advisories.md): each with its reason, what lets it go and the release by which it's revisited. tools/scripts/osv-scan.mjs and the dependency-review job read it.",
+  "description": "The dependency advisories the repository accepts (decision 0227, docs/maintainers/dependency-advisories.md): each with its reason, what lets it go and the release by which it's revisited. tools/scripts/osv-scan.mjs and the dependency-review job read it.",
   "type": "object",
   "required": ["description", "allowances"],
   "additionalProperties": false,

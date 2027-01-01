@@ -103,10 +103,9 @@ on one side. A CLI that can't extract or compare is always a failure, never a
 known one. Failures on `main` are listed in
 [`known.json`](../../tools/scripts/upgrade/known.json), each with a reason and
 the items that fail with their verdicts, so a known failure hides no other
-item's regression; the list only shrinks
-([0011](../../.decisions/0011-debt-only-steps-down.md)). Both CLIs extract the
-fixtures the run checked out, so it checks out and extracts no other commit
-([0003](../../.decisions/0003-ci-job-projects-own-commit.md)).
+item's regression; the list only shrinks ([AGENTS.md](../../AGENTS.md)). Both
+CLIs extract the fixtures the run checked out, so it checks out and extracts no
+other commit ([0203](../../.decisions/0203-ci-job-projects-own-commit.md)).
 
 The release is downloaded from its GitHub Release once per pin, checked against
 the pinned SHA-256 and cached (`PROJECTIONS_UPGRADE_CACHE`, else

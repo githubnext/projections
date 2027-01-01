@@ -1,4 +1,4 @@
-//! Presentation data (decision 0074): whole top-level `data` fields an
+//! Presentation data (decision 0211): whole top-level `data` fields an
 //! extractor supplies in its ecosystem's own idiom for presentation, such as
 //! `api/v0`'s `written`, beside the structured fields a comparison judges. A
 //! difference in one on a matched item is never a change, on both sides or one.

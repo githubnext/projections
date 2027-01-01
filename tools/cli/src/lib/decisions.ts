@@ -1,14 +1,11 @@
-// Choosing the decision records relevant to a topic or a change, and the list of invariants generated from them into
-// .decisions/README.md, which CONTRIBUTING.md and AGENTS.md point at.
-import {dirname, join, relative, resolve} from 'node:path'
-import {decisionsDirectory, type Decision, type DecisionSource} from './decision-format.ts'
+// Choosing the decision records relevant to a topic or a change, and checking them and their citations for
+// `tools check`.
+import {resolve} from 'node:path'
+import type {Decision, DecisionSource} from './decision-format.ts'
 import {loadDecisions} from './decision-records.ts'
 import type {Problem} from './problems.ts'
-import {matches, posix, readText} from './repo.ts'
+import {git, matches} from './repo.ts'
 import {decisionBodyScore, decisionKeywordScore, decisionPhraseScore, decisionPrefixLength, decisionTitleScore} from '../constants.ts'
-
-/** The generated region that lists the invariants, in the records' own README. */
-export const invariantsRegion = {file: `${decisionsDirectory}/README.md`, name: 'invariants'}
 
 export interface Reason {
   decision: Decision
@@ -74,11 +71,9 @@ export function governing(decisions: readonly Decision[], files: (source: Decisi
   })
 }
 
-/** Invariants and principles: they apply to every change. */
-export function standing(decisions: readonly Decision[]): Reason[] {
-  return decisions
-    .filter(decision => decision.kind !== 'decision')
-    .map(decision => ({decision, why: [`a standing ${decision.kind}`], score: 0}))
+/** Every decision, without a reason of its own: each is short, and each applies to every change it bears on. */
+export function every(decisions: readonly Decision[]): Reason[] {
+  return decisions.map(decision => ({decision, why: [], score: 0}))
 }
 
 /** Joins selections, keeping the first-listed order and every reason. */
@@ -97,72 +92,46 @@ export function visible(decision: Decision, includeSuperseded: boolean): boolean
   return includeSuperseded || decision.status !== 'superseded'
 }
 
-// The invariants list in .decisions/README.md
+/**
+ * Files that write a record's ID without citing one of this repository's records: the decisions projection's and the
+ * tools tests' synthetic records, and a snapshot corpus whose bytes its goldens fix.
+ */
+export const citationExempt = [
+  '.github/projections/decisions/**',
+  'tools/cli/test/**',
+  'packages/extractors/php-public-api/tests/fixtures/corpus/**',
+]
 
-const regionStart = `<!-- generated: ${invariantsRegion.name} -->`
-const regionEnd = `<!-- end generated: ${invariantsRegion.name} -->`
+/**
+ * How a file cites a record: its path, `decision 0201` (or `decisions`, `decision record`; not a date such as
+ * `decision 2026-12-08`), or a `decision:` field, in YAML or JSON.
+ */
+const citation = /\.decisions\/(\d{4})|\b[Dd]ecisions? (?:record )?(\d{4})(?![\d-])|\bdecision["']?: ["']?(\d{4})\b/gu
 
-/** Markdown written in `file`, with its relative links made relative to `to`'s directory instead. */
-export function relink(markdown: string, file: string, to: string): string {
-  const link = (target: string) => posix(relative(dirname(to), join(dirname(file), target)))
-  return markdown.replaceAll(/\]\(([^)\s]+)\)/gu, (whole, target: string) =>
-    /^[a-z][a-z0-9+.-]*:|^#|^\//iu.test(target) ? whole : `](${link(target)})`,
-  )
+/** Each citation in the repository's tracked files of a record `ids` doesn't hold, such as one retired before 0200. */
+export function citationProblems(root: string, ids: ReadonlySet<string>): Problem[] {
+  const pattern = String.raw`\.decisions/[0-9]{4}|[Dd]ecisions? (record )?[0-9]{4}|decision["']?: ["']?[0-9]{4}`
+  const exempt = citationExempt.map(glob => `:(exclude,glob)${glob}`)
+  const found = git(root, ['grep', '-nIE', '-e', pattern, '--', '.', ...exempt]) ?? ''
+  return found
+    .split('\n')
+    .filter(Boolean)
+    .flatMap(line => {
+      const [, file = '', number = '', text = ''] = /^(.*?):(\d+):(.*)$/su.exec(line) ?? []
+      return [...text.matchAll(citation)]
+        .map(match => match[1] ?? match[2] ?? match[3] ?? '')
+        .filter(id => !ids.has(id))
+        .map(id => ({
+          file,
+          line: Number(number),
+          message: `cites decision ${id}, which no record in .decisions/ holds: cite the record that holds it now (the records before 0200 were retired; see .decisions/README.md)`,
+        }))
+    })
 }
 
-/** The invariants as a Markdown list: each accepted one's decision as written, then a link to its record. */
-export function invariantsList(decisions: readonly Decision[]): string {
-  const to = invariantsRegion.file
-  const items = decisions
-    .filter(decision => decision.kind === 'invariant' && decision.status === 'accepted')
-    .toSorted((a, b) => a.id.localeCompare(b.id))
-    .map(
-      decision => `- ${relink(decision.statement, decision.file, to)} ([${decision.id}](${posix(relative(dirname(to), decision.file))}))`,
-    )
-  return items.join('\n')
-}
-
-/** The text between a region's markers, or undefined when the file has none. */
-export function regionText(text: string): string | undefined {
-  const start = text.indexOf(regionStart)
-  const end = text.indexOf(regionEnd)
-  if (start < 0 || end < start) return undefined
-  return text.slice(start + regionStart.length, end).trim()
-}
-
-/** `text` with the region's content replaced. */
-export function withRegion(text: string, content: string): string | undefined {
-  const start = text.indexOf(regionStart)
-  const end = text.indexOf(regionEnd)
-  if (start < 0 || end < start) return undefined
-  return `${text.slice(0, start + regionStart.length)}\n\n${content}\n\n${text.slice(end)}`
-}
-
-const collapse = (text: string) => text.replaceAll(/\s+/gu, ' ').trim()
-
-/** Whether the README lists the invariants the records hold. Line wrapping is the formatter's, so it is ignored. */
-export function regionProblems(root: string, decisions: readonly Decision[]): Problem[] {
-  const text = readText(root, invariantsRegion.file)
-  if (text === undefined) return []
-  const current = regionText(text)
-  if (current === undefined) {
-    return [{file: invariantsRegion.file, line: undefined, message: `has no "${regionStart}" … "${regionEnd}" region for the invariants`}]
-  }
-  if (collapse(current) === collapse(invariantsList(decisions))) return []
-  const line = text.slice(0, text.indexOf(regionStart)).split('\n').length
-  return [
-    {
-      file: invariantsRegion.file,
-      line,
-      message:
-        'the invariants list differs from the kind: invariant records in .decisions/; regenerate it (node tools/scripts/decisions.mjs)',
-    },
-  ]
-}
-
-/** Every problem with the records, then with the list generated from them. For `tools check`. */
+/** Every problem with the records, then every citation of a record that doesn't exist. For `tools check`. */
 export function decisionProblems(root: string, env: NodeJS.ProcessEnv = process.env): {problems: Problem[]; warnings: Problem[]} {
   const loaded = loadDecisions(root, {env})
-  const own = loaded.decisions.filter(decision => decision.source.root === resolve(root))
-  return {problems: [...loaded.problems, ...(loaded.problems.length ? [] : regionProblems(root, own))], warnings: loaded.warnings}
+  const own = new Set(loaded.decisions.filter(decision => decision.source.root === resolve(root)).map(decision => decision.id))
+  return {problems: [...loaded.problems, ...(loaded.problems.length ? [] : citationProblems(root, own))], warnings: loaded.warnings}
 }

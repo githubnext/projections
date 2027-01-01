@@ -99,7 +99,7 @@ public sealed partial class Request
 
         if (failure.FailureMessages.Count > 0)
         {
-            // Its summary as the SDKs' messages (.decisions/0119-producer-words-are-a-catalog-beside-it.md).
+            // Its summary as the SDKs' messages (.decisions/0222-words-chosen-at-the-edge.md).
             var words = new JsonArray();
             foreach (var said in failure.FailureMessages)
             {

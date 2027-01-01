@@ -58,7 +58,7 @@ const cli = Cli.create(cliName, {
 })
 
 cli.command('context', {
-  description: 'One-screen briefing: purpose, areas, toolchains, git state, changed packages and invariants',
+  description: 'One-screen briefing: purpose, areas, toolchains, git state, changed packages and decisions',
   hint: 'Run this first in a new session.',
   output: z.object({
     purpose: z.string(),
@@ -66,8 +66,8 @@ cli.command('context', {
     toolchains: z.array(z.object({name: z.string(), required: z.string(), installed: z.string(), status: z.string()})),
     git: z.object({branch: z.string(), head: z.string(), dirty: z.number(), untracked: z.number(), base: z.string()}),
     changed: z.object({files: z.number(), packages: z.array(z.string()), dependants: z.number(), other: z.number()}),
-    invariants: z.array(z.string()),
-    invariantsSource: z.string(),
+    decisions: z.array(z.string()),
+    decisionsSource: z.string(),
     next,
   }),
   run: () => guard(() => contextReport(root)),

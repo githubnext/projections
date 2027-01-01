@@ -1,5 +1,5 @@
 //! `--theme` on `show`, `compare` and `view screenshot`: the theme images and the `--html` page are drawn in, a built-in
-//! theme's name or a theme seed, as `view --theme` takes one (decision 0122). It takes no color mode: that is
+//! theme's name or a theme seed, as `view --theme` takes one (docs/concepts/themes.md). It takes no color mode: that is
 //! `--color-mode`.
 
 use std::path::Path;

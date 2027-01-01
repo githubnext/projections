@@ -131,7 +131,7 @@ module GitHubNext
 
       # The bytes of the regular file `relative` (repository-relative) under `root`, at most `max_bytes`, never through
       # a symbolic link or junction at any component below `root`, even one swapped in after the path was checked: each
-      # component is opened relative to the directory before it (.decisions/0073-reads-open-relative-to-each-directory.md).
+      # component is opened relative to the directory before it (.decisions/0218-declared-paths-stay-in-the-repository.md).
       def read_beneath(root, relative, max_bytes = Projections::MAX_READ_BYTES)
         parts = segments(relative)
         path = File.join(root, *parts)

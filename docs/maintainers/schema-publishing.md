@@ -110,13 +110,19 @@ workflow announces a release. You can also run it manually from the Actions tab
 — useful for republishing or for the initial publish right after provisioning —
 by choosing the release tag under **Use workflow from** and passing it as `tag`.
 
-The workflow runs three steps:
+The workflow runs three steps in two jobs, so no code from the release runs
+while a job can get the `schemas` environment's OIDC token:
 
-1. **Validate the committed schemas.** It runs
-   `node packages/schemas/scripts/publication.mjs` (the same check `npm test`
-   runs) to verify every `$id` and `$ref` points to the schemas host, every
-   reference resolves, and the committed files match what the TypeBox sources
-   generate.
+1. **Validate and stage the committed schemas.** A job with only read access to
+   the repository runs `node packages/schemas/scripts/publication.mjs` (the same
+   check `npm test` runs) to verify every `$id` and `$ref` points to the schemas
+   host, every reference resolves, and the committed files match what the
+   TypeBox sources generate. It stages the files to publish and uploads them as
+   the run's `schemas` artifact.
+
+The publish job, in the `schemas` environment, checks out nothing: it downloads
+that artifact, signs in to Azure and uploads the files.
+
 2. **Upload immutable snapshots.** Each schema is uploaded to
    `<name>/v<major>/<release>.json` with a one-year immutable cache header.
    Snapshots are never overwritten — if a snapshot already exists with different

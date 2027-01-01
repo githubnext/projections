@@ -64,10 +64,10 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
   [share it](guides/share-an-extractor.md) as a package or a built-in.
   [Keep an extractor safe](guides/extractor-safety.md) lists what every
   extractor must do with the revision, programs, the network and what it shares.
-  To add a team's conventions to `openapi-spec` without a toolchain,
+  To add a team's conventions to a built-in without a toolchain,
   [customize it with a Starlark script](guides/starlark-scripts.md)
-  (experimental). Keep the
-  [TypeScript extractor SDK API](reference/typescript-extractor-sdk.md), the
+  (experimental), with the [built-in's module](guides/starlark-modules.md). Keep
+  the [TypeScript extractor SDK API](reference/typescript-extractor-sdk.md), the
   [extractor SDK API](reference/extractor-sdk.md) (Rust), the
   [Go extractor SDK API](reference/go-extractor-sdk.md), the
   [Python extractor SDK API](reference/python-extractor-sdk.md), the
@@ -158,6 +158,7 @@ single renderer and comparator can work for all of them:
 - Maintainer guides cover [merging](maintainers/merging.md),
   [the `last-known-good` branch](maintainers/last-known-good.md),
   [releasing](maintainers/releasing.md),
+  [recovering a failed release](maintainers/release-recovery.md),
   [scheduled removals](maintainers/scheduled-removals.md),
   [npm publishing](maintainers/npm-publishing.md),
   [NuGet publishing](maintainers/nuget-publishing.md),

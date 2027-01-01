@@ -155,6 +155,7 @@ jobs:
       - uses: actions/setup-node@v6.5.0
         with:
           node-version-file: .node-version
+          package-manager-cache: false
           # No registry-url: setup-node would then write an .npmrc that authenticates with NODE_AUTH_TOKEN. Trusted
           # publishing needs no token, and token publishing configures its own below.
       - name: Check the version

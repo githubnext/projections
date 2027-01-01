@@ -55,6 +55,7 @@ jobs:
       - uses: actions/setup-node@v6.5.0
         with:
           node-version-file: .node-version
+          package-manager-cache: false
       - name: Move the tag
         shell: bash
         env:

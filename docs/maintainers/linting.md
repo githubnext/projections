@@ -406,3 +406,24 @@ tag because the lockfile pins its commit, and the findings in the generated
 `release.yml`, which can't be edited by hand, ignored at their exact locations.
 Regenerating `release.yml` moves them, so the job fails until they're reviewed
 and the locations updated.
+
+One rule is the repository's own: a job that holds credentials restores no
+cache. A cache is shared by the repository's runs, pull requests' included, so a
+job with credentials that restored one would run what another run saved.
+`npm run check:workflow-caches` (`tools/scripts/check-workflow-caches.mjs`, a
+`tools check --fast` gate) finds each job that runs in an environment, whose
+token can write or reads a secret. Its permissions are its own, else its
+workflow's, else those of the job that calls its reusable workflow; a job that
+nothing sets permissions for gets the repository's default, which may write. In
+each such job, no step restores or saves a cache (`actions/cache`,
+`Swatinem/rust-cache` or any action whose repository's name has `cache` in it),
+and every setup action sets its caching off explicitly, even where off is its
+default, so that a later version, or a `packageManager` field in `package.json`,
+can't turn it on: `package-manager-cache: false` for `actions/setup-node`, for
+example. The script's `setups` table holds each setup action's switch, as read
+from its `action.yml` at the locked version, and a setup action missing from it
+fails until it's added. The check follows a job into the local composite actions
+it runs and the reusable workflows it calls, and reports each problem at its
+line there. A job that needs both a cache and a credential becomes two jobs:
+`ci.yml`'s `dollarlint` restores its caches with a read-only token and hands its
+SARIF to `dollarlint-sarif`, which uploads it.

@@ -151,6 +151,13 @@ export const gates: Gate[] = [
     fix: 'node tools/scripts/check-machines.mjs --update',
   },
   {
+    name: 'workflow-caches',
+    fast: true,
+    description:
+      'No job that holds credentials restores a cache, and its setup actions set their caching off (npm run check:workflow-caches)',
+    plan: () => ({commands: [npm('run', '--silent', 'check:workflow-caches')]}),
+  },
+  {
     name: 'built-ins',
     fast: true,
     description:

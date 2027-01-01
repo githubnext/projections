@@ -80,7 +80,7 @@ const text = [
   "Each case of the CI planner's table (`tools/cli/test/ci-plan.cases.json`), with what a pull request of that change runs",
   '(or the event, draft or release branch it names). A case of several files planned one at a time shows its first.',
   '[How the CI planner decides](ci-rules.md) explains the rules, and `npm run tools -- ci explain <files>` explains',
-  'any change. Every pull request also runs `changes`, `dollarlint`, `release-fragments`, `dependency-review` and `ci-ok`.',
+  'any change. Every pull request also runs `changes`, `dollarlint` (with `dollarlint-sarif`, except from forks), `release-fragments`, `dependency-review` and `ci-ok`.',
   "Without macOS, Windows and WebKit (the rules' `platforms`), the browser suites run in Chromium alone.",
   '',
   '## Pull requests',

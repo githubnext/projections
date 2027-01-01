@@ -1,0 +1,31 @@
+name: dollarlint
+description: Every JSON, YAML and TOML file against its schema (.dollarlint.toml), its findings kept as SARIF in the dollarlint-sarif artifact for ci.yml's dollarlint-sarif job to upload
+runs:
+  using: composite
+  steps:
+    # .oxfmtrc.json's schema is the one in the installed oxfmt package.
+    - uses: actions/setup-node@v6.5.0
+      with: {node-version-file: .node-version, cache: npm, cache-dependency-path: package-lock.json}
+    - shell: bash
+      run: npm ci --ignore-scripts --no-audit --no-fund
+    # Remote schemas (SchemaStore and the others .dollarlint.toml allows), fetched at most once a day.
+    - id: day
+      shell: bash
+      run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@v6.1.0
+      with:
+        path: ~/.cache/dollarlint
+        key: dollarlint-schemas-${{ steps.day.outputs.day }}
+        restore-keys: dollarlint-schemas-
+    - uses: dollarlint/dollarlint@v0.1.29
+      with:
+        format: sarif
+        output: ${{ runner.temp }}/dollarlint.sarif
+    # Kept even when the check fails, and from forks too: only the dollarlint-sarif job decides whether to upload it.
+    - if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@v7.0.2
+      with:
+        name: dollarlint-sarif
+        path: ${{ runner.temp }}/dollarlint.sarif
+        if-no-files-found: error
+        retention-days: 1

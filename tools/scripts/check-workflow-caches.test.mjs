@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {check, credentials} from './check-workflow-caches.mjs'
+import {violations} from './check-workflow-caches/setups.mjs'
+
+/** An Actions expression around `text`, built so that ESLint reads no template string in it. */
+const expression = text => ['$', '{{ ', text, ' }}'].join('')
+
+test('a setup action in a credentialed job sets its caching off explicitly, and no cache action runs', () => {
+  const messages = (name, inputs) => violations(name, inputs).map(({message}) => message)
+  assert.deepEqual(messages('actions/setup-node', {'node-version': 26}), ['actions/setup-node needs package-manager-cache: false'])
+  assert.deepEqual(messages('actions/setup-node', {'package-manager-cache': 'False'}), [])
+  assert.deepEqual(messages('actions/setup-node', {'package-manager-cache': false, cache: 'npm'}), [
+    'actions/setup-node sets cache, which turns its cache on',
+  ])
+  assert.deepEqual(messages('actions/setup-go', {cache: expression('inputs.cache')}), ['actions/setup-go needs cache: false'])
+  assert.deepEqual(messages('gradle/actions/setup-gradle', {'cache-disabled': true}), [])
+  assert.deepEqual(messages('actions/setup-python', {}), [])
+  assert.deepEqual(messages('actions/setup-python', {cache: 'pip'}), ['actions/setup-python sets cache, which turns its cache on'])
+  assert.deepEqual(messages('hashicorp/setup-terraform', {}), [])
+  assert.deepEqual(messages('actions/checkout', {}), [])
+  assert.deepEqual(messages('actions/cache/restore', {}), ['actions/cache/restore restores or saves a cache'])
+  assert.deepEqual(messages('swatinem/rust-cache', {}), ['swatinem/rust-cache restores or saves a cache'])
+  assert.match(messages('example/setup-thing', {})[0], /isn't in the setups table .*: read its cache inputs/u)
+})
+
+test('a job holds credentials through an environment, a token that can or may write, or a secret', () => {
+  assert.match(credentials({environment: {name: 'npm'}}, {permissions: {}}), /npm environment/u)
+  assert.match(credentials({permissions: {'id-token': 'write'}}), /can write id-token/u)
+  assert.match(credentials({}, {permissions: 'write-all'}), /can write \*/u)
+  assert.match(credentials({}, {}), /nothing sets its permissions/u)
+  assert.match(credentials({}, {}, {permissions: {contents: 'write'}, caller: 'a.yml’s call job'}), /write contents, from a/u)
+  assert.equal(credentials({permissions: {contents: 'read'}}, {}, {permissions: {contents: 'write'}}), undefined)
+  assert.equal(credentials({permissions: {}, steps: [{env: {TOKEN: expression('secrets.GITHUB_TOKEN')}}]}), undefined)
+  assert.match(credentials({permissions: {}, steps: [{env: {KEY: expression('secrets.DEPLOY_KEY')}}]}), /secret DEPLOY_KEY/u)
+})
+
+test('composite actions and reusable workflows a credentialed job runs are checked, at their own lines', () => {
+  const files = {
+    '.github/workflows/a.yml': [
+      'on: push',
+      'permissions: {contents: read}',
+      'jobs:',
+      '  read:',
+      '    steps:',
+      '      - uses: actions/cache@v6',
+      '  publish:',
+      '    environment: npm',
+      '    steps:',
+      '      - uses: $/.github/actions/setup',
+      '  call:',
+      '    permissions: {contents: write}',
+      '    uses: ./.github/workflows/b.yml',
+      '',
+    ].join('\n'),
+    '.github/workflows/b.yml': [
+      'on: workflow_call',
+      'jobs:',
+      '  inherits:',
+      '    steps:',
+      '      - uses: actions/setup-dotnet@v6',
+      '        with: {cache: true}',
+      '  narrows:',
+      '    permissions: {contents: read}',
+      '    steps:',
+      '      - uses: Swatinem/rust-cache@v2',
+      '',
+    ].join('\n'),
+    '.github/actions/setup/action.yml': [
+      'runs:',
+      '  using: composite',
+      '  steps:',
+      '    - uses: actions/setup-node@v6',
+      '      with: {package-manager-cache: false}',
+      '    - uses: actions/cache/save@v6',
+      '',
+    ].join('\n'),
+  }
+  const problems = check(['.github/workflows/a.yml', '.github/workflows/b.yml'], file => files[file])
+  assert.deepEqual(
+    problems.map(({file, line, message}) => `${file}:${line}: ${message.split(':')[0]}`),
+    [
+      '.github/actions/setup/action.yml:6: actions/cache/save restores or saves a cache',
+      '.github/workflows/b.yml:6: actions/setup-dotnet needs cache',
+    ],
+  )
+  assert.match(
+    problems[1].message,
+    /b\.yml's inherits job holds credentials \(its token can write contents, from \.github\/workflows\/a\.yml's call job\)/u,
+  )
+})

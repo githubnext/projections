@@ -542,6 +542,23 @@ catalogs (its definitions and custom renderers), the CLI offers the same check.
 error; a mismatched argument is an error; a pseudo-locale generated from the
 English is complete.
 
+**Landed for this repository.** `tools check` runs the message catalogs gate
+(`npm run check:message-catalogs`, `tools/scripts/check-message-catalogs.mjs`)
+over each owner's English and translations: the kit's `kitMessages` and host
+core's `hostMessages`, read from their build, with each translation a module
+beside its English named after its locale (`messages.fr.ts`, whose one export is
+its catalog); and the producers' `messages/<locale>.json` (the CLI's, the rules
+comparator's and the extractor SDKs'), English `en.json`. It fails on English or
+a translation that isn't MF2, a translation of an ID its English lacks or with
+other arguments than its English's (`messageArguments`), and a noun without
+`other`, and reports each message that falls back to English with each
+language's share translated. A `messages/en.json` in `packages/` that no owner
+registers is an error too. Adding an owner, such as a built-in renderer once it
+has a catalog, is one entry in the script's list. Not yet checked: an English
+message missing for an ID in use, and a noun's missing case, variant or trait,
+which need the IDs and nouns messages use. The CLI's check of a repository's own
+catalogs (its definitions' and custom renderers') awaits a decision.
+
 ## Functions
 
 A message's grammar is the translator's: its text, its punctuation, its

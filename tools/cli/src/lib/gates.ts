@@ -3,6 +3,7 @@ import type {Affected} from './affected.ts'
 import {TOOLS} from './invocation.ts'
 import {cliBinary, unmet} from './needs.ts'
 import {linkProblems} from './links.ts'
+import {messageCatalogsGate} from './message-catalogs-gate.ts'
 import {decisionProblems} from './decisions.ts'
 import {ecosystemGates} from './ecosystem-gates.ts'
 import {affectedCrates, serdeJsonGate} from './rust-gates.ts'
@@ -294,6 +295,7 @@ export const gates: Gate[] = [
         : {commands: [npm('run', '--silent', 'check:notices')]},
   },
   serdeJsonGate,
+  messageCatalogsGate,
   {
     name: 'comparators',
     description: 'Comparator files and docs examples against the schema and the rules interpreter (npm run check:comparators)',

@@ -55,23 +55,27 @@ function renderedModules(output: Awaited<ReturnType<typeof build>>) {
     .map(([id]) => id)
 }
 
+/** The Engine's validators, code schemasafe generates, which a script bundles from the Engine's own files. */
+const validatorsModule = /[\\/]artifacts[\\/]validators\.js$/u
+
 /**
  * The third-party notices of an exported page (`projections show|compare --html|--pr-artifact`), which the CLI writes
- * into it after Projections' own license: the npm packages and fonts its script and the Engine's Worker include (from
- * their `modules`), the shadcn/ui components the host copies in, the Engine's generated validators (schemasafe), the
- * crates the Wasm Engine and default comparator compile in, and the built-in renderer bundles'. Each license text
+ * into it after Projections' own license: the npm packages and fonts its scripts include (from their `modules`),
+ * schemasafe when they include the Engine's validators, the shadcn/ui components the host copies in, the crates the
+ * Wasm Engine and default comparator compile in when the page runs them (`wasm`: an `--html` page; a pull request
+ * artifact page carries the CLI's Engine's answers instead), and the built-in renderer bundles'. Each license text
  * appears once, after every package it covers. `projections licenses` prints the Inspector's own notices instead,
  * which cover the whole executable.
  */
-async function pageNotices(modules: readonly string[]) {
-  // The Engine's validators are code schemasafe generates, which the page script bundles from the Engine's own files.
+async function pageNotices(modules: readonly string[], wasm: boolean) {
   const schemasafe = createRequire(import.meta.resolve('@githubnext/projections-engine/artifacts')).resolve(
     '@exodus/schemasafe/package.json',
   )
+  const engine = new URL('./THIRD_PARTY_NOTICES.wasm.txt', import.meta.resolve('@githubnext/projections-engine/engine.wasm'))
   return groupNotices('Third-party software in this page.', [
-    bundleNotices('', [...modules, schemasafe]),
+    bundleNotices('', modules.some(id => validatorsModule.test(id)) ? [...modules, schemasafe] : modules),
     await shadcnNotice(),
-    await readFile(new URL('./THIRD_PARTY_NOTICES.wasm.txt', import.meta.resolve('@githubnext/projections-engine/engine.wasm')), 'utf8'),
+    wasm ? await readFile(engine, 'utf8') : '',
     await rendererNotices({packages: rendererPackages, from: import.meta.url}),
   ])
 }
@@ -172,7 +176,7 @@ export default defineConfig({
       name: 'projections-export-page',
       apply: 'build',
       async closeBundle() {
-        const modules: string[] = []
+        const modules = new Map<string, string[]>()
         for (const [entry, name] of [
           [fileURLToPath(new URL('./src/export/page.ts', import.meta.url)), 'page'],
           [fileURLToPath(new URL(`${outDir}/engine/worker-entry.js`, import.meta.url)), 'engine-worker'],
@@ -211,9 +215,15 @@ export default defineConfig({
               },
             },
           })
-          modules.push(...renderedModules(output))
+          modules.set(name, renderedModules(output))
         }
-        await writeFile(fileURLToPath(new URL(`${outDir}/export/THIRD_PARTY_NOTICES.txt`, import.meta.url)), await pageNotices(modules))
+        const page = modules.get('page') ?? []
+        // An `--html` page runs the Engine in its Worker; a pull request artifact page has neither.
+        const notices = [
+          ['THIRD_PARTY_NOTICES.txt', await pageNotices([...page, ...(modules.get('engine-worker') ?? [])], true)],
+          ['THIRD_PARTY_NOTICES.pr-artifact.txt', await pageNotices(page, false)],
+        ]
+        for (const [file, text] of notices) await writeFile(fileURLToPath(new URL(`${outDir}/export/${file}`, import.meta.url)), text)
       },
     },
   ],

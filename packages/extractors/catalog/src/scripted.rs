@@ -136,6 +136,11 @@ const SCRIPTED: &[Scripted] = &[
         collect: projections_extractor_code_statistics::collect_script,
     },
     Scripted {
+        id: projections_extractor_repository_map::ID,
+        module: projections_extractor_repository_map::SCRIPT_MODULE,
+        collect: projections_extractor_repository_map::collect_script,
+    },
+    Scripted {
         id: projections_extractor_command_output::ID,
         module: projections_extractor_command_output::SCRIPT_MODULE,
         collect: projections_extractor_command_output::collect_script,

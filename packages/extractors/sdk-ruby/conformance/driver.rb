@@ -3,7 +3,7 @@
 # The Ruby SDK's conformance driver (docs/contracts/extractors.md#conformance): reads one case, `{"family", "case"}`,
 # on stdin and writes `{"value"}` or `{"error"}` on stdout. Every case runs in this process through the SDK's public
 # API, which reads a request from any stream and writes to any, except a result case, which runs as an extractor runs,
-# in a process of its own whose stdout a child shares. Not part of the gem.
+# in a process of its own whose stdout a child shares, and a started case, which runs as one too. Not part of the gem.
 
 require "open3"
 require "rbconfig"
@@ -20,7 +20,10 @@ module Conformance
   # The argument that runs this driver as a result case's extractor.
   RESULT = "--result"
 
-  # The environment variable a result case's extractor reads its case from.
+  # The argument that runs this driver as a started case's extractor.
+  STARTED = "--started"
+
+  # The environment variable a result or started case's extractor reads its case from.
   CASE = "PROJECTIONS_CONFORMANCE_CASE"
 
   module_function
@@ -256,6 +259,31 @@ module Conformance
     puts printed["after"] if printed.key?("after")
   end
 
+  # A started case, run as the runner runs an extractor, with `PROJECTIONS_REPORT_STARTED=1` when the case reports
+  # (and without it otherwise): its exit status and the document it wrote.
+  def started(given)
+    reporting = given["report"] ? "1" : nil
+    environment = {CASE => Projections::Json.generate(given), Projections::Launch::REPORT_STARTED => reporting}
+    stdin = Projections::Json.generate(given["stdin"])
+    stdout, _, status = Open3.capture3(environment, RbConfig.ruby, __FILE__, STARTED, stdin_data: stdin, binmode: true)
+    {"exit" => status.exitstatus, "document" => Projections::Json.parse(stdout.force_encoding(Encoding::UTF_8))}
+  rescue Projections::Json::ParseError => error
+    raise "the extractor wrote no document: #{error.message} (#{stdout.inspect})"
+  end
+
+  # A started case's extractor: it runs each of the case's tools with the SDK's tool runner, in the project's
+  # directory, given its purpose when it has one, then publishes an extraction with no items; the first tool that
+  # fails fails it.
+  def starting(given)
+    Projections.run do |request|
+      given["tools"].each do |tool|
+        command = tool["command"]
+        request.run(command.first, command.drop(1), purpose: tool["purpose"], require_trust: false)
+      end
+      {}
+    end
+  end
+
   FAMILIES = {
     "protocol" => method(:protocol),
     "scope-globs" => method(:protocol),
@@ -263,6 +291,7 @@ module Conformance
     "contract" => method(:contract),
     "failures" => method(:failures),
     "result" => method(:result),
+    "started" => method(:started),
     "tokens" => method(:tokens),
     "composition" => method(:composition)
   }.freeze
@@ -281,6 +310,8 @@ end
 
 if ARGV.first == Conformance::RESULT
   Conformance.publishing(GitHubNext::Projections::Json.parse(ENV.fetch(Conformance::CASE)))
+elsif ARGV.first == Conformance::STARTED
+  Conformance.starting(GitHubNext::Projections::Json.parse(ENV.fetch(Conformance::CASE)))
 else
   $stdout.binmode.write(GitHubNext::Projections::Json.generate(Conformance.answer))
 end

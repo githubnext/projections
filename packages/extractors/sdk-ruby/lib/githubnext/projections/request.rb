@@ -389,7 +389,7 @@ module GitHubNext
         finished = finish(extraction)
         document = finished.to_h
         document["warnings"] = @warnings.map(&:as_json) unless @warnings.empty?
-        text = Json.generate(document)
+        text = Json.generate(Starts.reported(document))
         target = Publishing.target(@json)
         if target && text.bytesize > target[:max_bytes]
           # More than the runner reads: the extractor fails saying so instead, in the shared words.

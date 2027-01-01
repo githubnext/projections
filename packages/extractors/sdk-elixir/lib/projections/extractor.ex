@@ -124,7 +124,13 @@ defmodule Projections.Extractor do
     # mustn't keep the report from being written.
     try do
       warnings = if request, do: Request.warnings(request), else: []
-      report = JSON.encode!(Publishing.report(summary, first, warnings, words))
+
+      report =
+        summary
+        |> Publishing.report(first, warnings, words)
+        |> Projections.Launch.reported()
+        |> JSON.encode!()
+
       Publishing.publish(Publishing.target(request), report, stdout)
     catch
       _kind, unpublished ->

@@ -9,7 +9,7 @@
 //! built-in writes.
 
 use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Context, Diagnostic, Failed, Scratch, exported, fail, numbers, programs, take_warnings};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Scratch, exported, fail, launch, numbers, programs, take_warnings};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
@@ -72,6 +72,11 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     if let Some(fields) = request.as_object_mut() {
         fields.remove("result");
     }
+    // The program reports what it started (its Git and tools) beside its extraction or failure report when this extractor
+    // does.
+    if launch::reporting() {
+        environment.insert(launch::REPORT_STARTED.to_owned(), "1".to_owned());
+    }
     let output = cx
         .tool(php.to_string_lossy())
         .args(OPTIONS)
@@ -89,6 +94,7 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
         for warning in take_warnings(object) {
             cx.warn(warning);
         }
+        launch::adopt_reported(object);
     }
     numbers::read_written(&mut value);
     let value = exported(value, program.schema)?;

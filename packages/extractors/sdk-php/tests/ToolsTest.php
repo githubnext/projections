@@ -7,6 +7,8 @@ namespace GitHubNext\Projections\Extractor\Tests;
 use GitHubNext\Projections\Extractor\Contract;
 use GitHubNext\Projections\Extractor\FailureSummary;
 use GitHubNext\Projections\Extractor\Json;
+use GitHubNext\Projections\Extractor\Launch;
+use GitHubNext\Projections\Extractor\Publishing;
 use GitHubNext\Projections\Extractor\Request;
 use GitHubNext\Projections\Extractor\StageFailedException;
 use GitHubNext\Projections\Extractor\Summaries;
@@ -72,6 +74,33 @@ final class ToolsTest
     public function testAToolThatIsntThereDoesntStart(): void
     {
         Assert::throws(ToolNotStartedException::class, 'Could not start projections-no-such-tool', static fn () => self::request(true)->run('projections-no-such-tool'));
+    }
+
+    public function testALaunchIsRecordedWithHowItEndedAndReportedOnlyWhenTheRunnerAsks(): void
+    {
+        self::php(self::request(true), 'exit(0);');
+        $ran = Launch::started()[array_key_last(Launch::started())];
+        Assert::same(['program' => PHP_BINARY, 'directory' => sys_get_temp_dir(), 'outcome' => 'exited', 'exitCode' => 0], $ran);
+        $launch = Launch::start([PHP_BINARY, '-n', '-r', 'sleep(5);'], [], $pipes, ' Waiting ');
+        $launch->stop();
+        Assert::same(-1, $launch->close());
+        $stopped = Launch::started()[array_key_last(Launch::started())];
+        Assert::same(['Waiting', 'stopped'], [$stopped['purpose'], $stopped['outcome']]);
+        Assert::throws(ToolNotStartedException::class, 'Could not start projections-no-such-tool', static fn () => self::request(true)->run('projections-no-such-tool', purpose: 'Listing'));
+        $missing = Launch::started()[array_key_last(Launch::started())];
+        Assert::same(['projections-no-such-tool', 'Listing', 'not-started', true], [$missing['program'], $missing['purpose'], $missing['outcome'], $missing['reason'] !== '']);
+        $reported = getenv(Launch::REPORT_STARTED);
+        try {
+            putenv(Launch::REPORT_STARTED);
+            Assert::same("{\"protocolVersion\":0}\n", Publishing::withStarted("{\"protocolVersion\":0}\n"));
+            putenv(Launch::REPORT_STARTED . '=1');
+            foreach (["{\"protocolVersion\":0}\n", '{}'] as $document) {
+                $started = json_decode(Publishing::withStarted($document), true)['started'];
+                Assert::same($missing, $started[array_key_last($started)], $document);
+            }
+        } finally {
+            putenv($reported === false ? Launch::REPORT_STARTED : Launch::REPORT_STARTED . '=' . $reported);
+        }
     }
 
     public function testAToolThatClosesItsOutputStillReadsAllOfItsInput(): void

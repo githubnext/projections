@@ -43,7 +43,8 @@ enum ToolRunner {
     /// Runs `tool` with `arguments` in `directory` with exactly `environment`, writing `input` to it. Stdout is bounded
     /// to `limit` bytes (at most ``Contract/maxStdout``): a tool that writes more fails, saying how much it wrote,
     /// counted up to ``Contract/maxStdout``, and that its command's own limit was `limit` when `extractionLimit` is set.
-    /// Only the last ``Contract/maxStderr`` bytes of stderr are kept.
+    /// Only the last ``Contract/maxStderr`` bytes of stderr are kept. It starts through ``Launch``, recorded for
+    /// `purpose` (nil for none) with how it ended.
     static func run(
         _ tool: String,
         _ arguments: [String],
@@ -51,7 +52,8 @@ enum ToolRunner {
         input: Data,
         environment: [String: String],
         limit: Int,
-        extractionLimit: Int?
+        extractionLimit: Int?,
+        purpose: String? = nil
     ) throws -> ToolOutput {
         let bounded = max(0, min(limit, Contract.maxStdout))
         // By scalar: a NUL followed by a combining mark is one character to Swift, but still ends a C string.
@@ -61,26 +63,27 @@ enum ToolRunner {
         }
         // A name without a path is the tool's own PATH's to find, as every SDK finds it, never this process's.
         guard let program = ToolPath.resolved(tool, environment: environment, directory: directory) else {
+            Launch.notStarted(
+                tool, purpose: purpose, directory: directory, reason: "No program named \(tool) on the tool's PATH")
             throw ToolError(tool: tool, reason: .notStarted)
         }
         ignoreBrokenPipes()
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: program)
-        process.arguments = arguments
-        process.environment = environment
-        process.currentDirectoryURL = URL(fileURLWithPath: directory, isDirectory: true)
         let stdin = Pipe()
         let stdout = Pipe()
         let stderr = Pipe()
-        process.standardInput = stdin
-        process.standardOutput = stdout
-        process.standardError = stderr
-        let ended = ProcessExit(process)
+        let launch: Launch
         do {
-            try process.run()
+            launch = try Launch.start(
+                program, arguments, directory: directory, environment: environment, purpose: purpose
+            ) { process in
+                process.standardInput = stdin
+                process.standardOutput = stdout
+                process.standardError = stderr
+            }
         } catch {
             throw ToolError(tool: tool, reason: .notStarted, underlyingError: error)
         }
+        let process = launch.process
         // The child has its ends: this process keeps only its own, so each pipe ends when the child's does.
         try? stdin.fileHandleForReading.close()
         try? stdout.fileHandleForWriting.close()
@@ -95,6 +98,7 @@ enum ToolRunner {
         }
         ToolRunner.thread(in: pipes) {
             read(stdout.fileHandleForReading, limit: bounded, into: written) {
+                launch.stopped()
                 stop(process)
             }
         }
@@ -102,7 +106,7 @@ enum ToolRunner {
             tail.store(ToolRunner.tail(stderr.fileHandleForReading, maximum: Contract.maxStderr))
         }
         pipes.wait()
-        ended.wait()
+        launch.wait()
         try? stdout.fileHandleForReading.close()
         try? stderr.fileHandleForReading.close()
         let (output, count) = written.taken()

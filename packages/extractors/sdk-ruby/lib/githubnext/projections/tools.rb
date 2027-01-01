@@ -330,7 +330,10 @@ module GitHubNext
         end
 
         program = program(tool, environment, directory)
-        raise ToolNotStartedError.new(tool, purpose) if program.nil?
+        if program.nil?
+          Starts.not_started(tool, purpose, directory, "No #{tool} on the tool environment's PATH")
+          raise ToolNotStartedError.new(tool, purpose)
+        end
 
         check_batch_arguments(program, arguments) if Gem.win_platform?
         limit = limit.clamp(0, MAX_STDOUT)
@@ -359,9 +362,10 @@ module GitHubNext
         stdout_read, stdout_write = IO.pipe
         stderr_read, stderr_write = IO.pipe
         begin
-          pid = Process.spawn(environment, [program, tool], *arguments, chdir: directory, unsetenv_others: true,
-                                                                        in: stdin_read, out: stdout_write,
-                                                                        err: stderr_write, close_others: true)
+          launched = Launch.spawn(environment, [program, tool], *arguments, purpose:, chdir: directory,
+                                                                            unsetenv_others: true, in: stdin_read,
+                                                                            out: stdout_write, err: stderr_write,
+                                                                            close_others: true)
         rescue SystemCallError, ArgumentError
           [stdin_read, stdin_write, stdout_read, stdout_write, stderr_read, stderr_write].each(&:close)
           raise ToolNotStartedError.new(tool, purpose)
@@ -372,10 +376,10 @@ module GitHubNext
         if output[:counted] > MAX_STDOUT
           # Past the most anything reads, stop the tool rather than wait on a full pipe, and close the pipe: a child the
           # tool started, still writing to it (and holding stderr), stops on a broken pipe rather than waiting forever.
-          Process.kill(:KILL, pid)
+          launched.stop(:KILL)
           stdout_read.close
         end
-        _, status = Process.wait2(pid)
+        status = launched.wait
         if output[:counted] > MAX_STDOUT && !threads.all? { |thread| thread.join(OVERFLOW_GRACE_SECONDS) }
           # A child it started still holds stdin or stderr: stop writing and reading them rather than wait on it.
           [stdin_write, stderr_read].each(&:close)

@@ -126,7 +126,8 @@ Extractor::run(function (Request $request): Extraction {
 
 The extraction is finished first (its items checked and in order, the subject's presence filled in, the warnings
 beside it) and published where the runner asked for it. Every error is a
-failure report instead, with the warnings so far: an `ExtractorFailedException` (`Extractor::fail`) as it says, any
+failure report instead, with the warnings so far (each document with the programs the SDK started, `started`, when
+the runner asks: `Launch`): an `ExtractorFailedException` (`Extractor::fail`) as it says, any
 other in the SDK's words alone (which stage failed, how a tool `Request::run` ran ended, or the error's class), never
 its message, which can hold a tool's output or a secret. The whole error goes to stderr, the run's log, and the
 extractor exits with status 1. **To share why, throw `Extractor::fail` with a reason in your own words**, keeping tool
@@ -213,6 +214,36 @@ escaped that it leaves alone and every float in the fewest digits that read back
 | `Json::set()` | `public static function set(array $fields, array $others = []): object` | A JSON object of the `fields` that are set (not null), in their order, then each of `others` they don't name. |
 | `Json::string()` | `public static function string(mixed $value): ?string` | `value` when it is a string, else null. |
 | `Json::tree()` | `public static function tree(mixed $value): mixed` | `value` as the JSON value it writes, decoded: what the runner reads of it, each `ExactNumber` in it kept. |
+
+### `Launch`
+
+```php
+final class Launch
+```
+
+The PHP SDK starts programs through one recorded place, so a run lists what that code started: `Launch::start`, which
+the tool runner (`Request::run`) and the SDK's own Git start theirs through. Each start is recorded (`Launch::started`):
+the program as started, the purpose its code gave, the directory it ran in and how it ended. When the runner asks
+(`Launch::REPORT_STARTED`), the extractor reports the record beside its extraction or failure report as `started`
+(docs/contracts/extractor-started.md), which the runner adds to its own. The record is an audit trail of that code,
+not a guarantee: what those programs start, and what third-party libraries start internally, is invisible to it.
+
+Run a tool with `Request::run`; use `Launch::start` only for what that can't run, such as a program the extractor
+speaks to while it runs.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Launch::close()` | `public function close(): int` | Waits for the program to end and closes it, as `proc_close` does (close the pipes you read first): its exit code, or -1 when it ended without one. |
+| `Launch::MAX_STARTED` | `public const int MAX_STARTED = 100` | The most starts one extraction reports: the latest, as a run's log keeps the latest. |
+| `Launch::notStarted()` | `public static function notStarted(string $program, ?string $purpose, ?string $directory, string $reason): void` | Records that `program`, for `purpose` in `directory` (this process's when null), couldn't start, for `reason`: refused by a lookup of the extractor's own before it reached `start`. |
+| `Launch::process()` | `public function process(): mixed` | The process, as `proc_open` gave it: to read more of it than these methods say. End it only through them (`close`), so the record says how it ended. |
+| `Launch::REPORT_STARTED` | `public const string REPORT_STARTED = 'PROJECTIONS_REPORT_STARTED'` | The variable the runner sets, to `1`, when it reads `started` beside the extraction or failure report: without it, an extractor reports nothing, as a runner that doesn't read the name would reject it. |
+| `Launch::reporting()` | `public static function reporting(): bool` | Whether the runner asked for `started`: `REPORT_STARTED` is `1`. |
+| `Launch::start()` | `public static function start(array $command, array $descriptors, ?array &$pipes, ?string $purpose = null, ?string $directory = null, ?array $environment = null, array $options = [], ?string $program = null): self` | Starts `command` (an argument list, never run through a shell), as `proc_open` does with `descriptors`, `pipes`, `directory`, `environment` and `options`, for `purpose`, recorded as started: its program as `program` names it (the file the extractor found for `command[0]`, when it found one), else as `command[0]` names it, and its directory, this process's when `directory` is null. A command that doesn't start is recorded with why, and throws. |
+| `Launch::started()` | `public static function started(): array` | The programs this process started, oldest first, as `started` carries them: at most `MAX_STARTED`, the latest. Each has its `program`, its `purpose` (absent when its code gave none), its absolute `directory` and its `outcome`: `running` (not seen to end), `exited` with its `exitCode`, `ended` without one (a signal) or `not-started`, each with a `reason`, or `stopped` by the code that started it. |
+| `Launch::status()` | `public function status(): array` | `proc_get_status` of the program, the record saying how it ended once it has: once it has, its `exitcode`, `signaled` and `termsig` are those of the status that first said so, every time. |
+| `Launch::stop()` | `public function stop(int $signal = self::SIGTERM): void` | Stops the program with `signal`, as `proc_terminate` does, recorded as stopped by the code that started it (it wrote too much, or isn't needed any more). Close it after. |
+| `Launch::wait()` | `public function wait(): array` | Waits for the program to end, which the record says: its last status. |
 
 ### `Pipeline`
 

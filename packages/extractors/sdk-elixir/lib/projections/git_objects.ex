@@ -155,6 +155,8 @@ defmodule Projections.GitObjects do
   defp closed(%{port: nil} = state), do: state
 
   defp closed(state) do
+    Projections.Launch.stopped(state.port)
+
     try do
       Port.close(state.port)
     rescue
@@ -166,8 +168,10 @@ defmodule Projections.GitObjects do
 
   @impl true
   # The batch ended: the next read starts another.
-  def handle_info({port, {:exit_status, _status}}, %{port: port} = state),
-    do: {:noreply, %{state | port: nil}}
+  def handle_info({port, {:exit_status, status}}, %{port: port} = state) do
+    Projections.Launch.exited(port, status)
+    {:noreply, %{state | port: nil}}
+  end
 
   # The request's owner ended, and the request with it.
   def handle_info({:DOWN, _ref, :process, owner, _reason}, %{owner: owner} = state),
@@ -175,25 +179,30 @@ defmodule Projections.GitObjects do
 
   def handle_info(_message, state), do: {:noreply, state}
 
+  @impl true
+  # The reader ends, and the batch it started with it.
+  def terminate(_reason, state) do
+    closed(state)
+    :ok
+  end
+
   # The `git cat-file --batch` that reads blob IDs from its standard input, started when first needed.
   defp started(%{port: nil} = state) do
     {argv, environment} = Projections.Git.command(state.directory, ["cat-file", "--batch"])
 
-    git =
-      System.find_executable("git") ||
-        raise "Could not start git, which reading the revision needs"
+    git = Projections.Git.executable!()
 
     environment =
       for {name, value} <- environment, do: {String.to_charlist(name), String.to_charlist(value)}
 
     port =
-      Port.open({:spawn_executable, git}, [
+      Projections.Launch.open(git, argv, [
         :binary,
         :exit_status,
         :use_stdio,
         :hide,
-        args: argv,
-        env: environment
+        env: environment,
+        purpose: Projections.Git.purpose()
       ])
 
     %{state | port: port}
@@ -255,8 +264,12 @@ defmodule Projections.GitObjects do
   # The batch's next output, waiting at most `wait` for it.
   defp receive_data(port, wait) do
     receive do
-      {^port, {:data, data}} -> data
-      {^port, {:exit_status, status}} -> raise "git exited with exit code #{status}"
+      {^port, {:data, data}} ->
+        data
+
+      {^port, {:exit_status, status}} ->
+        Projections.Launch.exited(port, status)
+        raise "git exited with exit code #{status}"
     after
       wait -> raise "git wrote nothing for #{wait} ms in the middle of an object"
     end

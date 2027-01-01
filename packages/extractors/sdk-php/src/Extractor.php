@@ -23,7 +23,8 @@ use GitHubNext\Projections\Extractor\Schema\Extraction;
  *
  * The extraction is finished first (its items checked and in order, the subject's presence filled in, the warnings
  * beside it) and published where the runner asked for it. Every error is a
- * failure report instead, with the warnings so far: an `ExtractorFailedException` (`Extractor::fail`) as it says, any
+ * failure report instead, with the warnings so far (each document with the programs the SDK started, `started`, when
+ * the runner asks: `Launch`): an `ExtractorFailedException` (`Extractor::fail`) as it says, any
  * other in the SDK's words alone (which stage failed, how a tool `Request::run` ran ended, or the error's class), never
  * its message, which can hold a tool's output or a secret. The whole error goes to stderr, the run's log, and the
  * extractor exits with status 1. **To share why, throw `Extractor::fail` with a reason in your own words**, keeping tool
@@ -67,7 +68,7 @@ final class Extractor
                     $failed = new ExtractorFailedException(Messages::EXTRACTOR_FAILED);
                     $words = FailureWords::of([FailureWords::message(FailureWords::EXTRACTOR_FAILED)], $failed->summary);
                     $report = Json::encode(self::report($failed, self::$running?->warnings() ?? [], $words), JSON_INVALID_UTF8_SUBSTITUTE);
-                    Publishing::publish(Publishing::target(self::$running), $report, STDOUT);
+                    Publishing::publish(Publishing::target(self::$running), Publishing::withStarted($report), STDOUT);
                 } catch (\Throwable) {
                     // Neither can take it; the error itself is on stderr.
                 }
@@ -129,7 +130,7 @@ final class Extractor
             $request = Request::readStream($stdin);
             self::$running = $request;
             $request->logTo($stderr);
-            $document = $request->encode($request->finish($extract($request)));
+            $document = Publishing::withStarted($request->encode($request->finish($extract($request))));
             $target = Publishing::target($request);
             if ($target !== null && strlen($document) > $target->maxBytes) {
                 // More than the runner reads: the extractor fails saying so instead, in the shared words.
@@ -150,7 +151,7 @@ final class Extractor
             // which mustn't keep the report from being written.
             try {
                 $report = Json::encode(self::report($failure, $request?->warnings() ?? [], $words), JSON_INVALID_UTF8_SUBSTITUTE);
-                Publishing::publish(Publishing::target($request), $report, $stdout);
+                Publishing::publish(Publishing::target($request), Publishing::withStarted($report), $stdout);
             } catch (\Throwable) {
                 // A stream whose reader has gone can't take the report; stderr still says why.
             }

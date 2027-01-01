@@ -53,6 +53,16 @@ SDK's words is also in the failure report as `words`, messages of the SDKs'
 catalog (`packages/extractors/sdk/messages/en.json`), so a viewer can say it in
 their language; one from `Extractor.fail`, or with `.messages`, has none.
 
+The Swift SDK starts programs through one recorded place, so a run lists what
+that code started: `Launch.start`, which `Request.run` and the SDK's own Git
+start through. Use it directly only for what `Request.run` can't run, such as a
+program the extractor speaks to while it runs. Each start is recorded (program,
+purpose, directory, how it ended; `Launch.started`), and the extractor reports
+them as `started` beside its extraction or failure report when the runner asks
+([the programs an extractor started](../../../docs/contracts/extractor-started.md)).
+The list is an audit trail of that code, not a guarantee: what those programs
+start, and what third-party libraries start internally, is invisible to it.
+
 ## Swift versions and platforms
 
 The SDK needs Swift 6.4, the oldest toolchain swift.org still supports on Linux,

@@ -20,7 +20,8 @@ import Foundation
 /// ```
 ///
 /// It reads the request on stdin, runs the extractor, and writes its extraction (finished: items checked and in order,
-/// the subject's presence filled in, the warnings beside it) on stdout, or to the result file the request names. Every
+/// the subject's presence filled in, the warnings beside it) on stdout, or to the result file the request names, with
+/// the programs it started (``Launch``) beside it or its failure report when the runner asks. Every
 /// error is a failure report, with the warnings so far: an ``ExtractorFailure`` (``fail(_:first:)``) as it says, any
 /// other in the SDK's words alone (which stage failed, how a tool ``Request/run(_:requireTrust:)`` ran ended, or the
 /// error's type), never its message, which can hold a tool's output or a secret. The whole error goes to stderr, the
@@ -80,7 +81,8 @@ public enum Extractor {
             read.log = standardError
             defer { read.log = Request.standardErrorLog }
             let finished = try read.finish(Request.document(try extract(read)))
-            let document = read.encode(finished)
+            // With the programs it started when the runner asks, and bounded as published.
+            let document = Launch.reported(in: read.encode(finished))
             let target = Publishing.target(read.json)
             if let target, document.count > target.maxBytes {
                 // More than the runner reads: the extractor fails saying so instead, in the shared words.
@@ -105,7 +107,7 @@ public enum Extractor {
             // Bounded by the runner's own limit for a report, never `result.maxBytes`: the runner reads a report up to
             // 256 KiB whatever the extraction's limit (docs/contracts/extractor-result.md), so one saying the extraction
             // was too large still fits under the smallest.
-            let report = bounded(failure, warnings: request?.warnings ?? [], words: words)
+            let report = reportingStarted(bounded(failure, warnings: request?.warnings ?? [], words: words))
             // A destination that can't take the report still leaves stderr to say why.
             try? Publishing.publish(report, to: Publishing.target(request?.json), standardOutput: standardOutput)
             standardError(Failures.errorLine(Failures.logged(error)))
@@ -142,6 +144,13 @@ public enum Extractor {
     /// - Throws: ``ProtocolError`` when it isn't a well-formed extraction.
     public static func normalize(_ extraction: Extraction) throws -> Extraction {
         try JSONValue.object(Normalization.normalized(Request.document(extraction))).decode()
+    }
+
+    /// `report` with the programs the extractor started when the runner asks (``Launch/reported(in:reporting:)``), while
+    /// that still fits in what the runner reads of one (``Limits/maxReportBytes``); else as it is.
+    static func reportingStarted(_ report: Data) -> Data {
+        let reported = Launch.reported(in: report)
+        return reported.count > Limits.maxReportBytes ? report : reported
     }
 
     /// The report of `failure` with `warnings` and its summary's `words` (``FailureWords``), within the bytes the

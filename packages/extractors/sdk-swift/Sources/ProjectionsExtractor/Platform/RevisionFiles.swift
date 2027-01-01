@@ -50,18 +50,17 @@ enum RevisionFiles {
 
     /// What `git` with `arguments` writes to stdout in `directory`, reading nothing.
     static func git(_ arguments: [String], in directory: String) throws -> Data {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: try gitProgram())
-        process.arguments = arguments
-        process.currentDirectoryURL = URL(fileURLWithPath: directory, isDirectory: true)
-        process.standardInput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
         let output = Pipe()
-        process.standardOutput = output
-        let ended = ProcessExit(process)
-        try process.run()
+        let launch = try Launch.start(
+            try gitProgram(), arguments, directory: directory, purpose: Launch.gitPurpose
+        ) { process in
+            process.standardInput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
+            process.standardOutput = output
+        }
         let data = output.fileHandleForReading.readDataToEndOfFile()
-        ended.wait()
+        launch.wait()
+        let process = launch.process
         guard process.terminationReason == .exit, process.terminationStatus == 0 else {
             throw ProtocolError("git \(arguments.joined(separator: " ")) failed in \(directory)")
         }
@@ -72,6 +71,7 @@ enum RevisionFiles {
     private static func gitProgram() throws -> String {
         guard let found = ToolPath.resolved("git", environment: ProcessInfo.processInfo.environment, directory: ".")
         else {
+            Launch.notStarted("git", purpose: Launch.gitPurpose, directory: "", reason: "No program named git on PATH")
             throw ProtocolError("Git isn't on PATH, so the revision's files can't be listed")
         }
         return found

@@ -16,7 +16,7 @@
 //! (`numbers::read_written`), so its numbers are what a Rust built-in writes.
 
 use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Context, Diagnostic, Failed, Scratch, exported, fail, numbers, take_warnings};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Scratch, exported, fail, launch, numbers, take_warnings};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -103,18 +103,18 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     // In the run's private scratch directory, never the repository: Windows looks for a program's DLLs, the Swift
     // runtime's among them, in its current directory before PATH, so one the repository holds would run. The program
     // finds the project from the request, as the SDK reads it.
+    let mut environment = program_environment(cx.environment(&cx.granted()?), &swift, &excluded, cfg!(windows), cx.trusted())?;
+    // The program reports what it started (its Git and tools) beside its extraction or failure report when this extractor
+    // does.
+    if launch::reporting() {
+        environment.insert(launch::REPORT_STARTED.to_owned(), "1".to_owned());
+    }
     let output = cx
         .tool(executable.to_string_lossy())
         .dir(&scratch.0)
         .stdin(serde_json::to_string(&request)?)
         .env_clear()
-        .envs(program_environment(
-            cx.environment(&cx.granted()?),
-            &swift,
-            &excluded,
-            cfg!(windows),
-            cx.trusted(),
-        )?)
+        .envs(environment)
         .skip_trust_check()
         .run_reporting()
         .map_err(|error| program_failure(program.id, "program", error))?;
@@ -124,6 +124,7 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
         for warning in take_warnings(object) {
             cx.warn(warning);
         }
+        launch::adopt_reported(object);
     }
     numbers::read_written(&mut value);
     let value = exported(value, program.schema)?;

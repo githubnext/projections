@@ -185,6 +185,26 @@ array or an object of them; a record as its JSON; a symbol as its name).
 | `.plain` | `def plain(value)` | `value` with every object a plain `Hash`: what `parse` gives. |
 | `.unicode` | `def unicode(string)` | Fails on `string` unless it is well formed UTF-8. |
 
+### `Launch`
+
+```ruby
+module Launch
+```
+
+The Ruby SDK starts programs through one recorded place, so a run lists what that code started: this module. The
+tool runner (`Request#run`) and the SDK's own Git start theirs through `Launch.spawn`, `Launch.capture3` and
+`Launch.popen2`, which record each (`Projections.started`). When the runner asks (`REPORT_STARTED`) the extractor
+reports the record beside its extraction or failure report as `started` (docs/contracts/extractor-started.md),
+which the runner adds to its own. The record is an audit trail of that code, not a guarantee: what those programs
+start, and what third-party libraries start internally, is invisible to it. Run a tool with `Request#run`; use
+`Launch` only for what that can't run, such as a program the extractor speaks to while it runs.
+
+| Member | Signature | Description |
+|---|---|---|
+| `.capture3` | `def capture3(*command, purpose: nil, **options)` | Runs `command` to its end as `Open3.capture3` does, with `options`, for `purpose`: its stdout, its stderr and its `Process::Status`, recorded with how it ended. |
+| `.popen2` | `def popen2(*command, purpose: nil, **options)` | Starts `command` as `Open3.popen2` does, without a block, with `options`, for `purpose`: its stdin, its stdout, the thread that waits for it and its `Start`, for the code to say how it ended (`ended` with the thread's value, or `stopped`). |
+| `.spawn` | `def spawn(*command, purpose: nil, **options)` | Starts `command` as `Process.spawn` does (an environment first, when given, then the program and its arguments, with `options`), for `purpose` (said in the record; nil or blank for none): answers its `Start`, whose `wait` and `stop` the record says. A program that can't start is recorded as not started, with why, and raises as `Process.spawn` raises. |
+
 ### `MAX_BASIS_PART_BYTES`
 
 ```ruby
@@ -397,6 +417,18 @@ An extractor's stage names, to export as constants: each of `keys` under `namesp
 `stage_names("rails", routes: "routes").routes` is `"rails/routes"`. A name is the extractor's namespace, a slash
 and the stage's own name; names are public API, and the namespace keeps two extractors' stages apart when a
 pipeline composes both. Fails on a namespace or key that isn't lowercase words joined by hyphens.
+
+### `Projections.started`
+
+```ruby
+def self.started
+```
+
+The programs this process started through `Launch` (the tool runner's tools and the SDK's own Git among them),
+oldest first, as `started` carries them: at most `Launch::MAX_STARTED`, the latest. Each is a hash: the
+`program` as started, the `purpose` its code gave (absent when it gave none), the `directory` it ran in and its
+`outcome`: `running` (not seen to end), `exited` with its `exitCode`, `ended` without one (a signal) or
+`not-started`, each with a `reason`, or `stopped` by the code that started it.
 
 ### `PROTOCOL_VERSION`
 

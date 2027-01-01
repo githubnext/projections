@@ -67,7 +67,8 @@ extension Request {
                 input: command.standardInput,
                 environment: environment,
                 limit: capped ? command.maxStandardOutput ?? extraction : extraction,
-                extractionLimit: capped ? extraction : nil
+                extractionLimit: capped ? extraction : nil,
+                purpose: command.purpose
             )
         } catch var error as ToolError {
             error.purpose = command.purposeLine

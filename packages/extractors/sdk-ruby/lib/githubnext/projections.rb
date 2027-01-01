@@ -27,6 +27,7 @@ require_relative "projections/scope_glob"
 require_relative "projections/scope_glob_nesting"
 require_relative "projections/subject"
 require_relative "projections/normalization"
+require_relative "projections/launch"
 require_relative "projections/files"
 require_relative "projections/publishing"
 require_relative "projections/tools"
@@ -48,6 +49,6 @@ module GitHubNext
   module Projections
     # How the SDK does what its public API does, which isn't part of it.
     private_constant :CanonicalJson, :FailureSummary, :Files, :GitObjects, :Items, :Messages, :NoFollow, :Normalization, :Paths,
-                     :Publishing, :Report, :ScopeGlob, :Subject, :TokenWeights, :Tokens, :Tools, :Words
+                     :Publishing, :Report, :ScopeGlob, :Starts, :Subject, :TokenWeights, :Tokens, :Tools, :Words
   end
 end

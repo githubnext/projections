@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "open3"
-
 module GitHubNext
   module Projections
     # The revision's files when the runner gave no listing, and the listing it gave.
@@ -38,7 +36,8 @@ module GitHubNext
       # that are there.
       def git(directory)
         command = %w[git -c core.fsmonitor=false ls-files -z --cached --others --exclude-standard]
-        output, error, status = Open3.capture3(*command, chdir: directory, stdin_data: "", binmode: true)
+        output, error, status = Launch.capture3(*command, purpose: GitObjects::GIT_PURPOSE, chdir: directory, stdin_data: "",
+                                                          binmode: true)
         raise "git ls-files failed in #{directory}: #{error.strip}" unless status.success?
 
         # A tracked file deleted from the working tree is listed too, and a nested repository as `name/`.

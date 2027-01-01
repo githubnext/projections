@@ -1,10 +1,11 @@
 // The Swift SDK's conformance driver (docs/contracts/extractors.md#conformance): reads one case, `{"family", "case"}`,
 // on stdin and writes `{"value"}` or `{"error"}` on stdout. Every case runs in this process through the SDK's public
-// API alone, but a result case, whose extractor runs as a process of its own (`--result`), printing to its stdout.
+// API alone, but a result or started case, whose extractor runs as a process of its own (`--result`, `--started`),
+// printing to its stdout.
 import Foundation
 import ProjectionsExtractor
 
-/// The environment variable that hands a result case to the extractor this driver runs as.
+/// The environment variable that hands a result or started case to the extractor this driver runs as.
 let caseVariable = "PROJECTIONS_CONFORMANCE_CASE"
 /// The argument that runs this driver as a result case's extractor.
 let resultArgument = "--result"
@@ -128,10 +129,14 @@ let families: [String: (JSONObject) throws -> JSONValue] = [
     "result": result,
     "tokens": tokens,
     "composition": composition,
+    "started": started,
 ]
 
 if CommandLine.arguments.dropFirst().first == resultArgument {
     try publishing()
+}
+if CommandLine.arguments.dropFirst().first == startedArgument {
+    try starting()
 }
 let given = try JSONValue.parse(FileHandle.standardInput.readDataToEndOfFile()).objectValue ?? JSONObject()
 var answer = JSONObject()

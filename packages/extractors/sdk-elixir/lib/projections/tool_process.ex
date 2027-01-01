@@ -6,7 +6,12 @@ defmodule Projections.ToolProcess do
   # tool's argument list as given, which it never parses. On Windows the tool starts directly: its stderr goes to the
   # extractor's, the run's log, and what it's given on stdin is written to it without closing it.
 
-  alias Projections.Contract
+  alias Projections.{Contract, Launch}
+
+  # Why a tool that wrote too much is stopped, as the record of the programs started says it.
+  @stopping "Stopping a tool that wrote too much"
+  # Why a tool the start script couldn't `exec` never started, as the record says it.
+  @not_executed "The program could not be executed"
 
   # On exec failure the shell exits and its trap records that the tool never started; a successful exec replaces the
   # shell without running the trap, even when the tool itself later exits 126 or 127.
@@ -21,15 +26,24 @@ defmodule Projections.ToolProcess do
   def start_script(_), do: @start
 
   @doc false
-  # Runs `program`: what it wrote to stdout, kept up to `limit` bytes, how much it wrote, how it exited (`:not_started`
-  # when it couldn't start, nil when it was stopped for writing too much) and the end of its stderr.
-  @spec run(String.t(), [String.t()], String.t(), map(), binary() | nil, non_neg_integer()) ::
-          {binary(), non_neg_integer(), integer() | :not_started | nil, String.t()}
-  def run(program, arguments, cwd, environment, stdin, limit) do
+  # Runs `program` for `purpose`, recorded (Projections.Launch): what it wrote to stdout, kept up to `limit` bytes, how
+  # much it wrote, how it exited (`:not_started` when it couldn't start, nil when it was stopped for writing too much)
+  # and the end of its stderr.
+  @spec run(
+          String.t(),
+          [String.t()],
+          String.t(),
+          map(),
+          binary() | nil,
+          non_neg_integer(),
+          String.t() | nil
+        ) :: {binary(), non_neg_integer(), integer() | :not_started | nil, String.t()}
+  def run(program, arguments, cwd, environment, stdin, limit, purpose \\ nil) do
     if windows?() do
-      port = open(program, arguments, cwd, environment)
+      port = open(program, program, arguments, cwd, environment, purpose)
       if port && stdin, do: Port.command(port, stdin)
       {output, counted, status} = if port, do: collect(port, limit), else: {"", 0, :not_started}
+      ended(port, status, false)
       {output, counted, status, ""}
     else
       directory = private_directory()
@@ -43,14 +57,18 @@ defmodule Projections.ToolProcess do
 
         port =
           open(
+            program,
             "/bin/sh",
             ["-c", start_script(:os.type()), input, errors, marker, program | arguments],
             cwd,
-            environment
+            environment,
+            purpose
           )
 
         {output, counted, status} = if port, do: collect(port, limit), else: {"", 0, :not_started}
-        status = if File.exists?(marker), do: :not_started, else: status
+        not_executed = File.exists?(marker)
+        ended(port, status, not_executed)
+        status = if not_executed, do: :not_started, else: status
         {output, counted, status, Projections.Tool.tail(read_end(errors), Contract.max_stderr())}
       after
         File.rm_rf(directory)
@@ -80,8 +98,15 @@ defmodule Projections.ToolProcess do
     end
   end
 
-  # The port running `program`, or nil when it couldn't start.
-  defp open(program, arguments, cwd, environment) do
+  # Says how the tool `port` ran ended, in the record of the programs started: stopped is said as it's stopped.
+  defp ended(nil, _status, _not_executed), do: :ok
+  defp ended(port, _status, true), do: Launch.not_started(port, @not_executed)
+  defp ended(port, status, false) when is_integer(status), do: Launch.exited(port, status)
+  defp ended(_port, _status, false), do: :ok
+
+  # The port running `executable` with `arguments`, recorded as a start of `program` for `purpose`, or nil when it
+  # couldn't start.
+  defp open(program, executable, arguments, cwd, environment, purpose) do
     # Exactly the environment given: every other variable this process has is unset.
     unset =
       for {name, _} <- System.get_env(),
@@ -91,14 +116,14 @@ defmodule Projections.ToolProcess do
     given =
       for {name, value} <- environment, do: {String.to_charlist(name), String.to_charlist(value)}
 
-    Port.open({:spawn_executable, program}, [
+    Launch.open_as(program, executable, arguments, [
       :binary,
       :exit_status,
       :use_stdio,
       :hide,
-      args: arguments,
       cd: cwd,
-      env: unset ++ given
+      env: unset ++ given,
+      purpose: purpose
     ])
   rescue
     ErlangError -> nil
@@ -128,9 +153,14 @@ defmodule Projections.ToolProcess do
   end
 
   defp stop(port) do
+    Launch.stopped(port)
+
     case Port.info(port, :os_pid) do
       {:os_pid, pid} when not is_nil(pid) ->
-        System.cmd("kill", ["-KILL", Integer.to_string(pid)], stderr_to_stdout: true)
+        Launch.cmd("kill", ["-KILL", Integer.to_string(pid)],
+          purpose: @stopping,
+          stderr_to_stdout: true
+        )
 
       _ ->
         :ok

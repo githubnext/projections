@@ -139,6 +139,16 @@ it before the release attaches it
   `Written.text`, the text of the fragments within one structure.
 - `Json`: JSON as the protocol reads it, refusing an object with a member twice
   as the Engine does, and writes it.
+- `Launch`: the Ruby SDK starts programs through one recorded place, so a run
+  lists what that code started: `Launch.spawn`, `Launch.capture3` and
+  `Launch.popen2`, which `Request#run` and the SDK's own Git start through. Use
+  them directly only for what `Request#run` can't run, such as a program the
+  extractor speaks to while it runs. Each start is recorded (program, purpose,
+  directory, how it ended; `Projections.started`), and the extractor reports
+  them as `started` beside its extraction or failure report when the runner asks
+  ([the programs an extractor started](../../../docs/contracts/extractor-started.md)).
+  The list is an audit trail of that code, not a guarantee: what those programs
+  start, and what third-party libraries start internally, is invisible to it.
 
 The whole API is in the
 [Ruby extractor SDK reference](../../../docs/reference/ruby-extractor-sdk.md).

@@ -697,6 +697,37 @@ defmodule Projections.JSON.DecodeError
 
 Text that isn't one JSON value: `message` says why, `position` is the byte where it stopped.
 
+### `Projections.Launch`
+
+```elixir
+defmodule Projections.Launch
+```
+
+The one place the Elixir SDK starts programs, which records each start.
+
+The Elixir SDK starts programs through one recorded place, so a run lists what that code started:
+this module. The tool runner (`Projections.Request.run/4`) and the SDK's own Git start theirs
+through it, and it records each (`started/0`): the program as started, the purpose its code gave,
+the directory it ran in and how it ended. When the runner asks (it sets
+`PROJECTIONS_REPORT_STARTED=1`), the extractor reports the record beside its extraction or
+failure report as `started` (docs/contracts/extractor-started.md), which the runner adds to its
+own. The record is an audit trail of that code, not a guarantee: what those programs start, and
+what third-party libraries start internally, is invisible to it.
+
+Use it directly only for what `Projections.Request.run/4` can't run:
+
+    {version, 0} = Projections.Launch.cmd("mix", ["--version"], purpose: "Reading Mix's version")
+
+
+| Member | Signature | Description |
+|---|---|---|
+| `cmd/3` | `@spec cmd(String.t(), [String.t()], keyword()) :: {Collectable.t(), non_neg_integer()}` | Runs `program` with `arguments` as `System.cmd/3` does, recorded: its options are `System.cmd/3`'s, and `:purpose`, why its code starts it (said in the record; blank for none). A program that can't start is recorded as not started, with why, and raises as `System.cmd/3` raises. |
+| `exited/2` | `@spec exited(port(), integer()) :: :ok` | Says that the program `port` runs (`open/3`) exited with `status`. |
+| `open/3` | `@spec open(String.t(), [String.t()], list()) :: port()` | Opens a port running `program` with `arguments`, as `Port.open({:spawn_executable, program}, [args: arguments] ++ settings)` does, recorded: `settings` are `Port.open/2`'s (`:exit_status` always among them), and `{:purpose, why}`. Say how it ended with `exited/2` when the port's `{port, {:exit_status, status}}` comes, or `stopped/1` when its code stops it. A program that can't start is recorded as not started, with why, and raises as `Port.open/2` raises. |
+| `report_variable/0` | `@spec report_variable() :: String.t()` | The variable the runner sets, to `1`, to read the programs an extractor started. |
+| `started/0` | `@spec started() :: [start()]` | The programs this process started, oldest first, as `started` carries them: at most 100, the latest. |
+| `stopped/1` | `@spec stopped(port()) :: :ok` | Says that the code that started `port`'s program (`open/3`) stopped it. |
+
 ### `Projections.Namespace`
 
 ```elixir
@@ -794,7 +825,7 @@ reports in the extraction. Any process may read it and report to it.
 | `cache_directory/1` | `@spec cache_directory(t()) :: String.t() \| nil` | The extractor's own cache directory for its projection (also `PROJECTIONS_EXTRACTOR_CACHE`), or nil: kept across runs and revisions for what it builds and downloads, never its extractions. |
 | `checkout/1` | `@spec checkout(t()) :: String.t() \| nil` | The project's directory where its dependencies are installed (`repository.checkout`), or nil. |
 | `definition/1` | `@spec definition(t()) :: map()` | The projection's definition, as JSON. |
-| `document/2` | `@spec document(t(), map()) :: iodata()` | The finished extraction (`finish/2`) as the document the extractor writes: its JSON, with the warnings reported so far beside it, which Projections takes off before reading it. In its items' `data` and its `metadata`, each number past JavaScript's safe-integer range (an integer outside ±(2^53 − 1), or an integer-valued float of that magnitude) is written as an exact number, `{"exactNumber": "<text>"}`, and a real object that looks like one is escaped with `~` ("Exact numbers" and "Reserved forms" in the extractions contract). |
+| `document/2` | `@spec document(t(), map()) :: iodata()` | The finished extraction (`finish/2`) as the document the extractor writes: its JSON, with the warnings reported so far beside it, which Projections takes off before reading it, and, when the runner asks, the programs the SDK started (`Projections.Launch`). In its items' `data` and its `metadata`, each number past JavaScript's safe-integer range (an integer outside ±(2^53 − 1), or an integer-valued float of that magnitude) is written as an exact number, `{"exactNumber": "<text>"}`, and a real object that looks like one is escaped with `~` ("Exact numbers" and "Reserved forms" in the extractions contract). |
 | `estimate_tokens/3` | `@spec estimate_tokens(t(), String.t(), String.t() \| nil) :: Projections.TokenEstimate.t()` | Estimates how many tokens a language model counts in `text`, with the estimator version and family the definition's `tokens` names (`family` overrides its family). A definition without `tokens` raises `ArgumentError`: the version is never implicit, so an extraction's estimates are the same in every release. |
 | `files/1` | `@spec files(t()) :: [String.t()]` | The project's files in the examined revision, project-relative, `/`-separated and in byte order. |
 | `finish/2` | `@spec finish(t(), term()) :: map()` | `extraction` checked and finished, as the runner reads it: a map with string keys, its `protocolVersion` and `schema` (`graph/v0` unless it names another), its entities and relationships each checked and listed in order of ID, and the subject's `presence` and the anchors it lacks in `missingInputs` filled in from the checks made of it. Raises `ArgumentError`, in the words every SDK says, when it isn't well formed. |

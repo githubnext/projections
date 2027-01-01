@@ -1823,7 +1823,7 @@ It comes after phase 1, beside Java:
   ([prisma-schema](../../builtins/extractors/prisma-schema.md)). The built-in
   name is removed once the package publishes to npm
   ([interim bundling](../../builtins/README.md#interim-bundling),
-  [#2057](https://github.com/githubnext/projections/issues/2057)).
+  [`.deprecations.yaml`](../../../.deprecations.yaml)).
 - Drizzle ([#1280](https://github.com/githubnext/projections/pull/1280)) landed
   bundled, and moves out to TypeScript the same way, in a release of its own
   ([#1842](https://github.com/githubnext/projections/pull/1842)).

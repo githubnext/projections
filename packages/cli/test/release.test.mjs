@@ -254,7 +254,7 @@ test("only a stable release that is its major version's newest moves the major v
   assert.equal(move.env.DEPLOY_KEY, '${{ secrets.MAJOR_TAG_DEPLOY_KEY }}')
   // It pushes only if the tag still points where the decision saw it.
   assert.match(move.run, /if \[ "\$current" != "\$DECIDED" \]; then/u)
-  assert.match(move.run, /push -q --force "\$remote" "\$COMMIT:refs\/tags\/\$MAJOR"/u)
+  assert.match(move.run, /push -q --force-with-lease="refs\/tags\/\$MAJOR:\$DECIDED" "\$remote" "\$COMMIT:refs\/tags\/\$MAJOR"/u)
   assert.match(move.run, /remote="git@github\.com:\$REPOSITORY\.git"/u)
   assert.match(move.run, /StrictHostKeyChecking=yes/u)
   for (const step of decide.steps) if (step.uses) assertLocked('move-major-tag.yml', step.uses)

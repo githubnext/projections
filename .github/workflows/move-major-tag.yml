@@ -135,7 +135,9 @@ jobs:
           remote="git@github.com:$REPOSITORY.git"
           git init -q --bare "$ssh/repository.git"
           git -C "$ssh/repository.git" fetch -q --depth=1 "$remote" "refs/tags/$TAG"
-          git -C "$ssh/repository.git" push -q --force "$remote" "$COMMIT:refs/tags/$MAJOR"
+          # The lease makes the check above atomic: GitHub rejects the push if the tag no longer points where the
+          # decision saw it (an empty lease: if it now exists).
+          git -C "$ssh/repository.git" push -q --force-with-lease="refs/tags/$MAJOR:$DECIDED" "$remote" "$COMMIT:refs/tags/$MAJOR"
           if [ -n "$current" ]; then
             echo "::notice title=$MAJOR moved::$MAJOR now points at $TAG ($COMMIT), not $current"
           else

@@ -59,6 +59,11 @@ export const commandNotFoundExitCode = 127
 export const probeTimeoutMs = 20_000
 /** How long a `gh` call by `tools feedback` may run, in milliseconds: it searches issues or files one over the network. */
 export const ghTimeoutMs = 60_000
+/**
+ * How long one paginated `gh api` listing of a commit's CI runs, or of one run's jobs, may take, in milliseconds
+ * (`tools version --at` and the workflow that moves `last-known-good`).
+ */
+export const runLookupTimeoutMs = 120_000
 /** The exit code for a missing prerequisite (`exitCodes.prerequisite`), which the launcher uses when Node won't start. */
 export const prerequisiteExitCode = 3
 /** The linked `projections-tools` launcher's file mode: everyone may read and run it, its owner may write it. */
@@ -260,6 +265,8 @@ export const ciPrices = {
     coverage: 1.3,
     'renderer-coverage': rendererCoverageMinutes,
     'actions-lock': 0.2,
+    // zizmor's install from the package feed and its offline audits (2026-12-31, estimated from a local run).
+    'workflow-lint': 0.3,
     // A draft's cheap checks (2026-12-21, estimated): the install, then `tools check --fast`, whose cargo check of a
     // changed crate builds its dependencies' metadata from cold.
     quick: 8,
@@ -372,6 +379,12 @@ export const decisionIdDigits = 4
 export const decisionSummaryLength = 200
 /** Characters of a rejected alternative a problem with it quotes. */
 export const decisionAlternativeShown = 60
+/** Most sentences in a record's Decision section: a decision is stated in one or two (.decisions/0200). */
+export const decisionMostSentences = 2
+/** Most words in a record's Decision section. */
+export const decisionMostWords = 60
+/** Most words in a record's body, its title and every section included; its front matter isn't counted. */
+export const decisionRecordMostWords = 200
 /** Decisions `tools decisions <words…>` lists by default, best first. */
 export const decisionResults = 12
 /** Score for a query word found in a decision's title or ID. */

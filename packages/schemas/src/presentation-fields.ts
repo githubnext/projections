@@ -7,7 +7,7 @@ interface Kinded {
 }
 
 /**
- * Which `data` fields a comparison never counts as changed (decision 0074): those an extractor supplies in its
+ * Which `data` fields a comparison never counts as changed (decision 0211): those an extractor supplies in its
  * ecosystem's own idiom for presentation, beside the structured fields a comparison judges. Show them like any data;
  * just don't report a difference in one as a change.
  */

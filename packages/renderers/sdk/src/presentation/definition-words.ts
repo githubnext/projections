@@ -1,4 +1,4 @@
-// A definition's own text in the viewer's language (decision 0099): the host sends the definition's catalogs for the
+// A definition's own text in the viewer's language (decision 0222): the host sends the definition's catalogs for the
 // frame's locale chain (`RendererEnvironment.messages`), keyed by JSON Pointer into the definition, and each reader
 // takes the first locale of the chain that words it, else the projection's English.
 import {parseFrameMessages, type CatalogNoun, type FrameCatalog, type FrameMessages} from '../protocol/frame-messages.js'

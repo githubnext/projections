@@ -1,4 +1,4 @@
-//! The `go-dependencies` built-in's Starlark scripts (**experimental**, decision 0100): the module a script loads,
+//! The `go-dependencies` built-in's Starlark scripts (**experimental**, decision 0210): the module a script loads,
 //! `@projections/go`, over the graph the graph stage draws. With the `scripts` feature.
 //!
 //! The module exports `go`: the stage names (`go.GRAPH` is [`STAGE_GRAPH`], and so on), a factory for each
@@ -48,6 +48,7 @@ const RULES: GraphRules = GraphRules {
     // them: a script never supplies one, even where the built-in drew none.
     drawn_values: &["path", "go", "toolchain", "tools", "exclude", "version", "replace"],
     drawn_ids: &["package:", "project-root"],
+    drawn_kinds: &[],
     owns: &[],
 };
 

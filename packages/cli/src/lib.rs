@@ -31,11 +31,13 @@ pub mod html_export;
 pub mod java;
 pub mod json_text;
 pub mod layout;
+pub mod limitation;
 pub mod mcp;
 pub mod migrate;
 pub mod network;
 pub mod newer;
 pub mod node;
+pub mod notice;
 pub mod onboard;
 pub mod project;
 pub mod pull_request;
@@ -63,6 +65,7 @@ pub mod tools;
 pub mod verification;
 pub mod version;
 pub mod view;
+pub(crate) mod words;
 pub mod workspace;
 
 /// The version this executable reports: the release when built from its commit, else `<next>-dev.<commit>` (see

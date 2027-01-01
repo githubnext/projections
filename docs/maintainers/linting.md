@@ -8,6 +8,9 @@ the core rules that find bugs, and
 recommended rules with the `u` flag required. A rule is off only for a reason
 recorded below, never because fixing its violations is work.
 
+The GitHub Actions workflows and actions have a linter of their own, zizmor
+([workflows](#workflows)).
+
 ## How it runs
 
 `npm run lint` (`tools/scripts/lint.mjs`) runs ESLint once per workspace and
@@ -123,6 +126,14 @@ too, as `npm run check:boundaries` allows.
 `no-self-import`, `no-useless-path-segments`, `no-mutable-exports` and `first`
 take no options.
 
+### Workspace order
+
+Workspaces depend strictly downward: schemas, Engine, renderer SDK, kit,
+built-in renderers, hosts, Inspector, then the VS Code extension and CLI. A
+workspace imports only first-party packages it declares, and never reaches into
+another workspace's shipped `src/` by path. `npm run check:boundaries` enforces
+it.
+
 Left out:
 
 - `no-unresolved`, `named`, `namespace`, `default`, `export` and the other rules
@@ -213,9 +224,8 @@ Left out:
   drawn.
 - `logical/inline-styles` (`tools/scripts/logical-rule.mjs`), on all TypeScript
   and JavaScript outside tests: an inline style uses CSS logical properties, as
-  stylesheets do ([0094](../../.decisions/0094-css-logical-properties.md)):
-  `marginInlineStart`, not `marginLeft`; `insetBlockStart`, not `top`;
-  `paddingBlock` and `paddingInline`, not `padding: '4px 8px'`;
+  stylesheets do: `marginInlineStart`, not `marginLeft`; `insetBlockStart`, not
+  `top`; `paddingBlock` and `paddingInline`, not `padding: '4px 8px'`;
   `textAlign: 'start'`; `vb` and `vi`, not `vh` and `vw`. Box sizes and
   `overflowX`/`overflowY` may stay. A style is an object TypeScript reads as
   `CSSProperties` (or a keyframe or `CSSStyleDeclaration`), wherever it's
@@ -260,7 +270,7 @@ Left out:
   `tools check --fast` gate): the CLI starts the GitHub CLI and Git fetches only
   through its network gate (`packages/cli/src/network.rs`), so every network
   access it starts is named, said as it happens and refused under `--offline`
-  ([no surprise network use](../../.decisions/0040-no-surprise-network-use.md)).
+  ([network use is never a surprise](../../.decisions/0214-network-never-a-surprise.md)).
   It flags the string literals `"gh"` and `"fetch"` in the CLI's Rust sources
   outside the gate and its tests. The process runner also refuses `gh`, and a
   Git command that reaches a remote, without the gate's permit, so a call site
@@ -369,3 +379,30 @@ request.
 | The variances in `.considered.yaml`          | `npm run check:considered`      | `node tools/scripts/considered.mjs lower`        |
 | The `pending` built-ins in `.built-ins/`     | `npm run check:built-ins`       | removing a built-in once it declares its parts   |
 | `.built-ins/stages-pending.json`             | `npm run check:built-ins`       | removing a library once it follows a stage rule  |
+
+## Workflows
+
+zizmor lints the GitHub Actions workflows, the composite actions and
+`.github/dependabot.yml`, with `.github/zizmor.yml`. CI's `workflow-lint` job
+runs [zizmor](https://docs.zizmor.sh) whenever one of them or zizmor's
+configuration changes, and in full runs; `ci-ok` requires it. It runs offline:
+the `actions-lock` job verifies the actions upstream, and advisories are
+dependency review's. zizmor is pinned, with each wheel's hash, in
+`.github/requirements-zizmor.txt`, and installed through the package feed (see
+[package sources](../../CONTRIBUTING.md#package-sources)). To run it locally:
+
+```sh
+python3 -m venv .venv/zizmor
+.venv/zizmor/bin/pip install --index-url https://packagefeedproxy.microsoft.io/pypi/simple/ \
+  --only-binary :all: --require-hashes -r .github/requirements-zizmor.txt
+.venv/zizmor/bin/zizmor --offline .
+```
+
+Fix a finding in a file written here. When a finding is intended, ignore it on
+its line with a `# zizmor: ignore[<audit>]` comment and say why beside it (in a
+`run:` script, on the `run: |` line: zizmor reads only YAML comments).
+`.github/zizmor.yml` holds the rest: the `unpinned-uses` policy, which accepts a
+tag because the lockfile pins its commit, and the findings in the generated
+`release.yml`, which can't be edited by hand, ignored at their exact locations.
+Regenerating `release.yml` moves them, so the job fails until they're reviewed
+and the locations updated.

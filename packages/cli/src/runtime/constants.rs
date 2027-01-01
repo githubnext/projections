@@ -17,7 +17,7 @@ pub(super) const SHORTENED_START_CHARS: usize = 100;
 pub(super) const SHORTENED_MIN_SUMMARY_CHARS: usize = 40;
 
 /// What starts the sentence that ends every shared failure, saying where the whole error is ([`super::shared::pointer`]):
-/// the run's log in CI, else the file the CLI wrote it to (`.decisions/0034`).
+/// the run's log in CI, else the file the CLI wrote it to (`.decisions/0216`).
 pub(super) const WHOLE_ERROR: &str = "The whole error is in ";
 
 /// How a shared failure names the run's log: a CI job's log, linked when CI says where it is
@@ -112,3 +112,8 @@ pub(super) const RESULT_WATCH_MS: u64 = 20;
 /// The smallest a container's per-file size limit (`--ulimit fsize`) is: what its `/tmp` tmpfs already holds, so the
 /// limit, there to bound the result directory, never bounds a file the container could write before.
 pub(super) const MIN_CONTAINER_FILE_BYTES: u64 = 64 * 1024 * 1024;
+
+/// How long the runner waits, once a process and every one in its group have ended, for their output to end: nothing
+/// left in a pipe takes longer to read. A pipe still open then is held by a process outside the group (a daemon it
+/// started, a credential helper), and waiting for it could last forever.
+pub(super) const READER_BOUND: std::time::Duration = std::time::Duration::from_secs(5);

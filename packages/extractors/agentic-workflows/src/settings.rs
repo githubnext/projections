@@ -157,6 +157,8 @@ pub fn custom(front: &Map<String, Value>) -> Value {
     .filter(|(key, _)| count(front, key) > 0)
     .map(|(key, name)| ((*name).to_owned(), json!(count(front, key))))
     .collect();
+    // A job's name is a YAML key, which is literal.
+    let jobs: Vec<String> = jobs.into_iter().map(|job| crate::lock::literal_text(job)).collect();
     json!({"jobs": jobs, "steps": steps})
 }
 

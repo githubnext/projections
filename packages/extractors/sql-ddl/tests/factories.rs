@@ -36,6 +36,11 @@ fn each_stage_rejects_what_its_inputs_reject() {
             built_in().replace("sql-schema/files", files(None, Some(list(&["../x"])), None)),
             json!({"migrations": "../x"}),
         ),
+        // A declared path separates its folders with `/` alone, before its steps are resolved.
+        (
+            built_in().replace("sql-schema/files", files(Some(list(&["unused\\dir/../schema/*.sql"])), None, None)),
+            json!({"schema": ["unused\\dir/../schema/*.sql"]}),
+        ),
         (
             built_in().replace("sql-schema/apply", apply_stage(list(&["users", ""]), Apply::default())),
             json!({"exclude": ["users", ""]}),

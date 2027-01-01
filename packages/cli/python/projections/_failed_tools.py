@@ -8,7 +8,7 @@ from ._words import COMMAND_EXITED, COMMAND_FAILED, COMMAND_STOPPED, COMMAND_TIM
 
 
 # What a failure's summary calls a failed subprocess: Projections names a program only from its own tool runner
-# (.decisions/0033-no-shell-string-parsing.md).
+# (.decisions/0217-shell-strings-are-never-parsed.md).
 _A_COMMAND = "A command"
 
 

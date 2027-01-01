@@ -1,4 +1,4 @@
-//! The `nuget-dependencies` built-in's Starlark scripts (**experimental**, decision 0100): the module a script loads,
+//! The `nuget-dependencies` built-in's Starlark scripts (**experimental**, decision 0210): the module a script loads,
 //! `@projections/nuget`, over the graph the graph stage draws. With the `scripts` feature.
 //!
 //! The module exports `nuget`: the stage names (`nuget.GRAPH` is [`STAGE_GRAPH`], and so on), a factory for each
@@ -53,6 +53,7 @@ const RULES: GraphRules = GraphRules {
     drawn_ids: &["nuget-project:", "nuget-target:", "nuget-library:"],
     // A project's target frameworks, and the packages and project references each resolves, are its own: their IDs
     // include its path. A `references-project` edge reaches another project, which removal leaves.
+    drawn_kinds: &[],
     owns: &[crate::constants::TARGETS, crate::constants::RESOLVED],
 };
 

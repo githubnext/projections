@@ -1269,10 +1269,10 @@
   },
   "packages/host/inspector/src/mount.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/host/inspector/src/notices.ts": {

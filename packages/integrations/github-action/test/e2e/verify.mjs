@@ -2,7 +2,7 @@
 // pull request leaves them, the one whose build outputs nothing produced reported as not produced (which
 // fail-on-error doesn't count), and, when snapshots were rendered, a light and a dark PNG of the one asked for.
 //
-// It also checks the invariant that a CI job projects only the commit it checked out (AGENTS.md#invariants): on a
+// It also checks the decision that a CI job projects only the commit it checked out (AGENTS.md#own-commit): on a
 // depth-1 checkout of the merge commit alone, the Action projected that commit and nothing else, and left the checkout
 // as it found it, without fetching a commit or adding a ref.
 //

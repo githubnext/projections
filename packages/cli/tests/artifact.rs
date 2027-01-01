@@ -621,6 +621,26 @@ fn rules_comparators_run_in_the_embedded_interpreter_and_are_validated() {
     );
     assert_eq!(validate_comparison_with(&overridden, Some(&rules)).unwrap(), overridden);
     assert_eq!(validate_comparison(&overridden).unwrap(), overridden);
+    // Its notices are recorded twice while the string list is replaced in three steps (schema-publishing.md): as
+    // English and as entries, in the CLI's words where it worded them. The note on what produced the sides is worded from `attribution`, which hosts
+    // word themselves, so it is English alone.
+    let entries = overridden["noticeEntries"].as_array().unwrap();
+    assert_eq!(
+        entries[0],
+        json!({"message": overridden["notices"][0], "words": [{"id": "cli.comparator-file-applied", "args": {"file": "order.comparator.yaml"}}]})
+    );
+    assert_eq!(entries[1], json!({"message": overridden["notices"][1]}));
+    assert_eq!(entries.len(), overridden["notices"].as_array().unwrap().len());
+    // One saved before entries, or with entries alone, keeps the form it was saved in; entries that don't say its
+    // notices aren't valid.
+    for dropped in ["noticeEntries", "notices"] {
+        let mut saved = overridden.clone();
+        saved.as_object_mut().unwrap().remove(dropped);
+        assert_eq!(validate_comparison(&saved).unwrap(), saved, "without {dropped}");
+    }
+    let mut forged = overridden.clone();
+    forged["noticeEntries"][0]["message"] = json!("Forged");
+    error_contains(validate_comparison(&forged), "noticeEntries must say its notices");
     error_contains(
         validate_comparison_with(&overridden, Some(edited_rules(&rules).as_bytes())),
         "different comparator",
@@ -743,14 +763,19 @@ fn a_built_in_comparator_runs_from_the_cli_and_its_comparisons_are_reproduced_wi
         let mut forged = comparison.clone();
         forged["comparator"]["id"] = json!("default");
         assert!(validate_comparison(&forged).is_err());
-        assert!(checked_comparison(&comparison, None).unwrap().1);
+        assert!(checked_comparison(&comparison, None).unwrap().reproduced);
         // Another CLI's version of it is checked against its extractions as saved, not reproduced, and validate says so.
         let mut older = comparison.clone();
         older["comparator"]["digest"] = json!(format!("sha256:{}", "0".repeat(64)));
         // However many notices it already holds, and however long, the one saying why comes first and is printed.
         older["notices"] = json!((0..20).map(|index| format!("{index} {}", "n".repeat(1200))).collect::<Vec<_>>());
-        let (saved, reproduced) = checked_comparison(&older, None).unwrap();
-        assert!(!reproduced);
+        // As a CLI from before entries saved it.
+        older.as_object_mut().unwrap().remove("noticeEntries");
+        let checked = checked_comparison(&older, None).unwrap();
+        assert!(!checked.reproduced);
+        let saved = checked.document;
+        // Saved as it was, in English alone.
+        assert!(saved.get("noticeEntries").is_none(), "{saved}");
         let notice = "Another version of the api-compatibility comparator";
         assert!(saved["notices"].to_string().contains(notice), "{saved}");
         let directory = TempDir::new().unwrap();
@@ -765,6 +790,14 @@ fn a_built_in_comparator_runs_from_the_cli_and_its_comparisons_are_reproduced_wi
         let validated: Value = serde_json::from_slice(&output.stdout).unwrap();
         assert_eq!(validated["reproduced"], false, "{validated}");
         assert!(validated["notices"][0].as_str().unwrap().starts_with(notice), "{validated}");
+        // The notice saying why keeps the words this CLI said it in, though the document had none.
+        assert_eq!(
+            validated["noticeEntries"][0]["words"][0]["id"], "cli.saved-comparator-version",
+            "{validated}"
+        );
+        // Ordered and limited as the document holds them: the one saying why, then as many saved as fit.
+        assert_eq!(validated["notices"].as_array().unwrap().len(), 20, "{validated}");
+        assert_eq!(validated["noticeEntries"].as_array().unwrap().len(), 20, "{validated}");
     }
     // A comparator file of the same name is the repository's own, never the built-in.
     let file = json!("api-compatibility.comparator.yaml");

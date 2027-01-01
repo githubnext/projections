@@ -619,7 +619,7 @@ class FailureTest(unittest.TestCase):
                 summary = projections._report._failure_summary(error)
                 said = projections._report._failure_said(error)[1]
         # Any other message could repeat what it was given or wrote: an exception holding it says only how it ended.
-        # Never named: a command, even a list, may be a command line, which isn't parsed (.decisions/0031).
+        # Never named: a command, even a list, may be a command line, which isn't parsed (.decisions/0217).
         self.assertEqual(summary, "A command exited with exit code 3")
         self.assertEqual(said, [{"id": "sdk.command-exited", "args": {"code": 3}}])
         timed_out = subprocess.TimeoutExpired("curl -H 'Authorization: Bearer s3cr3t' https://example.test", 5)

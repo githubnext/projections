@@ -60,6 +60,7 @@ pub fn validate_extraction(value: &Value) -> Result<Value> {
             "definitionDigest",
             "reproducibility",
             "limitations",
+            "limitationEntries",
             "toolchain",
             "execution",
             "configuration",
@@ -94,8 +95,15 @@ pub fn validate_extraction(value: &Value) -> Result<Value> {
             "version": text(&provenance["extractor"]["version"], "extractor.version")?,
         },
         "reproducibility": reproducibility(&provenance["reproducibility"], "provenance reproducibility")?,
-        "limitations": strings(&provenance["limitations"], "limitations")?,
     });
+    // A document has its limitations as strings, as entries, or both (docs/maintainers/schema-publishing.md#replacing-a-field): it keeps whichever it has.
+    ensure!(
+        provenance.get("limitations").is_some() || provenance.get("limitationEntries").is_some(),
+        "provenance has neither limitations nor limitationEntries"
+    );
+    if let Some(limitations) = provenance.get("limitations") {
+        normalized_provenance["limitations"] = strings(limitations, "limitations")?;
+    }
     if let Some(release) = provenance["extractor"].get("release") {
         let release = text(release, "extractor.release")?;
         ensure!(
@@ -106,6 +114,20 @@ pub fn validate_extraction(value: &Value) -> Result<Value> {
     }
     if let Some(configuration) = provenance.get("configuration") {
         normalized_provenance["configuration"] = validate_configuration(configuration)?;
+    }
+    if let Some(entries) = provenance.get("limitationEntries") {
+        let entries = super::entries::limitation_entries(entries)?;
+        // Both forms say the same limitations, in the same order, so a reader of either reads the same ones.
+        if let Some(limitations) = normalized_provenance.get("limitations") {
+            let english: Vec<&Value> = entries.as_array().into_iter().flatten().map(|entry| &entry["message"]).collect();
+            ensure!(
+                limitations
+                    .as_array()
+                    .is_some_and(|strings| strings.iter().collect::<Vec<_>>() == english),
+                "provenance.limitationEntries must say provenance.limitations' limitations, in the same order"
+            );
+        }
+        normalized_provenance["limitationEntries"] = entries;
     }
     if let Some(toolchain) = provenance.get("toolchain") {
         let mut normalized = Map::new();

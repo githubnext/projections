@@ -1,7 +1,10 @@
 //! The links into the repository `projections doctor` lists.
 
+#[cfg(unix)]
 use super::links_into;
+#[cfg(unix)]
 use crate::programs::Held;
+#[cfg(unix)]
 use std::fs;
 
 #[cfg(unix)]

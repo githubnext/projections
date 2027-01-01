@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
-use super::{DefinitionSource, Runner, compare::definition_name, diagnostic, revision::Revision};
+use super::{DefinitionSource, Runner, diagnostic, revision::Revision};
 use crate::artifact;
 
 /// A projection's rules file as [`Runner::show_all_with_rules`] found it:
@@ -171,9 +171,9 @@ impl Runner {
                 if alone {
                     let copy = other.copy()?;
                     let extraction = self.show_from(&copy, &copy, &id)?;
-                    return Ok(json!({"id":id,"status":format!("{}-only",sides.other),"extraction":extraction,
-                        "notices":[format!("Projection {id} is not defined at the {side} revision, so it is shown at the {other_side} revision alone. Compare with --definition {other_side} to compare both revisions with the {other_side} revision's definition, which runs its projection code",
-                            side=sides.definition, other_side=sides.other)]}));
+                    let mut item = json!({"id":id,"status":format!("{}-only",sides.other),"extraction":extraction});
+                    crate::notice::set_on(&mut item, &[crate::notice::shown_at_one_revision(sides.definition, &id)]);
+                    return Ok(item);
                 }
                 let compared = self.compare_from(&id, &first.copy()?, &second.copy()?, source)?;
                 Ok(compared.batch_item(&id))
@@ -202,9 +202,9 @@ impl Runner {
         // alone, or one extracted before the other side failed.
         let unprojected = self.take_ci_notices();
         if !unprojected.is_empty() {
-            let mut notices = item["notices"].as_array().cloned().unwrap_or_default();
-            notices.extend(unprojected.into_iter().map(Value::from));
-            item["notices"] = Value::Array(notices);
+            let mut notices = crate::notice::entries_of(&item);
+            notices.extend(unprojected);
+            crate::notice::set_on(&mut item, &notices);
         }
         Ok(item)
     }
@@ -296,13 +296,7 @@ impl Runner {
                     && !self.has_definition(&after, projection);
                 let using = match choice {
                     DefinitionChoice::Revision(revision) => Some((revision.as_str(), None)),
-                    _ if fallback => Some((
-                        reference,
-                        Some(format!(
-                            "Neither revision of bookmark {id} defines projection {projection}, so both were extracted with the {} definition, where the bookmarks file is.",
-                            definition_name(reference)
-                        )),
-                    )),
+                    _ if fallback => Some((reference, Some(crate::notice::bookmark_undefined(&id, projection, reference)))),
                     _ => None,
                 };
                 let compared = match using {

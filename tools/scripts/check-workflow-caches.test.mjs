@@ -39,10 +39,12 @@ test('a job holds credentials through an environment, a token that can or may wr
   const quoted = {permissions: {}, env: {TEXT: expression("format('secrets.{0}', inputs.secrets)")}}
   const braces = {permissions: {}, env: {KEY: expression("format('}}{0}', secrets.DEPLOY_KEY)")}}
   assert.match(credentials(braces), /reads secrets\.DEPLOY_KEY/u)
-  for (const token of ["secrets['GITHUB_TOKEN']", 'secrets.github_token']) {
+  for (const token of ["secrets['GITHUB_TOKEN']", 'secrets.github_token', "Secrets['github_token']"]) {
     assert.equal(credentials({permissions: {}, env: {TOKEN: expression(token)}}), undefined)
   }
   assert.match(credentials({permissions: {}, env: {KEY: expression("secrets['DEPLOY_KEY']")}}), /reads secrets\.DEPLOY_KEY/u)
+  assert.match(credentials({permissions: {}, env: {KEY: expression('SECRETS.DEPLOY_KEY')}}), /reads secrets\.DEPLOY_KEY/u)
+  assert.match(credentials({permissions: {}, env: {ALL: expression('toJSON(SECRETS)')}}), /reads secrets$/u)
   assert.equal(credentials(quoted), undefined)
   const workflow = {permissions: {contents: 'read'}, env: {KEY: expression('secrets.DEPLOY_KEY')}}
   assert.match(credentials({}, workflow), /reads secrets\.DEPLOY_KEY/u)

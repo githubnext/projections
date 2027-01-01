@@ -10,12 +10,12 @@ const actionsExpression = /\$\{\{(?:'[^']*'|[^'}]|\}(?!\}))*\}\}/gu
 /**
  * A reference to the secrets context in an expression: `secrets.NAME`, `secrets['NAME']`, `secrets.*`, `secrets[…]`
  * with a computed key, or the whole context (`toJSON(secrets)`). A property of another context, such as
- * `inputs.secrets`, isn't one.
+ * `inputs.secrets`, isn't one. Context names are case-insensitive, so `SECRETS.NAME` is one too.
  */
-const secretReference = /(?<![\w.-])secrets(?![\w-])(?:\s*\.\s*([\w-]+|\*)|\s*\[\s*'((?:[^']|'')*)'\s*\]|\s*(\[))?/gu
+const secretReference = /(?<![\w.-])secrets(?![\w-])(?:\s*\.\s*([\w-]+|\*)|\s*\[\s*'((?:[^']|'')*)'\s*\]|\s*(\[))?/giu
 
 /** A string literal in an expression, single-quoted with '' for a quote, and whether it keys the secrets context. */
-const stringLiteral = /(secrets\s*\[\s*)?'(?:[^']|'')*'/gu
+const stringLiteral = /(secrets\s*\[\s*)?'(?:[^']|'')*'/giu
 
 /** `expression` with its string literals emptied, all but a secret's literal key: their text is no reference. */
 function withoutLiterals(expression) {

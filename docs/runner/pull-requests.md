@@ -54,10 +54,11 @@ the pull request modifies, along with its notices; any projection newly added by
 the pull request is shown at the head revision alone (`head-only`).
 
 By default the command prints each comparison as text. Pass `--json` to print
-the review document, or `--output FILE` to write it to a new file that you can
-open in VS Code with **Projections: Open Artifact…**
-(`serve --stdio --document FILE`). Note that controlled transport tests do not
-imply live GitHub authentication acceptance.
+the document, or `--output FILE` to write it to a new file. No Projections
+command or host reads the document back: **Projections: Open Artifact…**
+(`serve --stdio --document FILE`) opens saved extractions and comparisons, not
+it. Note that controlled transport tests do not imply live GitHub authentication
+acceptance.
 
 Fetched Git objects go into a fresh, disposable bare cache rather than your
 checkout or refs. `--cache` selects only the existing parent directory for that

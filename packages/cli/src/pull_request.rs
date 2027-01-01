@@ -298,8 +298,11 @@ pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, i
             .as_array()
             .context("Invalid comparison batch")?
             .iter()
-            .filter(|item| item["notices"].as_array().is_some_and(|notices| !notices.is_empty()))
-            .map(|item| json!({"id": item["id"], "notices": item["notices"]}))
+            .filter_map(|item| {
+                let notices = crate::notice::entries_of(item);
+                let (english, entries) = crate::notice::recorded(&notices);
+                (!notices.is_empty()).then(|| json!({"id": item["id"], "notices": english, "noticeEntries": entries}))
+            })
             .collect();
         let review = json!({"format":"projections.pull-request","version":0,"repository":repository,"number":number,"url":expected,
             "base":base,"head":head,"mergeBase":merge_base,"fork":metadata["base"]["repo"]["id"]!=metadata["head"]["repo"]["id"],

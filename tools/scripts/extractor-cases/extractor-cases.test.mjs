@@ -55,6 +55,12 @@ test("a failure is the CLI's code, the extractor's summary and its first error, 
 test("warnings are those the extractor reported, among the document's limitations", () => {
   const document = {provenance: {limitations: ['Local execution is not a sandbox.', 'The extractor warned: a.sql: skipped']}}
   assert.deepEqual(warningsOf(document), ['a.sql: skipped'])
+  const warned = {id: 'cli.extractor-warned', args: {warning: 'b.sql: skipped'}}
+  const entries = [
+    {message: 'Avertissement', words: [{id: 'cli.other', args: {}}, warned]},
+    {message: 'The extractor warned: c.sql', words: [{id: 'cli.other', args: {}}]},
+  ]
+  assert.deepEqual(warningsOf({provenance: {limitations: [], limitationEntries: entries}}), ['b.sql: skipped'])
 })
 
 test('paths to the scratch copy and the home directory are placeholders where they are whole paths, the longest first', () => {

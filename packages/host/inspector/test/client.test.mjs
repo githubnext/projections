@@ -203,6 +203,18 @@ test('saved comparisons become a preselected pair of extractions', () => {
   assert.deepEqual([before, after], ['before', 'after'])
 })
 
+test("a saved comparison's notices are its entries' English, else an older comparison's notices", () => {
+  const side = commit => ({format: 'projections.extraction', provenance: {revision: {kind: 'commit', ref: 'HEAD', commit, dirty: false}}})
+  const saved = rest => ({format: 'projections.comparison', before: side('a'.repeat(40)), after: side('b'.repeat(40)), ...rest})
+  const entry = {
+    message: 'The head changes the comparator file for api.',
+    words: [{id: 'cli.comparator-file-changed', args: {projection: 'api'}}],
+  }
+  assert.deepEqual(artifactChoices(saved({notices: ['Older.'], noticeEntries: [entry]})).notices, [entry.message])
+  assert.deepEqual(artifactChoices(saved({notices: ['Older.']})).notices, ['Older.'])
+  assert.equal(artifactChoices(saved({})).notices, undefined)
+})
+
 test('a hand-made comparison names each side by the file it was supplied in', () => {
   const supplied = path => ({
     format: 'projections.extraction',
@@ -216,6 +228,36 @@ test('a hand-made comparison names each side by the file it was supplied in', ()
     format: 'projections.comparison',
     before: supplied('/tmp/a/raw-a.json'),
     after: supplied('raw-b.json'),
+  })
+  assert.deepEqual(
+    choices.map(choice => choice.label),
+    ['Before · raw-a.json', 'After · raw-b.json'],
+  )
+})
+
+test("a side's supplied file is read from its limitation's words, not its English", () => {
+  const supplied = (file, english) => ({
+    format: 'projections.extraction',
+    provenance: {
+      revision: {kind: 'working-tree', ref: 'working-tree', commit: 'a'.repeat(40), dirty: true},
+      reproducibility: 'unknown',
+      limitations: [english],
+      // Any of the entry's messages may say it, not only its first.
+      limitationEntries: [
+        {
+          message: english,
+          words: [
+            {id: 'cli.other', args: {}},
+            {id: 'cli.supplied-output', args: {file}},
+          ],
+        },
+      ],
+    },
+  })
+  const {choices} = artifactChoices({
+    format: 'projections.comparison',
+    before: supplied('raw-a.json', 'Fourni comme sortie d’extracteur'),
+    after: supplied('raw-b.json', 'Supplied as extractor output in other.json; no extractor ran.'),
   })
   assert.deepEqual(
     choices.map(choice => choice.label),

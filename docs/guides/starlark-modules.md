@@ -276,3 +276,34 @@ def owners(context):
         if artifact["id"].startswith("artifact:org.junit"):
             context.value(artifact["id"], "owner", "testing")
 ```
+
+## Xcode projects
+
+`xcode-modules` offers the same, as `@projections/xcode`:
+`"extractor": {"builtin": "xcode-modules", "script": "<path>.star"}`. Its
+`options` are `projects`, `configuration` and `imports`, as the built-in read
+them.
+
+- **`load("@projections/xcode", "xcode")`** gives `xcode.defaults(options)`; the
+  stage names `xcode.PROJECTS`, `xcode.TARGETS`, `xcode.PINS`, `xcode.GRAPH` and
+  `xcode.LIMITATIONS`; a factory for each (`xcode.projects(paths = None)`,
+  `xcode.targets(configuration = None, imports = None)`, `xcode.pins()`,
+  `xcode.graph(imports = None)`, `xcode.limitations(imports = None)`); and
+  `xcode.VERSION`.
+- **The context** is the graph context the lockfile readers share (above), over
+  the targets and packages, after `xcode.GRAPH`. What the projects and pins say
+  stays as they say it, a package's pin even where it has none, and a stage
+  after the graph is skipped on a revision without a project.
+
+```python
+load("@projections/xcode", "xcode")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return xcode.defaults(options).after(xcode.GRAPH, stage("acme/owners", owners))
+
+def owners(context):
+    for target in context.entities(kind = "target"):
+        if target["data"]["type"] == "application":
+            context.value(target["id"], "owner", "apps")
+```

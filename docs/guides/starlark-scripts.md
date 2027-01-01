@@ -396,9 +396,10 @@ checks that it gives exactly the extraction the same stage in Rust does.
 
 The lockfile readers (`bundler-dependencies`, `cargo-dependencies` and the
 rest), `terraform-infrastructure`, `azure-what-if`, `tetragon-policies`,
-`github-agentic-workflows`, `mcp-server` and `openrewrite-data-tables` offer
-modules too: [built-in modules for Starlark scripts](starlark-modules.md) lists
-each one's stages and factories, and what its context reads.
+`github-agentic-workflows`, `mcp-server`, `openrewrite-data-tables` and
+`xcode-modules` offer modules too:
+[built-in modules for Starlark scripts](starlark-modules.md) lists each one's
+stages and factories, and what its context reads.
 
 ### Dependency lockfiles
 

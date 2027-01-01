@@ -1,8 +1,8 @@
 # The test-runner model
 
 Status: **adopted** for 0.17, rolling out in a series of pull requests. The
-settled decisions it changes are restated in the decision-records reset, not
-here.
+principle is
+[0204](../../.decisions/0204-projections-run-like-a-test-runner.md).
 
 Projections runs a repository's projections as a test runner runs its tests:
 whether to run them at all is the host's choice.
@@ -15,22 +15,21 @@ invisible to it.
 ## Why
 
 Projections has always been a test runner at heart
-([0016](../../.decisions/0016-like-a-test-runner.md)): the most definitive
-answers come from a project's own tools and code. Until now, though, it also
-offered an untrusted mode. Without `--trust`, it promised to read the repository
-as data and run nothing the repository supplies, with `--trust` turning on
-custom extractors, toolchain-based built-ins, custom renderers and scripts.
+([0204](../../.decisions/0204-projections-run-like-a-test-runner.md)): the most
+definitive answers come from a project's own tools and code. Until now, though,
+it also offered an untrusted mode. Without `--trust`, it promised to read the
+repository as data and run nothing the repository supplies, with `--trust`
+turning on custom extractors, toolchain-based built-ins, custom renderers and
+scripts.
 
 That promise is the part we're dropping, for three reasons:
 
 - **It can't be kept with confidence.** Projections starts real programs even
   for built-ins that only read files: an ecosystem's runtime, Git, a browser.
   What a program does, and what it reads before it does it, depends on the
-  machine it runs on, not on Projections
-  ([0098](../../.decisions/0098-programs-need-trust-per-input.md) says as much
-  about the programs it already gates). A boundary that depends on every runtime
-  and tool behaving as we expect, in 10 SDK languages, is not one we can stand
-  behind.
+  machine it runs on, not on Projections. A boundary that depends on every
+  runtime and tool behaving as we expect, in 10 SDK languages, is not one we can
+  stand behind.
 - **Most real use needs the flag anyway.** Custom extractors and renderers,
   which `init` leads with, always needed `--trust`, and so did more than a third
   of the built-ins for some of their inputs. Most of this repository's own
@@ -61,14 +60,14 @@ What stays exactly as it is:
   ([renderer trust](renderer-trust.md)). The browser's boundary is one we can
   rely on.
 - **The network gate.** Trust was never network permission
-  ([0040](../../.decisions/0040-no-surprise-network-use.md)): every network
+  ([0214](../../.decisions/0214-network-never-a-surprise.md)): every network
   access is still named, announced and switched off by `--offline`.
 - **A comparison's definition.** A comparison still uses the base revision's
   definition, so a pull request can't rewrite how its own diff is explained.
 - **Hosted views never extract**
-  ([0001](../../.decisions/0001-extraction-on-owners-compute.md)), and a CI job
+  ([0201](../../.decisions/0201-extraction-on-owners-compute.md)), and a CI job
   projects only the commit it checked out
-  ([0003](../../.decisions/0003-ci-job-projects-own-commit.md)).
+  ([0203](../../.decisions/0203-ci-job-projects-own-commit.md)).
 
 ## What our code started
 
@@ -104,8 +103,8 @@ in 0.19.0):
 - the `--trust` flag on every command;
 - the Action's `trust` input;
 - `requiresTrust` and `rendererRequiresTrust` in the `list` and `explore`
-  documents (schema fields follow
-  [0093](../../.decisions/0093-schema-field-replaced-in-three-steps.md));
+  documents (schemas evolve additively:
+  [0212](../../.decisions/0212-schemas-evolve-additively.md));
 - each SDK's trust API;
 - `projections pr`.
 
@@ -114,10 +113,11 @@ it's no longer needed.
 
 ## Pull requests belong to hosts
 
-A pull request isn't a Projections primitive. The core knows Git, not any forge,
-so pull requests, CI artifacts and forge APIs belong in hosts and adapters. In
-0.17, `projections pr` is deprecated. It no longer reviews without running code:
-it does what this recipe does, and says so:
+A pull request isn't a Projections primitive. The core knows Git, not any forge
+([0230](../../.decisions/0230-core-knows-git-not-forges.md)), so pull requests,
+CI artifacts and forge APIs belong in hosts and adapters. In 0.17,
+`projections pr` is deprecated. It no longer reviews without running code: it
+does what this recipe does, and says so:
 
 ```sh
 git fetch origin pull/42/head

@@ -157,6 +157,7 @@ single renderer and comparator can work for all of them:
 - Maintainer guides cover [merging](maintainers/merging.md),
   [the `last-known-good` branch](maintainers/last-known-good.md),
   [releasing](maintainers/releasing.md),
+  [what privileged jobs run](maintainers/privileged-jobs.md),
   [scheduled removals](maintainers/scheduled-removals.md),
   [npm publishing](maintainers/npm-publishing.md),
   [NuGet publishing](maintainers/nuget-publishing.md),

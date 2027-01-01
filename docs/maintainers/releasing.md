@@ -264,6 +264,9 @@ first release:
 - **Immutable releases:** enable immutable releases so published tags and assets
   can't be modified after the fact.
 
+The release's jobs that hold a credential run no code from the repository, with
+two accepted kinds of exception ([privileged jobs](privileged-jobs.md)).
+
 ## Cutting a release
 
 1. Merge the version bump (above), which writes the

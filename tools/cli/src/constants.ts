@@ -260,6 +260,8 @@ export const ciPrices = {
     coverage: 1.3,
     'renderer-coverage': rendererCoverageMinutes,
     'actions-lock': 0.2,
+    // zizmor's install from the package feed and its offline audits (2026-12-31, estimated from a local run).
+    'workflow-lint': 0.3,
     // A draft's cheap checks (2026-12-21, estimated): the install, then `tools check --fast`, whose cargo check of a
     // changed crate builds its dependencies' metadata from cold.
     quick: 8,

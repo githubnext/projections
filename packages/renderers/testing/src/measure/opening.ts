@@ -75,7 +75,7 @@ export function opening(root: Element = document.body, relationships: readonly s
  * Where drawn content starts: of the outermost entities that are cards (nested ones, like a table's columns, belong to
  * theirs; lines, see `isLine`, are read from the cards they join, so a line leaving the top row's cards never starts it), the
  * top row (those whose top is within the smallest entity's height of the topmost) and its leftmost entity. In view at
- * its `top-left` when that entity's top-left corner lies inside the visible `area`, at its `top-centre` (a centred
+ * its `top-left` when that entity's top-left corner lies inside the visible `area`, at its `top-center` (a centred
  * layout's opening) when the row's top and the middle of its extent do, or at the `drawing-top-left` when the row's top
  * and the leftmost entity's left side do (a layout whose top row can't be in view without cutting a card at the left
  * edge opens there); a pixel of slack; null without entities.
@@ -103,7 +103,7 @@ function contentStart(drawn: Element[], area: OpeningCanvas['area'], relationshi
   const openingCorner = () => {
     if (!down(top)) return across(leftmost) && down(reachedTop) ? 'reached-top-left' : false
     if (across(first.rect.left)) return 'top-left'
-    if (across(middle)) return 'top-centre'
+    if (across(middle)) return 'top-center'
     return across(leftmost) ? 'drawing-top-left' : false
   }
   return {

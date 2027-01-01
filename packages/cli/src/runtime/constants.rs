@@ -112,3 +112,8 @@ pub(super) const RESULT_WATCH_MS: u64 = 20;
 /// The smallest a container's per-file size limit (`--ulimit fsize`) is: what its `/tmp` tmpfs already holds, so the
 /// limit, there to bound the result directory, never bounds a file the container could write before.
 pub(super) const MIN_CONTAINER_FILE_BYTES: u64 = 64 * 1024 * 1024;
+
+/// How long the runner waits, once a process and every one in its group have ended, for their output to end: nothing
+/// left in a pipe takes longer to read. A pipe still open then is held by a process outside the group (a daemon it
+/// started, a credential helper), and waiting for it could last forever.
+pub(super) const READER_BOUND: std::time::Duration = std::time::Duration::from_secs(5);

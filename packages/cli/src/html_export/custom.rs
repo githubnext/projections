@@ -5,7 +5,7 @@
 use anyhow::{Context, Result};
 use serde_json::Value;
 
-use super::{Request, mebibytes, pr_artifact_limit};
+use super::{Carried, Request, mebibytes, pr_artifact_limit};
 use crate::{document_renderer, runtime::Runner};
 use crate::{document_renderer::definition, snapshot::definition_revision};
 
@@ -23,6 +23,14 @@ pub(super) struct Custom {
 const SHORT_COMMIT: usize = 7;
 
 impl Custom {
+    /// What a page records of the renderer it carries.
+    pub(super) fn carried(&self) -> Carried {
+        Carried {
+            title: self.title.clone(),
+            bytes: self.html.len(),
+        }
+    }
+
     /// What a pull request artifact page says of where its renderer comes from, which About this projection shows: the
     /// bundle the pull request workflow supplies (`--renderer-bundle`) is the repository's renderer as merged on the base
     /// branch, at the comparison's base commit when `document` records one.
@@ -43,24 +51,6 @@ fn short_commit(side: &Value) -> Option<&str> {
         .as_str()
         .filter(|commit| commit.len() >= SHORT_COMMIT && commit.bytes().all(|byte| byte.is_ascii_hexdigit()))
         .map(|commit| &commit[..SHORT_COMMIT])
-}
-
-/// How a reader draws `document`'s page with its custom renderer: replay the document the page was made from with
-/// `show --from`, which extracts nothing and draws a comparison with the repository's renderer at the base commit it
-/// records, running none of the pull request's code.
-fn with_renderer(document: &Value) -> String {
-    let id = Some(document_renderer::projection(document))
-        .filter(|id| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte)))
-        .unwrap_or("<id>");
-    if document["format"] == "projections.comparison" {
-        format!(
-            "run projections show --from {id}.json --trust --html {id}.html on the comparison the page was made from (in CI, comparisons/{id}.json in the workflow run's artifact), then open the page it writes. It draws with the renderer at the comparison's base commit and runs none of the pull request's code"
-        )
-    } else {
-        format!(
-            "run projections show --from {id}.json --trust --html {id}.html on the extraction the page was made from, then open the page it writes"
-        )
-    }
 }
 
 /// The built-in renderers `manifest` (a bundle's `renderer.json`) declares it nests; none when it has no manifest.
@@ -130,25 +120,16 @@ pub(super) fn custom_renderer(request: &Request) -> Result<(Option<Custom>, Opti
     ))
 }
 
-/// Whether the page for `request` draws with its custom renderer: it names one, and that renderer isn't withheld.
-pub fn carries_custom(request: &Request) -> Result<bool> {
-    Ok(request.withhold.is_none() && custom_renderer(request)?.0.is_some())
-}
-
-/// What a pull request artifact page says when it leaves out its custom renderer because, with it, the page would be
-/// `page` bytes, over GitHub's limit: which renderer, how large, and what to do.
-pub fn oversize_notice(request: &Request, page: usize) -> Result<String> {
-    let (Some(custom), _) = custom_renderer(request)? else {
-        return Ok(String::new());
-    };
-    Ok(format!(
-        "The custom renderer {} ({}) would make this page {}, over GitHub's {} limit for an artifact. To view it with the renderer, {}.",
+/// What a pull request artifact page says when it leaves out its custom renderer `custom` because, with it, the page
+/// would be `page` bytes, over GitHub's limit: which renderer, how large, against what.
+pub fn oversize_notice(custom: &Carried, page: usize) -> String {
+    format!(
+        "The custom renderer {} ({}) would make this page {}, over GitHub's {} limit for an artifact.",
         custom.title,
-        mebibytes(custom.html.len()),
+        mebibytes(custom.bytes),
         mebibytes(page),
         pr_artifact_limit(),
-        with_renderer(&request.document),
-    ))
+    )
 }
 
 #[cfg(test)]
@@ -158,7 +139,7 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn a_supplied_bundle_is_carried_and_a_page_too_large_with_it_says_which_and_what_to_do() {
+    fn a_supplied_bundle_is_carried_and_a_page_too_large_with_it_says_which_and_how_large() {
         let bundle = tempfile::tempdir().unwrap();
         std::fs::write(bundle.path().join("index.html"), "x".repeat(3 * 1024 * 1024)).unwrap();
         std::fs::write(
@@ -180,25 +161,17 @@ mod tests {
             color_mode: None,
             target: Target::File,
         };
-        assert!(carries_custom(&request(&document, None)).unwrap());
-        assert!(!carries_custom(&request(&document, Some("too large".into()))).unwrap());
+        let (custom, _) = custom_renderer(&request(&document, None)).unwrap();
+        let carried = custom.expect("the supplied bundle").carried();
+        assert_eq!((carried.title.as_str(), carried.bytes), ("Service map", 3 * 1024 * 1024));
         let built_in = json!({"format": "projections.extraction", "provenance": {"definition": {"id": "map", "renderer": "graph"}}});
         assert!(
-            !carries_custom(&request(&built_in, None)).unwrap(),
+            custom_renderer(&request(&built_in, None)).unwrap().0.is_none(),
             "a document that names a built-in renderer draws with it"
         );
         assert_eq!(
-            oversize_notice(&request(&document, None), 3_300_000).unwrap(),
-            "The custom renderer Service map (3.0 MiB) would make this page 3.1 MiB, over GitHub's 1 MiB limit for an artifact. To view it with the renderer, run projections show --from map.json --trust --html map.html on the extraction the page was made from, then open the page it writes."
-        );
-        // A comparison is replayed with the renderer at its base commit, never rerun.
-        let definition = &document["provenance"]["definition"];
-        let side = |commit: &str| json!({"provenance": {"definition": definition, "revision": {"commit": commit}}});
-        let comparison = json!({"format": "projections.comparison",
-            "before": side("b2c19f831ce26ce1e2cc3d22ec120a8485efd56f"), "after": side("0123456789abcdef0123456789abcdef01234567")});
-        assert_eq!(
-            with_renderer(&comparison),
-            "run projections show --from map.json --trust --html map.html on the comparison the page was made from (in CI, comparisons/map.json in the workflow run's artifact), then open the page it writes. It draws with the renderer at the comparison's base commit and runs none of the pull request's code"
+            oversize_notice(&carried, 3_300_000),
+            "The custom renderer Service map (3.0 MiB) would make this page 3.1 MiB, over GitHub's 1 MiB limit for an artifact."
         );
     }
 

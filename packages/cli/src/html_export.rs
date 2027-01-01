@@ -26,7 +26,7 @@ mod saved;
 use custom::custom_renderer;
 #[cfg(test)]
 use custom::declared_nests;
-pub use custom::{carries_custom, oversize_notice};
+pub use custom::oversize_notice;
 use limit::mebibytes;
 pub use limit::{fits_pr_artifact, pr_artifact_limit, pr_artifact_page, pr_artifact_warning};
 pub use pr_artifact::PrArtifact;
@@ -75,6 +75,15 @@ pub struct Exported {
     pub html: Vec<u8>,
     /// For example that a custom renderer was withheld.
     pub notices: Vec<String>,
+    /// The custom renderer the page carries, if it carries one.
+    pub custom: Option<Carried>,
+}
+
+/// What a page records of the custom renderer it carries: its title and its document's size, for what the page says
+/// when it is too large with it.
+pub struct Carried {
+    pub title: String,
+    pub bytes: usize,
 }
 
 /// The page's policy. Renderer frames are Blob documents, which inherit it as well as their own renderer policy, so
@@ -351,6 +360,7 @@ pub fn export(request: &Request) -> Result<Exported> {
         "engine": engine,
         "renderers": {"catalog": catalog, "documents": documents},
     });
+    let carried = custom.as_ref().map(custom::Custom::carried);
     if let Some(custom) = custom {
         // A pull request artifact's supplied bundle is the base branch's renderer, which the page's About says.
         if artifact.is_some() && request.renderer_bundle.is_some() {
@@ -392,6 +402,7 @@ pub fn export(request: &Request) -> Result<Exported> {
     Ok(Exported {
         html: html.into_bytes(),
         notices,
+        custom: carried,
     })
 }
 

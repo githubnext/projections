@@ -21,17 +21,16 @@ fn withholds_custom(with_custom: usize, without: usize) -> bool {
 }
 
 /// The pull request artifact page to write, from `page`, which gives its request with its custom renderer, or withheld
-/// for a reason: with the renderer when the page `carries_custom` and either fits with it or is over the limit without
-/// it too, the second value then its size without it; otherwise without it, the page saying why. Each page is exported
-/// once.
-pub fn pr_artifact_page(page: impl Fn(Option<String>) -> Request, carries_custom: bool) -> Result<(Exported, Option<usize>)> {
-    let request = page(None);
-    let exported = export(&request)?;
+/// for a reason: with the renderer when the page carries one and either fits with it or is over the limit without it
+/// too, the second value then its size without it; otherwise without it, the page saying why. Each page is exported
+/// once, and the renderer loaded only for the first.
+pub fn pr_artifact_page(page: impl Fn(Option<String>) -> Request) -> Result<(Exported, Option<usize>)> {
+    let exported = export(&page(None))?;
     let size = exported.html.len();
-    if !carries_custom || fits_pr_artifact(size) {
+    let Some(custom) = exported.custom.as_ref().filter(|_| !fits_pr_artifact(size)) else {
         return Ok((exported, None));
-    }
-    let withheld = export(&page(Some(oversize_notice(&request, size)?)))?;
+    };
+    let withheld = export(&page(Some(oversize_notice(custom, size))))?;
     let without = withheld.html.len();
     if withholds_custom(size, without) {
         Ok((withheld, None))

@@ -341,8 +341,7 @@ pub(super) async fn draw_with(
                 !png.no_pr_artifact_art,
             )))
         };
-        let carries = html_export::carries_custom(&export(html_export::Target::File))?;
-        let (exported, without_custom) = html_export::pr_artifact_page(page, carries)?;
+        let (exported, without_custom) = html_export::pr_artifact_page(page)?;
         let bytes = export_html(path, exported)?;
         if let Some(warning) = html_export::pr_artifact_warning(path, bytes, without_custom) {
             eprintln!("projections: warning: {warning}");

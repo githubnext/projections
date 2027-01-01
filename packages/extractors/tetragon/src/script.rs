@@ -73,6 +73,7 @@ const RULES: GraphRules = GraphRules {
         "enforcers",
         "states",
         "templated",
+        "unmodeled",
         "unmodelled",
         "invalid",
         "findings",

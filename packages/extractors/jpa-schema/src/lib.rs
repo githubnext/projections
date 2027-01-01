@@ -5,8 +5,8 @@
 //! `jpa` Java library (`packages/extractors/sdk-java/jpa`), and the program it runs, `cmd/jpa-schema` in the Java SDK, is
 //! that library's default composition, `JpaSchema.run(JpaSchema::defaults)`, as a custom extractor that composes its
 //! own conventions on top runs it. This crate only describes it, checks its inputs (with the library's checks and words,
-//! which the program makes again), reads a pre-exported snapshot, and starts that program with the machine's Java,
-//! outside the repository ([`run_machine_program`]). The program reads the repository's sources as text, running none of
+//! which the program makes again), reads a pre-exported snapshot, and starts that program with the machine's Java
+//! ([`run_machine_program`]). The program reads the repository's sources as text, running none of
 //! its code, so the built-in needs no `--trust`.
 
 use anyhow::Result;
@@ -83,8 +83,7 @@ pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
 }
 
 /// What to do without Java, as `projections doctor` says it.
-const INSTALL_JAVA: &str =
-    "install a JDK or JRE 17 or newer (https://adoptium.net) on PATH, outside the repository, which runs the built-in's program";
+const INSTALL_JAVA: &str = "install a JDK or JRE 17 or newer (https://adoptium.net) on PATH, which runs the built-in's program";
 
 /// The built-in's program (`packages/extractors/sdk-java/cmd/jpa-schema`), which runs the `jpa` library's
 /// `JpaSchema.defaults()`.

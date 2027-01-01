@@ -4,7 +4,7 @@
 
 use super::Environment;
 use crate::runtime::Runner;
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
@@ -18,7 +18,7 @@ const LOG_LIMIT: u64 = 4 * 1024 * 1024;
 /// Variables every prepare step receives (when set), besides those it names:
 /// package managers keep their global stores and configuration under the home
 /// and cache directories, and reach registries through proxies.
-pub(crate) const PREPARE_VARIABLES: [&str; 16] = [
+const PREPARE_VARIABLES: [&str; 16] = [
     "HOME",
     "USER",
     "LOGNAME",
@@ -277,9 +277,6 @@ pub fn prepare(
     options: &Options,
     progress: &(dyn Fn(Value) + Sync),
 ) -> Result<Vec<Value>> {
-    if !runner.trust {
-        bail!(PrepareTrustRequired(environment.path.clone()));
-    }
     for id in &options.steps {
         ensure!(
             environment.prepare.iter().any(|step| &step.id == id),
@@ -334,15 +331,7 @@ pub fn prepare(
         progress(start);
         let started = Instant::now();
         let at = crate::runtime::utc_now();
-        let outcome = runner.run_logged(
-            &step.run,
-            &cwd,
-            root,
-            &variables,
-            Duration::from_millis(step.timeout_ms),
-            &log,
-            LOG_LIMIT,
-        );
+        let outcome = runner.run_logged(&step.run, &cwd, &variables, Duration::from_millis(step.timeout_ms), &log, LOG_LIMIT);
         let duration = started.elapsed().as_millis() as u64;
         let failure = match &outcome {
             Ok(status) if status.success() => None,
@@ -450,19 +439,3 @@ pub fn error_first(output: &str) -> Vec<String> {
             .collect(),
     }
 }
-
-/// Preparing runs repository code, which needs explicit trust.
-#[derive(Debug)]
-pub struct PrepareTrustRequired(pub String);
-
-impl std::fmt::Display for PrepareTrustRequired {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            formatter,
-            "Preparing runs the prepare steps {} declares, which are repository code; review them and pass --trust",
-            self.0
-        )
-    }
-}
-
-impl std::error::Error for PrepareTrustRequired {}

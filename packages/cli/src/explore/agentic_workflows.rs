@@ -38,7 +38,7 @@ mod tests {
     use std::path::Path;
 
     fn proposal(root: &Path) -> Option<serde_json::Value> {
-        let found = crate::explore::candidates(&crate::runtime::Runner::new(root.to_path_buf(), false), root).unwrap();
+        let found = crate::explore::candidates(&crate::runtime::Runner::new(root.to_path_buf()), root).unwrap();
         found
             .into_iter()
             .find(|candidate| candidate["extractor"] == "github-agentic-workflows")

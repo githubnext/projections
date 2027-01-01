@@ -2,8 +2,8 @@
 //! extractor, deleted when the PHP extractors publish to Packagist and move out of the CLI.
 //!
 //! A PHP built-in is a program (`packages/extractors/sdk-php/cmd/<id>/main.php`) composing its library's defaults, as a
-//! team's own extractor composes them. [`run`] runs it with the machine's PHP 8.3 or newer (`php` on `PATH`, never one
-//! the examined repository holds), without php.ini (`-n`), so it runs on PHP's built-in extensions alone and nothing a
+//! team's own extractor composes them. [`run`] runs it with the machine's PHP 8.3 or newer (`php` on `PATH`), without
+//! php.ini (`-n`), so it runs on PHP's built-in extensions alone and nothing a
 //! machine's configuration loads writes to its output. The request goes on stdin. Its extraction is read again here with
 //! `serde_json`, its exact numbers as the numbers they are (`numbers::read_written`), so its numbers are what a Rust
 //! built-in writes.
@@ -49,16 +49,16 @@ pub struct Program {
 /// The extraction `program` writes for the revision `cx` examines: its program run with the machine's PHP, the request
 /// on stdin, its warnings reported to `cx` and its failure report read as its failure. The environment is the
 /// extractor's, with the variables the definition grants as they are; its `PATH`, the version probe's too, holds only
-/// absolute directories outside the repository, the one of the Git the SDK runs by name first ([`programs::confine`]).
+/// absolute directories, the one of the Git the SDK runs by name first ([`programs::confine`]).
 pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     let main = located(cx, program)?;
     // The program lists the revision's files as this context does, whoever made the request.
     let scratch = Scratch::temporary("php")?;
-    // The run's own directory, never the repository's: PHP on Windows loads a library it lacks (its Visual C++ runtime)
+    // The run's own directory, not the repository's: PHP on Windows loads a library it lacks (its Visual C++ runtime)
     // from the directory it runs in. The program and the SDK find the project from the request, not from there.
     let directory = scratch.0.clone();
     // The SDK runs Git by name to read a commit from Git objects, and a version manager's shim its own tools: the probe
-    // and the program search only `PATH`'s absolute directories outside the repository, Git's first.
+    // and the program search only `PATH`'s absolute directories, Git's first.
     // PHP itself is found on the extractor's own `PATH`, in its order.
     let mut environment = cx.environment(&cx.granted()?);
     let path = search_path(&environment, cfg!(windows));
@@ -123,8 +123,7 @@ fn located(cx: &Context, program: &Program) -> Result<PathBuf> {
     ))
 }
 
-/// The machine's PHP, at least [`MINIMUM_PHP`]: `php` on the search path `path`, outside the examined repository, asked
-/// its version with `environment`.
+/// The machine's PHP, at least [`MINIMUM_PHP`]: `php` on the search path `path`, asked its version with `environment`.
 fn machine_php(
     cx: &Context,
     id: &str,
@@ -132,9 +131,8 @@ fn machine_php(
     path: Option<&str>,
     environment: &std::collections::BTreeMap<String, String>,
 ) -> Result<PathBuf> {
-    let repositories = projections_extractor_python_support::repositories(cx);
     let (major, minor) = MINIMUM_PHP;
-    let reason = match projections_extractor_python_support::resolve(PHP, path, &repositories) {
+    let reason = match projections_extractor_python_support::resolve(PHP, path) {
         Err(error) => format!("{error:#}"),
         Ok(file) => {
             let probed = cx
@@ -157,7 +155,7 @@ fn machine_php(
     Err(fail(
         format!("{id} needs PHP {major}.{minor} or newer on PATH, which runs its program: install PHP"),
         Some(Diagnostic::new(format!(
-            "`{id}` runs its program with the machine's PHP {major}.{minor} or newer, but {reason}; install PHP on PATH, outside the repository"
+            "`{id}` runs its program with the machine's PHP {major}.{minor} or newer, but {reason}; install PHP on PATH"
         ))),
     ))
 }

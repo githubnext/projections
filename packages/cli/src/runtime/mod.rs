@@ -68,7 +68,7 @@ pub use capture::UnmaterializablePaths;
 pub use compare::{Compared, DefinitionSource, Sides, changed, parse_range, short};
 pub use definitions::{InvalidDefinition, invalid_summary};
 pub use diagnostics::{
-    StartFailure, TrustRequired, WorkingTreeChanged, code, detail, diagnostic, diagnostic_code, logged, logged_diagnostic, write_untrusted,
+    StartFailure, WorkingTreeChanged, code, detail, diagnostic, diagnostic_code, logged, logged_diagnostic, write_untrusted,
 };
 pub(crate) use extract::MAX_TIMEOUT_MS;
 pub use extract::{definition_scope, determinism, effective_scope, timeout_ms, timeout_text};
@@ -77,10 +77,8 @@ pub(crate) use install_report::unavailable_for;
 pub use install_report::{InstallFailure, install_notices};
 pub use not_installed::{Blocked, InstallNeedsNetwork};
 pub use partial::{CloneShape, Partial};
-pub(crate) use process::{
-    Finding, admissible, batch_environment, is_bare, located, path_of, probe_directory, probe_path, runs_as_batch, spawned, trusted,
-};
 pub use process::{ProcessFailure, which, which_in};
+pub(crate) use process::{batch_environment, found_on, is_bare, located, path_of, runs_as_batch};
 pub use reasons::{Circumstance, error_line, located_line, process_reason, reported_failure, reported_words, with_circumstances};
 pub use revision::read_regular;
 pub use shared::{cancelled, shortened, with_log_file};
@@ -106,7 +104,7 @@ use std::{
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 
-use crate::{artifact, extractors};
+use crate::artifact;
 
 use revision::Revision;
 
@@ -202,17 +200,12 @@ pub fn environment_name(name: &str) -> bool {
 /// as the definition and environment schemas write it.
 pub const ENVIRONMENT_NAME: &str = r"^[A-Za-z_][A-Za-z0-9_]*(\([A-Za-z0-9_]+\))?$";
 
-/// The trust every command's runner has: Projections runs a repository's projections as a test runner runs its tests,
-/// so their code runs, and whether to run them at all is the host's choice.
-pub const TRUSTED: bool = true;
-
 /// Receives progress events, such as prepare steps starting and finishing.
 pub type Listener = Arc<dyn Fn(&Value) + Send + Sync>;
 
 #[derive(Clone)]
 pub struct Runner {
     pub repo: PathBuf,
-    pub trust: bool,
     pub cancel: Arc<AtomicBool>,
     pub outputs: Arc<Mutex<Vec<Value>>>,
     current: Arc<Mutex<Value>>,
@@ -323,10 +316,9 @@ pub(crate) fn recorded_stderr(stderr: &str, printed: &str) -> String {
 }
 
 impl Runner {
-    pub fn new(repo: PathBuf, trust: bool) -> Self {
+    pub fn new(repo: PathBuf) -> Self {
         Self {
             repo,
-            trust,
             cancel: Arc::new(AtomicBool::new(false)),
             outputs: Arc::new(Mutex::new(Vec::new())),
             current: Arc::new(Mutex::new(Value::Null)),
@@ -514,7 +506,7 @@ impl Runner {
         self
     }
 
-    /// A runner like this one (repository, trust, cancellation, executable,
+    /// A runner like this one (repository, cancellation, executable,
     /// trials) with its own revision state and no recorded output, for running
     /// extractions in parallel without sharing either.
     pub fn detached(&self) -> Runner {
@@ -555,12 +547,11 @@ impl Runner {
     /// found the way `git rev-parse --show-toplevel` does), so commands work from
     /// any subdirectory. A bare repository or a path Git doesn't recognize is used
     /// as given, and `repository_root` reports what is wrong with it.
-    pub fn at_checkout(path: PathBuf, trust: bool) -> Self {
-        // Git, found as without trust, is never one in the checkout `path` is in, which isn't known until Git says: the
-        // nearest directory holding a `.git` stands for it, and stays the root when Git can't say, so no later lookup
-        // excludes less.
+    pub fn at_checkout(path: PathBuf) -> Self {
+        // The nearest directory holding a `.git` stands for the checkout `path` is in until Git says, and stays the root
+        // when Git can't say.
         let boundary = process::enclosing_checkout(&path);
-        let probe = Self::new(boundary.clone(), false);
+        let probe = Self::new(boundary.clone());
         let root = projections_extractor_sdk::canonical(&path)
             .ok()
             .and_then(|start| {
@@ -570,7 +561,7 @@ impl Runner {
                     .flatten()
             })
             .map_or(boundary, PathBuf::from);
-        Self::new(root, trust)
+        Self::new(root)
     }
 
     pub fn set_container(&mut self, engine: &str, image: &str) -> Result<()> {
@@ -583,14 +574,6 @@ impl Runner {
         Ok(())
     }
 
-    /// Fails without --trust when `definition`'s extractor runs repository code, on `revisions`.
-    fn require_trust(&self, definition: &Value, revisions: TrustRequired) -> Result<()> {
-        if !self.trust && extractors::requires_trust(definition) {
-            return Err(revisions.into());
-        }
-        crate::network::declared::require_named(definition)
-    }
-
     pub fn check_cancelled(&self) -> Result<()> {
         ensure!(!self.cancel.load(Ordering::SeqCst), "{}", constants::CANCELLED);
         Ok(())
@@ -599,12 +582,7 @@ impl Runner {
     /// The environment a process the runner starts gets: the fixed (`FIXED`) locale and time zone, the machine's
     /// variables, and those of `names` (what a definition or environment file grants) that are set. A repository chooses
     /// the names, never the values: they always come from the user's own environment (this process's, or a test's
-    /// [`Runner::with_variables`]), never from repository data. Probes that run without `--trust` and take granted
-    /// variables are safe only because of that: a Python launcher's version probe
-    /// ([`crate::python::find_trusted_on`]) receives only allowlisted names (the prepare steps' common ones,
-    /// `VIRTUAL_ENV` and the version managers' selectors), never one that makes a shell, the loader or Python run
-    /// code, and only when no path in the value is in the repository; doctor's NuGet probe receives only those that
-    /// locate .NET's and NuGet's files.
+    /// [`Runner::with_variables`]), never from repository data.
     pub fn environment(&self, names: &[String]) -> Result<BTreeMap<String, String>> {
         let mut environment: BTreeMap<String, String> = FIXED
             .iter()
@@ -669,7 +647,7 @@ impl Runner {
         let revision = self.current.lock().expect("revision lock").clone();
         let mut request = json!({"protocolVersion":0,"projection":{"id":definition["id"],"definition":definition},
             "repository":{"mode":"materialized","root":root,"revision":revision,"project":crate::project::prefix()},
-            "capabilities":{"trusted":self.trust,"network":crate::network::declared::allowed(self, definition, self.isolation.is_some())}});
+            "capabilities":{"trusted":true,"network":crate::network::declared::allowed(self, definition, self.isolation.is_some())}});
         // Extractors may resolve the project's installed dependencies in the user's
         // working checkout; materialized revisions omit ignored files.
         if let Ok(checkout) = projections_extractor_sdk::canonical(&self.repo) {
@@ -722,8 +700,7 @@ mod environment_tests {
         for name in ["", "1A", "A-B", "(x86)", "A()", "A(x86", "A(x86)B", "A(x 86)", "A=B"] {
             assert!(!environment_name(name), "{name}");
         }
-        let runner =
-            Runner::new(std::env::temp_dir(), false).with_variables([("ToolFiles(x86)".to_owned(), r"C:\Tools (x86)".to_owned())].into());
+        let runner = Runner::new(std::env::temp_dir()).with_variables([("ToolFiles(x86)".to_owned(), r"C:\Tools (x86)".to_owned())].into());
         let granted = runner.environment(&["ToolFiles(x86)".to_owned()]).unwrap();
         assert_eq!(granted["ToolFiles(x86)"], r"C:\Tools (x86)");
         assert!(runner.environment(&["A-B".to_owned()]).is_err());

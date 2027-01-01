@@ -2,7 +2,7 @@
 //! revision with the projection's working-tree definition.
 
 use super::{Context, MAX_FIXTURE_BYTES, paths::inside};
-use crate::runtime::{TrustRequired, read_regular};
+use crate::runtime::read_regular;
 use anyhow::{Context as _, Result, bail};
 use projections_rules_yaml::suite::Source;
 use serde_json::Value;
@@ -57,7 +57,7 @@ pub(super) struct Run<'a> {
     pub(super) context: &'a Context<'a>,
     pub(super) tests: PathBuf,
     /// Extractions by revision, made once per file.
-    pub(super) revisions: HashMap<String, Result<Value, (bool, String)>>,
+    pub(super) revisions: HashMap<String, Result<Value, String>>,
 }
 
 impl Run<'_> {
@@ -85,18 +85,11 @@ impl Run<'_> {
                     runner
                         .show(id, revision, Some("working-tree"))
                         .map(|document| document["extraction"].clone())
-                        .map_err(|error| {
-                            if error.chain().any(|cause| cause.is::<TrustRequired>()) {
-                                (true, format!("Extracting {revision} runs repository code ({id}'s extractor); trust the repository (--trust) to run this case"))
-                            } else {
-                                (false, format!("Cannot extract {revision} with the working tree's definition of {id}: {error:#}"))
-                            }
-                        })
+                        .map_err(|error| format!("Cannot extract {revision} with the working tree's definition of {id}: {error:#}"))
                 });
                 match extracted {
                     Ok(value) => Ok(value.clone()),
-                    Err((true, message)) => Err(Skipped(message.clone()).into()),
-                    Err((false, message)) => bail!("{message}"),
+                    Err(message) => bail!("{message}"),
                 }
             }
         }

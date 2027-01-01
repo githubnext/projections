@@ -317,13 +317,3 @@ async fn sweeps_take_pairs_and_stop_when_asked() {
         assert_eq!(refused.status, 400, "{body}");
     }
 }
-
-#[tokio::test]
-async fn sweeps_skip_projections_that_need_trust() {
-    let fixture = Fixture::new(false, false, false).await;
-    commit(&fixture.root.join("repo"), "Second");
-    let sweep = finished_sweep(&fixture, json!({"projections": ["example"]})).await;
-    assert_eq!(sweep["status"], "completed", "{sweep}");
-    assert_eq!(sweep["projections"][0]["status"], "trust");
-    assert_eq!(sweep["cells"], json!([]));
-}

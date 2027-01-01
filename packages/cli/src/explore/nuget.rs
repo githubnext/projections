@@ -301,7 +301,7 @@ mod tests {
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, text).unwrap();
         }
-        let found = crate::explore::candidates(&crate::runtime::Runner::new(root.clone(), false), &root).unwrap();
+        let found = crate::explore::candidates(&crate::runtime::Runner::new(root.clone()), &root).unwrap();
         let nuget = found
             .iter()
             .find(|candidate| candidate["extractor"] == "nuget-dependencies")

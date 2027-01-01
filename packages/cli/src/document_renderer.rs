@@ -147,7 +147,7 @@ pub fn missing(document: &Value, folder: Option<&Path>) -> String {
 /// `repo` defines it there with its bundle, else the working tree's when that does (a saved document's commit the
 /// repository lacks, or one whose history never had the definition); an error saying why otherwise.
 pub fn renderer_revision(repo: &Path, definition: &Value, revision: &str) -> Result<String> {
-    let runner = crate::runtime::Runner::new(repo.to_path_buf(), false);
+    let runner = crate::runtime::Runner::new(repo.to_path_buf());
     let id = definition["id"]
         .as_str()
         .context("The document's definition has no projection ID")?;
@@ -184,23 +184,12 @@ pub struct FromRepository {
 }
 
 /// How the repository at `repo` serves the custom renderer `definition` names at `revision` (see
-/// [`renderer_revision`]). Without trust it's withheld, saying it needs trust; with trust, one the repository lacks is an
-/// error.
-pub fn from_repository(repo: &Path, trust: bool, definition: &Value, revision: &str) -> Result<FromRepository> {
+/// [`renderer_revision`]); one the repository lacks is an error.
+pub fn from_repository(repo: &Path, definition: &Value, revision: &str) -> Result<FromRepository> {
     let withheld = |revision: &str, why: String| FromRepository {
         revision: revision.to_owned(),
         withheld: Some(why),
     };
-    // Without trust it's withheld wherever it is, its build included, so the repository isn't asked first: a host that
-    // has none, such as the pull request workflow drawing saved documents, says the reason that holds rather than that
-    // git failed.
-    if !trust && crate::runtime::Runner::renderer_requires_trust(definition) {
-        let named = bundle_of(definition);
-        return Ok(withheld(
-            revision,
-            format!("The custom renderer {named} is repository code, so it needs --trust"),
-        ));
-    }
     if let Some(why) = unbuilt_revision(repo, definition, revision) {
         return Ok(withheld(revision, why));
     }
@@ -213,11 +202,7 @@ pub fn from_repository(repo: &Path, trust: bool, definition: &Value, revision: &
         let named = bundle_of(definition);
         return Ok(withheld(revision, format!("The custom renderer {named} didn't build: {error}")));
     }
-    let revision = match renderer_revision(repo, definition, revision) {
-        Ok(revision) => revision,
-        Err(error) if !trust => return Ok(withheld(revision, format!("{error:#}"))),
-        Err(error) => return Err(error),
-    };
+    let revision = renderer_revision(repo, definition, revision)?;
     Ok(FromRepository { revision, withheld: None })
 }
 
@@ -227,7 +212,7 @@ fn unbuilt_revision(repo: &Path, definition: &Value, revision: &str) -> Option<S
     if revision == "working-tree" || !definition["renderer"]["source"].is_string() {
         return None;
     }
-    let runner = crate::runtime::Runner::new(repo.to_path_buf(), false);
+    let runner = crate::runtime::Runner::new(repo.to_path_buf());
     let (package, source) = runner.renderer_source(definition["id"].as_str()?, revision).ok()??;
     let build = source.build?;
     Some(format!(
@@ -247,18 +232,6 @@ mod tests {
 
     fn document(bundle: &str) -> Value {
         json!({"format": "projections.extraction", "provenance": {"definition": {"id": "flags", "renderer": {"bundle": bundle}}}})
-    }
-
-    #[test]
-    fn without_trust_a_custom_renderer_is_withheld_for_trust_even_where_there_is_no_repository() {
-        let directory = tempfile::tempdir().unwrap();
-        let definition = json!({"id": "flags", "renderer": {"bundle": ".github/projections/flags/dist"}});
-        let found = from_repository(directory.path(), false, &definition, &"a".repeat(40)).unwrap();
-        let why = found.withheld.unwrap();
-        assert_eq!(
-            why,
-            "The custom renderer .github/projections/flags/dist is repository code, so it needs --trust"
-        );
     }
 
     fn built(directory: &Path) {
@@ -388,29 +361,17 @@ mod tests {
         git(repo, &["commit", "--quiet", "-m", "renderer"]);
         let commit = git(repo, &["rev-parse", "HEAD"]);
 
-        // Another revision's isn't built here: with trust, the built-in renderer draws, saying why; without, the reason
-        // is trust, as for any custom renderer.
-        let past = from_repository(repo, true, &definition, &commit).unwrap();
+        // Another revision's isn't built here: the built-in renderer draws, saying why.
+        let past = from_repository(repo, &definition, &commit).unwrap();
         assert!(past.withheld.unwrap().contains("only the working tree's is built here"));
-        let past_untrusted = from_repository(repo, false, &definition, &commit).unwrap();
-        assert!(
-            past_untrusted
-                .withheld
-                .unwrap()
-                .ends_with("is repository code, so it needs --trust")
-        );
-        // Without trust nothing runs.
-        let untrusted = from_repository(repo, false, &definition, "working-tree").unwrap();
-        assert!(untrusted.withheld.unwrap().contains("needs --trust"));
-        assert!(!repo.join("r/out").exists());
-        // With trust the working tree's builds, and draws.
-        let trusted = from_repository(repo, true, &definition, "working-tree").unwrap();
-        assert_eq!((trusted.revision.as_str(), trusted.withheld), ("working-tree", None));
+        // The working tree's builds, and draws.
+        let built = from_repository(repo, &definition, "working-tree").unwrap();
+        assert_eq!((built.revision.as_str(), built.withheld), ("working-tree", None));
         assert_eq!(std::fs::read_to_string(repo.join("r/out/index.html")).unwrap(), "<p>built</p>");
         // A build that fails draws nothing, not the output an earlier build left.
         std::thread::sleep(std::time::Duration::from_millis(20));
         std::fs::write(repo.join("r/build.js"), "console.error('broken'); process.exit(1)").unwrap();
-        let failed = from_repository(repo, true, &definition, "working-tree").unwrap();
+        let failed = from_repository(repo, &definition, "working-tree").unwrap();
         let why = failed.withheld.unwrap();
         assert!(why.contains("didn't build") && why.contains("broken"), "{why}");
     }

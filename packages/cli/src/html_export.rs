@@ -3,8 +3,8 @@
 //!
 //! The file holds the Inspector's export page (`export/page.js`, one module that imports nothing) and its stylesheet,
 //! and, in one JSON script element the page reads, the document, the engine's Worker and Wasm modules, and the
-//! renderer documents: the built-in renderers that can draw the document, and its custom renderer under the same trust
-//! rule as `--png`. Those are gzipped, in base64 (see [`packed`]), which the page inflates in the browser. The page's content security policy admits only its own scripts (by nonce), Workers
+//! renderer documents: the built-in renderers that can draw the document, and its custom renderer, as `--png` draws
+//! it. Those are gzipped, in base64 (see [`packed`]), which the page inflates in the browser. The page's content security policy admits only its own scripts (by nonce), Workers
 //! started from `data:` URLs and renderer frames made from Blob documents, which run sandboxed under the renderer
 //! policy; nothing may connect anywhere. Building the file runs no browser.
 
@@ -40,8 +40,6 @@ pub struct Request {
     pub document: Value,
     /// The repository a custom renderer bundle is read from.
     pub repo: PathBuf,
-    /// Whether custom renderers, which are repository code, may run.
-    pub trust: bool,
     /// Which revision's definition explains a comparison; it supplies the custom renderer.
     pub definition: DefinitionSource,
     /// The revision whose definition supplies the custom renderer, when it is not the document's own.

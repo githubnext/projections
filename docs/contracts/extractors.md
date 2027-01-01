@@ -218,7 +218,7 @@ error messages, enforced by `packages/schemas/fixtures/sdk/protocol.json`. The
 extractor depends on rather than one the runner injects, runs the same cases.
 
 How the runner finds a command's program, a bare `python3` or `python` and any
-other name with or without `--trust` included, is in
+other name included, is in
 [how the runner finds a command's program](../runner/program-search.md).
 
 Extractors may spawn child tools such as a language compiler. Those children

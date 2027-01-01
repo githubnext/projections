@@ -301,8 +301,6 @@ fn main() -> std::process::ExitCode {
     // A relative --root is in the -C directory, as every other path is.
     let root = cli.root.as_ref().map(|root| cli.directory.join(root));
     let (directory, toplevel) = checkout(&cli.directory, root.as_deref());
-    // A browser is never found in the repository examined, wherever the CLI runs from.
-    projections_cli::browser::examining(&directory);
     match projections_cli::project::choose(&toplevel, &directory, root.as_deref()) {
         Ok(prefix) => projections_cli::project::set(prefix),
         Err(error) => {
@@ -349,12 +347,12 @@ fn main() -> std::process::ExitCode {
 /// outside it (a clone in a folder that is no repository, or another repository), which runs in its own checkout.
 fn checkout(directory: &Path, root: Option<&Path>) -> (PathBuf, PathBuf) {
     use projections_cli::runtime::Runner;
-    let toplevel = Runner::at_checkout(directory.to_path_buf(), false).repo;
+    let toplevel = Runner::at_checkout(directory.to_path_buf()).repo;
     if let Some(root) = root {
         let canonical = projections_extractor_sdk::canonical;
-        let in_checkout = Runner::new(toplevel.clone(), false).repository_root().is_ok()
+        let in_checkout = Runner::new(toplevel.clone()).repository_root().is_ok()
             && matches!((canonical(root), canonical(&toplevel)), (Ok(root), Ok(top)) if root.starts_with(&top));
-        let own = Runner::at_checkout(root.to_path_buf(), false);
+        let own = Runner::at_checkout(root.to_path_buf());
         if !in_checkout && own.repository_root().is_ok() {
             return (root.to_path_buf(), own.repo);
         }

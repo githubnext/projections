@@ -18,7 +18,7 @@ fn native_swift_dump_package_agrees_with_reading_the_manifest() {
     copy(&fixtures("swift-package-dependencies"), root, &[".build", "harbor.expected.json"]);
     let execution = json!({"timeoutMs": 120000, "environment": ["HOME", "DEVELOPER_DIR", "TMPDIR"]});
     let swift = tool("PROJECTIONS_SWIFT", "swift");
-    let extract = |inputs| collect(root, &definition("swift-package-dependencies", inputs, execution.clone()), true).unwrap();
+    let extract = |inputs| collect(root, &definition("swift-package-dependencies", inputs, execution.clone())).unwrap();
     let read = extract(json!({"root": "harbor"}));
     let evaluated = extract(json!({"root": "harbor", "manifest": "dump-package", "swiftPath": swift}));
     assert_eq!(items(&read, "entities"), items(&evaluated, "entities"));
@@ -65,7 +65,6 @@ fn native_swift_public_api_reads_what_the_compiler_writes() {
         let built = collect(
             root,
             &definition("swift-public-api", json!({"swiftPath": swift}), execution.clone()),
-            true,
         )
         .unwrap();
         let imported = collect(
@@ -75,7 +74,6 @@ fn native_swift_public_api_reads_what_the_compiler_writes() {
                 json!({"symbolGraphPath": "captured", "modules": [module]}),
                 json!({}),
             ),
-            false,
         )
         .unwrap();
         let declarations = |extraction: &serde_json::Value| {

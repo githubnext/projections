@@ -125,7 +125,7 @@ test('with no Git found, reading refuses rather than run one by name', () => {
     // The runner says it found no Git outside the repository: one on PATH never runs in its place.
     process.env.PROJECTIONS_GIT = '-'
     assert.throws(() => objects(revision.directory, revision.tree).files(), {
-      message: 'git is needed on PATH, outside the repository: install Git',
+      message: 'git is needed on PATH: install Git',
     })
   } finally {
     if (saved === undefined) delete process.env.PROJECTIONS_GIT

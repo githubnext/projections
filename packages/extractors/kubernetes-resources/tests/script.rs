@@ -264,17 +264,6 @@ fn what_a_script_gets_wrong_fails_at_its_line() {
 }
 
 #[test]
-fn a_script_runs_only_when_the_run_is_trusted() {
-    let script = Script {
-        path: "extract.star".to_owned(),
-        source: "fail('never runs')\n".to_owned(),
-    };
-    let (result, _) = run_on(false, |cx| collect_script(cx, &script));
-    let error = result.unwrap_err();
-    assert!(format!("{error:#}").contains("--trust"), "{error:#}");
-}
-
-#[test]
 fn the_readme_s_script_runs() {
     let readme = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("README.md")).unwrap();
     let block = readme

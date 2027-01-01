@@ -14,28 +14,23 @@ use std::path::{Path, PathBuf};
 const OPENAPI_AT_BUILD: &str = "Microsoft.Extensions.ApiDescription.Server";
 
 /// What `aspire-app-model`, whose program only reads files, needs installed: the .NET [`PROGRAM_RUNTIME`] runtime, on
-/// the `dotnet` its bridge runs, the first on PATH outside the checkout `root` and the project at `project`. `None` when
-/// that one has it.
-fn reading_need(root: &Path, project: &Path) -> Option<String> {
-    reading_need_on(root, project, std::env::var("PATH").ok().as_deref())
+/// the `dotnet` its bridge runs, the first on PATH. `None` when that one has it.
+fn reading_need() -> Option<String> {
+    reading_need_on(std::env::var("PATH").ok().as_deref())
 }
 
 /// [`reading_need`], with the search path `path`.
-fn reading_need_on(root: &Path, project: &Path, path: Option<&str>) -> Option<String> {
-    let repositories: Vec<PathBuf> = [root, project]
-        .iter()
-        .filter_map(|directory| directory.canonicalize().ok())
-        .collect();
-    match interpreter::resolve("dotnet", path, &repositories) {
-        Ok(dotnet) => reading_runtime_missing(&dotnet, root),
+fn reading_need_on(path: Option<&str>) -> Option<String> {
+    match interpreter::resolve("dotnet", path) {
+        Ok(dotnet) => reading_runtime_missing(&dotnet),
         Err(error) => Some(format!(
-            "{READING} runs on the .NET {PROGRAM_RUNTIME} runtime on PATH, outside the repository, but {error:#}: install the .NET {PROGRAM_RUNTIME} runtime (https://dotnet.microsoft.com/download/dotnet/{PROGRAM_RUNTIME}.0)"
+            "{READING} runs on the .NET {PROGRAM_RUNTIME} runtime on PATH, but {error:#}: install the .NET {PROGRAM_RUNTIME} runtime (https://dotnet.microsoft.com/download/dotnet/{PROGRAM_RUNTIME}.0)"
         )),
     }
 }
 
 /// Whether the runtime check, rather than the check of the programs a built-in runs, finds `extractor`'s `dotnet`: as its
-/// bridge finds it, outside the checkout ([`reading_need`]).
+/// bridge finds it ([`reading_need`]).
 pub(crate) fn checks_its_own_dotnet(extractor: &str) -> bool {
     extractor == READING
 }
@@ -46,10 +41,9 @@ pub(crate) fn reads_no_csharp(definition: &Value, files: &[String]) -> bool {
     crate::extractors::builtin(definition) == Some(READING) && !files.iter().any(|file| file.ends_with(".cs"))
 }
 
-/// What `dotnet` lacks to run `aspire-app-model`'s program, as [`reading_need`] says it, asked away from the checkout at
-/// `root` as every probe without trust is ([`runtimes`]).
-fn reading_runtime_missing(dotnet: &Path, root: &Path) -> Option<String> {
-    let missing = program_runtime_missing(&runtimes(dotnet, root)?)?;
+/// What `dotnet` lacks to run `aspire-app-model`'s program, as [`reading_need`] says it ([`runtimes`]).
+fn reading_runtime_missing(dotnet: &Path) -> Option<String> {
+    let missing = program_runtime_missing(&runtimes(dotnet)?)?;
     Some(format!(
         "{READING} runs on the .NET {PROGRAM_RUNTIME} runtime, but {} has {missing}: install the .NET {PROGRAM_RUNTIME} runtime (https://dotnet.microsoft.com/download/dotnet/{PROGRAM_RUNTIME}.0)",
         dotnet.display()
@@ -64,7 +58,7 @@ const MAX_PROJECTS: usize = 64;
 const PROGRAMS: [&str; 3] = ["dotnet-di", "dotnet-public-api", "efcore-schema"];
 const PROGRAM_RUNTIME: u64 = 10;
 
-/// The .NET built-in whose program only reads files: it runs, without trust, on the machine's `dotnet`.
+/// The .NET built-in whose program only reads files: it runs on the machine's `dotnet`.
 const READING: &str = "aspire-app-model";
 
 /// Whether the checkout at `project` may have what `inputs` name for a program to read: its project, when it names one.
@@ -100,22 +94,21 @@ fn program_runtime_missing(installed: &[(String, String)]) -> Option<String> {
 /// references such a project, which its build builds too (an Aspire AppHost referencing its web project): the target
 /// framework's runtime, which an SDK of a later .NET doesn't provide. `None` when every runtime is there, when the
 /// build runs nothing (or may not: a property it depends on is set to turn it off anywhere), when the definition only
-/// restores or reads a snapshot or assembly, or when telling would mean running the checkout's own `dotnet` (or there
-/// is none, which [`super::need`] reports).
+/// restores or reads a snapshot or assembly, or when there is no `dotnet`, which [`super::need`] reports.
 pub(crate) fn runtime_need(root: &Path, project: &Path, definition: &Value) -> Option<String> {
     let id = crate::extractors::builtin(definition)?;
     if id == READING {
-        return reading_need(root, project);
+        return reading_need();
     }
     if !BUILTINS.contains(&id) || id == "nuget-dependencies" || !crate::extractors::builtin_requires_trust(definition) {
         return None;
     }
     let inputs = &definition["inputs"];
-    let dotnet = executable(root, inputs)?.ok()?;
+    let dotnet = executable(inputs)?.ok()?;
     let mut installed: Option<Option<Vec<(String, String)>>> = None;
     // A definition whose project the checkout lacks is empty without running the program, as the bridge returns it.
     if PROGRAMS.contains(&id) && subject_present(project, inputs) {
-        let listed = installed.get_or_insert_with(|| runtimes(&dotnet, root)).as_deref();
+        let listed = installed.get_or_insert_with(|| runtimes(&dotnet)).as_deref();
         if let Some(missing) = listed.and_then(program_runtime_missing) {
             return Some(format!(
                 "{id} runs on the .NET {PROGRAM_RUNTIME} runtime, but {} has {missing}: install the .NET {PROGRAM_RUNTIME} runtime alongside your app's SDK (https://dotnet.microsoft.com/download/dotnet/{PROGRAM_RUNTIME}.0)",
@@ -175,7 +168,7 @@ pub(crate) fn runtime_need(root: &Path, project: &Path, definition: &Value) -> O
             if off || !msbuild.references(OPENAPI_AT_BUILD) {
                 continue;
             }
-            let installed = installed.get_or_insert_with(|| runtimes(&dotnet, root)).as_deref()?;
+            let installed = installed.get_or_insert_with(|| runtimes(&dotnet)).as_deref()?;
             if let Some(missing) = missing(&msbuild, installed, built) {
                 let subject = match &via {
                     None => format!("{file} targets {}", missing.written),
@@ -271,8 +264,8 @@ fn missing(msbuild: &Msbuild, installed: &[(String, String)], built: Vec<(String
 }
 
 /// The shared frameworks `dotnet --list-runtimes` reports, as (name, version), or `None` when it can't tell.
-fn runtimes(dotnet: &Path, root: &Path) -> Option<Vec<(String, String)>> {
-    let output = host_list(dotnet, "--list-runtimes", root)?;
+fn runtimes(dotnet: &Path) -> Option<Vec<(String, String)>> {
+    let output = host_list(dotnet, "--list-runtimes")?;
     Some(
         output
             .lines()

@@ -67,8 +67,6 @@ pub struct Request {
     pub document: Value,
     /// The repository a custom renderer bundle is read from.
     pub repo: PathBuf,
-    /// Whether custom renderers, which are repository code, may run.
-    pub trust: bool,
     /// Which revision's definition explains a comparison; it supplies the custom renderer.
     pub definition: DefinitionSource,
     /// The revision whose definition supplies the custom renderer, when it is not the document's own: one side of a
@@ -267,7 +265,7 @@ async fn prepare(request: Request) -> Result<Prepared> {
     let bundle = crate::document_renderer::bundle(&request.document).map(str::to_owned);
     let left_out = bundle.is_some() && request.custom_renderer == CustomRenderer::LeftOut;
     if left_out {
-        // The page draws with the built-in renderer for the extraction's schema, as for a renderer that needs --trust.
+        // The page draws with the built-in renderer for the extraction's schema.
         withheld = true;
         parameters += "&withheld=1";
     } else if bundle.is_some() && request.renderer_bundle.is_some() {
@@ -279,9 +277,9 @@ async fn prepare(request: Request) -> Result<Prepared> {
             .clone()
             .or_else(|| definition_revision(&request.document, request.definition))
             .context("The document does not name the revision of its custom renderer")?;
-        let (repo, trust, recorded) = (request.repo.clone(), request.trust, definition(&request.document).clone());
+        let (repo, recorded) = (request.repo.clone(), definition(&request.document).clone());
         // Found before the page waits for a renderer frame that would never load.
-        let found = tokio::task::spawn_blocking(move || crate::document_renderer::from_repository(&repo, trust, &recorded, &revision))
+        let found = tokio::task::spawn_blocking(move || crate::document_renderer::from_repository(&repo, &recorded, &revision))
             .await?
             .with_context(|| format!("Cannot draw with the custom renderer {bundle}"))?;
         parameters += &query("definition", &found.revision);
@@ -294,7 +292,7 @@ async fn prepare(request: Request) -> Result<Prepared> {
     let host = Arc::new(
         Host::new(InspectorOptions {
             repo: request.repo.clone(),
-            trust: request.trust,
+            trust: true,
             document: Some(request.document.clone()),
             custom_renderers: bundle.is_some() && request.renderer_bundle.is_none() && !left_out,
             renderer_bundle: request.renderer_bundle.clone(),

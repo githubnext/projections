@@ -198,7 +198,7 @@ pub async fn show(directory: &Path, mut args: Show) -> Result<()> {
     args.png.resolve_theme(directory)?;
     ready_to_draw(&args.png, args.from.is_none().then_some(false))?;
     if let Some(file) = &args.from {
-        let document = Runner::at_checkout(directory.to_path_buf(), false).extraction_input(
+        let document = Runner::at_checkout(directory.to_path_buf()).extraction_input(
             file,
             args.projection.as_deref(),
             runtime::Accepted::PRESENTED,
@@ -211,7 +211,7 @@ pub async fn show(directory: &Path, mut args: Show) -> Result<()> {
             }
         };
         // Nothing is extracted; the definition's custom renderer draws the image.
-        let runner = Runner::at_checkout(directory.to_path_buf(), crate::runtime::TRUSTED);
+        let runner = Runner::at_checkout(directory.to_path_buf());
         let cancel = Arc::new(AtomicBool::new(false));
         install_cancellation_for(cancel.clone())?;
         return present_and_draw(document, &args.format, &args.png, text, &[], async |document| {
@@ -381,7 +381,7 @@ pub async fn compare(directory: &Path, mut args: Compare) -> Result<()> {
 async fn compare_saved(directory: &Path, args: &Compare, before_file: &Path) -> Result<()> {
     ready_to_draw(&args.png, Some(true))?;
     // Nothing is extracted; the definition's custom renderer draws the image.
-    let runner = Runner::at_checkout(directory.to_path_buf(), crate::runtime::TRUSTED);
+    let runner = Runner::at_checkout(directory.to_path_buf());
     let id = args.projection.as_deref();
     let before = runner.extraction_input(before_file, id, runtime::Accepted::EXTRACTION)?;
     let after_file = args.after_extraction.as_deref().context("Missing after extraction")?;

@@ -29,7 +29,7 @@ fn an_extraction_file_past_the_extraction_limit_says_what_the_limit_is() {
     let document = serde_json::json!({"format": "projections.scenarios", "version": 0, "renderer": "graph",
         "scenarios": [{"id": "huge", "title": "Huge", "extraction": "huge.json"}]});
     std::fs::write(&scenarios, document.to_string()).unwrap();
-    let loaded = load(&[scenarios], &[], "", false, false);
+    let loaded = load(&[scenarios], &[], "", false);
     let errors = loaded.errors();
     let expected = format!(
         "scenarios[0].extraction huge.json: is {} bytes, more than the 144 MiB an extraction file may be: an extraction may be at most 128 MiB, and a saved extraction document 16 MiB more",

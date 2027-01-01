@@ -19,7 +19,7 @@ fn subjects(repo: &Path, document: &Value) -> Vec<(&'static str, String)> {
     if document["format"] != "projections.comparison" {
         return Vec::new();
     }
-    let runner = crate::runtime::Runner::new(repo.to_path_buf(), false);
+    let runner = crate::runtime::Runner::new(repo.to_path_buf());
     [("before-subject", "before"), ("after-subject", "after")]
         .into_iter()
         .filter_map(|(name, side)| {

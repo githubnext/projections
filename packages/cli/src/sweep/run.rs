@@ -13,7 +13,7 @@ use super::{
 };
 use crate::{
     artifact,
-    runtime::{Prepared, Runner, TrustRequired},
+    runtime::{Prepared, Runner},
 };
 use anyhow::{Context, Result};
 use projections_engine::ChangeCounts;
@@ -27,8 +27,7 @@ use std::{
 };
 
 /// Runs a sweep, reporting each projection row's failure and each cell as it
-/// finishes. Rows: `{projection, status: "ready"|"trust"|"failed", error?, prepares?}`, `prepares` naming the prepare
-/// steps an untrusted sweep skipped it for;
+/// finishes. Rows: `{projection, status: "ready"|"failed", error?}`;
 /// cells: `{projection, before, after, status: "changed"|"unchanged"|"failed", changes, steps, counts, presence?,
 /// error?, reason?, stderr?, skipped?, versionOnly?, bot?, outsideHints?}`, `changes` and `counts` being its changes as a
 /// person counts them ([`super::counts`]), `presence` saying whether the change added or removed what
@@ -189,34 +188,17 @@ pub(super) fn comparison_with(runner: &Runner, projection: &str, change: &Change
 }
 
 /// Each projection's working-tree definition, prepared once, reporting each
-/// projection's row. One that needs `--trust` or failed to prepare is left out:
-/// its row says why, and the sweep extracts nothing of it.
+/// projection's row. One that failed to prepare is left out: its row says why,
+/// and the sweep extracts nothing of it.
 pub fn prepare(runner: &Runner, projections: &[String], on_row: &(dyn Fn(Value) + Sync)) -> Vec<(String, Prepared)> {
     let mut prepared = Vec::new();
     for id in projections {
-        match runner
-            .prepare(id, "working-tree")
-            .and_then(|prepared| Ok((runner.skipped_preparation(&prepared)?, prepared)))
-        {
-            // Its prepare steps run repository code: untrusted, it is skipped as one whose extractor does is, not
-            // extracted on every revision without what they prepare.
-            Ok((steps, _)) if !steps.is_empty() => on_row(json!({
-                "projection": id, "status": "trust",
-                "error": format!(
-                    "It runs the environment's prepare steps ({}), which run repository code: start with --trust to sweep it",
-                    steps.join(", ")
-                ),
-                "prepares": steps,
-            })),
-            Ok((_, definition)) => {
+        match runner.prepare(id, "working-tree") {
+            Ok(definition) => {
                 // `requiresTrust` is deprecated and always false (deprecations: list-requires-trust).
                 on_row(json!({"projection": id, "status": "ready", "requiresTrust": false}));
                 prepared.push((id.clone(), definition));
             }
-            Err(error) if error.chain().any(|cause| cause.is::<TrustRequired>()) => on_row(json!({
-                "projection": id, "status": "trust",
-                "error": "It runs repository code: start with --trust to sweep it",
-            })),
             Err(error) => on_row(json!({"projection": id, "status": "failed", "error": format!("{error:#}")})),
         }
     }

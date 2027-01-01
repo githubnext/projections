@@ -86,7 +86,7 @@ pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
     }
     let machine = Program::fixed(
         "python3",
-        "install Python 3.9 or newer (https://www.python.org/downloads/) on PATH, outside the repository, which runs the built-in's program",
+        "install Python 3.9 or newer (https://www.python.org/downloads/) on PATH, which runs the built-in's program",
     )
     .or(&["python", "py"]);
     let project = Program::named(

@@ -109,8 +109,8 @@ impl Lines {
         }
     }
 
-    /// A projection's row: a candidate that can't run (it needs --trust, or
-    /// failed to prepare) is finished, as is one that sampled no change (none
+    /// A projection's row: a candidate that can't run (it failed to prepare)
+    /// is finished, as is one that sampled no change (none
     /// touched its files), and one reported again once the sweep ends because
     /// it stopped on timeouts (`timedOut`).
     pub fn row(&self, row: &Value) {

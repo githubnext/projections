@@ -45,7 +45,6 @@ async fn record(browser: &Path, color_mode: ColorMode, also: &[ColorMode], fps: 
     let request = Request {
         document,
         repo: repo.path().to_owned(),
-        trust: false,
         definition: DefinitionSource::Base,
         definition_revision: None,
         renderer_bundle: None,
@@ -204,7 +203,6 @@ async fn recording_a_large_comparison_opens_its_page_a_fixed_number_of_times_and
     let request = |progress: Option<f64>| Request {
         document: comparison.clone(),
         repo: repo.path().to_owned(),
-        trust: false,
         definition: DefinitionSource::Base,
         definition_revision: None,
         renderer_bundle: None,

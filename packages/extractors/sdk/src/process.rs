@@ -287,7 +287,7 @@ pub(crate) fn run_invocation(invocation: &crate::Invocation<'_>, lookup: &Lookup
         max_stdout,
     } = invocation;
     let program = argv.first().map(String::as_str).unwrap_or_default();
-    let found = lookup.find(program, cwd, environment).map_err(|error| NotStarted {
+    let found = lookup.find(program, environment).map_err(|error| NotStarted {
         tool: program.to_owned(),
         error,
     })?;

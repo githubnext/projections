@@ -158,7 +158,11 @@ async fn custom_renderers_need_trust_on_every_revision() {
     let response = fixture
         .request("GET", &format!("{}{base}/custom/index.html", prefix.as_str().unwrap()), vec![], b"")
         .await;
-    assert!(response.text().contains("--trust"), "{}", response.text());
+    assert!(
+        response.text().contains("serves no repository's custom renderer"),
+        "{}",
+        response.text()
+    );
 
     // A built-in extractor that runs no repository code needs no --trust; the built-in renderer draws its extraction.
     let job = fixture.job(json!({"projectionId": "custom", "before": "HEAD"})).await;

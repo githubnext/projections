@@ -111,7 +111,7 @@ mod tests {
     fn a_scopes_identity_is_each_paths_object_and_changes_only_with_them() {
         let directory = tempfile::tempdir().unwrap();
         let root = directory.path();
-        let runner = Runner::new(root.into(), false);
+        let runner = Runner::new(root.into());
         let git = |args: &[&str]| {
             String::from_utf8(runner.git(root, args, None, STATUS_LIMIT).unwrap())
                 .unwrap()

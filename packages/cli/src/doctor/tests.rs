@@ -34,7 +34,7 @@ fn a_lockfile_newer_than_its_extractor_reads_fails_once_before_it_runs() {
     let candidate =
         json!({"adopted": "workspace-dependencies", "definition": definition, "needs": [{"kind": "install", "message": message}]});
     let report = projection(
-        &Runner::new(root.path().into(), false),
+        &Runner::new(root.path().into()),
         root.path(),
         &files,
         &definition,
@@ -56,7 +56,7 @@ fn a_lockfile_newer_than_its_extractor_reads_fails_once_before_it_runs() {
     // A script that adopts the definition reads what it composes, not the proposal: the proposal's need is gone.
     let scripted = json!({"id": "workspace-dependencies", "extractor": {"builtin": "workspace-dependencies", "script": "extract.star"}});
     let report = projection(
-        &Runner::new(root.path().into(), false),
+        &Runner::new(root.path().into()),
         root.path(),
         &files,
         &scripted,
@@ -85,7 +85,7 @@ fn aspire_app_model_needs_nothing_installed_on_a_checkout_without_csharp() {
     assert!(!dotnet::reads_no_csharp(&json!({"extractor": "dotnet-di"}), &without));
     // Whatever `dotnet` this machine has, or none, nothing about it is asked of a checkout the built-in draws absent.
     let report = projection(
-        &Runner::new(root.path().into(), false),
+        &Runner::new(root.path().into()),
         root.path(),
         &without,
         &definition,
@@ -136,7 +136,7 @@ fn a_custom_extractors_python_launcher_is_asked_with_its_granted_variables() {
     // An installed version 3, outside the checkout, as the probe places what `PYENV_VERSION` selects.
     let pyenv = machine.path().join("pyenv");
     std::fs::create_dir_all(pyenv.join("versions").join("3")).unwrap();
-    let runner = Runner::new(checkout.path().into(), false).with_variables(BTreeMap::from([
+    let runner = Runner::new(checkout.path().into()).with_variables(BTreeMap::from([
         ("PYENV_VERSION".to_owned(), "3".to_owned()),
         ("PYENV_ROOT".to_owned(), pyenv.to_string_lossy().into_owned()),
     ]));

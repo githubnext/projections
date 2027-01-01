@@ -62,17 +62,16 @@ impl Runner {
         Ok(check)
     }
 
-    /// Whether the clean checkout's `HEAD`, read in place, would lack what a trusted run of `definition` prepares in
+    /// Whether the clean checkout's `HEAD`, read in place, would lack what a run of `definition` prepares in
     /// any other commit's workspace: the prepare steps its environment (`program`'s) selects aren't all current in the
     /// working tree, as `projections prepare` records each of them for this checkout. Projections never runs prepare steps in the
     /// working tree, so such a `HEAD` is extracted in a workspace and prepared like every other commit, rather than read
     /// from a checkout nobody prepared, whatever the definition's origin (committed, adopted or a proposal). Not when:
     ///
-    /// - the run isn't trusted: no workspace would run the steps either;
     /// - the extractor needs nothing prepared (it only reads files, or its environment selects no steps);
     /// - `--in-place` asked to read the checkout as it is, untracked build output and all.
     fn head_lacks_preparation(&self, head: &Revision, program: &Revision, definition: &Value, files_only: bool) -> Result<bool> {
-        if !self.trust || files_only || self.in_place_allowed {
+        if files_only || self.in_place_allowed {
             return Ok(false);
         }
         let Some(environment) = self.environment_of(program)? else {

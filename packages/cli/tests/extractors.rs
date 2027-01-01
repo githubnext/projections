@@ -35,7 +35,7 @@ impl Fixture {
         extractors::collect(
             &self.0,
             &definition(id, inputs),
-            &crate::support::runner(self.0.clone(), false).with_executable(env!("CARGO_BIN_EXE_projections")),
+            &crate::support::runner(self.0.clone()).with_executable(env!("CARGO_BIN_EXE_projections")),
         )
     }
 }
@@ -63,7 +63,7 @@ fn ecosystem(id: &str, inputs: Value) -> Value {
     extractors::collect(
         &root,
         &definition(id, inputs),
-        &crate::support::runner(root.clone(), false).with_executable(env!("CARGO_BIN_EXE_projections")),
+        &crate::support::runner(root.clone()).with_executable(env!("CARGO_BIN_EXE_projections")),
     )
     .unwrap()
 }
@@ -328,7 +328,7 @@ fn all_pre_exported_schema_and_dotnet_inputs_are_native_without_trust() {
         let state = extractors::collect(
             &root,
             &definition(id, json!({"snapshot":filename})),
-            &crate::support::runner(root.clone(), false).with_executable(env!("CARGO_BIN_EXE_projections")),
+            &crate::support::runner(root.clone()).with_executable(env!("CARGO_BIN_EXE_projections")),
         )
         .unwrap();
         assert!(!state["entities"].as_array().unwrap().is_empty());
@@ -430,7 +430,7 @@ fn scip_index_from_scip_typescript_becomes_file_references_without_trust() {
     let state = extractors::collect(
         &root,
         &definition("scip-file-references", inputs.clone()),
-        &crate::support::runner(root.clone(), false).with_executable(env!("CARGO_BIN_EXE_projections")),
+        &crate::support::runner(root.clone()).with_executable(env!("CARGO_BIN_EXE_projections")),
     )
     .unwrap();
     let edges: Vec<_> = state["relationships"]
@@ -455,7 +455,7 @@ fn scip_index_from_scip_typescript_becomes_file_references_without_trust() {
     let stale = extractors::collect(
         &fixture.0,
         &definition("scip-file-references", inputs),
-        &crate::support::runner(fixture.0.clone(), false).with_executable(env!("CARGO_BIN_EXE_projections")),
+        &crate::support::runner(fixture.0.clone()).with_executable(env!("CARGO_BIN_EXE_projections")),
     );
     assert!(stale.is_err());
     assert!(extractors::requires_trust(&definition(
@@ -466,7 +466,7 @@ fn scip_index_from_scip_typescript_becomes_file_references_without_trust() {
 
 #[cfg(unix)]
 #[test]
-fn no_follow_inputs_and_untrusted_execution_are_enforced() {
+fn no_follow_inputs_are_enforced() {
     use std::os::unix::fs::symlink;
     let fixture = Fixture::new();
     fixture.json("metadata.json", json!({"version":1}));
@@ -474,100 +474,13 @@ fn no_follow_inputs_and_untrusted_execution_are_enforced() {
     for filename in ["../outside.json", "/outside.json", "link.json"] {
         assert!(fixture.collect("cargo-dependencies", json!({"metadataPath":filename})).is_err());
     }
-    fixture.put("Cargo.toml", "[package]\nname=\"fixture\"\nversion=\"0.1.0\"\n");
-    for (id, inputs) in [
-        (
-            "command-output",
-            json!({"commands":[{"id":"probe","label":"Probe","command":["/bin/sh","-c","touch executed"]}]}),
-        ),
-        ("cargo-dependencies", json!({"cargoPath":"/bin/sh"})),
-        ("django-schema", json!({"settings":"app.settings","python":"/bin/sh"})),
-        ("dotnet-public-api", json!({"project":"Cargo.toml","dotnet":"/bin/sh"})),
-        (
-            "terraform-infrastructure",
-            json!({"planPath":"metadata.json","terraformPath":"/bin/sh"}),
-        ),
-        ("terraform-infrastructure", json!({"terraformPath":"/bin/sh"})),
-        (
-            "azure-what-if",
-            json!({"templateFile":"Cargo.toml","resourceGroup":"rg","azPath":"/bin/sh"}),
-        ),
-    ] {
-        let error = fixture.collect(id, inputs).unwrap_err();
-        assert!(
-            format!("{error:#}").contains("--trust"),
-            "Expected trust refusal for {id}: {error:#}"
-        );
-    }
-    assert!(!fixture.0.join("executed").exists());
-}
-
-/// Shows the TypeScript built-in `id`'s projection without --trust, at a commit whose installed `typescript` package
-/// writes a marker when it loads, and checks it's refused naming --trust before the package loads.
-fn refuses_to_load_the_repository_s_typescript_untrusted(id: &str) {
-    let fixture = Fixture::new();
-    fixture.json("package.json", json!({"name": "app", "devDependencies": {"typescript": "5.4.0"}}));
-    fixture.json("tsconfig.json", json!({"compilerOptions": {"strict": true}, "files": ["index.ts"]}));
-    fixture.put("index.ts", "export const answer = 42\n");
-    fixture.json(
-        "node_modules/typescript/package.json",
-        json!({"name": "typescript", "version": "5.4.0", "main": "index.js"}),
-    );
-    fixture.put(
-        "node_modules/typescript/index.js",
-        "require('node:fs').writeFileSync(require('node:path').join(__dirname, '..', '..', 'loaded'), '')\n",
-    );
-    fixture.json(
-        ".projections/fixture/projection.json",
-        json!({"id": "fixture", "extractor": id, "renderer": "graph", "inputs": {"tsconfig": "tsconfig.json"}}),
-    );
-    for args in [
-        &["init", "-q"][..],
-        &["add", "--all"],
-        &[
-            "-c",
-            "user.name=Test",
-            "-c",
-            "user.email=test@example.invalid",
-            "commit",
-            "-qm",
-            "fixture",
-        ],
-    ] {
-        let status = std::process::Command::new("git")
-            .args(args)
-            .current_dir(&fixture.0)
-            .status()
-            .unwrap();
-        assert!(status.success(), "git {args:?}");
-    }
-    assert!(extractors::requires_trust(&definition(id, json!({}))), "{id}");
-    let error = crate::support::runner(fixture.0.clone(), false)
-        .with_executable(env!("CARGO_BIN_EXE_projections"))
-        .show("fixture", "HEAD", None)
-        .unwrap_err();
-    assert!(format!("{error:#}").contains("--trust"), "{id}: {error:#}");
-    assert!(
-        !fixture.0.join("loaded").exists(),
-        "{id} loaded the repository's typescript package"
-    );
-}
-
-#[test]
-fn typescript_public_api_refuses_to_load_the_repository_s_typescript_untrusted() {
-    refuses_to_load_the_repository_s_typescript_untrusted("typescript-public-api");
-}
-
-#[test]
-fn effect_di_refuses_to_load_the_repository_s_typescript_untrusted() {
-    refuses_to_load_the_repository_s_typescript_untrusted("effect-di");
 }
 
 #[cfg(unix)]
 #[test]
 fn trusted_command_output_is_native_and_rejects_binary_or_oversize_stdout() {
     let fixture = Fixture::new();
-    let runner = crate::support::runner(fixture.0.clone(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(fixture.0.clone()).with_executable(env!("CARGO_BIN_EXE_projections"));
     let config = definition(
         "command-output",
         json!({"commands":[
@@ -620,7 +533,7 @@ fn native_dotnet_prebuilt_helper_collects_real_compiled_public_api() {
     let state = extractors::collect(
         &fixture.0,
         &d,
-        &crate::support::runner(fixture.0.clone(), true).with_executable(env!("CARGO_BIN_EXE_projections")),
+        &crate::support::runner(fixture.0.clone()).with_executable(env!("CARGO_BIN_EXE_projections")),
     )
     .unwrap();
     assert_eq!(state["schema"], "api/v0");
@@ -645,7 +558,7 @@ fn native_dotnet_prebuilt_helper_collects_real_compiled_public_api() {
         let state = extractors::collect(
             &fixture.0,
             &d,
-            &crate::support::runner(fixture.0.clone(), true).with_executable(env!("CARGO_BIN_EXE_projections")),
+            &crate::support::runner(fixture.0.clone()).with_executable(env!("CARGO_BIN_EXE_projections")),
         )
         .unwrap();
         assert_eq!(
@@ -666,17 +579,14 @@ fn native_dotnet_prebuilt_helper_collects_real_compiled_public_api() {
 fn extractor_requests_name_the_working_checkout() {
     let fixture = Fixture::new();
     let definition = definition("custom", json!({}));
-    let trusted = crate::support::runner(fixture.0.clone(), true)
+    let request = crate::support::runner(fixture.0.clone())
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .extractor_request(&definition, &fixture.0);
     assert_eq!(
-        trusted["repository"]["checkout"],
+        request["repository"]["checkout"],
         json!(projections_extractor_sdk::canonical(&fixture.0).unwrap())
     );
-    let untrusted = crate::support::runner(fixture.0.clone(), false)
-        .with_executable(env!("CARGO_BIN_EXE_projections"))
-        .extractor_request(&definition, &fixture.0);
-    assert_eq!(untrusted["repository"]["checkout"], trusted["repository"]["checkout"]);
+    assert_eq!(request["capabilities"]["trusted"], true);
 }
 
 #[test]
@@ -718,48 +628,37 @@ fn every_built_in_extracts_a_missing_declared_input_as_empty_and_names_it() {
         (
             "prisma-schema",
             json!({"schema":"packages/api/prisma/schema.prisma"}),
-            false,
             vec!["packages/api/prisma/schema.prisma"],
         ),
         (
             "prisma-schema",
             json!({"schemas":["prisma/a.prisma","prisma/models"]}),
-            false,
             vec!["prisma/a.prisma", "prisma/models"],
         ),
-        ("prisma-schema", snapshot.clone(), false, vec!["exports/state.json"]),
+        ("prisma-schema", snapshot.clone(), vec!["exports/state.json"]),
         (
             "jpa-schema",
             json!({"sources":["services/api/src/main/java"]}),
-            false,
             vec!["services/api/src/main/java"],
         ),
-        ("jpa-schema", json!({}), false, vec!["**/*.java", "**/*.kt"]),
-        ("jpa-schema", snapshot.clone(), false, vec!["exports/state.json"]),
-        (
-            "rails-schema",
-            json!({"schema":"web/db/schema.rb"}),
-            false,
-            vec!["web/db/schema.rb"],
-        ),
-        ("rails-schema", snapshot.clone(), false, vec!["exports/state.json"]),
+        ("jpa-schema", json!({}), vec!["**/*.java", "**/*.kt"]),
+        ("jpa-schema", snapshot.clone(), vec!["exports/state.json"]),
+        ("rails-schema", json!({"schema":"web/db/schema.rb"}), vec!["web/db/schema.rb"]),
+        ("rails-schema", snapshot.clone(), vec!["exports/state.json"]),
         (
             "rails-routes",
             json!({"routes":"web/config/routes.rb"}),
-            false,
             vec!["web/config/routes.rb"],
         ),
         (
             "phoenix-routes",
             json!({"router":"web/lib/shop_web/router.ex"}),
-            false,
             vec!["web/lib/shop_web/router.ex"],
         ),
-        ("ecto-schema", json!({"paths":["web/lib"]}), false, vec!["web/lib"]),
+        ("ecto-schema", json!({"paths":["web/lib"]}), vec!["web/lib"]),
         (
             "laravel-routes",
             json!({}),
-            false,
             vec![
                 "**/app/Providers/RouteServiceProvider.php",
                 "**/bootstrap/app.php",
@@ -769,181 +668,141 @@ fn every_built_in_extracts_a_missing_declared_input_as_empty_and_names_it() {
         (
             "laravel-routes",
             json!({"application":"web"}),
-            false,
             vec![
                 "web/app/Providers/RouteServiceProvider.php",
                 "web/bootstrap/app.php",
                 "web/routes/*.php",
             ],
         ),
-        ("nestjs-routes", json!({}), false, vec!["**/*.cts", "**/*.mts", "**/*.ts"]),
+        ("nestjs-routes", json!({}), vec!["**/*.cts", "**/*.mts", "**/*.ts"]),
         (
             "nestjs-routes",
             json!({"sources":["api/src","libs/**/*.controller.ts"]}),
-            false,
             vec!["api/src", "libs/**/*.controller.ts"],
         ),
         (
             "laravel-schema",
             json!({"application":"web"}),
-            false,
             vec!["web/database/migrations/*.php", "web/database/schema/*-schema.sql"],
         ),
-        ("go-orm-schema", json!({"paths":["server/models"]}), false, vec!["server/models"]),
-        ("sql-schema", json!({"schema":"db/schema.sql"}), false, vec!["db/schema.sql"]),
-        ("sql-schema", json!({"migrations":"db/migrations"}), false, vec!["db/migrations/*"]),
-        ("go-orm-schema", json!({}), false, vec!["**/*.go"]),
-        ("drizzle-schema", json!({"out":"db/migrations"}), false, vec!["db/migrations"]),
-        (
-            "drizzle-schema",
-            json!({}),
-            false,
-            vec!["**/meta/_journal.json", "**/snapshot.json"],
-        ),
+        ("go-orm-schema", json!({"paths":["server/models"]}), vec!["server/models"]),
+        ("sql-schema", json!({"schema":"db/schema.sql"}), vec!["db/schema.sql"]),
+        ("sql-schema", json!({"migrations":"db/migrations"}), vec!["db/migrations/*"]),
+        ("go-orm-schema", json!({}), vec!["**/*.go"]),
+        ("drizzle-schema", json!({"out":"db/migrations"}), vec!["db/migrations"]),
+        ("drizzle-schema", json!({}), vec!["**/meta/_journal.json", "**/snapshot.json"]),
         (
             "drizzle-schema",
             json!({"config":"db/drizzle.config.ts"}),
-            false,
             vec!["db/drizzle.config.ts"],
         ),
-        (
-            "openapi-spec",
-            json!({"document":"api/openapi.yaml"}),
-            false,
-            vec!["api/openapi.yaml"],
-        ),
+        ("openapi-spec", json!({"document":"api/openapi.yaml"}), vec!["api/openapi.yaml"]),
         (
             "graphql-schema",
             json!({"paths":["api/schema/*.graphql"]}),
-            false,
             vec!["api/schema/*.graphql"],
         ),
-        (
-            "kubernetes-resources",
-            json!({"paths":["deploy/*.yaml"]}),
-            false,
-            vec!["deploy/*.yaml"],
-        ),
+        ("kubernetes-resources", json!({"paths":["deploy/*.yaml"]}), vec!["deploy/*.yaml"]),
         (
             "kubernetes-resources",
             json!({"renderedManifestsPath":"rendered/prod.yaml"}),
-            false,
             vec!["rendered/prod.yaml"],
         ),
         (
             "kubernetes-resources",
             json!({"helm":{"chart":"charts/shop","values":["prod.yaml"]}}),
-            true,
             vec!["charts/shop", "prod.yaml"],
         ),
-        ("django-schema", snapshot.clone(), false, vec!["exports/state.json"]),
-        ("dotnet-public-api", snapshot.clone(), false, vec!["exports/state.json"]),
-        ("dotnet-di", snapshot.clone(), false, vec!["exports/state.json"]),
-        ("efcore-schema", snapshot.clone(), false, vec!["exports/state.json"]),
-        ("nestjs-di", snapshot.clone(), false, vec!["exports/state.json"]),
-        ("spring-di", snapshot.clone(), false, vec!["exports/state.json"]),
+        ("django-schema", snapshot.clone(), vec!["exports/state.json"]),
+        ("dotnet-public-api", snapshot.clone(), vec!["exports/state.json"]),
+        ("dotnet-di", snapshot.clone(), vec!["exports/state.json"]),
+        ("efcore-schema", snapshot.clone(), vec!["exports/state.json"]),
+        ("nestjs-di", snapshot.clone(), vec!["exports/state.json"]),
+        ("spring-di", snapshot.clone(), vec!["exports/state.json"]),
         (
             "github-actions-jobs",
             json!({"workflowPath":".github/workflows/ci.yml"}),
-            false,
             vec![".github/workflows/ci.yml"],
         ),
-        ("workspace-dependencies", json!({}), false, vec!["package.json"]),
-        ("workspace-dependencies", json!({"root":"web"}), false, vec!["web/package.json"]),
-        ("composer-dependencies", json!({}), false, vec!["**/composer.json"]),
-        ("composer-dependencies", json!({"root":"web"}), false, vec!["web/**/composer.json"]),
-        ("php-public-api", json!({}), false, vec!["composer.json"]),
-        ("php-public-api", json!({"root":"lib"}), false, vec!["lib/composer.json"]),
+        ("workspace-dependencies", json!({}), vec!["package.json"]),
+        ("workspace-dependencies", json!({"root":"web"}), vec!["web/package.json"]),
+        ("composer-dependencies", json!({}), vec!["**/composer.json"]),
+        ("composer-dependencies", json!({"root":"web"}), vec!["web/**/composer.json"]),
+        ("php-public-api", json!({}), vec!["composer.json"]),
+        ("php-public-api", json!({"root":"lib"}), vec!["lib/composer.json"]),
         (
             "cargo-dependencies",
             json!({"metadataPath":"cargo-metadata.json"}),
-            false,
             vec!["cargo-metadata.json"],
         ),
         (
             "cargo-dependencies",
             json!({"manifestPath":"crates/core/Cargo.toml"}),
-            true,
             vec!["crates/core/Cargo.toml"],
         ),
         (
             "rust-public-api",
             json!({"rustdocJson":"target/doc/core.json"}),
-            false,
             vec!["target/doc/core.json"],
         ),
-        ("rust-public-api", json!({}), true, vec!["Cargo.toml"]),
+        ("rust-public-api", json!({}), vec!["Cargo.toml"]),
         (
             "nuget-dependencies",
             json!({"assetsPaths":["src/App/obj/project.assets.json"]}),
-            false,
             vec!["src/App/obj/project.assets.json"],
         ),
         (
             "nuget-dependencies",
             json!({"projects":["src/App/App.csproj"]}),
-            true,
             vec!["src/App/App.csproj"],
         ),
         (
             "terraform-infrastructure",
             json!({"planJsonPath":"infra/plan.json"}),
-            false,
             vec!["infra/plan.json"],
         ),
         (
             "terraform-infrastructure",
             json!({"planPath":"infra/saved.tfplan"}),
-            false,
             vec!["infra/saved.tfplan"],
         ),
-        ("terraform-infrastructure", json!({"directory":"infra"}), true, vec!["infra"]),
+        ("terraform-infrastructure", json!({"directory":"infra"}), vec!["infra"]),
         (
             "azure-what-if",
             json!({"whatIfJsonPath":"infra/what-if.json"}),
-            false,
             vec!["infra/what-if.json"],
         ),
         (
             "azure-what-if",
             json!({"templateFile":"infra/main.bicep","resourceGroup":"rg"}),
-            true,
             vec!["infra/main.bicep"],
         ),
         (
             "tetragon-policies",
             json!({"paths":["deploy/tetragon/*.yaml"],"agentValuesPath":"deploy/values.yaml"}),
-            false,
             vec!["deploy/tetragon/*.yaml", "deploy/values.yaml"],
         ),
-        (
-            "dotnet-di",
-            json!({"project":"src/App/App.csproj"}),
-            true,
-            vec!["src/App/App.csproj"],
-        ),
-        ("nestjs-di", json!({"entry":"src/main.ts"}), true, vec!["src/main.ts"]),
-        ("spring-di", json!({"project":"services/orders"}), true, vec!["services/orders"]),
-        ("scip-file-references", json!({"index":"index.scip"}), false, vec!["index.scip"]),
+        ("dotnet-di", json!({"project":"src/App/App.csproj"}), vec!["src/App/App.csproj"]),
+        ("nestjs-di", json!({"entry":"src/main.ts"}), vec!["src/main.ts"]),
+        ("spring-di", json!({"project":"services/orders"}), vec!["services/orders"]),
+        ("scip-file-references", json!({"index":"index.scip"}), vec!["index.scip"]),
         (
             "typescript-public-api",
             json!({"tsconfig":"packages/core/tsconfig.json","entrypoints":{".":"packages/core/src/index.ts"}}),
-            false,
             vec!["packages/core/src/index.ts", "packages/core/tsconfig.json"],
         ),
         // Without a root module, its manifest (or a workspace's) is what's missing, before any package directory.
         (
             "go-public-api",
             json!({"patterns":["./services/api/..."]}),
-            true,
             vec!["go.mod", "go.work"],
         ),
     ];
-    for (id, inputs, trusted, missing) in cases {
+    for (id, inputs, missing) in cases {
         let extraction = extractors::collect(
             &fixture.0,
             &definition(id, inputs.clone()),
-            &crate::support::runner(fixture.0.clone(), trusted).with_executable(env!("CARGO_BIN_EXE_projections")),
+            &crate::support::runner(fixture.0.clone()).with_executable(env!("CARGO_BIN_EXE_projections")),
         )
         .unwrap_or_else(|error| panic!("{id} {inputs}: {error:#}"));
         assert_eq!(extraction["entities"], json!([]), "{id} {inputs}");

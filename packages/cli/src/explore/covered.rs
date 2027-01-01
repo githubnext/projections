@@ -232,7 +232,7 @@ mod tests {
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, text).unwrap();
         }
-        let runner = crate::runtime::Runner::new(root.clone(), false);
+        let runner = crate::runtime::Runner::new(root.clone());
         let found = crate::explore::explored(&runner, &root, &[]).unwrap();
         let flows = "go-request-flows-server";
         assert!(

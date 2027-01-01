@@ -116,7 +116,6 @@ fn adopt(
     let deadline = Instant::now() + crate::service::routes::REQUEST_TIMEOUT - WRITING_TIME;
     let drawing = crate::onboard::drawing::Drawing::with(
         &state.repo,
-        state.trust,
         state.assets.clone(),
         state.browsers.clone(),
         state.rendering_cancel.clone(),

@@ -2,8 +2,8 @@
 //! extractor, deleted when the Python extractors publish to PyPI and move out of the CLI.
 //!
 //! A Python built-in is a program (`packages/extractors/sdk-python/cmd/<id>/main.py`) composing its library's defaults,
-//! as a team's own extractor composes them. [`run`] runs it with the machine's Python 3 ([`DEFAULT_LAUNCHERS`], never an
-//! interpreter the examined repository holds), isolated, with the Python SDK (`packages/cli/python`) and the built-in's
+//! as a team's own extractor composes them. [`run`] runs it with the Python 3 on `PATH` ([`DEFAULT_LAUNCHERS`]),
+//! isolated, with the Python SDK (`packages/cli/python`) and the built-in's
 //! libraries first on its path, and the request on stdin. `sys.path[0]` is its own directory, never the repository.
 //! Its extraction is read again here with `serde_json`, its exact numbers as the numbers they are
 //! (`numbers::read_written`), so its numbers are what a Rust built-in writes.
@@ -11,9 +11,6 @@
 mod interpreter;
 
 pub use interpreter::{DEFAULT_LAUNCHERS, resolve};
-/// The directories holding the examined repository, which no interpreter inside runs from ([`interpreter::resolve`]).
-/// The PHP built-ins' bridge finds its PHP outside them too.
-pub use projections_extractor_sdk::programs::repository_directories as repositories;
 
 use anyhow::{Context as _, Result};
 use projections_extractor_sdk::{Context, Diagnostic, Failed, Scratch, exported, fail, numbers, programs, take_warnings};
@@ -77,18 +74,17 @@ pub struct Program {
 /// The extraction `program` writes for the revision `cx` examines: its program run with the machine's Python, isolated
 /// ([`BOOTSTRAP`]), the request on stdin, its warnings reported to `cx` and its failure report read as its failure. The
 /// environment is the extractor's, with the variables the definition grants as they are, so what the library runs, such
-/// as a helper, gets them unchanged; its `PATH`, the version probe's too, holds only absolute directories outside the
-/// repository, the one of the Git the SDK runs by name first ([`programs::confine`]).
+/// as a helper, gets them unchanged; its `PATH`, the version probe's too, holds only absolute directories, the one of
+/// the Git the SDK runs by name first ([`programs::confine`]).
 pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     let (main, path) = located(cx, program)?;
     // The program lists the revision's files as this context does, whoever made the request. It and Python's version
-    // probe run in the run's own directory, never the repository's, as the PHP built-ins' do: what Python or a version
-    // manager's shim finds from where it starts is never the repository's. The program finds an `inputs.python`
-    // without its working directory: by its absolute path, or a bare name on `PATH`'s absolute directories.
+    // probe run in the run's own directory, as the PHP built-ins' do. The program finds an `inputs.python` without its
+    // working directory: by its absolute path, or a bare name on `PATH`'s absolute directories.
     let scratch = Scratch::temporary("python")?;
     let directory = scratch.0.clone();
     // The SDK runs Git by name to read a commit from Git objects, and a version manager's shim its own tools: the probe
-    // and the program search only `PATH`'s absolute directories outside the repository, Git's first.
+    // and the program search only `PATH`'s absolute directories, Git's first.
     // Python itself is found on the extractor's own `PATH`, in its order.
     let mut environment = cx.environment(&cx.granted()?);
     let search = programs::path_of(&environment, cfg!(windows)).map(|path| path.to_string_lossy().into_owned());
@@ -167,8 +163,8 @@ fn located(cx: &Context, program: &Program) -> Result<(PathBuf, Vec<PathBuf>)> {
     ))
 }
 
-/// The machine's Python 3, at least [`MINIMUM_PYTHON`]: the first of [`DEFAULT_LAUNCHERS`] on the search path `path`,
-/// outside the examined repository, that says it is, asked with `environment`. Its file and the launcher's arguments
+/// The machine's Python 3, at least [`MINIMUM_PYTHON`]: the first of [`DEFAULT_LAUNCHERS`] on the search path `path`
+/// that says it is, asked with `environment`. Its file and the launcher's arguments
 /// (`-3` for `py`).
 fn machine_python(
     cx: &Context,
@@ -177,11 +173,10 @@ fn machine_python(
     path: Option<&str>,
     environment: &BTreeMap<String, String>,
 ) -> Result<(PathBuf, Vec<String>)> {
-    let repositories = repositories(cx);
     let mut reasons = Vec::new();
     for launcher in DEFAULT_LAUNCHERS {
         let name = launcher.join(" ");
-        let file = match interpreter::resolve(launcher[0], path, &repositories) {
+        let file = match interpreter::resolve(launcher[0], path) {
             Ok(file) => file,
             Err(error) => {
                 reasons.push(format!("{error:#}"));
@@ -210,7 +205,7 @@ fn machine_python(
     Err(fail(
         format!("{id} needs Python {major}.{minor} or newer on PATH, which runs its program: install Python 3"),
         Some(Diagnostic::new(format!(
-            "`{id}` runs its program with the machine's Python {major}.{minor} or newer, but none of {} ran ({}); install Python 3 on PATH, outside the repository",
+            "`{id}` runs its program with the machine's Python {major}.{minor} or newer, but none of {} ran ({}); install Python 3 on PATH",
             DEFAULT_LAUNCHERS.map(|launcher| launcher.join(" ")).join(", "),
             reasons.join("; ")
         ))),
@@ -223,27 +218,23 @@ fn version(output: &str) -> Option<(u64, u64)> {
     Some((major.parse().ok()?, minor.parse().ok()?))
 }
 
-/// The machine's `program` (`dotnet`): the first on the extractor's `PATH` outside the examined repository, as the
-/// Python built-ins' interpreter is found ([`interpreter::resolve`]), so a program the repository holds, which it
-/// controls, never runs without trust. The .NET built-ins that only read files run their program on the `dotnet` this
+/// The machine's `program` (`dotnet`): the first on the extractor's `PATH`, as the Python built-ins' interpreter is
+/// found ([`interpreter::resolve`]). The .NET built-ins that only read files run their program on the `dotnet` this
 /// finds. Interim, as the bridges that use it are.
 pub fn machine_program(cx: &Context, program: &str) -> Result<PathBuf> {
     let environment = cx.environment(&cx.granted()?);
     let path = programs::path_of(&environment, cfg!(windows)).map(|path| path.to_string_lossy().into_owned());
-    interpreter::resolve(program, path.as_deref(), &repositories(cx))
+    interpreter::resolve(program, path.as_deref())
 }
 
-/// The `PATH` the machine's `program` ([`machine_program`]) runs with: the extractor's, without relative directories or
-/// one in the examined repository ([`projections_extractor_sdk::programs::kept_directories`]), so what it runs by a bare
-/// name is never found there either, as the runner's probes without trust run. It reads the spelling a child sees
+/// The `PATH` the machine's `program` ([`machine_program`]) runs with: the extractor's, without relative directories
+/// ([`programs::absolute_directories`]). It reads the spelling a child sees
 /// ([`programs::path_of`]); set it with every other spelling of `PATH` removed ([`with_machine_path`]), or Windows may
 /// give the program another.
 pub fn machine_path(cx: &Context) -> Result<(String, String)> {
     let environment = cx.environment(&cx.granted()?);
     let path = programs::path_of(&environment, cfg!(windows)).unwrap_or_default();
-    let repositories = repositories(cx);
-    let excluded: Vec<&Path> = repositories.iter().map(PathBuf::as_path).collect();
-    let kept = projections_extractor_sdk::programs::kept_directories(&path, &excluded, cfg!(windows));
+    let kept = programs::absolute_directories(&path);
     // A directory `PATH` can't hold leaves no search path rather than one that may hold a directory it shouldn't.
     let kept = std::env::join_paths(kept)
         .map(|kept| kept.to_string_lossy().into_owned())
@@ -252,7 +243,7 @@ pub fn machine_path(cx: &Context) -> Result<(String, String)> {
 }
 
 /// `environment` with [`machine_path`] its only search path: every spelling of `PATH` it holds (`Path` on Windows)
-/// removed first, so none but the vetted one reaches the program.
+/// removed first, so none but that one reaches the program.
 pub fn with_machine_path(cx: &Context, environment: &mut BTreeMap<String, String>) -> Result<()> {
     let (name, value) = machine_path(cx)?;
     environment.retain(|name, _| !name.eq_ignore_ascii_case("PATH"));

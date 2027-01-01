@@ -85,7 +85,7 @@ impl Repository {
 
     fn runner(&self) -> Runner {
         let probe = self.requests.path().join("request.json");
-        crate::support::runner(self.path().into(), true)
+        crate::support::runner(self.path().into())
             .with_executable(env!("CARGO_BIN_EXE_projections"))
             .with_variables(BTreeMap::from([("PROBE".to_owned(), probe.to_string_lossy().into_owned())]))
     }
@@ -613,8 +613,7 @@ fn artifact_batches_distinguish_absent_projections_from_unverified_ones() {
     let base = tempfile::tempdir().unwrap();
     let head = tempfile::tempdir().unwrap();
     let outside = tempfile::tempdir().unwrap();
-    let runner =
-        || crate::support::runner(outside.path().into(), false).with_artifacts(vec![base.path().into(), head.path().into()], false);
+    let runner = || crate::support::runner(outside.path().into()).with_artifacts(vec![base.path().into(), head.path().into()], false);
     artifact_of(base.path(), &[("probe", &probe)], 1);
     artifact_of(head.path(), &[("files", &files)], 1);
     let batch = runner().compare_all(&before, &after, &[], DefinitionSource::Base).unwrap();
@@ -677,7 +676,7 @@ fn ci_artifact_comparators_come_from_the_definition_commit_or_its_verified_copy(
         .unwrap();
     let outside = tempfile::tempdir().unwrap();
     let offline = || {
-        crate::support::runner(outside.path().into(), false)
+        crate::support::runner(outside.path().into())
             .with_artifacts(imports.clone(), false)
             .compare("probe", &before, &after)
     };
@@ -688,8 +687,7 @@ fn ci_artifact_comparators_come_from_the_definition_commit_or_its_verified_copy(
     fs::write(repository.path().join(path), edited).unwrap();
     let revision = commit(repository.path());
     let changed = pack(&revision, edited, edited);
-    let imported =
-        crate::support::runner(outside.path().into(), false).with_artifacts(vec![base.path().into(), changed.path().into()], false);
+    let imported = crate::support::runner(outside.path().into()).with_artifacts(vec![base.path().into(), changed.path().into()], false);
     let judged = imported.compare("probe", &before, &revision).unwrap();
     assert_eq!(judged["comparator"], expected["comparator"]);
     assert!(judged["notices"].to_string().contains("changes the comparator"));
@@ -1728,7 +1726,7 @@ fn pure_built_ins_give_identical_reruns() {
         .unwrap();
     }
     let head = commit(root.path());
-    let runner = crate::support::runner(root.path().into(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(root.path().into()).with_executable(env!("CARGO_BIN_EXE_projections"));
     for definition in &definitions {
         let id = definition["id"].as_str().unwrap();
         // From Git objects, in place, and again: always the same extraction.
@@ -1779,7 +1777,7 @@ fn a_verified_scope_keys_the_cache_so_edits_outside_it_are_hits() {
     let (root, first) = scoped_repository(false);
     let cache = tempfile::tempdir().unwrap();
     let runner = || {
-        crate::support::runner(root.path().into(), true)
+        crate::support::runner(root.path().into())
             .with_executable(env!("CARGO_BIN_EXE_projections"))
             .with_cache_in(cache.path())
             .unwrap()
@@ -1842,7 +1840,7 @@ fn a_scope_with_globs_names_what_each_revision_matches() {
     .unwrap();
     let first = commit(root.path());
     let runner = || {
-        crate::support::runner(root.path().into(), true)
+        crate::support::runner(root.path().into())
             .with_executable(env!("CARGO_BIN_EXE_projections"))
             .with_cache_base(tempfile::tempdir().unwrap().path())
     };
@@ -1870,7 +1868,7 @@ fn a_scope_with_globs_names_what_each_revision_matches() {
 #[test]
 fn a_scope_the_extractor_reads_outside_of_is_not_verified() {
     let (root, _) = scoped_repository(true);
-    let runner = crate::support::runner(root.path().into(), true)
+    let runner = crate::support::runner(root.path().into())
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_cache_base(tempfile::tempdir().unwrap().path());
     let (_, variation, _) = runner.verify_scope("scoped").unwrap().unwrap();
@@ -1921,7 +1919,7 @@ fn a_built_in_reading_through_the_sdk_enforces_its_scope() {
     }
     let head = commit(root.path());
     let cache = tempfile::tempdir().unwrap();
-    let runner = crate::support::runner(root.path().into(), false)
+    let runner = crate::support::runner(root.path().into())
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_cache_in(cache.path())
         .unwrap();
@@ -1946,7 +1944,7 @@ fn a_built_in_reading_through_the_sdk_enforces_its_scope() {
     // A built-in's inputs imply its scope; an edit outside it is a cache hit.
     runner.show("implied", "working-tree", None).unwrap();
     fs::write(root.path().join("notes.txt"), "edited").unwrap();
-    let again = crate::support::runner(root.path().into(), false)
+    let again = crate::support::runner(root.path().into())
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_cache_in(cache.path())
         .unwrap();
@@ -2088,7 +2086,7 @@ fn a_schema_that_exists_but_does_not_parse_fails_without_the_executables_path() 
     let (root, _, _) = schema_added_later();
     fs::write(root.path().join("packages/api/prisma/schema.prisma"), "model User {\n").unwrap();
     let broken = commit(root.path());
-    let runner = crate::support::runner(root.path().into(), false)
+    let runner = crate::support::runner(root.path().into())
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_cache_base(tempfile::tempdir().unwrap().path());
     let error = runner.show("database", &broken, None).unwrap_err();
@@ -2731,7 +2729,7 @@ fn items_lockfile(root: &Path, dependent: bool) {
 /// How many cache hits `show`ing `revision` of `items` has with the cache in `cache` (and a workspace of `strategy`),
 /// and the extraction.
 fn show_items(root: &Path, cache: &Path, revision: &str, strategy: Option<Strategy>) -> (usize, Value) {
-    let runner = crate::support::runner(root.into(), true)
+    let runner = crate::support::runner(root.into())
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_workspace(strategy)
         .with_cache_in(cache)
@@ -2925,7 +2923,7 @@ fn a_scope_rejected_for_linked_source_is_no_longer_verified() {
     let root = items_importing_installed_packages(json!({"scope": ["data"]}));
     let cache = tempfile::tempdir().unwrap();
     let runner = || {
-        crate::support::runner(root.path().into(), true)
+        crate::support::runner(root.path().into())
             .with_executable(env!("CARGO_BIN_EXE_projections"))
             .with_cache_base(cache.path())
     };
@@ -3367,7 +3365,7 @@ fn a_build_output_added_while_the_extractor_runs_makes_the_extraction_stale() {
 fn rebuilt_build_outputs_change_the_working_identity_and_the_watched_state() {
     let (repository, _) = with_build_outputs();
     // A built-in needs no trust to say whether its result is current.
-    let runner = crate::support::runner(repository.path().into(), false);
+    let runner = crate::support::runner(repository.path().into());
     let default_branch = projections_cli::workspace::DefaultBranch::default();
     let observe = || {
         (
@@ -4241,14 +4239,10 @@ fn operations(document: &Value) -> Vec<&str> {
 }
 
 #[test]
-fn a_built_in_composed_by_a_script_runs_with_trust_and_its_script_is_part_of_the_definition() {
+fn a_built_in_composed_by_a_script_runs_and_its_script_is_part_of_the_definition() {
     let root = scripted_repository("context.object(operation['id']).get('x-internal') == True");
     let head = commit(root.path());
-    let untrusted = crate::support::runner(root.path().into(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
-    let refused = untrusted.show("api", &head, None).unwrap_err();
-    assert!(format!("{refused:#}").contains("--trust"), "{refused:#}");
-
-    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(root.path().into()).with_executable(env!("CARGO_BIN_EXE_projections"));
     let committed = runner.show("api", &head, None).unwrap_or_else(|error| panic!("{error:#}"));
     assert_eq!(operations(&committed).len(), 1, "{:?}", operations(&committed));
     assert_eq!(committed["provenance"]["extractor"]["id"], "openapi-spec");
@@ -4273,7 +4267,7 @@ fn a_built_in_composed_by_a_script_runs_with_trust_and_its_script_is_part_of_the
 }
 
 #[test]
-fn kubernetes_resources_composed_by_a_script_runs_with_trust() {
+fn kubernetes_resources_composed_by_a_script_runs() {
     let root = tempfile::tempdir().unwrap();
     git(root.path(), &["init", "--template=", "--quiet"]);
     fs::create_dir_all(root.path().join("deploy")).unwrap();
@@ -4297,11 +4291,7 @@ fn kubernetes_resources_composed_by_a_script_runs_with_trust() {
     )
     .unwrap();
     let head = commit(root.path());
-    let untrusted = crate::support::runner(root.path().into(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
-    let refused = untrusted.show("cluster", &head, None).unwrap_err();
-    assert!(format!("{refused:#}").contains("--trust"), "{refused:#}");
-
-    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(root.path().into()).with_executable(env!("CARGO_BIN_EXE_projections"));
     let shown = runner.show("cluster", &head, None).unwrap_or_else(|error| panic!("{error:#}"));
     let labels: Vec<&str> = shown["extraction"]["entities"]
         .as_array()
@@ -4315,7 +4305,7 @@ fn kubernetes_resources_composed_by_a_script_runs_with_trust() {
 }
 
 #[test]
-fn sql_schema_composed_by_a_script_runs_with_trust() {
+fn sql_schema_composed_by_a_script_runs() {
     let root = tempfile::tempdir().unwrap();
     git(root.path(), &["init", "--template=", "--quiet"]);
     fs::write(
@@ -4338,11 +4328,7 @@ fn sql_schema_composed_by_a_script_runs_with_trust() {
     )
     .unwrap();
     let head = commit(root.path());
-    let untrusted = crate::support::runner(root.path().into(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
-    let refused = untrusted.show("schema", &head, None).unwrap_err();
-    assert!(format!("{refused:#}").contains("--trust"), "{refused:#}");
-
-    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(root.path().into()).with_executable(env!("CARGO_BIN_EXE_projections"));
     let shown = runner.show("schema", &head, None).unwrap_or_else(|error| panic!("{error:#}"));
     let tables: Vec<&str> = shown["extraction"]["entities"]
         .as_array()
@@ -4356,7 +4342,7 @@ fn sql_schema_composed_by_a_script_runs_with_trust() {
 }
 
 #[test]
-fn graphql_schema_composed_by_a_script_runs_with_trust() {
+fn graphql_schema_composed_by_a_script_runs() {
     let root = tempfile::tempdir().unwrap();
     git(root.path(), &["init", "--template=", "--quiet"]);
     fs::write(
@@ -4379,11 +4365,7 @@ fn graphql_schema_composed_by_a_script_runs_with_trust() {
     )
     .unwrap();
     let head = commit(root.path());
-    let untrusted = crate::support::runner(root.path().into(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
-    let refused = untrusted.show("graphql", &head, None).unwrap_err();
-    assert!(format!("{refused:#}").contains("--trust"), "{refused:#}");
-
-    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(root.path().into()).with_executable(env!("CARGO_BIN_EXE_projections"));
     let shown = runner.show("graphql", &head, None).unwrap_or_else(|error| panic!("{error:#}"));
     let ids: Vec<&str> = shown["extraction"]["entities"]
         .as_array()
@@ -4397,7 +4379,7 @@ fn graphql_schema_composed_by_a_script_runs_with_trust() {
 }
 
 #[test]
-fn terraform_modules_composed_by_a_script_runs_with_trust() {
+fn terraform_modules_composed_by_a_script_runs() {
     let root = tempfile::tempdir().unwrap();
     git(root.path(), &["init", "--template=", "--quiet"]);
     fs::write(
@@ -4420,11 +4402,7 @@ fn terraform_modules_composed_by_a_script_runs_with_trust() {
     )
     .unwrap();
     let head = commit(root.path());
-    let untrusted = crate::support::runner(root.path().into(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
-    let refused = untrusted.show("modules", &head, None).unwrap_err();
-    assert!(format!("{refused:#}").contains("--trust"), "{refused:#}");
-
-    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(root.path().into()).with_executable(env!("CARGO_BIN_EXE_projections"));
     let shown = runner.show("modules", &head, None).unwrap_or_else(|error| panic!("{error:#}"));
     let text = shown["extraction"].to_string();
     assert!(text.contains("local.reporting_dsn"), "{text}");
@@ -4433,7 +4411,7 @@ fn terraform_modules_composed_by_a_script_runs_with_trust() {
 }
 
 #[test]
-fn github_actions_jobs_composed_by_a_script_runs_with_trust() {
+fn github_actions_jobs_composed_by_a_script_runs() {
     let root = tempfile::tempdir().unwrap();
     git(root.path(), &["init", "--template=", "--quiet"]);
     fs::create_dir_all(root.path().join(".github/workflows")).unwrap();
@@ -4459,11 +4437,7 @@ fn github_actions_jobs_composed_by_a_script_runs_with_trust() {
     )
     .unwrap();
     let head = commit(root.path());
-    let untrusted = crate::support::runner(root.path().into(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
-    let refused = untrusted.show("ci", &head, None).unwrap_err();
-    assert!(format!("{refused:#}").contains("--trust"), "{refused:#}");
-
-    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(root.path().into()).with_executable(env!("CARGO_BIN_EXE_projections"));
     let shown = runner.show("ci", &head, None).unwrap_or_else(|error| panic!("{error:#}"));
     let ids: Vec<&str> = shown["extraction"]["entities"]
         .as_array()
@@ -4477,7 +4451,7 @@ fn github_actions_jobs_composed_by_a_script_runs_with_trust() {
 }
 
 #[test]
-fn bundler_dependencies_composed_by_a_script_runs_with_trust() {
+fn bundler_dependencies_composed_by_a_script_runs() {
     let root = tempfile::tempdir().unwrap();
     git(root.path(), &["init", "--template=", "--quiet"]);
     fs::write(
@@ -4500,11 +4474,7 @@ fn bundler_dependencies_composed_by_a_script_runs_with_trust() {
     )
     .unwrap();
     let head = commit(root.path());
-    let untrusted = crate::support::runner(root.path().into(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
-    let refused = untrusted.show("gems", &head, None).unwrap_err();
-    assert!(format!("{refused:#}").contains("--trust"), "{refused:#}");
-
-    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(root.path().into()).with_executable(env!("CARGO_BIN_EXE_projections"));
     let shown = runner.show("gems", &head, None).unwrap_or_else(|error| panic!("{error:#}"));
     let owned: Vec<&str> = shown["extraction"]["entities"]
         .as_array()
@@ -4521,7 +4491,7 @@ fn bundler_dependencies_composed_by_a_script_runs_with_trust() {
 fn a_failing_script_points_at_its_line() {
     let root = scripted_repository("operation['data']['verb'] == 'POST'");
     let head = commit(root.path());
-    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(root.path().into()).with_executable(env!("CARGO_BIN_EXE_projections"));
     let error = format!("{:#}", runner.show("api", &head, None).unwrap_err());
     assert!(error.contains("scripts/api.star:9"), "{error}");
     assert!(error.contains("acme/internal"), "{error}");
@@ -4534,7 +4504,7 @@ fn a_symlinked_script_is_refused_so_its_target_cant_change_behind_the_digest() {
     fs::rename(root.path().join("scripts/api.star"), root.path().join("scripts/real.star")).unwrap();
     std::os::unix::fs::symlink("real.star", root.path().join("scripts/api.star")).unwrap();
     let head = commit(root.path());
-    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(root.path().into()).with_executable(env!("CARGO_BIN_EXE_projections"));
     for revision in [head.as_str(), "working-tree"] {
         let error = format!("{:#}", runner.show("api", revision, None).unwrap_err());
         assert!(error.contains("must be a regular file"), "{revision}: {error}");
@@ -4554,7 +4524,7 @@ fn a_scripted_built_in_is_cached_like_the_built_in_with_installed_packages_besid
     commit(root.path());
     let cache = tempfile::tempdir().unwrap();
     let cached = || {
-        crate::support::runner(root.path().into(), true)
+        crate::support::runner(root.path().into())
             .with_executable(env!("CARGO_BIN_EXE_projections"))
             .with_cache_in(cache.path())
             .unwrap()

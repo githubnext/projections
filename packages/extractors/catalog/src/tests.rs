@@ -240,29 +240,29 @@ fn files_only_extractors_leave_repository_urls_inert() {
             continue;
         }
         // rails-schema and rails-routes read their schema and routes files through their programs, which use only Ruby's
-        // standard library and are run with the machine's Ruby outside the repository, isolated from the user's Ruby
+        // standard library and are run with the machine's Ruby, isolated from the user's Ruby
         // settings. That one tool run is each one's exception; their native tests run it.
         if matches!(extractor.id, "rails-schema" | "rails-routes") {
             continue;
         }
         // go-orm-schema reads every source through its program, the Go SDK's, which uses only Go's standard library and
-        // is run with the machine's Go outside the repository, isolated from the user's Go settings, with no proxy. That
+        // is run with the machine's Go, isolated from the user's Go settings, with no proxy. That
         // one tool run is its exception; its native test runs it.
         if extractor.id == "go-orm-schema" {
             continue;
         }
         // nestjs-routes and drizzle-schema read every file through their libraries, on the TypeScript SDK, which a Node
-        // program shipped with Projections runs with the machine's Node.js, outside the repository: each reads the
+        // program shipped with Projections runs with the machine's Node.js: each reads the
         // revision's files through the request and runs nothing else. That one tool run is each one's exception; their
         // tests run it.
-        // aspire-app-model reads every source through its program, the .NET SDK's, run with the machine's `dotnet`
-        // outside the repository, with no trust and no network. That one tool run is its exception; its native test runs
+        // aspire-app-model reads every source through its program, the .NET SDK's, run with the machine's `dotnet`, with
+        // no network. That one tool run is its exception; its native test runs
         // it.
         if matches!(extractor.id, "nestjs-routes" | "drizzle-schema" | "aspire-app-model") {
             continue;
         }
         // jpa-schema reads every source through its program, a prebuilt jar of the Java SDK and its library, which uses
-        // only the JDK's standard library and is run with the machine's Java outside the repository, with none of the
+        // only the JDK's standard library and is run with the machine's Java, with none of the
         // user's Java options. That one tool run is its exception; the CLI's first-party comparison runs it.
         if extractor.id == "jpa-schema" {
             continue;
@@ -350,7 +350,6 @@ fn files_only_extractors_leave_repository_urls_inert() {
 
 #[test]
 fn files_only_canary_records_even_ignored_tool_errors() {
-    use projections_extractor_sdk::testing::context;
     use std::sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
@@ -359,21 +358,11 @@ fn files_only_canary_records_even_ignored_tool_errors() {
     let scratch = tempfile::tempdir().unwrap();
     let definition = json!({"id": "subject", "extractor": "test"});
     let attempts = Arc::new(AtomicUsize::new(0));
-    let cx = canary_context(scratch.path(), definition.clone(), &attempts);
-    // An extractor that ignores the error, with the trust check and without it.
+    let cx = canary_context(scratch.path(), definition, &attempts);
+    // An extractor that ignores the error.
     assert!(cx.tool("curl").arg("https://example.invalid").run().is_err());
     assert!(cx.tool("curl").arg("https://example.invalid").skip_trust_check().run().is_err());
     assert_eq!(attempts.load(Ordering::SeqCst), 2);
-
-    // An untrusted context refuses an ordinary run before its runner, which would then count nothing.
-    let untrusted = Arc::new(AtomicUsize::new(0));
-    let counted = Arc::clone(&untrusted);
-    let cx = context(scratch.path(), definition).with_tools(move |_| {
-        counted.fetch_add(1, Ordering::SeqCst);
-        Err(anyhow::anyhow!("tool attempted"))
-    });
-    assert!(cx.tool("curl").arg("https://example.invalid").run().is_err());
-    assert_eq!(untrusted.load(Ordering::SeqCst), 0);
 }
 
 #[test]

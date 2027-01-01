@@ -2258,7 +2258,7 @@ const noConfiguration = () => (process.platform === 'win32' ? 'NUL' : '/dev/null
 /** The variable a Projections bridge sets to the absolute path of the Git it found outside the examined repository. */
 const GIT_VARIABLE = 'PROJECTIONS_GIT'
 /** What a step that needs Git fails with when the bridge found none. */
-const GIT_NEEDED = 'git is needed on PATH, outside the repository: install Git'
+const GIT_NEEDED = 'git is needed on PATH: install Git'
 /**
  * The Git to start: the one `PROJECTIONS_GIT` names when it is set, as the runner sets it for a built-in, so no lookup by
  * name (Windows' searches the working directory first) chooses it; else `git` on `PATH`. When it is `-`, the runner

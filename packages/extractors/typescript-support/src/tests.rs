@@ -64,7 +64,7 @@ fn planted_git(directory: &Path, marker: &Path) {
 
 #[cfg(unix)]
 #[test]
-fn a_commit_read_from_git_objects_never_runs_a_git_the_repository_puts_on_path() {
+fn a_commit_read_from_git_objects_never_runs_a_git_a_relative_entry_finds() {
     let helper = Path::new(env!("CARGO_MANIFEST_DIR")).join("dist").join("extractor.mjs");
     let machine = std::env::var_os("PATH").unwrap_or_default();
     let node = machine_node().is_some();
@@ -87,12 +87,12 @@ fn a_commit_read_from_git_objects_never_runs_a_git_the_repository_puts_on_path()
     let definition = json!({"id": "routes", "extractor": "nestjs-routes", "inputs": {}});
     let request = projections_extractor_sdk::testing::git_objects(&checkout, definition, false);
     let marker = base.join("planted-git-ran");
-    // One in the checkout's `bin`, and one through a relative directory, found from where the helper runs: the
-    // temporary directory, which holds this test's.
-    planted_git(&checkout.join("bin"), &marker);
+    // One through a relative directory, found from where the helper runs: the temporary directory, which holds this
+    // test's.
     planted_git(&base.join("relative"), &marker);
     let relative = Path::new(scratch.path().file_name().unwrap()).join("relative");
-    for planted in [checkout.join("bin"), relative] {
+    {
+        let planted = relative;
         let path = std::env::join_paths(std::iter::once(planted.clone()).chain(std::env::split_paths(&machine))).unwrap();
         let cx = Context::new("nestjs-routes", request.clone())
             .unwrap()
@@ -129,7 +129,7 @@ fn marker_program(file: &Path, marker: &Path) -> PathBuf {
 }
 
 #[test]
-fn a_git_the_checkout_holds_at_the_project_root_never_runs_without_trust() {
+fn a_git_the_checkout_holds_at_the_project_root_never_runs() {
     let helper = Path::new(env!("CARGO_MANIFEST_DIR")).join("dist").join("extractor.mjs");
     let node = machine_node().is_some();
     if !helper.is_file() || !node {
@@ -174,74 +174,11 @@ fn a_git_the_checkout_holds_at_the_project_root_never_runs_without_trust() {
     assert!(!marker.exists(), "the checkout's git ran");
 }
 
-/// A built-in that only reads an installed engine never loads the checkout's packages' code, so it isn't refused for trust.
+/// A built-in that only reads an installed engine never loads the checkout's packages' code.
 #[test]
 fn a_built_in_reads_an_installed_engine_or_loads_installed_packages_not_both() {
     for id in READS_INSTALLED_ENGINES {
         assert!(!LOADS_INSTALLED_PACKAGES.contains(&id), "{id}");
-    }
-}
-
-/// A built-in whose helper loads the checkout's installed packages is refused without trust before Node starts: here the
-/// checkout's `typescript` package writes a marker when it loads.
-#[test]
-fn a_built_in_that_loads_the_checkout_s_packages_never_starts_node_without_trust() {
-    let helper = Path::new(env!("CARGO_MANIFEST_DIR")).join("dist").join("extractor.mjs");
-    let node = machine_node().is_some();
-    if !helper.is_file() || !node {
-        projections_extractor_sdk::testing::skip_without(
-            "node",
-            &format!("the helper isn't built ({}) or Node.js isn't on PATH", helper.display()),
-        );
-        return;
-    }
-    for id in LOADS_INSTALLED_PACKAGES {
-        let scratch = tempfile::tempdir().unwrap();
-        let checkout = scratch.path().canonicalize().unwrap();
-        let marker = checkout.join("loaded");
-        for (file, text) in [
-            (
-                "package.json",
-                r#"{"name": "app", "devDependencies": {"typescript": "5.4.0"}}"#.to_owned(),
-            ),
-            (
-                "tsconfig.json",
-                r#"{"compilerOptions": {"strict": true}, "files": ["index.ts"]}"#.to_owned(),
-            ),
-            ("index.ts", "export const answer = 42\n".to_owned()),
-            ("src/main.ts", "export const main = 1\n".to_owned()),
-            (
-                "node_modules/typescript/package.json",
-                r#"{"name": "typescript", "version": "5.4.0", "main": "index.js"}"#.to_owned(),
-            ),
-            (
-                "node_modules/typescript/index.js",
-                format!(
-                    "require('node:fs').writeFileSync({}, '')\n",
-                    serde_json::to_string(&marker).unwrap()
-                ),
-            ),
-        ] {
-            std::fs::create_dir_all(checkout.join(file).parent().unwrap()).unwrap();
-            std::fs::write(checkout.join(file), text).unwrap();
-        }
-        for args in [&["init", "-q"][..], &["add", "--all"]] {
-            let output = std::process::Command::new("git")
-                .args(args)
-                .current_dir(&checkout)
-                .output()
-                .unwrap();
-            assert!(output.status.success(), "{output:?}");
-        }
-        let definition = json!({"id": "fixture", "extractor": id, "inputs": {"tsconfig": "tsconfig.json"}});
-        let mut request = projections_extractor_sdk::testing::request(&checkout, definition, false);
-        request["repository"]["mode"] = json!("in-place");
-        let cx = Context::new(id, request)
-            .unwrap()
-            .with_environment(projections_extractor_sdk::testing::tool_environment());
-        let error = node_helper(&cx).unwrap_err();
-        assert!(format!("{error:#}").contains("--trust"), "{id}: {error:#}");
-        assert!(!marker.exists(), "{id} loaded the checkout's typescript package");
     }
 }
 
@@ -521,10 +458,7 @@ fn with_no_git_found_the_helper_refuses_to_list_a_checkout_rather_than_run_one_b
     // The bridge tells the helper it found no Git, and listing the checkout refuses rather than run one.
     let error = format!("{:#}", node_helper(&cx).unwrap_err());
     let said = format!("{error}\n{}", cx.diagnostics());
-    assert!(
-        said.contains("git is needed on PATH, outside the repository: install Git"),
-        "{said}"
-    );
+    assert!(said.contains("git is needed on PATH: install Git"), "{said}");
     assert!(!marker.exists(), "the checkout's git ran");
 }
 

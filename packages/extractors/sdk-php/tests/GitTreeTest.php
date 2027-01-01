@@ -163,7 +163,7 @@ final class GitTreeTest
         [$root, $directory, $tree] = self::repository(['b.txt' => 'b']);
         $named = getenv(Git::VARIABLE);
         try {
-            // The runner says it found no Git outside the repository: one on PATH never runs in its place.
+            // The runner says it found no Git on PATH: none runs by name in its place.
             putenv(Git::VARIABLE . '=' . Git::NONE);
             Assert::throws(\RuntimeException::class, Git::NEEDED, static fn () => (new GitTree($directory, $tree))->files());
         } finally {

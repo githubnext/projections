@@ -63,7 +63,12 @@ fn the_modules_own_tests_pass() {
     // The Python 3 a definition's python3 runs, which Windows names python or py -3.
     // Found as `projections doctor` finds it for a checkout, here an empty one.
     let checkout = tempfile::tempdir().unwrap();
-    let python = projections_cli::python::find("python3", checkout.path()).expect("Python 3 is on PATH");
+    let path = std::env::var_os("PATH").expect("PATH is set");
+    let environment: std::collections::BTreeMap<String, String> = ["PATH", "SystemRoot"]
+        .into_iter()
+        .filter_map(|name| Some((name.to_owned(), std::env::var(name).ok()?)))
+        .collect();
+    let python = projections_cli::python::find_on("python3", &path, &environment, checkout.path()).expect("Python 3 is on PATH");
     let output = Command::new(&python[0])
         .args(&python[1..])
         .args(["-m", "unittest", "discover", "-s", "python/tests"])

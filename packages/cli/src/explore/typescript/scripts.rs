@@ -20,7 +20,7 @@ use resolution::{Packages, loaded, module_path, own_targets, package_directory, 
 const TESTS: [&str; 4] = ["test", "tests", "__tests__", "e2e"];
 const TEST_SUFFIXES: [&str; 2] = [".spec.", ".test."];
 
-/// The largest source or manifest read for what it imports, in bytes: discovery runs untrusted, so a file past it, a
+/// The largest source or manifest read for what it imports, in bytes: discovery reads files as data, so a file past it, a
 /// link or anything but a regular file is never read ([`crate::explore::files::whole`]).
 const MOST_SOURCE: u64 = 4 * 1024 * 1024;
 
@@ -418,7 +418,7 @@ mod tests {
         std::fs::create_dir_all(root.path().join("packages/zero")).unwrap();
         std::os::unix::fs::symlink("/dev/zero", root.path().join("packages/zero/package.json")).unwrap();
         tracked.push("packages/zero/package.json".to_owned());
-        // Discovery runs untrusted: a committed link to a device that never ends is refused, not read.
+        // Discovery reads files as data: a committed link to a device that never ends is refused, not read.
         std::os::unix::fs::symlink("/dev/zero", root.path().join("packages/mcp/src/zero.ts")).unwrap();
         std::os::unix::fs::symlink("/dev/zero", root.path().join("packages/mcp/bin/zero.js")).unwrap();
         tracked.extend(["packages/mcp/src/zero.ts", "packages/mcp/bin/zero.js"].map(str::to_owned));

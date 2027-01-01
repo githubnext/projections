@@ -170,20 +170,20 @@ impl Pin {
 
 /// The SDK versions `dotnet --list-sdks` reports, or `None` when it can't tell: it fails or runs past a few seconds.
 /// The host lists every installed SDK, whatever `global.json` says.
-fn listed(dotnet: &Path, root: &Path) -> Option<Vec<String>> {
-    Some(sdks(&host_list(dotnet, "--list-sdks", root)?))
+fn listed(dotnet: &Path) -> Option<Vec<String>> {
+    Some(sdks(&host_list(dotnet, "--list-sdks")?))
 }
 
 /// What `dotnet <flag>` prints, or `None` when it fails or runs past a few seconds. Remembered for the life of the
 /// process.
-fn host_list(dotnet: &Path, flag: &'static str, root: &Path) -> Option<String> {
+fn host_list(dotnet: &Path, flag: &'static str) -> Option<String> {
     type Found = Mutex<HashMap<(PathBuf, &'static str), Option<String>>>;
     static FOUND: OnceLock<Found> = OnceLock::new();
     let key = (dotnet.to_owned(), flag);
     if let Some(found) = FOUND.get_or_init(Found::default).lock().expect("SDK lock").get(&key) {
         return found.clone();
     }
-    let found = run_host(dotnet, flag, root);
+    let found = run_host(dotnet, flag);
     FOUND
         .get_or_init(Found::default)
         .lock()
@@ -192,30 +192,21 @@ fn host_list(dotnet: &Path, flag: &'static str, root: &Path) -> Option<String> {
     found
 }
 
-/// What `dotnet <flag>` prints, asked in the temporary directory, with a `PATH` without the checkout at `root` or a
-/// relative directory ([`crate::runtime::probe_path`]); `None` for a batch-file `dotnet`, which doctor never runs
-/// ([`super::lookup::asked`]), or one that wouldn't start as named outside the checkout.
-fn run_host(dotnet: &Path, flag: &str, root: &Path) -> Option<String> {
-    // Only the file that starts as named, outside the checkout ([`crate::runtime::admissible`]), whoever found it: the
-    // aspire-app-model check's `dotnet` comes from another resolver.
-    if !crate::runtime::admissible(dotnet, &[root]) {
-        return None;
-    }
+/// What `dotnet <flag>` prints, asked in a fresh temporary directory; `None` for a batch-file `dotnet`, which doctor
+/// never runs ([`super::lookup::asked`]).
+fn run_host(dotnet: &Path, flag: &str) -> Option<String> {
     let environment: std::collections::BTreeMap<String, String> = ["PATH", "SystemRoot"]
         .into_iter()
         .filter_map(|name| Some((name.to_owned(), std::env::var(name).ok()?)))
         .collect();
-    // Away from any checkout, so no global.json is in the way: in a fresh directory outside it, or not at all.
-    let away = crate::runtime::probe_directory(&[root])?;
-    // What it runs by a bare name is never found in the checkout, a relative directory or where it runs.
-    let searched = crate::runtime::probe_path(&environment, &[root, away.path()]);
+    // Away from any checkout, in a fresh directory of its own, so no global.json is in the way.
+    let away = tempfile::Builder::new().prefix(super::lookup::PROBE_PREFIX).tempdir().ok()?;
     super::lookup::asked(
         Command::new(dotnet)
             .arg(flag)
             .current_dir(away.path())
             .env_clear()
             .envs(environment)
-            .envs(searched)
             .env("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
             .env("DOTNET_NOLOGO", "1"),
     )
@@ -273,18 +264,18 @@ fn unmet(pin: &Pin, shown: &str, dotnet: &str, host: impl Fn() -> Option<Vec<Str
     ))
 }
 
-/// What the .NET built-in `definition` of the project at `project`, in the checkout at `root`, needs installed and
+/// What the .NET built-in `definition` of the project at `project` needs installed and
 /// doesn't have: the `dotnet` it runs (`inputs.dotnet`, else `dotnet` on `PATH`) and, when it builds or restores, an
 /// SDK that each `global.json` those commands resolve accepts. `files` are the project's, relative to it, among which
 /// a NuGet restore that names no projects finds those it restores. `None` when it has them, when it runs no `dotnet` (it
-/// reads a snapshot or restored assets), or when telling would mean running the checkout's own `dotnet`. An extractor
+/// reads a snapshot or restored assets). An extractor
 /// command that runs `dotnet` may need only its runtime, and doctor already looks for its program.
-pub(crate) fn need(root: &Path, project: &Path, files: &[String], definition: &Value) -> Option<String> {
+pub(crate) fn need(project: &Path, files: &[String], definition: &Value) -> Option<String> {
     let id = crate::extractors::builtin(definition)?;
     if !BUILTINS.contains(&id) || !crate::extractors::builtin_requires_trust(definition) {
         return None;
     }
-    let dotnet = match executable(root, &definition["inputs"])? {
+    let dotnet = match executable(&definition["inputs"])? {
         Ok(dotnet) => dotnet,
         Err(message) => return Some(message),
     };
@@ -319,7 +310,7 @@ pub(crate) fn need(root: &Path, project: &Path, files: &[String], definition: &V
         .filter(|pin| seen.insert(pin.file.clone()))
         .find_map(|pin| {
             let shown = pin.file.strip_prefix(project).unwrap_or(&pin.file).display().to_string();
-            unmet(&pin, &shown, &dotnet.display().to_string(), || listed(&dotnet, root))
+            unmet(&pin, &shown, &dotnet.display().to_string(), || listed(&dotnet))
         })
 }
 
@@ -372,9 +363,9 @@ fn built(id: &str, inputs: &Value, files: &[String]) -> Option<Vec<String>> {
     }
 }
 
-/// The `dotnet` that `inputs` names, or why it isn't there; `None` for the checkout's own, however it is reached (a
-/// relative path, an absolute one, a `PATH` entry or a link into the checkout): doctor runs no repository code.
-fn executable(root: &Path, inputs: &Value) -> Option<Result<PathBuf, String>> {
+/// The `dotnet` that `inputs` names, or why it isn't there; `None` for one named by a relative path, which doctor
+/// doesn't look for.
+fn executable(inputs: &Value) -> Option<Result<PathBuf, String>> {
     let configured = inputs["dotnet"].as_str().unwrap_or("dotnet");
     let found = if configured.contains(['/', '\\']) {
         let path = Path::new(configured);
@@ -385,15 +376,14 @@ fn executable(root: &Path, inputs: &Value) -> Option<Result<PathBuf, String>> {
             .then(|| path.to_owned())
             .ok_or_else(|| format!("inputs.dotnet names {configured}, which doesn't exist"))
     } else {
-        // Found as the extractor starts it: on Windows, as an `.exe`, and never in the checkout or a relative directory.
-        super::lookup::built_in_program(configured, &std::env::var_os("PATH")?, root).ok_or_else(|| {
+        // Found as the extractor starts it: on Windows, as an `.exe`, and never in a relative directory.
+        super::lookup::built_in_program(configured, &std::env::var_os("PATH")?).ok_or_else(|| {
             format!("{configured} isn't on PATH: .NET extractors build with the project's own .NET SDK, which Projections never installs")
         })
     };
-    // Named or found, only the file that starts as it is, outside the checkout ([`crate::runtime::admissible`]): on
-    // Windows, a path Rust would start `<path>.exe` for instead isn't probed.
+    // Named or found, only a file this process may start is asked.
     match &found {
-        Ok(path) if !crate::runtime::admissible(path, &[root]) => None,
+        Ok(path) if !super::lookup::executable(path) => None,
         _ => Some(found),
     }
 }

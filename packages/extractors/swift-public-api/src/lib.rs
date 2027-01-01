@@ -96,7 +96,7 @@ pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
 
     let machine = Program::fixed(
         SWIFT,
-        "install Swift 6.4 or newer (https://www.swift.org/install/) on PATH, outside the repository, which builds and runs the built-in's program",
+        "install Swift 6.4 or newer (https://www.swift.org/install/) on PATH, which builds and runs the built-in's program",
     );
     if inputs.get("symbolGraphPath").is_some() {
         return vec![machine];

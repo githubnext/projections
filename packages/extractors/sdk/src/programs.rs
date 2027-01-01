@@ -1,10 +1,8 @@
-//! How a program is found on a search path when the examined repository mustn't choose what runs: never in a relative
-//! directory or one the caller excludes (the repository, the revision's workspace, the directory it runs in), by its
-//! absolute path, and on Windows with a pinned extension order. The runner finds the programs it starts without trust
-//! with it, and an extractor finds the Git it reads the revision with ([`crate::Context`]), so both keep the same rules.
-//! A bridge that starts a program written in another language gives it a search path of only the directories of the
-//! programs that program runs by name, each found by the same rules ([`confine`]). A program named by a path starts
-//! without trust only outside the same directories, by the absolute path checked ([`named_path`]).
+//! How a program is found on a search path: never in a relative directory, by its absolute path, and on Windows with a
+//! pinned extension order ([`search`]). The runner finds the programs it starts with it, and an extractor finds the Git
+//! it reads the revision with ([`crate::Context`]), so both keep the same rules. A bridge that starts a program written
+//! in another language gives it a search path with the directories of the programs that program runs by name first,
+//! each found by the same rules ([`confine`]).
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -20,11 +18,16 @@ pub use child_path::{
     ChildPath, GIT, GIT_NEEDED, GIT_VARIABLE, NO_CURRENT_DIRECTORY, NO_GIT, NO_SEARCH_PATH, UNSAFE_PATH, child_path, confine,
     or_no_search_path,
 };
+#[allow(deprecated)]
 pub use links::links_into;
+#[allow(deprecated)]
 pub use named::{Refused, drive_relative, named_path};
+#[allow(deprecated)]
 pub use repository::{excluded_from, in_checkout, repository_directories, repository_directories_from};
+#[allow(deprecated)]
 pub use roots::Held;
 use roots::{Roots, roots};
+#[allow(deprecated)]
 pub use worktrees::checkouts;
 
 /// Whether `program` names a path with a directory in it, by this platform's separators (`.venv/bin/python`, or
@@ -78,9 +81,8 @@ pub fn path_of(environment: &std::collections::BTreeMap<String, String>, windows
 /// [`WINDOWS_EXTENSIONS`] in turn in each directory, and a name with an extension as it is; elsewhere, the name as it
 /// is. On `windows`, a file Rust wouldn't start as found is passed over: one beside an `.exe` of its own name plus
 /// `.exe` (`tool.cmd` beside `tool.cmd.exe`), which Rust tries first; elsewhere, so is a file without an execute bit,
-/// which the system's lookup passes over too. With `excluded` (the examined repository and the directory a process runs
-/// in), a relative directory of `path` is passed over, and so is a file that is, or whose directory is, in one of
-/// `excluded` or a checkout of their repositories, as named or with its links resolved, or whose location can't be
+/// which the system's lookup passes over too. With `excluded` (`Some(&[])` for a plain search of `PATH`), a relative
+/// directory of `path` is passed over, and so is a file that is, or whose directory is, in one of `excluded` or a checkout of their repositories, as named or with its links resolved, or whose location can't be
 /// resolved; and when one of `excluded` can't be resolved, nothing is found.
 pub fn search(program: &str, path: &OsStr, windows: bool, excluded: Option<&[&Path]>) -> Option<PathBuf> {
     let names: Vec<String> = if windows && is_bare(program) {
@@ -127,8 +129,11 @@ fn executable(file: &Path) -> bool {
     }
 }
 
-/// Whether `file`, found earlier, is still one a process without trust would start outside `excluded` ([`search`]): an
-/// absolute path to a file Rust would start as it is, whose location is outside `excluded`.
+/// Whether `file`, found earlier, is still one [`search`] would find outside `excluded`: an absolute path to a file Rust
+/// would start as it is, whose location is outside `excluded`.
+#[deprecated(
+    note = "Every run is trusted, so nothing keeps programs out of the repository any more (deprecations: rust-sdk-program-exclusions)"
+)]
 pub fn admissible(file: &Path, excluded: &[&Path]) -> bool {
     file.is_absolute()
         && file.is_file()
@@ -185,6 +190,9 @@ pub fn within(path: &Path, root: &Path, windows: bool) -> bool {
 
 /// Whether `directory`, as named and with its links resolved, is outside every one of `excluded` and every checkout of
 /// their repositories. Not when either can't be resolved.
+#[deprecated(
+    note = "Every run is trusted, so nothing keeps programs out of the repository any more (deprecations: rust-sdk-program-exclusions)"
+)]
 pub fn beyond(directory: &Path, excluded: &[&Path]) -> bool {
     let (Some(roots), Ok(resolved)) = (roots(excluded), directory.canonicalize()) else {
         return false;
@@ -200,12 +208,24 @@ fn shadowed(file: &Path) -> bool {
     !name.to_ascii_lowercase().ends_with(".exe") && std::fs::symlink_metadata(format!("{name}.exe")).is_ok()
 }
 
-/// The directories of the search path `path` a program started without trust may search: the absolute ones outside
-/// every one of `excluded` and every checkout of their repositories, as named and with their links resolved, on
-/// `windows` without regard to case; none when one of `excluded` can't be resolved. Only directories are kept out: a
-/// kept directory may still hold a link into the repository that the user made, such as `npm link`'s, and a program run
-/// by that name runs it (`projections doctor` lists them: [`links_into`]).
+/// The directories of the search path `path` that are absolute and outside every one of `excluded` and every checkout
+/// of their repositories, as named and with their links resolved, on `windows` without regard to case; none when one of
+/// `excluded` can't be resolved.
+#[deprecated(
+    note = "Every run is trusted, so nothing keeps programs out of the repository any more (deprecations: rust-sdk-program-exclusions)"
+)]
 pub fn kept_directories(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<PathBuf> {
+    kept(path, excluded, windows)
+}
+
+/// The absolute directories of the search path `path` that exist, in its order: those a program is found in
+/// ([`search`]), as a search path without relative directories lists them.
+pub fn absolute_directories(path: &OsStr) -> Vec<PathBuf> {
+    kept(path, &[], false)
+}
+
+/// [`kept_directories`].
+fn kept(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<PathBuf> {
     let Some(roots) = roots(excluded) else {
         return Vec::new();
     };
@@ -221,8 +241,7 @@ pub fn kept_directories(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<
         .collect()
 }
 
-/// Where the checkout a directory is in begins, as Git finds it, before Git is asked: what a first Git lookup keeps out
-/// of.
+/// Where the checkout a directory is in begins, as Git finds it, before Git is asked.
 /// The nearest directory at or above `path` whose `.git` Git would take for a checkout's, as Git finds the checkout.
 /// When there is none, the highest one holding any `.git` at all, since excluding too much is safe and too little isn't;
 /// `path` itself only when no directory above it holds a `.git`.

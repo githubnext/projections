@@ -1,10 +1,14 @@
-//! How a process without trust starts a program named by a path rather than found on a search path: only outside the
-//! examined repository, by the absolute path checked ([`named_path`]).
+//! Where a program named by a path rather than found on a search path is, when it is outside the directories given,
+//! by the absolute path checked ([`named_path`]).
 
+#[allow(deprecated)]
 use super::admissible;
 use std::path::{Path, PathBuf};
 
-/// Why a process without trust doesn't start a program named by a path ([`named_path`]).
+/// Why [`named_path`] gives no file for a program named by a path.
+#[deprecated(
+    note = "Every run is trusted, so nothing keeps programs out of the repository any more (deprecations: rust-sdk-program-exclusions)"
+)]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Refused {
     /// It is inside one of the excluded directories: a program the examined repository chose.
@@ -14,6 +18,7 @@ pub enum Refused {
     Unrunnable(String),
 }
 
+#[allow(deprecated)]
 impl Refused {
     /// Why, in a sentence that names the program as it was given and ends without a full stop: an
     /// [`Refused::Unrunnable`] one with what to name instead.
@@ -24,17 +29,21 @@ impl Refused {
     }
 }
 
-/// The file a process without trust starts for `program`, a path with a directory (`bin/tool`, `/opt/tool/bin/tool`):
+/// The file a process starts for `program`, a path with a directory (`bin/tool`, `/opt/tool/bin/tool`):
 /// the path it names from `from`, the directory the process runs in (itself resolved as the system resolves it), with its
 /// directory resolved as the system resolves it (links first, then `..`, so `link/../tool` is the file beside where `link` leads) and its own name kept (a
 /// virtual environment's `python`, a link, keeps its name). It starts only when that file is [`admissible`] outside
 /// `excluded` (the examined repository, the directory the process runs in, and the checkouts each is in), as named and
 /// with its links resolved, on Windows without regard to case, and when the path as written, its `.` and `..` steps
-/// taken from its text ([`lexical`]), isn't inside them either. One inside them names a program the repository chose, so
-/// it never starts without trust, however it is reached (a relative path, `..`, an absolute path or a link); nor does one
+/// taken from its text ([`lexical`]), isn't inside them either, however it is reached (a relative path, `..`, an absolute
+/// path or a link). Nor does one
 /// that isn't a file this process may start, one whose last step isn't a name (`.`, `..`), one whose directory or `from`
 /// can't be resolved, or, on Windows, one with a drive but no root ([`drive_relative`]), which names a file from this process's
 /// directory on that drive, not from `from`. Starting the file returned starts what was checked.
+#[deprecated(
+    note = "Every run is trusted, so nothing keeps programs out of the repository any more (deprecations: rust-sdk-program-exclusions)"
+)]
+#[allow(deprecated)]
 pub fn named_path(program: &str, from: &Path, excluded: &[&Path]) -> Result<PathBuf, Refused> {
     if drive_relative(program, cfg!(windows)) {
         return Err(Refused::Unrunnable(format!(
@@ -58,7 +67,7 @@ pub fn named_path(program: &str, from: &Path, excluded: &[&Path]) -> Result<Path
         Ok(file)
     } else {
         Err(Refused::Inside(format!(
-            "{program} is inside the examined repository or the directory it runs in, where a program never runs from without --trust"
+            "{program} is inside the examined repository or the directory it runs in"
         )))
     }
 }
@@ -85,6 +94,9 @@ fn lexically_inside(path: &Path, excluded: &[&Path]) -> bool {
 /// Whether `program` names, on `windows`, a path from a drive's current directory: a drive with no root after it
 /// (`C:tool`, `C:dir\tool`), which Windows reads from the current directory this process keeps for that drive. A drive
 /// with its root (`C:\tool`), a UNC or verbatim path, and any path elsewhere, isn't.
+#[deprecated(
+    note = "Every run is trusted, so nothing keeps programs out of the repository any more (deprecations: rust-sdk-program-exclusions)"
+)]
 pub fn drive_relative(program: &str, windows: bool) -> bool {
     let bytes = program.as_bytes();
     windows && bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' && !matches!(bytes.get(2), Some(b'\\' | b'/'))
@@ -111,6 +123,7 @@ fn lexical(path: &Path) -> PathBuf {
 }
 
 #[cfg(test)]
+#[allow(deprecated)]
 mod tests {
     use super::{Refused, drive_relative, named_path};
     use std::path::Path;

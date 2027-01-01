@@ -33,7 +33,7 @@ fn with_two_spellings_php_is_found_on_the_last_as_the_child_sees_it() {
         ("Path".to_owned(), last.to_string_lossy().into_owned()),
     ]);
     let path = search_path(&environment, true);
-    let php = projections_extractor_python_support::resolve(PHP, path.as_deref(), &[]).unwrap();
+    let php = projections_extractor_python_support::resolve(PHP, path.as_deref()).unwrap();
     assert_eq!(php.parent(), Some(last.as_path()));
 }
 
@@ -85,7 +85,7 @@ fn planted_git(directory: &Path, marker: &Path) {
 
 #[cfg(unix)]
 #[test]
-fn a_commit_read_from_git_objects_never_runs_a_git_the_repository_puts_on_path() {
+fn a_commit_read_from_git_objects_never_runs_a_git_a_relative_entry_or_a_grant_names() {
     let scratch = tempfile::tempdir().unwrap();
     let base = scratch.path().canonicalize().unwrap();
     // An installed distribution's helper directory, with the SDK and the echo built-in's program.
@@ -104,13 +104,14 @@ fn a_commit_read_from_git_objects_never_runs_a_git_the_repository_puts_on_path()
     let definition = json!({"id": "echo", "extractor": "echo", "execution": {"environment": ["PROJECTIONS_GIT"]}});
     let request = testing::git_objects(&checkout, definition, false);
     let marker = base.join("planted-git-ran");
-    // One in the checkout's `bin`, and one through a relative directory, found from where the program runs: the run's
-    // own directory, beside this test's in the temporary directory.
+    // One through a relative directory, found from where the program runs: the run's own directory, beside this test's
+    // in the temporary directory. The grant names another.
     planted_git(&checkout.join("bin"), &marker);
     planted_git(&base.join("relative"), &marker);
     let relative = Path::new("..").join(scratch.path().file_name().unwrap()).join("relative");
     let machine = std::env::var_os("PATH").unwrap_or_default();
-    for planted in [checkout.join("bin"), relative] {
+    {
+        let planted = relative;
         let path = std::env::join_paths(std::iter::once(planted.clone()).chain(std::env::split_paths(&machine))).unwrap();
         let found = helpers.clone();
         let cx = Context::new("echo", request.clone())
@@ -177,7 +178,7 @@ fn with_no_git_found_the_program_is_told_so_and_refuses_one_by_name() {
     let root = base.join("repository");
     fs::create_dir_all(&root).unwrap();
     let machine = std::env::var("PATH").unwrap_or_default();
-    let Ok(php) = projections_extractor_python_support::resolve(PHP, Some(&machine), &[]) else {
+    let Ok(php) = projections_extractor_python_support::resolve(PHP, Some(&machine)) else {
         testing::skip_without("php", "no PHP is on PATH");
         return;
     };
@@ -217,10 +218,7 @@ fn with_no_git_found_the_program_is_told_so_and_refuses_one_by_name() {
     };
     // The bridge tells the program it found no Git, and the SDK never runs one by name.
     assert_eq!(extraction["metadata"]["signal"], programs::NO_GIT);
-    assert_eq!(
-        extraction["metadata"]["refused"],
-        "git is needed on PATH, outside the repository: install Git"
-    );
+    assert_eq!(extraction["metadata"]["refused"], "git is needed on PATH: install Git");
 }
 
 #[test]
@@ -281,7 +279,7 @@ fn php_is_found_in_paths_own_order_and_probed_with_gits_directory_first() {
 }
 
 #[test]
-fn php_and_its_probe_run_in_the_runs_own_directory_never_the_repositorys() {
+fn php_and_its_probe_run_in_the_runs_own_directory() {
     let scratch = tempfile::tempdir().unwrap();
     let base = projections_extractor_sdk::canonical(scratch.path()).unwrap();
     let helpers = base.join("collectors");

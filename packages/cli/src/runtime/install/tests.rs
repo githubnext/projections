@@ -45,7 +45,7 @@ fn revision(files: &[(&str, &str)]) -> Revision {
 fn install(files: &[(&str, &str)], definition: Value, differing: &[&str]) -> Option<Install> {
     let examined = revision(files);
     let differing: Vec<String> = differing.iter().map(|path| (*path).to_owned()).collect();
-    Runner::new(std::env::temp_dir(), true).node_install(&examined, &definition, &differing)
+    Runner::new(std::env::temp_dir()).node_install(&examined, &definition, &differing)
 }
 
 #[test]
@@ -112,7 +112,7 @@ fn yarn_berry_is_told_by_its_lockfile_or_declared_version() {
     // An unreadable lockfile (here, a directory) falls back to packageManager.
     let declared = [("yarn.lock/x", ""), ("package.json", r#"{"packageManager":"yarn@4.5.0"}"#)];
     let examined = revision(&declared);
-    let runner = Runner::new(std::env::temp_dir(), true);
+    let runner = Runner::new(std::env::temp_dir());
     assert!(runner.yarn_berry(&examined, "", "yarn.lock"));
 }
 
@@ -164,7 +164,6 @@ fn a_package_manager_in_the_repository_on_path_is_available_but_one_in_a_relativ
     let state = tempfile::tempdir().unwrap();
     let records = crate::environment::Records::new(state.path().to_path_buf());
     let keys = std::collections::BTreeMap::from([(install.environment.prepare[0].id.clone(), "new".to_owned())]);
-    // An install runs under --trust, where the repository already runs its own code.
     let inside = std::env::join_paths([repository.path().join("bin")]).unwrap();
     assert_eq!(install.unavailable(Some(&inside), &keys, &records), None);
     let relative = std::ffi::OsString::from("bin");
@@ -233,7 +232,7 @@ fn only_the_last_install_that_ran_is_recorded() {
             .insert(path.to_owned(), ("100644".to_owned(), Some(format!("blob {path}"))));
     }
     let differing = ["package-lock.json".to_owned(), "apps/web/package-lock.json".to_owned()];
-    let found = Runner::new(std::env::temp_dir(), true)
+    let found = Runner::new(std::env::temp_dir())
         .node_install(&examined, &definition, &differing)
         .unwrap();
     let outcome = |step: &Step, status: &str| json!({"id": step.id, "status": status});

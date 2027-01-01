@@ -1,8 +1,8 @@
 use super::*;
 
 /// Renderer builds for a test's repository, saving their records beside it rather than in the per-user cache.
-fn builds(root: &std::path::Path, trust: bool) -> Arc<RendererBuilds> {
-    RendererBuilds::with_records(root.to_path_buf(), trust, Some(root.join("records")), MAX_SCANNED_ENTRIES)
+fn builds(root: &std::path::Path) -> Arc<RendererBuilds> {
+    RendererBuilds::with_records(root.to_path_buf(), Some(root.join("records")), MAX_SCANNED_ENTRIES)
 }
 
 fn state(phase: Phase) -> BuildState {
@@ -96,18 +96,18 @@ fn a_dist_bundle_names_its_package_and_sources() {
 }
 
 #[test]
-fn without_trust_nothing_runs() {
+fn opening_runs_the_watch_script_and_closing_forgets_it() {
     let root = tempfile::tempdir().unwrap();
     let package = root.path().join("r");
     std::fs::create_dir_all(package.join("src")).unwrap();
     std::fs::write(package.join("package.json"), r#"{"scripts": {"watch": "exit 1"}}"#).unwrap();
     std::fs::write(package.join("src/a.ts"), "x").unwrap();
-    let builds = builds(root.path(), false);
+    let builds = builds(root.path());
     let definition = json!({"renderer": {"bundle": "r/dist"}});
     builds.event("map", &definition, "opened").unwrap();
+    // Its dependencies aren't installed, so the watch script fails to start, saying so.
     let state = builds.state("map").unwrap();
-    assert_eq!((state.phase, state.script.as_deref()), (Phase::Untrusted, Some("watch")));
-    assert_eq!(builds.snapshot(0)["builds"][0]["running"], false);
+    assert_eq!((state.phase, state.script.as_deref()), (Phase::Failed, Some("watch")));
     builds.event("map", &definition, "closed").unwrap();
     assert_eq!(builds.state("map"), None);
     assert!(builds.event("map", &definition, "sideways").is_err());
@@ -122,7 +122,7 @@ fn a_changed_event_builds_only_when_the_sources_changed() {
     std::fs::write(package.join("package.json"), r#"{"scripts": {"build": "exit 0"}}"#).unwrap();
     std::fs::write(package.join("src/a.ts"), "x").unwrap();
     std::fs::write(package.join("dist/index.html"), "built").unwrap();
-    let builds = builds(root.path(), false);
+    let builds = builds(root.path());
     let definition = json!({"renderer": {"bundle": "r/dist"}});
     // The bundle is newer than its sources: opening doesn't build, and an unrelated change doesn't either.
     builds.event("map", &definition, "opened").unwrap();
@@ -131,7 +131,9 @@ fn a_changed_event_builds_only_when_the_sources_changed() {
     assert_eq!(builds.state("map"), None);
     std::fs::write(package.join("src/b.ts"), "y").unwrap();
     builds.event("map", &definition, "changed").unwrap();
-    assert_eq!(builds.state("map").map(|state| state.phase), Some(Phase::Untrusted));
+    // A build started.
+    assert!(builds.state("map").is_some());
+    builds.stop_all();
 }
 
 fn wait_for(builds: &RendererBuilds, done: impl Fn(&Value) -> bool) -> Value {
@@ -154,7 +156,7 @@ fn with_trust_its_script_runs_and_its_output_says_how_it_went() {
         std::fs::write(package.join("package.json"), json!({"scripts": {"build": script}}).to_string()).unwrap();
     };
     script("node -e \"console.log('built in 5ms')\"");
-    let builds = builds(root.path(), true);
+    let builds = builds(root.path());
     let definition = json!({"renderer": {"bundle": "r/dist"}});
     builds.event("map", &definition, "saved").unwrap();
     let done = wait_for(&builds, |build| build["exit"].is_number());
@@ -188,7 +190,7 @@ fn a_workspace_s_hoisted_dependencies_count_and_opening_again_retries_a_failed_b
         json!({"scripts": {"build": "node -e \"console.log('built in 5ms')\""}}).to_string(),
     )
     .unwrap();
-    let builds = builds(root.path(), true);
+    let builds = builds(root.path());
     let definition = json!({"renderer": {"bundle": "renderers/r/dist"}});
     builds.event("map", &definition, "opened").unwrap();
     let missing = builds.state("map").unwrap();
@@ -216,7 +218,7 @@ fn opening_again_restarts_a_failed_watcher_and_a_build_that_failed_before_a_view
     let script = |name: &str, script: &str| {
         std::fs::write(package.join("package.json"), json!({"scripts": {name: script}}).to_string()).unwrap();
     };
-    let builds = builds(root.path(), true);
+    let builds = builds(root.path());
     let definition = json!({"renderer": {"bundle": "r/dist"}});
     // A watcher that fails and keeps watching.
     script(
@@ -262,7 +264,7 @@ fn restarting_a_failed_build_drops_its_queued_rebuild() {
             .to_string(),
     )
     .unwrap();
-    let builds = builds(root.path(), true);
+    let builds = builds(root.path());
     let definition = json!({"renderer": {"bundle": "r/dist"}});
     // A build that failed and is still running, with a save queued behind it.
     builds.event("map", &definition, "saved").unwrap();
@@ -297,7 +299,7 @@ fn a_committed_bundle_without_its_dependencies_says_nothing_to_a_reader() {
     // A fresh checkout: its sources may well be newer than its bundle.
     let bundle = std::fs::File::options().write(true).open(package.join("dist/index.html")).unwrap();
     bundle.set_modified(SystemTime::UNIX_EPOCH).unwrap();
-    let builds = builds(root.path(), true);
+    let builds = builds(root.path());
     let definition = json!({"renderer": {"bundle": "renderers/r/dist"}});
     builds.event("map", &definition, "opened").unwrap();
     let state = builds.state("map").unwrap();
@@ -328,13 +330,15 @@ fn package_with_a_bundle(root: &std::path::Path, sources: &[&str]) -> PathBuf {
 fn a_changed_event_sees_a_rename_that_keeps_every_timestamp_and_the_count() {
     let root = tempfile::tempdir().unwrap();
     let package = package_with_a_bundle(root.path(), &["a.ts", "b.ts"]);
-    let builds = builds(root.path(), false);
+    let builds = builds(root.path());
     let definition = json!({"renderer": {"bundle": "r/dist"}});
     builds.event("map", &definition, "opened").unwrap();
     assert_eq!(builds.state("map"), None);
     std::fs::rename(package.join("src/b.ts"), package.join("src/c.ts")).unwrap();
     builds.event("map", &definition, "changed").unwrap();
-    assert_eq!(builds.state("map").map(|state| state.phase), Some(Phase::Untrusted));
+    // A build started.
+    assert!(builds.state("map").is_some());
+    builds.stop_all();
 }
 
 #[test]
@@ -343,13 +347,15 @@ fn a_changed_event_sees_an_edit_to_the_last_of_two_thousand_sources() {
     let names: Vec<String> = (0..2000).map(|index| format!("{index:04}.ts")).collect();
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
     let package = package_with_a_bundle(root.path(), &names);
-    let builds = builds(root.path(), false);
+    let builds = builds(root.path());
     let definition = json!({"renderer": {"bundle": "r/dist"}});
     builds.event("map", &definition, "opened").unwrap();
     assert_eq!(builds.state("map"), None);
     std::fs::write(package.join("src/1999.ts"), "edited").unwrap();
     builds.event("map", &definition, "changed").unwrap();
-    assert_eq!(builds.state("map").map(|state| state.phase), Some(Phase::Untrusted));
+    // A build started.
+    assert!(builds.state("map").is_some());
+    builds.stop_all();
 }
 
 #[cfg(unix)]
@@ -360,15 +366,16 @@ fn opening_with_unreadable_sources_builds_rather_than_calling_the_bundle_current
     let package = package_with_a_bundle(root.path(), &["a.ts"]);
     std::fs::set_permissions(package.join("src"), std::fs::Permissions::from_mode(0o000)).unwrap();
     let unreadable = std::fs::read_dir(package.join("src")).is_err();
-    let builds = builds(root.path(), false);
+    let builds = builds(root.path());
     let definition = json!({"renderer": {"bundle": "r/dist"}});
     builds.event("map", &definition, "opened").unwrap();
     let state = builds.state("map");
     std::fs::set_permissions(package.join("src"), std::fs::Permissions::from_mode(0o755)).unwrap();
     // Permissions don't stop a superuser: there's nothing unreadable to test.
     if unreadable {
-        assert_eq!(state.map(|state| state.phase), Some(Phase::Untrusted));
+        assert!(state.is_some());
     }
+    builds.stop_all();
 }
 
 #[test]
@@ -423,7 +430,7 @@ fn a_scan_that_can_t_read_a_folder_failed() {
 fn sources_past_the_scan_limit_build_on_opening_and_say_a_change_event_can_t_tell() {
     let root = tempfile::tempdir().unwrap();
     let package = package_with_a_bundle(root.path(), &["a.ts", "b.ts", "c.ts"]);
-    let builds = RendererBuilds::with_records(root.path().to_path_buf(), false, None, 3);
+    let builds = RendererBuilds::with_records(root.path().to_path_buf(), None, 3);
     let definition = json!({"renderer": {"bundle": "r/dist"}});
     // The bundle is newer than every source scanned, but not every source was: it builds.
     builds.event("map", &definition, "opened").unwrap();
@@ -461,7 +468,7 @@ fn a_successful_build_s_sources_decide_whether_opening_again_builds() {
     // It leaves a bundle older than its sources, as a checkout or a build that copies times might.
     let script = "node -e \"const fs = require('fs'); fs.mkdirSync('dist', {recursive: true}); fs.writeFileSync('dist/index.html', 'built'); fs.utimesSync('dist/index.html', 0, 0); console.log('built in 5ms')\"";
     std::fs::write(package.join("package.json"), json!({"scripts": {"build": script}}).to_string()).unwrap();
-    let first = builds(root.path(), true);
+    let first = builds(root.path());
     let definition = json!({"renderer": {"bundle": "r/dist"}});
     first.event("map", &definition, "opened").unwrap();
     let built = wait_for(&first, |build| build["exit"].is_number());
@@ -481,7 +488,7 @@ fn a_successful_build_s_sources_decide_whether_opening_again_builds() {
     assert_eq!(rebuilt["phase"], "built", "{rebuilt}");
     // A service that starts afresh reads the same record.
     first.stop_all();
-    let later = builds(root.path(), false);
+    let later = builds(root.path());
     later.event("map", &definition, "opened").unwrap();
     assert_eq!(later.state("map"), None);
     // But not for a bundle something else wrote since, whatever its size and time.
@@ -490,7 +497,9 @@ fn a_successful_build_s_sources_decide_whether_opening_again_builds() {
     let bundle = std::fs::File::options().write(true).open(package.join("dist/index.html")).unwrap();
     bundle.set_modified(SystemTime::UNIX_EPOCH).unwrap();
     later.event("map", &definition, "opened").unwrap();
-    assert_eq!(later.state("map").map(|state| state.phase), Some(Phase::Untrusted));
+    // A build started.
+    assert!(later.state("map").is_some());
+    later.stop_all();
 }
 
 #[test]
@@ -504,7 +513,7 @@ fn a_one_shot_build_s_record_is_the_sources_it_started_with_saved_only_once_it_s
         std::fs::write(package.join("package.json"), json!({"scripts": {"build": script}}).to_string()).unwrap();
     };
     let saved = || record::read(&root.path().join("records"), &package);
-    let first = builds(root.path(), true);
+    let first = builds(root.path());
     let definition = json!({"renderer": {"bundle": "r/dist"}});
     // Two stages, the second after a source changed under the first: the bundle holds what the first stage read.
     script(
@@ -530,11 +539,13 @@ fn a_one_shot_build_s_record_is_the_sources_it_started_with_saved_only_once_it_s
     assert_eq!(saved(), Some(Record::Unfinished));
     first.stop_all();
     // A later service doesn't fall back on the bundle being newer than every source: it builds.
-    let later = builds(root.path(), false);
+    let later = builds(root.path());
     std::fs::create_dir_all(package.join("dist")).unwrap();
     std::fs::write(package.join("dist/index.html"), "newer").unwrap();
     later.event("map", &definition, "opened").unwrap();
-    assert_eq!(later.state("map").map(|state| state.phase), Some(Phase::Untrusted));
+    // A build started.
+    assert!(later.state("map").is_some());
+    later.stop_all();
 }
 
 #[test]
@@ -566,7 +577,7 @@ fn a_stopped_run_s_end_changes_nothing_for_the_run_that_replaced_it() {
         json!({"scripts": {"build": "node -e \"setTimeout(() => {}, 5000)\""}}).to_string(),
     )
     .unwrap();
-    let builds = builds(root.path(), true);
+    let builds = builds(root.path());
     let definition = json!({"renderer": {"bundle": "r/dist"}});
     builds.event("map", &definition, "saved").unwrap();
     wait_for(&builds, |build| build["running"] == true);
@@ -664,7 +675,7 @@ fn a_build_that_leaves_no_bundle_publishes_nothing() {
         json!({"scripts": {"build": "node -e \"require('fs').mkdirSync('dist', {recursive: true})\""}}).to_string(),
     )
     .unwrap();
-    let builds = builds(root.path(), true);
+    let builds = builds(root.path());
     let definition = json!({"renderer": {"bundle": "r/dist"}});
     builds.event("map", &definition, "saved").unwrap();
     let done = wait_for(&builds, |build| build["exit"].is_number());
@@ -682,7 +693,7 @@ fn a_build_run_again_after_a_save_publishes_its_record() {
     std::fs::write(package.join("src/a.ts"), "x").unwrap();
     let script = "node -e \"const fs = require('fs'); setTimeout(() => { fs.mkdirSync('dist', {recursive: true}); fs.writeFileSync('dist/index.html', 'built'); console.log('built in 5ms') }, 500)\"";
     std::fs::write(package.join("package.json"), json!({"scripts": {"build": script}}).to_string()).unwrap();
-    let builds = builds(root.path(), true);
+    let builds = builds(root.path());
     let definition = json!({"renderer": {"bundle": "r/dist"}});
     builds.event("map", &definition, "saved").unwrap();
     wait_for(&builds, |build| build["running"] == true);
@@ -707,7 +718,7 @@ fn a_build_s_processes_hold_its_writer_lock_after_npm_exits() {
     // It leaves a process behind that writes for another two seconds.
     let script = "node -e \"require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 2000)'], {stdio: 'ignore'}).unref(); console.log('built in 1ms')\"";
     std::fs::write(package.join("package.json"), json!({"scripts": {"build": script}}).to_string()).unwrap();
-    let builds = builds(root.path(), true);
+    let builds = builds(root.path());
     let definition = json!({"renderer": {"bundle": "r/dist"}});
     builds.event("map", &definition, "saved").unwrap();
     wait_for(&builds, |build| build["exit"].is_number());
@@ -751,7 +762,7 @@ fn two_services_in_one_process_building_one_package_neither_wait_nor_publish() {
             .to_string(),
     )
     .unwrap();
-    let (first, second) = (builds(root.path(), true), builds(root.path(), true));
+    let (first, second) = (builds(root.path()), builds(root.path()));
     let definition = json!({"renderer": {"bundle": "r/dist"}});
     first.event("map", &definition, "saved").unwrap();
     wait_for(&first, |build| build["running"] == true);
@@ -799,7 +810,7 @@ fn a_build_that_can_t_claim_its_record_doesn_t_start() {
     .unwrap();
     std::fs::set_permissions(&records, std::fs::Permissions::from_mode(0o500)).unwrap();
     let unwritable = std::fs::write(records.join("probe"), "").is_err();
-    let builds = builds(root.path(), true);
+    let builds = builds(root.path());
     builds.event("map", &json!({"renderer": {"bundle": "r/dist"}}), "saved").unwrap();
     let state = builds.state("map");
     std::fs::set_permissions(&records, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -823,7 +834,7 @@ fn a_build_that_exits_while_its_processes_still_write_publishes_nothing() {
     // It exits at once, leaving a process that writes the bundle a second later.
     let script = "node -e \"require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => require(\\\"fs\\\").writeFileSync(\\\"dist/index.html\\\", \\\"after\\\"), 1000)'], {stdio: 'ignore'}).unref(); console.log('built in 1ms')\"";
     std::fs::write(package.join("package.json"), json!({"scripts": {"build": script}}).to_string()).unwrap();
-    let builds = builds(root.path(), true);
+    let builds = builds(root.path());
     builds.event("map", &json!({"renderer": {"bundle": "r/dist"}}), "saved").unwrap();
     let done = wait_for(&builds, |build| build["exit"].is_number());
     assert_eq!(done["phase"], "built", "{done}");
@@ -868,7 +879,7 @@ fn a_package_s_build_command_runs_and_only_a_build_that_succeeded_shows() {
     );
     // Its sources are the package, less the output its build writes.
     assert_eq!(plan_sources(&definition, &plan), ["r"]);
-    let builds = builds(root.path(), true);
+    let builds = builds(root.path());
     builds.event("map", &definition, "opened").unwrap();
     let done = wait_for(&builds, |build| build["exit"].is_number());
     assert_eq!(

@@ -10,16 +10,14 @@ from typing import Any
 from .._failure import Failure, failing
 from .._values import WHITESPACE
 from .constants import DEFAULT_LAUNCHERS, EXTRACTOR, HELPER_DIRECTORY, HELPER_FILE, PURPOSE, PYTHON_OPTIONS
-from .interpreter import InterpreterError, repositories, resolve
+from .interpreter import InterpreterError, resolve
 
-# Why the interpreter `inputs.python` names doesn't run: it isn't on PATH, or the repository holds it.
-_UNRUNNABLE = (
-    "The Python inputs.python names can't run here: name one on PATH or by its absolute path, outside the repository"
-)
+# Why the interpreter `inputs.python` names doesn't run: it isn't on PATH, or is named by a relative path.
+_UNRUNNABLE = "The Python inputs.python names can't run here: name one on PATH or by its absolute path"
 
 
 def run_helper(request: Any, given: dict[str, Any], python: str | None) -> dict[str, Any]:
-    """What the helper writes for `given`, run from its own directory, never the repository's: isolated and without
+    """What the helper writes for `given`, run from its own directory: isolated and without
     `site` (`PYTHON_OPTIONS`), the interpreter imports only its standard library. `python` (`Options.python`) names the
     interpreter; without it, the first of `DEFAULT_LAUNCHERS` that runs the helper does (`_runs_python`)."""
     helper = os.path.join(os.path.dirname(os.path.abspath(__file__)), HELPER_DIRECTORY, HELPER_FILE)
@@ -32,11 +30,10 @@ def run_helper(request: Any, given: dict[str, Any], python: str | None) -> dict[
     stdin = json.dumps(given, ensure_ascii=False, separators=(",", ":"))
     directory = os.path.dirname(helper)
     path = os.environ.get("PATH")
-    inside = repositories(request)
 
     def run(launcher: tuple[str, ...], purpose: str | None) -> str:
         try:
-            interpreter = resolve(launcher[0], path, inside)
+            interpreter = resolve(launcher[0], path)
         except InterpreterError as error:
             # A launcher of the defaults that can't run is one reason in the failure `_first_that_runs` reports.
             if purpose is None:

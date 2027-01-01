@@ -55,7 +55,7 @@ pub struct Explore {
 }
 
 pub async fn explore(directory: &Path, args: Explore) -> Result<()> {
-    let runner = Runner::at_checkout(directory.to_path_buf(), false);
+    let runner = Runner::at_checkout(directory.to_path_buf());
     let root = runner.repository_root()?;
     let crate::explore::Explored { candidates, not_proposed } = crate::explore::explored(&runner, &root, &args.projections)?;
     if args.sweep {
@@ -115,7 +115,7 @@ pub struct Adopt {
 
 pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
     use crate::{explore, onboard, sweep};
-    let runner = Runner::at_checkout(directory.to_path_buf(), crate::runtime::TRUSTED);
+    let runner = Runner::at_checkout(directory.to_path_buf());
     install_cancellation(&runner)?;
     let root = runner.repository_root()?;
     let candidates = explore::adoptable(&runner, &root, &args.projections)?;
@@ -168,7 +168,7 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
         if !changes.is_empty() {
             // The persistent extraction cache supplies what the latest sweep extracted in this same environment, so an
             // environmental projection, whose kept results aren't reused, is compared again without extracting again.
-            let trial = Runner::new(root.clone(), crate::runtime::TRUSTED);
+            let trial = Runner::new(root.clone());
             let network = trial.configured_network(remote(args.remote), false);
             let trial = trial
                 .with_network(network)
@@ -230,7 +230,7 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                     notes.push(note);
                 }
             }
-            let drawing = onboard::drawing::Drawing::new(&root, crate::runtime::TRUSTED, trial.cancel.clone());
+            let drawing = onboard::drawing::Drawing::new(&root, trial.cancel.clone());
             let rows = rows.into_inner().unwrap();
             // A candidate whose every extraction failed can't run here as proposed: writing it would only fail later.
             let swept: Vec<&str> = cells.iter().filter_map(|cell| cell["projection"].as_str()).collect();
@@ -327,7 +327,7 @@ fn remote(flag: bool) -> crate::network::Remote {
 fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>, not_proposed: Vec<Value>) -> Result<()> {
     use crate::sweep;
     // Its extractions go to the persistent cache, as other commands' do, for `adopt` and the next sweep.
-    let runner = Runner::new(root.to_path_buf(), crate::runtime::TRUSTED);
+    let runner = Runner::new(root.to_path_buf());
     let network = runner.configured_network(remote(args.remote), false);
     let runner = runner
         .with_network(network)

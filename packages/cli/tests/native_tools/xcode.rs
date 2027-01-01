@@ -16,7 +16,7 @@ fn native_xcode_module_names_match_xcodebuild() {
     let scratch = Scratch::new();
     let root = &scratch.0;
     copy(&fixtures("xcode-modules").join("harbor-app"), root, &[]);
-    let extraction = collect(root, &definition("xcode-modules", json!({}), json!({})), false).unwrap();
+    let extraction = collect(root, &definition("xcode-modules", json!({}), json!({}))).unwrap();
     let targets: Vec<&Value> = items(&extraction, "entities")
         .iter()
         .filter(|entity| entity["kind"] == "target")

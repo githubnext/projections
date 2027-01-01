@@ -4,9 +4,9 @@
 //! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the Go SDK's
 //! public `goorm` package, and the program it runs, `cmd/go-orm-schema` in the Go SDK module, is that package's default
 //! composition, `goorm.Run(goorm.Default)`. This crate only describes it, checks its conventions when the definition
-//! loads, and starts that program with the machine's Go, outside the repository and isolated from the user's Go
-//! settings ([`run_machine_program`]), passing it the extractor request, as the runner passes one to a custom extractor
-//! that composes its own stages on top. The program uses only the Go standard library, so building it needs neither a
+//! loads, and starts that program with the machine's Go, isolated from the user's Go settings
+//! ([`run_machine_program`]), passing it the extractor request, as the runner passes one to a custom extractor that
+//! composes its own stages on top. The program uses only the Go standard library, so building it needs neither a
 //! module cache nor the network, and it reads the repository's Go source as text, running none of its code, so the
 //! built-in needs no `--trust`.
 
@@ -93,8 +93,7 @@ pub fn programs(_inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
 }
 
 /// What to do without Go, as `projections doctor` says it.
-const INSTALL_GO: &str =
-    "install Go 1.24 or newer (https://go.dev/doc/install) on PATH, outside the repository, which runs the built-in's program";
+const INSTALL_GO: &str = "install Go 1.24 or newer (https://go.dev/doc/install) on PATH, which runs the built-in's program";
 
 /// The Go SDK module's program that is this built-in.
 pub const PROGRAM: &str = "./cmd/go-orm-schema";

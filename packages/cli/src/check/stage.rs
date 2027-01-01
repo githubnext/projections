@@ -18,11 +18,10 @@ use std::{
 };
 
 /// The scenarios the renderer checks run: their documents, the projection's renderer bundle if it has one, whether that
-/// bundle may run (`--trust`), and the keys of the scenarios to check.
+/// bundle, and the keys of the scenarios to check.
 pub(super) struct Scenarios<'a> {
     pub sources: &'a [PathBuf],
     pub bundle: Option<PathBuf>,
-    pub trust: bool,
     pub keys: &'a [String],
     /// The checks to run, by ID; empty for every one.
     pub checks: &'a [String],
@@ -50,7 +49,6 @@ pub(super) async fn renderer_checks(
     Scenarios {
         sources: scenarios,
         bundle,
-        trust,
         keys,
         checks,
     }: Scenarios<'_>,
@@ -76,7 +74,6 @@ pub(super) async fn renderer_checks(
             fixtures: Some(FixturesOptions {
                 sources: scenarios.to_vec(),
                 renderers: bundle.into_iter().collect(),
-                trust,
             }),
             executable: None,
             explore: None,

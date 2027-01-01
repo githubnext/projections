@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from projections_python._toml import TomlError, loads
-from projections_python.api.interpreter import InterpreterError, _absolute, _checkouts, _config_value, _split_path, resolve
+from projections_python.api.interpreter import InterpreterError, _absolute, _split_path, resolve
 from projections_python.api.requires import Requirement, declared, oldest, unmet
 
 
@@ -83,7 +83,7 @@ class TomlTest(unittest.TestCase):
 
 
 class InterpreterTest(unittest.TestCase):
-    def test_an_interpreter_inside_the_repository_is_refused_however_it_is_named(self):
+    def test_an_interpreter_is_found_on_path_or_named_absolutely_never_by_a_relative_path(self):
         with tempfile.TemporaryDirectory() as scratch:
             scratch = os.path.realpath(scratch)
             repository = os.path.join(scratch, "repository")
@@ -93,60 +93,15 @@ class InterpreterTest(unittest.TestCase):
             for directory in (os.path.join(repository, "bin"), tools):
                 with open(os.path.join(directory, "python3"), "w", encoding="utf-8") as file:
                     file.write("#!/bin/sh\n")
-            repositories = [repository]
             path = os.pathsep.join([os.path.join(repository, "bin"), tools])
-            # On PATH, one in the repository is passed over; named by its absolute path or a relative one, it is refused.
-            self.assertEqual(resolve("python3", path, repositories), os.path.join(tools, "python3"))
+            # The first on PATH, wherever it is; named by its absolute path, as it is.
+            self.assertEqual(resolve("python3", path), os.path.join(repository, "bin", "python3"))
+            named = os.path.join(repository, "bin", "python3")
+            self.assertEqual(resolve(named, None), named)
             with self.assertRaises(InterpreterError):
-                resolve("python3", os.path.join(repository, "bin"), repositories)
+                resolve("bin/python3", path)
             with self.assertRaises(InterpreterError):
-                resolve(os.path.join(repository, "bin", "python3"), None, repositories)
-            with self.assertRaises(InterpreterError):
-                resolve("bin/python3", path, repositories)
-            # Outside it, it is found.
-            self.assertEqual(resolve("python3", tools, repositories), os.path.join(tools, "python3"))
-            with self.assertRaises(InterpreterError):
-                resolve("python9", tools, repositories)
-            # A link outside the repository to an interpreter inside it is refused too.
-            if hasattr(os, "symlink") and os.name != "nt":
-                os.symlink(os.path.join(repository, "bin", "python3"), os.path.join(tools, "python"))
-                with self.assertRaises(InterpreterError):
-                    resolve("python", tools, repositories)
-                # So is a virtual environment's interpreter, a link out to the machine's, in a checkout reached through
-                # a link to it.
-                os.makedirs(os.path.join(repository, ".venv", "bin"))
-                os.symlink(os.path.join(tools, "python3"), os.path.join(repository, ".venv", "bin", "python3"))
-                os.symlink(repository, os.path.join(scratch, "alias"))
-                with self.assertRaises(InterpreterError):
-                    resolve("python3", os.path.join(scratch, "alias", ".venv", "bin"), repositories)
-
-    def test_a_git_directorys_checkouts_are_its_superprojects_its_core_worktree_and_its_linked_worktrees(self):
-        with tempfile.TemporaryDirectory() as scratch:
-            parent = os.path.join(scratch, "parent")
-            # A submodule's Git directory, in its superproject's .git, names its own checkout as core.worktree.
-            module = os.path.join(parent, ".git", "modules", "child")
-            os.makedirs(os.path.join(module, "worktrees", "linked"))
-            with open(os.path.join(module, "config"), "wb") as file:
-                file.write(b"[core] # checkout settings\n\tbare = false\n\tworktree = ../../../child\n")
-            # A linked worktree, whose path Git writes as it is, any bytes on Unix.
-            name = b"else\xffwhere" if os.name != "nt" else b"elsewhere"
-            elsewhere = os.path.join(os.fsencode(scratch), name)
-            with open(os.path.join(module, "worktrees", "linked", "gitdir"), "wb") as file:
-                file.write(os.path.join(elsewhere, b".git") + b"\n")
-            self.assertEqual(
-                _checkouts(module), [parent, os.path.join(module, "../../../child"), os.fsdecode(elsewhere)]
-            )
-
-    def test_a_config_value_is_read_as_git_reads_it(self):
-        for raw, read in [
-            (b"../../../child", b"../../../child"),
-            (b'"../project #one"', b"../project #one"),
-            (b'../a\\"b\\\\c ; comment', b'../a"b\\c'),
-            (b'  "../spaced  " # comment', b"../spaced  "),
-            (b"../tab\\there", b"../tab\there"),
-        ]:
-            with self.subTest(raw=raw):
-                self.assertEqual(_config_value(raw), read)
+                resolve("python9", tools)
 
     def test_a_windows_search_path_drops_its_quotes_as_rust_does(self):
         self.assertEqual(
@@ -177,9 +132,9 @@ class InterpreterTest(unittest.TestCase):
             os.chdir(scratch)
             # Back out before the directory goes: Windows won't remove the working directory.
             try:
-                found = resolve("python3", os.pathsep.join(["tools", machine]), [])
+                found = resolve("python3", os.pathsep.join(["tools", machine]))
                 with self.assertRaises(InterpreterError):
-                    resolve("python3", "tools", [])
+                    resolve("python3", "tools")
             finally:
                 os.chdir(caller)
             self.assertEqual(found, os.path.join(machine, "python3"))

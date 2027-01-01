@@ -233,7 +233,7 @@ pub fn reading_program(cx: &Context, contract: &Contract, assembly: &str) -> Res
                 contract.id
             ),
             Some(Diagnostic::new(format!(
-                "`{}` runs its program on the machine's .NET {PROGRAM_RUNTIME} runtime, but {error:#}; install the .NET {PROGRAM_RUNTIME} runtime on PATH, outside the repository, where extraction runs (for example with actions/setup-dotnet, dotnet-version {PROGRAM_RUNTIME}.0.x)",
+                "`{}` runs its program on the machine's .NET {PROGRAM_RUNTIME} runtime, but {error:#}; install the .NET {PROGRAM_RUNTIME} runtime on PATH, where extraction runs (for example with actions/setup-dotnet, dotnet-version {PROGRAM_RUNTIME}.0.x)",
                 contract.id
             ))),
         )

@@ -10,8 +10,6 @@ pub(super) enum NotInstalled<'a> {
     Failed(&'a str),
     /// The network gate refused the install ([`crate::network`]).
     Refused(crate::network::Refusal),
-    /// An untrusted run doesn't install them, though a trusted one with remote use could.
-    Untrusted,
     /// Nothing declares how: its extractor doesn't read them, and the repository declares no prepare steps.
     Undeclared,
     /// The extractor is held fixed (`--hold-extractor`): the working tree's packages, and the extractor they hold.
@@ -27,9 +25,6 @@ impl NotInstalled<'_> {
             }
             Self::Refused(crate::network::Refusal::NotRemote) => {
                 "Pass --remote to install this commit's own Node packages with scripts disabled (they may download from your registry), or declare prepare steps in"
-            }
-            Self::Untrusted => {
-                "Pass --trust and --remote to install this commit's own Node packages with scripts disabled, or declare prepare steps in"
             }
             Self::Held => "Run without --hold-extractor, with --remote, to install this commit's own, or declare prepare steps in",
             Self::Failed(_) | Self::Undeclared => "Declare prepare steps in",
@@ -50,7 +45,6 @@ pub(super) fn borrowed_note(differing: &[String], why: &NotInstalled<'_>) -> Opt
             "This commit's lockfiles differ from the working tree's ({lockfiles}), and installing its own packages failed ({reason}), so it used the working tree's."
         ),
         NotInstalled::Refused(refusal) => format!("{used}: installing its own was refused, as {}.", refusal.reason()),
-        NotInstalled::Untrusted => format!("{used}, as an untrusted run doesn't install its own: --trust and --remote install them."),
         NotInstalled::Held => format!("{used}, as --hold-extractor holds the extractor fixed."),
         NotInstalled::Undeclared => {
             format!("{used}: declare prepare steps in .github/projections/environment.json so a workspace installs its own.")
@@ -58,7 +52,7 @@ pub(super) fn borrowed_note(differing: &[String], why: &NotInstalled<'_>) -> Opt
     })
 }
 
-/// Why a trusted run couldn't install a commit's own Node packages, which needs the network the run doesn't allow.
+/// Why a run couldn't install a commit's own Node packages, which needs the network the run doesn't allow.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Blocked {
     /// Remote use is off: installing may download from the registry.
@@ -69,7 +63,7 @@ pub enum Blocked {
     OfflineFailed(String),
 }
 
-/// A commit whose lockfiles differ from the working tree's, whose own Node packages a trusted run installs, couldn't
+/// A commit whose lockfiles differ from the working tree's, whose own Node packages a run installs, couldn't
 /// install them without the network the run doesn't allow. It fails rather than borrow the working tree's packages
 /// ([decision 0040](../../../../.decisions/0040-no-surprise-network-use.md), docs/runner/network.md):
 /// `--hold-extractor` borrows them instead, and says so.

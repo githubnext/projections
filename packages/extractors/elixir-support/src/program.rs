@@ -3,12 +3,12 @@
 //!
 //! An Elixir built-in is a program (`packages/extractors/sdk-elixir/cmd/<id>/main.exs`) composing its library's
 //! defaults, as a team's own extractor composes them. [`run`] runs it with the machine's Elixir ([`MINIMUM_ELIXIR`] or
-//! newer, never one the examined repository holds), which compiles the Elixir SDK and the built-in's libraries in
+//! newer, on `PATH`), which compiles the Elixir SDK and the built-in's libraries in
 //! memory first ([`BOOTSTRAP`]), writing nothing, and gets the request on stdin. Its extraction is read again here, so
 //! its numbers are what a Rust built-in writes.
 
 use anyhow::{Context as _, Result};
-use projections_extractor_sdk::programs::{self, repository_directories as repositories};
+use projections_extractor_sdk::programs;
 use projections_extractor_sdk::{Context, Diagnostic, Failed, Scratch, exported, fail, numbers, take_warnings};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -62,7 +62,7 @@ const VM_VARIABLES: [&str; 11] = [
 const ERL: &str = if cfg!(windows) { "erl.exe" } else { "erl" };
 
 /// The programs the `elixir` script and `erl` run by name (`elixir.bat` on Windows), and `git`, which the SDK runs to
-/// read a commit from Git objects: the only ones on the program's `PATH`, each found outside the examined repository
+/// read a commit from Git objects: the only ones on the program's `PATH`, each found on the extractor's
 /// ([`launcher::search_path`]).
 const SEARCHED: &[&str] = if cfg!(windows) {
     &[ERL, "reg", "findstr", "git"]
@@ -134,7 +134,7 @@ pub struct Program {
 
 /// The extraction `program` writes for the revision `cx` examines: its program run with the machine's Elixir, the
 /// request on stdin, its warnings reported to `cx` and its failure report read as its failure. It runs in a directory of
-/// its own, never the repository's, with the extractor's environment but for the variables that load code into the VM
+/// its own, not the repository's, with the extractor's environment but for the variables that load code into the VM
 /// ([`VM_VARIABLES`]). It reads the revision's files from the copy with no links in it the runner gives the built-in
 /// (`repository.linkFree`), or from Git objects.
 pub fn run(cx: &Context, program: &Program) -> Result<Value> {
@@ -214,7 +214,7 @@ fn environment(cx: &Context) -> Result<(BTreeMap<String, String>, Option<String>
     // ([`programs::path_of`]) is the one the lookups here read, and every spelling makes way for one `PATH`.
     let path = programs::path_of(&environment, cfg!(windows)).map(|path| path.to_string_lossy().into_owned());
     environment.retain(|name, _| !name.eq_ignore_ascii_case("PATH"));
-    let searched = launcher::search_path(SEARCHED, path.as_deref(), &repositories(cx)).map_err(|error| {
+    let searched = launcher::search_path(SEARCHED, path.as_deref()).map_err(|error| {
         fail(
             "A program the machine's Elixir runs by name isn't safe to run from PATH: remove what the error names from PATH",
             Some(Diagnostic::new(format!("{error:#}"))),
@@ -229,8 +229,7 @@ fn environment(cx: &Context) -> Result<(BTreeMap<String, String>, Option<String>
     Ok((environment, path))
 }
 
-/// The machine's Elixir, at least [`MINIMUM_ELIXIR`] on Erlang/OTP [`MINIMUM_OTP`]: `elixir` on `PATH`, outside the
-/// examined repository, that says it is.
+/// The machine's Elixir, at least [`MINIMUM_ELIXIR`] on Erlang/OTP [`MINIMUM_OTP`]: `elixir` on `PATH` that says it is.
 fn machine_elixir(cx: &Context, id: &str, directory: &Path, environment: &BTreeMap<String, String>, path: Option<&str>) -> Result<PathBuf> {
     let (major, minor) = MINIMUM_ELIXIR;
     let needed = format!(
@@ -240,11 +239,11 @@ fn machine_elixir(cx: &Context, id: &str, directory: &Path, environment: &BTreeM
         fail(
             needed.clone(),
             Some(Diagnostic::new(format!(
-                "`{id}` runs its program with the machine's Elixir {major}.{minor} or newer, on Erlang/OTP {MINIMUM_OTP} or newer, but {why}; install Elixir (https://elixir-lang.org/install.html) on PATH, outside the repository"
+                "`{id}` runs its program with the machine's Elixir {major}.{minor} or newer, on Erlang/OTP {MINIMUM_OTP} or newer, but {why}; install Elixir (https://elixir-lang.org/install.html) on PATH"
             ))),
         )
     };
-    let file = launcher::resolve(ELIXIR, path, &repositories(cx)).map_err(|error| missing(format!("{error:#}")))?;
+    let file = launcher::resolve(ELIXIR, path).map_err(|error| missing(format!("{error:#}")))?;
     let probe = directory.join(PROBE_FILE);
     std::fs::write(&probe, VERSION_PROBE)?;
     let probed = cx

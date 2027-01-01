@@ -117,16 +117,15 @@ example with tests.
   `cx.tool("npm").args(["ls", "--json"]).purpose("Reading the project's packages").run()?`.
   Its builder sets the working directory (`dir`), `stdin`, extra variables
   (`env`, `envs`, or exactly those with `env_clear`), a lower stdout bound
-  (`max_stdout`) and `skip_trust_check` for a tool that runs no repository code;
-  `run_reporting` leaves out the generic installation advice and `run_json`
-  parses its stdout. A failure's summary leads with the `purpose`, which you
-  keep free of tool output and secrets; use `fail()` to share a reason of your
-  own. A program named without a directory is found on the `PATH` it runs with,
-  as the runner finds the programs it starts, and starts by its absolute path:
-  never in a relative directory, and in a run without `--trust` never in the
-  examined repository, the directory it runs in or the checkout either is in,
-  and on Windows only as an `.exe`. Under `--trust` on Windows, a batch file
-  (`npm.cmd`) runs as the runner starts one.
+  (`max_stdout`) and `skip_trust_check`, which does nothing now that every run
+  is trusted; `run_reporting` leaves out the generic installation advice and
+  `run_json` parses its stdout. A failure's summary leads with the `purpose`,
+  which you keep free of tool output and secrets; use `fail()` to share a reason
+  of your own. A program named without a directory is found on the `PATH` it
+  runs with, as the runner finds the programs it starts and as your shell finds
+  them, and starts by its absolute path: never in a relative directory, and on
+  Windows with a pinned extension order. On Windows, a batch file (`npm.cmd`)
+  runs as the runner starts one.
 - `path`, `read_source`, `read_json` and `read_file`: repository-contained paths
   that never traverse symlinks, and bounded reads. JSON is parsed by the
   Engine's strict parser, which rejects duplicate keys and unsafe numbers;
@@ -175,28 +174,25 @@ example with tests.
   may use either.
 - `Scratch::temporary`: a private build directory in the system's temporary
   directory, removed on drop.
-- `programs`: how to find a program on a search path when the examined
-  repository mustn't choose what runs, as the runner finds the programs it
-  starts without `--trust`: `programs::search` passes over relative directories
-  and the ones you exclude (the repository, the directory it runs in), returns
-  an absolute path, and on Windows tries a bare name's extensions in a pinned
-  order; `programs::enclosing_checkout` says where the checkout a directory is
-  in begins, as Git finds it, and `programs::checkouts` lists a Git directory's
-  checkouts, each of which `search` keeps out with an excluded checkout;
-  `programs::path_of` reads the `PATH` a child process sees, however Windows
-  spells it. The SDK finds the Git it reads the revision with, and the tools
-  `cx.tool` runs, this way. `programs::confine` gives the environment of a
-  program a bridge starts without `--trust` (a built-in in another language, and
-  its version probe) a `PATH` of only the absolute directories outside the
-  repository (`programs::repository_directories`), with those of the programs
-  that program runs by name, such as its SDK's `git`, first, and fails when
-  another file of such a name would run first; `programs::child_path` is the
-  same rule for an environment and the directories you exclude. When no
-  directory is left, the search path is `programs::NO_SEARCH_PATH` (`/dev/null`
-  on Unix, empty on Windows), never an empty one, which Unix reads as the
-  working directory; `programs::or_no_search_path` gives it for a search path
-  you build. `programs::runs_as_written` says whether a name runs as a path
-  rather than being found on `PATH`.
+- `programs`: how to find a program on a search path as the runner finds the
+  programs it starts: `programs::search` passes over relative directories,
+  returns an absolute path, and on Windows tries a bare name's extensions in a
+  pinned order; `programs::absolute_directories` lists a search path's absolute
+  directories; `programs::enclosing_checkout` says where the checkout a
+  directory is in begins, as Git finds it; `programs::path_of` reads the `PATH`
+  a child process sees, however Windows spells it. The SDK finds the Git it
+  reads the revision with, and the tools `cx.tool` runs, this way.
+  `programs::confine` gives the environment of a program a bridge starts (a
+  built-in in another language, and its version probe) a `PATH` of only its
+  absolute directories, with those of the programs that program runs by name,
+  such as its SDK's `git`, first, and fails when another file of such a name
+  would run first; `programs::child_path` is the same rule for an environment.
+  When no directory is left, the search path is `programs::NO_SEARCH_PATH`
+  (`/dev/null` on Unix, empty on Windows), never an empty one, which Unix reads
+  as the working directory; `programs::or_no_search_path` gives it for a search
+  path you build. `programs::runs_as_written` says whether a name runs as a path
+  rather than being found on `PATH`. The helpers that kept programs out of the
+  repository are deprecated (deprecations: rust-sdk-program-exclusions).
 - With the `testing` feature, `testing::context` and `testing::trusted` build a
   context for a directory without a runner, `testing::git_objects` a request
   that reads a commit from Git objects, `testing::skip_without` skips a test

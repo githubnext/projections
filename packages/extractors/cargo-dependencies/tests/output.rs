@@ -262,6 +262,4 @@ fn runs_cargo_against_the_revisions_lockfile() {
         &running(&root, &["Cargo.toml"], "cargo 1.96.0 (0 2026-05-01)", false),
         &root,
     );
-    let untrusted = testing::context(&root, definition(json!({}))).with_files(tracked.map(str::to_owned).to_vec());
-    check("untrusted", &untrusted, &root);
 }

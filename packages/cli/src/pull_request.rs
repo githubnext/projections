@@ -137,8 +137,8 @@ pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, i
     };
     let temporary = tempfile::Builder::new().prefix("projections-pr-").tempdir_in(&parent)?;
     // Rooted at the pull request's own cache, not the directory beside it, which holds other files (the temporary
-    // directory): what the runner starts without trust is never found inside its root.
-    let mut acquisition = Runner::new(temporary.path().to_owned(), false);
+    // directory).
+    let mut acquisition = Runner::new(temporary.path().to_owned());
     acquisition.cancel = cancel;
     let mut environment = github_environment(&acquisition, &[])?;
     for (key, value) in [
@@ -188,7 +188,7 @@ pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, i
     let object_format = if base.len() == SHA256_HEX_LENGTH { "sha256" } else { "sha1" };
     // Initialize before monitoring: `git init` briefly creates a probe symlink to test
     // filesystem support, which the cache monitor would otherwise reject as unsafe.
-    Runner::new(temporary.path().to_owned(), false).git_text(
+    Runner::new(temporary.path().to_owned()).git_text(
         temporary.path(),
         &[
             "init",
@@ -236,8 +236,7 @@ pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, i
     let result = (|| -> Result<Value> {
         // The comparison runs projections' code, as every command's does. The cache is deleted afterwards and has no
         // checkout, so a commit's files are copied afresh for each extraction that needs them, never kept in a workspace.
-        let mut runner =
-            Runner::new(temporary.path().to_owned(), crate::runtime::TRUSTED).with_workspace(Some(crate::workspaces::Strategy::Fresh));
+        let mut runner = Runner::new(temporary.path().to_owned()).with_workspace(Some(crate::workspaces::Strategy::Fresh));
         runner.cancel = acquisition.cancel.clone();
         let remote = format!("https://{host}/{repository}.git");
         let base_ref = format!("{base}:refs/projections/base");

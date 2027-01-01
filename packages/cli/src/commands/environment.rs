@@ -74,7 +74,7 @@ pub struct Doctor {
 
 /// `doctor`: what this checkout needs to run its projections.
 pub fn doctor(directory: &Path, args: Doctor) -> Result<()> {
-    let runner = Runner::at_checkout(directory.to_path_buf(), false);
+    let runner = Runner::at_checkout(directory.to_path_buf());
     let report = doctor::doctor(&runner, &args.projections);
     if args.json {
         output(&report, None, 32 * 1024 * 1024)?;
@@ -132,7 +132,7 @@ pub fn prepare(directory: &Path, args: Prepare) -> Result<()> {
 
 /// `workspace list` and `workspace clean`.
 pub fn workspace(directory: &Path, command: Workspace) -> Result<()> {
-    let runner = Runner::at_checkout(directory.to_path_buf(), false);
+    let runner = Runner::at_checkout(directory.to_path_buf());
     match command {
         Workspace::List { json } => {
             let workspaces = crate::workspaces::list(&runner)?;

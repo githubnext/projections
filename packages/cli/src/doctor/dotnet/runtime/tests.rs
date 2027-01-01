@@ -21,9 +21,9 @@ fn fake_dotnet(directory: &std::path::Path, sdks: &str, runtimes: &[&str]) -> st
 #[cfg(unix)]
 #[test]
 fn a_built_in_whose_program_only_reads_files_needs_the_dotnet_10_runtime_on_path() {
-    let (tools, checkout) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let tools = tempfile::tempdir().unwrap();
     let eight = fake_dotnet(tools.path(), "8.0.400", &["Microsoft.NETCore.App 8.0.12"]);
-    let missing = super::reading_runtime_missing(&eight, checkout.path()).unwrap();
+    let missing = super::reading_runtime_missing(&eight).unwrap();
     assert!(
         missing.starts_with("aspire-app-model runs on the .NET 10 runtime, but "),
         "{missing}"
@@ -31,34 +31,26 @@ fn a_built_in_whose_program_only_reads_files_needs_the_dotnet_10_runtime_on_path
     assert!(missing.contains("has only Microsoft.NETCore.App 8.0.12"), "{missing}");
     let ten = tempfile::tempdir().unwrap();
     let ten = fake_dotnet(ten.path(), "8.0.400", &["Microsoft.NETCore.App 10.0.1"]);
-    assert_eq!(super::reading_runtime_missing(&ten, checkout.path()), None);
+    assert_eq!(super::reading_runtime_missing(&ten), None);
 }
 
 #[cfg(unix)]
 #[test]
-fn a_reading_programs_dotnet_is_the_first_on_path_outside_the_checkout() {
-    let checkout = tempfile::tempdir().unwrap();
-    let root = checkout.path();
-    let local = root.join("tools");
-    std::fs::create_dir_all(&local).unwrap();
-    fake_dotnet(&local, "8.0.400", &["Microsoft.NETCore.App 10.0.1"]);
+fn a_reading_programs_dotnet_is_the_first_on_path() {
     let eight = tempfile::tempdir().unwrap();
     fake_dotnet(eight.path(), "8.0.400", &["Microsoft.NETCore.App 8.0.12"]);
     let ten = tempfile::tempdir().unwrap();
     fake_dotnet(ten.path(), "8.0.400", &["Microsoft.NETCore.App 10.0.1"]);
     let need = |directories: &[&std::path::Path]| {
         let path = std::env::join_paths(directories).unwrap();
-        super::reading_need_on(root, root, path.to_str())
+        super::reading_need_on(path.to_str())
     };
-    // The checkout's own, first on PATH, never runs: one outside it does, and is the one asked.
-    let missing = need(&[&local]).unwrap();
-    assert!(missing.contains("only inside the repository"), "{missing}");
     assert!(
-        need(&[&local, eight.path()])
+        need(&[eight.path(), ten.path()])
             .unwrap()
             .contains("has only Microsoft.NETCore.App 8.0.12")
     );
-    assert_eq!(need(&[&local, ten.path()]), None);
+    assert_eq!(need(&[ten.path(), eight.path()]), None);
     assert!(need(&[]).unwrap().contains("dotnet isn't on PATH"));
     assert!(super::checks_its_own_dotnet("aspire-app-model"));
     assert!(!super::checks_its_own_dotnet("dotnet-di"));

@@ -429,7 +429,7 @@ fn listing_tells_a_repository_without_commits_from_definitions_that_cant_be_read
         "format: projections.comparator-tests\nversion: 0\ncases: []\n",
     )
     .unwrap();
-    let runner = crate::support::runner(root.to_path_buf(), false);
+    let runner = crate::support::runner(root.to_path_buf());
     let listed = comparator_tests::list(&runner).unwrap();
     assert_eq!(listed["files"][0]["path"], "tools/order.comparator.test.yaml", "{listed}");
 

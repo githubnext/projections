@@ -315,12 +315,11 @@ pub(super) async fn draw_with(
     let exported = document.clone();
     let export = {
         let (document, revision, bundle) = (document.clone(), override_revision.clone(), renderer_bundle.clone());
-        let (repo, trust, theme) = (runner.repo.clone(), runner.trust, png.theme.clone());
+        let (repo, theme) = (runner.repo.clone(), png.theme.clone());
         let color_mode = png.page_color_mode();
         move |target: html_export::Target| html_export::Request {
             document: document.clone(),
             repo: repo.clone(),
-            trust,
             definition: source,
             definition_revision: revision.clone(),
             renderer_bundle: bundle.clone(),
@@ -371,7 +370,6 @@ pub(super) async fn draw_with(
         renderer_bundle,
         custom_renderer: snapshot::CustomRenderer::Defined,
         repo: runner.repo.clone(),
-        trust: runner.trust,
         definition: source,
         assets: inspector.path.clone(),
         mode: png.mode.map(|mode| match mode {

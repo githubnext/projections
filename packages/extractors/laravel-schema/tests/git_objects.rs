@@ -9,7 +9,6 @@ use projections_extractor_laravel_schema::{ID, collect};
 use projections_extractor_sdk::{Context, testing};
 use serde_json::{Value, json};
 #[cfg(unix)]
-use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -119,37 +118,5 @@ fn a_commit_read_from_git_objects_extracts_as_its_files_on_disk_do() {
         testing::extract(&cx, collect).unwrap()["missingInputs"],
         json!(["apps/squashed/database/schema/pgsql-schema.sql"])
     );
-    fs::remove_dir_all(&root).unwrap();
-}
-
-/// The directory of the machine's `php` on this process's PATH.
-#[cfg(unix)]
-fn machine_php() -> PathBuf {
-    std::env::split_paths(&std::env::var_os("PATH").unwrap())
-        .find(|directory| directory.join("php").is_file())
-        .expect("PHP is on PATH")
-}
-
-#[cfg(unix)]
-#[test]
-fn a_php_or_git_in_the_working_tree_of_the_git_directory_never_runs() {
-    use std::os::unix::fs::PermissionsExt;
-
-    let (root, tree) = committed("working-tree", &fixtures().join("helpdesk").join("v2"), ".");
-    // The working tree that holds the Git directory puts a php and a git on PATH, which leave a mark if they run: the
-    // PHP SDK runs git by name to read the objects.
-    fs::create_dir_all(root.join("bin")).unwrap();
-    for tool in ["php", "git"] {
-        let script = root.join("bin").join(tool);
-        fs::write(&script, format!("#!/bin/sh\ntouch '{}'\nexit 1\n", root.join("ran").display())).unwrap();
-        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
-    }
-    // Before the machine's PATH, which has the PHP and Git the run needs.
-    let machine = std::env::var_os("PATH").unwrap();
-    assert!(machine_php().join("php").is_file());
-    let path = std::env::join_paths(std::iter::once(root.join("bin")).chain(std::env::split_paths(&machine))).unwrap();
-    let cx = objects(&root, &tree, json!({})).with_environment(BTreeMap::from([("PATH".to_owned(), path.to_string_lossy().into_owned())]));
-    assert_eq!(sorted(testing::extract(&cx, collect).unwrap()), golden("helpdesk-v2"));
-    assert!(!root.join("ran").exists());
     fs::remove_dir_all(&root).unwrap();
 }

@@ -7,7 +7,7 @@ use crate::{renderer_source::Location, runtime::Runner};
 fn sources_listed_in_several_runs_digest_as_a_clean_working_tree_does() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().canonicalize().unwrap();
-    let runner = Runner::new(root.clone(), false);
+    let runner = Runner::new(root.clone());
     let git = |args: &[&str]| runner.git(&root, args, None, 1024 * 1024).unwrap();
     git(&["init", "--quiet", "--template="]);
     std::fs::create_dir_all(root.join("src")).unwrap();

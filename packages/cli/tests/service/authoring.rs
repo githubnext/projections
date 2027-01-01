@@ -434,20 +434,6 @@ async fn rule_tests_are_listed_and_run_without_trust_each_failure_at_its_expecta
 
 #[tokio::test]
 async fn enforcing_locates_each_finding_and_keeps_required_and_advisory_apart() {
-    let untrusted = Fixture::new(false, false, false).await;
-    rules_repository(&untrusted.root.join("repo"));
-    let response = untrusted.request("POST", "/api/enforce", untrusted.auth(), b"{}").await;
-    // Enforcing is a job: it takes as long as the extractions do, past a request's deadline, and can be cancelled.
-    assert_eq!(response.status, 202, "{}", response.text());
-    let job = untrusted.finished(response.json()["id"].as_str().unwrap()).await;
-    assert_eq!(job["status"], "completed", "{job:#}");
-    // The extractor is repository code, which runs only with trust: nothing to judge, and no problem in the rules.
-    let projection = &job["enforcement"]["projections"][0];
-    assert_eq!(projection["enforcement"], "fail");
-    assert!(projection["error"]["message"].is_string(), "{projection:#}");
-    assert_eq!(projection["problems"], json!([]));
-    untrusted.close().await;
-
     let fixture = Fixture::new(true, false, false).await;
     let repo = fixture.root.join("repo");
     rules_repository(&repo);

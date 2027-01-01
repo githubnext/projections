@@ -18,7 +18,6 @@ pub(crate) mod java;
 pub(crate) mod lockfiles;
 mod lookup;
 mod needs;
-mod path_links;
 mod paths;
 mod prepare;
 pub(crate) mod programs;
@@ -27,7 +26,7 @@ mod renderer;
 pub(crate) mod ruby;
 pub(crate) mod toolchains;
 
-use lookup::find_trusted;
+use lookup::find;
 
 fn item(status: &str, title: &str, message: impl Into<String>) -> Value {
     json!({"status": status, "title": title, "message": message.into()})
@@ -68,19 +67,19 @@ fn projection(
         toolchains::pinned_toolchain(&project),
         toolchains::granted(definition, variable),
     ));
-    items.extend(dotnet::need(root, &project, files, definition).map(|message| item("fail", ".NET SDK", message)));
+    items.extend(dotnet::need(&project, files, definition).map(|message| item("fail", ".NET SDK", message)));
     // aspire-app-model starts no program on a checkout without C#, so it needs nothing installed there, and nothing is asked.
     let reads_nothing = dotnet::reads_no_csharp(definition, files);
     if !reads_nothing {
         items.extend(dotnet::runtime_need(root, &project, definition).map(|message| item("fail", ".NET runtime", message)));
     }
     items.extend(dotnet::nuget_need(root, definition).map(|(status, message)| item(status, "NuGet", message)));
-    items.extend(python::need(root, &project, definition).map(|message| item("fail", "Python", message)));
-    items.extend(java::need(root, &project, files, definition).map(|message| item("fail", "Java", message)));
-    items.extend(ruby::need(root, &project, definition).map(|message| item("fail", "Ruby", message)));
+    items.extend(python::need(&project, definition).map(|message| item("fail", "Python", message)));
+    items.extend(java::need(files, definition).map(|message| item("fail", "Java", message)));
+    items.extend(ruby::need(definition).map(|message| item("fail", "Ruby", message)));
     items.extend(lockfiles::unsupported(root, files, definition).map(|message| item("fail", "Lockfile", message)));
     items.extend(
-        programs::missing(root, &project, definition, variable)
+        programs::missing(&project, definition, variable)
             .into_iter()
             .map(|message| item("fail", "Extractor tools", message)),
     );
@@ -176,7 +175,7 @@ fn command_extractor(runner: &Runner, root: &Path, project: &Path, definition: &
 }
 
 /// The environment a custom extractor's command runs with ([`Runner::environment`] of the names `definition` grants),
-/// which a bare Python launcher's version probe is given ([`crate::python::find_trusted_on`]); only this process's
+/// which a bare Python launcher's version probe is given ([`crate::python::find_on`]); only this process's
 /// `PATH` and `SystemRoot` when a name is invalid, which fails the run anyway.
 fn granted_environment(runner: &Runner, definition: &Value) -> BTreeMap<String, String> {
     let granted: Vec<String> = definition["execution"]["environment"]
@@ -197,14 +196,13 @@ fn extractor_program(
     path: &std::ffi::OsStr,
 ) -> Result<PathBuf, String> {
     if crate::python::launches_python(program) {
-        // The command runs trusted: its interpreter is the trusted run's, one in the checkout reported unverified.
-        return crate::python::find_trusted_on(program, path, environment, root)
+        return crate::python::find_on(program, path, environment, root)
             .map(|prefix| PathBuf::from(prefix.join(" ")))
             .ok_or_else(|| {
                 format!("{program} needs Python 3, but none of python3, python or py -3 on PATH runs it; Projections never installs it")
             });
     }
-    find_trusted(project, program).ok_or_else(|| {
+    find(project, program).ok_or_else(|| {
         format!("{program} is not on PATH; the extractor runs with this project's own toolchain, which Projections never installs")
     })
 }
@@ -242,7 +240,6 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
         ));
     }
     items.extend(paths::items(runner));
-    items.extend(path_links::items(&root));
     if let Some(ignored) = crate::onboard::bookmarks::ignored(runner, &root) {
         items.push(item("warn", "Bookmarks", ignored));
     }

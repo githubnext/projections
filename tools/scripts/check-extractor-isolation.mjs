@@ -32,11 +32,11 @@ const forbiddenCrates = new Set([
 const exceptions = new Map([
   [
     'python-public-api:packages/extractors/python-support/src/lib.rs',
-    "Its one tool run is the machine's Python, found outside the repository, running the built-in's program (projections_python.api), which ships with Projections: run isolated (-I -S -B) with only the granted environment, it reads the revision's files through the request and parses them with the standard library. The loopback canary skips it for the same reason.",
+    "Its one tool run is the machine's Python, found on PATH, running the built-in's program (projections_python.api), which ships with Projections: run isolated (-I -S -B) with only the granted environment, it reads the revision's files through the request and parses them with the standard library. The loopback canary skips it for the same reason.",
   ],
   [
     'php-public-api:packages/extractors/php-runtime/src/lib.rs',
-    "Its one tool run is the machine's PHP, found on PATH outside the repository and run without php.ini (-n), running the built-in's program (githubnext/projections-php-api), which ships with Projections: with only the granted environment, it reads the revision's files as text through the PHP SDK and runs nothing else. The loopback canary skips it for the same reason.",
+    "Its one tool run is the machine's PHP, found on PATH and run without php.ini (-n), running the built-in's program (githubnext/projections-php-api), which ships with Projections: with only the granted environment, it reads the revision's files as text through the PHP SDK and runs nothing else. The loopback canary skips it for the same reason.",
   ],
   [
     'php-public-api:packages/extractors/python-support/src/lib.rs',
@@ -44,7 +44,7 @@ const exceptions = new Map([
   ],
   [
     'laravel-routes:packages/extractors/php-runtime/src/lib.rs',
-    "Its one tool run is the machine's PHP, found on PATH outside the repository and run without php.ini (-n), running the built-in's program (githubnext/projections-laravel), which ships with Projections: " +
+    "Its one tool run is the machine's PHP, found on PATH and run without php.ini (-n), running the built-in's program (githubnext/projections-laravel), which ships with Projections: " +
       "with only the granted environment, it reads the revision's route files and routing registrations as text through the PHP SDK and runs nothing else. The loopback canary skips it for the same reason.",
   ],
   [
@@ -53,7 +53,7 @@ const exceptions = new Map([
   ],
   [
     'laravel-schema:packages/extractors/php-runtime/src/lib.rs',
-    "Its one tool run is the machine's PHP, found on PATH outside the repository and run without php.ini (-n), running the built-in's program (githubnext/projections-laravel), which ships with Projections: with only the granted environment, it reads the revision's migrations and schema dumps as text through the PHP SDK and runs nothing else. The loopback canary skips it for the same reason.",
+    "Its one tool run is the machine's PHP, found on PATH and run without php.ini (-n), running the built-in's program (githubnext/projections-laravel), which ships with Projections: with only the granted environment, it reads the revision's migrations and schema dumps as text through the PHP SDK and runs nothing else. The loopback canary skips it for the same reason.",
   ],
   [
     'laravel-schema:packages/extractors/python-support/src/lib.rs',
@@ -62,7 +62,7 @@ const exceptions = new Map([
   [
     'go-orm-schema:packages/extractors/go-support/src/machine.rs',
     "Its one tool run is its program, the Go SDK's, which uses only Go's standard library and reads the revision's files through the Go SDK: " +
-      "run with the machine's Go from PATH outside the repository, in the SDK module's directory, isolated from the user's Go settings " +
+      "run with the machine's Go from PATH, in the SDK module's directory, isolated from the user's Go settings " +
       '(GOWORK=off, GOTOOLCHAIN=local, GOENV=off, no GOFLAGS, GOPROXY=off, GOSUMDB=off, CGO_ENABLED=0). The loopback canary skips it for the same reason.',
   ],
   [
@@ -84,7 +84,7 @@ const exceptions = new Map([
   [
     'jpa-schema:packages/extractors/java-support/src/machine.rs',
     "Its one tool run is its program, a prebuilt jar of the Java SDK and the jpa library (first-party code, the JDK's standard library alone), which reads the revision's files through the Java SDK: " +
-      "run with the machine's java from PATH outside the repository, in a directory of its own, with the base environment and none of the user's Java options, and a PATH without the repository's directories. The loopback canary skips it for the same reason.",
+      "run with the machine's java from PATH, in a directory of its own, with the base environment and none of the user's Java options, and a PATH of only absolute directories. The loopback canary skips it for the same reason.",
   ],
   [
     'jpa-schema:packages/extractors/java-support/src/lib.rs',
@@ -100,9 +100,9 @@ const exceptions = new Map([
     ['rails-routes', 'routes'],
   ].map(([id, files]) => [
     `${id}:packages/extractors/ruby-support/src/program.rs`,
-    "Its one tool run is the machine's Ruby, found on PATH outside the repository, running the built-in's program, which ships with Projections and requires only the Ruby SDK, its library, Ruby's standard library and Prism: " +
+    "Its one tool run is the machine's Ruby, found on PATH, running the built-in's program, which ships with Projections and requires only the Ruby SDK, its library, Ruby's standard library and Prism: " +
       "run in a directory of its own, isolated from the user's Ruby settings (RUBYOPT, RUBYLIB, Bundler and RubyGems paths) with only the granted environment. " +
-      `The program reads the ${files} files as text through the SDK, never running them. For a commit read from Git objects, the SDK reads them as the Rust SDK does, with one \`git ls-tree\` and one \`git cat-file --batch\` on the repository's Git directory, its \`git\` found outside the repository and first on the program's PATH, ` +
+      `The program reads the ${files} files as text through the SDK, never running them. For a commit read from Git objects, the SDK reads them as the Rust SDK does, with one \`git ls-tree\` and one \`git cat-file --batch\` on the repository's Git directory, its \`git\` found first on the program's PATH, ` +
       'with no system or global configuration, hooks, pager, filesystem monitor, replacement objects, prompts or fetching of missing objects; it runs nothing else. The loopback canary skips it for the same reason.',
   ]),
   // ruby-support also holds the ActiveSupport inflections these read with; they never call its program runner.
@@ -112,18 +112,18 @@ const exceptions = new Map([
   ]),
   [
     'ecto-schema:packages/extractors/elixir-support/src/program.rs',
-    "Its one tool run is the machine's Elixir, found outside the repository, running the built-in's program, which ships with Projections: " +
+    "Its one tool run is the machine's Elixir, found on PATH, running the built-in's program, which ships with Projections: " +
       'in a directory of its own, without the variables that load code into the VM, it compiles the bundled SDK and library in memory and reads the sources as text through the SDK, never compiling or running the application, and runs nothing else. The loopback canary skips it for the same reason.',
   ],
   [
     'phoenix-routes:packages/extractors/elixir-support/src/program.rs',
-    "Its one tool run is the machine's Elixir, found outside the repository, running the built-in's program, which ships with Projections: " +
+    "Its one tool run is the machine's Elixir, found on PATH, running the built-in's program, which ships with Projections: " +
       'in a directory of its own, without the variables that load code into the VM, it compiles the bundled SDK and library in memory and reads the router as text through the SDK, never compiling or running the application, and runs nothing else. The loopback canary skips it for the same reason.',
   ],
   [
     'aspire-app-model:packages/extractors/dotnet-support/src/lib.rs',
     "Its one tool run is its program, the .NET SDK's, which ships with Projections and reads the revision's files through the .NET SDK (reading_program): " +
-      "run with the machine's dotnet, found outside the repository, from a scratch directory outside it, with only the granted environment and .NET's telemetry and first-run off, " +
+      "run with the machine's dotnet, found on PATH, from a scratch directory outside the repository, with only the granted environment and .NET's telemetry and first-run off, " +
       "without trust and without the helper. The trusted .NET built-ins' runner (run_program) requires trust before it runs anything. The loopback canary skips it for the same reason.",
   ],
   [
@@ -136,7 +136,7 @@ const exceptions = new Map([
   ],
   [
     'aspire-app-model:packages/extractors/python-support/src/lib.rs',
-    "machine_program, which finds the machine's dotnet on PATH outside the repository, its checkout and its Git directory, as the Python built-ins find their interpreter; aspire-app-model runs nothing else of it.",
+    "machine_program, which finds the machine's dotnet on PATH, as the Python built-ins find their interpreter; aspire-app-model runs nothing else of it.",
   ],
 ])
 

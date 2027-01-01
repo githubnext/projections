@@ -194,3 +194,18 @@ deprecations:
       - {path: packages/cli/src/main.rs, contains: 'deprecations: cli-pr-command'}
       - {path: packages/cli/src/pull_request.rs, contains: 'deprecations: cli-pr-command'}
       - {path: packages/schemas/src/typebox/cli.ts, contains: 'deprecations: cli-pr-command'}
+
+  - id: rust-sdk-program-exclusions
+    kind: api
+    what: "The Rust extractor SDK's helpers for keeping programs out of the examined repository: `programs::repository_directories`, `repository_directories_from`, `excluded_from`, `in_checkout`, `named_path`, `Refused`, `drive_relative`, `admissible`, `beyond`, `kept_directories`, `links_into`, `Held` and `checkouts`."
+    replacement: '`programs::search` with no excluded directories, the plain PATH search, and `programs::absolute_directories` for the directories it searches.'
+    deprecated: 0.17.0
+    remove: 0.19.0
+    note: No tracking issue yet. Every run is trusted, so nothing in the repository calls them.
+    locations:
+      - {path: packages/extractors/sdk/src/programs.rs, contains: 'deprecations: rust-sdk-program-exclusions'}
+      - {path: packages/extractors/sdk/src/programs/named.rs, contains: 'deprecations: rust-sdk-program-exclusions'}
+      - {path: packages/extractors/sdk/src/programs/repository.rs, contains: 'deprecations: rust-sdk-program-exclusions'}
+      - {path: packages/extractors/sdk/src/programs/links.rs, contains: 'deprecations: rust-sdk-program-exclusions'}
+      - {path: packages/extractors/sdk/src/programs/roots.rs, contains: 'deprecations: rust-sdk-program-exclusions'}
+      - {path: packages/extractors/sdk/src/programs/worktrees.rs, contains: 'deprecations: rust-sdk-program-exclusions'}

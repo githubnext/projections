@@ -69,7 +69,6 @@ pub async fn serve(directory: &Path, args: Serve) -> Result<()> {
             fixtures: (!args.fixtures.is_empty()).then_some(service::FixturesOptions {
                 sources: args.fixtures,
                 renderers: args.renderer,
-                trust: crate::runtime::TRUSTED,
             }),
             executable: None,
             explore: None,
@@ -83,7 +82,7 @@ pub async fn serve(directory: &Path, args: Serve) -> Result<()> {
 
 /// The service for the repository at `directory`, as `serve --stdio` and `mcp` present it.
 pub(super) fn repository_options(directory: &Path, assets: &Path, sources: &Sources) -> Result<service::InspectorOptions> {
-    let runner = Runner::at_checkout(directory.to_path_buf(), false);
+    let runner = Runner::at_checkout(directory.to_path_buf());
     let root = runner.repository_root()?;
     // Explore's candidates, which the Explore view sweeps, opens and adopts.
     let candidates = crate::explore::candidates(&runner, &root).unwrap_or_else(|error| {
@@ -108,7 +107,7 @@ pub(super) fn repository_options(directory: &Path, assets: &Path, sources: &Sour
     };
     Ok(service::InspectorOptions {
         repo: root,
-        trust: crate::runtime::TRUSTED,
+        trust: true,
         document: None,
         custom_renderers: false,
         renderer_bundle: None,

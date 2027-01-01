@@ -18,7 +18,7 @@ fn extract(module: &str) -> Value {
     let root = scratch.0.join("fixtures").join(module);
     let inputs = json!({"goPath": tool("PROJECTIONS_GO", "go")});
     let execution = json!({"timeoutMs": 300000, "environment": ["HOME", "GOCACHE", "GOMODCACHE"], "network": false});
-    collect(&root, &definition("go-request-flows", inputs, execution), true).unwrap()
+    collect(&root, &definition("go-request-flows", inputs, execution)).unwrap()
 }
 
 fn find<'a>(extraction: &'a Value, collection: &str, id: &str) -> Option<&'a Value> {

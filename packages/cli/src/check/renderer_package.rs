@@ -1,5 +1,5 @@
 //! The renderer step for a renderer named by its package (`{source}`): its `renderer.json` is valid, its output is
-//! there (built now, with trust, when its package builds it) with a valid manifest, and committed output is newer than
+//! there (built now when its package builds it) with a valid manifest, and committed output is newer than
 //! its sources.
 
 use std::{
@@ -26,7 +26,7 @@ fn fail(message: String) -> (Value, Option<PathBuf>) {
 }
 
 /// The renderer step for `definition`'s renderer package, and the bundle directory the renderer checks serve.
-pub(super) fn package_step(root: &Path, definition: &Value, trust: bool) -> (Value, Option<PathBuf>) {
+pub(super) fn package_step(root: &Path, definition: &Value) -> (Value, Option<PathBuf>) {
     let named = renderer_source::named(definition);
     let Ok(Some(Location::Package(package))) = renderer_source::location(definition) else {
         return fail(format!("The renderer package {named} leaves the repository"));
@@ -46,23 +46,8 @@ pub(super) fn package_step(root: &Path, definition: &Value, trust: bool) -> (Val
     let output = renderer_source::join(&package, source.output_path());
     let label = format!("Custom renderer {name} ({package})");
     if let Some(build) = &source.build {
-        if trust {
-            if let Err(error) = crate::renderer_builds::build_once(root, definition) {
-                return fail(format!("The custom renderer {name} ({package}) didn't build: {error}"));
-            }
-        } else if !root.join(&output).join("index.html").is_file() {
-            return (
-                step(
-                    "renderer",
-                    TITLE,
-                    "warn",
-                    format!(
-                        "{label} isn't built: `{}` builds it into {output}, and runs only with --trust",
-                        build.display()
-                    ),
-                ),
-                None,
-            );
+        if let Err(error) = crate::renderer_builds::build_once(root, definition) {
+            return fail(format!("The custom renderer {name} ({package}) didn't build: {error}"));
         }
         return directory_step(root, &output, format!("{label}, built by `{}`", build.display()));
     }
@@ -194,7 +179,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let definition = package(root.path(), json!({"output": "dist"}));
         built(&root.path().join("r/dist"));
-        let (value, bundle) = package_step(root.path(), &definition, false);
+        let (value, bundle) = package_step(root.path(), &definition);
         assert_eq!(
             (value["status"].as_str(), bundle),
             (Some("pass"), Some(root.path().join("r/dist"))),
@@ -202,7 +187,7 @@ mod tests {
         );
         std::thread::sleep(std::time::Duration::from_millis(20));
         fs::write(root.path().join("r/src/view.ts"), "export const edited = 1").unwrap();
-        let (value, _) = package_step(root.path(), &definition, false);
+        let (value, _) = package_step(root.path(), &definition);
         assert_eq!(value["status"], "warn", "{value}");
         assert!(value["message"].as_str().unwrap().contains("older than its sources"), "{value}");
     }
@@ -213,25 +198,22 @@ mod tests {
         let definition = package(root.path(), json!({"output": "page.html"}));
         std::thread::sleep(std::time::Duration::from_millis(20));
         fs::write(root.path().join("r/page.html"), "<p>page</p>").unwrap();
-        let (value, bundle) = package_step(root.path(), &definition, false);
+        let (value, bundle) = package_step(root.path(), &definition);
         assert_eq!(value["status"], "pass", "{value}");
         let bundle = bundle.unwrap();
         assert_eq!(fs::read_to_string(bundle.join("index.html")).unwrap(), "<p>page</p>");
         std::thread::sleep(std::time::Duration::from_millis(20));
         fs::write(root.path().join("r/src/view.ts"), "export const edited = 1").unwrap();
-        let (value, _) = package_step(root.path(), &definition, false);
+        let (value, _) = package_step(root.path(), &definition);
         assert_eq!(value["status"], "warn", "{value}");
     }
 
     #[test]
-    fn a_build_runs_only_with_trust_and_a_failed_one_fails() {
+    fn a_build_runs_and_a_failed_one_fails() {
         let root = tempfile::tempdir().unwrap();
         let definition = package(root.path(), json!({"build": {"command": ["node", "build.js"], "output": "out"}}));
         fs::write(root.path().join("r/build.js"), "process.exit(1)").unwrap();
-        let (value, bundle) = package_step(root.path(), &definition, false);
-        assert_eq!((value["status"].as_str(), bundle), (Some("warn"), None), "{value}");
-        assert!(value["message"].as_str().unwrap().contains("runs only with --trust"), "{value}");
-        let (value, _) = package_step(root.path(), &definition, true);
+        let (value, _) = package_step(root.path(), &definition);
         assert_eq!(value["status"], "fail", "{value}");
         assert!(value["message"].as_str().unwrap().contains("didn't build"), "{value}");
         let manifest = MANIFEST.replace('\'', "\\'");
@@ -240,7 +222,7 @@ mod tests {
             format!("const fs = require('fs'); fs.mkdirSync('out', {{recursive: true}}); fs.writeFileSync('out/index.html', 'x'); fs.writeFileSync('out/renderer.json', '{manifest}')"),
         )
         .unwrap();
-        let (value, bundle) = package_step(root.path(), &definition, true);
+        let (value, bundle) = package_step(root.path(), &definition);
         assert_eq!(
             (value["status"].as_str(), bundle),
             (Some("pass"), Some(root.path().join("r/out"))),
@@ -252,10 +234,10 @@ mod tests {
     #[test]
     fn an_invalid_or_missing_renderer_json_fails() {
         let root = tempfile::tempdir().unwrap();
-        let (value, _) = package_step(root.path(), &json!({"renderer": {"source": "r"}}), true);
+        let (value, _) = package_step(root.path(), &json!({"renderer": {"source": "r"}}));
         assert!(value["message"].as_str().unwrap().contains("has no renderer.json"), "{value}");
         let definition = package(root.path(), json!({"output": "dist", "runtime": "react"}));
-        let (value, _) = package_step(root.path(), &definition, true);
+        let (value, _) = package_step(root.path(), &definition);
         assert_eq!(value["status"], "fail");
         assert!(value["message"].as_str().unwrap().contains("r/renderer.json is invalid"), "{value}");
     }

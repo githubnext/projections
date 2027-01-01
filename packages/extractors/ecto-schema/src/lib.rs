@@ -103,7 +103,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
 pub fn programs(_inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
     vec![projections_extractor_sdk::Program::fixed(
         ELIXIR,
-        "install Elixir 1.16 or newer, on Erlang/OTP 25 or newer (https://elixir-lang.org/install.html), on PATH outside the repository, which runs the built-in's program",
+        "install Elixir 1.16 or newer, on Erlang/OTP 25 or newer (https://elixir-lang.org/install.html), on PATH, which runs the built-in's program",
     )]
 }
 

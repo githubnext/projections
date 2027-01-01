@@ -189,7 +189,7 @@ class GitObjectsTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {"PROJECTIONS_GIT": "-"}):
             with self.assertRaises(RuntimeError) as raised:
                 self.request().files()
-        self.assertEqual(str(raised.exception), "git is needed on PATH, outside the repository: install Git")
+        self.assertEqual(str(raised.exception), "git is needed on PATH: install Git")
 
 
 class ConcurrentReadsTest(unittest.TestCase):

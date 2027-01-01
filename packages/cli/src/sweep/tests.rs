@@ -131,7 +131,7 @@ fn merges_and_squashes_are_each_one_change_with_or_without_a_window() {
     merge("3", "Add the schema");
     merge("4", "Add the routes");
     git(&["commit", "-q", "--allow-empty", "-m", "Fix the proxy (#5)"]);
-    let runner = crate::runtime::Runner::new(root.to_path_buf(), false);
+    let runner = crate::runtime::Runner::new(root.to_path_buf());
     let swept = |changes: Vec<Change>| -> Vec<(Option<u64>, &'static str, String)> {
         changes
             .into_iter()
@@ -179,7 +179,7 @@ fn an_invalid_definition_is_swept_and_fails_with_its_error() {
     .unwrap();
     git(&["add", "."]);
     git(&["commit", "-q", "-m", "Define projections"]);
-    let runner = crate::runtime::Runner::new(root.to_path_buf(), false);
+    let runner = crate::runtime::Runner::new(root.to_path_buf());
     let projections = super::projections(&runner, &[]).unwrap();
     assert_eq!(projections, ["map", "broken"]);
     let rows = std::sync::Mutex::new(Vec::new());
@@ -1712,7 +1712,7 @@ fn a_merge_is_named_by_what_it_merged_not_its_first_parents_latest_commit() {
         "-m",
         "Merge remote-tracking branch 'upstream/pull/7156'",
     ]);
-    let runner = crate::runtime::Runner::new(root.to_path_buf(), false);
+    let runner = crate::runtime::Runner::new(root.to_path_buf());
     assert_eq!(super::merge_title(&runner, root, "HEAD").as_deref(), Some("Fix the layer switcher"));
     assert_eq!(super::merge_title(&runner, root, "HEAD~1"), None);
     let changes = super::changes(&runner, root, 1, None).unwrap();
@@ -1806,7 +1806,7 @@ fn a_reused_change_between_failures_breaks_their_run() {
         bot: false,
     };
     let changes = [change(4, 5), change(2, 3), change(0, 1)];
-    let runner = crate::runtime::Runner::new(root.to_path_buf(), true).with_cache_base(cache.path());
+    let runner = crate::runtime::Runner::new(root.to_path_buf()).with_cache_base(cache.path());
     let sweep = |changes: &[super::Change], stop_early, reuse| {
         let cells = std::sync::Mutex::new(Vec::new());
         let swept = super::run(
@@ -1895,7 +1895,7 @@ fn broken_comparator_sweep(contents: &[&str]) -> (Vec<serde_json::Value>, super:
             bot: false,
         })
         .collect();
-    let runner = crate::runtime::Runner::new(root.to_path_buf(), true).with_cache_base(cache.path());
+    let runner = crate::runtime::Runner::new(root.to_path_buf()).with_cache_base(cache.path());
     let cells = std::sync::Mutex::new(Vec::new());
     let swept = super::run(
         &runner,
@@ -2013,7 +2013,7 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
     };
     define("a", "A", "pure");
     define("b", "B", "pure");
-    let runner = crate::runtime::Runner::new(root.to_path_buf(), true).with_cache_base(cache.path());
+    let runner = crate::runtime::Runner::new(root.to_path_buf()).with_cache_base(cache.path());
     let two = super::changes(&runner, root, 2, None).unwrap();
     assert_eq!(two.len(), 2);
 
@@ -2211,7 +2211,7 @@ fn a_sample_takes_peoples_changes_before_bots_and_bots_fill_the_rest() {
     git(&["merge", "-q", "--no-ff", "dependabot/npm_and_yarn/zod-3.24.0", "-m", merged]);
     git(&["commit", "-q", "--allow-empty", "-m", "Add the routes (#4)"]);
     git(&["commit", "-q", "--allow-empty", release, "-m", "chore: release v11.36.1"]);
-    let runner = crate::runtime::Runner::new(root.to_path_buf(), false);
+    let runner = crate::runtime::Runner::new(root.to_path_buf());
     let pool = pool(&runner, root, 20, None).unwrap();
     // Newest first: the release, the routes, the merge, the release, the schema.
     assert_eq!(pool.bots, [true, false, true, true, false]);
@@ -2892,7 +2892,7 @@ fn adopt_asks_for_the_sweeps_range_when_its_since_means_the_same_window() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
     let _git = repository(root);
-    let runner = crate::runtime::Runner::new(root.to_path_buf(), false);
+    let runner = crate::runtime::Runner::new(root.to_path_buf());
     let resolve = |given: &str| super::Window::resolve(&runner, root, given).ok().map(|window| window.start);
     let range = |given: &str| super::Range {
         last: 3,
@@ -2939,7 +2939,7 @@ fn a_candidate_no_definition_stands_for_is_still_tried_so_its_row_says_why() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
     let _git = repository(root);
-    let runner = crate::runtime::Runner::new(root.to_path_buf(), false);
+    let runner = crate::runtime::Runner::new(root.to_path_buf());
     let candidates = [json!({"id": "ghost", "adopted": null}), json!({"id": "kept", "adopted": "renamed"})];
     let projections = super::projections(&runner, &candidates).unwrap();
     assert!(projections.contains(&"ghost".to_owned()), "{projections:?}");
@@ -3014,7 +3014,7 @@ fn an_aspire_proposal_samples_only_the_changes_that_touch_its_app_host() {
     commit("Add a cache helper");
     write("README.md", "# Shop\n");
     commit("Describe the shop");
-    let runner = crate::runtime::Runner::new(root.clone(), false);
+    let runner = crate::runtime::Runner::new(root.clone());
     let candidates = crate::explore::candidates(&runner, &root).unwrap();
     let aspire = candidates
         .iter()
@@ -3074,7 +3074,7 @@ fn an_aspire_proposal_reads_an_app_host_an_older_revision_holds_elsewhere() {
         "#:sdk Aspire.AppHost.Sdk\n#:project Shop.Api\nvar builder = DistributedApplication.CreateBuilder(args);\nvar cache = builder.AddRedis(\"cache\");\nbuilder.AddProject<Projects.Shop_Api>(\"api\").WithReference(cache);\nbuilder.Build().Run();\n",
     );
     commit("Convert the AppHost to a file-based app");
-    let runner = crate::runtime::Runner::new(root.clone(), false);
+    let runner = crate::runtime::Runner::new(root.clone());
     let candidates = crate::explore::candidates(&runner, &root).unwrap();
     let definition = &candidates
         .iter()
@@ -3188,7 +3188,7 @@ fn api_repository(root: &std::path::Path, cache: &std::path::Path, changes: usiz
         git(&["add", "."]);
         git(&["commit", "-q", "-m", &format!("Change (#{number})")]);
     }
-    crate::runtime::Runner::new(root.to_path_buf(), true).with_cache_base(cache)
+    crate::runtime::Runner::new(root.to_path_buf()).with_cache_base(cache)
 }
 
 /// Sweeps `changes` with `api` into `cache`, one revision at a time: how many cells it reported, and the most

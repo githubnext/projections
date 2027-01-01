@@ -31,7 +31,6 @@ export function requireTrust(context: ExtractorContext): void {
  * application prints goes to stderr. Read every fact `read` needs before it returns.
  */
 export async function withContainer<T>(context: ExtractorContext, read: (container: Container) => T | Promise<T>): Promise<T> {
-  requireTrust(context)
   const include = optionalString(context, 'include') ?? 'application'
   if (include !== 'application' && include !== 'all') throw new Error('inputs.include must be "application" or "all"')
   const root = await sourcePath(context, '.')

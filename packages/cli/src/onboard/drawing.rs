@@ -42,7 +42,6 @@ struct Tools {
 /// Draws changes' pictures for one adopt, starting one browser for all of them.
 pub struct Drawing {
     repo: PathBuf,
-    trust: bool,
     browsers: browser::Pool,
     /// A service's Inspector assets; without them, the CLI's own.
     assets: Option<PathBuf>,
@@ -58,12 +57,10 @@ pub struct Drawing {
 }
 
 impl Drawing {
-    /// Draws with a browser it finds and the CLI's own Inspector assets, the repository's custom renderers running only
-    /// with `trust`, stopping when `cancel` is set.
-    pub fn new(repo: &Path, trust: bool, cancel: Arc<AtomicBool>) -> Self {
+    /// Draws with a browser it finds and the CLI's own Inspector assets, stopping when `cancel` is set.
+    pub fn new(repo: &Path, cancel: Arc<AtomicBool>) -> Self {
         Self {
             repo: repo.to_owned(),
-            trust,
             browsers: browser::Pool::new(),
             assets: None,
             tools: OnceLock::new(),
@@ -75,11 +72,11 @@ impl Drawing {
     }
 
     /// Draws as [`Drawing::new`] does, with a service's Inspector `assets` and its `browsers`.
-    pub fn with(repo: &Path, trust: bool, assets: PathBuf, browsers: browser::Pool, cancel: Arc<AtomicBool>) -> Self {
+    pub fn with(repo: &Path, assets: PathBuf, browsers: browser::Pool, cancel: Arc<AtomicBool>) -> Self {
         Self {
             browsers,
             assets: Some(assets),
-            ..Self::new(repo, trust, cancel)
+            ..Self::new(repo, cancel)
         }
     }
 
@@ -148,7 +145,6 @@ impl Drawing {
         let request = |mode| snapshot::Request {
             document: comparison.clone(),
             repo: self.repo.clone(),
-            trust: self.trust,
             definition: DefinitionSource::Base,
             definition_revision: Some("working-tree".to_owned()),
             renderer_bundle: None,

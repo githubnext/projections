@@ -78,7 +78,7 @@ pub(super) async fn custom(state: &Arc<ServiceState>, rest: &str) -> Result<Resp
     .ok_or_else(|| {
         HttpError::new(
             StatusCode::FORBIDDEN,
-            "This custom renderer is repository code, so it runs only with --trust (in VS Code, a trusted workspace)",
+            "This service runs no repository code, so it serves no repository's custom renderer",
         )
     })?;
     Ok(static_response(bytes, path, RENDERER_CSP))

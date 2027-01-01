@@ -89,7 +89,7 @@ fn routes_with_a_computed_global_prefix_need_configuration() {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, text).unwrap();
     }
-    let candidates = crate::explore::candidates(&crate::runtime::Runner::new(root.clone(), false), &root).unwrap();
+    let candidates = crate::explore::candidates(&crate::runtime::Runner::new(root.clone()), &root).unwrap();
     let routes = candidates.iter().find(|candidate| candidate["extractor"] == ROUTES).unwrap();
     assert!(
         routes["needs"]

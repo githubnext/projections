@@ -5,9 +5,9 @@
 #
 # It runs on a schedule on the default branch, not on a pull request's events: it reads the pull request numbers from
 # GitHub's own list of the repository's caches, takes only refs that are exactly refs/pull/<digits>/merge or /head, and
-# deletes a ref's caches only when its pull request isn't among the open ones the API lists (closed, merged or not). No pull request can start
-# it or choose what it reads, so it runs no code and takes no input from one (.github/privileged-triggers.yaml lists
-# the workflows that do).
+# deletes a ref's caches only when its pull request isn't among the open ones the API lists and its own state, asked
+# then, is closed (merged or not). No pull request can start it or choose what it reads, so it runs no code and takes
+# no input from one (.github/privileged-triggers.yaml lists the workflows that do).
 name: Pull request caches
 on:
   schedule:
@@ -31,15 +31,25 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          # The open pull requests, once: a cached pull request that isn't among them is closed (a refs/pull/<number>
-          # ref exists only for a pull request). A page per 100 open pull requests, however many caches there are.
+          # The open pull requests, once, narrow the candidates: a cached pull request among them stays. A page per 100
+          # open pull requests, however many caches there are.
           open=$(gh api --paginate "repos/$GH_REPO/pulls?state=open&per_page=100" --jq '.[].number' | sort -u)
           refs=$(gh api --paginate "repos/$GH_REPO/actions/caches?per_page=100" --jq '.actions_caches[].ref' | sort -u)
+          # Each candidate's state, asked once: "<number> <state>" lines.
+          asked=''
           deleted=0
           while IFS= read -r ref; do
             [[ "$ref" =~ ^refs/pull/([0-9]+)/(merge|head)$ ]] || continue
             number="${BASH_REMATCH[1]}"
             if grep -qx "$number" <<< "$open"; then continue; fi
+            # Absent from the list isn't proof: one closed while the list was paged shifts another past it, and one may
+            # be reopened since. Each candidate's own state, once per pull request, must say closed.
+            state=$(awk -v number="$number" '$1 == number { print $2 }' <<< "$asked")
+            if [ -z "$state" ]; then
+              state=$(gh api "repos/$GH_REPO/pulls/$number" --jq .state)
+              asked+="$number $state"$'\n'
+            fi
+            [ "$state" = closed ] || continue
             echo "Pull request #$number is closed: deleting the caches under $ref"
             gh cache delete --all --ref "$ref" --succeed-on-no-caches
             deleted=$((deleted + 1))

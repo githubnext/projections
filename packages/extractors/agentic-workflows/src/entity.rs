@@ -53,7 +53,9 @@ impl Workflow {
         data.insert("activation".into(), self.activation.data());
         data.insert("permissions".into(), self.permissions.clone());
         data.insert("safeOutputs".into(), self.safe_outputs.data());
-        data.insert("secrets".into(), json!(self.secrets));
+        // Each name is part of an expression, not a value read whole, so it's marked as literal text here.
+        let secrets: Vec<String> = self.secrets.iter().map(|secret| crate::lock::literal_text(secret)).collect();
+        data.insert("secrets".into(), json!(secrets));
         data.insert(
             "imports".into(),
             json!(self.imports.iter().map(|import| import.data()).collect::<Vec<_>>()),

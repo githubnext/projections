@@ -396,7 +396,8 @@ A few special cases to know about:
   locks them, and a test ensures the two stay in sync.
 - dist generates `release.yml`'s action pins from `[dist.github-action-commits]`
   in `dist-workspace.toml` (exact tags despite the table name) and the download
-  step from `.github/release-build-setup.yml`. Update tags there, run
+  step from `.github/release-build-setup.yml`. Update tags there (also on a
+  Dependabot pull request that moves one, which fails the dist check), run
   `node tools/scripts/dist.mjs`, and then re-run `gh actions-lock`.
 
 ### Vulnerabilities in dependencies

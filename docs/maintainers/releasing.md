@@ -73,9 +73,14 @@ lockfiles, matching what `cargo update --workspace` and
 fragments into the version's [release notes](#release-notes):
 
 ```sh
-npm run tools -- version 0.2.0
+git fetch origin main last-known-good
+npm run tools -- version 0.2.0 --at origin/last-known-good
 npm ci && cargo check --workspace --locked   # confirm both lockfiles
 ```
+
+`--at <commit>` bumps on a new `release/<version>` branch at a known good commit
+on `main`, the cut, and refuses any other; without it, the command bumps the
+current branch. [Releasing](last-known-good.md#releasing) says how it decides.
 
 It prints every file it touched, including `CHANGELOG.md` and the fragments it
 deleted. If a fragment is invalid, or
@@ -83,9 +88,10 @@ deleted. If a fragment is invalid, or
 lists the problem and changes nothing. Folding the fragments looks up each
 entry's credit on GitHub with `gh`, as `gh` is signed in (see
 [credit](#credit)), so the bump needs the network; `--offline` folds without it,
-for a local preview. Review the release notes, commit everything together (for
-example, "Release 0.2.0"), and merge through the normal PR flow with the
-`no changelog` label. For a prerelease, use a tag like `0.2.0-beta.1`.
+for a local preview. Review the release notes and commit everything together
+(for example, "Release 0.2.0"): that one commit is the release's version commit.
+[Cutting a release](#cutting-a-release) says what happens next. For a
+prerelease, use a version like `0.2.0-beta.1`.
 
 The bump also lists the advisories in dependencies changed since the previous
 release, to weigh before tagging; they never fail the release (see
@@ -266,45 +272,43 @@ first release:
 
 ## Cutting a release
 
-1. Merge the version bump (above), which writes the
-   [release notes](#release-notes). Pull requests merge into `main` directly,
-   with no [merge queue](merging.md), once their own checks pass. The release is
-   cut from that commit. Other pull requests keep merging meanwhile, with no
-   freeze on `main`: a change to the release version must leave no fragment in
-   `changelog.d/`, which the `release-fragments` gate checks
-   (`npm run check:release-fragments`, part of `tools check`). CI's
-   `release-fragments` job runs it on every pull request, comparing the release
-   version with the commit the change adds to, and `ci-ok`, the required check,
-   fails with it. The failure names each fragment left behind: run
-   `npm run tools -- version <version>` again on the release branch to fold them
-   into the same section. The check sees only what had merged when it ran, so
-   merge the release pull request as soon as its checks pass; if a pull request
-   with a fragment merged since, update the release branch and let the checks
-   run again first. A pull request that merges after the release keeps its
-   fragment for the next release.
-2. Wait for `main`'s own CI to pass at the release's commit: a release is tagged
-   only from a commit whose own full run passed
-   ([decision 0226](../../.decisions/0226-merge-on-own-checks.md)). A push to
-   `main` usually runs only a smoke set, but the version bump changes the root
-   `Cargo.toml`, so its push runs everything, on every platform. The release
-   approval checks for that run and refuses to publish without one: if the
-   tagged commit has none (it isn't the bump's commit, or that run failed), run
-   the Projections workflow on the tag (`gh workflow run ci.yml --ref v0.2.0`)
-   and re-run the approval once it passes. Before opening the version pull
-   request, check [the last known good commit](last-known-good.md#releasing): if
-   `main` has failed full runs since it, the bump's own run is likely to fail
-   too. A proposal to cut releases from that commit instead, so a release's code
-   and notes are pinned once approved, is in
-   [pinning a release](../design/proposals/last-known-good.md#pinning-a-release).
-3. Create and push the tag. Tag rulesets restrict `v*.*.*` creation to
-   maintainers and prevent moving or deleting tags afterward:
+A release is cut on a `release/<version>` branch from a known good commit, so
+pull requests keep merging into `main` the whole time: nothing pauses. Only the
+release branch merges back with a merge commit; every other pull request
+squash-merges ([merging](merging.md)).
+
+1. **Cut.** Pick the cut, a `main` commit whose own full run passed on its first
+   attempt with no run of it failed, usually
+   [the last known good commit](last-known-good.md), and run
+   `npm run tools -- version 0.2.0 --at <cut>` (see
+   [bumping the version](#bumping-the-version)), review and edit the notes in
+   `CHANGELOG.md`, commit the result as one commit, the version commit, and push
+   the branch: `git push -u origin release/0.2.0`.
+2. **Prove the version commit.** A push to a `release/*` branch whose commit is
+   the bump alone, on a `main` commit, runs the release set (`release` in
+   `.github/ci-rules.json`): the builds, lockfiles, documentation, packages and
+   dist's plan the bump could break. Anything else there runs everything. Wait
+   for its `ci-ok`, re-running a flaky job if one fails; the release approval
+   needs it and a known good cut. An older cut's push runs nothing, and
+   `tools version --at` says to start it. A real failure is fixed on `main`,
+   then cut again.
+3. **Merge back.** Open a pull request from `release/0.2.0` into `main`, with
+   the `no changelog` label, and have its notes approved. Merge it with **Create
+   a merge commit**, not squash: only a release branch merging back uses a merge
+   commit, so the version commit, and the tag on it, stay on `main`'s history.
+   CI fails any other merge commit on `main`. Fragments that merged into `main`
+   after the cut stay for the next release. On a conflict, see
+   [merge-back conflicts](merging.md#merge-back-conflicts).
+4. **Tag the version commit**, by its full commit ID, before or after the merge
+   back. Tag rulesets restrict `v*.*.*` creation to maintainers and prevent
+   moving or deleting tags afterward:
 
    ```sh
-   git tag v0.2.0 <commit>
+   git tag v0.2.0 <version commit>
    git push origin v0.2.0
    ```
 
-4. The **Release** workflow (`.github/workflows/release.yml`, generated by
+5. The **Release** workflow (`.github/workflows/release.yml`, generated by
    `dist generate` from `dist-workspace.toml`) plans the release, verifies the
    version matches the tag, builds the CLI for every target, verifies each
    binary on its native platform, packages the VS Code extension, and packs
@@ -432,7 +436,7 @@ first release:
    installed by RubyGems and run outside the repository
    ([RubyGems publishing](rubygems-publishing.md)).
 
-5. After the announcement, post-announce jobs publish the JSON Schemas
+6. After the announcement, post-announce jobs publish the JSON Schemas
    ([schema publishing](schema-publishing.md)), publish
    `@githubnext/projections-sdk` to npm once approved
    ([npm publishing](npm-publishing.md)), publish the attached `.nupkg` files to
@@ -466,7 +470,7 @@ first release:
    yet. If you ever need to re-run it for a release, invoke:
    `gh workflow run move-major-tag.yml --ref v0.2.0 -f tag=v0.2.0`.
 
-6. Once the stable release is published, move the upgrade test to it: the
+7. Once the stable release is published, move the upgrade test to it: the
    release its extractions come from is pinned in
    `tools/scripts/upgrade/release.json`, so a new release never changes an
    unrelated pull request's result, and the nightly run fails while the pin is

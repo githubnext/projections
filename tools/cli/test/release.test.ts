@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {execFileSync} from 'node:child_process'
+import {execFileSync, spawnSync} from 'node:child_process'
 import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {dirname, join} from 'node:path'
@@ -8,10 +8,14 @@ import {table, tagVersion} from '../src/lib/release.ts'
 import {setReleaseVersion} from '../src/lib/release-bump.ts'
 import {versionProblems} from '../src/lib/release-check.ts'
 import {versionReport} from '../src/commands/version.ts'
+import {pushesReleaseBranches} from '../src/commands/version-at.ts'
 import {UsageError} from '../src/commands/work/change-set.ts'
 import {CreditError} from '../src/lib/changelog-credit.ts'
 import {distAllowance, releaseBodyLimit} from '../src/lib/release-notes.ts'
 import {isRecord, isString, optional, parseJson, recordOf, shape} from '../src/lib/guards.ts'
+import type {CommitRun} from '../src/lib/last-known-good.ts'
+import {notVersionBump} from '../src/lib/ci-release.ts'
+import {releaseCommitProblems} from '../src/lib/release-commit.ts'
 import {listReleaseAdvisories} from '../src/lib/release-advisories.ts'
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
@@ -569,6 +573,222 @@ test('pending removals are reported at their own entries when the removed list c
     const pointerLines = text.split('\n').flatMap((line, index) => (line.includes('"pointer"') ? [index + 1] : []))
     // The pending entry is the last pointer in the file, after the two done ones.
     assert.deepEqual(lines, [pointerLines.at(-1)])
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
+/** Runs git in `root` as a test author, returning its trimmed output. */
+function gitIn(root: string, ...args: string[]): string {
+  const result = spawnSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args], {
+    cwd: root,
+    encoding: 'utf8',
+  })
+  assert.equal(result.status, 0, result.stderr)
+  return result.stdout.trim()
+}
+
+/** The release fixture as a git repository: a cut with one fragment on origin/main, then a later commit with another. */
+function releaseHistory(): {root: string; cut: string} {
+  const root = repository()
+  writeFileSync(join(root, 'CHANGELOG.md'), '# Changelog\n')
+  mkdirSync(join(root, 'changelog.d'))
+  writeFileSync(join(root, 'changelog.d/2.md'), '---\nsection: fixes\n---\n\n- **Fix** (#2).\n')
+  writeFileSync(join(root, 'changelog.d/credit.json'), JSON.stringify({team: [], agents: []}))
+  gitIn(root, 'init', '--quiet', '--initial-branch=main')
+  gitIn(root, 'add', '-A')
+  gitIn(root, 'commit', '--quiet', '-m', 'cut')
+  const cut = gitIn(root, 'rev-parse', 'HEAD')
+  writeFileSync(join(root, 'changelog.d/3.md'), '---\nsection: fixes\ncredit: none\n---\n\n- **Later**.\n')
+  gitIn(root, 'add', '-A')
+  gitIn(root, 'commit', '--quiet', '-m', 'merged after the cut')
+  gitIn(root, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
+  return {root, cut}
+}
+
+/** Every pull request merged, by someone outside the team. */
+const merged = (numbers: readonly number[]) =>
+  new Map(numbers.map(number => [number, {number, merged: true, author: {login: 'someone', bot: false}, coAuthors: []}]))
+
+const fullRun = (id: number, conclusion = 'success'): CommitRun => ({
+  id,
+  event: 'schedule',
+  status: 'completed',
+  full: true,
+  jobs: [
+    {name: 'changes', conclusion: 'success'},
+    {name: 'windows (0)', conclusion},
+  ],
+})
+
+test('--at prepares the release on a new branch at a known good commit, folding only the fragments it holds', () => {
+  const {root, cut} = releaseHistory()
+  try {
+    const asked: string[] = []
+    const report = versionReport(root, {
+      set: '0.2.0',
+      at: cut,
+      lookup: merged,
+      advisories: () => undefined,
+      runs: commit => {
+        asked.push(commit)
+        return [fullRun(7)]
+      },
+    })
+    assert.deepEqual(asked, [cut])
+    assert.deepEqual(report.at, {commit: cut, branch: 'release/0.2.0', runs: [7]})
+    assert.equal(gitIn(root, 'branch', '--show-current'), 'release/0.2.0')
+    assert.equal(gitIn(root, 'rev-parse', 'HEAD'), cut)
+    assert.match(read(root, 'CHANGELOG.md'), /\*\*Fix\*\*/u)
+    // The fragment merged after the cut isn't on the branch, so it waits for the next release.
+    assert.doesNotMatch(read(root, 'CHANGELOG.md'), /\*\*Later\*\*/u)
+    assert.match(read(root, 'Cargo.toml'), /version = "0\.2\.0"/u)
+    // The fixture's cut has no ci.yml that runs on release branches, so its full run is started by hand.
+    assert.deepEqual(report.next.slice(-2), [
+      'git push -u origin release/0.2.0',
+      "gh workflow run ci.yml --ref release/0.2.0  # the cut's ci.yml doesn't run on release-branch pushes: start its full run",
+    ])
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
+test("--at reads whether the cut's CI runs on a release branch push from its workflow's push trigger", () => {
+  assert.equal(pushesReleaseBranches('on:\n  push:\n    branches: [main, release/*]\n'), true)
+  assert.equal(pushesReleaseBranches('on:\n  push:\n    branches:\n      - main\n      - release/*\n'), true)
+  // A comment, another trigger's branches, or a workflow that isn't YAML doesn't count.
+  assert.equal(pushesReleaseBranches('on:\n  push:\n    # branches: [release/*]\n    branches: [main]\n'), false)
+  assert.equal(pushesReleaseBranches('on:\n  pull_request:\n    branches: [release/*]\n  push:\n    branches: [main]\n'), false)
+  assert.equal(pushesReleaseBranches('on: [push'), false)
+})
+
+test('--at refuses a commit with a failed run, or none that passed, and changes nothing', () => {
+  const {root, cut} = releaseHistory()
+  try {
+    const head = gitIn(root, 'rev-parse', 'HEAD')
+    for (const runs of [[fullRun(7), fullRun(8, 'failure')], []]) {
+      assert.throws(
+        () => versionReport(root, {set: '0.2.0', at: cut, lookup: merged, runs: () => runs}),
+        (error: unknown) => error instanceof UsageError && error.message.includes("isn't known good"),
+      )
+    }
+    assert.equal(gitIn(root, 'rev-parse', 'HEAD'), head)
+    assert.equal(gitIn(root, 'branch', '--list', 'release/*'), '')
+    assert.match(read(root, 'Cargo.toml'), /version = "0\.1\.0"/u)
+    // A stop after the branch is made, such as credit that can't be resolved, puts the checkout back.
+    assert.throws(
+      () =>
+        versionReport(root, {
+          set: '0.2.0',
+          at: cut,
+          lookup: () => {
+            throw new CreditError(["#2 isn't a pull request in owner/repo"])
+          },
+          runs: () => [fullRun(7)],
+        }),
+      (error: unknown) => error instanceof UsageError && error.message.includes("isn't a pull request"),
+    )
+    assert.equal(gitIn(root, 'branch', '--show-current'), 'main')
+    assert.equal(gitIn(root, 'branch', '--list', 'release/*'), '')
+    assert.throws(
+      () => versionReport(root, {set: '0.2.0', at: cut, offline: true}),
+      (error: unknown) => error instanceof UsageError && error.message.includes('--offline'),
+    )
+    // A cut already at the version has no bump to make.
+    assert.throws(
+      () => versionReport(root, {set: '0.1.0', at: cut, lookup: merged, runs: () => [fullRun(7)]}),
+      (error: unknown) => error instanceof UsageError && error.message.includes('is already at 0.1.0'),
+    )
+    assert.equal(gitIn(root, 'branch', '--list', 'release/*'), '')
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
+test("the bump sets the VERSION the Ruby SDK's generated reference shows, and the check names it when it disagrees", () => {
+  const root = repository()
+  try {
+    mkdirSync(join(root, 'docs/reference'), {recursive: true})
+    writeFileSync(join(root, 'docs/reference/ruby-extractor-sdk.md'), '### `VERSION`\n\n```ruby\nVERSION = "0.0.9"\n```\n')
+    assert.deepEqual(
+      versionProblems(root)
+        .filter(problem => problem.file === 'docs/reference/ruby-extractor-sdk.md')
+        .map(problem => [problem.line, problem.message]),
+      [[4, "The Ruby SDK's reference shows VERSION 0.0.9, not the release version 0.1.0: npm run docs:generate"]],
+    )
+    assert.ok(setReleaseVersion(root, '0.2.0').includes('docs/reference/ruby-extractor-sdk.md'))
+    assert.match(read(root, 'docs/reference/ruby-extractor-sdk.md'), /^VERSION = "0\.2\.0"$/mu)
+    assert.deepEqual(
+      versionProblems(root).filter(problem => problem.file === 'docs/reference/ruby-extractor-sdk.md'),
+      [],
+    )
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
+test("a commit is a release's version commit only when its change is the bump alone", () => {
+  const root = repository()
+  try {
+    writeFileSync(join(root, 'CHANGELOG.md'), '# Changelog\n')
+    mkdirSync(join(root, 'changelog.d'))
+    writeFileSync(join(root, 'changelog.d/credit.json'), JSON.stringify({team: [], agents: []}))
+    writeFileSync(join(root, 'changelog.d/2.md'), '---\nsection: fixes\ncredit: none\n---\n\n- **Fix**.\n')
+    gitIn(root, 'init', '--quiet')
+    gitIn(root, 'add', '-A')
+    gitIn(root, 'commit', '--quiet', '-m', 'cut')
+    versionReport(root, {set: '0.2.0', offline: true})
+    gitIn(root, 'add', '-A')
+    gitIn(root, 'commit', '--quiet', '-m', 'Release 0.2.0')
+    assert.equal(notVersionBump(root, 'HEAD^1'), undefined)
+    assert.deepEqual(releaseCommitProblems(root, 'HEAD^1', '0.2.0'), [])
+
+    // A dependency that happens to share the release's version looks like the bump line by line; the gate, which
+    // bumps the cut again, finds it.
+    const sdk = read(root, 'packages/sdk/Cargo.toml').replace('serde = { version = "0.1.0" }', 'serde = { version = "0.2.0" }')
+    writeFileSync(join(root, 'packages/sdk/Cargo.toml'), sdk)
+    gitIn(root, 'commit', '--quiet', '--amend', '-am', 'Release 0.2.0, and serde')
+    assert.equal(notVersionBump(root, 'HEAD^1'), undefined)
+    assert.deepEqual(
+      releaseCommitProblems(root, 'HEAD^1', '0.2.0').map(problem => problem.file),
+      ['packages/sdk/Cargo.toml'],
+    )
+
+    // An edit beside the version on a line the bump sets, or to any other file, is more than the bump.
+    gitIn(root, 'reset', '--quiet', '--hard', 'HEAD^1')
+    versionReport(root, {set: '0.2.0', offline: true})
+    const core = read(root, 'packages/js/sdk/package.json').replace('"version": "0.2.0"', '"version": "0.2.0", "private": true')
+    writeFileSync(join(root, 'packages/js/sdk/package.json'), core)
+    gitIn(root, 'add', '-A')
+    gitIn(root, 'commit', '--quiet', '-m', 'Release 0.2.0, and private')
+    assert.match(notVersionBump(root, 'HEAD^1') ?? '', /packages\/js\/sdk\/package\.json changes a line beyond its version/u)
+    gitIn(root, 'reset', '--quiet', '--hard', 'HEAD^1')
+    versionReport(root, {set: '0.2.0', offline: true})
+    writeFileSync(join(root, 'packages/py/notes.txt'), 'new\n')
+    gitIn(root, 'add', '-A')
+    gitIn(root, 'commit', '--quiet', '-m', 'Release 0.2.0, and a file')
+    assert.match(notVersionBump(root, 'HEAD^1') ?? '', /packages\/py\/notes\.txt \(A\) isn't a file the bump edits/u)
+
+    // Deleting changelog.d/'s other files isn't folding, and a merge isn't a version commit.
+    gitIn(root, 'reset', '--quiet', '--hard', 'HEAD^1')
+    versionReport(root, {set: '0.2.0', offline: true})
+    rmSync(join(root, 'changelog.d/credit.json'))
+    gitIn(root, 'add', '-A')
+    gitIn(root, 'commit', '--quiet', '-m', 'Release 0.2.0, without credit')
+    assert.match(notVersionBump(root, 'HEAD^1') ?? '', /changelog\.d\/credit\.json \(D\) isn't a fragment the bump folds/u)
+    assert.deepEqual(
+      releaseCommitProblems(root, 'HEAD^1', '0.2.0').map(problem => problem.file),
+      ['changelog.d/credit.json'],
+    )
+    gitIn(root, 'reset', '--quiet', '--hard', 'HEAD^1')
+    const cut = gitIn(root, 'rev-parse', 'HEAD')
+    gitIn(root, 'switch', '--quiet', '--create', 'side')
+    versionReport(root, {set: '0.2.0', offline: true})
+    gitIn(root, 'add', '-A')
+    gitIn(root, 'commit', '--quiet', '-m', 'Release 0.2.0 on a side branch')
+    gitIn(root, 'switch', '--quiet', '--detach', cut)
+    gitIn(root, 'merge', '--quiet', '--no-ff', '--no-edit', 'side')
+    assert.match(notVersionBump(root, 'HEAD^1') ?? '', /a merge/u)
   } finally {
     rmSync(root, {recursive: true, force: true})
   }

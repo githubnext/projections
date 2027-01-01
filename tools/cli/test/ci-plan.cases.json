@@ -330,6 +330,17 @@
       }
     },
     {
+      "name": "A release branch's version commit, the bump alone, runs the release set: its cut already passed a full run",
+      "files": ["Cargo.toml", "Cargo.lock", "package.json", "package-lock.json", "CHANGELOG.md", "changelog.d/2112.md"],
+      "events": ["push"],
+      "release": true,
+      "expect": {
+        "mode": "release",
+        "full": false,
+        "platforms": false
+      }
+    },
+    {
       "name": "A draft runs its cheap checks alone",
       "files": ["packages/engine/src/lib.rs"],
       "draft": true,

@@ -12,6 +12,7 @@ import threading
 from collections import namedtuple
 
 from ._contract import DEFAULT_STDOUT, MAX_STDERR, MAX_STDOUT
+from ._launch import _launch
 from ._words import (
     TOOL_EXITED,
     TOOL_NOT_STARTED,
@@ -370,7 +371,7 @@ def _run_tool(tool, arguments, cwd, stdin, environment, limit, purpose, extracti
     data = stdin.encode("utf-8") if isinstance(stdin, str) else bytes(stdin or b"")
     pipe = subprocess.PIPE
     try:
-        process = subprocess.Popen(argv, cwd=cwd, env=environment, stdin=pipe, stdout=pipe, stderr=pipe)  # noqa: S603
+        process, start = _launch(argv, purpose, cwd=cwd, env=environment, stdin=pipe, stdout=pipe, stderr=pipe)
     except OSError as error:
         raise ToolNotStartedError(tool, purpose) from error
     ending = []
@@ -384,6 +385,10 @@ def _run_tool(tool, arguments, cwd, stdin, environment, limit, purpose, extracti
         # The reader stopped early; stop the tool rather than wait on a full pipe.
         process.kill()
     process.wait()
+    if counted[0] > MAX_STDOUT:
+        start.stopped()
+    else:
+        start.ended(process.returncode)
     for reader in readers:
         reader.join()
     process.stdout.close()

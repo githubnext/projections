@@ -3,6 +3,7 @@
 import json
 import os
 import shutil
+import signal
 import sys
 import tempfile
 import unittest
@@ -179,6 +180,21 @@ class ToolTest(unittest.TestCase):
     def test_a_tool_a_signal_stopped_says_which(self):
         error = self.failed(request_for(self.root), *python("import os, signal; os.kill(os.getpid(), signal.SIGKILL)"))
         self.assertEqual(summary(error), f"{sys.executable} was stopped by SIGKILL")
+
+    @unittest.skipIf(os.name == "nt", "a POSIX signal")
+    def test_each_tool_is_recorded_with_its_purpose_its_directory_and_how_it_ended(self):
+        request = request_for(self.root)
+        request.run(*python("pass"), purpose="Listing the flags")
+        self.failed(request, *python("import os, signal; os.kill(os.getpid(), signal.SIGKILL)"))
+        self.failed(request, os.path.join(self.root, "missing-tool"))
+        exited, ended, missing = projections._launch.started()[-3:]
+        self.assertEqual(exited["purpose"], "Listing the flags")
+        self.assertEqual((exited["program"], exited["directory"]), (sys.executable, os.path.abspath(self.root)))
+        self.assertEqual((exited["outcome"], exited["exitCode"]), ("exited", 0))
+        self.assertEqual((ended["outcome"], ended["reason"]), ("ended", f"ended by signal {signal.SIGKILL.value}"))
+        self.assertNotIn("purpose", ended)
+        self.assertEqual(missing["outcome"], "not-started")
+        self.assertTrue(missing["reason"])
 
     def test_the_purpose_leads_either_summary_on_one_line_once_and_a_blank_one_is_none(self):
         def failing(purpose):

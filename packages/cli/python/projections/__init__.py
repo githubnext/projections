@@ -32,6 +32,7 @@ from ._exact_numbers import _with_exact_numbers
 from ._extraction import extraction
 from ._files import _listed, _listed_before, _walk
 from ._generations import Generations, basis, basis_digest, generations, sha256
+from ._launch import _with_started
 from . import _paths
 from ._messages import _quoted, _say
 from ._objects import _OBJECTS_LOCK
@@ -438,8 +439,9 @@ def result(entities=(), relationships=(), *, schema=None, **fields):
     if _written:
         raise RuntimeError(_say("result_written_twice", function="result()"))
     document = _with_exact_numbers(extraction(entities, relationships, schema=schema, **fields))
-    # The warnings travel beside the extraction; Projections takes them off before reading it.
-    text = _json(dict(document, warnings=_warnings) if _warnings else document)
+    # The warnings travel beside the extraction, as do the programs started when the runner asks for them; Projections
+    # takes both off before reading it.
+    text = _json(_with_started(dict(document, warnings=_warnings) if _warnings else document))
     with _stdout_lock:
         if _extracted:
             # A failure report holds stdout: the extractor is ending with it, and stdout takes one document.

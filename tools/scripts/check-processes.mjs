@@ -4,7 +4,8 @@
 // those programs start in turn is invisible to it. This flags a process start anywhere else in the code each language's
 // entry reads, tests aside; later languages add their own entry to `languages`. Rust is also checked by Clippy
 // (`disallowed-methods` in packages/cli/clippy.toml and packages/extractors/clippy.toml); this fails before a build
-// does.
+// does. The TypeScript and Python SDKs (and the Node and Python helpers) start programs through one recorded place each
+// too, and have an entry each; the TypeScript sources are also checked by ESLint (`no-restricted-imports`).
 import {execFileSync} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
@@ -23,10 +24,121 @@ function rustSource(path) {
   return (path.startsWith('packages/cli/src/') || /^packages\/extractors\/[^/]+\/src\//u.test(path)) && path.endsWith('.rs')
 }
 
+/** Whether `path` is a TypeScript or JavaScript file of tests alone, by its name or its directory. */
+export function scriptTestFile(path) {
+  return /\.(?:test|spec)\.[cm]?[jt]sx?$/u.test(path) || /(?:^|\/)(?:test|tests|browser)\//u.test(path)
+}
+
+/**
+ * Whether `path` is TypeScript or JavaScript source of the TypeScript SDK or of an extractor package (the built-ins
+ * written with it, and the Node helper the Rust ones run). The CLI's copy of the SDK (packages/cli/node) is generated
+ * from the SDK's source, which is read.
+ */
+function scriptSource(path) {
+  return (path.startsWith('packages/sdk/src/') || /^packages\/extractors\/[^/]+\/src\//u.test(path)) && /\.[cm]?[jt]sx?$/u.test(path)
+}
+
+/** Whether `path` is a Python file of tests alone, or of the conformance driver, which starts the extractor it tests. */
+export function pythonTestFile(path) {
+  return /(?:^|\/)(?:test_[^/]*|[^/]*_test|conftest)\.py$/u.test(path) || /(?:^|\/)(?:tests|conformance)\//u.test(path)
+}
+
+/**
+ * Whether `path` is Python source of the Python SDK (packages/cli/python, which the CLI bundles) or of the built-ins'
+ * libraries and programs written with it (packages/extractors/sdk-python), its vendored third-party code aside.
+ */
+function pythonSource(path) {
+  return (
+    (path.startsWith('packages/cli/python/') || path.startsWith('packages/extractors/sdk-python/')) &&
+    path.endsWith('.py') &&
+    !path.includes('/_vendor/')
+  )
+}
+
+/** `text` blanked from `from` to `to`, line breaks kept, so findings keep their line numbers. */
+function blanked(characters, from, to) {
+  for (let index = from; index < to; index++) if (characters[index] !== '\n') characters[index] = ' '
+}
+
+/** The characters after which a `/` in JavaScript starts a regular expression rather than dividing. */
+const BEFORE_REGEX = new Set('(,=:[!&|?{};+-*%<>~^')
+
+/** The words after which a `/` in JavaScript starts a regular expression rather than dividing. */
+const REGEX_AFTER_WORD = /(?:^|[^\w$])(?:return|typeof|instanceof|in|of|new|delete|void|throw|case|do|else|yield|await)$/u
+
+/**
+ * `text`, JavaScript or TypeScript, with its comments blanked and its strings kept (a module is named in one), and its
+ * type-only imports blanked, which start nothing.
+ */
+export function scriptCode(text) {
+  const out = [...text]
+  let index = 0
+  let previous = ''
+  while (index < text.length) {
+    const character = text[index]
+    if (text.startsWith('//', index)) {
+      const end = text.indexOf('\n', index)
+      blanked(out, index, end === -1 ? text.length : end)
+      index = end === -1 ? text.length : end
+    } else if (text.startsWith('/*', index)) {
+      const end = text.indexOf('*/', index + 2)
+      const stop = end === -1 ? text.length : end + 2
+      blanked(out, index, stop)
+      index = stop
+    } else if (character === '"' || character === "'" || character === '\x60') {
+      let end = index + 1
+      while (end < text.length && text[end] !== character) end += text[end] === '\\' ? 2 : 1
+      index = end + 1
+      previous = character
+    } else if (
+      character === '/' &&
+      (previous === '' || BEFORE_REGEX.has(previous) || REGEX_AFTER_WORD.test(text.slice(0, index).trimEnd()))
+    ) {
+      // A regular expression, read past so a `//` or quote in it isn't taken for a comment or a string.
+      let end = index + 1
+      let inClass = false
+      while (end < text.length && text[end] !== '\n' && (inClass || text[end] !== '/')) {
+        if (text[end] === '[') inClass = true
+        else if (text[end] === ']') inClass = false
+        end += text[end] === '\\' ? 2 : 1
+      }
+      index = end + 1
+      previous = '/'
+    } else {
+      if (!/\s/u.test(character)) previous = /[\w$)\]]/u.test(character) ? 'x' : character
+      index++
+    }
+  }
+  return out.join('').replaceAll(/\bimport\s+type\b[^;'"\x60]+?\bfrom\s*(['"])[^'"]*\1/gu, match => match.replaceAll(/[^\n]/gu, ' '))
+}
+
+/** `text`, Python, with its comments and the contents of its strings (docstrings too) blanked. */
+export function pythonCode(text) {
+  const out = [...text]
+  let index = 0
+  while (index < text.length) {
+    const character = text[index]
+    if (character === '#') {
+      const end = text.indexOf('\n', index)
+      blanked(out, index, end === -1 ? text.length : end)
+      index = end === -1 ? text.length : end
+    } else if (character === '"' || character === "'") {
+      const quote = text.startsWith(character.repeat(3), index) ? character.repeat(3) : character
+      let end = index + quote.length
+      while (end < text.length && !text.startsWith(quote, end) && (quote.length === 3 || text[end] !== '\n')) {
+        end += text[end] === '\\' ? 2 : 1
+      }
+      blanked(out, index + quote.length, Math.min(end, text.length))
+      index = end + quote.length
+    } else index++
+  }
+  return out.join('')
+}
+
 /**
  * The languages checked: the files each reads (`read`), the files that may start a process (`chokepoints`: one for
  * each program of the language, the CLI and the SDK its extractors are written with), what starts one there (`starts`,
- * matched against code with its strings and comments blanked) and what to do instead (`advice`).
+ * matched against `code`, the file's code as the language's entry reads it) and what to do instead (`advice`).
  */
 export const languages = [
   {
@@ -34,9 +146,40 @@ export const languages = [
     chokepoints: ['packages/cli/src/runtime/process/launch.rs', 'packages/extractors/sdk/src/launch.rs'],
     read: path => rustSource(path) && !rustTestFile(path),
     starts: /\bCommand\s*::\s*new\s*\(/gu,
-    withoutTests: rustWithoutTests,
+    code: text => codeOnly(rustWithoutTests(text)),
     advice:
       "Start a process with crate::runtime::launch in the CLI (packages/cli/src/runtime/process/launch.rs), or with Context::tool in an extractor (projections_extractor_sdk::launch for what it can't run), which records it for --verbose and the run's log",
+  },
+  {
+    name: 'TypeScript and JavaScript',
+    // The SDK's, and the Node helper's, a program of its own that can't import the SDK.
+    chokepoints: ['packages/sdk/src/extractor/launch.ts', 'packages/extractors/typescript-support/src/launch.ts'],
+    read: path => scriptSource(path) && !scriptTestFile(path),
+    // A process module imported or required (`node:child_process`, execa and its kind), or Bun's or Deno's own.
+    starts:
+      /['"\x60](?:node:)?child_process['"\x60]|['"\x60](?:execa|cross-spawn|nano-spawn|tinyexec|zx)(?:\/[^'"\x60]*)?['"\x60]|\bBun\s*\.\s*(?:spawnSync|spawn|\$)|\bDeno\s*\.\s*(?:Command|run)\b/gu,
+    code: scriptCode,
+    advice:
+      "Start a process with request.run in an extractor, or with the SDK's launchSync or launchFileSync (@githubnext/projections-sdk/extractor, packages/sdk/src/extractor/launch.ts) for what it can't run, which record it for --verbose and the run's log",
+  },
+  {
+    name: 'Python',
+    chokepoints: ['packages/cli/python/projections/_launch.py'],
+    read: path => pythonSource(path) && !pythonTestFile(path),
+    // A call that starts one (subprocess's, os's, pty's, asyncio's), or an import that names one without its module.
+    starts: new RegExp(
+      [
+        String.raw`\bsubprocess\s*\.\s*(?:run|Popen|call|check_call|check_output|getoutput|getstatusoutput)\b`,
+        String.raw`\bos\s*\.\s*(?:system|popen|exec[lv]p?e?|spawn[lv]p?e?|posix_spawnp?|fork|forkpty)\b`,
+        String.raw`\bpty\s*\.\s*(?:spawn|fork)\b|\bcreate_subprocess_(?:exec|shell)\b`,
+        String.raw`^[ \t]*from\s+(?:subprocess|pty)\s+import\b|^[ \t]*import\s+subprocess\s+as\b`,
+        String.raw`^[ \t]*from\s+os\s+import\b[^\n]+\b(?:system|popen|exec\w*|spawn\w*|posix_spawn\w*|fork\w*)\b`,
+      ].join('|'),
+      'gmu',
+    ),
+    code: pythonCode,
+    advice:
+      "Start a process with request.run in an extractor; the SDK itself starts one through projections/_launch.py (_launch or _run), which records it for --verbose and the run's log",
   },
 ]
 
@@ -86,7 +229,7 @@ export function rustWithoutTests(text) {
 
 /** The 1-based lines in `text`, a file `language` reads, that start a process. */
 export function findings(text, language) {
-  const kept = codeOnly(language.withoutTests(text))
+  const kept = language.code(text)
   return [...kept.matchAll(language.starts)].map(match => kept.slice(0, match.index).split('\n').length)
 }
 

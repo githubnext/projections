@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {findings, languages, rustTestFile, rustWithoutTests} from './check-processes.mjs'
+import {findings, languages, pythonTestFile, rustTestFile, rustWithoutTests, scriptTestFile} from './check-processes.mjs'
 
 const rust = languages.find(language => language.name === 'Rust')
+const script = languages.find(language => language.name === 'TypeScript and JavaScript')
+const python = languages.find(language => language.name === 'Python')
 
 test('a Rust process start outside the chokepoint is found', () => {
   assert.deepEqual(findings('let output = Command::new("git").output();', rust), [1])
@@ -55,4 +57,75 @@ test('test files, the chokepoints and code outside the CLI and the extractor cra
   }
   assert.equal(rustTestFile('packages/cli/src/runtime/process/launch.rs'), false)
   assert.deepEqual(rust.chokepoints, ['packages/cli/src/runtime/process/launch.rs', 'packages/extractors/sdk/src/launch.rs'])
+})
+
+test("a TypeScript or JavaScript process start outside the chokepoint is found, in code or in a worker's source", () => {
+  assert.deepEqual(findings("import {spawnSync} from 'node:child_process'", script), [1])
+  assert.deepEqual(findings('const {spawn} = require("child_process")', script), [1])
+  assert.deepEqual(findings("import {execa} from 'execa'\nawait import('execa/sync')", script), [1, 2])
+  assert.deepEqual(findings("const worker = String.raw`\nconst {spawn} = require('node:child_process')\n`", script), [2])
+  assert.deepEqual(findings('Bun.spawn(["git"])\nBun.$`git status`\nnew Deno.Command("git")', script), [1, 2, 3])
+})
+
+test('a TypeScript comment, a regular expression or a type-only import starts nothing', () => {
+  const text = [
+    "// Run it with `node:child_process`'s spawn, or Bun.spawn",
+    "/* 'child_process' */",
+    "import type {SpawnSyncReturns} from 'node:child_process'",
+    "const slashes = /\\/\\//u, quote = /'/u",
+    "import {launchSync} from './launch.ts'",
+  ].join('\n')
+  assert.deepEqual(findings(text, script), [])
+})
+
+test('a Python process start outside the chokepoint is found, and its words in a string or comment are not', () => {
+  const text = [
+    'import subprocess',
+    'done = subprocess.run(["git"], check=True)',
+    'os.system("ls")',
+    'os.execvp("git", ["git"])',
+    'pty.spawn("sh")',
+    'from subprocess import Popen',
+    'from os import path, popen',
+    'raise subprocess.CalledProcessError(1, "git")',
+    '"""Runs subprocess.run(argv) for you."""  # os.system too',
+  ].join('\n')
+  assert.deepEqual(findings(text, python), [2, 3, 4, 5, 6, 7])
+})
+
+test('the TypeScript and Python sources read are the SDKs and the extractors, tests and drivers aside', () => {
+  for (const path of [
+    'packages/sdk/src/extractor/tool-runner.ts',
+    'packages/extractors/typescript-support/src/listing.ts',
+    'packages/extractors/prisma-typescript/src/read.ts',
+  ]) {
+    assert.equal(script.read(path), true, path)
+  }
+  for (const path of [
+    'packages/sdk/conformance/driver.mjs',
+    'packages/sdk/test/launch.test.ts',
+    'packages/extractors/typescript-support/scripts/build.mjs',
+    'packages/cli/node/extractor.mjs',
+    'packages/integrations/vscode/src/runner.ts',
+  ]) {
+    assert.equal(script.read(path), false, path)
+  }
+  assert.equal(scriptTestFile('packages/sdk/src/extractor/launch.test.ts'), true)
+  for (const path of [
+    'packages/cli/python/projections/_tools.py',
+    'packages/extractors/sdk-python/python/projections_python/api/interpreter.py',
+  ]) {
+    assert.equal(python.read(path), true, path)
+  }
+  for (const path of [
+    'packages/cli/python/conformance/driver.py',
+    'packages/cli/python/tests/test_tools.py',
+    'packages/extractors/sdk-python/python/projections_python/_vendor/tomli/_parser.py',
+    'tools/scripts/tokens/calibrate.py',
+  ]) {
+    assert.equal(python.read(path), false, path)
+  }
+  assert.equal(pythonTestFile('packages/extractors/sdk-python/python/tests/test_helper.py'), true)
+  assert.deepEqual(script.chokepoints, ['packages/sdk/src/extractor/launch.ts', 'packages/extractors/typescript-support/src/launch.ts'])
+  assert.deepEqual(python.chokepoints, ['packages/cli/python/projections/_launch.py'])
 })

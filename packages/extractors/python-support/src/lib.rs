@@ -23,7 +23,7 @@ pub use interpreter::{DEFAULT_LAUNCHERS, resolve};
 pub use projections_extractor_sdk::programs::repository_directories as repositories;
 
 use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Context, Diagnostic, Failed, Scratch, exported, fail, numbers, programs, take_warnings};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Scratch, exported, fail, launch, numbers, programs, take_warnings};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -101,6 +101,10 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     let search = programs::path_of(&environment, cfg!(windows)).map(|path| path.to_string_lossy().into_owned());
     programs::confine(cx, &mut environment, &[programs::GIT])?;
     let (python, arguments) = machine_python(cx, program.id, &directory, search.as_deref(), &environment)?;
+    // The program reports what it started (its Git) beside its extraction or failure report when this extractor does.
+    if launch::reporting() {
+        environment.insert(launch::REPORT_STARTED.to_owned(), "1".to_owned());
+    }
     let listing = scratch.0.join(LISTING);
     std::fs::write(&listing, serde_json::to_vec(cx.repository_files()?)?)?;
     let mut request = cx.request().clone();
@@ -131,6 +135,7 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
         for warning in take_warnings(object) {
             cx.warn(warning);
         }
+        launch::adopt_reported(object);
     }
     numbers::read_written(&mut value);
     let value = exported(value, program.schema)?;

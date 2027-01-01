@@ -10,6 +10,7 @@ import {fileReaders, workerIds} from './ids.js'
 import {record, strings} from './shared.js'
 import {failureOf} from './report.js'
 import {revisionFiles} from './listing.js'
+import {withStarted} from './launch.ts'
 
 /** What the helper fails with for a request it can't read. */
 const INVALID_REQUEST = 'Invalid extractor worker request'
@@ -119,7 +120,8 @@ async function main(): Promise<void> {
   // Decoding, normalization and hashing belong solely to the native CLI's Engine.
   // Application code an extractor loads may leave timers or sockets open; the
   // extraction is complete once it is written.
-  process.stdout.write(JSON.stringify(extraction), () => process.exit(0))
+  // The programs it started travel beside it when the extractor that runs it asks, as an SDK's `result` writes them.
+  process.stdout.write(JSON.stringify(withStarted(extraction)), () => process.exit(0))
 }
 
 main().catch((error: unknown) => {

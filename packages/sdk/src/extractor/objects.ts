@@ -2,9 +2,9 @@
 // listed with `git ls-tree` and its blobs read, on demand, with one `git cat-file --batch`, as the Rust SDK reads them
 // (packages/extractors/sdk/src/source.rs) and the Python and Go SDKs do. A read is synchronous, as every read of the
 // request is: a worker thread keeps the one `git cat-file --batch` running, and each read waits for its answer.
-import {execFileSync} from 'node:child_process'
 import {DEVICE_STEM, FIRST_PRINTABLE, MAX_GIT_LISTING_BYTES, MIN_OBJECT_ID_DIGITS, TREE_FIELDS} from './constants.ts'
-import {Batch, git} from './objects-reader.ts'
+import {launchSync} from './launch.ts'
+import {Batch, GIT_PURPOSE, git} from './objects-reader.ts'
 
 /** The `repository.mode` in which the runner gives the revision as Git objects, with nothing on disk. */
 export const GIT_OBJECTS = 'git-objects'
@@ -73,19 +73,19 @@ export class GitObjects {
   /** Each file of the tree, by its repository-relative path. */
   #listed(): Map<string, Entry> {
     const {program, argv, env} = git(this.directory, ['ls-tree', '-r', '-z', '--full-tree', this.tree])
-    let listing: Buffer
-    try {
-      listing = execFileSync(program, argv, {env, maxBuffer: MAX_GIT_LISTING_BYTES, stdio: ['ignore', 'pipe', 'pipe']})
-    } catch (error) {
-      const failed = typeof error === 'object' && error !== null ? error : {}
-      const status = 'status' in failed ? failed.status : undefined
-      if (typeof status === 'number') {
-        // What Git wrote is the run's log, never the failure the extractor reports.
-        if ('stderr' in failed && failed.stderr instanceof Uint8Array) process.stderr.write(failed.stderr)
-        throw new Error(`git exited with exit code ${status}`, {cause: error})
-      }
-      throw new Error('Could not start git, which reading the revision needs', {cause: error})
+    const ran = launchSync(program, argv, {
+      purpose: GIT_PURPOSE,
+      env,
+      maxBuffer: MAX_GIT_LISTING_BYTES,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    if (ran.error || ran.status === null) throw new Error('Could not start git, which reading the revision needs', {cause: ran.error})
+    if (ran.status !== 0) {
+      // What Git wrote is the run's log, never the failure the extractor reports.
+      process.stderr.write(ran.stderr)
+      throw new Error(`git exited with exit code ${ran.status}`)
     }
+    const listing = ran.stdout
     let text: string
     try {
       text = new TextDecoder('utf-8', {fatal: true}).decode(listing)

@@ -12,6 +12,8 @@ import subprocess
 import sys
 
 CASE = "PROJECTIONS_CONFORMANCE_CASE"
+# The variable the runner sets when it reads the programs an extractor started.
+REPORT_STARTED = "PROJECTIONS_REPORT_STARTED"
 # How many characters of what a failed tool wrote, as Python holds it, a failures case's `quote` keeps.
 _QUOTED_CHARS = 60
 
@@ -193,6 +195,34 @@ def _result(case):
     return {"value": {"exit": run.returncode, "stdout": run.stdout.decode("utf-8", "replace")}}
 
 
+def _started(case):
+    """A started case, run as an extractor runs, with the runner's `PROJECTIONS_REPORT_STARTED` when the case reports:
+    its exit status and the document it wrote."""
+    environment = {name: value for name, value in os.environ.items() if name != REPORT_STARTED}
+    environment.update({CASE: json.dumps(case), "PYTHONIOENCODING": "utf8"})
+    if case.get("report"):
+        environment[REPORT_STARTED] = "1"
+    run = subprocess.run(
+        [sys.executable, __file__, "--started"],
+        input=json.dumps(case["stdin"]).encode("utf-8"),
+        capture_output=True,
+        env=environment,
+        check=False,
+    )
+    return {"value": {"exit": run.returncode, "document": json.loads(run.stdout.decode("utf-8"))}}
+
+
+def _starting(case):
+    """A started case's extractor: it runs each tool with the tool runner, in the project's directory, with no trust
+    check, given its purpose when it has one, then writes an extraction with no items; the first tool that fails fails
+    it, uncaught."""
+    import projections
+
+    for tool in case["tools"]:
+        projections.request.run(tool["command"][0], tool["command"][1:], purpose=tool.get("purpose"), require_trust=False)
+    projections.result()
+
+
 def _publishing(case):
     """A result case's extractor: it reads the request, prints around publishing its extraction or failing, and runs its
     child, whose stdout is the extractor's."""
@@ -305,6 +335,7 @@ FAMILIES = {
     "round-trip": _round_trip,
     "failures": _failures,
     "result": _result,
+    "started": _started,
     "contract": _contract,
     "tokens": _tokens,
     "composition": _composition,
@@ -315,6 +346,8 @@ FAMILIES = {
 if __name__ == "__main__":
     if "--failure" in sys.argv:
         _failing(json.loads(os.environ[CASE]))
+    elif "--started" in sys.argv:
+        _starting(json.loads(os.environ[CASE]))
     elif "--result" in sys.argv:
         _publishing(json.loads(os.environ[CASE]))
     elif "--extract" in sys.argv:

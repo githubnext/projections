@@ -8,6 +8,8 @@ import sys
 import threading
 import weakref
 
+from ._launch import _launch, _run
+
 # The tree entries that are files: regular files, executables and symbolic links. A submodule's gitlink, or any other
 # special entry, isn't one.
 _FILE_MODES = ("100644", "100755", "120000")
@@ -28,6 +30,8 @@ _GIT_VARIABLE = "PROJECTIONS_GIT"
 _NO_GIT = "-"
 # What a step that needs Git fails with when the bridge found none.
 _GIT_NEEDED = "git is needed on PATH, outside the repository: install Git"
+# Why the SDK starts Git, as the record of the programs it started says it (_launch.py).
+_GIT_PURPOSE = "Reading the revision with Git"
 _WINDOWS_RESERVED = ("CON", "PRN", "AUX", "NUL")
 _WINDOWS_NUMBERED = ("COM", "LPT")
 _WINDOWS_PORTS = ("1", "2", "3", "4", "5", "6", "7", "8", "9", "\u00b9", "\u00b2", "\u00b3")
@@ -97,7 +101,7 @@ class GitObjects:
         """Each file of the tree, by its repository-relative path: its mode and blob."""
         argv, environment = _git(self.directory, ["ls-tree", "-r", "-z", "--full-tree", self.tree])
         try:
-            done = subprocess.run(argv, env=environment, stdin=subprocess.DEVNULL, capture_output=True, check=False)
+            done = _run(argv, _GIT_PURPOSE, env=environment, stdin=subprocess.DEVNULL, capture_output=True)
         except OSError as error:
             raise RuntimeError("Could not start git, which reading the revision needs") from error
         if done.returncode != 0:
@@ -177,20 +181,21 @@ class GitObjects:
         if self._batch is None:
             argv, environment = _git(self.directory, ["cat-file", "--batch"])
             try:
-                self._batch = subprocess.Popen(
-                    argv, env=environment, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
+                self._batch, start = _launch(
+                    argv, _GIT_PURPOSE, env=environment, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
                 )
             except OSError as error:
                 raise OSError("Could not start git, which reading the revision needs") from error
             # Ended when the reader goes, or at exit, so readers of many revisions don't keep their processes.
-            weakref.finalize(self, _stop, self._batch)
+            weakref.finalize(self, _stop, self._batch, start)
         return self._batch
 
 
-def _stop(batch):
-    """Ends a `git cat-file --batch`."""
+def _stop(batch, start):
+    """Ends a `git cat-file --batch`, which the record of the programs started says was stopped."""
     try:
         batch.kill()
         batch.wait()
     except OSError:
         pass
+    start.stopped()

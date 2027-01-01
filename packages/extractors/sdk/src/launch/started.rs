@@ -163,6 +163,13 @@ pub(crate) fn not_started(program: &str, purpose: Option<&str>, directory: &Path
     record(OsStr::new(program), purpose, Some(directory), Outcome::NotStarted(cut(reason)));
 }
 
+/// Takes `started` off `document`, the extraction a helper this process ran wrote (a program speaking the protocol, whose
+/// output the extractor reads itself), adding its starts to this process's record after the helper's own. Run the helper
+/// with [`REPORT_STARTED`] set when [`reporting`], so it reports them.
+pub fn adopt_reported(document: &mut Map<String, Value>) {
+    adopt(take_started(document));
+}
+
 /// Adds the starts that a program this process started reported itself (a helper speaking the protocol), after that
 /// program's own.
 pub(crate) fn adopt(reported: Vec<Started>) {

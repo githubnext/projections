@@ -13,6 +13,7 @@ import {Worker} from 'node:worker_threads'
 import type {ExtractorRequest} from '@githubnext/projections-schemas'
 import {GitObjects} from '../src/extractor/objects.ts'
 import {awaitAnswer} from '../src/extractor/objects-reader.ts'
+import {started as startedPrograms} from '../src/extractor/launch.ts'
 import {Request} from '../src/extractor/request.ts'
 import {withFreshSubject, withSubject} from '../src/extractor/subject.ts'
 
@@ -617,4 +618,20 @@ test('subjectFound records an anchor the extractor checked itself, as subjectExi
   })
   assert.equal(present.presence, 'present')
   assert.equal(present.missingInputs, undefined)
+})
+
+test("the Git a commit's reads start is recorded: its listing as it exited, and the reader its worker keeps as stopped once closed", () => {
+  const tree = new GitObjects(revision.directory, revision.tree)
+  assert.equal(Buffer.from(tree.read('a.txt', 100)).toString(), 'alpha')
+  // The latest two: the record keeps only the latest, however many this file's other tests started.
+  const running = startedPrograms().slice(-2)
+  assert.deepEqual(
+    running.map(({purpose, outcome, exitCode}) => ({purpose, outcome, exitCode})),
+    [
+      {purpose: 'Reading the revision with Git', outcome: 'exited', exitCode: 0},
+      {purpose: 'Reading the revision with Git', outcome: 'running', exitCode: undefined},
+    ],
+  )
+  tree.close()
+  assert.equal(startedPrograms().at(-1)?.outcome, 'stopped')
 })

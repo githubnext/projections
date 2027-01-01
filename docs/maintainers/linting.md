@@ -291,7 +291,19 @@ Left out:
   sources outside those two files and their tests, and `clippy.toml` (in
   `packages/cli` and `packages/extractors`) disallows
   `std::process::Command::new` too, allowed only there (`#[expect]`) and in test
-  code. Each language is one entry in the script's `languages`.
+  code. The TypeScript and Python SDKs (and the Node and Python helpers) start
+  programs through one recorded place each too: in the TypeScript SDK and the
+  extractors written with it, `packages/sdk/src/extractor/launch.ts`
+  (`launchSync`, `launchFileSync`, and `WORKER_LAUNCH` for a worker thread), and
+  the Node helper's own `packages/extractors/typescript-support/src/launch.ts`;
+  in the Python SDK and the built-ins' Python libraries,
+  `packages/cli/python/projections/_launch.py`. The script flags `child_process`
+  (and execa, `Bun.spawn` and their kind) in the TypeScript SDK's and the
+  extractor packages' sources outside those files, a worker's source in a string
+  included, as ESLint's `no-restricted-imports` does for imports; and
+  `subprocess`, `os.system`, `os.exec*`, `os.spawn*`, `os.popen` and `pty.spawn`
+  in the Python SDK's and libraries' sources outside `_launch.py`. Each language
+  is one entry in the script's `languages`.
 - `no-restricted-properties` forbids Playwright's `waitForTimeout`: a fixed
   sleep is too long on a fast machine and too short on a slow one. Wait for what
   the test needs instead: a web-first assertion, `expect.poll` or

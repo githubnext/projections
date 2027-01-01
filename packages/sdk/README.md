@@ -98,6 +98,17 @@ to the Git it found on `PATH` outside the examined repository, or to `-` when it
 found none: then whatever needs Git fails ("git is needed on PATH, outside the
 repository: install Git") and never runs one by name. You don't set it.
 
+The TypeScript and Python SDKs (and the Node and Python helpers) start programs
+through one recorded place each, so a run lists what that code started. In this
+SDK that place is `launchSync` and `launchFileSync`, which `request.run` and the
+SDK's own Git start through; use them directly only for what `request.run` can't
+run. Each start is recorded (program, purpose, directory, how it ended), and the
+extractor reports them as `started` beside its extraction or failure report when
+the runner asks
+([the programs an extractor started](../../docs/contracts/extractor-started.md)).
+It is an audit trail of that code, not a guarantee: what those programs start,
+and what third-party libraries start internally, isn't in it.
+
 Every read refuses a link: a file is opened without following one below the
 project's root, on macOS by the kernel at any component, and on Linux by opening
 each folder relative to the one before it. Node can't open a file relative to

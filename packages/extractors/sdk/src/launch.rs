@@ -18,7 +18,7 @@ use std::{
 
 mod started;
 
-pub use started::{MAX_STARTED, Outcome, REPORT_STARTED, Start, Started, read_started, reporting, started, take_started};
+pub use started::{MAX_STARTED, Outcome, REPORT_STARTED, Start, Started, adopt_reported, read_started, reporting, started, take_started};
 pub(crate) use started::{adopt, not_started};
 
 /// A program about to start, for a purpose: configured as a [`Command`] is, and started only by [`Launch::spawn`],

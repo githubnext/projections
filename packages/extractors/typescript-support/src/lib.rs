@@ -11,7 +11,7 @@
 )]
 
 use anyhow::{Result, ensure};
-use projections_extractor_sdk::{Context, Diagnostic, Failed, Failure, fail, parse_json, programs};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Failure, fail, launch, parse_json, programs};
 use serde_json::Value;
 use std::path::Path;
 
@@ -97,7 +97,11 @@ pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) ->
         argv.extend(["--only".to_owned(), only.to_owned()]);
     }
     let output = run_node(cx, request, argv, HELPER_NODE)?;
-    parse_json(&output.stdout)
+    let mut value = parse_json(&output.stdout)?;
+    if let Some(object) = value.as_object_mut() {
+        launch::adopt_reported(object);
+    }
+    Ok(value)
 }
 
 /// The Node.js releases the helper runs on, as its failures name them.
@@ -131,6 +135,7 @@ pub fn node_program(cx: &Context, installed: &str, source: std::path::PathBuf, b
         for warning in projections_extractor_sdk::take_warnings(object) {
             cx.warn(warning);
         }
+        launch::adopt_reported(object);
     }
     Ok(value)
 }
@@ -143,6 +148,10 @@ fn run_node(cx: &Context, request: &Value, script: Vec<String>, requires: &str) 
     let id = cx.extractor().to_owned();
     let mut environment = cx.environment(&cx.granted()?);
     let confined = programs::confine(cx, &mut environment, &[NODE, programs::GIT])?;
+    // The program reports what it started (its Git) beside its extraction or failure report when this extractor does.
+    if launch::reporting() {
+        environment.insert(launch::REPORT_STARTED.to_owned(), "1".to_owned());
+    }
     let Some(node) = confined.found(NODE) else {
         return Err(fail(
             format!("Node.js isn't on PATH: install {requires}, as the project's own build does"),

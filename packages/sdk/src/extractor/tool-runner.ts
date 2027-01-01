@@ -2,12 +2,13 @@
 // (.decisions/0033-no-shell-string-parsing.md), with exactly the environment it's given, its stdout bounded and the end of
 // its stderr kept, as every SDK runs a tool. The runner supervises the extractor's whole process tree and bounds it by
 // the definition's `execution.timeoutMs`; a tool stays in that tree, so the runner's timeout stops it with the extractor.
-import {spawnSync} from 'node:child_process'
+// It starts the tool through launch.ts, which records it.
 import {closeSync, fstatSync, mkdtempSync, openSync, readSync, rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {SHOWN_TOOL_BYTES} from './constants.ts'
 import {MAX_STDERR, MAX_STDOUT} from './constants/contract.generated.ts'
+import {launchSync} from './launch.ts'
 import {ToolError, ToolFailedError, ToolNotStartedError, ToolOutputTooLargeError, oneLine} from './tool-error.ts'
 import {sdkMessage} from './words.ts'
 
@@ -129,7 +130,8 @@ export function runTool(tool: string, args: readonly string[], run: ToolRun): To
   const purpose = oneLine(run.purpose)
   const limit = Math.min(Math.max(run.limit, 0), MAX_STDOUT)
   const [ran, ending] = withStderrFile(descriptor =>
-    spawnSync(tool, args, {
+    launchSync(tool, args, {
+      purpose,
       cwd: run.cwd,
       env: run.environment,
       input: run.stdin ?? '',

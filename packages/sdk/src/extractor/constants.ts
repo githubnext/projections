@@ -90,3 +90,7 @@ export const TREE_FIELDS = 3
  * extractor's away from (rootless Podman's does).
  */
 export const RESULT_FILE_MODE = 0o644
+/** The most programs one extraction reports it started (`started`): the latest, as a run's log keeps the latest. */
+export const MAX_STARTED = 100
+/** The most characters of a started program's path, purpose, directory or reason reported, so a report stays small. */
+export const MAX_STARTED_FIELD_CHARS = 512

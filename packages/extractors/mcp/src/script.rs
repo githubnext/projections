@@ -1,4 +1,4 @@
-//! The `mcp-server` built-in's Starlark scripts (**experimental**, decision 0100): the module a script loads,
+//! The `mcp-server` built-in's Starlark scripts (**experimental**, decision 0210): the module a script loads,
 //! `@projections/mcp`, over the declarations the entities stage draws. With the `scripts` feature.
 //!
 //! The module exports `mcp`: the stage names (`mcp.ENTITIES` is [`STAGE_ENTITIES`], and so on), a factory for each

@@ -55,6 +55,8 @@ test('a job holds credentials through an environment, a token that can or may wr
   const workflow = {permissions: {contents: 'read'}, env: {KEY: expression('secrets.DEPLOY_KEY')}}
   assert.match(credentials({}, workflow), /reads secrets\.DEPLOY_KEY/u)
   assert.equal(credentials({env: {KEY: 'plain'}}, workflow), undefined)
+  const inherited = {permissions: {contents: 'read'}, env: {constructor: expression('secrets.DEPLOY_KEY')}}
+  assert.match(credentials({env: {}}, inherited), /reads secrets\.DEPLOY_KEY/u)
 })
 
 test('composite actions and reusable workflows a credentialed job runs are checked, at their own lines', () => {

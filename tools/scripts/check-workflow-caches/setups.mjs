@@ -63,7 +63,7 @@ function isSet(value) {
  * input to point at (undefined for the `uses:` line). None when it doesn't.
  */
 export function violations(name, inputs = {}) {
-  const setup = setups[name]
+  const setup = Object.hasOwn(setups, name) ? setups[name] : undefined
   if (isCacheAction(name)) return [{input: undefined, message: `${name} restores or saves a cache`}]
   else if (setup === undefined && isSetupAction(name)) {
     const table = 'the setups table in tools/scripts/check-workflow-caches/setups.mjs'

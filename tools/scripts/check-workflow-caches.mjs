@@ -27,7 +27,7 @@ export function writable(permissions) {
 /** The workflow-level `env` values `job` gets: those its own `env` doesn't set again. */
 function workflowEnv(job, workflow) {
   const own = job.env && typeof job.env === 'object' ? job.env : {}
-  return Object.entries(workflow.env && typeof workflow.env === 'object' ? workflow.env : {}).filter(([key]) => !(key in own))
+  return Object.entries(workflow.env && typeof workflow.env === 'object' ? workflow.env : {}).filter(([key]) => !Object.hasOwn(own, key))
 }
 
 /**

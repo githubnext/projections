@@ -20,5 +20,6 @@ consumer that only combines downloaded artifacts (running `projections compare`
 on them is fine) and never checks out or extracts another commit either.
 
 Jobs that project nothing, such as CI planning's diff or mutation testing, are
-outside this rule. See the [invariant](../../AGENTS.md#invariants) and
+outside this rule. See the
+[decision](../../.decisions/0203-ci-job-projects-own-commit.md) and
 [CI and the base side](../../docs/design/local-execution.md#ci-and-the-base-side).

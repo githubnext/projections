@@ -243,10 +243,10 @@ A generated message also carries its `words`: the message's ID in the rules
 comparator's catalog,
 [`messages/en.json`](../../packages/comparators/rules/messages/en.json), and its
 arguments, which hosts word in the viewer's language, falling back to `message`
-([0119](../../.decisions/0119-producer-words-are-a-catalog-beside-it.md)). A
-relationship's message selects its verb by the relationship kind (`kind`) and
-names every kind (`kinds`); a list of names, such as a cycle's members or a
-transitive path, is a list argument. A rule's own `message` has no `words`.
+([0222](../../.decisions/0222-words-chosen-at-the-edge.md)). A relationship's
+message selects its verb by the relationship kind (`kind`) and names every kind
+(`kinds`); a list of names, such as a cycle's members or a transitive path, is a
+list argument. A rule's own `message` has no `words`.
 
 ## Exceptions
 

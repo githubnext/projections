@@ -2,7 +2,7 @@
 //!
 //! The built-in is `@githubnext/projections-prisma`'s composition (`packages/extractors/prisma-schema/src/prisma.ts`,
 //! `extractProject`), which the Node helper Projections ships runs (`../typescript-support`) with the machine's Node.js
-//! (`.decisions/0116-prisma-read-by-the-prisma-package.md`, `.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
+//! (`docs/builtins/extractors/prisma-schema.md`, `docs/builtins/README.md#interim-bundling`).
 //! It reads a Prisma 5–7 schema with the project's own installed Prisma (its schema engine), and a Prisma 8 schema
 //! (`// use prisma-8`) from the `contract.json` the project commits. This crate describes it, and holds what must run
 //! before or without Node: its inputs' checks (`inputs.conventions` included), a pre-exported snapshot, the extraction
@@ -48,7 +48,7 @@ pub fn requires_trust(_inputs: &Value) -> bool {
 }
 
 /// Checks `inputs` when the definition loads: its conventions (`inputs.conventions`, `docs/contracts/conventions.md`,
-/// deprecated by `.decisions/0120-every-built-in-can-be-customized.md`): data fields from documentation tags, drawn on tables,
+/// deprecated by `.decisions/0210-conventions-are-code.md`): data fields from documentation tags, drawn on tables,
 /// views, columns and enums by `@githubnext/projections-prisma`'s ready-made `tags()` stage (`src/prisma.ts`).
 pub fn check_inputs(inputs: &Value) -> Result<(), Problems> {
     conventions(inputs)
@@ -302,7 +302,7 @@ fn without_schema(cx: &Context, schemas: Option<&[String]>) -> Result<Option<Val
 /// The revision's Prisma schema, read by `@githubnext/projections-prisma` in the Node helper; a pre-exported snapshot,
 /// or a revision without a schema, without it. Interim, as the bridge that runs the package is: once the package
 /// publishes to npm, a definition runs it as a custom extractor, and this name is deprecated, then removed
-/// (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
+/// (`docs/builtins/README.md#interim-bundling`).
 pub fn collect(cx: &Context) -> Result<Value> {
     match reading(&cx.definition()["inputs"])? {
         Reading::Snapshot(snapshot) => pre_exported_snapshot(cx, &snapshot).map_err(|error| {

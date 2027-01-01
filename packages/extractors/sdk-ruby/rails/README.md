@@ -35,9 +35,9 @@ It needs Ruby 3.3 or newer and nothing but what Ruby installs: the standard
 library and Prism, Ruby's own parser. It uses the
 [Ruby extractor SDK](../README.md), `githubnext-projections`. Neither gem is on
 RubyGems yet: until they are, the CLI bundles both to run the built-ins
-([0102](../../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)),
-and an extension takes them from this repository at the release of the
-Projections that runs it:
+([interim bundling](../../../../docs/builtins/README.md#interim-bundling)), and
+an extension takes them from this repository at the release of the Projections
+that runs it:
 
 ```ruby
 source = {git: "https://github.com/githubnext/projections", tag: "vVERSION"}

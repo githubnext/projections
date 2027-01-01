@@ -144,7 +144,7 @@ never one a `TableName()` names, and foreign keys follow. See
 and [the contract](../../contracts/conventions.md).
 
 `inputs.conventions` is deprecated
-([decision 0117](../../../.decisions/0117-conventions-are-code.md)): it keeps
+([decision 0210](../../../.decisions/0210-conventions-are-code.md)): it keeps
 working here until `go-orm-schema` moves out of the CLI as a Go module. How your
 ORM is configured, such as GORM's table prefix, is an option rather than a
 convention: once it moves, its Go package takes that as an option of its own and

@@ -340,7 +340,8 @@ impl Runner {
             (true, None) => Some(super::limits::extractor_memory()?),
             _ => None,
         };
-        // Where the extractor publishes its document instead of stdout (`.decisions/0070`), removed once read.
+        // Where the extractor publishes its document instead of stdout (`docs/contracts/extractor-result.md`), removed
+        // once read.
         let result = super::result_file::ResultFile::for_extractor(definition, &environment);
         let bounds = super::process::Bounds {
             stdout: usize::try_from(super::limits::output_bytes(definition)).unwrap_or(usize::MAX),

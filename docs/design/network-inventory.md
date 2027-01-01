@@ -2,8 +2,8 @@
 
 Every place Projections starts a network access today, and which rule of
 [no surprise network use](proposals/network.md)
-([0040](../../.decisions/0040-no-surprise-network-use.md)) it falls under. It is
-the work list for
+([0214](../../.decisions/0214-network-never-a-surprise.md)) it falls under. It
+is the work list for
 [#1489](https://github.com/githubnext/projections/issues/1489): each row in the
 first table moves behind the CLI's network gate, and each row in the second
 declares its need. Paths are relative to the repository root and correct at

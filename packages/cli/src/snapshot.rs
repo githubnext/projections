@@ -89,8 +89,8 @@ pub struct Request {
     pub focus: Focus,
     /// The color mode it is drawn in.
     pub color_mode: ColorMode,
-    /// The theme it is drawn in (decision 0079), as the page's `?theme=` takes it (`view::theme::read`): a built-in
-    /// theme's name or a seed's compact JSON; none for Projections' own, `projector`.
+    /// The theme it is drawn in (docs/concepts/themes.md), as the page's `?theme=` takes it (`view::theme::read`): a
+    /// built-in theme's name or a seed's compact JSON; none for Projections' own, `projector`.
     pub page_theme: Option<String>,
     /// Whether a card or bare frame is fitted to its content: hugging it, or drawn smaller to fit an exact size. False
     /// draws a bare frame at exactly its size, as a viewer opens it, whatever its content asks for.

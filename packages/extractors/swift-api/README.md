@@ -28,13 +28,13 @@ SwiftAPI.run { try SwiftAPI.defaults($0).before(SwiftAPI.stageDeclarations, unde
 Until the package publishes from its mirror repository
 (`githubnext/projections-swift-api`), the CLI ships it and builds the built-in's
 program with the machine's Swift
-([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md));
-a team's extractor depends on it by path, from a checkout of this repository at
+([interim bundling](../../../docs/builtins/README.md#interim-bundling)); a
+team's extractor depends on it by path, from a checkout of this repository at
 the release of the Projections that runs it. The package depends on the SDK by
 the path `PROJECTIONS_SWIFT_SDK` names when it is set (else `../sdk-swift`), as
 a custom Swift extractor's starter does
-([0091](../../../.decisions/0091-sdks-bundled-until-their-registry-publishes.md)).
-Its public names live in the caseless enum `SwiftAPI` (`SwiftAPI.defaults`,
+([extractor contract](../../../docs/contracts/extractors.md)). Its public names
+live in the caseless enum `SwiftAPI` (`SwiftAPI.defaults`,
 `SwiftAPI.stageDeclarations`, `SwiftAPI.Database`). Its library is Swift alone,
 with no Rust copy: `swift-support` keeps only the Swift readers the other Swift
 built-ins (`swift-packages`, `swift-package-dependencies`, the Xcode built-ins)

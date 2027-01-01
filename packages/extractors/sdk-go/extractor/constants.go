@@ -33,7 +33,7 @@ var genericErrors = []string{"*errors.errorString", "*fmt.wrapError", "*fmt.wrap
 var typeName = regexp.MustCompile(`^[*\[\]A-Za-z0-9_./]{1,128}$`)
 
 // Summaries is what a failure report's summary shares of an error the extractor didn't report with [Fail]
-// (.decisions/0034-failure-summaries-are-the-sdks-words.md). Either way the whole error goes to stderr, the run's log
+// (.decisions/0216-shared-summaries-hold-authored-words.md). Either way the whole error goes to stderr, the run's log
 // the summary points to.
 type Summaries int
 

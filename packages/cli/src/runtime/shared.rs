@@ -61,7 +61,7 @@ pub fn cancelled(error: &anyhow::Error) -> bool {
     })
 }
 
-/// The sentence that ends every shared failure of `failure`, saying where its whole error is (`.decisions/0034`): the
+/// The sentence that ends every shared failure of `failure`, saying where its whole error is (`.decisions/0216`): the
 /// file the CLI wrote it to, outside CI (`The whole error is in ~/Library/Caches/projections/logs/….log`,
 /// [`super::failure_log`]); else the run's log, linked to `log` when CI says where it is
 /// (`The whole error is in the run's log (https://…).`).

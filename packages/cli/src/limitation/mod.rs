@@ -1,8 +1,8 @@
 //! What a saved extraction's provenance says the run left out or relied on (its limitations), in the CLI's own words
-//! (decision 0119): each limitation is a message of the CLI's English catalog, `messages/en.json`, with its English
-//! formatted from that catalog. Provenance records each twice while 0093's three steps replace the string list: as
-//! its English in `limitations`, and as `{message, words}` in `limitationEntries`, whose words hosts say in the
-//! viewer's language.
+//! (decision 0222): each limitation is a message of the CLI's English catalog, `messages/en.json`, with its English
+//! formatted from that catalog. Provenance records each twice while the string list is replaced in three steps
+//! (docs/maintainers/schema-publishing.md#replacing-a-field): as its English in `limitations`, and as `{message, words}`
+//! in `limitationEntries`, whose words hosts say in the viewer's language.
 
 use projections_engine::messages::{Catalog, Message};
 use projections_engine::{message_catalog, message_json};

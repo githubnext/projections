@@ -41,7 +41,7 @@ public sealed class ExtractorFailedException : Exception
 
     /// <summary>
     /// Its summary as the SDKs' messages, in order, when the SDK said it in its own words
-    /// (.decisions/0119-producer-words-are-a-catalog-beside-it.md); none for a summary in the extractor's own words.
+    /// (.decisions/0222-words-chosen-at-the-edge.md); none for a summary in the extractor's own words.
     /// </summary>
     internal IReadOnlyList<FailureMessage> FailureMessages { get; init; } = [];
 

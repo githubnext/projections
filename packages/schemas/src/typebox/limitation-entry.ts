@@ -1,4 +1,4 @@
-// A saved extraction's limitation as an entry (decisions 0093 and 0119): its English, and the CLI's words for it.
+// A saved extraction's limitation as an entry (decision 0222): its English, and the CLI's words for it.
 import Type from 'typebox'
 import {annotated, Closed, define} from './support.js'
 import {type StructuredMessage, wordsSchema} from './words.js'

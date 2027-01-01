@@ -63,7 +63,7 @@ pub struct Field {
     pub required: bool,
     /// Whether the field holds a value in its ecosystem's own idiom for
     /// presentation, beside the structured fields a comparison judges, so a
-    /// difference in it is never a change (decision 0074). Only a rule's
+    /// difference in it is never a change (decision 0211). Only a rule's
     /// top-level fields are marked.
     pub presentation: bool,
 }
@@ -91,7 +91,7 @@ const fn field(name: &'static str, field_type: FieldType, required: bool) -> Fie
 }
 
 /// An optional top-level field that only shows facts the item holds
-/// elsewhere (decision 0074).
+/// elsewhere (decision 0211).
 const fn presentation(name: &'static str, field_type: FieldType) -> Field {
     Field {
         presentation: true,

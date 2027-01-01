@@ -1,5 +1,5 @@
 //! A saved extraction's `provenance.limitationEntries`: each limitation's English (`message`) and, where a producer
-//! said it in its catalog's words, those words (`words`, decision 0119), checked as the schema bounds them.
+//! said it in its catalog's words, those words (`words`, decision 0222), checked as the schema bounds them.
 
 use anyhow::{Context, Result, ensure};
 use serde_json::{Map, Value};

@@ -184,8 +184,7 @@ A reserved form is a value the protocol reserves inside an extraction's
 free-form data: an item's `data` and the extraction's `metadata`. It's a
 single-key object whose key is one of the reserved names below, and it may
 appear anywhere in that data. An object with a reserved name and any other key
-is ordinary data. This list is the only place a name is reserved
-([0064](../../.decisions/0064-reserved-forms-only-in-written-data.md)).
+is ordinary data. This list is the only place a name is reserved.
 
 <!-- prettier-ignore -->
 | Name | Value | Form |
@@ -488,7 +487,8 @@ exhausting to model as structured data. An extractor may supply such a value
 specifically for presentation: renderers show it as it is, and the item's
 structured fields stay what a comparison judges. A difference in such a field on
 a matched pair is never a change on its own, whether both versions have it or
-only one does ([decision 0074](../../.decisions/0074-presentation-data.md)).
+only one does
+([decision 0211](../../.decisions/0211-only-structured-facts-are-compared.md)).
 Factual content belongs in the structured fields; presentation is for how the
 ecosystem says it. The line isn't sharp, since an idiom can carry nuance the
 structured fields don't, so put facts in structured fields and keep presentation

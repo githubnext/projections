@@ -1,11 +1,11 @@
-//! The built-in extractors that offer Starlark scripts (experimental, decision 0100), and how the CLI runs one.
+//! The built-in extractors that offer Starlark scripts (experimental, decision 0210), and how the CLI runs one.
 
 use anyhow::{Context as _, Result};
 use projections_extractor_sdk::Context;
 use projections_extractor_starlark::Script;
 use serde_json::Value;
 
-/// A built-in extractor that offers Starlark scripts (experimental, decision 0100): the module a script loads, and how
+/// A built-in extractor that offers Starlark scripts (experimental, decision 0210): the module a script loads, and how
 /// it runs one.
 struct Scripted {
     id: &'static str,
@@ -104,6 +104,11 @@ const SCRIPTED: &[Scripted] = &[
         id: projections_extractor_tetragon_policies::ID,
         module: projections_extractor_tetragon_policies::SCRIPT_MODULE,
         collect: projections_extractor_tetragon_policies::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_github_agentic_workflows::ID,
+        module: projections_extractor_github_agentic_workflows::SCRIPT_MODULE,
+        collect: projections_extractor_github_agentic_workflows::collect_script,
     },
 ];
 

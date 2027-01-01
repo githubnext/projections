@@ -1,5 +1,5 @@
 //! YAML input read into JSON with granit-parser, a parser written in safe Rust
-//! that accepts what libyaml accepts (see `.decisions/0052-yaml-with-granit-parser.md`).
+//! that accepts what libyaml accepts (see `packages/comparators/rules/yaml/Cargo.toml`).
 //!
 //! Values read as they did with serde_yaml 0.9, which the extractors used
 //! before: plain scalars resolve by YAML 1.2's core schema (see [`scalar`]),

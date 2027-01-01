@@ -1,5 +1,5 @@
 // The host's fixed words, one catalog: each message has a stable ID and its English default, and is a whole message,
-// never a fragment put together with others (decision 0095), as the kit's are (`kitMessages`). The host's components
+// never a fragment put together with others (decision 0222), as the kit's are (`kitMessages`). The host's components
 // read them through `useHostMessage`. The IDs are the contract: renaming or removing one is a breaking change, and a
 // new word the host shows gets one here. A message with arguments is MessageFormat 2, formatted by the renderer SDK
 // (`formatHostMessage`).

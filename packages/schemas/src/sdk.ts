@@ -1,7 +1,7 @@
 // The extractor SDK contract: what every extractor SDK shares besides the published JSON Schemas. Its constants and
 // limits, the codes a run's diagnostics carry, the shared protocol messages and the concept table's names per SDK,
 // defined once. scripts/generate.mjs writes it as `fixtures/sdk/contract.json`, which a third-party SDK can read too,
-// and tools/sdkgen generates each SDK's constants, messages and the concept table in docs/contracts/extractors.md from
+// and tools/sdkgen generates each SDK's constants, messages and the concept table in docs/contracts/extractor-sdks.md from
 // that file (docs/design/proposals/extractor-sdks.md). No TypeBox import, so readers load it without the schema builder.
 import {
   sdkDefaultStdout,
@@ -69,7 +69,7 @@ export interface SdkMessage {
 export type SdkCell = readonly string[] | {gap: string}
 
 /**
- * A shared concept and each SDK's names for it, the concept table in docs/contracts/extractors.md#sdk-consistency.
+ * A shared concept and each SDK's names for it, the concept table in docs/contracts/extractor-sdks.md#sdk-consistency.
  * `constants` names shared constants instead of cells: each SDK's cell is their names in its case, unless `gaps` says
  * why an SDK doesn't offer them yet.
  */
@@ -261,9 +261,21 @@ export const sdkMessages: readonly SdkMessage[] = [
   },
   {
     name: 'anchorOutsideProject',
-    when: 'a subject anchor leaves the project',
-    template: "The anchor {anchor} isn't within the project; name it relative to the project",
+    when: 'a subject anchor leaves the repository',
+    template: "The anchor {anchor} isn't within the repository; name it relative to the project",
     placeholders: {anchor: value},
+  },
+  {
+    name: 'pathOutsideRepository',
+    when: 'a path an extractor reads leaves the repository: it is absolute, holds a NUL, or climbs above the root with `..`',
+    template: 'Path must stay within the repository: {path}',
+    placeholders: {path: 'the path as the extractor gave it'},
+  },
+  {
+    name: 'pathBackslash',
+    when: 'a path the definition declares (an input, a subject anchor or a scope) holds a `\\`, which no declared path may, on any system',
+    template: 'Use / to separate the folders of a declared path, not \\: {path}',
+    placeholders: {path: 'the path as the definition declares it'},
   },
   {
     name: 'anchorOutsideScope',

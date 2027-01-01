@@ -115,7 +115,9 @@ fn within_reach(lockfile: &str, scope: Option<&[String]>) -> bool {
         return true;
     };
     let directory = lockfile.rsplit_once('/').map_or("", |(directory, _)| directory);
-    let at_or_below = |path: &str, base: &str| base.is_empty() || path == base || path.starts_with(&format!("{base}/"));
+    // Without allocating: a resolved glob can name thousands of paths, each checked for every lockfile.
+    let at_or_below =
+        |path: &str, base: &str| base.is_empty() || path.strip_prefix(base).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'));
     scope
         .iter()
         .any(|path| at_or_below(path, directory) || at_or_below(directory, path))

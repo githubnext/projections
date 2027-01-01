@@ -498,8 +498,7 @@ pub fn validate(args: Validate) -> Result<()> {
         return Ok(());
     }
     if args.json {
-        // A saved document's notices may carry words its own producer said at any length: it prints no more than it read.
-        return output(&result, None, VALIDATION_BYTES + bytes.len());
+        return output(&result, None, validation_budget(&result));
     }
     let mut text = format!("Valid {}", result["format"].as_str().unwrap_or_default());
     if let Some(count) = result["scenarios"].as_u64() {
@@ -525,6 +524,14 @@ pub fn validate(args: Validate) -> Result<()> {
 /// argument names besides ([`artifact::WORDS_STRUCTURE_BYTES`]).
 const VALIDATION_BYTES: usize =
     1024 + artifact::MAX_NOTICES * (NOTICE_COPIES * artifact::MAX_NOTICE_CHARS * JSON_ESCAPE_BYTES + artifact::WORDS_STRUCTURE_BYTES);
+/// The most bytes `validate --json` prints for `result`: [`VALIDATION_BYTES`], and the words a saved document's notices
+/// carry as their own producer said them, at any length, as long as JSON writes them (which may be longer than the
+/// document had them: a number saved as `1e9` prints as `1000000000.0`).
+fn validation_budget(result: &Value) -> usize {
+    let entries = result["noticeEntries"].as_array().into_iter().flatten();
+    let words = entries.map(|entry| serde_json::to_vec(&entry["words"]).map_or(0, |bytes| bytes.len()));
+    VALIDATION_BYTES + words.sum::<usize>()
+}
 /// How many times `validate --json` says a notice's text: in `notices`, in its entry's `message`, and in its words.
 const NOTICE_COPIES: usize = 3;
 /// The most bytes JSON writes for one character: a control character's `\u0000` escape.

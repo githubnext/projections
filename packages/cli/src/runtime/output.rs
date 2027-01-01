@@ -12,6 +12,7 @@ use std::{
 
 /// What a stdout reader kept: at most its `maximum` first bytes, and, when it was given room for them, the last bytes
 /// past those; why it failed, if it did; on overflow, the bytes written if it counted them all; and how many it read.
+#[derive(Default)]
 pub(super) struct Bounded {
     pub(super) kept: Vec<u8>,
     pub(super) failure: Option<String>,

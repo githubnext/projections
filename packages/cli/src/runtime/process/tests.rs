@@ -157,6 +157,10 @@ fn a_failure_names_a_bare_program_as_written_not_as_the_file_found_for_it() {
 #[cfg(unix)]
 const LEAVE_HOLDER: &str = "PROJECTIONS_TEST_LEAVE_HOLDER";
 
+/// What tells [`leaves_a_holder`] to run on after it starts the holder, past the test's timeout.
+#[cfg(unix)]
+const LINGER: &str = "PROJECTIONS_TEST_LINGER";
+
 /// The child: it starts [`holds_its_output`] in a process group of its own, which inherits its stdout and stderr, as a
 /// daemon or a credential helper would, and ends at once.
 #[cfg(unix)]
@@ -178,6 +182,9 @@ fn leaves_a_holder() {
         .process_group(0)
         .spawn()
         .unwrap();
+    if std::env::var_os(LINGER).is_some() {
+        std::thread::sleep(Duration::from_secs(30));
+    }
 }
 
 /// The process [`leaves_a_holder`] leaves behind: it holds the pipes it inherited for longer than the test waits.
@@ -190,9 +197,9 @@ fn holds_its_output() {
     }
 }
 
+/// Runs [`leaves_a_holder`] within `timeout_ms`, with `environment` added: the error, and how long the run took.
 #[cfg(unix)]
-#[test]
-fn a_process_that_leaves_another_holding_its_output_fails_saying_so_rather_than_waiting() {
+fn leave_a_holder(timeout_ms: u64, environment: &[(&str, &str)]) -> (String, Duration) {
     let directory = tempfile::tempdir().unwrap();
     let runner = Runner::new(directory.path().into(), false);
     let program = std::env::current_exe().unwrap().to_string_lossy().into_owned();
@@ -205,7 +212,11 @@ fn a_process_that_leaves_another_holding_its_output_fails_saying_so_rather_than_
     ]
     .map(str::to_owned)
     .to_vec();
-    let environment = BTreeMap::from([(LEAVE_HOLDER.to_owned(), "1".to_owned())]);
+    let environment: BTreeMap<String, String> = [(LEAVE_HOLDER, "1")]
+        .iter()
+        .chain(environment)
+        .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+        .collect();
     let bounds = Bounds {
         stdout: MIB as usize,
         drain: MIB as usize,
@@ -219,11 +230,27 @@ fn a_process_that_leaves_another_holding_its_output_fails_saying_so_rather_than_
     };
     let start = Instant::now();
     let error = runner
-        .run_within(&argv, directory.path(), None, 120_000, &environment, &bounds)
+        .run_within(&argv, directory.path(), None, timeout_ms, &environment, &bounds)
         .unwrap_err();
-    let message = format!("{error:#}");
+    (format!("{error:#}"), start.elapsed())
+}
+
+#[cfg(unix)]
+#[test]
+fn a_process_that_leaves_another_holding_its_output_fails_saying_so_rather_than_waiting() {
+    let (message, took) = leave_a_holder(120_000, &[]);
     assert!(message.contains("ended, but its stdout stayed open"), "{message}");
     assert!(message.contains("outside its process group"), "{message}");
     // Within the bound of the child's end, not when the holder lets go.
-    assert!(start.elapsed() < Duration::from_secs(15), "{:?}", start.elapsed());
+    assert!(took < Duration::from_secs(15), "{took:?}");
+}
+
+/// A run that timed out fails with its timeout, though what it left behind holds its output too.
+#[cfg(unix)]
+#[test]
+fn a_timed_out_process_that_leaves_another_holding_its_output_fails_with_its_timeout() {
+    let (message, took) = leave_a_holder(1_000, &[(LINGER, "1")]);
+    assert!(message.contains("timed out after 1000 ms"), "{message}");
+    assert!(!message.contains("stayed open"), "{message}");
+    assert!(took < Duration::from_secs(15), "{took:?}");
 }

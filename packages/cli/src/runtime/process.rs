@@ -16,7 +16,7 @@ use anyhow::{Context, Result, anyhow, ensure};
 
 use super::{ProcessOutput, Runner};
 use crate::supervision::Group;
-use pipes::joined;
+use pipes::joined_into;
 use program::found_from;
 
 mod failure;
@@ -282,8 +282,9 @@ impl Runner {
         }
         child.2.drain()?;
         let ended = Instant::now() + super::constants::READER_BOUND;
-        let mut read = joined(stdout, ended, &shown, ("stdout", "Output reader panicked"))?;
-        let diagnostic = joined(stderr, ended, &shown, ("stderr", "Diagnostic reader panicked"))?;
+        // A pipe still open is the run's failure, unless it already has one, and what its reader kept is lost with it.
+        let mut read = joined_into(stdout, ended, &shown, ("stdout", "Output reader panicked"), &mut failure).unwrap_or_default();
+        let diagnostic = joined_into(stderr, ended, &shown, ("stderr", "Diagnostic reader panicked"), &mut failure).unwrap_or_default();
         // Once the process and every one it started have ended, nothing writes its result any more.
         let succeeded = status.success() && failure.is_none();
         let (printed, unpublished) =
@@ -296,7 +297,7 @@ impl Runner {
         if let Some(message) = read.failure {
             failure.get_or_insert(anyhow!(message));
         }
-        if let Err(error) = joined(writer, ended, &shown, ("stdin", "Input writer panicked"))?
+        if let Some(Err(error)) = joined_into(writer, ended, &shown, ("stdin", "Input writer panicked"), &mut failure)
             && error.kind() != std::io::ErrorKind::BrokenPipe
         {
             failure.get_or_insert(anyhow!(error));
@@ -422,8 +423,8 @@ impl Runner {
         child.2.drain()?;
         let ended = Instant::now() + super::constants::READER_BOUND;
         let shown = program_name(argv);
-        joined(stdout, ended, &shown, ("stdout", "Log writer panicked"))?;
-        joined(stderr, ended, &shown, ("stderr", "Log writer panicked"))?;
+        joined_into(stdout, ended, &shown, ("stdout", "Log writer panicked"), &mut failure);
+        joined_into(stderr, ended, &shown, ("stderr", "Log writer panicked"), &mut failure);
         match failure {
             Some(error) => Err(error),
             None => Ok(status),

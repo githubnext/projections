@@ -11,7 +11,7 @@ use anyhow::{Result, anyhow};
 /// `deadline`, the runtime's `READER_BOUND` after the process and every one in its group ended. A pipe still open then
 /// is held by a process outside the group, such as a daemon it started or a credential helper, which could keep it open
 /// forever: the run fails, saying so, rather than wait. The thread is left to end when that process does.
-pub(super) fn joined<T>(handle: thread::JoinHandle<T>, deadline: Instant, shown: &str, (pipe, panicked): (&str, &str)) -> Result<T> {
+fn joined<T>(handle: thread::JoinHandle<T>, deadline: Instant, shown: &str, (pipe, panicked): (&str, &str)) -> Result<T> {
     while !handle.is_finished() {
         if Instant::now() >= deadline {
             return Err(anyhow!(
@@ -22,4 +22,18 @@ pub(super) fn joined<T>(handle: thread::JoinHandle<T>, deadline: Instant, shown:
         thread::sleep(Duration::from_millis(5));
     }
     handle.join().map_err(|_| anyhow!("{panicked}"))
+}
+
+/// [`joined`], recording a pipe that stayed open, or a thread that panicked, as the run's `failure` unless it already has
+/// one: a timeout or a cancellation stays what the run failed with. None when the thread didn't end by `deadline`.
+pub(super) fn joined_into<T>(
+    handle: thread::JoinHandle<T>,
+    deadline: Instant,
+    shown: &str,
+    labels: (&str, &str),
+    failure: &mut Option<anyhow::Error>,
+) -> Option<T> {
+    joined(handle, deadline, shown, labels)
+        .map_err(|error| failure.get_or_insert(error))
+        .ok()
 }

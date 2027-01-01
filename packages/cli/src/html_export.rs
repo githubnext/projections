@@ -31,7 +31,7 @@ use custom::declared_nests;
 pub use custom::oversize_notice;
 use limit::mebibytes;
 pub use limit::{fits_pr_artifact, pr_artifact_limit, pr_artifact_page, pr_artifact_warning};
-use locale::{ENGLISH, catalogs_read_in, english_within};
+use locale::{ENGLISH, english_within};
 pub use pr_artifact::PrArtifact;
 
 use crate::{artifact, assets, document_renderer, runtime::DefinitionSource};
@@ -366,11 +366,7 @@ pub fn export(request: &Request) -> Result<Exported> {
             }),
         ),
     };
-    // A page written in a locale carries only the catalogs its view reads.
-    let document = match &request.locale {
-        Some(locale) => std::borrow::Cow::Owned(catalogs_read_in(document.into_owned(), locale)),
-        None => document,
-    };
+    let document = locale::carried(document, request.locale.as_deref());
     let mut data = json!({
         "format": "projections.html-export",
         "version": 0,
@@ -402,9 +398,7 @@ pub fn export(request: &Request) -> Result<Exported> {
     if let (Some(color_mode), None) = (request.color_mode, artifact) {
         data["colorMode"] = json!(color_mode);
     }
-    if let Some(locale) = &request.locale {
-        data["locale"] = json!(locale);
-    }
+    locale::record(&mut data, request.locale.as_deref());
     if artifact.is_some() {
         data["theme"] = json!({"name": "github"});
         data["revisionsNamed"] = json!(true);

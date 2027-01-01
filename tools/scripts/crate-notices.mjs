@@ -47,6 +47,8 @@ export function noticeBuilds(host = hostPlatform()) {
       // The CLI embeds the vendored components among its helpers.
       vendored: true,
     },
+    // What an exported page runs: the Engine and the default comparator as Wasm (or as JavaScript compiled from it).
+    'engine-wasm': {builds: [{platform: wasm, crates: ['projections-engine', 'projections-comparator-default']}]},
     rules: {builds: [{platform: wasm, crates: ['projections-comparator-rules']}]},
     'rules-editor': {builds: [{platform: wasm, crates: ['projections-rules-editor']}]},
     'rules-runner': {builds: [{platform: host, crates: ['projections-comparator-runtime']}]},

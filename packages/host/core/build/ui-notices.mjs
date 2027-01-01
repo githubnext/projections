@@ -45,12 +45,20 @@ export async function runtimeDependencies(manifestPath) {
 }
 
 /**
+ * The notice for shadcn/ui, whose components the default UI copies in rather than installs, so a bundle's module IDs
+ * don't name it: add it to the notices of a bundle that includes the default UI.
+ */
+export async function shadcnNotice() {
+  return `\n===== shadcn/ui (components copied into @githubnext/projections-host) =====\n${await readFile(shadcnLicense, 'utf8')}`
+}
+
+/**
  * License notices for the third-party packages the default UI (`./ui`, `./ui/components`) bundles into a
  * browser app: shadcn/ui (copied sources) and every runtime dependency of the host package except React and
  * this repository's own packages. Append the result to an app's THIRD_PARTY_NOTICES.txt.
  */
 export async function hostUiNotices() {
-  const notices = [`\n===== shadcn/ui (components copied into @githubnext/projections-host) =====\n`, await readFile(shadcnLicense, 'utf8')]
+  const notices = [await shadcnNotice()]
   for (const [name, path] of await runtimeDependencies(hostManifest)) {
     const manifest = JSON.parse(await readFile(path, 'utf8'))
     const license = readdirSync(dirname(path)).find(file => /^licen[cs]e(?:\.(?:md|txt))?$/iu.test(file))

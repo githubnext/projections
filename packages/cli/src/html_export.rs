@@ -107,11 +107,11 @@ enum Nested {
     Declared(Vec<String>),
 }
 
-/// The licenses of everything the page bundles: Projections' own (MIT), the Inspector build's third-party notices
-/// (the page script, the Engine, the fonts and the built-in renderers), and a custom renderer's, when its build wrote
-/// them.
+/// The licenses of everything the page bundles: Projections' own (MIT), the third-party notices the Inspector build
+/// wrote for the page (its script, the Wasm Engine, the fonts and the built-in renderers, each license text once), and
+/// a custom renderer's, when its build wrote them.
 fn notices(custom: Option<&[u8]>) -> Result<String> {
-    let mut text = format!("{LICENSE}\n{}", text_asset("THIRD_PARTY_NOTICES.txt")?);
+    let mut text = format!("{LICENSE}\n{}", text_asset("export/THIRD_PARTY_NOTICES.txt")?);
     if let Some(custom) = custom {
         text.push_str("\n\n===== The custom renderer's own notices =====\n\n");
         text.push_str(&String::from_utf8_lossy(custom));

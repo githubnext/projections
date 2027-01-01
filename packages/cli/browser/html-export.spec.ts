@@ -72,7 +72,16 @@ test('an exported comparison opens from disk with no network, and hovers, select
   // It carries the licenses of everything it bundles: Projections' own in the open, the rest gzipped beside it.
   expect(html).toMatch(/^<!doctype html>\n<!--\nMade with Projections [^\n]*\n[\s\S]*MIT License[\s\S]*?-->/u)
   const notices = /<script type="application\/gzip" id="projections-notices">([^<]+)<\/script>/u.exec(html)?.[1]
-  expect(gunzipSync(Buffer.from(notices ?? '', 'base64')).toString('utf8')).toContain('===== react ')
+  // Only what the page bundles, each license text once: no crate only the native CLI compiles in.
+  const text = gunzipSync(Buffer.from(notices ?? '', 'base64')).toString('utf8')
+  expect(text).toMatch(/^- react \d+\.\d+\.\d+ \(MIT\): LICENSE$/mu)
+  expect(text).not.toMatch(/^- (?:tokio|clap|axum) /mu)
+  const texts = text
+    .split(/^===== License text .+ =====$/mu)
+    .slice(1)
+    .map(group => group.slice(group.indexOf('\n\n')).replaceAll(/\s+/gu, ' '))
+  expect(texts.length).toBeGreaterThan(1)
+  expect(new Set(texts).size).toBe(texts.length)
   // Every request that isn't the file itself fails, so the page works only if it needs nothing else.
   const fetched: string[] = []
   const record = (request: Request) => {

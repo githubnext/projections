@@ -6,6 +6,8 @@
 //! extractor bundles. A path is within a scope when a path it names, or a glob, holds it ([`within`]). Only a path
 //! `execution.scope` declares can be a glob ([`Entry`]): one a built-in's input names is that path, brackets and all.
 
+use std::path::Path;
+
 use globset::GlobMatcher;
 
 /// The characters that make a scope's path a glob, as relevance hints write them.
@@ -29,8 +31,12 @@ pub fn is_glob(path: &str) -> bool {
 /// One path of the scope that applies to a definition, repository-relative.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Entry {
-    /// A file or directory taken as written, brackets and all: one a built-in's input names (a workflow, an
-    /// `obj/[old]/project.assets.json`), or the nested project. It holds only itself and what is inside it, and is
+    /// A file a built-in's input names as a file (a workflow, a document, `obj/[old]/project.assets.json`), taken as
+    /// written: it holds only that file, never what is under a directory of the same name, and is never matched as a
+    /// glob.
+    File(String),
+    /// A file or directory taken as written, brackets and all: one a built-in's input names as either (a `drizzle-schema`
+    /// `out` folder, a `jpa-schema` source), or the nested project. It holds only itself and what is inside it, and is
     /// never matched as a glob, whether or not the revision holds it.
     Path(String),
     /// A path `execution.scope` declares: a glob when it reads as one ([`is_glob`]), else the file or directory it
@@ -42,7 +48,7 @@ impl Entry {
     /// The path as written.
     pub fn as_str(&self) -> &str {
         match self {
-            Self::Path(path) | Self::Declared(path) => path,
+            Self::File(path) | Self::Path(path) | Self::Declared(path) => path,
         }
     }
 
@@ -107,6 +113,9 @@ pub fn within(scope: &[Entry], path: &str) -> bool {
 /// Whether `path` is within one scope entry, as the path it names (a declared `db/[tenant]/schema.prisma` is one too),
 /// else, when it is a glob, as that glob: see [`within`].
 fn within_entry(entry: &Entry, path: &str) -> bool {
+    if let Entry::File(file) = entry {
+        return path == file;
+    }
     if inside(entry.as_str(), path) {
         return true;
     }
@@ -143,9 +152,14 @@ fn covers(entry: &str, path: &str) -> bool {
             .any(|rest| matcher(rest).is_some_and(|rest| rest.is_match(path)))
 }
 
+/// Whether `path` is strictly inside `directory`, both taken as the paths they name.
+fn under(directory: &str, path: &str) -> bool {
+    path.strip_prefix(directory).is_some_and(|rest| rest.starts_with('/'))
+}
+
 /// Whether `path` is `entry` or inside it, both taken as the paths they name.
 fn inside(entry: &str, path: &str) -> bool {
-    entry.is_empty() || path == entry || path.strip_prefix(entry).is_some_and(|rest| rest.starts_with('/'))
+    entry.is_empty() || path == entry || under(entry, path)
 }
 
 /// [`NOTHING`], or, should a revision hold a path by that name, a longer one it doesn't.
@@ -160,13 +174,26 @@ fn nothing(files: &[String]) -> String {
 /// `scope` as the paths a revision whose files are `files` (repository-relative) holds: its files and directories as
 /// they are, whether or not the revision holds them, and each glob as the paths it matches there, a directory it
 /// matches named once for everything in it rather than file by file. Sorted, each once; a path inside another left
-/// out. A path a built-in's input names ([`Entry::Path`]) is never matched as a glob, so one the revision lacks holds
-/// nothing of it. A glob that matches nothing adds nothing, so a scope whose globs all do is [`NOTHING`]: the
+/// out. A path a built-in's input names ([`Entry::Path`], [`Entry::File`]) is never matched as a glob, so one the
+/// revision lacks holds nothing of it, and a file one the revision holds as a directory grants nothing. A glob that matches nothing adds nothing, so a scope whose globs all do is [`NOTHING`]: the
 /// extractor reads nothing, never everything.
 pub fn expand(scope: &[Entry], files: &[String]) -> Vec<String> {
+    expand_on(scope, files, &|_| false)
+}
+
+/// [`expand`] for a revision on disk, where `directory` says whether a path there is anything but a regular file: a
+/// [`Entry::File`] that is (a directory the revision's files are in, or one on disk) grants nothing, so every reader
+/// of the resolved scope, which holds what is inside each of its paths, reads nothing under it.
+pub fn expand_on(scope: &[Entry], files: &[String], directory: &dyn Fn(&str) -> bool) -> Vec<String> {
     let mut paths: Vec<String> = Vec::new();
     for entry in scope {
         let path = entry.as_str();
+        if let Entry::File(file) = entry {
+            if !files.iter().any(|listed| under(file, listed)) && !directory(file) {
+                paths.push(file.clone());
+            }
+            continue;
+        }
         // A declared path that looks like a glob but names what the revision holds is that path.
         if !entry.is_glob() || files.iter().any(|file| inside(path, file)) {
             paths.push(path.to_owned());
@@ -195,6 +222,12 @@ pub fn expand(scope: &[Entry], files: &[String]) -> Vec<String> {
         return vec![nothing(files)];
     }
     outermost
+}
+
+/// Whether a path (repository-relative) is anything but a regular file at `root`, the revision on disk, when there is
+/// one: a directory, a link or a special file there. A path it lacks is none of those.
+pub fn irregular_at(root: Option<&Path>) -> impl Fn(&str) -> bool + '_ {
+    move |path| root.is_some_and(|root| std::fs::symlink_metadata(root.join(path)).is_ok_and(|stat| !stat.is_file()))
 }
 
 /// A resolved `scope` with the build outputs the extractor is given (`{path}`, repository-relative): in its scope (they
@@ -301,6 +334,37 @@ mod tests {
             expand(&scope_of(&["obj/[old]/project.assets.json"]), &files),
             strings(&["obj/o/project.assets.json"])
         );
+    }
+
+    #[test]
+    fn a_file_a_built_in_names_holds_only_that_file() {
+        let file = [Entry::File("openapi.yaml".to_owned())];
+        assert!(within(&file, "openapi.yaml"));
+        assert!(!within(&file, "openapi.yaml/paths.yaml"));
+        // Held as a file, it is that file; held as a directory, it grants nothing.
+        assert_eq!(expand(&file, &strings(&["openapi.yaml", "src/a.ts"])), strings(&["openapi.yaml"]));
+        let directory = strings(&["openapi.yaml/paths.yaml", "src/a.ts"]);
+        let held = expand(&file, &directory);
+        assert_eq!(held, [NOTHING]);
+        assert!(directory.iter().all(|path| !holds(&held, path)));
+        // Missing from the revision's files, it stays, unless the revision on disk holds something else by its name.
+        assert_eq!(expand(&file, &strings(&["src/a.ts"])), strings(&["openapi.yaml"]));
+        assert_eq!(expand_on(&file, &strings(&["src/a.ts"]), &|path| path == "openapi.yaml"), [NOTHING]);
+        // A folder a built-in names holds what is in it.
+        let folder = [Entry::Path("drizzle".to_owned())];
+        assert!(within(&folder, "drizzle/0001_init.sql"));
+        assert_eq!(expand(&folder, &strings(&["drizzle/0001_init.sql"])), strings(&["drizzle"]));
+    }
+
+    #[test]
+    fn only_a_regular_file_on_disk_is_one() {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::write(root.path().join("file.json"), "{}").unwrap();
+        std::fs::create_dir(root.path().join("folder.json")).unwrap();
+        let irregular = irregular_at(Some(root.path()));
+        assert!(!irregular("file.json") && !irregular("missing.json"));
+        assert!(irregular("folder.json"));
+        assert!(!irregular_at(None)("folder.json"));
     }
 
     #[test]

@@ -565,13 +565,7 @@ pub fn effective_scope(definition: &Value) -> Option<Vec<Entry>> {
                 return None;
             }
             // Else the nested project itself, or at the repository's root the whole revision.
-            implied => implied.map(|implied| {
-                implied
-                    .unwrap_or_else(|| vec![crate::project::prefix().to_owned()])
-                    .into_iter()
-                    .map(Entry::Path)
-                    .collect()
-            }),
+            implied => implied.map(|implied| implied.unwrap_or_else(|| vec![Entry::Path(crate::project::prefix().to_owned())])),
         },
     };
     let Ok(mut resolved) = resolved else {

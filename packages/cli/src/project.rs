@@ -13,6 +13,8 @@ use anyhow::{Context, Result, bail, ensure};
 use serde_json::Value;
 use std::{path::Path, sync::OnceLock};
 
+use crate::runtime::scope::Entry;
+
 /// The definition directories, relative to a project.
 pub const DIRECTORIES: [&str; 2] = [".github/projections", ".projections"];
 
@@ -104,10 +106,12 @@ pub fn resolve(relative: &str) -> Result<String> {
 
 /// The files a built-in's inputs name, repository-relative, when it reads only
 /// those: the scope it applies when its definition declares none, or `None`.
+/// Each is the path it names ([`Entry::Path`]), or only that file when its
+/// input names a file ([`Entry::File`]).
 /// Fails when a path one of those inputs declares, a glob it leaves out of its
 /// scope included, holds a `\`, as no declared path may, or leaves the
 /// repository: a scope that can't apply is never widened to the whole revision.
-pub fn implied_scope(definition: &Value) -> Result<Option<Vec<String>>> {
+pub fn implied_scope(definition: &Value) -> Result<Option<Vec<Entry>>> {
     let Some(builtin) = crate::extractors::builtin(definition) else {
         return Ok(None);
     };
@@ -123,10 +127,17 @@ pub fn implied_scope(definition: &Value) -> Result<Option<Vec<String>>> {
             resolve(path).with_context(|| format!("{label} names {path}, which leaves the repository"))?;
         }
     }
-    let Some(named) = crate::extractors::scope(builtin, &definition["inputs"]) else {
+    let Some(named) = crate::extractors::scope_paths(builtin, &definition["inputs"]) else {
         return Ok(None);
     };
-    named.iter().map(|path| resolve(path)).collect::<Result<_>>().map(Some)
+    named
+        .into_iter()
+        .map(|named| {
+            let path = resolve(&named.path)?;
+            Ok(if named.file { Entry::File(path) } else { Entry::Path(path) })
+        })
+        .collect::<Result<_>>()
+        .map(Some)
 }
 
 /// Fails, naming the field, when a path a definition declares (its sources,

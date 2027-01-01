@@ -27,6 +27,8 @@
 mod failure;
 mod options;
 mod pipeline;
+#[cfg(feature = "scripts")]
+pub mod script;
 
 pub use options::{Options, options};
 pub use pipeline::{
@@ -36,7 +38,7 @@ pub use pipeline::{
 pub use tokei::LanguageType;
 
 use anyhow::Result;
-use projections_extractor_sdk::{Context, LabelFormat, extraction, label_format};
+use projections_extractor_sdk::{Context, LabelFormat, extraction, label_format, numbers};
 use serde_json::{Map, Value, json};
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
@@ -391,7 +393,8 @@ impl<'c> Statistics<'c> {
                 .take(MAX_EVIDENCE)
                 .map(|path| json!({"kind":"counted-file","source":path}))
                 .collect();
-            let mut data = json!({"language":language,"files":t.all.files,"code":t.all.code,"comment":t.all.comment,
+            // A language's name is text, a script's group's too: never read as a number.
+            let mut data = json!({"language":numbers::parse(&json!(language).to_string())?,"files":t.all.files,"code":t.all.code,"comment":t.all.comment,
                 "blank":t.all.blank,"lines":t.all.lines(),"bytes":t.bytes,
                 "testFiles":t.tests.files,"testCode":t.tests.code,"testComment":t.tests.comment,
                 "testBlank":t.tests.blank,"testLines":t.tests.lines(),

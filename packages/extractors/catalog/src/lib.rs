@@ -529,37 +529,61 @@ pub fn determinism(id: &str, inputs: &Value) -> Option<projections_extractor_sdk
 /// revision. Each is the path it names, never a glob, though it may hold a `[`
 /// or `{` (`obj/[old]/project.assets.json`): the runner never matches one as a
 /// pattern, and a glob input (a `jpa-schema` source with a wildcard) scopes
-/// nothing.
+/// nothing. [`scope_paths`] says which of them name a file only.
 pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
+    scope_paths(id, inputs).map(|named| named.into_iter().map(|named| named.path).collect())
+}
+
+/// A path of the scope a built-in extractor's inputs imply ([`scope_paths`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Named {
+    /// The path, relative to the project, as the input names it.
+    pub path: String,
+    /// Whether the input names a file only (a workflow, a document, a snapshot, restored assets), so the path holds
+    /// that file and nothing under a directory of the same name; else it may name a folder, which holds what is in it.
+    pub file: bool,
+}
+
+/// [`scope`], each path with whether its input names a file only ([`Named::file`]).
+pub fn scope_paths(id: &str, inputs: &Value) -> Option<Vec<Named>> {
     let paths = |value: &Value| -> Option<Vec<String>> {
         let paths: Vec<String> = match value {
             Value::String(path) => vec![path.clone()],
             Value::Array(items) => items.iter().map(|item| item.as_str().map(str::to_owned)).collect::<Option<_>>()?,
             _ => return None,
         };
+        // One that names the project itself (`./`, `././`) is `.`, so a file input that does names no file.
         let paths: Vec<String> = paths
             .into_iter()
             .map(|path| path.trim_start_matches("./").trim_end_matches('/').to_owned())
+            .map(|path| if path.is_empty() { ".".to_owned() } else { path })
             .collect();
-        (!paths.is_empty() && paths.iter().all(|path| !path.is_empty())).then_some(paths)
+        (!paths.is_empty()).then_some(paths)
     };
+    let files = |value: &Value| named(paths(value)?, true);
+    let files_or_folders = |value: &Value| named(paths(value)?, false);
     match id {
-        "github-actions-jobs" => paths(&inputs["workflowPath"]),
+        "github-actions-jobs" => files(&inputs["workflowPath"]),
         // A selected Prisma 8 schema may read a sibling JSON file or the only contract.json anywhere in the revision.
-        "prisma-schema" => inputs.get("snapshot").and_then(paths),
+        "prisma-schema" => inputs.get("snapshot").and_then(files),
         // Globs select files anywhere, so only named files and folders scope the sources.
-        "jpa-schema" => inputs.get("snapshot").and_then(paths).or_else(|| {
+        "jpa-schema" => inputs.get("snapshot").and_then(files).or_else(|| {
             inputs
                 .get("sources")
-                .and_then(paths)
-                .filter(|paths| !paths.iter().any(|path| path.contains(['*', '?'])))
+                .and_then(files_or_folders)
+                .filter(|named| !named.iter().any(|named| named.path.contains(['*', '?'])))
         }),
-        "nuget-dependencies" => paths(&inputs["assetsPaths"]),
-        "openrewrite-data-tables" => paths(&inputs["tables"]),
-        "openapi-spec" => paths(&inputs["document"]),
-        "drizzle-schema" => inputs.get("out").and_then(paths),
+        "nuget-dependencies" => files(&inputs["assetsPaths"]),
+        "openrewrite-data-tables" => files_or_folders(&inputs["tables"]),
+        "openapi-spec" => files(&inputs["document"]),
+        "drizzle-schema" => inputs.get("out").and_then(files_or_folders),
         _ => None,
     }
+}
+
+/// `paths`, each a file only when `file` says so.
+fn named(paths: Vec<String>, file: bool) -> Option<Vec<Named>> {
+    Some(paths.into_iter().map(|path| Named { path, file }).collect())
 }
 
 /// The inputs of the built-in extractor `id` that decide its scope, [`scope`] drawing it from them or

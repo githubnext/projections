@@ -4,8 +4,7 @@ runs:
   using: composite
   steps:
     # .oxfmtrc.json's schema is the one in the installed oxfmt package.
-    - uses: actions/setup-node@v6.5.0
-      with: {node-version-file: .node-version, cache: npm, cache-dependency-path: package-lock.json}
+    - uses: $/.github/actions/node
     - shell: bash
       run: npm ci --ignore-scripts --no-audit --no-fund
     # Remote schemas (SchemaStore and the others .dollarlint.toml allows), fetched at most once a day.

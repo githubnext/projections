@@ -1,8 +1,8 @@
 import {test as base, expect} from '@playwright/test'
 import {settled} from './settled.js'
-import type {Theme} from './smoke.spec.js'
+import type {ColorMode} from './smoke.spec.js'
 
-const test = base.extend<{theme: Theme}>({theme: ['light', {option: true}]})
+const test = base.extend<{colorMode: ColorMode}>({colorMode: ['light', {option: true}]})
 
 /**
  * Side by side arranges its two panes from the content's shape: a wide, short graph stacks them (Before above After,
@@ -19,7 +19,7 @@ const hysteresis = 1.15
 for (const ui of ['default'] as const) {
   test(`${ui} UI: side by side stacks wide content and keeps tall content left and right, for the larger fit`, async ({
     page,
-    theme,
+    colorMode,
   }, testInfo) => {
     test.skip(!['chromium-light', 'webkit-desktop'].includes(testInfo.project.name), 'the desktop projects cover the geometry')
     test.setTimeout(120_000)
@@ -28,7 +28,7 @@ for (const ui of ['default'] as const) {
     for (const story of stories) {
       await page.goto(
         new URL(
-          `iframe.html?id=${ui}-ui-renderers--${story}&viewMode=story&globals=theme:${theme}&args=initialMode:side-by-side`,
+          `iframe.html?id=${ui}-ui-renderers--${story}&viewMode=story&globals=colorMode:${colorMode}&args=initialMode:side-by-side`,
           process.env.PROJECTIONS_STORYBOOK_URL,
         ).href,
       )

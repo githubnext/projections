@@ -1,4 +1,5 @@
-// Decision 0114: cards keep apart at rest, and a moving card passes over others only drawn on top.
+// Cards keep apart at rest, and a moving card passes over others only drawn on top
+// (docs/guides/renderer-kit-scope-switches.md#a-moving-card-passes-over-the-others-on-top).
 
 /** Pixels two boxes must overlap by on both axes to overlap: less is a shared edge, or rounding. */
 const overlapSlack = 1
@@ -17,7 +18,7 @@ export interface StackedCard {
   order: number
   /**
    * Whether a view change carries it out of a fold's card or into one (`data-fold-travel`). Such a card is present at
-   * one end only yet travels, which 0114 doesn't settle, so it is exempt from stacking until it is
+   * one end only yet travels, which the rule doesn't settle, so it is exempt from stacking until it is
    * (https://github.com/githubnext/projections/issues/1992).
    */
   foldTravel?: boolean
@@ -62,7 +63,7 @@ const awayFrom = (box: Box, rest: Box | undefined) =>
   Math.max(carried([rest.left, rest.right], [box.left, box.right]), carried([rest.top, rest.bottom], [box.top, box.bottom])) > movingSlack
 
 /**
- * Decision 0114: a moving card may pass over other cards only drawn on top. `frames` are one or more moves' frames in
+ * A moving card may pass over other cards only drawn on top. `frames` are one or more moves' frames in
  * the order they play (a comparison's by progress, a scope switch's step by step), with their visible cards; `rest`
  * says which are at rest (either end of a comparison, a held step, a scope's settled layout), and the frames between
  * two at rest are one move.
@@ -92,17 +93,22 @@ export function stackingFailures(frames: readonly StackedFrame[], rest: (frame: 
     if (resting[index]) last = new Map(frame.cards.map(card => [keyOf(card), onScreen(frame, card)]))
     restsAfter[index] = last
   }
+  // Where each frame draws each card on screen, by key.
+  const placed = frames.map(frame => new Map(frame.cards.map(card => [keyOf(card), onScreen(frame, card)])))
+  // A card present at both ends of the move is moving when it is away from both, or on its way: carried since the frame
+  // before or until the frame after (a card passing back through where it rests is still moving).
   const moving = (index: number, card: StackedCard) => {
-    const frame = frames[index],
+    const key = keyOf(card),
+      box = placed[index]?.get(key),
       before = restsBefore[index],
       after = restsAfter[index]
-    return (
-      frame !== undefined &&
-      before?.has(keyOf(card)) === true &&
-      after?.has(keyOf(card)) === true &&
-      awayFrom(onScreen(frame, card), before.get(keyOf(card))) &&
-      awayFrom(onScreen(frame, card), after.get(keyOf(card)))
-    )
+    const near = (other: number, at: Box) => {
+      const there = placed[other]?.get(key)
+      return there !== undefined && awayFrom(at, there)
+    }
+    if (box === undefined || before?.has(key) !== true || after?.has(key) !== true) return false
+    else if (awayFrom(box, before.get(key)) && awayFrom(box, after.get(key))) return true
+    else return near(index - 1, box) || near(index + 1, box)
   }
   // The frames between two at rest are one move: the cards that move at any point in it, by move.
   const moveOf: number[] = []

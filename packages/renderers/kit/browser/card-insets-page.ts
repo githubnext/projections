@@ -6,7 +6,7 @@ import {createElement as h, type ReactNode} from 'react'
 import {flushSync} from 'react-dom'
 import {createRoot} from 'react-dom/client'
 import {cardInsets, type CardInsets} from '@githubnext/projections-renderer-testing'
-import {offCentreLabels} from '../../testing/src/measure/labels.js'
+import {offCenterLabels} from '../../testing/src/measure/labels.js'
 import {Chip} from '../src/react/chip.js'
 import {Chips} from '../src/react/chips.js'
 import {Fact, Facts, ValueList} from '../src/react/facts.js'
@@ -30,7 +30,7 @@ declare global {
   var showCardInsets: (comparing: boolean) => void
   var showNameCards: () => void
   var showBlankFoot: () => void
-  var offCentre: () => ReturnType<typeof offCentreLabels>
+  var offCentre: () => ReturnType<typeof offCenterLabels>
 }
 
 const noop = () => undefined
@@ -175,7 +175,7 @@ globalThis.showNameCards = () =>
       ),
     ),
   )
-globalThis.offCentre = () => offCentreLabels()
+globalThis.offCentre = () => offCenterLabels()
 
 /**
  * A card ending in a renderer's own block held taller than its one line (a 20px line in a block at least 32px tall), so

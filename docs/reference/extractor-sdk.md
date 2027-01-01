@@ -419,6 +419,62 @@ pub const TOKENS_NEED_ESTIMATOR: &str = "{function} needs the definition to name
 
 Said when tokens were estimated with the definition's estimator, and the definition names none.
 
+### `contract::messages::WELL_FORMED_DECLARATIONS`
+
+```rust
+pub const WELL_FORMED_DECLARATIONS: &str = "Extraction is not well formed: {path} must be an array of objects"
+```
+
+Said when an extraction the harness reads has `volatile` or `presentation` declarations that aren't an array of objects.
+
+### `contract::messages::WELL_FORMED_ITEM_FIELD`
+
+```rust
+pub const WELL_FORMED_ITEM_FIELD: &str = "Extraction is not well formed: {item} has no field {field}"
+```
+
+Said when an item of an extraction the harness reads has a field the extraction schema does not define.
+
+### `contract::messages::WELL_FORMED_MISSING_INPUT`
+
+```rust
+pub const WELL_FORMED_MISSING_INPUT: &str = "Extraction is not well formed: {path} must be a nonblank path of at most 1024 Unicode scalar values, without NUL"
+```
+
+Said when a missing input of an extraction the harness reads isn't a nonblank string of at most 1024 Unicode scalar values without NUL.
+
+### `contract::messages::WELL_FORMED_MISSING_INPUT_COUNT`
+
+```rust
+pub const WELL_FORMED_MISSING_INPUT_COUNT: &str = "Extraction is not well formed: /missingInputs names at most 256 paths, not {count}"
+```
+
+Said when an extraction the harness reads names more than 256 missing inputs.
+
+### `contract::messages::WELL_FORMED_MISSING_INPUT_TWICE`
+
+```rust
+pub const WELL_FORMED_MISSING_INPUT_TWICE: &str = "Extraction is not well formed: /missingInputs names {input} more than once"
+```
+
+Said when an extraction the harness reads names one missing input more than once.
+
+### `contract::messages::WELL_FORMED_NESTING`
+
+```rust
+pub const WELL_FORMED_NESTING: &str = "Extraction JSON nesting exceeds 50 levels"
+```
+
+Said when an extraction the harness reads nests a value deeper than 50 levels, the document being level 0.
+
+### `contract::messages::WELL_FORMED_NUMBER`
+
+```rust
+pub const WELL_FORMED_NUMBER: &str = "Extraction is not well formed: {path} is a number beyond ±9007199254740991"
+```
+
+Said when an extraction the harness reads holds a number beyond the safe integers outside free-form data, where none is written exactly.
+
 ### `contract::PROTOCOL_VERSION`
 
 ```rust
@@ -471,6 +527,70 @@ The variables that turn ecosystem tools' downloads off, which the runner sets fo
 renderer build when it is offline, and which `crate::Context::environment` passes on to the tools an extractor
 runs. Best effort outside a container: a tool that reads none of them still reaches the network.
 
+### `programs::GIT`
+
+```rust
+pub const GIT: &str = "git"
+```
+
+Git, which each language's SDK runs by name to read a commit from Git objects (`repository.mode` `git-objects`).
+
+### `programs::GIT_NEEDED`
+
+```rust
+pub const GIT_NEEDED: &str = "Could not start git, which reading the revision needs: there is no git on PATH outside the repository"
+```
+
+What a run reading a commit from Git objects fails with when no `git` is found on `PATH` outside the repository.
+
+### `programs::GIT_VARIABLE`
+
+```rust
+pub const GIT_VARIABLE: &str = "PROJECTIONS_GIT"
+```
+
+The variable a bridge gives its program the absolute path of the Git found outside the repository in, which each
+language's SDK starts Git by when it is set, so no lookup by name (one that searches the working directory first, as
+Windows' does) ever chooses it. `NO_GIT` when the program runs Git by name and none was found: each SDK then fails
+whatever needs Git, never running one by name. Unset, an SDK run another way finds `git` on `PATH`.
+
+### `programs::NO_CURRENT_DIRECTORY`
+
+```rust
+pub const NO_CURRENT_DIRECTORY: &str = "NoDefaultCurrentDirectoryInExePath"
+```
+
+The variable whose presence stops Windows' own lookup of a bare name (`CreateProcessW`, and libuv's from 1.48)
+searching the working directory first: set for whatever else a bridge's program runs by name.
+
+### `programs::NO_GIT`
+
+```rust
+pub const NO_GIT: &str = "-"
+```
+
+`GIT_VARIABLE`'s value when no Git was found outside the repository: a value no path is, and never empty, which
+Windows may drop from an environment.
+
+### `programs::NO_SEARCH_PATH`
+
+```rust
+pub const NO_SEARCH_PATH: &str = _
+```
+
+The search path a child is given when no directory is left to search: on Unix `/dev/null`, an absolute path that is
+never a directory, so each lookup by name fails and moves on, where an empty `PATH` would search the directory the
+child runs in; on Windows empty, which searches no directory once `NoDefaultCurrentDirectoryInExePath` keeps the
+working directory out.
+
+### `programs::UNSAFE_PATH`
+
+```rust
+pub const UNSAFE_PATH: &str = "A program the built-in's program runs by name isn't safe to run from PATH: remove what the error names from PATH"
+```
+
+What a run fails with when a program its program runs by name would be another file than the one found.
+
 ### `programs::WINDOWS_EXTENSIONS`
 
 ```rust
@@ -480,6 +600,17 @@ pub const WINDOWS_EXTENSIONS: [&str; 4] = _
 The extensions a bare name is found with on Windows, in the order they're tried: `PATHEXT`'s usual order, pinned so
 the inherited `PATHEXT` doesn't change which file runs. Batch files (`.bat`, `.cmd`), such as `elixir.bat` and
 `npm.cmd`, run through Rust's own spawning, which escapes each argument for `cmd.exe`.
+
+### `runner_globs::MAX_ALTERNATES_DEPTH`
+
+```rust
+pub const MAX_ALTERNATES_DEPTH: usize = 124
+```
+
+The deepest that alternatives (`{a,b}`) which write something may nest in a glob. globset writes each as two nested
+levels of a regular expression, whose parser takes 250 at most, so it compiles none nested 125 deep. A group whose
+branches write nothing (`{}`, `{,}`) is left out of the expression, so it doesn't count. Every extractor SDK's port of
+the runner's scope globs holds the same limit, and the `scope-globs` conformance cases check it.
 
 ### `TOOLCHAIN_CACHES`
 
@@ -615,63 +746,6 @@ pub fn item_id(kind: &str, parts: &[&str]) -> String
 
 The ID of an item of `kind`: `<kind>:` and its percent-encoded `parts`, joined with `/`.
 
-### `execute`
-
-```rust
-pub fn execute(cx: &Context, cwd: &Path, argv: Vec<String>, stdin: Option<&str>, overrides: BTreeMap<String, String>, requires_trust: bool, purpose: Option<&str>) -> Result<String>
-```
-
-Runs a tool with the base environment, the definition's granted variables and
-`overrides`, after checking trust when `requires_trust`, and returns its stdout.
-A failure's summary leads with `purpose`, as `ToolCommand::purpose` says.
-
-Deprecated: use `Context::tool`. `argv`'s first part is the program, and the rest its `args`:
-
-```no_run
-# use std::{collections::BTreeMap, path::Path};
-# fn migrated(cx: &projections_extractor_sdk::Context, cwd: &Path, argv: Vec<String>, stdin: Option<&str>,
-#     overrides: BTreeMap<String, String>, requires_trust: bool, purpose: Option<&str>) -> anyhow::Result<String> {
-let (program, args) = argv.split_first().expect("a program");
-let mut command = cx.tool(program).args(args).dir(cwd).envs(overrides).purpose(purpose.unwrap_or_default());
-if let Some(stdin) = stdin {
-    command = command.stdin(stdin);
-}
-if !requires_trust {
-    command = command.skip_trust_check();
-}
-let stdout = command.run()?.stdout;
-# Ok(stdout)
-# }
-```
-
-### `execute_reporting`
-
-```rust
-pub fn execute_reporting(cx: &Context, cwd: &Path, argv: Vec<String>, stdin: Option<&str>, overrides: BTreeMap<String, String>, requires_trust: bool, purpose: Option<&str>) -> Result<String>
-```
-
-`execute` without its generic tool-installation advice, for helpers whose own
-error output already says what is missing.
-
-Deprecated: use `Context::tool` as for `execute`, ending in `ToolCommand::run_reporting`:
-
-```no_run
-# use std::{collections::BTreeMap, path::Path};
-# fn migrated(cx: &projections_extractor_sdk::Context, cwd: &Path, argv: Vec<String>, stdin: Option<&str>,
-#     overrides: BTreeMap<String, String>, requires_trust: bool, purpose: Option<&str>) -> anyhow::Result<String> {
-let (program, args) = argv.split_first().expect("a program");
-let mut command = cx.tool(program).args(args).dir(cwd).envs(overrides).purpose(purpose.unwrap_or_default());
-if let Some(stdin) = stdin {
-    command = command.stdin(stdin);
-}
-if !requires_trust {
-    command = command.skip_trust_check();
-}
-let stdout = command.run_reporting()?.stdout;
-# Ok(stdout)
-# }
-```
-
 ### `exported`
 
 ```rust
@@ -773,7 +847,7 @@ pub fn label_parts(item: Value, parts: &[(LabelFormat, &str)]) -> Value
 
 Sets an item's label from runs of code and text (`labelParts`), and
 returns it: the label is the runs joined. Empty runs are dropped and
-neighbours in one format joined; a label of one format is declared whole
+neighbors in one format joined; a label of one format is declared whole
 (`labelFormat`) instead, and an empty one not at all.
 
 ### `link_beneath`
@@ -803,6 +877,26 @@ pub fn big_integer(value: &Value) -> Option<&str>
 ```
 
 The digits of an integer past 64 bits, which `parse` keeps as a marked string; `None` for any other value.
+
+### `numbers::literal`
+
+```rust
+pub fn literal(value: &Value) -> Value
+```
+
+`value`, in the form `parse` reads (a document parsed with `parse_yaml`, say), as literal JSON: each string as its
+document wrote it, and an integer past 64 bits as the nearest number JSON holds, which for one past any float's
+range is the largest float of its sign. Each value is converted alone, so one such integer leaves the rest literal.
+
+### `numbers::mark_data`
+
+```rust
+pub fn mark_data(entities: &mut [Value])
+```
+
+Each of `entities`' `data`, built of literal strings (names and versions a lockfile parser of its own read), in the
+form `parse` reads, which the extraction's writer writes: a string that starts with the integer mark gains a second
+one, so it's written as it was read, never as a number.
 
 ### `numbers::parse`
 
@@ -971,8 +1065,57 @@ absolute path to a file Rust would start as it is, whose location is outside `ex
 pub fn beyond(directory: &Path, excluded: &[&Path]) -> bool
 ```
 
-Whether `directory`, as named and with its links resolved, is outside every one of `excluded`. Not when either
-can't be resolved.
+Whether `directory`, as named and with its links resolved, is outside every one of `excluded` and every checkout of
+their repositories. Not when either can't be resolved.
+
+### `programs::checkouts`
+
+```rust
+pub fn checkouts(git: &Path) -> Vec<PathBuf>
+```
+
+The checkouts of the Git directory `git`, any of its repository's (a worktree's own, `.git/worktrees/<name>`, too):
+the one holding the `.git` it, or its common directory (`commondir`), is in or under (a submodule's is in its
+superproject's `.git/modules`), each one the common directory's `core.worktree` names (a submodule's own), in its
+`config` or its `config.worktree` (which Git reads under `extensions.worktreeConfig`; read either way, since
+excluding more is safe), and the common directory's linked worktrees (each `worktrees/<name>/gitdir` names the
+`.git` file at the top of one, and its own `config.worktree` may name another). When `git`'s common directory is
+elsewhere, `git`'s own configs and `worktrees` are read too. The files a config includes aren't read: a checkout
+only they name is found from its own `.git`, if it has one (`super::kept_directories`).
+
+### `programs::child_path`
+
+```rust
+pub fn child_path(environment: &BTreeMap<String, String>, programs: &[&str], excluded: &[&Path], windows: bool) -> Result<ChildPath>
+```
+
+What a child given `environment` searches for programs it runs by name: the absolute directories of its search path
+(`super::path_of`) outside `excluded` (`kept_directories`), those holding `programs` first, each found there as
+`search` finds it (on `windows` only as an `.exe`), all in the search path's order. A program not found has no
+directory of its own first. Fails when, from those directories, another file of a program's name would run first, as
+the child's lookup finds one: on `windows` its name with `.com` or `.exe`, a link or a directory too, since Node tries
+`.com` before `.exe`; elsewhere an executable one, such as a link into the repository beside another program.
+
+### `programs::confine`
+
+```rust
+pub fn confine(cx: &Context, environment: &mut BTreeMap<String, String>, programs: &[&str]) -> Result<ChildPath>
+```
+
+Gives `environment`, which a bridge starts its program (or that program's version probe) with, the search path that
+program runs `programs` and anything else by name from (`child_path`), outside the examined repository
+(`repository_directories`), as its only `PATH`; and the file each was found as. When the revision is read from Git objects and `programs` names `GIT`, fails unless Git
+was found, as the program's SDK would fail without it.
+
+### `programs::drive_relative`
+
+```rust
+pub fn drive_relative(program: &str, windows: bool) -> bool
+```
+
+Whether `program` names, on `windows`, a path from a drive's current directory: a drive with no root after it
+(`C:tool`, `C:dir\tool`), which Windows reads from the current directory this process keeps for that drive. A drive
+with its root (`C:\tool`), a UNC or verbatim path, and any path elsewhere, isn't.
 
 ### `programs::enclosing_checkout`
 
@@ -986,6 +1129,21 @@ The nearest directory at or above `path` whose `.git` Git would take for a check
 When there is none, the highest one holding any `.git` at all, since excluding too much is safe and too little isn't;
 `path` itself only when no directory above it holds a `.git`.
 
+### `programs::excluded_from`
+
+```rust
+pub fn excluded_from(places: &[&Path], here: Option<&Path>) -> Vec<PathBuf>
+```
+
+The directories a program started without trust is never found in, nor named by a path in, for a tool that runs
+among `places` (the examined repository's directories, the revision's workspace and the directory it runs in) by a
+process running in `here`: each of them, `here`, and the checkout each is in (`super::enclosing_checkout`). An
+extractor's runner passes its own directory whether or not it is in a checkout, since it runs in the revision's
+project directory, or a copy of it with no `.git` when its program comes from another revision. The CLI's runner, run
+from wherever its command is, passes its own directory only when it is in a checkout (`in_checkout`): a directory in
+no checkout (the user's home, where the command was run from with `-C`) holds no repository, and excluding it would
+pass over the machine's programs in it.
+
 ### `programs::has_directory`
 
 ```rust
@@ -994,6 +1152,35 @@ pub fn has_directory(program: &str) -> bool
 
 Whether `program` names a path with a directory in it, by this platform's separators (`.venv/bin/python`, or
 `.venv\Scripts\python.exe` on Windows): one found from where it runs, not on `PATH`.
+
+### `programs::in_checkout`
+
+```rust
+pub fn in_checkout(here: &Path) -> bool
+```
+
+Whether a `.git` of any kind is at or above `here`: whether it is in a checkout, as excluding too much is safe.
+
+### `programs::interpreter`
+
+```rust
+pub fn interpreter(program: &str, path: &OsStr, windows: bool, excluded: &[&Path]) -> Result<PathBuf, NoInterpreter>
+```
+
+The interpreter `program`, a name without a directory, is on `path`: the first file named as
+`interpreter_file_name` says in an absolute directory of `path`, in order, that `super::admissible` approves
+outside `excluded`. A relative directory, which names a different directory from each place a program runs, is passed
+over. When there is none, the same files that may run, with nothing excluded, say why (`NoInterpreter`).
+
+### `programs::interpreter_file_name`
+
+```rust
+pub fn interpreter_file_name(program: &str, windows: bool) -> String
+```
+
+The file an interpreter `program` names in each directory of a search path: on `windows` `program.exe`, unless it
+already ends in `.exe`, as an interpreter there is an executable, never the batch file or extensionless shell script
+a version manager's shim directory holds under its name; elsewhere `program` itself.
 
 ### `programs::is_bare`
 
@@ -1005,15 +1192,112 @@ Whether `program` is a bare name: one file name, with neither a directory, a dri
 Windows) nor an extension (`elixir`, `npm`), which a search path finds, on Windows with one of
 `WINDOWS_EXTENSIONS`. As Rust's own lookup reads it, any dot gives a name its extension, so `.cmd` has one.
 
+### `programs::is_batch`
+
+```rust
+pub fn is_batch(program: &str) -> bool
+```
+
+Whether `program` is a batch file as Rust's spawning reads its name: ending in `.bat` or `.cmd`, in any case, a file
+named only that (`.cmd`) too, with the trailing dots and spaces Windows drops from a file name (`tool.cmd.`) dropped
+first.
+
 ### `programs::kept_directories`
 
 ```rust
 pub fn kept_directories(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<PathBuf>
 ```
 
-The directories of the search path `path` a program started without trust may search: the absolute ones outside every
-one of `excluded`, as named and with their links resolved, on `windows` without regard to case; none when one of
-`excluded` can't be resolved.
+The directories of the search path `path` a program started without trust may search: the absolute ones outside
+every one of `excluded` and every checkout of their repositories, as named and with their links resolved, on
+`windows` without regard to case; none when one of `excluded` can't be resolved. Only directories are kept out: a
+kept directory may still hold a link into the repository that the user made, such as `npm link`'s, and a program run
+by that name runs it (`projections doctor` lists them: `links_into`).
+
+### `programs::links_into`
+
+```rust
+pub fn links_into(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<(PathBuf, PathBuf, Held)>
+```
+
+Each link in a directory of the search path `path` that a program started without trust may search
+(`super::kept_directories`) whose target is inside one of `excluded` or a checkout of their repositories, or can't
+be shown to be outside them, with the target and which (`Held`): as it resolves (for one that doesn't, as far as
+the path it names resolves, its links and `..`, the rest as named), or else as the link names it, one shown to be
+inside first. A link to a directory isn't one, as it runs nothing; nor is one that names
+nothing to read, such as a Windows app execution alias, nor a file that isn't a link, which no search path lookup
+can tell from any other installed program.
+
+### `programs::named_path`
+
+```rust
+pub fn named_path(program: &str, from: &Path, excluded: &[&Path]) -> Result<PathBuf, Refused>
+```
+
+The file a process without trust starts for `program`, a path with a directory (`bin/tool`, `/opt/tool/bin/tool`):
+the path it names from `from`, the directory the process runs in (itself resolved as the system resolves it), with its
+directory resolved as the system resolves it (links first, then `..`, so `link/../tool` is the file beside where `link` leads) and its own name kept (a
+virtual environment's `python`, a link, keeps its name). It starts only when that file is `admissible` outside
+`excluded` (the examined repository, the directory the process runs in, and the checkouts each is in), as named and
+with its links resolved, on Windows without regard to case, and when the path as written, its `.` and `..` steps
+taken from its text (`lexical`), isn't inside them either. One inside them names a program the repository chose, so
+it never starts without trust, however it is reached (a relative path, `..`, an absolute path or a link); nor does one
+that isn't a file this process may start, one whose last step isn't a name (`.`, `..`), one whose directory or `from`
+can't be resolved, or, on Windows, one with a drive but no root (`drive_relative`), which names a file from this process's
+directory on that drive, not from `from`. Starting the file returned starts what was checked.
+
+### `programs::or_no_search_path`
+
+```rust
+pub fn or_no_search_path(joined: String) -> String
+```
+
+`joined`, a search path for a child, or `NO_SEARCH_PATH` when it names no directory.
+
+### `programs::path_of`
+
+```rust
+pub fn path_of(environment: &BTreeMap<String, String>, windows: bool) -> Option<OsString>
+```
+
+The search path `environment` gives a child process: on `windows`, whose variable names ignore case, the last of
+its spellings (`PATH`, `Path`) in the map's order, which is the one the child sees, since a later one replaces an
+earlier; elsewhere `PATH` alone, as `Path` is another variable there.
+
+### `programs::repository_directories`
+
+```rust
+pub fn repository_directories(cx: &Context) -> Vec<PathBuf>
+```
+
+The directories holding the examined repository, canonical: its root and the working checkout, where there are any
+on disk, and, for a commit read from Git objects, its Git directory and every checkout of it; and the checkout this
+process runs in (`repository_directories_from`). A program a built-in starts without trust, or one that program
+runs by name (`super::confine`), is never found inside them.
+
+### `programs::repository_directories_from`
+
+```rust
+pub fn repository_directories_from(cx: &Context, here: Option<&Path>) -> Vec<PathBuf>
+```
+
+`repository_directories`, for a process running in `here`: with the checkout `here` is in, as Git finds it
+(`super::enclosing_checkout`), as the SDK finds its own Git. A commit read from Git objects may not name it, such as
+one whose Git directory is elsewhere (`git init --separate-git-dir`); the runner starts an extractor in the
+repository's checkout, wherever the command was run from (`-C`), so `here` is in it. Only when a `.git` is at or
+above `here`: a directory in no checkout (the user's home, say) holds no repository, and excluding it would pass
+over the machine's programs in it.
+
+### `programs::runs_as_written`
+
+```rust
+pub fn runs_as_written(program: &str, windows: bool) -> bool
+```
+
+Whether `program` runs as written rather than being found on a search path: a path with a directory
+(`has_directory`), or on `windows` one with a drive or a stream (`C:tool`, `tool.exe::$DATA`), which Windows reads
+as a path. The runner, the SDK's tool runner and `projections doctor` all ask this, so they agree on which names
+they look for.
 
 ### `programs::search`
 
@@ -1022,13 +1306,13 @@ pub fn search(program: &str, path: &OsStr, windows: bool, excluded: Option<&[&Pa
 ```
 
 The file `program` runs as from the search path `path`, if any: on `windows`, a bare name with each of
-`WINDOWS_EXTENSIONS` in turn in each directory, and a name with an extension as it is; elsewhere, the name as it is.
-On `windows`, a file Rust wouldn't start as found is passed over: one beside an `.exe` of its own name plus `.exe`
-(`tool.cmd` beside `tool.cmd.exe`), which Rust tries first; elsewhere, so is a file without an execute bit, which the
-system's lookup passes over too. With `excluded` (the examined repository and the
-directory a process runs in), a relative directory of `path` is passed over, and so is a file that is, or whose
-directory is, in one of `excluded`, as named or with its links resolved, or whose location can't be resolved; and
-when one of `excluded` can't be resolved, nothing is found.
+`WINDOWS_EXTENSIONS` in turn in each directory, and a name with an extension as it is; elsewhere, the name as it
+is. On `windows`, a file Rust wouldn't start as found is passed over: one beside an `.exe` of its own name plus
+`.exe` (`tool.cmd` beside `tool.cmd.exe`), which Rust tries first; elsewhere, so is a file without an execute bit,
+which the system's lookup passes over too. With `excluded` (the examined repository and the directory a process runs
+in), a relative directory of `path` is passed over, and so is a file that is, or whose directory is, in one of
+`excluded` or a checkout of their repositories, as named or with its links resolved, or whose location can't be
+resolved; and when one of `excluded` can't be resolved, nothing is found.
 
 ### `programs::within`
 
@@ -1342,6 +1626,32 @@ pub fn run_with(summaries: Summaries, extractor: &str, collect: impl FnOnce(&Con
 
 `run`, its failure's summary as `summaries` says: `Summaries::Messages` designates the error's messages for
 output, and you then keep them free of tool output and secrets.
+
+### `runner_globs::glob`
+
+```rust
+pub fn glob(glob: &str) -> Result<Glob>
+```
+
+`glob` as the runner builds it, or why it can't: it doesn't parse, its alternatives nest deeper than
+`MAX_ALTERNATES_DEPTH`, or its regular expression nests deeper than globset's regex parser takes.
+
+### `runner_globs::matcher`
+
+```rust
+pub fn matcher(glob: &str) -> Option<GlobMatcher>
+```
+
+`glob` as a matcher, or `None` when `glob` can't build it.
+
+### `runner_globs::or_literal`
+
+```rust
+pub fn or_literal(glob: &str) -> Result<Glob>
+```
+
+`glob` as `glob` builds it, else, when it nests too deep, the path it names, which only that path matches. A glob
+that doesn't parse is still an error.
 
 ### `schema::api::class`
 
@@ -1715,6 +2025,13 @@ The shared protocol messages, each with `{placeholder}`s the SDK fills.
 | `STAGE_MISSING` | `` pub const STAGE_MISSING: &str = "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}" `` | Said when a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't have. |
 | `SUBJECT_ABSENT_WITH_ITEMS` | `pub const SUBJECT_ABSENT_WITH_ITEMS: &str = "None of the extractor's subject exists at the revision ({missing}), but its extraction has items; return none when its subject is absent"` | Said when no subject anchor exists, and the extraction has items. |
 | `TOKENS_NEED_ESTIMATOR` | `pub const TOKENS_NEED_ESTIMATOR: &str = "{function} needs the definition to name a token estimator: add \"tokens\": {\"estimator\": \"1\"} to it"` | Said when tokens were estimated with the definition's estimator, and the definition names none. |
+| `WELL_FORMED_DECLARATIONS` | `pub const WELL_FORMED_DECLARATIONS: &str = "Extraction is not well formed: {path} must be an array of objects"` | Said when an extraction the harness reads has `volatile` or `presentation` declarations that aren't an array of objects. |
+| `WELL_FORMED_ITEM_FIELD` | `pub const WELL_FORMED_ITEM_FIELD: &str = "Extraction is not well formed: {item} has no field {field}"` | Said when an item of an extraction the harness reads has a field the extraction schema does not define. |
+| `WELL_FORMED_MISSING_INPUT` | `pub const WELL_FORMED_MISSING_INPUT: &str = "Extraction is not well formed: {path} must be a nonblank path of at most 1024 Unicode scalar values, without NUL"` | Said when a missing input of an extraction the harness reads isn't a nonblank string of at most 1024 Unicode scalar values without NUL. |
+| `WELL_FORMED_MISSING_INPUT_COUNT` | `pub const WELL_FORMED_MISSING_INPUT_COUNT: &str = "Extraction is not well formed: /missingInputs names at most 256 paths, not {count}"` | Said when an extraction the harness reads names more than 256 missing inputs. |
+| `WELL_FORMED_MISSING_INPUT_TWICE` | `pub const WELL_FORMED_MISSING_INPUT_TWICE: &str = "Extraction is not well formed: /missingInputs names {input} more than once"` | Said when an extraction the harness reads names one missing input more than once. |
+| `WELL_FORMED_NESTING` | `pub const WELL_FORMED_NESTING: &str = "Extraction JSON nesting exceeds 50 levels"` | Said when an extraction the harness reads nests a value deeper than 50 levels, the document being level 0. |
+| `WELL_FORMED_NUMBER` | `pub const WELL_FORMED_NUMBER: &str = "Extraction is not well formed: {path} is a number beyond ±9007199254740991"` | Said when an extraction the harness reads holds a number beyond the safe integers outside free-form data, where none is written exactly. |
 
 ### `database`
 
@@ -1862,6 +2179,12 @@ pub use projections_extractor_sdk::contract::MAX_WARNINGS;
 
 The most warnings one extraction reports; the rest are dropped.
 
+### `MessageArg`
+
+```rust
+pub use projections_engine::messages::Arg;
+```
+
 ### `numbers`
 
 ```rust
@@ -1882,6 +2205,8 @@ document says (a YAML manifest's `maximum: 9223372036854775807`) as it is.
 | Member | Signature | Description |
 |---|---|---|
 | `big_integer` | `pub fn big_integer(value: &Value) -> Option<&str>` | The digits of an integer past 64 bits, which `parse` keeps as a marked string; `None` for any other value. |
+| `literal` | `pub fn literal(value: &Value) -> Value` | `value`, in the form `parse` reads (a document parsed with `parse_yaml`, say), as literal JSON: each string as its document wrote it, and an integer past 64 bits as the nearest number JSON holds, which for one past any float's range is the largest float of its sign. Each value is converted alone, so one such integer leaves the rest literal. |
+| `mark_data` | `pub fn mark_data(entities: &mut [Value])` | Each of `entities`' `data`, built of literal strings (names and versions a lockfile parser of its own read), in the form `parse` reads, which the extraction's writer writes: a string that starts with the integer mark gains a second one, so it's written as it was read, never as a number. |
 | `parse` | `pub fn parse(source: &str) -> Result<Value>` | `source` as JSON, every integer exact: past 64 bits, its digits as a marked string (`big_integer`). A string value that starts with the mark gains a second one, which `string`, `text` and the extraction's writer remove. |
 | `read_written` | `pub fn read_written(extraction: &mut Value)` | An extraction another SDK's writer wrote, as an extractor holds it: what a program in another language that an extractor runs writes (a Python, Go or .NET built-in's), read back before the extractor's own writer, `crate::Context::finish`, writes it again. Each value of its items' `data` and its `metadata` is read as a replayed generated value is: each exact number as the number it is, each escaped key with one `~` less, and each string that starts with the mark given a second one. So the extraction is written as that writer wrote it, its exact numbers never escaped as real objects. Anything but an object is left as it is. |
 | `read_written_value` | `pub fn read_written_value(value: Value) -> Value` | A value a writer wrote, whole, as an extractor holds it (`read_written` for one value rather than an extraction's free-form data): for a document a writer wrote that an extractor puts inside its own data, such as a saved extraction or comparison it embeds, which `crate::Context::finish` then writes again as that writer wrote it. |
@@ -1951,16 +2276,46 @@ How a program is found on a search path when the examined repository mustn't cho
 directory or one the caller excludes (the repository, the revision's workspace, the directory it runs in), by its
 absolute path, and on Windows with a pinned extension order. The runner finds the programs it starts without trust
 with it, and an extractor finds the Git it reads the revision with (`crate::Context`), so both keep the same rules.
+A bridge that starts a program written in another language gives it a search path of only the directories of the
+programs that program runs by name, each found by the same rules (`confine`). A program named by a path starts
+without trust only outside the same directories, by the absolute path checked (`named_path`).
 
 | Member | Signature | Description |
 |---|---|---|
 | `admissible` | `pub fn admissible(file: &Path, excluded: &[&Path]) -> bool` | Whether `file`, found earlier, is still one a process without trust would start outside `excluded` (`search`): an absolute path to a file Rust would start as it is, whose location is outside `excluded`. |
-| `beyond` | `pub fn beyond(directory: &Path, excluded: &[&Path]) -> bool` | Whether `directory`, as named and with its links resolved, is outside every one of `excluded`. Not when either can't be resolved. |
+| `beyond` | `pub fn beyond(directory: &Path, excluded: &[&Path]) -> bool` | Whether `directory`, as named and with its links resolved, is outside every one of `excluded` and every checkout of their repositories. Not when either can't be resolved. |
+| `checkouts` | `pub fn checkouts(git: &Path) -> Vec<PathBuf>` | The checkouts of the Git directory `git`, any of its repository's (a worktree's own, `.git/worktrees/<name>`, too): the one holding the `.git` it, or its common directory (`commondir`), is in or under (a submodule's is in its superproject's `.git/modules`), each one the common directory's `core.worktree` names (a submodule's own), in its `config` or its `config.worktree` (which Git reads under `extensions.worktreeConfig`; read either way, since excluding more is safe), and the common directory's linked worktrees (each `worktrees/<name>/gitdir` names the `.git` file at the top of one, and its own `config.worktree` may name another). When `git`'s common directory is elsewhere, `git`'s own configs and `worktrees` are read too. The files a config includes aren't read: a checkout only they name is found from its own `.git`, if it has one (`super::kept_directories`). |
+| `child_path` | `pub fn child_path(environment: &BTreeMap<String, String>, programs: &[&str], excluded: &[&Path], windows: bool) -> Result<ChildPath>` | What a child given `environment` searches for programs it runs by name: the absolute directories of its search path (`super::path_of`) outside `excluded` (`kept_directories`), those holding `programs` first, each found there as `search` finds it (on `windows` only as an `.exe`), all in the search path's order. A program not found has no directory of its own first. Fails when, from those directories, another file of a program's name would run first, as the child's lookup finds one: on `windows` its name with `.com` or `.exe`, a link or a directory too, since Node tries `.com` before `.exe`; elsewhere an executable one, such as a link into the repository beside another program. |
+| `ChildPath` | `pub struct ChildPath { .. }` | The search path a child program runs with: the variable's name and value, and the file each program it runs by name was found as. |
+| `confine` | `pub fn confine(cx: &Context, environment: &mut BTreeMap<String, String>, programs: &[&str]) -> Result<ChildPath>` | Gives `environment`, which a bridge starts its program (or that program's version probe) with, the search path that program runs `programs` and anything else by name from (`child_path`), outside the examined repository (`repository_directories`), as its only `PATH`; and the file each was found as. When the revision is read from Git objects and `programs` names `GIT`, fails unless Git was found, as the program's SDK would fail without it. |
+| `drive_relative` | `pub fn drive_relative(program: &str, windows: bool) -> bool` | Whether `program` names, on `windows`, a path from a drive's current directory: a drive with no root after it (`C:tool`, `C:dir\tool`), which Windows reads from the current directory this process keeps for that drive. A drive with its root (`C:\tool`), a UNC or verbatim path, and any path elsewhere, isn't. |
 | `enclosing_checkout` | `pub fn enclosing_checkout(path: &Path) -> PathBuf` | Where the checkout a directory is in begins, as Git finds it, before Git is asked: what a first Git lookup keeps out of. The nearest directory at or above `path` whose `.git` Git would take for a checkout's, as Git finds the checkout. When there is none, the highest one holding any `.git` at all, since excluding too much is safe and too little isn't; `path` itself only when no directory above it holds a `.git`. |
+| `excluded_from` | `pub fn excluded_from(places: &[&Path], here: Option<&Path>) -> Vec<PathBuf>` | The directories a program started without trust is never found in, nor named by a path in, for a tool that runs among `places` (the examined repository's directories, the revision's workspace and the directory it runs in) by a process running in `here`: each of them, `here`, and the checkout each is in (`super::enclosing_checkout`). An extractor's runner passes its own directory whether or not it is in a checkout, since it runs in the revision's project directory, or a copy of it with no `.git` when its program comes from another revision. The CLI's runner, run from wherever its command is, passes its own directory only when it is in a checkout (`in_checkout`): a directory in no checkout (the user's home, where the command was run from with `-C`) holds no repository, and excluding it would pass over the machine's programs in it. |
+| `GIT` | `pub const GIT: &str = "git"` | Git, which each language's SDK runs by name to read a commit from Git objects (`repository.mode` `git-objects`). |
+| `GIT_NEEDED` | `pub const GIT_NEEDED: &str = "Could not start git, which reading the revision needs: there is no git on PATH outside the repository"` | What a run reading a commit from Git objects fails with when no `git` is found on `PATH` outside the repository. |
+| `GIT_VARIABLE` | `pub const GIT_VARIABLE: &str = "PROJECTIONS_GIT"` | The variable a bridge gives its program the absolute path of the Git found outside the repository in, which each language's SDK starts Git by when it is set, so no lookup by name (one that searches the working directory first, as Windows' does) ever chooses it. `NO_GIT` when the program runs Git by name and none was found: each SDK then fails whatever needs Git, never running one by name. Unset, an SDK run another way finds `git` on `PATH`. |
 | `has_directory` | `pub fn has_directory(program: &str) -> bool` | Whether `program` names a path with a directory in it, by this platform's separators (`.venv/bin/python`, or `.venv\Scripts\python.exe` on Windows): one found from where it runs, not on `PATH`. |
+| `Held` | `pub enum Held` | Why a path is the repository's, as `super::links_into` reports it. |
+| `in_checkout` | `pub fn in_checkout(here: &Path) -> bool` | Whether a `.git` of any kind is at or above `here`: whether it is in a checkout, as excluding too much is safe. |
+| `interpreter` | `pub fn interpreter(program: &str, path: &OsStr, windows: bool, excluded: &[&Path]) -> Result<PathBuf, NoInterpreter>` | The interpreter `program`, a name without a directory, is on `path`: the first file named as `interpreter_file_name` says in an absolute directory of `path`, in order, that `super::admissible` approves outside `excluded`. A relative directory, which names a different directory from each place a program runs, is passed over. When there is none, the same files that may run, with nothing excluded, say why (`NoInterpreter`). |
+| `interpreter_file_name` | `pub fn interpreter_file_name(program: &str, windows: bool) -> String` | The file an interpreter `program` names in each directory of a search path: on `windows` `program.exe`, unless it already ends in `.exe`, as an interpreter there is an executable, never the batch file or extensionless shell script a version manager's shim directory holds under its name; elsewhere `program` itself. |
 | `is_bare` | `pub fn is_bare(program: &str) -> bool` | Whether `program` is a bare name: one file name, with neither a directory, a drive (`C:tool`, drive-relative on Windows) nor an extension (`elixir`, `npm`), which a search path finds, on Windows with one of `WINDOWS_EXTENSIONS`. As Rust's own lookup reads it, any dot gives a name its extension, so `.cmd` has one. |
-| `kept_directories` | `pub fn kept_directories(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<PathBuf>` | The directories of the search path `path` a program started without trust may search: the absolute ones outside every one of `excluded`, as named and with their links resolved, on `windows` without regard to case; none when one of `excluded` can't be resolved. |
-| `search` | `pub fn search(program: &str, path: &OsStr, windows: bool, excluded: Option<&[&Path]>) -> Option<PathBuf>` | The file `program` runs as from the search path `path`, if any: on `windows`, a bare name with each of `WINDOWS_EXTENSIONS` in turn in each directory, and a name with an extension as it is; elsewhere, the name as it is. On `windows`, a file Rust wouldn't start as found is passed over: one beside an `.exe` of its own name plus `.exe` (`tool.cmd` beside `tool.cmd.exe`), which Rust tries first; elsewhere, so is a file without an execute bit, which the system's lookup passes over too. With `excluded` (the examined repository and the directory a process runs in), a relative directory of `path` is passed over, and so is a file that is, or whose directory is, in one of `excluded`, as named or with its links resolved, or whose location can't be resolved; and when one of `excluded` can't be resolved, nothing is found. |
+| `is_batch` | `pub fn is_batch(program: &str) -> bool` | Whether `program` is a batch file as Rust's spawning reads its name: ending in `.bat` or `.cmd`, in any case, a file named only that (`.cmd`) too, with the trailing dots and spaces Windows drops from a file name (`tool.cmd.`) dropped first. |
+| `kept_directories` | `pub fn kept_directories(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<PathBuf>` | The directories of the search path `path` a program started without trust may search: the absolute ones outside every one of `excluded` and every checkout of their repositories, as named and with their links resolved, on `windows` without regard to case; none when one of `excluded` can't be resolved. Only directories are kept out: a kept directory may still hold a link into the repository that the user made, such as `npm link`'s, and a program run by that name runs it (`projections doctor` lists them: `links_into`). |
+| `links_into` | `pub fn links_into(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<(PathBuf, PathBuf, Held)>` | Each link in a directory of the search path `path` that a program started without trust may search (`super::kept_directories`) whose target is inside one of `excluded` or a checkout of their repositories, or can't be shown to be outside them, with the target and which (`Held`): as it resolves (for one that doesn't, as far as the path it names resolves, its links and `..`, the rest as named), or else as the link names it, one shown to be inside first. A link to a directory isn't one, as it runs nothing; nor is one that names nothing to read, such as a Windows app execution alias, nor a file that isn't a link, which no search path lookup can tell from any other installed program. |
+| `named_path` | `pub fn named_path(program: &str, from: &Path, excluded: &[&Path]) -> Result<PathBuf, Refused>` | The file a process without trust starts for `program`, a path with a directory (`bin/tool`, `/opt/tool/bin/tool`): the path it names from `from`, the directory the process runs in (itself resolved as the system resolves it), with its directory resolved as the system resolves it (links first, then `..`, so `link/../tool` is the file beside where `link` leads) and its own name kept (a virtual environment's `python`, a link, keeps its name). It starts only when that file is `admissible` outside `excluded` (the examined repository, the directory the process runs in, and the checkouts each is in), as named and with its links resolved, on Windows without regard to case, and when the path as written, its `.` and `..` steps taken from its text (`lexical`), isn't inside them either. One inside them names a program the repository chose, so it never starts without trust, however it is reached (a relative path, `..`, an absolute path or a link); nor does one that isn't a file this process may start, one whose last step isn't a name (`.`, `..`), one whose directory or `from` can't be resolved, or, on Windows, one with a drive but no root (`drive_relative`), which names a file from this process's directory on that drive, not from `from`. Starting the file returned starts what was checked. |
+| `NO_CURRENT_DIRECTORY` | `pub const NO_CURRENT_DIRECTORY: &str = "NoDefaultCurrentDirectoryInExePath"` | The variable whose presence stops Windows' own lookup of a bare name (`CreateProcessW`, and libuv's from 1.48) searching the working directory first: set for whatever else a bridge's program runs by name. |
+| `NO_GIT` | `pub const NO_GIT: &str = "-"` | `GIT_VARIABLE`'s value when no Git was found outside the repository: a value no path is, and never empty, which Windows may drop from an environment. |
+| `NO_SEARCH_PATH` | `pub const NO_SEARCH_PATH: &str = _` | The search path a child is given when no directory is left to search: on Unix `/dev/null`, an absolute path that is never a directory, so each lookup by name fails and moves on, where an empty `PATH` would search the directory the child runs in; on Windows empty, which searches no directory once `NoDefaultCurrentDirectoryInExePath` keeps the working directory out. |
+| `NoInterpreter` | `pub enum NoInterpreter` | Why `interpreter` found nothing. |
+| `or_no_search_path` | `pub fn or_no_search_path(joined: String) -> String` | `joined`, a search path for a child, or `NO_SEARCH_PATH` when it names no directory. |
+| `path_of` | `pub fn path_of(environment: &BTreeMap<String, String>, windows: bool) -> Option<OsString>` | The search path `environment` gives a child process: on `windows`, whose variable names ignore case, the last of its spellings (`PATH`, `Path`) in the map's order, which is the one the child sees, since a later one replaces an earlier; elsewhere `PATH` alone, as `Path` is another variable there. |
+| `Refused` | `pub enum Refused` | Why a process without trust doesn't start a program named by a path (`named_path`). |
+| `repository_directories` | `pub fn repository_directories(cx: &Context) -> Vec<PathBuf>` | The directories holding the examined repository, canonical: its root and the working checkout, where there are any on disk, and, for a commit read from Git objects, its Git directory and every checkout of it; and the checkout this process runs in (`repository_directories_from`). A program a built-in starts without trust, or one that program runs by name (`super::confine`), is never found inside them. |
+| `repository_directories_from` | `pub fn repository_directories_from(cx: &Context, here: Option<&Path>) -> Vec<PathBuf>` | `repository_directories`, for a process running in `here`: with the checkout `here` is in, as Git finds it (`super::enclosing_checkout`), as the SDK finds its own Git. A commit read from Git objects may not name it, such as one whose Git directory is elsewhere (`git init --separate-git-dir`); the runner starts an extractor in the repository's checkout, wherever the command was run from (`-C`), so `here` is in it. Only when a `.git` is at or above `here`: a directory in no checkout (the user's home, say) holds no repository, and excluding it would pass over the machine's programs in it. |
+| `runs_as_written` | `pub fn runs_as_written(program: &str, windows: bool) -> bool` | Whether `program` runs as written rather than being found on a search path: a path with a directory (`has_directory`), or on `windows` one with a drive or a stream (`C:tool`, `tool.exe::$DATA`), which Windows reads as a path. The runner, the SDK's tool runner and `projections doctor` all ask this, so they agree on which names they look for. |
+| `search` | `pub fn search(program: &str, path: &OsStr, windows: bool, excluded: Option<&[&Path]>) -> Option<PathBuf>` | The file `program` runs as from the search path `path`, if any: on `windows`, a bare name with each of `WINDOWS_EXTENSIONS` in turn in each directory, and a name with an extension as it is; elsewhere, the name as it is. On `windows`, a file Rust wouldn't start as found is passed over: one beside an `.exe` of its own name plus `.exe` (`tool.cmd` beside `tool.cmd.exe`), which Rust tries first; elsewhere, so is a file without an execute bit, which the system's lookup passes over too. With `excluded` (the examined repository and the directory a process runs in), a relative directory of `path` is passed over, and so is a file that is, or whose directory is, in one of `excluded` or a checkout of their repositories, as named or with its links resolved, or whose location can't be resolved; and when one of `excluded` can't be resolved, nothing is found. |
+| `UNSAFE_PATH` | `pub const UNSAFE_PATH: &str = "A program the built-in's program runs by name isn't safe to run from PATH: remove what the error names from PATH"` | What a run fails with when a program its program runs by name would be another file than the one found. |
 | `WINDOWS_EXTENSIONS` | `pub const WINDOWS_EXTENSIONS: [&str; 4] = _` | The extensions a bare name is found with on Windows, in the order they're tried: `PATHEXT`'s usual order, pinned so the inherited `PATHEXT` doesn't change which file runs. Batch files (`.bat`, `.cmd`), such as `elixir.bat` and `npm.cmd`, run through Rust's own spawning, which escapes each argument for `cmd.exe`. |
 | `within` | `pub fn within(path: &Path, root: &Path, windows: bool) -> bool` | Whether `path` is `root` or inside it, component by component: on `windows`, whose file names ignore case, without regard to case, so `C:\REPO\bin` is inside `C:\repo`. |
 
@@ -2017,6 +2372,28 @@ A path an input names is a literal, and an input's globs are the SDK's (`crate::
 | `path` | `pub fn path(inputs: &Value, name: &str) -> Option<String>` | The path the input `name` names, as a hint naming exactly it (`literal`). |
 | `under` | `pub fn under(directory: &str, patterns: &[&str]) -> Vec<String>` | `patterns` within `directory`, a path relative to the project already escaped as a hint (`literal`, `path`, `parent` of either): the patterns themselves for the project (`.` or empty). |
 | `under_input` | `pub fn under_input(inputs: &Value, name: &str, patterns: &[&str]) -> Vec<String>` | `patterns` within the directory the input `name` names, the project itself when `inputs` doesn't set it. |
+
+### `runner_globs`
+
+```rust
+pub mod runner_globs
+```
+
+The runner's globs built from what a repository writes (a definition's scope, build outputs, prepare keys, relevance
+hints and configuration globs, and the `repository.declaredScope` a request carries): the `globset` crate with
+`literal_separator`, `*` and `?` within a path segment and `**` across them.
+
+globset writes a glob as a regular expression, and when that expression nests deeper than its regex parser takes,
+it panics as it compiles a single glob's matcher, rather than failing (globset 0.4.21). So these check a glob before
+globset compiles it: `glob` and `matcher` refuse one that nests too deep, and `or_literal` takes it as the path
+it names, which only that path matches.
+
+| Member | Signature | Description |
+|---|---|---|
+| `glob` | `pub fn glob(glob: &str) -> Result<Glob>` | `glob` as the runner builds it, or why it can't: it doesn't parse, its alternatives nest deeper than `MAX_ALTERNATES_DEPTH`, or its regular expression nests deeper than globset's regex parser takes. |
+| `matcher` | `pub fn matcher(glob: &str) -> Option<GlobMatcher>` | `glob` as a matcher, or `None` when `glob` can't build it. |
+| `MAX_ALTERNATES_DEPTH` | `pub const MAX_ALTERNATES_DEPTH: usize = 124` | The deepest that alternatives (`{a,b}`) which write something may nest in a glob. globset writes each as two nested levels of a regular expression, whose parser takes 250 at most, so it compiles none nested 125 deep. A group whose branches write nothing (`{}`, `{,}`) is left out of the expression, so it doesn't count. Every extractor SDK's port of the runner's scope globs holds the same limit, and the `scope-globs` conformance cases check it. |
+| `or_literal` | `pub fn or_literal(glob: &str) -> Result<Glob>` | `glob` as `glob` builds it, else, when it nests too deep, the path it names, which only that path matches. A glob that doesn't parse is still an error. |
 
 ### `schema`
 
@@ -2234,7 +2611,7 @@ same whoever starts it.
 | `compare` | `pub fn compare(&self, request: &ComparisonRequest<'_>) -> Result<Value>` | The comparison of two extractions (normalized, of one domain schema) by the default comparator or a comparator file, validated against them: for an extractor whose data includes comparisons, such as fixture scenarios. The runner computes it in the same sandbox as any comparison, so it runs no repository code and needs no trust. Only runners that provide the service (the `projections` CLI, for its built-in extractors) can; others fail with an error saying so. |
 | `definition` | `pub fn definition(&self) -> &Value` | The projection definition. |
 | `diagnose` | `pub fn diagnose(&self, text: &str)` | Adds text to the diagnostics written to stderr when the extractor finishes, without the credentials of its URLs: removed before the diagnostics are cut to their end, which could keep a password without the `scheme://` that marks it as one. |
-| `diagnose_whole` | `pub fn diagnose_whole(&self, text: &str)` | Adds text to the diagnostics written to stderr when the extractor finishes, whole, without the credentials of its URLs: for what a failure says is in the run's log, such as all a failed helper wrote, which `Context::diagnose` would cut to the end of the diagnostics. It comes before the rest of the diagnostics, in the order it was added. Its size is what its writer kept, such as a tool's stderr as `Context::run` keeps it (`crate::MAX_STDERR`); the runner keeps the last 1 MiB of an extractor's stderr. |
+| `diagnose_whole` | `pub fn diagnose_whole(&self, text: &str)` | Adds text to the diagnostics written to stderr when the extractor finishes, whole, without the credentials of its URLs: for what a failure says is in the run's log, such as all a failed helper wrote, which `Context::diagnose` would cut to the end of the diagnostics. It comes before the rest of the diagnostics, in the order it was added. Its size is what its writer kept, such as a tool's stderr as `crate::ToolCommand` keeps it (`crate::MAX_STDERR`); the runner keeps the last 1 MiB of an extractor's stderr. |
 | `diagnostics` | `pub fn diagnostics(&self) -> String` | The diagnostics recorded so far: those kept whole (`Context::diagnose_whole`), then the last 32 KiB of the rest (`Context::diagnose`). |
 | `directory` | `pub fn directory(&self) -> Option<&Path>` | The project's directory, or `None` when the revision is read from Git objects. |
 | `entry` | `pub fn entry(&self, relative: &str) -> Result<FileEntry>` | One of the revision's files: whether it is a symlink, and its size. |
@@ -2243,6 +2620,7 @@ same whoever starts it.
 | `exists` | `pub fn exists(&self, relative: &str) -> Result<bool>` | Whether `relative` is a file or directory of the examined revision: one of its files, or a directory some file is inside. A path Git ignores in a checkout isn't part of the revision. |
 | `extractor` | `pub fn extractor(&self) -> &str` | The name of the extractor this process runs. |
 | `files` | `pub fn files(&self) -> Result<&[String]>` | The project's files, as project-relative POSIX paths in byte order: the revision's own files, what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones it doesn't ignore), with the build outputs the definition declares; only those in the scope when one is declared. The runner lists them before any prepare step runs (`repository.files`), so they are the same in every workspace mode, and installed dependencies and generated files are never among them, though they stay on disk to read by path. Files outside the project aren't listed, but a scope that includes them lets them be read with `..` paths. |
+| `files_given` | `pub fn files_given(&self) -> bool` | Whether the revision's files were given (`Context::with_files`) rather than listed by this context: a bridge that hands the request to a program of its own passes a given list on, so the program reads the same files. |
 | `finish` | `pub fn finish(&self, extraction: Value) -> Result<Value>` | `extraction` with the missing inputs recorded during the run (`Context::missing_inputs`: the subject's anchors only when none of them exists, or when it reports `presence` as `absent` itself) added to its `missingInputs` (their union with those it gives, in byte order, as the TypeScript, Python, Go and .NET helpers add them), and, when the extractor checked its subject's anchors (`Context::subject_exists`) and doesn't report `presence` itself, its `presence`: `absent` when none exists, else `present`. A `missingInputs` that isn't an array of strings is left as given, for the runner to report. Fails when none exists but the extractor returned items: an absent subject has none. It is the extraction's writer: each number past JavaScript's safe-integer range in its free-form data, and each integer `crate::numbers::parse` kept, becomes an exact number, `{"exactNumber": "9223372036854775807"}`, and a real object that looks like one is escaped with `~` ("Exact numbers" and "Reserved forms" in the extractions contract). `crate::serve` applies it to what an extractor returns, and `crate::testing::extract` to what a test extracts. |
 | `generations` | `pub fn generations(&self) -> Generations` | The generation store's snapshot the runner handed this run (`request.generations.file`), or an empty one: the first run, `--regenerate`, or an unreadable file. Reuse a value for an equal basis with `crate::Generations::generate`. |
 | `granted` | `pub fn granted(&self) -> Result<Vec<String>>` | The names the definition grants through `execution.environment`. |
@@ -2267,13 +2645,12 @@ same whoever starts it.
 | `request` | `pub fn request(&self) -> &Value` | The request, with its repository root canonicalized. |
 | `require_trust` | `pub fn require_trust(&self) -> Result<()>` | Fails unless the invocation is trusted; call it immediately before running ecosystem tools or repository code. |
 | `root` | `pub fn root(&self) -> &Path` | The project's directory in the examined revision, canonicalized: in a temporary materialization, a workspace or the user's checkout read in place. It is the revision's root unless the definition belongs to a nested project (`repository.project`). |
-| `run` | `pub fn run(&self, cwd: &Path, argv: &[String], stdin: Option<&str>, environment: &BTreeMap<String, String>, purpose: Option<&str>) -> Result<Output>` | Runs a tool without a shell, with exactly `environment` and without checking trust, and records its stderr as a diagnostic. Its stdout is bounded by `Context::max_tool_output`, and a failure's summary leads with `purpose`. |
 | `scope` | `pub fn scope(&self) -> Option<&[String]>` | The declared scope, when the runner enforces one: repository-relative files and directories. Files outside it aren't listed and can't be read. |
 | `subject_exists` | `pub fn subject_exists(&self, relative: &str) -> Result<bool>` | Whether `relative`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), exists at the examined revision. When every anchor checked is missing, `Context::finish` marks the extraction absent and records them as its missing inputs; when any exists, it marks the extraction present, and those checked beside it (a fallback location, say) aren't missing. Check auxiliary inputs, whose absence leaves the subject in place, with `Context::input_exists`. |
 | `subject_found` | `pub fn subject_found(&self, anchor: &str, exists: bool)` | Records `anchor`, an anchor of the subject the extractor checked itself (with matching rules neither `Context::subject_exists` nor `Context::subject_matches` has, such as Node's subpath patterns), as they record theirs: toward the extraction's `presence`, and as a missing input when it doesn't `exist` and no anchor does (`Context::finish`). Check that `anchor` is one the extractor may read first, as they do. |
 | `subject_matches` | `pub fn subject_matches(&self, pattern: &str, files: &[String]) -> Result<bool>` | `Context::subject_exists` for a glob anchor (in the grammar of `crate::glob`): whether it matches one of `files`, as the extractor lists them. One that matches none is a missing input when no anchor exists, as `Context::subject_exists` records it. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. |
 | `subject_matches_any` | `pub fn subject_matches_any(&self, patterns: &[&str], files: &[String]) -> Result<bool>` | `Context::subject_matches` for alternative globs an extractor discovers its subject with when its inputs don't name it, such as `**/*.csproj` and `**/*.fsproj`: whether any matches one of `files`. Those that match are the anchors, so an alternative the revision doesn't use isn't recorded as missing; when none matches, every one is. An alternative without a wildcard outside a declared scope isn't one this extractor can check, so it is left out, and it is an error only when every one is. |
-| `tool` | `pub fn tool(&self, tool: impl Into<String>) -> ToolCommand<'_>` | A `ToolCommand` running `tool`, a path or a name found on the tool's `PATH`, in the project's directory (`Context::root`), after checking trust, with `Context::environment` of the definition's grants, and nothing else until its builder methods say so. |
+| `tool` | `pub fn tool(&self, tool: impl Into<String>) -> ToolCommand<'_>` | A `ToolCommand` running `tool`, a path or a name found on the tool's `PATH` as the runner finds a program (never in a relative directory, and without trust never in the repository: see the `programs` module), in the project's directory (`Context::root`), after checking trust, with `Context::environment` of the definition's grants, and nothing else until its builder methods say so. |
 | `trusted` | `pub fn trusted(&self) -> bool` | Whether the invocation explicitly trusts repository code and ecosystem tools. |
 | `warn` | `pub fn warn(&self, warning: Diagnostic)` | Reports `warning` about the examined revision without failing: written with the extraction (or its failure report) as one of its `warnings`, which the runner records among the saved extraction's limitations, and on stderr. At most `crate::MAX_WARNINGS` are kept. |
 | `warnings` | `pub fn warnings(&self) -> Vec<Diagnostic>` | The warnings reported so far, in order. |
@@ -2315,7 +2692,7 @@ constraints of one kind on one table apart: a database name, or the columns (`st
 | `discriminator` | `pub discriminator: Vec<String>` |  |
 | `kind` | `pub kind: &'a str` |  |
 | `label` | `pub label: String` |  |
-| `new` | `pub fn new(kind: &'a str, discriminator: impl Into<String>, label: impl Into<String>, columns: &'a [String]) -> Self` | A constraint of `kind` on `columns`, told apart by `discriminator` and labelled `label`. |
+| `new` | `pub fn new(kind: &'a str, discriminator: impl Into<String>, label: impl Into<String>, columns: &'a [String]) -> Self` | A constraint of `kind` on `columns`, told apart by `discriminator` and labeled `label`. |
 | `primary_key` | `pub fn primary_key(columns: &'a [String]) -> Self` | The primary key on `columns`, in order: `primary-key (<columns>)`, told apart by its columns. |
 | `with_data` | `pub fn with_data(self, data: Map<String, Value>) -> Self` | The same constraint, with `data` added to what its data holds. |
 
@@ -2330,7 +2707,7 @@ added twice: the first one stays, and the call that would add it returns `None`.
 
 | Member | Signature | Description |
 |---|---|---|
-| `column` | `pub fn column(&mut self, table: &dyn Table, name: &str, data: Map<String, Value>, origin: Origin<'_>) -> Option<String>` | Adds the column `name` of `table`, labelled with its name, its data `data` and its `table`, and the table's `contains` link to it; its ID when it's added. |
+| `column` | `pub fn column(&mut self, table: &dyn Table, name: &str, data: Map<String, Value>, origin: Origin<'_>) -> Option<String>` | Adds the column `name` of `table`, labeled with its name, its data `data` and its `table`, and the table's `contains` link to it; its ID when it's added. |
 | `constraint` | `pub fn constraint(&mut self, table: &dyn Table, constraint: Constraint<'_>, origin: Origin<'_>) -> Option<String>` | Adds `constraint` on `table`, the table's `contains` link to it and its `constrains` link to each of its columns the table has; its ID when it's added. |
 | `entity` | `pub fn entity(&mut self, kind: &str, id: String, label: &str, data: Value, origin: Origin<'_>) -> Option<String>` | Adds an entity of `kind` with `id`, `label` and `data`, unless an item has its ID; its ID when it's added. |
 | `finish` | `pub fn finish(self) -> (Vec<Value>, Vec<Value>)` | The entities and relationships, in the order they were added. |
@@ -2355,7 +2732,7 @@ the table it names isn't in the extraction: the constraint is still drawn, linke
 | `data` | `pub data: Map<String, Value>` | What its data holds besides its `table`, `type`, `columns`, `target` and `references`. |
 | `discriminator` | `pub discriminator: Vec<String>` |  |
 | `label` | `pub label: String` |  |
-| `new` | `pub fn new(columns: &'a [String], references: &'a [String], target: Option<&'a dyn Table>, named: &str) -> Self` | A foreign key from `columns` to `target`'s `references`, labelled `foreign-key (<columns>)` and told apart by its columns and `named`, what it names as its target: the target's ID, or the name it gives a table the extraction lacks. |
+| `new` | `pub fn new(columns: &'a [String], references: &'a [String], target: Option<&'a dyn Table>, named: &str) -> Self` | A foreign key from `columns` to `target`'s `references`, labeled `foreign-key (<columns>)` and told apart by its columns and `named`, what it names as its target: the target's ID, or the name it gives a table the extraction lacks. |
 | `references` | `pub references: &'a [String]` |  |
 | `target` | `pub target: Option<&'a dyn Table>` |  |
 | `with_data` | `pub fn with_data(self, data: Map<String, Value>) -> Self` | The same foreign key, with `data` added to what its data holds. |
@@ -2451,15 +2828,20 @@ pub struct Failed { .. }
 An extractor's failure, as it reports it: a summary of what went wrong and the first error it found, located when
 it knows where. Return it with `fail`; `crate::serve` writes it as the failure report.
 
+A summary in the SDK's own words also has them as `words`, messages of the SDKs' catalog shown in order
+(`[sdk.purpose-failed, sdk.tool-exited]`), whose English, joined with `: `, is the summary; a summary in anyone
+else's words (an author's `fail`, `Summaries::Messages`) has none.
+
 | Member | Signature | Description |
 |---|---|---|
 | `envelope` | `pub fn envelope(&self) -> String` | What the failure says where others read it (a CI artifact, a pull request comment, a job summary): its summary, and its first error's location and code, never that error's message, which is a tool's own text and stays in the run's log: `The build of App.csproj failed with 2 errors. First: src/App.cs:12 CS0103`. |
 | `first` | `pub first: Option<Diagnostic>` |  |
-| `from_json` | `pub fn from_json(value: &Value) -> Option<Self>` | One read from a failure report's `failure`: `None` unless it has a nonempty `summary`. |
+| `from_json` | `pub fn from_json(value: &Value) -> Option<Self>` | One read from a failure report's `failure`: `None` unless it has a nonempty `summary`. Words it can't read wholly are left out, the summary saying the failure as it would without them, and so are all of them when the summary is cut to its bound, as they'd no longer say it. |
 | `json` | `pub fn json(&self) -> Value` | Its JSON, the failure report's `failure`. |
 | `of` | `pub fn of(error: &Error) -> Self` | The failure `error` reports, sharing its messages (`Summaries::Messages`): the `Failed` in its chain, else one whose summary is the chain's own messages, where a tool that failed (`crate::Failure`) says only that it failed, not what it wrote, which stays on stderr. Any other message in an error that holds one could repeat what the tool was given or wrote, so that error says only the tool's program and how it ended. A message that repeats the next's after `: ` says only its own words. The `purpose` a failed tool's runner was given leads it (`Failed::summarized`). |
 | `summarized` | `pub fn summarized(error: &Error, summaries: Summaries) -> Self` | The failure `error` reports, its summary as `summaries` says: the `Failed` in its chain whichever it is. Either way, the `purpose` a failed tool's runner was given (`crate::ToolCommand::purpose`) leads it, once: `Reading the packages failed: npm exited with exit code 1`. |
 | `summary` | `pub summary: String` |  |
+| `words` | `pub words: Vec<StructuredMessage>` | The summary as the SDKs' messages, in order, when it is in the SDK's own words; empty for any other summary. |
 
 ### `Failure`
 
@@ -2475,6 +2857,7 @@ A tool that failed, with what it wrote.
 | `said` | `pub fn said(&self) -> String` | What the tool said about its failure: the end of its stderr or, for a tool that reports errors on stdout as Maven and `dotnet restore` do, of its stdout. A tool says why it failed last, after its warnings. The credentials of its URLs are removed before it is cut, which could keep a password without the `scheme://` that marks it as one. |
 | `stderr` | `pub stderr: Vec<u8>` |  |
 | `stdout` | `pub stdout: Vec<u8>` |  |
+| `words` | `pub words: Vec<StructuredMessage>` | `message` as the SDKs' messages (`sdk.tool-exited`), when it is the SDK's own words for how the tool ended, as its runner says it; empty for any other message. |
 
 ### `FileEntry`
 
@@ -2707,6 +3090,62 @@ A program a built-in extractor runs, which Projections never installs: `projecti
 | `named` | `pub fn named(inputs: &Value, input: &'static str, program: &str, install: &'static str) -> Self` | `program`, or the one `inputs` names in `input` when it names one: installed as `install` says. |
 | `or` | `pub fn or(self, alternatives: &[&str]) -> Self` | This program, or when it isn't installed the first of `alternatives` that is. |
 | `program` | `pub program: String` | What the extractor runs: a name it finds on `PATH`, or a path from the project. |
+
+### `programs::ChildPath`
+
+```rust
+pub struct ChildPath { .. }
+```
+
+The search path a child program runs with: the variable's name and value, and the file each program it runs by
+name was found as.
+
+| Member | Signature | Description |
+|---|---|---|
+| `apply` | `pub fn apply(&self, environment: &mut BTreeMap<String, String>)` | `environment` with this search path its only one: every other spelling of `PATH` removed, which on Windows names the same variable and elsewhere one no program's lookup reads. Over whatever `environment` held, a definition's grants too, `GIT_VARIABLE` is the Git found (`GIT`), `NO_GIT` when it was searched for and not found, and absent when it wasn't searched for; and `NO_CURRENT_DIRECTORY` is set. |
+| `found` | `pub fn found(&self, program: &str) -> Option<&Path>` | The file `program` was found as, outside the repository: `None` when it wasn't, and then nothing of its name is on this search path. |
+| `name` | `pub name: String` | The variable's name: `PATH`, or on Windows the spelling the environment gave it (`Path`). |
+| `value` | `pub value: String` | The directories holding the programs found, in the order the given search path lists them, then the search path's other absolute directories outside the repository, in its order. |
+
+### `programs::Held`
+
+```rust
+pub enum Held
+```
+
+Why a path is the repository's, as `super::links_into` reports it.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Inside` | `Inside` | It is in the repository, or a checkout of it: one excluded, one its Git directory records, or one whose `.git` leads into its Git directory. |
+| `Unplaced` | `Unplaced` | It can't be shown to be outside: a `.git` above it names a Git directory that can't be placed (links that go round, a `..` after what doesn't exist), so it is kept out as though it were the repository's. |
+
+### `programs::NoInterpreter`
+
+```rust
+pub enum NoInterpreter
+```
+
+Why `interpreter` found nothing.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Missing` | `Missing` | No file of the name that may run is in an absolute directory of the search path. |
+| `OnlyExcluded` | `OnlyExcluded(PathBuf)` | Every file of the name that may run is in a directory kept out, the first of them here, so the message can say where it is. |
+
+### `programs::Refused`
+
+```rust
+pub enum Refused
+```
+
+Why a process without trust doesn't start a program named by a path (`named_path`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `Inside` | `Inside(String)` | It is inside one of the excluded directories: a program the examined repository chose. |
+| `reason` | `pub fn reason(&self) -> &str` | Why, in a sentence that names the program as it was given and ends without a full stop: an `Refused::Unrunnable` one with what to name instead. |
+| `Unrunnable` | `Unrunnable(String)` | It isn't a file this process may start as it is named, or names one from a place other than where it runs (a drive without its root on Windows); the reason says what to name instead. |
 
 ### `schema::api::Access`
 
@@ -3025,7 +3464,7 @@ One aspect of the code at one revision, as produced by an extractor on stdout.
 | `correspondence` | `pub correspondence: Option<BTreeMap<String, Vec<String>>>` | The identity claims the projection's `correspondence` makes, by item ID, which the runner writes when it applies it: each key an item of the extraction, and each claim one of that item's `previousIds`. Comparators match these claims before the item's other `previousIds`, so a claim the projection configures wins over one the extractor wrote. Extractors don't write it. Not part of the digest, like `previousIds`. |
 | `entities` | `pub entities: Vec<Entity>` | The extraction's entities: as many as its definition's `execution.maxEntities` allows (50,000 by default), at most 250,000. |
 | `metadata` | `pub metadata: Option<Map<String, Value>>` | Data about the extraction as a whole. |
-| `missing_inputs` | `pub missing_inputs: Option<Vec<String>>` | Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest. |
+| `missing_inputs` | `pub missing_inputs: Option<Vec<String>>` | Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest. The Engine also refuses an entry that holds a NUL, which extraction/v0 can't state as a constraint: a schema never narrows within its major version. |
 | `presence` | `pub presence: Option<Presence>` | Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the examined revision. `present`: it does, though it may be empty. `absent`: it doesn't (for example a workflow the revision predates), so the extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not reported, which is unknown, never present; v1 will require it. Part of the digest when written. |
 | `presentation` | `pub presentation: Option<Vec<Presentation>>` | Data fields the extractor owns and supplies in its ecosystem's own idiom for presentation, beside the structured fields a comparison judges: a difference in one is never a change when it is presentation for both versions of an item. A schema declares its own fields' presentation in its data rules. Part of the digest. |
 | `protocol_version` | `pub protocol_version: i64` | The extractor protocol's version. |
@@ -3330,6 +3769,21 @@ A private build directory, removed on drop.
 | `0` | `0: PathBuf` |  |
 | `new` | `pub fn new(base: &Path, kind: &str) -> Result<Self>` | A new directory in `base`. On Unix only its owner can enter it. |
 | `temporary` | `pub fn temporary(kind: &str) -> Result<Self>` | A new directory in the system's temporary directory, outside the examined revision: build output there never shows in the user's checkout, even when a stopped extraction can't remove it. |
+
+### `StructuredMessage`
+
+```rust
+pub struct StructuredMessage { .. }
+```
+
+One message of a failure's words: its ID in an extractor SDK's catalog (`sdk.tool-exited`) and its arguments, which
+a viewer words in its language beside the summary's English.
+
+| Member | Signature | Description |
+|---|---|---|
+| `args` | `pub args: BTreeMap<String, Arg>` |  |
+| `id` | `pub id: String` |  |
+| `json` | `pub fn json(&self) -> Value` | Its JSON, as reports carry it. |
 
 ### `Summaries`
 

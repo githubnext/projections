@@ -197,7 +197,7 @@ separate inspector to start.
   prints. It follows T3 Code's light or dark appearance by itself; don't ask
   the person which T3 Code theme they use.
 - **In your own app's browser pane** (a custom harness showing the page beside
-  you), when the page's default whites and greys don't match the app around it,
+  you), when the page's default whites and grays don't match the app around it,
   give it the app's colors: `projections view show --theme SEED` (inline JSON
   or a JSON file) puts a theme seed in the link it prints, as `?theme=`; over
   MCP, add `?theme=` with the seed's percent-encoded JSON to the URL yourself.
@@ -367,8 +367,10 @@ projections init <id> --extractor workspace-dependencies --renderer custom
 The starter extractor uses this repository's toolchain (Node for
 `package.json`, Python, Java for `pom.xml` or `build.gradle`, Go, or Swift for
 `Package.swift`; `--language` chooses; `--command` uses an existing program in
-any language). Swift has no extractor SDK: its starter decodes the request and
-encodes the extraction itself, with Foundation. Java's starter is one file,
+any language). Swift's starter is a package, `Package.swift` and
+`Sources/Extract.swift`, that `swift run` builds on the Swift extractor SDK,
+which the CLI gives its manifest (`PROJECTIONS_SWIFT_SDK`): keep that dependency
+when you rewrite it. Java's starter is one file,
 `Extract.java`, which Java's source launcher runs (Java 17 or newer); the CLI
 puts the Java extractor SDK on its class path, so nothing of the SDK goes in the
 repository. Its `READ` stage is where your own reader goes. The starter
@@ -380,7 +382,7 @@ Each projection is a folder named for its ID, `.github/projections/<id>/`:
 | File | What it is |
 |---|---|
 | `<id>/projection.json` | The definition: title, extractor command, renderer, comparator; its `id` is the folder's name |
-| `<id>/extract.mjs`, `.py` or `.go` | The extractor |
+| `<id>/extract.mjs`, `.py` or `.go`, or `Package.swift` and `Sources/` | The extractor |
 | `<id>/renderer/` | A custom renderer: an npm package (TypeScript, Vite, React) |
 | `<id>/comparator.yaml` | A custom comparator: its comparator file |
 | `<id>/comparator.test.yaml` | The comparator's tests: cases and what each comparison must be |
@@ -388,12 +390,10 @@ Each projection is a folder named for its ID, `.github/projections/<id>/`:
 
 `environment.json` stays directly in `.github/projections/`. The older flat
 layout (`<id>.json`, `<id>.rules.yaml`, `<id>.comparator.yaml` side by side) is
-deprecated: it still loads for one release, with a warning, and the same ID in
-both layouts is an invalid definition. If you find it, run
-`projections migrate --dry-run`, then `projections migrate`: it moves each
+no longer read: each such `.json` file is an invalid definition. If you find it,
+run `projections migrate --dry-run`, then `projections migrate`: it moves each
 projection's files into its folder with `git mv`, rewrites the paths that name
-them, and is safe to rerun (`-C <dir>` for a nested project). Never create a
-flat-layout file.
+them, and is safe to rerun (`-C <dir>` for a nested project).
 
 **Make the files the repository's own.** `projections init` writes them in
 Projections' style (two-space indentation, single quotes), which may not match
@@ -590,7 +590,7 @@ installs that commit's own, as CI would:
 
 `run` is an argv; `key` lists the lockfiles whose change makes it run again.
 Without it, other commits borrow the working tree's dependencies and are
-labelled approximate when the lockfiles differ, except that an extractor Node or
+labeled approximate when the lockfiles differ, except that an extractor Node or
 Bun runs (`node extract.mjs`), like the TypeScript built-ins, gets a commit's
 own packages when its JavaScript lockfile differs: with `--trust` and
 `--remote` (the install may download from the registry), the runner installs
@@ -1356,5 +1356,5 @@ definition directory is the environment file, never a definition.
   the package instead and writes its `renderer.json`.
 - `projections validate FILE` checks a saved extraction or comparison.
 - `projections doctor` lists what this checkout is missing, running nothing.
-- `uses the flat projection layout, which is deprecated`: run
+- `is in the flat projection layout, which Projections no longer reads`: run
   `projections migrate` (see the files table above).

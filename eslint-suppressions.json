@@ -482,9 +482,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 3
-    },
-    "no-restricted-properties": {
-      "count": 1
     }
   },
   "packages/host/core/browser/swipe-divider.spec.ts": {
@@ -642,7 +639,7 @@
   },
   "packages/host/core/src/embedding/theme.ts": {
     "ternaries/no-returned-after-if": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/host/core/src/embedding/view.ts": {
@@ -772,14 +769,6 @@
       "count": 1
     }
   },
-  "packages/host/core/src/projection/paint.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "ternaries/no-returned-after-if": {
-      "count": 2
-    }
-  },
   "packages/host/core/src/projection/payloads.ts": {
     "ternaries/no-returned-after-if": {
       "count": 1
@@ -842,11 +831,6 @@
   "packages/host/core/src/running.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    }
-  },
-  "packages/host/core/src/scope.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
     }
   },
   "packages/host/core/src/settings.ts": {
@@ -1380,7 +1364,7 @@
       "count": 1
     },
     "ternaries/no-returned-after-if": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/host/inspector/src/snapshot/scope.ts": {
@@ -1745,11 +1729,6 @@
     }
   },
   "packages/integrations/github-action/src/presence.mjs": {
-    "ternaries/no-returned-after-if": {
-      "count": 1
-    }
-  },
-  "packages/integrations/github-action/src/pull-request/base-state.mjs": {
     "ternaries/no-returned-after-if": {
       "count": 1
     }
@@ -4957,11 +4936,6 @@
     }
   },
   "tools/scripts/reference-docs/schemas.mjs": {
-    "ternaries/no-returned-after-if": {
-      "count": 1
-    }
-  },
-  "tools/scripts/sdk-conformance/tool-cases.mjs": {
     "ternaries/no-returned-after-if": {
       "count": 1
     }

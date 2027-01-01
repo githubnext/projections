@@ -14,4 +14,7 @@ internal static class Limits
     /// reads.
     /// </summary>
     internal const int MaxSummaryChars = 1000;
+
+    /// <summary>The most messages a failure's words have, as the schemas allow one <c>words</c> list (<c>maxWordsMessages</c>).</summary>
+    internal const int MaxWords = 4;
 }

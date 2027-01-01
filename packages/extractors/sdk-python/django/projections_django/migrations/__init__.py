@@ -301,7 +301,7 @@ class Database:
             if app.label in labels:
                 raise Failure(
                     "Two apps have one label: select one with inputs.apps or inputs.exclude",
-                    f"The apps in {labels[app.label]} and {app.directory} are both labelled {app.label}",
+                    f"The apps in {labels[app.label]} and {app.directory} are both labeled {app.label}",
                 )
             labels[app.label] = app.directory
         read = []

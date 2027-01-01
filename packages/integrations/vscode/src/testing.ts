@@ -1,4 +1,5 @@
 import * as vscode from 'vscode'
+import type {Disposable} from './disposable.js'
 import type {RulesProblem} from '@githubnext/projections-schemas'
 import type {Lease} from './backends.js'
 import {listPath, ruleTestsListPath} from './comparator-tests/wire.js'
@@ -45,7 +46,7 @@ export class ProjectionTests implements vscode.Disposable {
   private readonly state: TestState
   private readonly runProfile: vscode.TestRunProfile
   private updateProfile: vscode.TestRunProfile | undefined
-  private readonly disposables: vscode.Disposable[] = []
+  private readonly disposables: Disposable[] = []
   private applying: ReturnType<typeof setTimeout> | undefined
   private readonly watched: Map<string, Watched>
 

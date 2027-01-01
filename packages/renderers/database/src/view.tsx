@@ -123,7 +123,7 @@ export function DatabaseRenderer(given: RendererProps<typeof accepts>) {
   // Folds stay open, and the schema glides as one opens, while the same document is shown.
   const document = given.filtered === false ? undefined : (given.scope?.all ?? given.model)
   // A schema's tables share one namespace: removed together, they fold whatever their foreign keys reach.
-  const folding = useMassFolds(given, document ?? given.model, {byNeighbours: false})
+  const folding = useMassFolds(given, document ?? given.model, {byNeighbors: false})
   // Every item's model as All draws it, with the same folds folded, which each scope takes its layout plan from.
   const noun = useKindNoun()
   const opened = [...folding.folds].flatMap(([id, fold]) => (fold.open ? [id] : [])).join('\u0000')
@@ -133,7 +133,7 @@ export function DatabaseRenderer(given: RendererProps<typeof accepts>) {
   const planned = useMemo(() => {
     if (!all || !comparing) return all
     const open = new Set(opened ? opened.split('\u0000') : [])
-    return foldMassChanges(all, {open, noun, locale, byNeighbours: false}).model
+    return foldMassChanges(all, {open, noun, locale, byNeighbors: false}).model
   }, [all, comparing, opened, noun, locale])
   return (
     <FoldAliases value={folding.aliases}>
@@ -363,7 +363,7 @@ function Schema({
                 <GroupHeadings groups={frame.groups ?? []} width={frame.width} height={frame.height} />
                 {frame.tables.map(card)}
                 <LinkHeads links={resting.links} props={props} width={frame.width} height={frame.height} />
-                {/* Cards in transit and their links, over the cards that stay (decision 0114): each layer's z-index puts
+                {/* Cards in transit and their links, over the cards that stay: each layer's z-index puts
                   it there, so the cards keep their order in the document. */}
                 {transit.links.length > 0 && (
                   <svg

@@ -32,6 +32,8 @@ mod graph;
 mod options;
 mod packages;
 mod pipeline;
+#[cfg(feature = "scripts")]
+pub mod script;
 
 pub use constants::{
     AUTHORITATIVE, DEPENDS_ON, EXTERNAL_PACKAGE, EXTRACTOR, INCLUDES, MANIFEST, PREFIX, PRODUCT, RESOLVED, SCHEMA, STAGE_GRAPH,
@@ -134,7 +136,10 @@ impl<'c> Dependencies<'c> {
         if !self.present {
             return;
         }
-        let graph = graph::Graph::build(&self.packages, &self.pins);
+        let mut graph = graph::Graph::build(&self.packages, &self.pins);
+        // What the lockfile says is drawn as it says it, never as a number: its data in the form the writer reads.
+        projections_extractor_sdk::numbers::mark_data(&mut graph.entities);
+        projections_extractor_sdk::numbers::mark_data(&mut graph.relationships);
         self.entities.extend(graph.entities);
         self.relationships.extend(graph.relationships);
         self.unresolved.extend(graph.unresolved);

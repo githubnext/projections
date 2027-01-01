@@ -14,6 +14,7 @@ import {isChanged} from '../../emphasis.js'
 import {declaredKindNoun, refinedNouns} from '../../summary.js'
 import {declaredFieldPhrase} from '../../field-phrases.js'
 import {useDocumentModel, useTimeline} from './document.js'
+import {useLocalizedProjection} from './definition-words.js'
 import {
   ContentAspect,
   ContentWidth,
@@ -49,6 +50,7 @@ import {focusContainers, focusedIds} from '../../focus.js'
 import {showsNoChanges} from '../../scope.js'
 import type {ComparisonModel} from '../../model.js'
 import {partOwners} from '../../scope-filter.js'
+import {currentFocus, currentRowId, withCurrentRowIds} from '../../scope-neighbor-ids.js'
 import {ScopeKeptContext, useScopeContextReport, useScopeView} from './scope.js'
 import {ScopeLandingContext, ScopeSwitchContext, useScopeGlide} from './scope-glide.js'
 import {useFocusProbe, useHostFilter} from './focus.js'
@@ -101,7 +103,8 @@ export function KitRenderer({
       listeners.current.delete(listener)
     }
   }, [])
-  const {client, init, selection, selectionVersion} = renderer
+  const {client, init, selectionVersion} = renderer
+  const selection = currentRowId(renderer.selection)
   const {controls, declareControls, setControl} = useDeclaredControls(client, options.controls, renderer.options)
   const hold = usePaintAcknowledgement(client, init, renderer.progress, holdingRef)
   const root = useRef<HTMLDivElement>(null)
@@ -113,8 +116,11 @@ export function KitRenderer({
   const owners = useMemo(() => partOwners(resolved), [resolved])
   const partOf = useCallback((id: string) => owners.get(id), [owners])
   // In a view where nothing can be selected (the host says so for every pane alike), clicks and hover select nothing.
-  const selectable = (renderer.environment ?? init)?.selectable !== false
-  const selecting = useSelection(client, {selection, selectionVersion}, root, interactive, partOf, selectable)
+  // The host's latest environment, else the one its `init` carried.
+  const frameEnvironment = renderer.environment ?? init
+  const selectable = frameEnvironment?.selectable !== false
+  const hostIds = useMemo(() => client && withCurrentRowIds(client), [client])
+  const selecting = useSelection(hostIds, {selection, selectionVersion}, root, interactive, partOf, selectable)
   const selected = selectable ? selecting.selected : null
   const {setSelection} = selecting
   const onSelect = selectable ? selecting.onSelect : ignoreSelect
@@ -139,10 +145,12 @@ export function KitRenderer({
     model: model && model.init === init ? model.model : undefined,
     controls,
   })
-  const pane = renderer.environment ? renderer.environment.pane : init?.pane
+  const pane = frameEnvironment?.pane
   // A kind's declared words for the renderer's own text (a fold's `48 tables removed`), as the summary bar words its
   // count; none where neither the definition nor the renderer declares them (`kindCountText`).
-  const definitionKinds = init?.projection.kinds
+  // The definition's own text in the frame's language, from the catalogs the host sends (`localizedProjection`).
+  const projection = useLocalizedProjection(init?.projection, frameEnvironment)
+  const definitionKinds = projection?.kinds
   const kindIcons = useMemo(
     () => new Map(Object.entries(definitionKinds ?? {}).flatMap(([kind, entry]) => (entry.icon ? [[kind, entry.icon] as const] : []))),
     [definitionKinds],
@@ -167,9 +175,9 @@ export function KitRenderer({
     }
     return rows
   }, [resolved])
-  const environment = useMemo(() => presentedEnvironment(renderer.environment ?? init), [renderer.environment, init])
-  const sizing = renderer.environment ? renderer.environment.sizing : init?.sizing
-  const tokens = (renderer.environment ?? init)?.theme.tokens
+  const environment = useMemo(() => presentedEnvironment(frameEnvironment), [frameEnvironment])
+  const sizing = frameEnvironment?.sizing
+  const tokens = frameEnvironment?.theme.tokens
   const stageInset = stageInsetOf(tokens)
   const stageInsetTop = stageInsetOf(tokens, 'stage-inset-top')
   const stageInsetBottom = stageInsetOf(tokens, 'stage-inset-bottom')
@@ -182,7 +190,7 @@ export function KitRenderer({
   const reportKept = useScopeContextReport(client, resolved, options.scope, init?.projection.renderer)
   // A switch between Changes and All moves the page from the old scope's view to the new one's, once the page draws a
   // view (`content`): not the placeholder it shows until the host's first document is modeled.
-  const {reportLanding, subscribeSwitch} = useScopeGlide(root, client, scope, renderer.environment ?? init, Boolean(model))
+  const {reportLanding, subscribeSwitch} = useScopeGlide(root, client, scope, frameEnvironment, Boolean(model))
   const {comparing, diff, position, schedule, highlighting, emphasis, sign} = useTimeline(
     init,
     document,
@@ -197,7 +205,7 @@ export function KitRenderer({
   useEffect(() => {
     if (model?.model instanceof Error) onError(model.model.message)
   }, [model, onError])
-  const focus = init?.focus
+  const focus = useMemo(() => currentFocus(init?.focus), [init])
   const focused = useMemo(() => focusedIds(resolved, focus), [resolved, focus])
   const containers = useMemo(
     () => (focus?.id !== undefined && resolved ? focusContainers(resolved, focus.id) : undefined),
@@ -247,7 +255,7 @@ export function KitRenderer({
       return (
         <FrameFill value={fill}>
           <StatePane>
-            <NoChanges projection={init.projection} />
+            <NoChanges projection={projection ?? init.projection} />
           </StatePane>
         </FrameFill>
       )

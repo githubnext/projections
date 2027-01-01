@@ -53,7 +53,11 @@ SDK's words. Either way, a tool run with a `purpose:`, what the extractor was
 doing in your words, leads the summary with it
 (`Building the application failed: mix exited with exit code 1`). The summary
 follows an exception's `cause` field, where it holds another exception, as
-`Projections.StageFailedError`'s does.
+`Projections.StageFailedError`'s does. A summary in the SDK's words is also in
+the failure report as `words`, messages of the SDKs' catalog
+(`packages/extractors/sdk/messages/en.json`), so a viewer can say it in their
+language; one from `Projections.Extractor.fail/2`, or with
+`summaries: :messages`, has none.
 
 ## Installing
 

@@ -87,8 +87,9 @@ touching a live cluster:
   policies cover which workloads and containers.
 
 Any fields the extractor doesn't explicitly model are preserved in
-`data.unmodelled`, so newer Tetragon schema fields won't break extraction and
-changes to them still show up as modifications.
+`data.unmodeled` (and in `data.unmodelled`, its earlier spelling, until 0.17.0),
+so newer Tetragon schema fields won't break extraction and changes to them still
+show up as modifications.
 
 ## Options
 

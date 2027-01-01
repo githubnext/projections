@@ -22,11 +22,17 @@ by hairlines. The area outside the rounded corners is transparent with a pixel
 of breathing room around the card, so it blends cleanly onto any background,
 including GitHub's light and dark READMEs. Card surfaces, borders, and rules
 follow `--color-mode`; for a README, draw both with `--color-mode light,dark`
-and switch between them using `<picture>` and `prefers-color-scheme`.
-`--theme light|dark` is `--color-mode`'s former name, deprecated: it still
-works, with a warning, until a later minor release
-([#1935](https://github.com/githubnext/projections/issues/1935)). `--theme`
-itself names a theme, which colors the [`--html` page](html-pages.md#theme).
+and switch between them using `<picture>` and `prefers-color-scheme`. `--theme`
+names a [theme](../concepts/themes.md#theme), never a color mode: `--theme dark`
+is refused, with a hint to use `--color-mode dark`.
+
+To draw in a theme other than Projections' own, give `--theme` a
+[built-in theme](agent-tools.md#built-in-themes)'s name or a
+[theme seed](agent-tools.md#a-theme-seed-for-another-apps-browser-pane), inline
+JSON or a JSON file: `--theme github --color-mode light,dark` draws GitHub's
+light and dark images, from one layout. The same `--theme` colors an
+[`--html` page](html-pages.md#theme) written in the same run. The screenshot
+agent tool and `projections view screenshot` take one too.
 
 <!-- prettier-ignore -->
 | Option | Default | Meaning |
@@ -96,10 +102,14 @@ using a lightweight built-in client. It looks for a browser in this order:
 `--browser PATH`, the `PROJECTIONS_BROWSER` environment variable, the first
 match on `PATH` among `google-chrome`, `google-chrome-stable`, `chromium`,
 `chromium-browser`, `microsoft-edge`, `msedge` (plus `chrome.exe` and
-`msedge.exe` on Windows), and finally standard install paths
-(`/Applications/*.app` on macOS, Program Files and local AppData on Windows,
-`/opt/google/chrome` on Linux). If none is found, the command fails and mentions
-`--browser`. GitHub-hosted runners include Chrome out of the box.
+`msedge.exe` on Windows), found as the runner finds a program without `--trust`
+([program search](program-search.md)): only in absolute directories, never in
+the checkout the command runs in, the one it examines (`-C`), or another
+checkout of their repository (a directory in no checkout excludes nothing), and
+finally standard install paths (`/Applications/*.app` on macOS, Program Files
+and local AppData on Windows, `/opt/google/chrome` on Linux). If none is found,
+the command fails and mentions `--browser`. GitHub-hosted runners include Chrome
+out of the box.
 
 **Running as root.** The browser keeps its sandbox unless you turn it off, and
 Chrome refuses to launch as root (such as inside a container) with its sandbox

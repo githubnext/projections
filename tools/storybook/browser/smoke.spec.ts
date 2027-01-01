@@ -2,8 +2,8 @@ import {readFileSync} from 'node:fs'
 import {test as base, expect} from '@playwright/test'
 import {storybookDirectory} from '../scripts/serve.mjs'
 
-export type Theme = 'light' | 'dark'
-const test = base.extend<{theme: Theme}>({theme: ['light', {option: true}]})
+export type ColorMode = 'light' | 'dark'
+const test = base.extend<{colorMode: ColorMode}>({colorMode: ['light', {option: true}]})
 
 interface Entry {
   type: 'story' | 'docs'
@@ -22,7 +22,7 @@ test('the build indexes the three UIs, the core, the renderer kit and the harnes
 })
 
 for (const story of stories) {
-  test(`${story.title} › ${story.name} renders without console errors`, async ({page, theme, browserName}) => {
+  test(`${story.title} › ${story.name} renders without console errors`, async ({page, colorMode, browserName}) => {
     // A ladder mounts 7 to 18 explorers, each with its graph renderer frames: many stories' work in one page.
     if (story.tags?.includes('ladder')) test.slow()
     // Linux WebKit on a CI runner takes 10 to 20 s per explorer of a ladder (half a second on a workstation), so a late
@@ -41,7 +41,9 @@ for (const story of stories) {
     page.on('pageerror', error => {
       if (!/^ResizeObserver loop completed with undelivered notifications\.?$/u.test(error.message)) errors.push(error.message)
     })
-    await page.goto(new URL(`iframe.html?id=${story.id}&viewMode=story&globals=theme:${theme}`, process.env.PROJECTIONS_STORYBOOK_URL).href)
+    await page.goto(
+      new URL(`iframe.html?id=${story.id}&viewMode=story&globals=colorMode:${colorMode}`, process.env.PROJECTIONS_STORYBOOK_URL).href,
+    )
     await expect(page.locator('body')).toHaveClass(/sb-show-main/u)
     await expect(page.locator('body')).not.toHaveClass(/sb-show-errordisplay/u)
     await expect(page.locator('#storybook-root')).not.toBeEmpty()

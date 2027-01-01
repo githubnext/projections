@@ -4,51 +4,6 @@
       "confidence": "authoritative",
       "data": {
         "contract": {
-          "declaration": "re-export",
-          "source": "DateExtras",
-          "term": "re-export",
-          "visibility": "public"
-        },
-        "signature": "@_exported import DateExtras"
-      },
-      "id": "swift:Facade/import DateExtras",
-      "kind": "re-export",
-      "label": "DateExtras"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "contract": {
-          "declaration": "re-export",
-          "source": "DepKit",
-          "term": "re-export",
-          "visibility": "public"
-        },
-        "signature": "@_exported import DepKit"
-      },
-      "id": "swift:Facade/import DepKit",
-      "kind": "re-export",
-      "label": "DepKit"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "contract": {
-          "declaration": "re-export",
-          "source": "FoundationNetworking",
-          "term": "re-export",
-          "visibility": "public"
-        },
-        "signature": "@_exported import FoundationNetworking"
-      },
-      "id": "swift:Facade/import FoundationNetworking",
-      "kind": "re-export",
-      "label": "FoundationNetworking"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "contract": {
           "declaration": "module",
           "term": "module",
           "visibility": "public"
@@ -566,6 +521,51 @@
       "id": "swift:Facade/extension FoundationNetworking.URLSession.facadeName",
       "kind": "property",
       "label": "facadeName"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "re-export",
+          "source": "DateExtras",
+          "term": "re-export",
+          "visibility": "public"
+        },
+        "signature": "@_exported import DateExtras"
+      },
+      "id": "swift:Facade/import DateExtras",
+      "kind": "re-export",
+      "label": "DateExtras"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "re-export",
+          "source": "DepKit",
+          "term": "re-export",
+          "visibility": "public"
+        },
+        "signature": "@_exported import DepKit"
+      },
+      "id": "swift:Facade/import DepKit",
+      "kind": "re-export",
+      "label": "DepKit"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "re-export",
+          "source": "FoundationNetworking",
+          "term": "re-export",
+          "visibility": "public"
+        },
+        "signature": "@_exported import FoundationNetworking"
+      },
+      "id": "swift:Facade/import FoundationNetworking",
+      "kind": "re-export",
+      "label": "FoundationNetworking"
     }
   ],
   "metadata": {
@@ -574,27 +574,6 @@
   "presence": "present",
   "protocolVersion": 0,
   "relationships": [
-    {
-      "confidence": "authoritative",
-      "from": "swift:Facade",
-      "id": "contains:swift%3AFacade:swift%3AFacade%2Fimport%20DateExtras",
-      "kind": "contains",
-      "to": "swift:Facade/import DateExtras"
-    },
-    {
-      "confidence": "authoritative",
-      "from": "swift:Facade",
-      "id": "contains:swift%3AFacade:swift%3AFacade%2Fimport%20DepKit",
-      "kind": "contains",
-      "to": "swift:Facade/import DepKit"
-    },
-    {
-      "confidence": "authoritative",
-      "from": "swift:Facade",
-      "id": "contains:swift%3AFacade:swift%3AFacade%2Fimport%20FoundationNetworking",
-      "kind": "contains",
-      "to": "swift:Facade/import FoundationNetworking"
-    },
     {
       "confidence": "authoritative",
       "from": "swift:Facade/extension DepKit.Widget",
@@ -734,6 +713,27 @@
       "id": "contains:swift%3AFacade:swift%3AFacade%2Fextension%20FoundationNetworking.URLSession",
       "kind": "contains",
       "to": "swift:Facade/extension FoundationNetworking.URLSession"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade",
+      "id": "contains:swift%3AFacade:swift%3AFacade%2Fimport%20DateExtras",
+      "kind": "contains",
+      "to": "swift:Facade/import DateExtras"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade",
+      "id": "contains:swift%3AFacade:swift%3AFacade%2Fimport%20DepKit",
+      "kind": "contains",
+      "to": "swift:Facade/import DepKit"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade",
+      "id": "contains:swift%3AFacade:swift%3AFacade%2Fimport%20FoundationNetworking",
+      "kind": "contains",
+      "to": "swift:Facade/import FoundationNetworking"
     },
     {
       "confidence": "authoritative",

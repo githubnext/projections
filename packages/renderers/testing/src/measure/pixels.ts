@@ -2,7 +2,7 @@
 import type {OffPixelChild} from '../types.js'
 import {innerEdges} from './labels.js'
 import {colorAlpha, describe, effectiveOpacity, px} from './paint.js'
-import {centredLeast, noLength, paintedAlpha, pxQuoteScale, wholePixelLargest, wholePixelSlack, widestGap} from '../constants.js'
+import {centeredLeast, noLength, paintedAlpha, pxQuoteScale, wholePixelLargest, wholePixelSlack, widestGap} from '../constants.js'
 import {offSystem} from './off-system.js'
 
 const whole = (value: number) => Math.abs(value - Math.round(value)) <= wholePixelSlack
@@ -51,7 +51,7 @@ function innerSides(surface: HTMLElement, box: DOMRect): {left: number; right: n
  * in a table cell (`inCell`), a pixel apart, as a cell centres an odd leftover. Anything else is laid out: padding, or
  * a taller neighbour beside a box at the start (flex and grid centre an odd leftover at equal half pixels).
  */
-function centredGaps(before: number, after: number, room: number, inCell: boolean): [number, number] | undefined {
+function centeredGaps(before: number, after: number, room: number, inCell: boolean): [number, number] | undefined {
   if (room > wholePixelLargest || before <= noLength || after <= noLength || before > widestGap || after > widestGap) return undefined
   const apart = Math.abs(before - after)
   return apart <= wholePixelSlack || (inCell && Math.abs(apart - 1) <= wholePixelSlack) ? [before, after] : undefined
@@ -97,7 +97,7 @@ export function offPixelChildren(root: Element = document.body): OffPixelChild[]
     if (!holder || holder === root) continue
     const inner = child.getBoundingClientRect()
     const outer = holder.getBoundingClientRect()
-    if (inner.width < centredLeast || inner.height < centredLeast) continue
+    if (inner.width < centeredLeast || inner.height < centeredLeast) continue
     const edges = innerEdges(holder, outer)
     const {left, right} = innerSides(holder, outer)
     const inCell = cellBetween(child, holder)
@@ -107,7 +107,7 @@ export function offPixelChildren(root: Element = document.body): OffPixelChild[]
     const gaps = [
       [
         'vertical',
-        centredGaps(
+        centeredGaps(
           (inner.top - outer.top) / scaleY - (edges.top - outer.top),
           (outer.bottom - inner.bottom) / scaleY - (outer.bottom - edges.bottom),
           outer.height / scaleY,
@@ -116,7 +116,7 @@ export function offPixelChildren(root: Element = document.body): OffPixelChild[]
       ],
       [
         'horizontal',
-        centredGaps(
+        centeredGaps(
           (inner.left - outer.left) / scaleX - (left - outer.left),
           (outer.right - inner.right) / scaleX - (outer.right - right),
           outer.width / scaleX,

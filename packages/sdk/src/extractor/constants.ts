@@ -7,6 +7,22 @@ export const MILLI_PER_TOKEN = 1000
 export const HEX_RADIX = 16
 /** The values a byte takes, which a scope glob's class picks among. */
 export const BYTE_VALUES = 256
+/**
+ * The deepest that a scope glob's alternatives which write something may nest: the runner's matcher writes each as two
+ * nested levels of a regular expression, whose parser takes 250 at most, so it compiles none nested 125 deep.
+ */
+export const MAX_ALTERNATES_DEPTH = 124
+/**
+ * The deepest a scope glob's regular expression may nest in the runner's matcher: regex-syntax's limit, which globset's
+ * regex compiler keeps. A sequence, class or star inside alternatives nests a level more, so a glob within
+ * `MAX_ALTERNATES_DEPTH` can still nest past it (`{a{a{…},b},b}` does at 84 groups).
+ */
+export const MAX_EXPRESSION_NESTING = 250
+/**
+ * How deep the runner's matcher's `**\/` (`(?:/?|.*\/)`) and `/**\/` (`(?:/|/.*\/)`) nest: a group, an alternation, a
+ * sequence and a repetition.
+ */
+export const RECURSIVE_NESTING = 4
 /** The first code point past ASCII. */
 export const FIRST_NON_ASCII = 0x80
 /** How many errors deep a failure's summary follows an error's `cause`: a cycle ends there. */
@@ -23,6 +39,8 @@ export const LONE_SURROGATE = /[\uD800-\uDFFF]/gu
 /** What a failure's summary calls a failed child process: Projections names a program only from its own tool runner. */
 export const A_COMMAND = 'A command'
 
+/** The most messages a failure's words have, as the schemas allow one `words` list (`maxWordsMessages`). */
+export const MAX_WORDS = 4
 /** The most characters a summary of an uncaught error keeps, as the Rust SDK's: a reason is one line someone reads. */
 export const MAX_SUMMARY_CHARS = 1000
 /**
@@ -37,6 +55,8 @@ export const MAX_EXTRACTION_DEPTH = 50
 export const KIBIBYTE = 1024
 /** A mebibyte, for sizes said to people. */
 export const MEBIBYTE = KIBIBYTE * KIBIBYTE
+/** Tenths in one: a size in mebibytes is said to one decimal. */
+export const TENTHS = 10
 /**
  * How much of a failed tool's output its message keeps, in bytes: with the extractor's context around it, it stays
  * inside the 4,096 characters of an extractor's stderr that the runner shows.

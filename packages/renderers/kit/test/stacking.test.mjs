@@ -162,4 +162,24 @@ test('a move laid out again partway keeps the cards it drew on top over a card t
   const from = frame([node('starting', 200), node('landed', 0), node('going', 50)])
   const to = frame([node('starting', 250), node('landed', 0), node('going', 100)])
   assert.deepEqual(raisedCards(from, to, ['landed', 'going']), ['starting', 'landed', 'going'])
+  // Cards it starts carrying keep the order they're drawn in now, whatever order the new layout lists them in.
+  const now = frame([node('a', 0), node('b', 20), node('going', 40)])
+  const next = frame([node('b', 100), node('a', 120), node('going', 140)])
+  assert.deepEqual(raisedCards(now, next, ['going']), ['a', 'b', 'going'])
+})
+
+test('a raised card that a move laid out again partway leaves out stays on top while it fades', async () => {
+  const {raisedCards} = await import('../dist/react/graph-canvas/moving-cards.js')
+  const {morphFrames} = await import('../dist/graph-canvas/view-change.js')
+  const node = (id, x) => ({id, x, y: 0, width: 10, height: 10, opacity: 1})
+  const frame = nodes => ({nodes, edges: [], junctions: [], blocks: [], width: 300, height: 10})
+  // `leaving` was raised crossing `resting`; the new layout leaves it out, so it fades where it is.
+  const from = frame([node('resting', 50), node('leaving', 45)])
+  const to = frame([node('resting', 50)])
+  const raised = raisedCards(from, to, ['leaving'])
+  assert.deepEqual(raised, ['leaving'])
+  assert.deepEqual(
+    morphFrames(from, to, 0.1, new Map(), raised).nodes.map(drawn => drawn.id),
+    ['resting', 'leaving'],
+  )
 })

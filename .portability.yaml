@@ -5,9 +5,15 @@ allow:
   - path: packages/sdk/conformance/driver.mjs
     rule: shell-string
     reason: A failures case's `shell` tool is a command line run through a shell on purpose, to check what a failure summary says of one; the conformance runner runs those cases only where sh exists, never on Windows.
+  - path: packages/extractors/sdk/src/programs/child_path_tests.rs
+    rule: posix-shell
+    reason: A test compiled only on Unix (cfg(unix)) that asks a POSIX shell to find a program by name with only the PATH a child is given, since an empty PATH is what such a lookup reads as the working directory.
   - path: packages/cli/src/test_support.rs
     rule: posix-shell
     reason: Unit-test helper compiled only on Unix (cfg(test) and cfg(unix)); it writes stand-in executables from a sh child so no forked test thread inherits the write descriptor (ETXTBSY).
+  - path: packages/extractors/drizzle-typescript/src/locate.ts
+    rule: posix-path-module
+    reason: Config outputs and migration directories are matched against request.files(), which uses '/' on every platform. The link check resolves native paths; files are read through request.readText().
   - path: packages/extractors/typescript-support/src/nestjs/container.ts
     rule: posix-path-module
     reason: The module and entry inputs are repository paths, '/'-separated on every platform; startDirectory resolves the result natively.

@@ -211,7 +211,7 @@ export function useViewChange(
   }, [moving, stale, transition, send])
   const frame = moving ? morphFrames(morph.from, target, morph.mix, morph.folds, morph.raised) : target
   const moved = morph?.from
-  // The cards the move carries elsewhere, drawn over the rest with their links (decision 0114): fixed for the move.
+  // The cards the move carries elsewhere, drawn over the rest with their links: fixed for the move.
   const raised = morph?.raised
   const carried = useMemo(() => (moving && raised ? new Set(raised) : noneMoving), [moving, raised])
   const opened = morph?.folds

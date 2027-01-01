@@ -5,7 +5,7 @@ description: Starlark scripts that compose a bundled built-in extractor's pipeli
 # Starlark scripts
 
 > **Experimental**
-> ([decision 0100](../../../.decisions/0100-how-a-built-in-is-customized.md)).
+> ([decision 0120](../../../.decisions/0120-every-built-in-can-be-customized.md)).
 
 `projections-extractor-starlark` is what every built-in extractor that offers
 [Starlark scripts](../../../docs/guides/starlark-scripts.md) shares, evaluated

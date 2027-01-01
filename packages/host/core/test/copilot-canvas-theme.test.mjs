@@ -7,7 +7,7 @@ import {
   copilotCanvasThemeTokens,
   defaultThemeTokens,
   hostChromeVariables,
-  hostTheme,
+  rendererTheme,
   parseColor,
   rendererLimits,
   themeTokenNames,
@@ -41,7 +41,7 @@ const hues = ['added', 'removed', 'modified', 'moved']
 
 for (const colorMode of ['dark', 'light']) {
   const tokens = copilotCanvasThemeTokens(app[colorMode], colorMode)
-  const theme = hostTheme(colorMode, tokens).tokens
+  const theme = rendererTheme(colorMode, tokens).tokens
   const color = name => parseColor(theme[name])
   const ratio = (a, b) => contrast(color(a), color(b))
 

@@ -148,22 +148,24 @@ Linux, `ubuntu-latest, checks` (static checks, types, lint and the
 self-projection), `ubuntu-latest, Node` (the Node suites, installed proofs, the
 Action end to end and generated documentation) and `ubuntu-latest, Rust` (the
 Rust, native tool and Docker suites); on macOS, `macos-latest, Rust 1/2` and
-`macos-latest, Rust 2/2` (the Rust suites in two nextest slices) and
-`macos-latest, Node` (everything else). `windows` runs the Rust suites in two
-nextest slices too. `windows-integration` runs as two parallel jobs too:
-`browser` (the browser suites and the Action) and `VS Code`. This table
-describes what the nightly run and every full run cover; pull requests run only
-the jobs their changes reach, on Linux and in Chromium unless the change is
-platform-dependent or has the `ci:platforms` label, and a push to `main` runs a
-Linux smoke set ([what CI runs](../../CONTRIBUTING.md#what-ci-runs)). Browser
-suites run in full and sharded on Linux. On Windows, we run the full CLI browser
-suite (which exercises the CLI server and process handling) plus one renderer
-suite as a smoke test — renderers behave identically across OSes, so running all
-of them on Windows would burn CI time without adding coverage. Any
-platform-specific skip or `ignore` states its reason; for instance, Rust tests
-that spawn `/bin/sh` extractors or mock `gh`/Git scripts are ignored on Windows,
-where `tests/windows.rs` covers Job Object supervision, output bounds, export,
-and validation instead.
+`macos-latest, Rust 2/2` (the Rust suites in two nextest slices),
+`macos-latest, checks` (static checks, types and lint, the SDKs' checks among
+them) and `macos-latest, Node` (the Node suites, the SDKs' tests, installed
+proofs and the Action end to end). `windows` runs the Rust suites in two nextest
+slices too. `windows-integration` runs as two parallel jobs too: `browser` (the
+browser suites and the Action) and `VS Code`. This table describes what the
+nightly run and every full run cover; pull requests run only the jobs their
+changes reach, on Linux and in Chromium unless the change is platform-dependent
+or has the `ci:platforms` label, and a push to `main` runs a Linux smoke set
+([what CI runs](../../CONTRIBUTING.md#what-ci-runs)). Browser suites run in full
+and sharded on Linux. On Windows, we run the full CLI browser suite (which
+exercises the CLI server and process handling) plus one renderer suite as a
+smoke test — renderers behave identically across OSes, so running all of them on
+Windows would burn CI time without adding coverage. Any platform-specific skip
+or `ignore` states its reason; for instance, Rust tests that spawn `/bin/sh`
+extractors or mock `gh`/Git scripts are ignored on Windows, where
+`tests/windows.rs` covers Job Object supervision, output bounds, export, and
+validation instead.
 
 On Windows, extractors receive the machine-wide locations `dotnet` and NuGet
 read from the environment (`ProgramFiles`, `ProgramData` and the like) and empty
@@ -404,8 +406,9 @@ but missing tools or broken native tests fail explicitly when enabled.
   GORM belongs-to, has-one, has-many and many-to-many, foreign keys inferred
   from `<table>_id` names, and an unresolved model.
 - `drizzle-schema` compares the models from drizzle-kit 0.31 and 1.0 RC after
-  each of three PostgreSQL migrations and two each for MySQL and SQLite.
-  Separate tests cover migration discovery, missing snapshots, PostgreSQL merges
+  each of three PostgreSQL migrations and two each for MySQL and SQLite, in its
+  library's TypeScript tests. Separate tests cover migration discovery, missing
+  snapshots, PostgreSQL merges and unmerged migrations, long constraint names,
   and a rename that affects a primary key, an index and a foreign key.
 - `openapi-spec`: Golden extractions of an OpenAPI 3.0 YAML document at two
   revisions and a Swagger 2.0 JSON document: operations by `operationId` (or
@@ -476,6 +479,10 @@ Boot 3.5.16 (Maven). CI installs the exact same versions:
 ```sh
 PROJECTIONS_NATIVE_SPRING=1 cargo test -p projections-cli --test native_tools native_spring
 ```
+
+It also runs the checks of `spring-routes`' reader
+(`packages/extractors/sdk-java/spring-routes/tests/Check.java`), which need only
+a JDK and Maven, on Spring Boot 3.1.12, 3.4.5, 3.5.16, 4.1.2 and 4.2.1.
 
 The `nestjs-di` suite runs automatically with every `npm test` against the
 workspace's lockfile-pinned NestJS 11 installed in a separate checkout.

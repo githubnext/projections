@@ -62,6 +62,7 @@ fn failure(result: anyhow::Result<Value>) -> Failed {
     Failed {
         summary: failed.summary.clone(),
         first: failed.first.clone(),
+        words: failed.words.clone(),
     }
 }
 
@@ -447,6 +448,25 @@ def pipeline(options, inputs):
 }
 
 #[test]
+fn a_script_never_takes_an_id_the_built_in_gives() {
+    // An ID this document doesn't have, or a previous one, may be one another revision does: a comparison would match
+    // the two.
+    for (id, previous) in [
+        ("operation:ghost", "acme:ghost"),
+        ("acme:ghost", "schema:Ghost"),
+        ("acme:ghost", "operation:GET /ghost"),
+    ] {
+        let source = format!(
+            "load('@projections/openapi', 'openapi')\nload('@projections/sdk/extractor', 'stage')\n\ndef pipeline(options, inputs):\n    return openapi.defaults(options).after(openapi.OPERATIONS, stage('acme/ghost', ghost))\n\ndef ghost(context):\n    context.add({{'id': '{id}', 'kind': 'group', 'label': 'ghost', 'previousIds': ['{previous}']}})\n"
+        );
+        let failed = failure(scripted(&extend_document(), &source, json!({})).0);
+        let first = failed.first.expect("a first diagnostic");
+        assert_eq!(first.line, Some(8), "{id}: {}", first.message);
+        assert!(first.message.contains("in this revision or another"), "{id}: {}", first.message);
+    }
+}
+
+#[test]
 fn data_that_contains_itself_fails_at_its_line() {
     let (_, cyclic) = first(
         "load('@projections/openapi', 'openapi')\nload('@projections/sdk/extractor', 'stage')\n\ndef pipeline(options, inputs):\n    return openapi.defaults(options).after(openapi.OPERATIONS, stage('acme/cycle', cycle))\n\ndef cycle(context):\n    data = []\n    data.append(data)\n    context.add({'id': 'cycle', 'kind': 'cycle', 'label': 'cycle', 'data': {'items': data}})\n",
@@ -535,4 +555,64 @@ fn a_relationship_never_takes_an_id_a_declaration_has() {
         "load('@projections/openapi', 'openapi')\nload('@projections/sdk/extractor', 'stage')\n\ndef pipeline(options, inputs):\n    return openapi.defaults(options).after(openapi.OPERATIONS, stage('acme/relate', relate))\n\ndef relate(context):\n    context.add({'id': 'a', 'kind': 'team', 'label': 'a'})\n    context.add({'id': 'b', 'kind': 'team', 'label': 'b'})\n    context.add({'id': 'contains:a:b', 'kind': 'team', 'label': 'clash'})\n    context.relate('contains', 'a', 'b')\n",
     );
     assert!(taken.message.contains("already named"), "{}", taken.message);
+}
+
+#[test]
+fn an_operation_s_security_is_data_a_script_reads_without_parsing_the_attribute() {
+    let document = json!({"openapi": "3.1.0", "info": {"title": "Pets", "version": "1"},
+        "security": [{"api_key": []}],
+        "components": {"securitySchemes": {
+            "api_key": {"type": "apiKey", "in": "header", "name": "key"},
+            "petstore_auth": {"type": "oauth2", "flows": {"implicit": {"authorizationUrl": "https://example.com", "scopes": {"read:pets": "read"}}}}}},
+        "paths": {"/pets": {
+            "get": {"operationId": "listPets", "responses": {"200": {"description": "ok"}}},
+            "post": {"operationId": "addPet", "security": [{"petstore_auth": ["read:pets"]}, {}], "responses": {"200": {"description": "ok"}}},
+            "delete": {"operationId": "deletePets", "security": [], "responses": {"200": {"description": "ok"}}}}},
+        "webhooks": {"newPet": {"post": {"operationId": "newPet", "responses": {"200": {"description": "ok"}}}}}});
+    let source = r#"load("@projections/openapi", "openapi")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return openapi.defaults(options).after(openapi.SECURITY, stage("acme/add", add), stage("acme/security", record))
+
+# An operation a script adds has no object of its own, so the document's security applies to it.
+def add(context):
+    context.add({"id": "acme:added", "kind": "operation", "label": "GET /added", "data": {"method": "GET", "path": "/added"}})
+
+def record(context):
+    for declaration in context.declarations():
+        if declaration["kind"] in ["operation", "webhook"]:
+            context.add({"id": "audit:" + declaration["id"], "kind": "security", "label": declaration["id"],
+                         "data": {"security": declaration["security"]}})
+        elif "security" in declaration:
+            fail(declaration["kind"] + " has security")
+    if context.declaration(context.declarations(kind = "operation")[0]["id"])["security"] == None:
+        fail("declaration(id) has no security")
+"#;
+    let (extraction, _) = scripted(&document, source, json!({}));
+    let extraction = extraction.unwrap();
+    let security = |operation: &str| {
+        let recorded = extraction["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entity| entity["kind"] == "security" && entity["label"].as_str().is_some_and(|id| id.ends_with(operation)))
+            .unwrap_or_else(|| panic!("no security for {operation} in {:?}", ids(&extraction)));
+        recorded["data"]["security"].clone()
+    };
+    // The document's own when the operation declares none; its own otherwise, `{}` an alternative anyone meets.
+    assert_eq!(security("listPets"), json!([{"api_key": []}]));
+    assert_eq!(security("addPet"), json!([{"petstore_auth": ["read:pets"]}, {}]));
+    assert_eq!(security("deletePets"), json!([]));
+    assert_eq!(security("newPet"), json!([{"api_key": []}]));
+    assert_eq!(security("acme:added"), json!([{"api_key": []}]));
+
+    // A document that declares no security at all gives None.
+    let (unsecured, _) = scripted(
+        &json!({"openapi": "3.1.0", "info": {"title": "Open", "version": "1"},
+            "paths": {"/open": {"get": {"operationId": "open", "responses": {"200": {"description": "ok"}}}}}}),
+        "load('@projections/openapi', 'openapi')\nload('@projections/sdk/extractor', 'stage')\n\ndef pipeline(options, inputs):\n    return openapi.defaults(options).after(openapi.OPERATIONS, stage('acme/check', check))\n\ndef check(context):\n    if context.declarations(kind = 'operation')[0]['security'] != None:\n        fail('expected None')\n",
+        json!({}),
+    );
+    unsecured.unwrap();
 }

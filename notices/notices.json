@@ -14,6 +14,146 @@
       "license": "Apache-2.0",
       "path": "packages/vendor/starlark",
       "files": ["LICENSE"]
+    },
+    {
+      "name": "drizzle-kit",
+      "version": "1.0.0-rc.6",
+      "license": "MIT",
+      "path": "packages/extractors/drizzle-typescript/notices/drizzle-kit",
+      "files": ["LICENSE"]
+    },
+    {
+      "name": "jsonc-parser",
+      "version": "3.3.1",
+      "license": "MIT",
+      "path": "packages/extractors/drizzle-typescript/notices/jsonc-parser",
+      "files": ["LICENSE.md"]
+    },
+    {
+      "name": "typebox",
+      "version": "1.4.3",
+      "license": "MIT",
+      "path": "packages/extractors/drizzle-typescript/notices/typebox",
+      "files": ["license"]
+    },
+    {
+      "name": "@js-temporal/polyfill",
+      "version": "0.5.1",
+      "license": "ISC",
+      "path": "packages/extractors/drizzle-typescript/notices/@js-temporal/polyfill",
+      "files": ["LICENSE"]
+    },
+    {
+      "name": "balanced-match",
+      "version": "1.0.2",
+      "license": "MIT",
+      "path": "packages/extractors/drizzle-typescript/notices/balanced-match",
+      "files": ["LICENSE.md"]
+    },
+    {
+      "name": "brace-expansion",
+      "version": "2.0.2",
+      "license": "MIT",
+      "path": "packages/extractors/drizzle-typescript/notices/brace-expansion",
+      "files": ["LICENSE"]
+    },
+    {
+      "name": "chalk",
+      "version": "5.6.2",
+      "license": "MIT",
+      "path": "packages/extractors/drizzle-typescript/notices/chalk",
+      "files": ["license"]
+    },
+    {
+      "name": "fs.realpath",
+      "version": "1.0.0",
+      "license": "ISC",
+      "path": "packages/extractors/drizzle-typescript/notices/fs.realpath",
+      "files": ["LICENSE"]
+    },
+    {
+      "name": "glob",
+      "version": "8.1.0",
+      "license": "ISC",
+      "path": "packages/extractors/drizzle-typescript/notices/glob",
+      "files": ["LICENSE"]
+    },
+    {
+      "name": "hanji",
+      "version": "0.0.8",
+      "license": "ISC",
+      "path": "packages/extractors/drizzle-typescript/notices/hanji",
+      "files": ["NOTICE"]
+    },
+    {
+      "name": "inflight",
+      "version": "1.0.6",
+      "license": "ISC",
+      "path": "packages/extractors/drizzle-typescript/notices/inflight",
+      "files": ["LICENSE"]
+    },
+    {
+      "name": "inherits",
+      "version": "2.0.4",
+      "license": "ISC",
+      "path": "packages/extractors/drizzle-typescript/notices/inherits",
+      "files": ["LICENSE"]
+    },
+    {
+      "name": "lodash.throttle",
+      "version": "4.1.1",
+      "license": "MIT",
+      "path": "packages/extractors/drizzle-typescript/notices/lodash.throttle",
+      "files": ["LICENSE"]
+    },
+    {
+      "name": "minimatch",
+      "version": "5.1.6",
+      "license": "ISC",
+      "path": "packages/extractors/drizzle-typescript/notices/minimatch",
+      "files": ["LICENSE"]
+    },
+    {
+      "name": "ohm-js",
+      "version": "17.2.1",
+      "license": "MIT",
+      "path": "packages/extractors/drizzle-typescript/notices/ohm-js",
+      "files": ["LICENSE"]
+    },
+    {
+      "name": "once",
+      "version": "1.4.0",
+      "license": "ISC",
+      "path": "packages/extractors/drizzle-typescript/notices/once",
+      "files": ["LICENSE"]
+    },
+    {
+      "name": "semver",
+      "version": "7.7.3",
+      "license": "ISC",
+      "path": "packages/extractors/drizzle-typescript/notices/semver",
+      "files": ["LICENSE"]
+    },
+    {
+      "name": "sisteransi",
+      "version": "1.0.5",
+      "license": "MIT",
+      "path": "packages/extractors/drizzle-typescript/notices/sisteransi",
+      "files": ["license"]
+    },
+    {
+      "name": "wrappy",
+      "version": "1.0.2",
+      "license": "ISC",
+      "path": "packages/extractors/drizzle-typescript/notices/wrappy",
+      "files": ["LICENSE"]
+    },
+    {
+      "name": "zod",
+      "version": "3.25.76",
+      "license": "MIT",
+      "path": "packages/extractors/drizzle-typescript/notices/zod",
+      "files": ["LICENSE"]
     }
   ],
   "notices": [
@@ -42,11 +182,11 @@
     },
     {
       "directory": "clipboard-win",
-      "crates": {"clipboard-win": ["5.5.0"]},
+      "crates": {"clipboard-win": ["5.5.1"]},
       "repository": "https://github.com/DoumanAsh/clipboard-win",
-      "tag": "a71229f8eab05000491982a0e6b4b3e66b3e0c6c",
+      "tag": "f5c82a7986ab40b61fc11969cdc10a243e73c175",
       "files": {"LICENSE": "LICENSE"},
-      "note": "A Windows dependency of `rustyline`, `starlark`'s REPL line editor. The repository has no tags; this is the commit 5.5.0 was published from."
+      "note": "A Windows dependency of `rustyline`, `starlark`'s REPL line editor. The repository has no tags; this is the commit 5.5.1 was published from."
     },
     {
       "directory": "convert_case",

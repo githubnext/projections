@@ -111,6 +111,7 @@ impl Runner {
                     Self::restamp(&mut document, examined, definition);
                     // Restamped with this definition, whose configuration may differ from the one CI recorded.
                     self.rerecord_configuration(&mut document, examined, definition)?;
+                    self.record_catalogs(&mut document["provenance"], program, definition)?;
                     let document = artifact::validate_extraction(&document)?;
                     // Not cached: whether CI's extraction is official depends on the
                     // artifact policy, which is checked again on every run.
@@ -147,6 +148,7 @@ impl Runner {
             && let Some(mut document) = self.cached(key, examined, definition, &definition_digest)
         {
             self.record_producer(&mut document["provenance"], examined, definition)?;
+            self.record_catalogs(&mut document["provenance"], program, definition)?;
             let document = artifact::validate_extraction(&document)?;
             self.harvest(definition, &document, crate::generation_store::Source::Local);
             return Ok(document);
@@ -314,6 +316,12 @@ impl Runner {
         // `node`, `@githubnext/projections-sdk/extractor`; built-ins run their own
         // helpers, beside code that may have a `projections` of its own.
         let custom = !definition["extractor"].is_string();
+        // A built-in that builds its program with the machine's runtime gets where that runtime's parts are, as this
+        // process has it; its bridge checks the value before the build uses it.
+        if self.isolation.is_none() {
+            let id = extractors::builtin(definition).unwrap_or_default();
+            Self::add_machine_variables(id, &mut environment);
+        }
         // A built-in composed by a script runs as the built-in does, in its own process under its memory ceiling.
         let builtin = extractors::builtin(definition).is_some();
         let python = custom.then(|| self.python_module()).flatten();
@@ -321,6 +329,7 @@ impl Runner {
             .then(|| self.node_module())
             .flatten();
         let java = self.java_sdk(custom, argv, &environment)?;
+        let swift = self.swift_sdk(custom, argv, &mut environment)?;
         let timeout = timeout_ms(definition);
         // Stdout is the extraction, bounded by the definition; stderr is never a
         // failure, its end kept and the rest written to this run's log.
@@ -342,6 +351,8 @@ impl Runner {
             result: result.as_ref(),
             workspace: Some(root),
             own: false,
+            // A built-in's argv is this executable's own ([`crate::extractors::command`]).
+            builtin,
         };
         let output = if let Some((engine, image)) = &self.isolation {
             self.run_container(
@@ -359,6 +370,7 @@ impl Runner {
                     python: python.as_deref(),
                     node: node.as_deref(),
                     java: java.as_deref(),
+                    swift: swift.as_deref(),
                     bounds,
                 },
             )
@@ -381,9 +393,11 @@ impl Runner {
             let directory = crate::project::directory(program);
             let parent = super::temporary::parent(&environment);
             // Removed once the extractor has ended, however it ended.
-            let _temporary = super::temporary::Temporary::within(&parent, &mut environment);
+            let temporary = super::temporary::Temporary::within(&parent, &mut environment);
             // Toolchains build into Projections' own caches, never the user's.
-            let _caches = self.lease_caches(definition, &mut request, root, program, custom, &mut environment);
+            let caches = self.lease_caches(definition, &mut request, root, program, custom, &mut environment);
+            let built = super::cache_scope::swift_build(argv, custom, &caches, temporary.as_ref())?;
+            let argv = &built[..];
             // Added last, once nothing reads the request to key anything by it.
             super::result_file::name_in(&mut request, result.as_ref());
             self.run_bounded(
@@ -526,13 +540,20 @@ pub fn determinism(definition: &Value) -> projections_extractor_sdk::Determinism
 }
 
 /// The scope that applies to a definition, repository-relative: its own
-/// `execution.scope`, else the files a built-in's inputs name, else, in a
-/// nested project, the project itself. Its paths are relative to the project;
+/// `execution.scope`, else the files a built-in's inputs name, else, in a nested
+/// project, the project itself, unless the built-in's inputs name a file outside
+/// it, when it reads the whole revision. A built-in composed by a script has the
+/// built-in's scope, so a script that changes nothing reads what the built-in
+/// does; one that reads more declares it. Its paths are relative to the project;
 /// one that resolves to the repository's root means the whole revision (`None`).
 pub fn effective_scope(definition: &Value) -> Option<Vec<String>> {
+    let builtin = extractors::builtin(definition);
+    if definition_scope(definition).is_none() && builtin.is_some_and(|id| extractors::reads_beyond_project(id, &definition["inputs"])) {
+        return None;
+    }
     let paths = definition_scope(definition)
         .or_else(|| {
-            let builtin = extractors::builtin(definition)?;
+            let builtin = builtin?;
             let scope = extractors::scope(builtin, &definition["inputs"])?;
             artifact::scope(&json!(scope)).ok().map(|value| {
                 value
@@ -593,29 +614,4 @@ pub(super) struct Site<'a> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn extractors_run_for_their_definitions_timeout_else_their_own_default() {
-        let spring = json!({"id":"beans","extractor":"spring-di"});
-        assert_eq!(timeout_ms(&spring), 180_000);
-        let mut shorter = spring.clone();
-        shorter["execution"] = json!({"timeoutMs": 45_000});
-        assert_eq!(timeout_ms(&shorter), 45_000);
-        // Each built-in declares its own: a toolchain gets minutes, an extractor that reads files keeps 30 s.
-        assert_eq!(timeout_ms(&json!({"id":"api","extractor":"dotnet-public-api"})), 300_000);
-        assert_eq!(timeout_ms(&json!({"id":"deps","extractor":"cargo-dependencies"})), 180_000);
-        assert_eq!(timeout_ms(&json!({"id":"jobs","extractor":"github-actions-jobs"})), 30_000);
-        assert_eq!(timeout_ms(&json!({"id":"custom","extractor":{"command":["node","x.js"]}})), 30_000);
-        // A definition may give a cold toolchain longer than any default, up to an hour.
-        let go = json!({"id":"go","extractor":"go-public-api","execution":{"timeoutMs": MAX_TIMEOUT_MS}});
-        assert_eq!(timeout_ms(&go), 3_600_000);
-        // Sized for a cold cache on a 2-vCPU runner, a first run's.
-        assert_eq!(timeout_ms(&json!({"id":"go","extractor":"go-public-api"})), 600_000);
-        assert_eq!(timeout_ms(&json!({"id":"deps","extractor":"nuget-dependencies"})), 420_000);
-        assert_eq!(timeout_text(30_000), "30 s");
-        assert_eq!(timeout_text(180_000), "3 min");
-        assert_eq!(timeout_text(150_000), "2 min 30 s");
-    }
-}
+mod tests;

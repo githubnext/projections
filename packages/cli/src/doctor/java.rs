@@ -40,7 +40,7 @@ fn unmet(
     path: Option<&str>,
     version: impl Fn(&Path, Option<&str>) -> Option<u32>,
 ) -> Option<String> {
-    if definition["extractor"] != EXTRACTOR || !starts_java(definition, files) {
+    if crate::extractors::builtin(definition) != Some(EXTRACTOR) || !starts_java(definition, files) {
         return None;
     }
     let directories: Vec<PathBuf> = [root, project].iter().map(|directory| directory.to_path_buf()).collect();
@@ -53,7 +53,7 @@ fn unmet(
             ));
         }
     };
-    let given = path.and_then(|path| jpa_schema_path(path, &directories));
+    let given = path.map(|path| jpa_schema_path(path, &directories));
     match version(&found, given.as_deref()) {
         Some(feature) if feature >= MINIMUM => None,
         Some(feature) => Some(format!(

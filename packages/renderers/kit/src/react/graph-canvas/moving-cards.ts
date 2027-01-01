@@ -1,17 +1,21 @@
-// Which cards a view change carries elsewhere, drawn over the rest (decision 0114), and which travel with a fold.
+// Which cards a view change carries elsewhere, drawn over the rest, and which travel with a fold.
 import type {GraphFrame} from '../../graph-transition.js'
 import {movingCards} from '../../graph-canvas/view-change.js'
 
 /**
- * The cards a move from `from` to `to` draws over the rest, bottom first (decision 0114): those it carries elsewhere
- * (`movingCards`), under those a move it replaces drew on top (`under`) and both views still draw, which stay on top in
- * their order, so a move laid out again partway never changes which card is drawn over which.
+ * The cards a move from `from` to `to` draws over the rest, bottom first: those it carries elsewhere
+ * (`movingCards`), in the order `from` draws them, under those a move it replaces drew on top (`under`) and `from` still
+ * draws, which stay on top in their order, a card the new view leaves out among them until it has faded. So a move
+ * laid out again partway never changes which card is drawn over which.
  */
 export function raisedCards(from: GraphFrame, to: GraphFrame, under: readonly string[]): readonly string[] {
-  const drawn = new Set(from.nodes.map(node => node.id).filter(id => to.nodes.some(node => node.id === id)))
+  const drawn = new Set(from.nodes.map(node => node.id))
   const kept = under.filter(id => drawn.has(id))
   const still = new Set(kept)
-  return [...[...movingCards(from, to)].filter(id => !still.has(id)), ...kept]
+  // Those it starts carrying, in the order they're drawn in now, so none passes another as it's raised.
+  const carried = movingCards(from, to)
+  const starting = from.nodes.map(node => node.id).filter(id => carried.has(id) && !still.has(id))
+  return [...starting, ...kept]
 }
 
 /**
@@ -40,8 +44,8 @@ export type StackedLayer<N, L> =
   | {kind: 'ends'; key: string; headed: readonly L[]; started: readonly L[]}
 
 /**
- * The paint order of a graph's lines, cards and line ends while a view change carries `moving` cards elsewhere
- * (decision 0114). First what stays: the lines between cards that stay, the marks over them, those cards and their
+ * The paint order of a graph's lines, cards and line ends while a view change carries `moving` cards elsewhere.
+ * First what stays: the lines between cards that stay, the marks over them, those cards and their
  * lines' ends. Then each moving card in `cards` order (the order fixed for the move, see `morphFrames`), each with the
  * lines it is the topmost moving end of, then itself, then the heads and origins on it. So a moving card and its lines
  * pass over every card that stays and every moving card under it, and nothing on a card it covers is drawn over it.

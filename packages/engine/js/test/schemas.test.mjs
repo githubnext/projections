@@ -36,6 +36,17 @@ const engineOnly = new Set(['cycle', 'multiple-parents', 'duplicate-id', 'missin
  */
 const engineOnlyCases = new Set(['treemap-leaf-needs-weight', 'label-parts-must-join-to-label'])
 
+/**
+ * Whether the Engine rejected a missing input for holding a NUL: extraction/v0's `\S` pattern lets one through, and v0
+ * can't narrow (.decisions/0012-additive-schemas.md), so only the Engine rejects it, and v0's description says so.
+ */
+const missingInputsDescription = extractionSchema.schema.properties.missingInputs.description
+const statesNul = /\bNUL\b/u.test(missingInputsDescription)
+const nulMissingInput = (extraction, verdict) =>
+  statesNul &&
+  verdict.code === 'invalid-missing-input' &&
+  String(extraction.missingInputs?.[Number(verdict.path.split('/').at(-1))] ?? '').includes('\u0000')
+
 async function engineVerdict(extraction) {
   try {
     await engine.normalize(extraction)
@@ -109,11 +120,19 @@ test('every extraction in this repository that the engine accepts conforms to th
     const verdict = await engineVerdict(value)
     const schema = schemaVerdict(value)
     if (verdict.ok && !schema.ok) mismatches.push(`${file}: schema rejects ${JSON.stringify(schema.errors?.[0])}`)
-    if (!verdict.ok && schema.ok && !engineOnly.has(verdict.code)) {
+    if (!verdict.ok && schema.ok && !engineOnly.has(verdict.code) && !nulMissingInput(value, verdict)) {
       mismatches.push(`${file}: engine rejects ${verdict.code} at ${verdict.path}`)
     }
   }
   assert.deepEqual(mismatches, [])
+})
+
+test("extraction/v0 states the missing input the Engine refuses that its pattern can't", async () => {
+  const extraction = {protocolVersion: 0, schema: 'graph/v0', entities: [], relationships: [], missingInputs: ['b\u0000c']}
+  const verdict = await engineVerdict(extraction)
+  assert.deepEqual(verdict, {ok: false, code: 'invalid-missing-input', path: '/extraction/missingInputs/0'})
+  assert.equal(schemaVerdict(extraction).ok, true)
+  assert.ok(statesNul, `extraction/v0's missingInputs description doesn't say the Engine refuses a NUL`)
 })
 
 const valid = {

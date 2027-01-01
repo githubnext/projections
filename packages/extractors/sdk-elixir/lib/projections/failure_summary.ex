@@ -7,7 +7,7 @@ defmodule Projections.FailureSummary do
   # error. With `summaries: :messages`, the messages instead, a tool still said in the SDK's words. Either way, a failed
   # tool's purpose, the author's words, leads it, once.
 
-  alias Projections.{StageFailedError, Tool, Words}
+  alias Projections.{FailureWords, StageFailedError, Tool, Words}
 
   # How many errors deep a summary follows an exception's `cause`: a cycle ends there.
   @max_causes 16
@@ -20,19 +20,34 @@ defmodule Projections.FailureSummary do
 
   @doc false
   @spec of(Exception.t() | {:throw | :exit, term()}, :sdk | :messages) :: String.t()
-  def of(error, summaries) do
-    {summary, tool} = unpurposed(error, summaries == :messages)
+  def of(error, summaries), do: error |> with_words(summaries) |> elem(0)
+
+  @doc false
+  # The summary of `error` (`of/2`), and it as the SDKs' messages, shown in order (Projections.FailureWords): nil with
+  # `summaries: :messages`, whose summaries are the extractor's own, and for a summary not all in the SDK's words or
+  # cut to its bound.
+  @spec with_words(Exception.t() | {:throw | :exit, term()}, :sdk | :messages) ::
+          {String.t(), [FailureWords.message()] | nil}
+  def with_words(error, summaries) do
+    {text, tool, parts} = unpurposed(error, summaries == :messages)
 
     case tool && Tool.purpose(tool) do
-      nil -> summary
-      purpose -> summarized("#{purpose} failed: #{summary}")
+      nil ->
+        {summarized(text), parts && FailureWords.of(parts, text)}
+
+      purpose ->
+        purposed = "#{purpose} failed: #{text}"
+        words = parts && FailureWords.of([FailureWords.purpose_failed(purpose) | parts], purposed)
+        {summarized("#{purpose} failed: #{summarized(text)}"), words}
     end
   end
 
+  # The summary without its tool's purpose, before its bound, the failed tool it names, if any, and its parts as the
+  # SDKs' messages, each nil where it has none (all of them nil with `summaries: :messages`).
   defp unpurposed(error, messages?) do
     # A failed tool's whole message, which ends with what it wrote: no other message may share it.
     tool_message = if messages?, do: whole_tool_message(error), else: ""
-    walk(error, messages?, tool_message, %{stages: [], said: [], type: nil, seen: 0})
+    walk(error, messages?, tool_message, %{stages: [], staged: [], said: [], type: nil, seen: 0})
   end
 
   defp walk(at, messages?, tool_message, acc) when acc.seen < @max_causes and at != nil do
@@ -41,7 +56,8 @@ defmodule Projections.FailureSummary do
     cond do
       Tool.error?(at) ->
         words = if messages?, do: acc.said, else: acc.stages
-        {summarized(Enum.join(words ++ [Tool.summary(at)], ": ")), at}
+        parts = if messages?, do: nil, else: acc.staged ++ [FailureWords.of_tool(at)]
+        {Enum.join(words ++ [Tool.summary(at)], ": "), at, parts}
 
       match?(%StageFailedError{}, at) ->
         words = "The stage `#{at.stage}` failed"
@@ -49,7 +65,12 @@ defmodule Projections.FailureSummary do
         acc =
           if words in acc.stages,
             do: acc,
-            else: %{acc | stages: acc.stages ++ [words], said: acc.said ++ [words]}
+            else: %{
+              acc
+              | stages: acc.stages ++ [words],
+                staged: acc.staged ++ [FailureWords.stage_failed(at.stage)],
+                said: acc.said ++ [words]
+            }
 
         walk(cause(at), messages?, tool_message, acc)
 
@@ -64,18 +85,14 @@ defmodule Projections.FailureSummary do
 
   defp walk(_at, true, _tool_message, %{said: said}) do
     shared = Enum.join(said, ": ")
-    {if(shared == "", do: Words.say(:extractor_failed), else: summarized(shared)), nil}
+    {if(shared == "", do: Words.say(:extractor_failed), else: shared), nil, nil}
   end
 
-  defp walk(_at, false, _tool_message, %{stages: stages, type: type}) do
-    {failed, stages} =
-      case Enum.reverse(stages) do
-        [] -> {Words.say(:extractor_failed), []}
-        [last | before] -> {last, Enum.reverse(before)}
-      end
-
+  defp walk(_at, false, _tool_message, %{stages: stages, staged: staged, type: type}) do
+    {failed, stages} = List.pop_at(stages, -1, Words.say(:extractor_failed))
+    {ended, staged} = List.pop_at(staged, -1, FailureWords.extractor_failed())
     last = if type, do: "#{failed} with #{type}", else: failed
-    {summarized(Enum.join(stages ++ [last], ": ")), nil}
+    {Enum.join(stages ++ [last], ": "), nil, staged ++ [FailureWords.with_type(ended, type)]}
   end
 
   @doc false
@@ -179,6 +196,12 @@ defmodule Projections.FailureSummary do
   catch
     _, _ -> ""
   end
+
+  @doc false
+  # Whether `text` is a summary its bound keeps whole.
+  @spec fits?(String.t()) :: boolean()
+  def fits?(text),
+    do: length(String.codepoints(String.replace_invalid(text))) <= @max_summary_chars
 
   @doc false
   # `text` as a summary says it: valid UTF-8, and at most @max_summary_chars characters, else at most that many of them

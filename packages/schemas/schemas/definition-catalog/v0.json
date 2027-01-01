@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/definition-catalog/v0.json",
+  "title": "Projections definition catalog",
+  "description": "One language's words for a projection definition (`messages/pt-BR.json` beside `projection.json`). A key that starts with `/` is a JSON Pointer to the definition's own text, worded as text or, for a noun, as a noun: `/title`, `/description`, `/presentation/noun`, a kind's `noun` or a field's `phrase`. Any other key is a message ID of the kit or a renderer, reworded.",
+  "type": "object",
+  "additionalProperties": {"anyOf": [{"type": "string", "maxLength": 2000}, {"$ref": "#/$defs/noun"}]},
+  "maxProperties": 1024,
+  "propertyNames": {"minLength": 1, "maxLength": 512, "pattern": "^([^/][\\s\\S]*|(/([^~/]|~[01])*)+)$"},
+  "patternProperties": {
+    "^/": {
+      "anyOf": [{"type": "string", "minLength": 1, "pattern": "\\S", "maxLength": 2000}, {"$ref": "#/$defs/noun"}]
+    }
+  },
+  "$defs": {
+    "locale": {
+      "description": "A BCP 47 locale tag: a language, then optionally a script, a region, variants and extensions (`pt-BR`, `zh-Hant-TW`, `en-u-nu-latn`).",
+      "type": "string",
+      "pattern": "^(?!(?:[A-Za-z0-9]{2,8}-)*([A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3})-(?:[A-Za-z0-9]{4,8}-)*\\1(?:-|$))[A-Za-z]{2,3}(-[A-Za-z]{4})?(-([A-Za-z]{2}|[0-9]{3}))?(-([A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(-[0-9A-SU-WYZa-su-wyz](-[A-Za-z0-9]{2,8})+)*(-[Xx](-[A-Za-z0-9]{1,8})+)?$"
+    },
+    "nounForms": {
+      "description": "A noun's forms keyed by CLDR's plural categories for its language (`zero`, `one`, `two`, `few`, `many`, `other`); `other` is required.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["other"],
+      "properties": {
+        "zero": {"type": "string", "minLength": 1, "pattern": "\\S", "maxLength": 64},
+        "one": {"type": "string", "minLength": 1, "pattern": "\\S", "maxLength": 64},
+        "two": {"type": "string", "minLength": 1, "pattern": "\\S", "maxLength": 64},
+        "few": {"type": "string", "minLength": 1, "pattern": "\\S", "maxLength": 64},
+        "many": {"type": "string", "minLength": 1, "pattern": "\\S", "maxLength": 64},
+        "other": {"type": "string", "minLength": 1, "pattern": "\\S", "maxLength": 64}
+      }
+    },
+    "nounVariant": {
+      "description": "One set of a noun's forms: by plural category (the nominative, where the language has cases), and by case.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["forms"],
+      "properties": {
+        "forms": {"$ref": "#/$defs/nounForms"},
+        "cases": {
+          "description": "Its forms in each other case its language's messages use, by the case's name (`{\"accusative\": {\"one\": \"Kunden\", \"other\": \"Kunden\"}}`); a case it doesn't list says `forms`.",
+          "type": "object",
+          "additionalProperties": {"$ref": "#/$defs/nounForms"},
+          "maxProperties": 16,
+          "propertyNames": {"minLength": 1, "maxLength": 32}
+        }
+      }
+    },
+    "noun": {
+      "description": "A noun with the grammar its language's messages need: `{\"forms\": {\"one\": \"flujo de trabajo\", \"other\": \"flujos de trabajo\"}, \"gender\": \"masculine\"}`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["forms"],
+      "properties": {
+        "forms": {"$ref": "#/$defs/nounForms"},
+        "cases": {
+          "description": "Its forms in each other case its language's messages use, by the case's name (`{\"accusative\": {\"one\": \"Kunden\", \"other\": \"Kunden\"}}`); a case it doesn't list says `forms`.",
+          "type": "object",
+          "additionalProperties": {"$ref": "#/$defs/nounForms"},
+          "maxProperties": 16,
+          "propertyNames": {"minLength": 1, "maxLength": 32}
+        },
+        "gender": {
+          "description": "Its grammatical gender, as its language's messages name it (`masculine`, `feminine`, `neuter`).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "variants": {
+          "description": "Other named sets of its forms, such as a Swedish definite noun (`:kit:noun variant=definite`); a variant it doesn't list says `forms`.",
+          "type": "object",
+          "additionalProperties": {"$ref": "#/$defs/nounVariant"},
+          "maxProperties": 16,
+          "propertyNames": {"minLength": 1, "maxLength": 32}
+        },
+        "traits": {
+          "description": "Other properties its language's messages select on, by name, such as `{\"animacy\": \"animate\"}` (`:kit:trait`).",
+          "type": "object",
+          "additionalProperties": {"type": "string", "minLength": 1, "maxLength": 32},
+          "maxProperties": 16,
+          "propertyNames": {"minLength": 1, "maxLength": 32}
+        }
+      }
+    }
+  }
+}

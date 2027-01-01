@@ -6,13 +6,35 @@ import {MILLISECONDS_PER_SECOND, READER_WAIT_MS} from './constants.ts'
 /** The file Git reads as an empty configuration on this platform. */
 const noConfiguration = () => (process.platform === 'win32' ? 'NUL' : '/dev/null')
 
+/** The variable a Projections bridge sets to the absolute path of the Git it found outside the examined repository. */
+export const GIT_VARIABLE = 'PROJECTIONS_GIT'
+
+/** Its value when the bridge found no Git there: nothing that needs Git runs one by name instead. */
+export const NO_GIT = '-'
+
+/** What a step that needs Git fails with when the bridge found none. */
+export const GIT_NEEDED = 'git is needed on PATH, outside the repository: install Git'
+
 /**
- * Git's arguments and environment for the Git directory `directory`, configured as the runner configures it: no system
+ * The Git to start: the one `PROJECTIONS_GIT` names when it is set, as the runner sets it for a built-in, so no lookup by
+ * name (Windows' searches the working directory first) chooses it; else `git` on `PATH`. When it is `-`, the runner
+ * found no Git outside the repository, and this throws rather than run one by name.
+ */
+export function gitProgram(): string {
+  const named = process.env[GIT_VARIABLE]
+  if (named === NO_GIT) throw new Error(GIT_NEEDED)
+  else if (named === undefined || named === '') return 'git'
+  else return named
+}
+
+/**
+ * The Git to start ({@link gitProgram}), and its arguments and environment for the Git directory `directory`, configured as the runner configures it: no system
  * or global configuration, hooks, pager, filesystem monitor, replacement objects, optional locks, prompts or fetching of
  * missing objects.
  */
-export function git(directory: string, args: readonly string[]): {argv: string[]; env: NodeJS.ProcessEnv} {
+export function git(directory: string, args: readonly string[]): {program: string; argv: string[]; env: NodeJS.ProcessEnv} {
   return {
+    program: gitProgram(),
     argv: ['--git-dir', directory, '--no-pager', '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', ...args],
     env: {
       ...process.env,
@@ -34,8 +56,13 @@ export function git(directory: string, args: readonly string[]): {argv: string[]
 const READER = String.raw`
 const {parentPort, workerData} = require('node:worker_threads')
 const {spawn} = require('node:child_process')
-const {argv, env, signal, port, tree} = workerData
+const {program, argv, env, signal, port, tree} = workerData
 const flag = new Int32Array(signal)
+// An error that ends the worker is posted where a read takes its answer, which it can do while it waits: the worker's
+// 'error' event reaches the extractor only once its event loop runs again.
+process.on('uncaughtExceptionMonitor', error => {
+  port.postMessage({failed: error instanceof Error ? error.message : String(error)})
+})
 // However the worker ends (an error, or code it was started with that exits), the reader waiting is woken to say so.
 process.on('exit', () => {
   Atomics.store(flag, 0, 2)
@@ -116,7 +143,7 @@ const end = why => {
 parentPort.on('message', request => {
   if (stopped) return answer({error: stopped})
   if (!batch) {
-    batch = spawn('git', argv, {env, stdio: ['pipe', 'pipe', 'ignore']})
+    batch = spawn(program, argv, {env, stdio: ['pipe', 'pipe', 'ignore']})
     batch.on('error', () => end('Could not start git, which reading the revision needs'))
     batch.on('exit', code => end('git exited with exit code ' + code))
     batch.stdin.on('error', () => {})
@@ -152,6 +179,24 @@ export function awaitAnswer(flag: Int32Array, timeout: number): 'answered' | 'st
   }
 }
 
+/** Why a read fails when the reader ended without saying why (`outcome`). */
+function unanswered(outcome: 'answered' | 'stopped' | 'timed-out'): string {
+  if (outcome === 'timed-out') return `The Git object reader gave no answer within ${READER_WAIT_MS / MILLISECONDS_PER_SECOND} seconds`
+  else return 'The Git object reader stopped before it answered'
+}
+
+/** Every read's failure once the worker threw `reason`. */
+function failure(reason: string): string {
+  return `The Git object reader failed: ${reason}`
+}
+
+/** The error the worker posted as it ended, when `message` is that post. */
+function failed(message: unknown): string | undefined {
+  if (typeof message === 'object' && message !== null && 'failed' in message && typeof message.failed === 'string') {
+    return message.failed
+  } else return undefined
+}
+
 /** What `message`, the worker's answer to a read, says: the blob's bytes, or why it can't read it. */
 function answered(message: unknown): Uint8Array | string {
   if (typeof message !== 'object' || message === null) return 'the reader gave no answer'
@@ -171,19 +216,20 @@ export class Batch {
   constructor(directory: string, tree: string) {
     const signal = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)
     const {port1, port2} = new MessageChannel()
-    const {argv, env} = git(directory, ['cat-file', '--batch'])
+    const {program, argv, env} = git(directory, ['cat-file', '--batch'])
     this.#worker = new Worker(READER, {
       eval: true,
       // The reader is CommonJS, whatever flags the extractor runs with (`--input-type=module`, a loader).
       execArgv: [],
-      workerData: {argv, env, signal, port: port2, tree},
+      workerData: {program, argv, env, signal, port: port2, tree},
       transferList: [port2],
     })
     // A reader left open never keeps the extractor running.
     this.#worker.unref()
     // A worker that throws reports it here once the event loop runs again: the reader stops, and the extractor goes on.
+    // A read that finds it stopped first takes the same reason from the port (`#reported`).
     this.#worker.on('error', (error: unknown) => {
-      this.#stopped ??= `The Git object reader failed: ${error instanceof Error ? error.message : String(error)}`
+      this.#stopped ??= failure(error instanceof Error ? error.message : String(error))
       this.close()
     })
     this.#port = port1
@@ -202,20 +248,31 @@ export class Batch {
     const outcome = awaitAnswer(this.#flag, READER_WAIT_MS)
     // An answer posted just before the reader stopped is still the answer.
     const message: unknown = receiveMessageOnPort(this.#port)?.message
-    if (message === undefined) this.#fail(outcome)
+    if (message === undefined || failed(message) !== undefined) this.#fail(outcome, message)
     const answer = answered(message)
     if (answer instanceof Uint8Array) return answer
     throw new Error(answer)
   }
 
-  /** Stops the reader, which gave no answer (`outcome`), and fails the read: this one and every one after it. */
-  #fail(outcome: 'answered' | 'stopped' | 'timed-out'): never {
-    this.#stopped =
-      outcome === 'timed-out'
-        ? `The Git object reader gave no answer within ${READER_WAIT_MS / MILLISECONDS_PER_SECOND} seconds`
-        : 'The Git object reader stopped before it answered'
+  /**
+   * Stops the reader, which gave no answer (`outcome`), and fails the read: this one and every one after it, with the
+   * error that ended the worker when it posted one (`message`, or one still on the port).
+   */
+  #fail(outcome: 'answered' | 'stopped' | 'timed-out', message?: unknown): never {
+    this.#stopped = this.#reported(message) ?? unanswered(outcome)
     this.close()
     throw new Error(this.#stopped)
+  }
+
+  /** Why the worker ended, as it posted it: in `message`, or in a message still on the port. */
+  #reported(message: unknown): string | undefined {
+    let reason = failed(message)
+    while (reason === undefined) {
+      const next = receiveMessageOnPort(this.#port)
+      if (next === undefined) break
+      else reason = failed(next.message)
+    }
+    return reason === undefined ? undefined : failure(reason)
   }
 
   /** Stops the reader: its worker, and with it the `git cat-file --batch` it runs, whose input then ends. */

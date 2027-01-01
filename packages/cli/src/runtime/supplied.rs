@@ -172,7 +172,7 @@ impl Runner {
                     .map_err(invalid)
             }
             (true, _, Edited::Rejected) => Err(invalid(anyhow!(
-                "Extraction digest mismatch: its extraction was changed after it was saved, and a judgement is of the document as it was saved. To judge a hand-made extraction, pass it as extractor output: the document's extraction field on its own"
+                "Extraction digest mismatch: its extraction was changed after it was saved, and a judgment is of the document as it was saved. To judge a hand-made extraction, pass it as extractor output: the document's extraction field on its own"
             ))),
             _ => Err(invalid(error)),
         }

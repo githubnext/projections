@@ -72,12 +72,4 @@ export {PortalContainerContext, usePortalContainer} from '../lib/portal.js'
 export {useColorMode} from '../lib/color-mode.js'
 export {fitWidth, toolbarHysteresis, useFitPlan} from '../fit-plan.js'
 export type {FitPlanOptions} from '../fit-plan.js'
-export {
-  projectorPalette,
-  projectorRendererTokens,
-  projectorSurfaces,
-  // eslint-disable-next-line @typescript-eslint/no-deprecated -- The former name stays exported until it is removed.
-  shadcnPalette,
-  shadcnRendererTokens,
-  sharedSurfaceNames,
-} from '../lib/tokens.js'
+export {projectorPalette, projectorRendererTokens, projectorSurfaces, sharedSurfaceNames} from '../lib/tokens.js'

@@ -26,10 +26,20 @@ default `schema_format`) or `db/structure.sql` (`schema_format = :sql`) so you
 can review migrations as an entity-relationship diagram instead of piecing
 together migration files and a noisy schema dump.
 
-Because Projections parses the file directly, it needs no Ruby, no Bundler or
+Because Projections parses the file without running it, it needs no Bundler or
 gems, no database connection, and no `--trust`. It runs quickly, works safely on
 pull requests from forks, and handles any commit in your history—even older ones
 whose gems you no longer have installed.
+
+It needs Ruby 3.3 or newer on `PATH`, outside the repository: the built-in is a
+Ruby program that reads the schema with Ruby's standard library and its own
+parser, so you customize it in the language your application is written in. Your
+CI job and your machine have Ruby already for a Rails application; Projections
+never installs it. Earlier releases needed no Ruby
+([0092](../../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
+`projections doctor` and `projections explore` say when the Ruby it would run is
+missing, older than 3.3 or only inside the repository. A pre-exported `snapshot`
+needs no Ruby.
 
 Keep in mind that it reflects the committed schema file, not a live database: it
 won't connect, run migrations, or detect drift. For other frameworks, see
@@ -129,14 +139,14 @@ compare needs its own snapshot).
 
 ## Extending it with your conventions
 
-The built-in is composable: it is composed from the public
-[`active-record`](../../../packages/extractors/active-record/README.md) library.
+The built-in is composable: it is composed from the public Ruby library
+[`githubnext-projections-rails`](../../../packages/extractors/sdk-ruby/rails/README.md).
 When your `db/schema.rb` has statements a gem dumps, such as TimescaleDB's
 `create_hypertable`, teach the reader each one as a declaration of its schema
 DSL: say what it declares. When your tables reference each other by a naming
 convention the database doesn't enforce, such as `created_by_id` for the user
 who created a row, add those foreign keys after the schema is read. You write
-this in a small typed program, run as a custom extractor, without forking the
+this in a small Ruby program, run as a custom extractor, without forking the
 built-in; it keeps every table, column and key the built-in draws, under the
 same IDs. See
 [Extending](../../../packages/extractors/rails-schema/README.md#extending).
@@ -208,8 +218,9 @@ and makes `email` optional
 - `enable_extension` calls are stored in metadata rather than drawn, so enabling
   an extension won't show up as a visual diff.
 - Inflections are only applied when declared literally in the initializer.
-  Computed rules or regular expressions that Rust's regex engine can't compile
-  are reported and skipped.
+  Computed rules or regular expressions with constructs the reader doesn't read
+  (lookarounds, backreferences, atomic groups or possessive quantifiers) are
+  reported and skipped.
 - Large schemas open at a readable zoom level and scroll rather than shrinking
   to fit the viewport.
 

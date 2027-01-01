@@ -15,6 +15,7 @@ import {deprecationProblems} from './deprecations.ts'
 import {changelogProblems, fragmentDirectory, fragmentFiles} from './changelog.ts'
 import {cargoVersion} from './release.ts'
 import {foldedOnMergedSide, mergedSideOutOfReach, releaseSince, type VersionChange} from './release-fragments.ts'
+import {releaseCommitPlan} from './release-commit.ts'
 import {existsSync} from 'node:fs'
 import {filesShownPerCommand, gateProblemLimit} from '../constants.ts'
 import {join} from 'node:path'
@@ -266,6 +267,14 @@ export const gates: Gate[] = [
       'Every changelog fragment in changelog.d/ names a section and holds one-line list items, and CHANGELOG.md has no Unreleased section (npm run check:changelog)',
     plan: context => ({internal: () => changelogProblems(context.root)}),
     fix: `${TOOLS} changelog`,
+  },
+  {
+    name: 'release-commit',
+    fast: true,
+    description:
+      "A release's version commit is exactly what tools version writes at its cut, beyond CHANGELOG.md and the fragments it folded, so it may run the release set (tools/cli/src/lib/release-commit.ts)",
+    plan: context => releaseCommitPlan(context.root, context.base),
+    fix: `${TOOLS} version <version> --at <cut>`,
   },
   {
     name: 'release-fragments',

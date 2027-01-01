@@ -14,6 +14,7 @@ import {distAllowance, releaseBodyLimit} from '../src/lib/release-notes.ts'
 import {isRecord, isString, optional, parseJson, recordOf, shape} from '../src/lib/guards.ts'
 import type {CommitRun} from '../src/lib/last-known-good.ts'
 import {notVersionBump} from '../src/lib/ci-release.ts'
+import {releaseCommitProblems} from '../src/lib/release-commit.ts'
 import {listReleaseAdvisories} from '../src/lib/release-advisories.ts'
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
@@ -724,12 +725,27 @@ test("a commit is a release's version commit only when its change is the bump al
     gitIn(root, 'add', '-A')
     gitIn(root, 'commit', '--quiet', '-m', 'Release 0.2.0')
     assert.equal(notVersionBump(root, 'HEAD^1'), undefined)
+    assert.deepEqual(releaseCommitProblems(root, 'HEAD^1', '0.2.0'), [])
 
-    // An edit beside the version in a manifest it bumps, or to any other file, is more than the bump.
-    const core = read(root, 'packages/js/core/package.json').replace('"left": "^0.1.0"', '"left": "^0.1.1"')
-    writeFileSync(join(root, 'packages/js/core/package.json'), core)
-    gitIn(root, 'commit', '--quiet', '--amend', '-am', 'Release 0.2.0, and a dependency')
-    assert.match(notVersionBump(root, 'HEAD^1') ?? '', /packages\/js\/core\/package\.json changes a line that isn't its version/u)
+    // A dependency that happens to share the release's version looks like the bump line by line; the gate, which
+    // bumps the cut again, finds it.
+    const sdk = read(root, 'packages/sdk/Cargo.toml').replace('serde = { version = "0.1.0" }', 'serde = { version = "0.2.0" }')
+    writeFileSync(join(root, 'packages/sdk/Cargo.toml'), sdk)
+    gitIn(root, 'commit', '--quiet', '--amend', '-am', 'Release 0.2.0, and serde')
+    assert.equal(notVersionBump(root, 'HEAD^1'), undefined)
+    assert.deepEqual(
+      releaseCommitProblems(root, 'HEAD^1', '0.2.0').map(problem => problem.file),
+      ['packages/sdk/Cargo.toml'],
+    )
+
+    // An edit beside the version on a line the bump sets, or to any other file, is more than the bump.
+    gitIn(root, 'reset', '--quiet', '--hard', 'HEAD^1')
+    versionReport(root, {set: '0.2.0', offline: true})
+    const core = read(root, 'packages/js/sdk/package.json').replace('"version": "0.2.0"', '"version": "0.2.0", "private": true')
+    writeFileSync(join(root, 'packages/js/sdk/package.json'), core)
+    gitIn(root, 'add', '-A')
+    gitIn(root, 'commit', '--quiet', '-m', 'Release 0.2.0, and private')
+    assert.match(notVersionBump(root, 'HEAD^1') ?? '', /packages\/js\/sdk\/package\.json changes a line beyond its version/u)
     gitIn(root, 'reset', '--quiet', '--hard', 'HEAD^1')
     versionReport(root, {set: '0.2.0', offline: true})
     writeFileSync(join(root, 'packages/py/notes.txt'), 'new\n')

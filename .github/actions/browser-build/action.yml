@@ -20,11 +20,8 @@ runs:
         df -h /
         nohup sudo rm -rf /usr/local/lib/android /usr/local/.ghcup /opt/ghc /usr/share/swift \
           /usr/local/julia* /opt/hostedtoolcache/PyPy /opt/hostedtoolcache/CodeQL >/dev/null 2>&1 &
-    - uses: actions/setup-node@v6.5.0
-      with:
-        node-version-file: .node-version
-        cache: npm
-        cache-dependency-path: package-lock.json
+    # Node.js, and npm's cache, which a pull request restores and doesn't save (see the node action).
+    - uses: $/.github/actions/node
     # The build's outputs are everything it leaves that the checkout doesn't have, outside dependencies and Rust's target
     # directory: every workspace's dist, the engine's artifacts, the native CLI (packages/cli/dist/projections), and any
     # tracked file it rewrote. A tarball keeps the CLI executable, which an artifact's zip doesn't. The stamp says which

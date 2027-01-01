@@ -37,6 +37,7 @@ pub async fn page(request: PageRequest) -> Result<Snapshot> {
         browser: request.browser,
         transport: Default::default(),
         sandbox: crate::browser::Sandbox::from_environment(),
+        locale: None,
         color_mode: request.color_mode,
         transparent: false,
         width: request.width,
@@ -170,6 +171,13 @@ fn unready(mark: &str, renderer: &str, timeout: Duration) -> String {
         format!("The {renderer} renderer didn't finish drawing the viewer's page within {seconds} s, so nothing was saved")
     } else {
         format!("The viewer's page didn't settle within {seconds} s: it is still extracting, or can't reach the viewer")
+    }
+}
+
+impl Capture {
+    /// The locale the page formats in, `Intl`'s default (`Emulation.setLocaleOverride`): the one asked for, else English.
+    pub(super) fn language(&self) -> &str {
+        self.locale.as_deref().unwrap_or(crate::browser::ENGLISH)
     }
 }
 

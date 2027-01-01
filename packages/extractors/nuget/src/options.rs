@@ -181,8 +181,9 @@ pub(crate) fn stage_options(given: &Value) -> Result<Options> {
     options(&serde_json::json!({ "inputs": inputs }))
 }
 
-/// Whether `path` starts at a root (`/tmp/x`), or on Windows a share or drive (`\\share\x`, `C:\x`), so it can't be
-/// relative to the project: as the SDK's paths read it, where `:` and `\` are a file name's own elsewhere.
+/// Whether `path` starts at a root (`/tmp/x`), or on Windows a share (`\\share\x`) or holds a `:` in any segment (a
+/// drive, `C:\x` or `src/D:cache`), so it can't be relative to the project: as the SDK's paths read it, where `:` and
+/// `\` are a file name's own elsewhere.
 fn rooted(path: &str) -> bool {
-    path.starts_with('/') || (cfg!(windows) && (path.starts_with('\\') || path.as_bytes().get(1) == Some(&b':')))
+    path.starts_with('/') || (cfg!(windows) && (path.starts_with('\\') || path.contains(':')))
 }

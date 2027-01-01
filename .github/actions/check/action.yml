@@ -46,11 +46,10 @@ runs:
         df -h /
         nohup sudo rm -rf /usr/local/lib/android /usr/local/.ghcup /opt/ghc /usr/share/swift \
           /usr/local/julia* /opt/hostedtoolcache/PyPy /opt/hostedtoolcache/CodeQL >/dev/null 2>&1 &
-    - uses: actions/setup-node@v6.5.0
+    # Node.js, and npm's cache, which a pull request restores and doesn't save (see the node action).
+    - uses: $/.github/actions/node
       with:
-        node-version-file: ${{ inputs.workspace }}/.node-version
-        cache: npm
-        cache-dependency-path: ${{ inputs.workspace }}/package-lock.json
+        workspace: ${{ inputs.workspace }}
     # The file standards in .considered.yaml, early because they need no install or build. tools/scripts/considered.mjs
     # downloads the pinned Considered release from GitHub and verifies its checksum; npm run check runs it again.
     - name: Considered
@@ -185,6 +184,13 @@ runs:
       with:
         path: ${{ runner.temp }}/projections-upgrade
         key: projections-upgrade-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(format('{0}/tools/scripts/upgrade/release.json', inputs.workspace)) }}
+    # macOS's Rust suites start Chrome for their browser snapshots on a busy 3-core runner, where the kernel can end one
+    # with SIGKILL under memory pressure: the memory, and what the kernel killed, for a failure to say.
+    - if: runner.os == 'macOS' && contains(inputs.part, 'rust')
+      name: Sample memory during the Rust suites
+      shell: bash
+      working-directory: ${{ inputs.workspace }}
+      run: node tools/scripts/browser-diagnostics.mjs start "$RUNNER_TEMP/browser-diagnostics"
     - shell: bash
       working-directory: ${{ inputs.workspace }}
       env:
@@ -334,6 +340,28 @@ runs:
           npm run test:gh
           npm run test:packed
         fi
+    # Every run that wasn't cancelled, as the browser action does on macOS: it stops the sampler, and a passing run's
+    # lowest memory is the baseline a failing one is read against.
+    - if: ${{ !cancelled() && runner.os == 'macOS' && contains(inputs.part, 'rust') }}
+      id: rust-diagnostics
+      name: What ended browser processes, and the memory at its lowest
+      shell: bash
+      working-directory: ${{ inputs.workspace }}
+      env:
+        NEXTEST_PARTITION: ${{ inputs.nextest-partition }}
+      run: |
+        node tools/scripts/browser-diagnostics.mjs report "$RUNNER_TEMP/browser-diagnostics"
+        # One artifact per slice: slice:2/2 is slice-2-of-2.
+        slice=${NEXTEST_PARTITION:-all}
+        slice=${slice//:/-}
+        echo "name=public-rust-failure-macOS-${slice//\//-of-}" >> "$GITHUB_OUTPUT"
+    - if: failure() && steps.rust-diagnostics.outputs.name != ''
+      uses: actions/upload-artifact@v7.0.2
+      with:
+        name: ${{ steps.rust-diagnostics.outputs.name }}
+        path: ${{ runner.temp }}/browser-diagnostics/
+        if-no-files-found: ignore
+        retention-days: 7
     - if: failure() && contains(inputs.part, 'browser')
       uses: actions/upload-artifact@v7.0.2
       with:

@@ -48,12 +48,28 @@ fn the_sandbox_is_off_only_when_asked() {
 
 #[test]
 fn only_a_sandbox_turned_off_adds_no_sandbox_to_the_switches() {
-    let switches = |sandbox| switches::arguments(Path::new("profile"), Transport::Pipe, 100, 100, 1.0, sandbox);
+    let switches = |sandbox| switches::arguments(Path::new("profile"), Transport::Pipe, 100, 100, 1.0, sandbox, None);
     let (on, off) = (switches(Sandbox::On), switches(Sandbox::Off));
     assert!(!on.iter().any(|switch| switch.contains("sandbox")), "{on:?}");
     assert!(off.contains(&"--no-sandbox".to_owned()), "{off:?}");
     assert_eq!(off.last().map(String::as_str), Some("about:blank"), "the page stays last");
     assert_eq!(off.len(), on.len() + 1);
+}
+
+#[test]
+fn the_browser_draws_in_the_locale_asked_for_else_in_english() {
+    let switches = |locale| switches::arguments(Path::new("profile"), Transport::Pipe, 100, 100, 1.0, Sandbox::On, locale);
+    let english = switches(None);
+    assert!(
+        english.contains(&"--lang=en-US".to_owned()) && english.contains(&"--accept-lang=en-US".to_owned()),
+        "{english:?}"
+    );
+    let german = switches(Some("de-CH"));
+    assert!(
+        german.contains(&"--lang=de-CH".to_owned()) && german.contains(&"--accept-lang=de-CH".to_owned()),
+        "{german:?}"
+    );
+    assert!(!german.iter().any(|switch| switch.contains("en-US")), "{german:?}");
 }
 
 #[test]
@@ -113,6 +129,7 @@ fn launch_fake(executable: &Path) -> anyhow::Result<Browser> {
         height: 100,
         scale: 1.0,
         sandbox: Sandbox::On,
+        locale: None,
         startup: Duration::from_secs(30),
         cancel: Arc::new(AtomicBool::new(false)),
     })
@@ -146,6 +163,7 @@ fn a_browser_that_never_answers_fails_after_the_callers_startup_budget_with_its_
         height: 100,
         scale: 1.0,
         sandbox: Sandbox::On,
+        locale: None,
         startup: Duration::from_secs(1),
         cancel: Arc::new(AtomicBool::new(false)),
     })
@@ -217,31 +235,34 @@ fn a_pool_reuses_a_browser_launched_the_same_way() {
     let directory = tempfile::tempdir().unwrap();
     let (executable, starts) = answering_browser(directory.path());
     let started = || std::fs::read_to_string(&starts).unwrap().lines().count();
-    let options = |width| LaunchOptions {
+    let options = |width, locale| LaunchOptions {
         executable: &executable,
         transport: Transport::Pipe,
         width,
         height: 100,
         scale: 1.0,
         sandbox: Sandbox::On,
+        locale,
         startup: Duration::from_secs(30),
         cancel: Arc::new(AtomicBool::new(false)),
     };
-    let render = |pool: &Pool, width| {
-        let mut browser = pool.take(options(width)).unwrap();
+    let render = |pool: &Pool, width, locale| {
+        let mut browser = pool.take(options(width, locale)).unwrap();
         let page = browser.open_page(Instant::now() + Duration::from_secs(10)).unwrap();
         pool.give(browser, page).unwrap();
     };
     let pool = Pool::new();
-    render(&pool, 100);
-    render(&pool, 100);
+    render(&pool, 100, None);
+    render(&pool, 100, None);
     assert_eq!(started(), 1, "the second render reuses the first's browser");
-    render(&pool, 200);
+    render(&pool, 200, None);
     assert_eq!(started(), 2, "a browser launched another way is not reused");
+    render(&pool, 200, Some("de"));
+    assert_eq!(started(), 3, "nor one launched in another locale");
     pool.close();
-    render(&Pool::single_use(), 100);
-    render(&pool, 100);
-    assert_eq!(started(), 4, "a single-use or closed pool keeps nothing");
+    render(&Pool::single_use(), 100, None);
+    render(&pool, 100, None);
+    assert_eq!(started(), 5, "a single-use or closed pool keeps nothing");
 }
 
 #[cfg(unix)]
@@ -261,6 +282,7 @@ fn one_worker_closes_a_kept_browser_once_it_is_idle() {
                 height: 100,
                 scale: 1.0,
                 sandbox: Sandbox::On,
+                locale: None,
                 startup: Duration::from_secs(30),
                 cancel: Arc::new(AtomicBool::new(false)),
             })

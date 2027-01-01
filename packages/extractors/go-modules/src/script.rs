@@ -48,6 +48,7 @@ const RULES: GraphRules = GraphRules {
     // them: a script never supplies one, even where the built-in drew none.
     drawn_values: &["path", "go", "toolchain", "tools", "exclude", "version", "replace"],
     drawn_ids: &["package:", "project-root"],
+    drawn_kinds: &[],
     owns: &[],
 };
 

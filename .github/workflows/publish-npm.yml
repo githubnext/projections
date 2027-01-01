@@ -6,6 +6,9 @@ name: Publish npm package
 # package.json files disagree publishes nothing. Run it by hand to publish a release again; a version already on npm is
 # left as it is.
 #
+# The pack job builds and packs the packages without a credential; the publish job holds the OIDC token (or NPM_TOKEN)
+# and only uploads those tarballs, so no code from the release runs while a credential is available.
+#
 # Every publish runs as this workflow, started by workflow_dispatch. npm's trusted publishing checks the workflow that
 # started the run, so when release.yml calls this one it would check release.yml instead. The release therefore
 # dispatches this workflow at its tag rather than publishing itself, and npm trusts a single workflow: publish-npm.yml.
@@ -122,20 +125,20 @@ jobs:
           set -euo pipefail
           gh workflow run publish-npm.yml --repo "$REPOSITORY" --ref "$TAG" -f tag="$TAG"
           echo "::notice title=npm publish started::Publish npm package is publishing $TAG in its own run."
-  publish:
+  # Everything that runs the repository's code, without a credential: checks the version, builds and inspects the
+  # packages and packs them as they publish. The publish job only uploads these tarballs, so no code from the release
+  # runs while a job holds the OIDC token or NPM_TOKEN.
+  pack:
     needs: configured
     if: needs.configured.outputs.ready == 'true' && inputs.tag != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    # npm trusts this repository, workflow and environment (trusted publishing), or the environment holds NPM_TOKEN.
-    environment: npm
-    concurrency:
-      group: publish-npm
-      cancel-in-progress: false
     permissions:
       contents: read
-      # Trusted publishing and provenance both sign with the job's OIDC token.
-      id-token: write
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.release.outputs.version }}
+      node-version: ${{ steps.node.outputs.version }}
     steps:
       - id: release
         shell: bash
@@ -155,8 +158,11 @@ jobs:
       - uses: actions/setup-node@v6.5.0
         with:
           node-version-file: .node-version
-          # No registry-url: setup-node would then write an .npmrc that authenticates with NODE_AUTH_TOKEN. Trusted
-          # publishing needs no token, and token publishing configures its own below.
+          package-manager-cache: false
+      # The publish job installs this Node without checking out the release.
+      - id: node
+        shell: bash
+        run: echo "version=$(node --version)" >> "$GITHUB_OUTPUT"
       - name: Check the version
         shell: bash
         env:
@@ -166,12 +172,6 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           # Every shipped manifest carries the release's version (docs/maintainers/releasing.md).
           npm run --silent tools -- version --tag "$TAG"
-          # Trusted publishing needs npm 11.5.1 or later, which the Node in .node-version ships.
-          npm_version=$(npm --version)
-          if [ "$(printf '%s\n' 11.5.1 "$npm_version" | sort -V | head -n 1)" != 11.5.1 ]; then
-            echo "::error title=npm too old::Trusted publishing needs npm 11.5.1 or later, but this Node ships npm $npm_version."
-            exit 1
-          fi
       - name: Build and check the packages
         shell: bash
         run: |
@@ -180,71 +180,130 @@ jobs:
           done
           node packages/sdk/scripts/check-pack.mjs --contents
           node packages/extractors/prisma-typescript/scripts/check-pack.mjs --contents
-      - id: prepare
-        name: Prepare the publish
+      - name: Pack the packages
         shell: bash
         env:
-          VERSION: ${{ steps.release.outputs.version }}
-          METHOD: ${{ vars.NPM_PUBLISHING }}
-          # Whether the secret is set, not the secret: only the token publish step sees NPM_TOKEN.
-          HAS_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
           # The packages, in the order they publish: each after those it requires (NPM_PACKAGES in
           # packages/sdk/scripts/manifest.mjs).
           PACKAGES: packages/sdk packages/extractors/prisma-typescript
         run: |
           set -euo pipefail
+          # npm takes a tarball's package.json as the version's registry metadata too, so it is the published manifest
+          # (without the internal workspaces it is built from) before the package is packed.
+          # shellcheck disable=SC2086
+          node packages/sdk/scripts/manifest.mjs strip $PACKAGES
+          mkdir -p "$RUNNER_TEMP/npm-packages"
+          : > "$RUNNER_TEMP/npm-packages/order"
+          for directory in $PACKAGES; do
+            file=$(npm pack --ignore-scripts --workspace "$directory" --pack-destination "$RUNNER_TEMP/npm-packages" --json | jq -r '.[0].filename')
+            echo "$file" >> "$RUNNER_TEMP/npm-packages/order"
+          done
+          cat "$RUNNER_TEMP/npm-packages/order"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: npm-packages
+          path: ${{ runner.temp }}/npm-packages
+          if-no-files-found: error
+          retention-days: 7
+  # Publishes the tarballs the pack job made, with the credential, and runs nothing from the repository: it checks out
+  # nothing, and npm runs no lifecycle script.
+  publish:
+    needs: pack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # npm trusts this repository, workflow and environment (trusted publishing), or the environment holds NPM_TOKEN.
+    environment: npm
+    concurrency:
+      group: publish-npm
+      cancel-in-progress: false
+    permissions:
+      # Trusted publishing and provenance both sign with the job's OIDC token.
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version: ${{ needs.pack.outputs.node-version }}
+          package-manager-cache: false
+          # No registry-url: setup-node would then write an .npmrc that authenticates with NODE_AUTH_TOKEN. Trusted
+          # publishing needs no token, and token publishing configures its own below.
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: npm-packages
+          path: ${{ runner.temp }}/npm-packages
+      - id: prepare
+        name: Prepare the publish
+        shell: bash
+        working-directory: ${{ runner.temp }}/npm-packages
+        env:
+          VERSION: ${{ needs.pack.outputs.version }}
+          METHOD: ${{ vars.NPM_PUBLISHING }}
+          # Whether the secret is set, not the secret: only the token publish step sees NPM_TOKEN.
+          HAS_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
+        run: |
+          set -euo pipefail
+          # Trusted publishing needs npm 11.5.1 or later, which the Node in .node-version ships.
+          npm_version=$(npm --version)
+          if [ "$(printf '%s\n' 11.5.1 "$npm_version" | sort -V | head -n 1)" != 11.5.1 ]; then
+            echo "::error title=npm too old::Trusted publishing needs npm 11.5.1 or later, but this Node ships npm $npm_version."
+            exit 1
+          fi
           if [ "$METHOD" = token ] && [ "$HAS_TOKEN" != true ]; then
             echo "::error title=No npm token::NPM_PUBLISHING is token, but the npm environment has no NPM_TOKEN secret."
             exit 1
           fi
           unpublished=()
-          for directory in $PACKAGES; do
-            name=$(jq -r .name "$directory/package.json")
+          while IFS= read -r file; do
+            name=$(tar -xzOf "$file" package/package.json | jq -r .name)
+            version=$(tar -xzOf "$file" package/package.json | jq -r .version)
+            if [ "$version" != "$VERSION" ]; then
+              echo "::error title=Wrong version::$file is $name@$version, not $VERSION."
+              exit 1
+            fi
             if npm view "$name@$VERSION" version --registry https://registry.npmjs.org/ > /dev/null 2>&1; then
               echo "::notice title=Already published::$name@$VERSION is already on npm; versions are immutable."
             else
-              unpublished+=("$directory")
+              unpublished+=("$file")
             fi
-          done
+          done < order
           if [ "${#unpublished[@]}" -eq 0 ]; then exit 0; fi
           # A prerelease such as 0.3.0-beta.1 is published under the next tag, so latest stays the latest stable.
           dist_tag=latest
           if [[ "$VERSION" == *-* ]]; then dist_tag=next; fi
-          echo "dist-tag=$dist_tag" >> "$GITHUB_OUTPUT"
-          # npm uploads package.json as the version's registry metadata too, so it is the published manifest on disk
-          # (without the internal workspaces it is built from) before publishing starts.
-          node packages/sdk/scripts/manifest.mjs strip "${unpublished[@]}"
-          echo "packages=${unpublished[*]}" >> "$GITHUB_OUTPUT"
-          echo publish=true >> "$GITHUB_OUTPUT"
-      # The packages were built above; --ignore-scripts keeps npm from running lifecycle scripts while it holds the
-      # credential.
+          {
+            echo "dist-tag=$dist_tag"
+            echo "tarballs=${unpublished[*]}"
+            echo publish=true
+          } >> "$GITHUB_OUTPUT"
+      # --ignore-scripts keeps npm from running a package's lifecycle scripts while it holds the credential.
       - name: Publish with trusted publishing
         if: steps.prepare.outputs.publish == 'true' && vars.NPM_PUBLISHING == 'trusted'
         shell: bash
+        working-directory: ${{ runner.temp }}/npm-packages
         # No NODE_AUTH_TOKEN: for each package, npm exchanges the job's OIDC token for a short-lived one that can
         # publish only that package.
         env:
           DIST_TAG: ${{ steps.prepare.outputs.dist-tag }}
-          PACKAGES: ${{ steps.prepare.outputs.packages }}
+          TARBALLS: ${{ steps.prepare.outputs.tarballs }}
         run: |
           set -euo pipefail
-          for directory in $PACKAGES; do
-            npm --ignore-scripts publish --workspace "$directory" --registry https://registry.npmjs.org/ --access public \
-              --provenance --tag "$DIST_TAG"
+          for file in $TARBALLS; do
+            npm --ignore-scripts publish "./$file" --registry https://registry.npmjs.org/ --access public --provenance \
+              --tag "$DIST_TAG"
           done
       - name: Publish with a token
         if: steps.prepare.outputs.publish == 'true' && vars.NPM_PUBLISHING == 'token'
         shell: bash
+        working-directory: ${{ runner.temp }}/npm-packages
         env:
           DIST_TAG: ${{ steps.prepare.outputs.dist-tag }}
-          PACKAGES: ${{ steps.prepare.outputs.packages }}
+          TARBALLS: ${{ steps.prepare.outputs.tarballs }}
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           set -euo pipefail
           # npm expands ${NODE_AUTH_TOKEN} itself, so the token is never written to disk.
           # shellcheck disable=SC2016
           printf '%s\n' '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' > "$RUNNER_TEMP/.npmrc"
-          for directory in $PACKAGES; do
-            NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/.npmrc" npm --ignore-scripts publish --workspace "$directory" \
+          for file in $TARBALLS; do
+            NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/.npmrc" npm --ignore-scripts publish "./$file" \
               --registry https://registry.npmjs.org/ --access public --provenance --tag "$DIST_TAG"
           done

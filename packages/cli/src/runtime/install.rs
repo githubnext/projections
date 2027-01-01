@@ -66,36 +66,6 @@ pub(super) struct Install {
 }
 
 impl Install {
-    /// The files each of its installs reads that `examined` holds, repository-relative: its lockfile and the
-    /// `package.json` beside it, which a copy holding only a scope must hold too.
-    pub(super) fn inputs(&self, examined: &Revision) -> Vec<String> {
-        self.lockfiles
-            .iter()
-            .flat_map(|lockfile| {
-                let directory = lockfile.rsplit_once('/').map_or("", |(parent, _)| parent);
-                [lockfile.clone(), joined(directory, "package.json")]
-            })
-            .filter(|path| examined.entries.contains_key(path))
-            .collect()
-    }
-
-    /// The directories it installs in that `scope` (as a revision holds it) doesn't hold, repository-relative, `.` for
-    /// the root: a sparse checkout of that scope lacks their `package.json` and lockfile.
-    pub(super) fn outside(&self, scope: &[String]) -> Vec<String> {
-        self.lockfiles
-            .iter()
-            .map(|lockfile| lockfile.rsplit_once('/').map_or("", |(parent, _)| parent))
-            .filter(|directory| !super::scope::holds(scope, directory))
-            .map(|directory| {
-                if directory.is_empty() {
-                    ".".to_owned()
-                } else {
-                    directory.to_owned()
-                }
-            })
-            .collect()
-    }
-
     /// The commands it runs, each with its lockfile: `npm ci --ignore-scripts … (package-lock.json)`.
     pub(super) fn commands(&self) -> String {
         self.command_list().join("; ")
@@ -220,13 +190,13 @@ impl<'a> ProjectFiles<'a> {
         }
     }
 
+    /// Whether the definition may read `file` (repository-relative): it is at or under a path of its scope.
     /// The definition's scope as the revision resolves it ([`Revision::scope`]); `None` when it may read the whole
     /// revision.
     pub(super) fn scope(&self) -> Option<&[String]> {
         self.scope.as_deref()
     }
 
-    /// Whether the definition may read `file` (repository-relative): it is at or under a path of its scope.
     fn in_scope(&self, file: &str) -> bool {
         self.scope.as_ref().is_none_or(|scope| {
             scope

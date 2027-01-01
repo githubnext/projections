@@ -2475,10 +2475,22 @@ test(
     assert.equal(english.status, 0, english.stderr)
     assert.doesNotMatch(english.stdout, /--locale/u)
     // Anything but a locale tag fails the step, naming the input, before anything is drawn.
-    const invalid = await render('invalid', {INPUT_LOCALE: 'de_DE'})
-    assert.notEqual(invalid.status, 0)
-    assert.match(invalid.stderr, /locale is a BCP 47 locale tag/u)
-    assert.doesNotMatch(invalid.stdout, /projections show/u)
+    for (const [name, locale] of [
+      ['underscore', 'de_DE'],
+      ['singleton', 'en-a'],
+      ['unicode', 'de-u'],
+      ['long-language', 'german'],
+      ['transformed', 'en-t-de'],
+    ]) {
+      const invalid = await render(name, {INPUT_LOCALE: locale})
+      assert.notEqual(invalid.status, 0, locale)
+      assert.match(invalid.stderr, /locale is a BCP 47 locale tag/u)
+      assert.doesNotMatch(invalid.stdout, /projections show/u)
+    }
+    // Extensions and private use the CLI takes pass.
+    const extended = await render('extended', {INPUT_LOCALE: 'ar-EG-u-nu-latn-x-site'})
+    assert.equal(extended.status, 0, extended.stderr)
+    assert.match(extended.stdout, /--locale ar-EG-u-nu-latn-x-site/u)
     // A CLI from before --locale refuses it: drawn again in English, the log says so once, and later runs don't ask.
     const old = await render('old', {INPUT_LOCALE: 'de', STAND_IN_LOCALE: 'old'})
     assert.equal(old.status, 0, old.stderr)

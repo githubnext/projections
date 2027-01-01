@@ -54,7 +54,9 @@ on:
         type: string
         default: github
       locale:
-        description: The language the images and pages are worded in, a BCP 47 locale tag; empty words them in English
+        description: >-
+          The language the images and pages are worded in, a BCP 47 locale tag; empty draws the images in English and
+          leaves each page to its reader's language
         type: string
         default: ''
       allow-previous-release:

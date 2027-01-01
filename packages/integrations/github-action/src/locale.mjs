@@ -1,14 +1,30 @@
 // The compare command's `locale` input: the language a pull request's images, recordings and pages are worded and
-// formatted in, passed to the CLI's `show` as `--locale`. Empty words them in English.
+// formatted in, passed to the CLI's `show` as `--locale`. Empty draws the images in English and leaves each page to
+// its reader's language, as before.
 
-/** A BCP 47 locale tag's shape: a language, then subtags. The CLI checks the tag itself. */
-const localeTag = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/u
+/** A language of two or three letters, as the CLI's `--locale` takes one. */
+const shortLanguage = /^[A-Za-z]{2,3}(?:-|$)/u
+/** A transformed-content extension (`-t-`), which names a language of its own and which the CLI doesn't take. */
+const transformed = /-t(?:-|$)/iu
+
+/**
+ * Whether `value` is a locale tag the CLI's `--locale` takes: one `Intl.Locale` takes (each subtag well formed), with
+ * a language of two or three letters and no `-t-` extension.
+ */
+function isLocale(value) {
+  try {
+    Intl.getCanonicalLocales(value)
+  } catch {
+    return false
+  }
+  return shortLanguage.test(value) && !transformed.test(value)
+}
 
 /** The `locale` input, as `--locale` takes it; undefined when it's empty. */
 export function localeInput(text) {
   const value = String(text ?? '').trim()
   if (!value) return undefined
-  if (!localeTag.test(value)) throw new Error(`locale is a BCP 47 locale tag, such as de or pt-BR, not ${JSON.stringify(value)}`)
+  if (!isLocale(value)) throw new Error(`locale is a BCP 47 locale tag, such as de or pt-BR, not ${JSON.stringify(value)}`)
   return value
 }
 

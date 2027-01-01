@@ -233,15 +233,16 @@ another: a built-in theme's name (`projector`, Projections' own; `claude`;
 `github`. A CLI release from before themes for images draws them in Projections'
 own, and the log says so.
 
-**Language.** The images, animated images, `html` viewers and pull request
-artifact pages are worded and formatted in English. `locale` (an input of the
-workflow and of the compare command) names another language, a BCP 47 locale tag
-such as `de` or `pt-BR`, as `--locale` takes it: renderers are told it, and each
-definition's
+**Language.** The images and animated images are worded and formatted in
+English, and the `html` viewers and pull request artifact pages in each reader's
+browser language. `locale` (an input of the workflow and of the compare command)
+names another language, a BCP 47 locale tag such as `de` or `pt-BR`, as
+`--locale` takes it: renderers are told it, and each definition's
 [catalogs](../contracts/definitions.md#catalogs-a-definition-in-other-languages)
 say their words in it, falling back to English for any they don't have. The
 pages keep it for every reader. The comment's own words stay English for now. A
-CLI release from before `--locale` draws them in English, and the log says so.
+CLI release from before `--locale` draws them as if it were empty, and the log
+says so.
 
 **Image width.** Each image hugs what it draws, up to the CLI's limit of 4000
 CSS pixels. `max-width` (an input of the workflow and of the compare command)

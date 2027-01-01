@@ -403,7 +403,7 @@ the way any build output an extractor reads is
 wrote it (a step that runs `npm run build:renderer`, or the team's whole build),
 or it's committed. The producer reads it and puts it in the artifact. This keeps
 the invariant: a producer processes only its own commit
-([AGENTS.md](../../AGENTS.md#invariants)).
+([AGENTS.md](../../AGENTS.md#own-commit)).
 
 When the output isn't there and the renderer declares `build`, the Action runs
 `build.command` itself if the run has `trust: true`, as it runs a custom

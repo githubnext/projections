@@ -4,9 +4,8 @@ Everything deprecated that still ships is listed in
 [`.deprecations.yaml`](../../.deprecations.yaml), with the release it must be
 gone by. That file is the schedule a release checks: a release can't be cut
 while an entry is due by it, and every deprecation marker in code names its
-entry
-([0126](../../.decisions/0126-scheduled-removals-in-deprecations-yaml.md)). An
-entry may link a tracking issue, but it needs none.
+entry ([0213](../../.decisions/0213-deprecation-before-1-0.md)). An entry may
+link a tracking issue, but it needs none.
 
 ## Adding an entry
 
@@ -99,4 +98,4 @@ request that says why in its `note`.
 
 A field a published v0 schema marks `deprecated` is also in
 [`removed-in-v1.json`](releasing.md#a-major-release), which 1.0.0 must empty
-([0093](../../.decisions/0093-schema-field-replaced-in-three-steps.md)).
+([replacing a field](schema-publishing.md#replacing-a-field)).

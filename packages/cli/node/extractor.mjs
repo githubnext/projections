@@ -1376,7 +1376,7 @@ function errorLike(value) {
  * child process that failed (`execFileSync`, `execSync`, `spawnSync`'s or `execFile`'s error) says: how it ended,
  * in the SDK's own words, never its program, its command line or what it wrote. Its program isn't named: Node's error
  * doesn't say whether a shell ran the command, so its command line can't be told from an argument list, and Projections
- * never parses one (.decisions/0033-no-shell-string-parsing.md). Undefined for any other value, which a summary gives by
+ * never parses one (.decisions/0217-shell-strings-are-never-parsed.md). Undefined for any other value, which a summary gives by
  * its type alone.
  */
 function toolFailure(thrown) {
@@ -1588,7 +1588,7 @@ function setSummaries(chosen) {
 const purposeSaid = purpose => (purpose === void 0 ? [] : [sdkMessage(PURPOSE_FAILED, {purpose})])
 /**
  * A failure's summary ({@link failureSummary}) and, in the SDK's own words, those words as messages of the SDKs'
- * catalog, shown in order (decision 0119): none with messages shared, which are the extractor's own.
+ * catalog, shown in order (decision 0222): none with messages shared, which are the extractor's own.
  */
 function failureSaid(error, chosen = shared.summaries) {
   const whole = chosen === 'messages' ? toolMessageIn(error) : ''

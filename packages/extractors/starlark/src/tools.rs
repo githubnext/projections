@@ -1,4 +1,4 @@
-//! The tools a built-in's stages run (experimental, decision 0100): a script composes stages, but never runs a tool
+//! The tools a built-in's stages run (experimental, decision 0210): a script composes stages, but never runs a tool
 //! the definition's inputs don't name. The CLI checks a built-in's programs, declares and gates the network they
 //! reach, runs prepare steps and keys the cache by the definition's inputs, before any script runs, so a stage that
 //! runs a tool runs it as those inputs say.

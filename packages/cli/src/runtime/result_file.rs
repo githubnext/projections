@@ -1,4 +1,4 @@
-//! The file an extractor publishes its one document to (`.decisions/0070-extractor-result-file.md`): named in the
+//! The file an extractor publishes its one document to (`docs/contracts/extractor-result.md`): named in the
 //! request's `result`, in a private directory made for one attempt outside the analyzed tree, and read once the
 //! extractor and every process it started have ended. An extractor that publishes nothing is read from stdout, as
 //! before.
@@ -141,7 +141,7 @@ impl ResultFile {
     /// Why the result directory holds what no result does, if it does: anything but the result and its temporary file,
     /// each a regular file, or more than they may hold together, or a directory the runner can no longer read. Said in
     /// the runner's words alone, never a name the extractor chose, since a failure's reason is shared
-    /// (`.decisions/0034-failure-summaries-are-the-sdks-words.md`). Only what the directory lists is counted: a file
+    /// (`.decisions/0216-shared-summaries-hold-authored-words.md`). Only what the directory lists is counted: a file
     /// deleted while still open isn't, which only a filesystem quota would bound.
     fn overrun(&self) -> Option<String> {
         let Ok(entries) = fs::read_dir(&self.directory) else {

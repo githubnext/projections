@@ -48,10 +48,10 @@ On PostgreSQL, Drizzle Kit's own `reconstruct()` replays the migrations from the
 first snapshot. A history with two or more latest migrations, such as two
 branches that each added a migration, fails: reading either one alone would drop
 the other's changes, and only Drizzle Kit can combine them
-([0118](../../../.decisions/0118-extractors-take-a-tools-reading-from-the-tool.md)).
-Merge them with `drizzle-kit generate`, which writes a merge migration, and
-commit it. The failure names the latest migrations and gives Drizzle Kit's own
-message. Run `drizzle-kit check` to see whether the branches conflict.
+([0206](../../../.decisions/0206-unknown-rather-than-a-guess.md)). Merge them
+with `drizzle-kit generate`, which writes a merge migration, and commit it. The
+failure names the latest migrations and gives Drizzle Kit's own message. Run
+`drizzle-kit check` to see whether the branches conflict.
 
 MySQL and SQLite store the full schema each time. If two branches have different
 latest snapshots, merge them first.

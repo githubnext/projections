@@ -1,12 +1,12 @@
 // What every copy of the SDK in one process shares (the CLI's embedded one and an installed library's): which document
-// holds stdout, which takes one, and what a failure's summary shares (.decisions/0034-failure-summaries-are-the-sdks-words.md).
+// holds stdout, which takes one, and what a failure's summary shares (.decisions/0216-shared-summaries-hold-authored-words.md).
 
 /** Where every copy of the SDK finds the process's shared state. */
 const SHARED = Symbol.for('githubnext.projections.extractor.shared')
 
 /**
  * What a failure report's summary shares of an error the extractor didn't report with `fail()`
- * (.decisions/0034-failure-summaries-are-the-sdks-words.md): `'sdk'`, only the SDK's words (the default), or
+ * (.decisions/0216-shared-summaries-hold-authored-words.md): `'sdk'`, only the SDK's words (the default), or
  * `'messages'`, the error's messages, its causes' outermost first, a failed child process still said only in the SDK's
  * words. Choosing `'messages'` designates your errors' messages for output, shared beyond the run's log (a pull request
  * comment, a CI artifact): you are responsible for none of them holding a tool's output or a secret. Either way the

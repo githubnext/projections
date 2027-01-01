@@ -82,8 +82,8 @@ the way [`runner.md`](../runner.md) and [`runner/`](../runner/) do.
 
 For documentation, a change that would take a page past the limit means deciding
 what the page is
-([decision 0089](../../.decisions/0089-docs-split-or-declared-whole.md)). If
-it's overloaded, as most are, split it into focused topic pages, with the
+([decision 0228](../../.decisions/0228-long-pages-split-or-declared-whole.md)).
+If it's overloaded, as most are, split it into focused topic pages, with the
 original path kept as their index. If it's truly atomic, such as an end-to-end
 guide read from start to finish, give it a variance whose reason says why it
 reads best whole. A page at exactly the limit still meets the standard, so it

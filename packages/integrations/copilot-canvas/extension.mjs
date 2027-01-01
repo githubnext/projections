@@ -152,9 +152,9 @@ function options(input, keys) {
 const showKeys = ['projection', 'choice', 'before', 'after', 'mode', 'entity', 'scenario', 'viewer', 'document', 'projections']
 
 /**
- * The screenshot action's theme (decision 0122): a built-in theme's name (one of `names`, the CLI's) or a seed's JSON.
- * The tool never takes a file, and `projections view screenshot --theme` reads anything else as one, so anything else
- * is refused before the CLI runs; its color mode is `colorMode`.
+ * The screenshot action's theme (docs/concepts/themes.md): a built-in theme's name (one of `names`, the CLI's) or a
+ * seed's JSON. The tool never takes a file, and `projections view screenshot --theme` reads anything else as one, so
+ * anything else is refused before the CLI runs; its color mode is `colorMode`.
  */
 function screenshotTheme(input, names) {
   if (typeof input.theme !== 'string') return undefined

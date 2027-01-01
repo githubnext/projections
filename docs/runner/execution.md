@@ -463,11 +463,11 @@ matches nothing reads nothing. Alternatives (`{a,b}`) nest 124 deep at most, and
 a glob's regular expression 250 levels: the runner refuses a deeper one in a
 definition, and SDKs match one in `repository.declaredScope` as its path alone.
 
-A few built-ins infer a default scope from their inputs: `github-actions-jobs`
-scopes to its `workflowPath`, `prisma-schema` to the `schema`, `schemas`, or
-`snapshot` it names, `jpa-schema` to the files and folders `sources` names (not
-globs) or its `snapshot`, and `nuget-dependencies` to its `assetsPaths`. An
-explicit `execution.scope` always overrides the inferred one.
+A few built-ins infer a default scope from paths their inputs name, as written
+(a `[` is part of a name) and a file only itself: `github-actions-jobs` its
+`workflowPath`, `prisma-schema` its `snapshot`, `jpa-schema` the files and
+folders `sources` names or its `snapshot`, and `nuget-dependencies` its
+`assetsPaths`. An explicit `execution.scope` always overrides the inferred one.
 
 Scopes are enforced wherever the runner mediates reads, and trusted only when
 enforced or verified:

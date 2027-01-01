@@ -7,7 +7,10 @@ use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use super::{Runner, determinism, document::Origin, effective_scope, placement::Placement, revision::Revision, utc_now};
+use super::{
+    Runner, constants::SCOPE_RESOLUTION, determinism, document::Origin, effective_scope, placement::Placement, revision::Revision,
+    scope::Entry, utc_now,
+};
 use crate::{artifact, extractors};
 
 impl Runner {
@@ -188,9 +191,9 @@ impl Runner {
         let root = self.repository_root()?;
         let mut hasher = Sha256::new();
         let declared = effective_scope(definition).unwrap_or_default();
-        if declared.iter().any(|path| super::scope::is_glob(path)) {
+        if declared.iter().any(super::scope::Entry::is_glob) {
             for glob in &declared {
-                hasher.update(glob.as_bytes());
+                hasher.update(glob.as_str().as_bytes());
                 hasher.update(b"\0");
             }
         }
@@ -236,7 +239,7 @@ impl Runner {
     }
 
     /// Whether `projections check` verified this definition's scope: a run
-    /// limited to the scope matched a full one.
+    /// limited to the scope matched a full one ([`vouches`]).
     fn scope_verified(&self, definition: &Value, digest: &str) -> Result<bool> {
         let Some(scope) = effective_scope(definition) else {
             return Ok(false);
@@ -245,7 +248,7 @@ impl Runner {
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or(Value::Null);
-        Ok(recorded[digest]["scope"] == json!(scope))
+        Ok(vouches(&recorded[digest], &scope))
     }
 
     /// Verifies projection `id`'s scope in the working tree: extracts it in
@@ -266,7 +269,7 @@ impl Runner {
         let runner = self.uncached();
         let full = runner.extract(&working, &definition, &working)?;
         // Only the scope, as the working tree holds it, materialized; the definition's program from the working tree.
-        let held = working.scope(&definition).unwrap_or_else(|| scope.clone());
+        let held = working.scope(&definition).unwrap_or_else(|| super::scope::paths(&scope));
         let copy = self.materialize_paths("working-tree", Some(&held))?;
         let digest = self.definition_digest(&definition, &working)?;
         let key = digest.clone();
@@ -287,7 +290,7 @@ impl Runner {
         lending.extend(build_outputs.iter().filter_map(|output| output["path"].as_str().map(str::to_owned)));
         let lent = super::lending::lend(&repository, copy.root(), &lending, None)?;
         let own = super::own_files::extractor_code(&definition);
-        let linked = lent.linked_source(|path| super::scope::within(&held, path) || super::own_files::is_own(&own, path));
+        let linked = lent.linked_source(|path| super::scope::holds(&held, path) || super::own_files::is_own(&own, path));
         let mut placement = Placement {
             mode: "materialized",
             root: Some(copy.root().to_path_buf()),
@@ -328,13 +331,13 @@ impl Runner {
                 .filter(Value::is_object)
                 .unwrap_or_else(|| json!({}));
             if verified {
-                recorded[&key] = json!({"scope": scope, "at": utc_now()});
+                recorded[&key] = record(&scope);
             } else if let Some(recorded) = recorded.as_object_mut() {
                 recorded.remove(&key);
             }
             fs::write(&file, crate::json_text::pretty(&recorded)?)?;
         }
-        Ok(Some((scope, variation, linked)))
+        Ok(Some((super::scope::paths(&scope), variation, linked)))
     }
 
     /// The environment an extractor of `definition` runs in, as a `sha256:`
@@ -406,6 +409,18 @@ impl Runner {
 /// What [`Runner::verify_scope`] found: the scope, how the scoped run differed, and the lent packages linked to
 /// source outside it.
 pub type ScopeVerification = (Vec<String>, crate::determinism::Variation, Vec<String>);
+
+/// What `projections check` records of a scope it verified: the scope, how the runner resolved it
+/// ([`SCOPE_RESOLUTION`]) and when.
+fn record(scope: &[Entry]) -> Value {
+    json!({"scope": scope, "resolution": SCOPE_RESOLUTION, "at": utc_now()})
+}
+
+/// Whether `recorded`, what `check` recorded for a definition, vouches for its `scope`: it verified that scope, as
+/// this runner resolves it. A record without a resolution predates recording one.
+fn vouches(recorded: &Value, scope: &[Entry]) -> bool {
+    recorded["scope"] == json!(scope) && recorded["resolution"] == json!(SCOPE_RESOLUTION)
+}
 
 #[cfg(test)]
 mod tests;

@@ -64,6 +64,7 @@ const RULES: GraphRules = GraphRules {
         "plugin",
     ],
     drawn_ids: &["package:", "project-root"],
+    drawn_kinds: &[],
     owns: &[],
 };
 

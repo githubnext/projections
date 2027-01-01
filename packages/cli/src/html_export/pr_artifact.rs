@@ -147,6 +147,8 @@ fn comment(document: &Value, mark: bool) -> String {
 /// What the page carries for its viewer, each as its element holds it: the export data (JSON), and the notices, the
 /// page script and the viewer's stylesheet, each gzipped in base64.
 struct Parts<'a> {
+    /// The page's language (`--locale`): `en` unless it was written in another.
+    lang: &'a str,
     data: &'a str,
     notices: &'a str,
     script: &'a str,
@@ -156,8 +158,9 @@ struct Parts<'a> {
 /// The page for a pull request's Artifacts tab, with its export `data` and `notices`. The page script and the viewer's
 /// stylesheet are gzipped too, which the page's boot script inflates and runs: a third of their size, which GitHub
 /// must download whole before it shows the page.
-pub(super) fn html(document: &Value, artifact: &PrArtifact, data: &str, notices: &str) -> anyhow::Result<String> {
+pub(super) fn html(document: &Value, artifact: &PrArtifact, data: &str, notices: &str, lang: &str) -> anyhow::Result<String> {
     let parts = Parts {
+        lang,
         data,
         notices,
         script: &packed(&asset("export/page.js")?)?,
@@ -170,15 +173,18 @@ pub(super) fn html(document: &Value, artifact: &PrArtifact, data: &str, notices:
 /// run, and the loading indicator, which shows from the first paint until the view has drawn; then the viewer.
 fn page(document: &Value, artifact: &PrArtifact, parts: &Parts) -> String {
     let Parts {
+        lang,
         data,
         notices,
         script,
         style,
     } = parts;
+    // What it says before its viewer runs is English whatever the page's language.
+    let en = super::english_within(lang);
     format!(
         r#"{comment}
 <!doctype html>
-<html lang="en">
+<html lang="{lang}">
 <head>
 <meta charset="utf-8">
 <meta name="color-scheme" content="light dark">
@@ -216,8 +222,8 @@ body:has(> #root > .projections-fallback) > .projections-loading {{ animation: p
 <title>{title}</title>
 </head>
 <body>
-<div id="root"><div class="projections-fallback"><p>{NO_SCRIPTS_LABEL}</p><pre>{summary}</pre></div></div>
-<div class="projections-loading" role="status" aria-live="polite"><div class="projections-loading-content">{SPINNER}{HOURGLASS}<span class="projections-loading-label">{LOADING_LABEL}</span><span class="projections-loading-slow">{SLOW_LABEL}</span></div><div class="projections-loading-failure">{WARNING}<strong>{FAILED_LABEL}</strong><span class="projections-loading-reason"></span></div></div>
+<div id="root"><div class="projections-fallback"{en}><p>{NO_SCRIPTS_LABEL}</p><pre>{summary}</pre></div></div>
+<div class="projections-loading"{en} role="status" aria-live="polite"><div class="projections-loading-content">{SPINNER}{HOURGLASS}<span class="projections-loading-label">{LOADING_LABEL}</span><span class="projections-loading-slow">{SLOW_LABEL}</span></div><div class="projections-loading-failure">{WARNING}<strong>{FAILED_LABEL}</strong><span class="projections-loading-reason"></span></div></div>
 {license}
 <script type="application/json" id="projections-export">{data}</script>
 <script type="application/gzip" id="projections-notices">{notices}</script>
@@ -230,6 +236,7 @@ body:has(> #root > .projections-fallback) > .projections-loading {{ animation: p
 </html>
 "#,
         comment = comment(document, artifact.mark),
+        lang = html_text(lang),
         version = html_text(crate::VERSION),
         title = html_text(&title(document)),
         summary = html_text(&artifact.summary),
@@ -259,6 +266,7 @@ mod tests {
         // A title can't end the comment early.
         assert_eq!(comment.matches("-->").count(), 1, "{comment}");
         let parts = Parts {
+            lang: "en",
             data: "{}",
             notices: "",
             script: "c2NyaXB0",
@@ -282,12 +290,19 @@ mod tests {
             mark: false,
         };
         let parts = Parts {
+            lang: "en",
             data: "{}",
             notices: "",
             script: "c2NyaXB0",
             style: "c3R5bGU=",
         };
         let html = page(&document, &artifact, &parts);
+        assert!(html.contains(r#"<html lang="en">"#));
+        // A page in another language says so, and that what it says before its view runs is English.
+        let german = page(&document, &artifact, &Parts { lang: "de", ..parts });
+        assert!(german.contains(r#"<html lang="de">"#));
+        assert!(german.contains(r#"<div class="projections-fallback" lang="en">"#));
+        assert!(german.contains(r#"<div class="projections-loading" lang="en" role="status""#));
         // In the HTML, styled by the page's own first stylesheet: no script draws it.
         let indicator = html
             .find(r#"<div class="projections-loading" role="status" aria-live="polite">"#)

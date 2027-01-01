@@ -5,7 +5,7 @@
 //! with the shared message.
 //! `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-cli scope_glob` rewrites the file.
 
-use super::{NOTHING, within};
+use super::{NOTHING, holds};
 use serde_json::{Value, json};
 
 /// One glob family's corpus: the project, the scope as declared, the scope this revision names (`None`: [`NOTHING`],
@@ -223,7 +223,7 @@ fn cases(entry: &Entry) -> Vec<Value> {
     };
     let (inside, outside): (Vec<&str>, Vec<&str>) = entry.anchors.iter().partition(|anchor| {
         let path = repository_path(anchor);
-        within(&scope, &path) || super::holds_anchor(&declared, &path)
+        holds(&scope, &path) || super::holds_anchor(&declared, &path)
     });
     let mut cases = vec![];
     if !inside.is_empty() {

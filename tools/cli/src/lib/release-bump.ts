@@ -3,6 +3,7 @@ import {existsSync, readdirSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
 import {dependencyFields, isVersion, lockedCrates, pathDependencies, readRelease, tableVersion} from './release.ts'
+import {rubyReferenceAt, rubyReferencePage} from './ruby-reference.ts'
 import {readText} from './repo.ts'
 import {isLockfile} from './release-check.ts'
 import {isRecord, parseJson} from './guards.ts'
@@ -65,6 +66,8 @@ export function setReleaseVersion(root: string, next: string): string[] {
   for (const {file, text, version} of [...dotnet, ...composer, ...mix, ...ruby]) {
     if (version) update(root, file, text, text.slice(0, version.index) + next + text.slice(version.index + version.value.length), changed)
   }
+  const reference = rubyReferenceAt(root, next)
+  if (reference) update(root, rubyReferencePage, reference.before, reference.after, changed)
 
   // A POM's own version and its dependencies on its group's artifacts, last first so each index still holds.
   for (const {file, text, version, dependencies} of maven) {

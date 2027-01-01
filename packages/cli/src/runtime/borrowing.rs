@@ -13,6 +13,7 @@
 //!    a scope only when it is at, above or inside a path of that scope: of the scope as the examined revision resolves
 //!    its globs ([`Reads::resolved`]), or, without that revision, of the directory each glob starts in ([`reach`]).
 
+use super::scope::Entry;
 use crate::extractors::{Ecosystem, Packages, RevisionFiles};
 use serde_json::Value;
 
@@ -92,12 +93,13 @@ fn of_its_ecosystems(lockfile: &str, packages: Packages) -> bool {
 /// Where a declared scope reaches without a revision to resolve its globs: each path as it is, and each glob as the
 /// directory it starts in, before its first segment with a wildcard (`packages/*/src` reaches `packages`, `**/x` the
 /// whole revision), so a lockfile any path it matches may be under is within reach.
-fn reach(scope: &[String]) -> Vec<String> {
+fn reach(scope: &[Entry]) -> Vec<String> {
     scope
         .iter()
-        .map(|path| {
-            if !super::scope::is_glob(path) {
-                return path.clone();
+        .map(|entry| {
+            let path = entry.as_str();
+            if !entry.is_glob() {
+                return path.to_owned();
             }
             path.split('/')
                 .take_while(|segment| !super::scope::is_glob(segment))

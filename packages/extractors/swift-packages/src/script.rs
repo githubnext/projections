@@ -62,6 +62,7 @@ const RULES: GraphRules = GraphRules {
         "branch",
     ],
     drawn_ids: &["swiftpm:"],
+    drawn_kinds: &[],
     owns: &[],
 };
 

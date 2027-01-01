@@ -4,7 +4,8 @@ name: Move major version tag
 # runs the newest stable v0 release. A prerelease never moves it, nor does an older release than the one it marks
 # (tools/scripts/major-tag.mjs). Full vX.Y.Z tags are immutable, and a tag ruleset lets only a deploy key create, move
 # or delete vN tags: this job runs in the major-tag environment, whose MAJOR_TAG_DEPLOY_KEY secret is that key's private
-# half, and pushes the tag over SSH (docs/maintainers/releasing.md). The environment lets only v*.*.* tags deploy, so
+# half, and pushes the tag over SSH (docs/maintainers/releasing.md). A job without the key decides which tag moves, so no
+# code from the repository runs beside it. The environment lets only v*.*.* tags deploy, so
 # to move the tag for a release again, run this by hand on that release's tag:
 #   gh workflow run move-major-tag.yml --ref v0.2.0 -f tag=v0.2.0
 on:
@@ -20,17 +21,25 @@ on:
         required: true
         type: string
 permissions: {}
+# One run at a time, deciding and moving together: two runs that both decided before either moved would read the same
+# target, and the older release's move would then fail the newer one's lease. With this group, a run waits for the one
+# before it and decides on the release list that run left.
+concurrency:
+  group: move-major-tag
+  cancel-in-progress: false
 jobs:
-  move:
+  # Which major version tag the release moves, if any, decided without the deploy key: tools/scripts/major-tag.mjs runs
+  # here, so no code from the repository runs in the job that holds the key.
+  decide:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    concurrency:
-      group: move-major-tag
-      cancel-in-progress: false
-    # No reviewers: the release was approved in the release environment. Only v*.*.* tags may deploy here.
-    environment: major-tag
     permissions:
       contents: read
+    outputs:
+      major: ${{ steps.decide.outputs.major }}
+      commit: ${{ steps.decide.outputs.commit }}
+      current: ${{ steps.decide.outputs.current }}
+      tag: ${{ steps.release.outputs.tag }}
     steps:
       - id: release
         shell: bash
@@ -55,29 +64,89 @@ jobs:
       - uses: actions/setup-node@v6.5.0
         with:
           node-version-file: .node-version
-      - name: Move the tag
+          package-manager-cache: false
+      - id: decide
+        name: Decide the tag
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           TAG: ${{ steps.release.outputs.tag }}
-          DEPLOY_KEY: ${{ secrets.MAJOR_TAG_DEPLOY_KEY }}
         run: |
           set -euo pipefail
+          # The tag's target before the release list: a run that moves the tag after this read a newer list, and the move
+          # job's lease then fails, rather than pairing this run's older decision with that run's target.
+          expected=${TAG%%.*}
+          current=$(gh api "repos/$REPOSITORY/git/ref/tags/$expected" --jq .object.sha 2> /dev/null || true)
           releases=$(gh release list --repo "$REPOSITORY" --limit 1000 --json tagName,isDraft,isPrerelease)
           major=$(node tools/scripts/major-tag.mjs "$TAG" <<< "$releases" 2> reason.txt)
           if [ -z "$major" ]; then
             echo "::notice title=$TAG leaves its major version tag::$(cat reason.txt)"
             exit 0
           fi
+          if [ "$major" != "$expected" ]; then
+            echo "::error title=Unexpected major version tag::major-tag.mjs moves $major for $TAG, not $expected. Nothing was moved."
+            exit 1
+          fi
           commit=$(gh api "repos/$REPOSITORY/commits/$TAG" --jq .sha)
-          current=$(gh api "repos/$REPOSITORY/git/ref/tags/$major" --jq .object.sha 2> /dev/null || true)
           if [ "$current" = "$commit" ]; then
             echo "$major already points at $TAG ($commit)"
             exit 0
           fi
+          {
+            echo "major=$major"
+            echo "commit=$commit"
+            echo "current=$current"
+          } >> "$GITHUB_OUTPUT"
+  # The tag's commit is on the default branch or a release/* branch, and the release environment approved it
+  # (.github/actions/release-provenance): a guard against release mistakes, such as a publish started by hand for the
+  # wrong tag. It isn't a security boundary: it runs from the workflow files at the tag's own commit, so the
+  # major-tag environment's protection rules are what guard the move.
+  provenance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      deployments: read
+    steps:
+      - uses: $/.github/actions/release-provenance
+        with:
+          tag: ${{ inputs.tag || (inputs.plan && fromJson(inputs.plan).announcement_tag) || '' }}
+  # Pushes the tag decided above with the deploy key, and runs nothing from the repository: it checks out nothing.
+  move:
+    needs: [decide, provenance]
+    if: needs.decide.outputs.major != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # No reviewers: the release was approved in the release environment. Only v*.*.* tags may deploy here.
+    environment: major-tag
+    permissions:
+      contents: read
+    steps:
+      - name: Move the tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          TAG: ${{ needs.decide.outputs.tag }}
+          MAJOR: ${{ needs.decide.outputs.major }}
+          COMMIT: ${{ needs.decide.outputs.commit }}
+          DECIDED: ${{ needs.decide.outputs.current }}
+          DEPLOY_KEY: ${{ secrets.MAJOR_TAG_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$MAJOR" =~ ^v[0-9]+$ && "$COMMIT" =~ ^[0-9a-f]{40}$ && "$DECIDED" =~ ^([0-9a-f]{40})?$ ]]; then
+            echo "::error title=Unexpected decision::The decide job's tag ($MAJOR), commit ($COMMIT) or current target ($DECIDED) isn't what it writes."
+            exit 1
+          fi
+          # Only from where the decision saw it: another run that moved the tag since then decided on a newer release list.
+          current=$(gh api "repos/$REPOSITORY/git/ref/tags/$MAJOR" --jq .object.sha 2> /dev/null || true)
+          if [ "$current" != "$DECIDED" ]; then
+            echo "::error title=$MAJOR moved meanwhile::$MAJOR points at ${current:-nothing}, not ${DECIDED:-nothing} as when this run decided to move it to $TAG; run this workflow again for $TAG."
+            exit 1
+          fi
           if [ -z "$DEPLOY_KEY" ]; then
-            echo "::error title=No deploy key::The major-tag environment has no MAJOR_TAG_DEPLOY_KEY secret, so $major can't move to $TAG. Set it up as docs/maintainers/releasing.md describes."
+            echo "::error title=No deploy key::The major-tag environment has no MAJOR_TAG_DEPLOY_KEY secret, so $MAJOR can't move to $TAG. Set it up as docs/maintainers/releasing.md describes."
             exit 1
           fi
           # The deploy key, the only bypass of the major tag ruleset, pushes the tag; GitHub's API supplies its host keys.
@@ -90,9 +159,11 @@ jobs:
           remote="git@github.com:$REPOSITORY.git"
           git init -q --bare "$ssh/repository.git"
           git -C "$ssh/repository.git" fetch -q --depth=1 "$remote" "refs/tags/$TAG"
-          git -C "$ssh/repository.git" push -q --force "$remote" "$commit:refs/tags/$major"
+          # The lease makes the check above atomic: GitHub rejects the push if the tag no longer points where the
+          # decision saw it (an empty lease: if it now exists).
+          git -C "$ssh/repository.git" push -q --force-with-lease="refs/tags/$MAJOR:$DECIDED" "$remote" "$COMMIT:refs/tags/$MAJOR"
           if [ -n "$current" ]; then
-            echo "::notice title=$major moved::$major now points at $TAG ($commit), not $current"
+            echo "::notice title=$MAJOR moved::$MAJOR now points at $TAG ($COMMIT), not $current"
           else
-            echo "::notice title=$major created::$major points at $TAG ($commit)"
+            echo "::notice title=$MAJOR created::$MAJOR points at $TAG ($COMMIT)"
           fi

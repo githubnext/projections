@@ -88,7 +88,7 @@ impl Runner {
     /// - otherwise a workspace holding the commit.
     pub(super) fn place(&self, examined: &Revision, program: &Revision, definition: &Value, files_only: bool) -> Result<Placement> {
         let mut placement = self.place_anywhere(examined, program, definition, files_only)?;
-        placement.scope = examined.scope(definition);
+        placement.scope = examined.scope_on(definition, placement.root.as_deref().or(examined.directory()));
         // Where the working tree's packages couldn't be lent, or load its source, the run says so.
         lending::say(&placement._lent, &mut placement.limitations);
         // An extractor reading a commit's Git objects reads its blobs itself: in a partial clone, those it reads are
@@ -99,7 +99,7 @@ impl Runner {
             let wanted = examined
                 .entries
                 .iter()
-                .filter(|(path, _)| placement.scope.as_deref().is_none_or(|scope| super::scope::within(scope, path)))
+                .filter(|(path, _)| placement.scope.as_deref().is_none_or(|scope| super::scope::holds(scope, path)))
                 .filter_map(|(_, (_, blob))| blob.as_deref())
                 .collect();
             self.prefetch(tree, &wanted);

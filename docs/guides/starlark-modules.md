@@ -307,3 +307,79 @@ def owners(context):
         if target["data"]["type"] == "application":
             context.value(target["id"], "owner", "apps")
 ```
+
+## SCIP file references
+
+`scip-file-references` offers the same, as `@projections/scip`:
+`"extractor": {"builtin": "scip-file-references", "script": "<path>.star"}`. Its
+`options` are `root`, and `index` or `indexer`, as the built-in read them.
+
+- **`load("@projections/scip", "scip")`** gives `scip.defaults(options)`; the
+  stage names `scip.INDEX`, `scip.DOCUMENTS`, `scip.DEFINITIONS`,
+  `scip.REFERENCES` and `scip.GRAPH`; a factory for each
+  (`scip.index(index = None, indexer = None, root = None)`,
+  `scip.documents(root = None)`, `scip.definitions()`, `scip.references()`,
+  `scip.graph()`); and `scip.VERSION`. An index stage runs the indexer only as
+  the definition's `inputs.indexer` and `inputs.root` say.
+- **The context** is the graph context the lockfile readers share (above), over
+  the files and which refers to which, after `scip.GRAPH`. What the index says
+  of a reference (`references`, `symbolCount`, `symbols`) stays as it says it,
+  and only the index draws a `references` relationship.
+
+```python
+load("@projections/scip", "scip")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return scip.defaults(options).after(scip.GRAPH, stage("acme/owners", owners))
+
+def owners(context):
+    for file in context.entities(kind = "file"):
+        if file["label"].startswith("src/"):
+            context.value(file["id"], "owner", "web")
+```
+
+## Code statistics
+
+`code-statistics` offers its own, as `@projections/code-counts`:
+`"extractor": {"builtin": "code-statistics", "script": "<path>.star"}`. Its
+`options` are the inputs the files stage reads (`include`, `exclude`,
+`defaultExcludes`, `languages` and `tests`), as the definition gives them.
+
+- **`load("@projections/code-counts", "counts")`** gives
+  `counts.defaults(options)`; the stage names `counts.FILES`, `counts.COUNTS`,
+  `counts.LANGUAGES` and `counts.ENTITIES`; a factory for each
+  (`counts.files(include = None, exclude = None, default_excludes = None, languages = None, tests = None)`,
+  `counts.counts()`, `counts.languages()`, `counts.entities()`); and
+  `counts.VERSION`. The files stage's factory reads its options as the
+  definition's inputs of the same names, and selects only among the files the
+  built-in reads.
+- **The context** is its own, and what it can do depends on where the stage
+  runs. Each read returns copies:
+
+| Method                         | Where the stage runs                 | What it does                                                                                                                                           |
+| ------------------------------ | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `files()`                      | after `FILES`                        | The files to count, in path order: `path`, `language` and `test`.                                                                                      |
+| `counted()`                    | after `COUNTS`                       | Each file counted: `path`, the `language` it counts toward, `test`, `code`, `comment`, `blank`, `lines`, `bytes`.                                      |
+| `languages()`                  | after `LANGUAGES`                    | Each language's counts, as its entity draws them, with the values stages gave it (`data`).                                                             |
+| `remove(path)`                 | after `FILES`, before `LANGUAGES`    | Leaves out a file: it isn't counted, or added up.                                                                                                      |
+| `classify(path, test = ...)`   | after `FILES`, before `LANGUAGES`    | Classifies a file as a test or not.                                                                                                                    |
+| `group(path, language)`        | after `COUNTS`, before `LANGUAGES`   | Counts a file toward a group of its own, such as `"Generated Go"`, drawn as a language.                                                                |
+| `value(language, name, value)` | after `LANGUAGES`, before `ENTITIES` | Sets one of a language's values: a string, number, bool or `None`. What its entity draws from the counts (`code`, `files`, …) isn't a script's to set. |
+| `warn(message, at = None)`     | anywhere                             | Reports a warning, at the file `at` names, else at the script's line.                                                                                  |
+
+A method that changes what a later stage of the built-in reads fails once that
+stage has run, and says where to put the stage instead.
+
+```python
+load("@projections/code-counts", "counts")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return counts.defaults(options).after(counts.COUNTS, stage("acme/generated", generated))
+
+def generated(context):
+    for file in context.counted():
+        if ".gen." in file["path"]:
+            context.group(file["path"], "Generated " + file["language"])
+```

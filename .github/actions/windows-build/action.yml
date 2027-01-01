@@ -28,11 +28,8 @@ runs:
             netsh int $ip show dynamicport $protocol
           }
         }
-    - uses: actions/setup-node@v6.5.0
-      with:
-        node-version-file: .node-version
-        cache: npm
-        cache-dependency-path: package-lock.json
+    # Node.js, and npm's cache, which a pull request restores and doesn't save (see the node action).
+    - uses: $/.github/actions/node
     # The Java extractor SDK's tests (windows-node) on Windows' own file APIs: JDK 25 builds its Java 17 classes and the
     # jar's Java 22 ones (.decisions/0218), whose Windows reads run nowhere else; on Java 17 they run again, refused.
     # JDK 25 also builds the Java built-ins' programs (spring-di's and jpa-schema's, for --release 17), which the

@@ -92,16 +92,16 @@ post-announce-jobs = [
 release-proof = { contents = "read" }
 release-approval = { actions = "read", attestations = "write", contents = "write", id-token = "write" }
 schemas-pages = { actions = "write", contents = "read", deployments = "read", id-token = "write", pages = "write" }
-publish-schemas = { contents = "read", id-token = "write" }
-publish-npm = { actions = "write", contents = "read", id-token = "write" }
-publish-nuget = { actions = "write", attestations = "read", contents = "read", id-token = "write" }
-publish-packagist = { actions = "write", attestations = "read", contents = "read" }
-publish-hex = { actions = "write", attestations = "read", contents = "read", id-token = "write" }
-publish-pypi = { actions = "write", attestations = "read", contents = "read", id-token = "write" }
-publish-rubygems = { actions = "write", attestations = "read", contents = "read", id-token = "write" }
-tag-go-module = { contents = "write" }
-sync-swift-mirror = { attestations = "read", contents = "read" }
-move-major-tag = { contents = "read" }
+publish-schemas = { actions = "read", contents = "read", deployments = "read", id-token = "write" }
+publish-npm = { actions = "write", contents = "read", deployments = "read", id-token = "write" }
+publish-nuget = { actions = "write", attestations = "read", contents = "read", deployments = "read", id-token = "write" }
+publish-packagist = { actions = "write", attestations = "read", contents = "read", deployments = "read" }
+publish-hex = { actions = "write", attestations = "read", contents = "read", deployments = "read", id-token = "write" }
+publish-pypi = { actions = "write", attestations = "read", contents = "read", deployments = "read", id-token = "write" }
+publish-rubygems = { actions = "write", attestations = "read", contents = "read", deployments = "read", id-token = "write" }
+tag-go-module = { contents = "write", deployments = "read" }
+sync-swift-mirror = { attestations = "read", contents = "read", deployments = "read" }
+move-major-tag = { contents = "read", deployments = "read" }
 
 [dist.github-custom-runners]
 global = "ubuntu-24.04"

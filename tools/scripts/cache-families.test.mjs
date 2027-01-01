@@ -3,7 +3,13 @@ import {test} from 'node:test'
 import {family, superseded} from './cache-families.mjs'
 
 const hash = character => character.repeat(64)
-const cache = (id, key, created, ref = 'refs/heads/main') => ({id, key, ref, created_at: `2027-01-01T${created}:00Z`})
+const cache = (id, key, created, ref = 'refs/heads/main', accessed = created) => ({
+  id,
+  key,
+  ref,
+  created_at: `2027-01-01T${created}:00Z`,
+  last_accessed_at: `2027-01-01T${accessed}:00Z`,
+})
 
 test('each key main saves is in its family, whatever its hashes', () => {
   assert.equal(family('v0-rust-rust-public-product-Linux-x64-d03d83bf-50d32ef6'), 'v0-rust-rust-public-product-Linux-x64')
@@ -41,8 +47,24 @@ test("every one of a main family but its newest is superseded, and other branche
     cache(9, 'gradle-home-v2|Linux-X64|public-product[aaaa]', '07:23'),
   ]
   assert.deepEqual(
-    superseded(caches).map(found => found.id),
-    [1, 2],
+    superseded(caches).map(found => [found.id, found.replacement.id]),
+    [
+      [1, 3],
+      [2, 3],
+    ],
+  )
+})
+
+test('a family keeps the cache main used last too, as after a lockfile reverted to an older exact key', () => {
+  const caches = [
+    cache(1, `dotnet-cache-Linux-${hash('0')}`, '01:00'),
+    // Reverted to: restored again at 09:00.
+    cache(2, `dotnet-cache-Linux-${hash('1')}`, '02:00', 'refs/heads/main', '09:00'),
+    cache(3, `dotnet-cache-Linux-${hash('2')}`, '03:00'),
+  ]
+  assert.deepEqual(
+    superseded(caches).map(found => [found.id, found.replacement.id]),
+    [[1, 3]],
   )
 })
 

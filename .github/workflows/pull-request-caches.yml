@@ -6,8 +6,9 @@
 # - Pull requests' CodeQL dependency caches, open ones' too. CodeQL runs as the repository's default setup, which has no
 #   setting to restore main's dependency cache without saving one of its own, so each pull request's is deleted within
 #   the hour instead; its next CodeQL run downloads the dependencies again.
-# - Main's superseded caches: every cache of a family (a key without its trailing hashes) but the newest, which a new
-#   generation has replaced (tools/scripts/cache-families.mjs). A key of another shape is never deleted.
+# - Main's superseded caches: every cache of a family (a key without its trailing hashes) but the newest and the one
+#   used last, which a new generation has replaced (tools/scripts/cache-families.mjs). A key of another shape is never
+#   deleted.
 #
 # It runs on a schedule on the default branch, not on a pull request's events: it reads the pull request numbers from
 # GitHub's own list of the repository's caches, takes only refs that are exactly refs/pull/<digits>/merge or /head, and
@@ -15,7 +16,8 @@
 # then, is closed (merged or not). No pull request can start it or choose what it reads, so it runs no code and takes
 # no input from one (.github/privileged-triggers.yaml lists the workflows that do). The job that holds actions: write
 # runs no code from the repository: the one that finds main's superseded caches reads the caches with actions: read,
-# and the deleting job takes from it only cache ids, each checked against main's caches as it lists them itself.
+# and the deleting job takes from it only cache ids, each checked, with its replacement's, against main's caches as it
+# lists them itself.
 name: Pull request caches
 on:
   schedule:
@@ -119,15 +121,20 @@ jobs:
           IDS: ${{ needs.superseded.outputs.ids }}
         run: |
           set -euo pipefail
-          # Only ids, and only main's caches as listed now: the other job's list can name nothing else.
+          # Only <id>:<replacement id> pairs, and only main's caches as listed now: the other job's list can name nothing
+          # else. One is deleted only while its replacement, its family's newest, is still there: eviction between the
+          # jobs may have taken that, and then the older cache is the family's last.
           main=$(gh api --paginate "repos/$GH_REPO/actions/caches?ref=refs/heads/main&per_page=100" --jq '.actions_caches[].id')
           deleted=0
-          for id in $IDS; do
-            if ! [[ "$id" =~ ^[0-9]+$ ]]; then
-              echo "::error::Not a cache id: $id"
+          for pair in $IDS; do
+            if ! [[ "$pair" =~ ^([0-9]+):([0-9]+)$ ]]; then
+              echo "::error::Not a cache id and its replacement's: $pair"
               exit 1
             fi
+            id="${BASH_REMATCH[1]}"
+            replacement="${BASH_REMATCH[2]}"
             grep -qx "$id" <<< "$main" || continue
+            grep -qx "$replacement" <<< "$main" || continue
             gh cache delete "$id"
             deleted=$((deleted + 1))
           done

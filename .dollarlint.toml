@@ -431,6 +431,10 @@ file = ".portability.yaml"
 schema = "./packages/schemas/internal/portability.json"
 
 [[schemas.associations]]
+file = ".github/privileged-triggers.yaml"
+schema = "./packages/schemas/internal/privileged-triggers.json"
+
+[[schemas.associations]]
 file = ".change-hues.yaml"
 schema = "./packages/schemas/internal/change-hues.json"
 

@@ -123,6 +123,26 @@ export const PortabilitySchema = Closed({
 })
 
 /**
+ * `.github/privileged-triggers.yaml`: the workflows that may run on pull_request_target or workflow_run, each with why
+ * (tools/scripts/check-workflow-triggers.mjs, decision 0128).
+ */
+export const PrivilegedTriggersSchema = Closed({
+  allow: Type.Array(
+    Closed({
+      workflow: Type.String({pattern: '^\\.github/workflows/[^/]+\\.ya?ml$', description: 'The workflow file, from the repository root.'}),
+      trigger: Type.Union([Type.Literal('pull_request_target'), Type.Literal('workflow_run')], {
+        description: 'The privileged trigger it runs on.',
+      }),
+      reason: Type.String({
+        minLength: 1,
+        pattern: '\\S',
+        description: "Why it needs the base repository's token on a pull request's behalf.",
+      }),
+    }),
+  ),
+})
+
+/**
  * `.change-hues.yaml`: the renderer files built on the kit that may name a change hue, where it is categorical rather
  * than a change (tools/scripts/check-change-hues.mjs).
  */

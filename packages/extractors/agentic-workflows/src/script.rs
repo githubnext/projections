@@ -1,4 +1,4 @@
-//! The `github-agentic-workflows` built-in's Starlark scripts (**experimental**, decision 0100): the module a script
+//! The `github-agentic-workflows` built-in's Starlark scripts (**experimental**, decision 0210): the module a script
 //! loads, `@projections/agentic`, over the graph the graph stage draws. With the `scripts` feature.
 //!
 //! The module exports `agentic`: the stage names (`agentic.GRAPH` is [`STAGE_GRAPH`], and so on), a factory for each

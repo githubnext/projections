@@ -11,7 +11,7 @@ const WARNED = 'The extractor warned: '
 /** How the CLI starts the message of an extractor that exited with a failure, before what the extractor reported. */
 const EXITED = /^Extractor \S+ exited with [^:]+: -?\d+: /u
 
-/** What follows an extractor's summary in the CLI's message: its first error (`.decisions/0034`). */
+/** What follows an extractor's summary in the CLI's message: its first error (`.decisions/0216`). */
 const FIRST = ' First: '
 
 /** What ends the CLI's message of a failure: where the whole error is, a file under the user's cache outside CI. */

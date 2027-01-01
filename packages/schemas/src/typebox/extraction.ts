@@ -274,7 +274,7 @@ export const VolatileSchema = define(
 /**
  * The JSON Schema of a `Presentation` declaration, the extraction schema's `$defs/presentation`: a whole top-level
  * `data` field the extractor owns and supplies in its ecosystem's own idiom for presentation, beside the structured
- * fields a comparison judges, optionally for some kinds of one collection (decision 0074).
+ * fields a comparison judges, optionally for some kinds of one collection (decision 0211).
  */
 export const PresentationSchema = define(
   document,

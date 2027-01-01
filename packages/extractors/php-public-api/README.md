@@ -61,12 +61,11 @@ PublicApi::run(PublicApi::defaults(...));
 `src/lib.rs` is the descriptor, the relevance hints and the program `doctor`
 checks, and runs the program through the interim bridge
 [`php-runtime`](../php-runtime/README.md), with the machine's PHP
-([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
-A revision without the package's `composer.json` has no API, which it says
-without running PHP. `projections explore` reads `composer.json` with the same
-autoload rules before anything runs, in Rust
-([`php-api`](../php-api/README.md)), and a test runs both copies over the same
-layouts.
+([interim bundling](../../../docs/builtins/README.md#interim-bundling)). A
+revision without the package's `composer.json` has no API, which it says without
+running PHP. `projections explore` reads `composer.json` with the same autoload
+rules before anything runs, in Rust ([`php-api`](../php-api/README.md)), and a
+test runs both copies over the same layouts.
 
 The released executable embeds the PHP SDK, the library and the program in
 `helpers/php-extractors/`.

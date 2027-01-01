@@ -1,6 +1,6 @@
 // The compare command's `theme` input: the theme a pull request's images, recordings and viewers are drawn in
-// (decision 0079), passed to the CLI's `show` as `--theme`, `github` by default, so a comment's images look like the
-// page they sit on. Empty draws them in Projections' own theme.
+// (docs/concepts/themes.md), passed to the CLI's `show` as `--theme`, `github` by default, so a comment's images look
+// like the page they sit on. Empty draws them in Projections' own theme.
 
 /** A built-in theme's name, as the CLI's registry spells them. */
 const themeName = /^[a-z0-9][a-z0-9-]*$/u

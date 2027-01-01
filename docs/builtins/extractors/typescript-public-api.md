@@ -111,7 +111,7 @@ the command of a generator the package depends on and has the files of
 `codegen` config, or `openapi-generator-cli generate` with generators in
 `openapitools.json`), and for a workspace member with neither, its workspace
 root's. It never reads what a script runs: Projections doesn't parse shell
-command lines (decision record 0033). Without that step, the extraction's
+command lines (decision record 0217). Without that step, the extraction's
 failure says so instead of saying to install dependencies: it names the
 generating step for a known generated client whose generated output isn't there
 (`prisma generate` for `@prisma/client`), and a prepare step for a module the

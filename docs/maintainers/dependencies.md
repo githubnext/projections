@@ -21,7 +21,7 @@ proxy doesn't reliably serve npm's audit endpoint, so `.npmrc` and CI set
 - **Dependency review** (the `dependency-review` job, which `ci-ok` requires)
   blocks a pull request that adds a dependency, or moves one to a version, with
   a known advisory, and nothing else
-  ([decision 0123](../../.decisions/0123-dependency-advisories-block-only-their-change.md)).
+  ([decision 0227](../../.decisions/0227-advisories-block-only-their-change.md)).
 - **Dependabot** (`.github/dependabot.yml`) opens security updates only,
   grouping fixes into one pull request per ecosystem when an advisory affects a
   locked npm package or Rust crate, and alerting on what's already locked.

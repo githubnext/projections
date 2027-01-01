@@ -23,6 +23,12 @@ one WebKit terminated, or one that stopped responding first) and the runner's
 memory at its lowest. The job's failure artifact keeps those logs under
 `_temp/browser-diagnostics/`.
 
+On macOS the same step reads the kernel's memorystatus kills (`log show`), the
+SIGKILL macOS sends a process under memory pressure, and the runner's memory,
+but not WebKit's log. It runs after the macOS browser suites and after the macOS
+Rust suites, whose snapshots start Chrome. A Rust job's failure artifact is
+`public-rust-failure-macOS-<slice>`.
+
 ## Reproducing them
 
 Repeat the test alone, then under the load CI puts on it. In CI, a 2-core runner

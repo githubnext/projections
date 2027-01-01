@@ -57,7 +57,7 @@ test("warnings are those the extractor reported, among the document's limitation
   assert.deepEqual(warningsOf(document), ['a.sql: skipped'])
   const warned = {id: 'cli.extractor-warned', args: {warning: 'b.sql: skipped'}}
   const entries = [
-    {message: 'Avertissement', words: [warned]},
+    {message: 'Avertissement', words: [{id: 'cli.other', args: {}}, warned]},
     {message: 'The extractor warned: c.sql', words: [{id: 'cli.other', args: {}}]},
   ]
   assert.deepEqual(warningsOf({provenance: {limitations: [], limitationEntries: entries}}), ['b.sql: skipped'])

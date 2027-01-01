@@ -16,7 +16,7 @@ definitions into [`packages/schemas/schemas/extraction-document/v0.json`](../../
 | `projection.title` | string | Yes | At least 1 character. |
 | `projection.renderer` | [`renderer`](definition.md#renderer) | Yes |  |
 | `extraction` | [Projections extraction](extraction.md) | Yes |  |
-| `provenance` | any or any | Yes |  |
+| `provenance` | object | Yes | At least one of `limitations` or `limitationEntries`. |
 | `provenance.revision` | [`revision`](#revision) | Yes |  |
 | `provenance.extractor` | object | Yes |  |
 | `provenance.extractor.id` | string | Yes | At least 1 character. |

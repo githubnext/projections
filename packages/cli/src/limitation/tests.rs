@@ -103,6 +103,16 @@ fn supplied_output_is_read_from_words_and_from_an_older_document_s_english() {
     // Entries say it by its ID alone: English that merely starts the same way doesn't.
     let worded_otherwise = json!({"limitations": [supplied.english()], "limitationEntries": [{"message": supplied.english()}]});
     assert_eq!(super::supplied_output_of(&worded_otherwise), None);
+    // Any of an entry's messages may say it, not only its first.
+    let (_, mut second) = recorded(std::slice::from_ref(&supplied));
+    second[0]["words"]
+        .as_array_mut()
+        .unwrap()
+        .insert(0, json!({"id": "cli.other", "args": {}}));
+    assert_eq!(
+        super::supplied_output_of(&json!({"limitationEntries": second})),
+        Some(supplied.english())
+    );
     let older = json!({"limitations": ["Local execution is not a sandbox.", supplied.english()]});
     assert_eq!(super::supplied_output_of(&older), Some(supplied.english()));
     assert_eq!(
@@ -134,4 +144,17 @@ fn a_saved_extraction_reads_with_its_limitations_as_entries_alone_but_not_with_n
     assert_eq!(read["provenance"]["limitationEntries"], entries["limitationEntries"]);
     assert!(read["provenance"].get("limitations").is_none(), "{read}");
     assert!(crate::artifact::validate_extraction(&document(json!({}))).is_err());
+    // With both forms, they say the same limitations in the same order.
+    let both = json!({"limitations": ["A.", "B."], "limitationEntries": [{"message": "A."}, {"message": "B."}]});
+    assert!(crate::artifact::validate_extraction(&document(both)).is_ok());
+    for differing in [
+        json!({"limitations": ["A.", "B."], "limitationEntries": [{"message": "B."}, {"message": "A."}]}),
+        json!({"limitations": ["A.", "B."], "limitationEntries": [{"message": "A."}]}),
+        json!({"limitations": ["A."], "limitationEntries": [{"message": "A."}, {"message": "B."}]}),
+    ] {
+        assert!(
+            crate::artifact::validate_extraction(&document(differing.clone())).is_err(),
+            "{differing}"
+        );
+    }
 }

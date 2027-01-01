@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Advisory allowances",
+  "description": "The dependency advisories the repository accepts (decision 0123, docs/maintainers/dependency-advisories.md): each with its reason, what lets it go and the release by which it's revisited. tools/scripts/osv-scan.mjs and the dependency-review job read it.",
+  "type": "object",
+  "required": ["description", "allowances"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {"type": "string"},
+    "description": {"type": "string"},
+    "allowances": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["ids", "reason", "exit", "revisit"],
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "description": "The advisories' IDs as OSV reports them: GHSA-… for GitHub's, RUSTSEC-… for RustSec's",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {"type": "string", "pattern": "^[A-Z]+-[A-Za-z0-9-]+$"}
+          },
+          "reason": {
+            "description": "Why the advisory doesn't apply, or can't be fixed yet: its sentences, in order",
+            "type": "array",
+            "minItems": 1,
+            "items": {"type": "string", "minLength": 1}
+          },
+          "exit": {"description": "What lets the allowance go: the release or fix to wait for", "type": "string", "minLength": 1},
+          "revisit": {
+            "description": "The Projections release by which the allowance is revisited: preparing it (`tools version`) lists the allowance as due",
+            "type": "string",
+            "pattern": "^\\d+\\.\\d+\\.\\d+$"
+          }
+        }
+      }
+    }
+  }
+}

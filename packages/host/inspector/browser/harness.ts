@@ -3,11 +3,19 @@ import {execFileSync, spawn} from 'node:child_process'
 import {existsSync} from 'node:fs'
 import {mkdtemp, readFile, realpath, rm, symlink} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
-import {dirname, extname, join} from 'node:path'
+import {delimiter, dirname, extname, join} from 'node:path'
 import {createInterface} from 'node:readline'
 import {fileURLToPath} from 'node:url'
 
 const noop = () => undefined
+
+/**
+ * An assertion's budget for a page's first paint, once `page.goto` has returned, where the page does the most cold
+ * work: it boots the engine, may run extractions, and loads each pane's renderer, a bundle the harness serves through
+ * the backend (2.8 MB for the graph) that WebKit then compiles. On loaded CI runners in Linux WebKit that took past the
+ * default expect timeout.
+ */
+export const firstPaint = {timeout: 30_000}
 
 /**
  * The browser suite's host: a page at a reserved origin that mounts the Inspector's built bundle (`dist/client`,
@@ -69,8 +77,17 @@ interface RunnerResponse {
   error?: {message: string}
 }
 
+/** What a backend runs with besides Git. */
+export interface HarnessOptions {
+  /**
+   * Node.js on `PATH`, and a cache for the CLI's embedded extractor helpers, for a built-in that runs on Node (such as
+   * `prisma-schema`).
+   */
+  node?: boolean
+}
+
 /** Starts a backend (`serve --stdio` with `args`, for example `['-C', repo, '--trust']`) and routes a page origin to it. */
-export async function startHarness(context: BrowserContext, args: string[]): Promise<Harness> {
+export async function startHarness(context: BrowserContext, args: string[], options: HarnessOptions = {}): Promise<Harness> {
   if (!existsSync(join(client, 'mount.js'))) {
     throw new Error('Build the Inspector first: npm run build -w @githubnext/projections-inspector')
   }
@@ -84,10 +101,12 @@ export async function startHarness(context: BrowserContext, args: string[]): Pro
   )
   const tools = windows ? dirname(git) : await mkdtemp(join(tmpdir(), 'projections-browser-tools-'))
   if (!windows) await symlink(git, join(tools, 'git'))
+  const cache = options.node ? await mkdtemp(join(tmpdir(), 'projections-browser-cache-')) : undefined
   const child = spawn(cli(), ['serve', '--stdio', ...args], {
     // The backend serves this build's renderer bundles (with the fixtures probe), not the ones it embeds.
     env: {
-      PATH: tools,
+      PATH: cache === undefined ? tools : `${tools}${delimiter}${dirname(process.execPath)}`,
+      ...(cache === undefined ? {} : {PROJECTIONS_CACHE_DIR: cache}),
       LANG: 'C.UTF-8',
       PROJECTIONS_INSPECTOR_ASSETS: client,
       ...(process.env.SystemRoot ? {SystemRoot: process.env.SystemRoot} : {}),
@@ -176,6 +195,7 @@ export async function startHarness(context: BrowserContext, args: string[]): Pro
       lines.close()
       // On Windows, tools is Git's own directory.
       if (!windows) await rm(tools, {recursive: true, force: true})
+      if (cache !== undefined) await rm(cache, {recursive: true, force: true})
     },
   }
 }

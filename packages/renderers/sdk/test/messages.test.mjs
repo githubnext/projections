@@ -58,6 +58,48 @@ test('`:kit:list` joins as the locale does, and `serial=false` keeps English wit
   assert.equal(formatMessage(joined, 'en', {parts: words('en', '', 'b', 'c')}), ', b and c')
 })
 
+test("`:kit:bytes` says a byte count in bytes, KiB or MiB, as the Engine's English does, its number in the message's language", () => {
+  const say = (bytes, locale = 'en') => formatMessage('{$n :kit:bytes}', locale, {n: bytes}, {isolate: false})
+  const english = [
+    0,
+    1,
+    11,
+    1023,
+    1024,
+    3000,
+    1048575,
+    1048576,
+    1048577,
+    1310720,
+    1310721,
+    1572864,
+    2097151,
+    134217728,
+    10240 * 1048576,
+  ].map(n => say(n))
+  assert.deepEqual(english, [
+    '0 bytes',
+    // English says bytes for every count, as the SDKs' messages say the count beside it.
+    '1 bytes',
+    '11 bytes',
+    '1023 bytes',
+    '1 KiB',
+    '2 KiB',
+    '1023 KiB',
+    '1 MiB',
+    '1.0 MiB',
+    // A half rounds up, as people and Intl round it.
+    '1.3 MiB',
+    '1.3 MiB',
+    '1.5 MiB',
+    '2.0 MiB',
+    '128 MiB',
+    '10,240 MiB',
+  ])
+  // A language's own word for bytes, after a no-break space where it puts one.
+  assert.deepEqual([say(1572864, 'de'), say(2, 'fr'), say(1, 'de')], ['1,5 MiB', '2\u00a0octets', '1\u00a0Byte'])
+})
+
 test('`:kit:case` starts words lower or upper, and a sentence lower-cases only the words after its first, keeping acronyms', () => {
   const sentence = `.local $worded = {$parts :kit:case style=sentence}
 {{{$worded :kit:list serial=false}}}`
@@ -130,6 +172,11 @@ test("a message's arguments are what it takes, not what it declares, and a malfo
   assert.throws(() => messageArguments('{oops'), /Missing/u)
 })
 
+test("a list's element items take no isolates in words that are spoken", () => {
+  const code = {element: 'code'}
+  assert.deepEqual(formatMessageParts('{$items :kit:list}', 'en', {items: [code]}, {isolate: false}), [{type: 'value', value: code}])
+})
+
 test("a list isolates its data, says its words as words, and keeps another language's own last separator", () => {
   // A string is data: a right-to-left name can't reorder the list's punctuation.
   assert.equal(formatMessage('{$names :kit:list}', 'en', {names: ['\u05d0', 'b']}), '\u2068\u05d0\u2069 and \u2068b\u2069')
@@ -152,4 +199,32 @@ test("a list isolates its data, says its words as words, and keeps another langu
     }),
     thai,
   )
+})
+
+test('code markup and a list of code are code pieces, each isolated as data, and Markdown says them as code spans', () => {
+  const path = '{#code}{$from}{/code} reaches {$path :kit:list item=code separator=| → |}'
+  const args = {from: 'u`i', path: ['ui', 'api', 'db']}
+  assert.deepEqual(formatMessageParts(path, 'en', args), [
+    {type: 'code', value: '\u2068u`i\u2069'},
+    {type: 'text', value: ' reaches '},
+    {type: 'code', value: '\u2068ui\u2069'},
+    {type: 'text', value: ' → '},
+    {type: 'code', value: '\u2068api\u2069'},
+    {type: 'text', value: ' → '},
+    {type: 'code', value: '\u2068db\u2069'},
+  ])
+  assert.equal(formatMessage(path, 'en', args, {isolate: false, code: 'prose'}), '`u\\`i` reaches `ui` → `api` → `db`')
+  // As text, code is its text, as before; a separator joins with its literal, never the language's words.
+  assert.equal(formatMessage(path, 'en', args, {isolate: false}), 'u`i reaches ui → api → db')
+  assert.equal(
+    formatMessage('{$names :kit:list item=code serial=false}', 'en', {names: ['a', 'b', 'c']}, {code: 'prose'}),
+    '`\u2068a\u2069`, `\u2068b\u2069` and `\u2068c\u2069`',
+  )
+  // An element among a list of code is itself.
+  const code = {element: 'code'}
+  assert.deepEqual(formatMessageParts('{$names :kit:list item=code}', 'en', {names: ['a', code]}, {isolate: false}), [
+    {type: 'code', value: 'a'},
+    {type: 'text', value: ' and '},
+    {type: 'value', value: code},
+  ])
 })

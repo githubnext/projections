@@ -69,7 +69,7 @@ const argvs = (planned: ReturnType<typeof plan>) =>
 test('--fast leaves out every gate that builds, tests or reads the whole tree', () => {
   assert.deepEqual(
     gates.filter(gate => !gate.fast).map(gate => gate.name),
-    ['tsdoc', 'dotnet-packages', 'python-dists', 'build', 'notices', 'comparators', 'structural-rules', 'docs', 'clippy'],
+    ['tsdoc', 'dotnet-packages', 'swift', 'python-dists', 'build', 'notices', 'comparators', 'structural-rules', 'docs', 'clippy'],
   )
 })
 
@@ -111,6 +111,45 @@ test('the .NET packages gate packs each .NET solution with a pack check, after p
       assert.deepEqual(argvs(planned), ['node packages/extractors/dotnet-support/scripts/publish.mjs', 'node sdk/scripts/check-pack.mjs'])
     } else assert.ok('skip' in planned || 'internal' in planned)
   } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
+test('the Swift gate builds each changed Swift package, its conformance driver and its lint, and needs Swift only in CI', () => {
+  const root = mkdtempSync(join(tmpdir(), 'tools-swift-'))
+  const saved = {path: process.env.PATH, ci: process.env.CI}
+  try {
+    mkdirSync(join(root, 'sdk/Conformance'), {recursive: true})
+    writeFileSync(join(root, 'sdk/Conformance/Package.swift'), '')
+    writeFileSync(join(root, 'sdk/.swift-format'), '{}')
+    mkdirSync(join(root, 'bin'))
+    // A stand-in for the toolchain: planning only looks for it on PATH.
+    writeFileSync(join(root, 'bin', process.platform === 'win32' ? 'swift.exe' : 'swift'), '')
+    const units = [unit('sdk', {kinds: ['swift']}), unit('plain', {kinds: ['swift']}), unit('app')]
+    assert.equal(skipOf(plan('swift', {root, units, affected: affected(['app'], [], ['ts'])})), 'no Swift package changed')
+    assert.equal(skipOf(plan('swift', {root, units: [unit('app')]})), 'no Swift package')
+    process.env.PATH = join(root, 'bin')
+    const build = 'swift build --build-tests -Xswiftc -warnings-as-errors'
+    assert.deepEqual(argvs(plan('swift', {root, units, affected: affected(['plain'], [], ['swift'])})), [build])
+    const planned = plan('swift', {root, units})
+    assert.deepEqual(argvs(planned), [
+      build,
+      'swift build --package-path Conformance -Xswiftc -warnings-as-errors',
+      'swift format lint --strict --recursive --configuration .swift-format .',
+      build,
+    ])
+    assert.deepEqual('commands' in planned && planned.commands.map(command => command.cwd), ['sdk', 'sdk', 'sdk', 'plain'])
+    // Without it: a skip on a machine, a problem in CI.
+    process.env.PATH = join(root, 'none')
+    delete process.env.CI
+    assert.match(skipOf(plan('swift', {root, units})), /needs Swift 6\.4/u)
+    process.env.CI = 'true'
+    const missing = plan('swift', {root, units})
+    assert.ok('internal' in missing, JSON.stringify(missing))
+  } finally {
+    process.env.PATH = saved.path
+    if (saved.ci === undefined) delete process.env.CI
+    else process.env.CI = saved.ci
     rmSync(root, {recursive: true, force: true})
   }
 })
@@ -525,6 +564,13 @@ test("test runs the built-in extractors' end-to-end cases through the CLI it bui
   ])
   // An extractor without cases runs its crate's tests alone.
   assert.equal(planned('packages/extractors/sql-schema').length, 1)
+})
+
+test("test --filter gives a Ruby project's rake the pattern quoted, as the shell its test task runs reads it", () => {
+  const planned = (filter: string) =>
+    testPlan(workspaceRoot, {target: 'packages/extractors/sdk-ruby', filter}).runs.map(run => run.command.argv.at(-1))
+  assert.deepEqual(planned('test_a|test_b'), ['TESTOPTS=--name="/test_a|test_b/"'])
+  assert.deepEqual(planned('a/b "c" $d `e` \\d'), ['TESTOPTS=--name="/a/b \\"c\\" \\$d \\`e\\` \\\\d/"'])
 })
 
 test("test runs a Java project's tests on its floor JDK too, apart from the newer one's build, where CI installed it", () => {

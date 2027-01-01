@@ -1,1 +1,0 @@
-The repository has more than one Rails application: select one's schema with inputs.schema. First: The applications' schemas are api/db/schema.rb, web/db/schema.rb

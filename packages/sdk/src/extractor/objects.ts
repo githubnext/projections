@@ -72,10 +72,10 @@ export class GitObjects {
 
   /** Each file of the tree, by its repository-relative path. */
   #listed(): Map<string, Entry> {
-    const {argv, env} = git(this.directory, ['ls-tree', '-r', '-z', '--full-tree', this.tree])
+    const {program, argv, env} = git(this.directory, ['ls-tree', '-r', '-z', '--full-tree', this.tree])
     let listing: Buffer
     try {
-      listing = execFileSync('git', argv, {env, maxBuffer: MAX_GIT_LISTING_BYTES, stdio: ['ignore', 'pipe', 'pipe']})
+      listing = execFileSync(program, argv, {env, maxBuffer: MAX_GIT_LISTING_BYTES, stdio: ['ignore', 'pipe', 'pipe']})
     } catch (error) {
       const failed = typeof error === 'object' && error !== null ? error : {}
       const status = 'status' in failed ? failed.status : undefined

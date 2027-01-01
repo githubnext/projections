@@ -54,6 +54,9 @@ pub struct Request {
     /// The theme the page is drawn in (`--theme THEME`, as `view::theme::read` gives it): a built-in theme's name, or a
     /// seed's compact JSON. A pull request artifact page is drawn in GitHub's, `github`, and takes none.
     pub theme: Option<String>,
+    /// The color mode the page opens in (`--color-mode` with one mode): `light` or `dark`, below the reader's choice, a
+    /// framing page's and its URL's; none follows the reader's system. A pull request artifact page takes none.
+    pub color_mode: Option<&'static str>,
     /// Where the page is shown.
     pub target: Target,
 }
@@ -354,6 +357,9 @@ pub fn export(request: &Request) -> Result<Exported> {
     }
     if let (Some(theme), None) = (&request.theme, artifact) {
         data["theme"] = written_theme(theme)?;
+    }
+    if let (Some(color_mode), None) = (request.color_mode, artifact) {
+        data["colorMode"] = json!(color_mode);
     }
     if artifact.is_some() {
         data["theme"] = json!({"name": "github"});

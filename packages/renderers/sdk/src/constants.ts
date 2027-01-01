@@ -1,6 +1,16 @@
 // SDK-wide constants: named sizes, thresholds, limits and timings (docs/maintainers/linting.md#rules-of-our-own), grouped
 // by the module that uses them.
-import {maxRendererNests, maxRendererPaceStepMs, minRendererPaceStepMs} from '@githubnext/projections-schemas'
+import {
+  maxCatalogEntries,
+  maxCatalogKeyLength,
+  maxCatalogNounWordLength,
+  maxCatalogTextLength,
+  maxGrammarNameLength,
+  maxGrammarNames,
+  maxRendererNests,
+  maxRendererPaceStepMs,
+  minRendererPaceStepMs,
+} from '@githubnext/projections-schemas'
 
 /** Steps per CSS pixel that coordinates and sizes a renderer reports are rounded to: hundredths of a pixel. */
 export const pixelSteps = 100
@@ -112,8 +122,8 @@ export const pulseMs = 900
  * The smallest text, in CSS px, a zoomable canvas (a scroll container marked
  * `data-zoom`) opens with. It opens fitted, everything in view, unless that
  * draws its smallest text below this: then it opens zoomed until that text is
- * this size, at the content's start (its top left, or the top centre of a
- * centred layout), and the person scrolls and pans the rest; a host's focus
+ * this size, at the content's start (its top left, or the top center of a
+ * centered layout), and the person scrolls and pans the rest; a host's focus
  * (`RendererFocus`) opens on what it names instead. Fit to view still
  * shows everything, however small. The kit's `useStageZoom` applies it and the
  * built-in `opens-fitted` check verifies it. Added on 2026-11-10, the day
@@ -139,7 +149,7 @@ export const domainNameSuffixes: readonly string[] = ['ai', 'co', 'com', 'dev', 
 
 /**
  * The language of every noun a message words (`:kit:noun`), whose plural rules choose its form: English, the language
- * nouns are declared in until catalogs give them others (decision 0095).
+ * nouns are declared in until catalogs give them others (decision 0099).
  */
 export const nounLocale = 'en'
 
@@ -147,6 +157,15 @@ export const nounLocale = 'en'
 export const serialListLength = 3
 /** The items a list's last joining word stands between: its last two. */
 export const pairLength = 2
+
+// presentation/messages/bytes.ts
+
+/** A kibibyte, in bytes: `:kit:bytes` says a count from one in kibibytes (`812 KiB`). */
+export const kibibyte = 1024
+/** A mebibyte, in bytes: `:kit:bytes` says a count from one in mebibytes (`64 MiB`, `1.5 MiB`). */
+export const mebibyte = kibibyte * kibibyte
+/** The decimals `:kit:bytes` says a count that isn't a whole number of mebibytes with (`1.5 MiB`). */
+export const mebibyteDecimals = 1
 
 // presentation/progress.ts
 
@@ -220,6 +239,26 @@ export const rendererLimits = {
   /** Time a renderer waits for the host's `document` after a `document-request`, in milliseconds. */
   documentTimeoutMs: 10_000,
 } as const
+
+// protocol/frame-messages.ts
+
+/**
+ * A frame's words from catalogs (`RendererEnvironment.messages`), as a host may send them: the most locales of one
+ * owner (a frame's chain is usually two or three with English, and room is kept for a long tag's whole chain,
+ * `de-Latn-DE-1996`, `de-Latn-DE`, `de-Latn`, `de`, `en`, with some to spare), the most entries one catalog has, the longest key (a JSON
+ * Pointer into a definition, or a message ID) and text, one noun form's length (as a summary noun's), the longest name
+ * of a case, variant, gender or trait, and the most cases, variants or traits one noun has: a definition's catalog
+ * files' own bounds (the schemas' `maxCatalogEntries` and its siblings), so a frame keeps every entry a valid file has.
+ */
+export const frameMessageLimits = {
+  locales: 8,
+  entries: maxCatalogEntries,
+  key: maxCatalogKeyLength,
+  text: maxCatalogTextLength,
+  nounWord: maxCatalogNounWordLength,
+  grammarName: maxGrammarNameLength,
+  grammarNames: maxGrammarNames,
+}
 
 // schedule.ts
 

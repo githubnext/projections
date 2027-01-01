@@ -1,7 +1,9 @@
 # Projections on pull requests, in one step: what each pull request changes in your projections, with diff images, in
 # one sticky comment. Call it from a workflow of yours that runs on workflow_run, when the workflow that runs the
 # Projections Action completes (on pull requests and on pushes to their base branches), pinned at the same version
-# (docs/setup/pull-request-comments.md):
+# (docs/setup/pull-request-comments.md). Call it by a release's full commit SHA, with the release in a comment: a
+# lockfile doesn't pin a reusable workflow, and this one runs with pull-requests: write. @v0 instead follows each v0
+# release (docs/setup/pinning.md).
 #
 #   on:
 #     workflow_run:
@@ -9,7 +11,7 @@
 #       types: [completed]
 #   jobs:
 #     pull-request:
-#       uses: githubnext/projections/.github/workflows/pull-request.yml@v0
+#       uses: githubnext/projections/.github/workflows/pull-request.yml@<commit SHA> # vX.Y.Z
 #       permissions: {actions: read, contents: read, pull-requests: write}
 #
 # When a pull request's run completes, it compares that run. When a base branch's push run completes, it compares each
@@ -81,6 +83,13 @@ on:
           to the CLI's limit of 4000
         type: number
         default: 0
+      theme:
+        description: >-
+          The theme the images, animated images and html viewers are drawn in: a built-in theme's name (github,
+          projector, claude, chatgpt, t3code) or a theme seed's JSON; empty draws them in Projections' own
+          (docs/setup/pull-request-comments.md)
+        type: string
+        default: github
       allow-previous-release:
         description: >-
           Compare with the latest release when it's the version just before this workflow's own, while that version's
@@ -149,4 +158,5 @@ jobs:
       custom-renderers: ${{ inputs.custom-renderers }}
       pr-artifact-art: ${{ inputs.pr-artifact-art }}
       max-width: ${{ inputs.max-width }}
+      theme: ${{ inputs.theme }}
       allow-previous-release: ${{ inputs.allow-previous-release }}

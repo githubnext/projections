@@ -5,7 +5,7 @@ pub mod browser;
 pub mod cache;
 pub mod check;
 pub mod ci_artifacts;
-pub mod colour;
+pub mod color;
 pub mod commands;
 pub mod comparator_tests;
 pub mod definition_file;
@@ -55,6 +55,7 @@ pub mod snapshot;
 pub mod stdio;
 pub(crate) mod supervision;
 pub mod sweep;
+pub mod swift;
 #[cfg(test)]
 mod test_support;
 pub mod toolchain_caches;

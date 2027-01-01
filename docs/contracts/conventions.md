@@ -1,27 +1,39 @@
 # Conventions
 
+> **Deprecated**
+> ([decision 0117](../../.decisions/0117-conventions-are-code.md)). A team's
+> conventions are code: a stage its built-in's library exports ready-made, such
+> as one that draws a documentation tag as data, or a stage of its own beside
+> them. `inputs.conventions` keeps working in the two built-ins below until each
+> moves out of the CLI as a package, and those packages don't take it.
+
 A team's conventions are what it means by its own code: an annotation that names
 an owner, a documentation tag that marks personal data, a prefix its ORM puts on
-every table. A built-in extractor that adopts them reads them from its
-definition's `inputs.conventions`, as options of its own: data, a table of what
-the convention is, with no code and no `--trust`.
+every table. The built-ins below read them from their definition's
+`inputs.conventions`, as data: a table of what the convention is, with no code
+and no `--trust`.
 
-For what data can't say (a value computed from a tag, a name built from two
-others, joins, other files, state), a team writes code in its own language:
-stages of its own in a custom extractor, on top of the built-in's library, which
-needs `--trust`. Conventions take no expression language: there is one way to
-customize beyond data, and it's a stage in the team's own language, or, for a
-format with no language of its own, a Starlark script: experimental, run only
-with `--trust`, and not implemented yet
-([decision 0100](../../.decisions/0100-how-a-built-in-is-customized.md)). See
+Anything else is code in the team's own language: a stage of its own in a custom
+extractor, on top of the built-in's library, which needs `--trust`. Conventions
+take no expression language: what options can't say is a stage in the team's own
+language, or, for a built-in with no programming language of its own to be
+customized in that [offers Starlark scripts](../guides/starlark-scripts.md)
+(`openapi-spec`, for one), a Starlark script (experimental, and run only with
+`--trust`).
+[Decision 0120](../../.decisions/0120-every-built-in-can-be-customized.md) has
+every such built-in, including those that read the repository itself or a tool's
+output, offer scripts in time; until one does, a definition that gives it a
+script fails to load. How the framework itself is configured, such as GORM's
+table prefix, is an option rather than a convention: when `go-orm-schema` moves,
+its package takes it as an option of its own. See
 [built-ins from public parts](../design/built-ins-from-public-parts.md).
 
 Conventions are sugar over code: each convention builds a named stage that the
 built-in's library also exports, and each built-in's conformance test checks
 that a convention and the stage it stands for give the same extraction. A team
-that outgrows a convention moves it into code without changing what is drawn.
+moves a convention into code without changing what is drawn.
 
-Built-ins adopt conventions one at a time. These read them:
+No other built-in adopts them. These read them:
 
 | Built-in                                                   | Sections | Notes                                                                         |
 | ---------------------------------------------------------- | -------- | ----------------------------------------------------------------------------- |
@@ -41,9 +53,9 @@ built-in that reads it, so a team that uses two built-ins writes one vocabulary:
 - **Per-format sections**, shared by the built-ins whose model has them:
   `naming`, for the database built-ins whose ORM derives names.
 
-More shared sections (`groups`, `references`, `exclude`, `mark`) and per-format
-ones (`workloads`, `macros`) are added as built-ins adopt them; until then, a
-definition that names one fails to load. Sections only ever gain fields.
+No section is added now that conventions are deprecated: a definition that names
+one these built-ins don't read, such as `groups` or `exclude`, fails to load.
+Sections only ever gain fields.
 
 The schema is published at
 `https://schemas.projections.githubnext.com/conventions/v0.json`

@@ -1,4 +1,5 @@
 import * as vscode from 'vscode'
+import type {Disposable} from '../disposable.js'
 import {randomBytes} from 'node:crypto'
 import {parseTransportMessage} from '@githubnext/projections-inspector/transport'
 import {sourceRoot, type PanelSource} from '../backend-sources.js'
@@ -55,7 +56,7 @@ export class InspectorWebview {
   /** For tests: the first page this webview was given, when, and when its first backend was bound. */
   firstPage: {html: string; at: number} | undefined
   boundAt: number | undefined
-  protected readonly disposables: vscode.Disposable[] = []
+  protected readonly disposables: Disposable[] = []
 
   protected readonly services: Services
   readonly source: PanelSource

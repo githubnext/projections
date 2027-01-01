@@ -4,9 +4,10 @@ import {
   iconMaskStyle,
   presenceLabel,
   figureText,
+  summaryDeltaCount,
+  summaryDeltaLabel,
   summaryDeltaTitle,
   summaryDeltas,
-  summaryDeltaWords,
   summaryFilterable,
   summaryFactTitle,
   summaryToggle,
@@ -120,7 +121,7 @@ function Fact({
           .map(delta => (
             <span key={delta} className="phv-summary-delta phv-summary-fact-delta" data-summary-delta={delta}>
               <DeltaCount delta={delta} count={figure[delta]} hidden />
-              <span className="phv-visually-hidden">{summaryDeltaWords(delta, figure[delta])}</span>
+              <span className="phv-visually-hidden">{summaryDeltaCount(delta, figure[delta])}</span>
             </span>
           ))}
     </li>
@@ -174,7 +175,7 @@ function Figure({
               className="phv-summary-button phv-summary-delta"
               data-summary-delta={delta}
               aria-pressed={pressed(delta)}
-              aria-label={`${figureText(figure, figure[delta])} ${delta}`}
+              aria-label={summaryDeltaLabel(figure, delta)}
               title={summaryDeltaTitle(figure, delta, pressed(delta))}
               tabIndex={tab}
               onClick={() => toggle(delta)}

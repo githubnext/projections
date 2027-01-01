@@ -4,6 +4,12 @@ description: "The one inputs.conventions shape built-in extractors read: shared 
 
 # Conventions
 
+> **Deprecated**
+> ([decision 0117](../../../.decisions/0117-conventions-are-code.md)): a team's
+> conventions are code, stages a built-in's library exports or the team writes.
+> `prisma-schema` and `go-orm-schema` read `inputs.conventions` with this crate
+> until they move out of the CLI as packages, which don't take it.
+
 `projections-extractor-conventions` reads a built-in extractor's
 `inputs.conventions` ([Conventions](../../../docs/contracts/conventions.md)): a
 team's conventions as data, with no code and no `--trust`. What data can't say
@@ -28,11 +34,11 @@ the problems the first error's message, which stays in the run's log. A CEL hook
 (`fields.<key>.value`, `naming.<rule>.name`), which conventions no longer take,
 is a problem that says to use a stage instead.
 
-`prisma-schema` reads `fields`, through the `prisma` library's `conventions`
-module, and `go-orm-schema` reads `naming.tables`, through the `go-orm`
-library's. Built-ins adopt conventions one at a time, each in its own library:
-each convention builds a stage the library exports, and the library's
-conformance test holds a convention to the hand-written stage it stands for.
+`prisma-schema` reads `fields`: its crate checks them with this one, and
+`@githubnext/projections-prisma`'s ready-made `tags()` stage draws them, which
+its conformance test holds to the same extraction. `go-orm-schema` reads
+`naming.tables`, through the `go-orm` library's conventions. No other built-in
+adopts them.
 
 ## Tests
 

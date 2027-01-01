@@ -20,10 +20,12 @@ the rule is automatic and needs no manual allowlist:
   `npm run tools -- install` packs the SDK and the VS Code extension under the
   same version (adding `.dirty.<timestamp>` for uncommitted changes).
 - The `version` field of every npm workspace in `packages/` —
-  `@githubnext/projections-sdk` (`packages/sdk`), the renderers along with their
-  harness and testing workspaces, the host, the Inspector, the schemas, the
-  JavaScript packages for the Engine and comparator runtime, the CLI wrapper,
-  the VS Code extension (whose `.vsix` is named
+  `@githubnext/projections-sdk` (`packages/sdk`),
+  `@githubnext/projections-prisma` (`packages/extractors/prisma-typescript`,
+  which requires the SDK at exactly that version), the renderers along with
+  their harness and testing workspaces, the host, the Inspector, the schemas,
+  the JavaScript packages for the Engine and comparator runtime, the CLI
+  wrapper, the VS Code extension (whose `.vsix` is named
   `projections-vscode-<version>-<target>.vsix` and bundles the matching CLI),
   and the GitHub Action's scripts.
 - The `[project] version` of the Python extractor SDK, `githubnext-projections`
@@ -52,7 +54,11 @@ Action has no separate version — `uses: githubnext/projections@v0.1.0` (or
 `@v0`) _is_ its version, and it installs the matching CLI release. Likewise the
 Go extractor SDK (`packages/extractors/sdk-go`): a Go module has no version in
 its `go.mod`, only the tag `packages/extractors/sdk-go/v0.1.0`, which the
-release creates (see [Cutting a release](#cutting-a-release)).
+release creates (see [Cutting a release](#cutting-a-release)). The Swift
+extractor SDK (`packages/extractors/sdk-swift`) has none in its `Package.swift`
+either: its source archive takes `Cargo.toml`'s version, and its mirror
+repository's tag is that version without the `v`
+([the Swift mirror](swift-mirror.md)).
 
 Note that the release version is separate from the protocol and schema versions.
 Those are [contracts](../contracts.md#versioning-and-publishing) with their own
@@ -72,13 +78,18 @@ npm ci && cargo check --workspace --locked   # confirm both lockfiles
 ```
 
 It prints every file it touched, including `CHANGELOG.md` and the fragments it
-deleted. If a fragment is invalid, the command lists the problem and changes
-nothing. Folding the fragments looks up each entry's credit on GitHub with `gh`,
-as `gh` is signed in (see [credit](#credit)), so the bump needs the network;
-`--offline` folds without it, for a local preview. Review the release notes,
-commit everything together (for example, "Release 0.2.0"), and merge through the
-normal PR flow with the `no changelog` label. For a prerelease, use a tag like
-`0.2.0-beta.1`.
+deleted. If a fragment is invalid, or
+[a scheduled removal](scheduled-removals.md) is due by the version, the command
+lists the problem and changes nothing. Folding the fragments looks up each
+entry's credit on GitHub with `gh`, as `gh` is signed in (see
+[credit](#credit)), so the bump needs the network; `--offline` folds without it,
+for a local preview. Review the release notes, commit everything together (for
+example, "Release 0.2.0"), and merge through the normal PR flow with the
+`no changelog` label. For a prerelease, use a tag like `0.2.0-beta.1`.
+
+The bump also lists the advisories in dependencies changed since the previous
+release, to weigh before tagging; they never fail the release (see
+[dependency advisories](dependency-advisories.md#at-a-release)).
 
 ## Checking the version
 
@@ -89,15 +100,16 @@ npm run tools -- version --tag v0.2.0    # ... and is the tag's version
 
 This check only reads files, so it finishes almost instantly with no build or
 network calls. If any shipped manifest, inter-package dependency, or lockfile is
-out of sync — or if anything outside `packages/` isn't private at `0.0.0` — it
-fails and prints the exact file and line.
+out of sync — or if anything outside `packages/` isn't private at `0.0.0`, or
+[`.deprecations.yaml`](scheduled-removals.md) has an entry due by the release
+version — it fails and prints the exact file and line.
 
 `npm run check` runs this automatically via `npm run check:versions` (the
 `versions` gate of `tools check`), so CI catches partial bumps right away. The
 release workflow also runs it against the release tag before building (in the
-release inputs job), before packing `@githubnext/projections-sdk` (in the
-release proof), and before publishing to npm (`publish-npm.yml`). dist itself
-rejects any tag that doesn't match the CLI's version.
+release inputs job), before packing the npm packages (in the release proof), and
+before publishing to npm (`publish-npm.yml`). dist itself rejects any tag that
+doesn't match the CLI's version.
 
 ## A major release
 
@@ -111,6 +123,14 @@ major, and its entry moved by hand to `removed`.
 `npm run tools -- version 1.0.0` refuses to bump while entries remain, naming
 each one and changing nothing, and the version check fails a major version set
 by hand the same way.
+
+## Scheduled removals
+
+Everything deprecated that still ships is listed in
+[`.deprecations.yaml`](../../.deprecations.yaml) with the release it must be
+gone by. `npm run tools -- version <version>` refuses to bump while an entry is
+due by that release, and the version check fails one set by hand. See
+[scheduled removals](scheduled-removals.md).
 
 ## Release notes
 
@@ -129,7 +149,7 @@ request with its section and entries. Separate files let pull requests merge
 without conflicting. A pull request that users won't notice carries the
 `no changelog` label instead, and the Changelog workflow
 (`.github/workflows/changelog.yml`) checks for one or the other. Call out
-**Behaviour changes**: anything that might make a previously passing check,
+**Behavior changes**: anything that might make a previously passing check,
 command, or workflow fail or behave differently, along with what users need to
 adjust. Keep each paragraph and list item on a single line because GitHub can
 treat hard line breaks as visible line breaks (`.oxfmtrc.json` leaves fragments
@@ -271,7 +291,12 @@ first release:
    the tagged commit has none (it isn't the bump's commit, or that run failed),
    run the Projections workflow on the tag
    (`gh workflow run ci.yml --ref v0.2.0`) and re-run the approval once it
-   passes.
+   passes. Before opening the version pull request, check
+   [the last known good commit](last-known-good.md#releasing): if `main` has
+   failed full runs since it, the bump's own run is likely to fail too. A
+   proposal to cut releases from that commit instead, so a release's code and
+   notes are pinned once approved, is in
+   [pinning a release](../design/proposals/last-known-good.md#pinning-a-release).
 3. Create and push the tag. Tag rulesets restrict `v*.*.*` creation to
    maintainers and prevent moving or deleting tags afterward:
 
@@ -284,12 +309,13 @@ first release:
    `dist generate` from `dist-workspace.toml`) plans the release, verifies the
    version matches the tag, builds the CLI for every target, verifies each
    binary on its native platform, packages the VS Code extension, and packs
-   `@githubnext/projections-sdk`, the .NET extractor SDK's packages and the Java
-   and Elixir extractor SDKs. Once all checks pass, it pauses at **Release
-   approval / Approve and attest** (`release-approval.yml`, a dist publish job)
-   until a `release` environment reviewer approves it. Only after approval does
-   it attest the assets and draft the `v0.2.0` GitHub release with its
-   [notes](#release-notes), which dist's announce job publishes containing:
+   `@githubnext/projections-sdk`, `@githubnext/projections-prisma`, the .NET
+   extractor SDK's packages and the Java and Elixir extractor SDKs. Once all
+   checks pass, it pauses at **Release approval / Approve and attest**
+   (`release-approval.yml`, a dist publish job) until a `release` environment
+   reviewer approves it. Only after approval does it attest the assets and draft
+   the `v0.2.0` GitHub release with its [notes](#release-notes), which dist's
+   announce job publishes containing:
 
    | Asset                                                           | What                                                                                |
    | --------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
@@ -299,11 +325,14 @@ first release:
    | `gh-projections-<os>-<arch>[.exe].sigstore.json`                | the approved job's attestation bundle, for verifying without the API                |
    | `projections-vscode-<version>-<vsce target>.vsix`               | the VS Code extension with that platform's executable inside                        |
    | `githubnext-projections-sdk-<version>.tgz`                      | `@githubnext/projections-sdk`, which renderers install by URL                       |
+   | `githubnext-projections-prisma-<version>.tgz`                   | `@githubnext/projections-prisma`, installed by URL with the SDK's tarball           |
    | `GitHubNext.Projections.<name>.<version>.nupkg`                 | the .NET packages, which teams add as a local folder source                         |
    | `githubnext-projections-maven-<version>.zip`                    | the Java extractor SDK as a Maven repository, added as a file repository            |
+   | `githubnext-projections-swift-<version>.tar.gz`                 | the Swift extractor SDK's source archive, a SwiftPM package                         |
    | `githubnext_projections-<version>.tar`                          | the Elixir extractor SDK's Hex package, which hex.pm publishing publishes           |
    | `githubnext-projections-php-<version>.zip`                      | the PHP extractor SDK as a Composer package, installed from an artifact repository  |
    | `githubnext_projections*-<version>-py3-none-any.whl`, `.tar.gz` | the Python extractor SDK and the built-ins' libraries, which teams install with pip |
+   | `githubnext-projections-<version>.gem`                          | the Ruby extractor SDK, which teams install from the release                        |
 
    Every asset receives an attestation in the approved job, and dist also
    attests its archives as they are built. Every asset except the installers
@@ -342,6 +371,12 @@ first release:
    contents, every entry point and its types, a framework-free renderer built
    with Vite alone (confirming React isn't bundled), and a renderer scaffolded
    by the release CLI against the release URL.
+   `githubnext-projections-prisma-<version>.tgz` is packed the same way (every
+   npm package a release attaches is in `NPM_PACKAGES`, in
+   `packages/sdk/scripts/manifest.mjs`), and
+   `node packages/extractors/prisma-typescript/scripts/check-pack.mjs --release`
+   checks its contents, every entry and its types, and its default extractor
+   extracting a contract, installed beside the SDK's tarball.
 
    The `.nupkg` files are packed deterministically from the release's commit
    with the .NET helper the CLI embeds, held to the contents and metadata
@@ -356,6 +391,14 @@ first release:
    with `node packages/extractors/sdk-java/scripts/check-maven.mjs --zip`: every
    file and checksum where Maven looks, each POM at the release's version, and
    an extractor and an extension test built on the jars alone.
+
+   `githubnext-projections-swift-<version>.tar.gz` is the Swift extractor SDK's
+   SwiftPM package, the one its mirror repository holds at the version. The
+   release proof's `swift-package` job packs it and proves it with
+   `node packages/extractors/sdk-swift/scripts/check-package.mjs --archive`: its
+   files, its README's links at the tag, and an extractor outside the repository
+   built on it by path ([the Swift mirror](swift-mirror.md)).
+
    `githubnext-projections-php-<version>.zip` is the PHP extractor SDK as a
    Composer package archive, until Packagist reads its mirror repository. The
    release proof's `php-package` job packs it deterministically and proves it on
@@ -383,6 +426,13 @@ first release:
    and extractors run from the wheels pip installed into a fresh environment
    ([PyPI publishing](pypi-publishing.md)).
 
+   `githubnext-projections-<version>.gem` is the Ruby extractor SDK, built
+   deterministically on Ruby 3.3 and proved by the `gem-package` job with
+   `node packages/extractors/sdk-ruby/scripts/check-gem.mjs --gem`: the same
+   bytes built again, the library's files alone at the release's version,
+   installed by RubyGems and run outside the repository
+   ([RubyGems publishing](rubygems-publishing.md)).
+
 5. After the announcement, post-announce jobs publish the JSON Schemas
    ([schema publishing](schema-publishing.md)), publish
    `@githubnext/projections-sdk` to npm once approved
@@ -393,8 +443,11 @@ first release:
    attached Hex package to hex.pm once configured
    ([Hex publishing](hex-publishing.md)), publish the attached Python
    distributions to PyPI once configured
-   ([PyPI publishing](pypi-publishing.md)), tag the Go extractor SDK, and — for
-   stable releases — advance the major-version tag (`v0`) that
+   ([PyPI publishing](pypi-publishing.md)), publish the attached gem to
+   rubygems.org once approved ([RubyGems publishing](rubygems-publishing.md)),
+   tag the Go extractor SDK, sync the Swift extractor SDK's mirror repository
+   once it's configured ([the Swift mirror](swift-mirror.md)), and — for stable
+   releases — advance the major-version tag (`v0`) that
    `uses: githubnext/projections@v0` tracks.
 
    Go versions a module in a subdirectory by tags prefixed with its directory,
@@ -503,7 +556,8 @@ dist build --tag v0.2.0 --allow-dirty --artifacts=local --target aarch64-apple-d
 node packages/cli/scripts/release-asset.mjs target/distrib aarch64-apple-darwin gh-projections-darwin-arm64 dist/release
 dist/release/gh-projections-darwin-arm64 --version
 node packages/integrations/vscode/scripts/release-asset.mjs --target darwin-arm64 --binary dist/release/gh-projections-darwin-arm64 --out dist/release
-node packages/sdk/scripts/release-asset.mjs dist/release
+node packages/sdk/scripts/release-asset.mjs dist/release   # the SDK's and the Prisma extractor's tarballs
+node packages/extractors/prisma-typescript/scripts/check-pack.mjs --release dist/release
 ```
 
 Passing `--allow-dirty` stops dist from comparing

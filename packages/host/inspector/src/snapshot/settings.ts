@@ -1,4 +1,4 @@
-import type {ComparisonMode} from '@githubnext/projections-host'
+import {parseThemeChoiceText, type ComparisonMode, type ThemeChoice} from '@githubnext/projections-host'
 import type {RendererFocus} from '@githubnext/projections-renderer-sdk/protocol'
 import {snapshotFrameSettings, type SnapshotFrameSettings} from './frame-settings.js'
 import {snapshotPlaybackSettings, type SnapshotPlaybackSettings} from './playback-settings.js'
@@ -13,9 +13,10 @@ import {maxCustomRendererBase} from '../constants.js'
  * with `data-projections-snapshot-error`.
  */
 export interface SnapshotSettings extends SnapshotFrameSettings, SnapshotPlaybackSettings {
-  theme: 'light' | 'dark'
-  /** `github`: drawn in GitHub's look (`githubThemeTokens`), as a pull request artifact shows it; omitted, Projections'. */
-  look?: 'github'
+  /** The color mode it is drawn in (`color-mode`). */
+  colorMode: 'light' | 'dark'
+  /** The theme it is drawn in (`theme`): a built-in theme's name or a seed; omitted, Projections' own, `projector`. */
+  theme?: ThemeChoice
   /** Explicitly requested; omitted, animated when the renderer has it, else its default. */
   mode?: SnapshotMode
   /** Explicitly requested animated transition progress, 0 (before) to 1 (after); omitted, 1. */
@@ -41,10 +42,11 @@ const modes: ReadonlySet<SnapshotMode> = new Set(['animated', 'side-by-side', 'd
 /** Reads the snapshot settings from the page's query string, rejecting anything unexpected. */
 export function snapshotSettings(search: string): SnapshotSettings {
   const query = new URLSearchParams(search)
-  const theme = query.get('theme') ?? 'light'
-  if (theme !== 'light' && theme !== 'dark') throw new Error(`Unknown snapshot theme ${theme}`)
-  const look = query.get('look') ?? undefined
-  if (look !== undefined && look !== 'github') throw new Error(`Unknown snapshot look ${look}`)
+  const colorMode = query.get('color-mode') ?? 'light'
+  if (colorMode !== 'light' && colorMode !== 'dark') throw new Error(`Unknown snapshot color mode ${colorMode}`)
+  const themeText = query.get('theme')
+  const chosen = themeText === null ? undefined : parseThemeChoiceText(themeText)
+  if (chosen?.error !== undefined) throw new Error(`The snapshot theme isn't one: ${chosen.error}`)
   const framing = snapshotFrameSettings(query)
   const mode = query.get('mode') ?? undefined
   if (mode !== undefined && !modes.has(mode as SnapshotMode)) throw new Error(`Unknown snapshot mode ${mode}`)
@@ -71,8 +73,8 @@ export function snapshotSettings(search: string): SnapshotSettings {
   }
   const subjects = {...subject('before'), ...subject('after')}
   return {
-    theme,
-    ...(look ? {look} : {}),
+    colorMode,
+    ...(chosen?.choice ? {theme: chosen.choice} : {}),
     ...framing,
     withheld: query.get('withheld') === '1',
     ...(Object.keys(focus).length ? {focus} : {}),

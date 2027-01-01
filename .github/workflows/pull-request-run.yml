@@ -49,6 +49,10 @@ on:
         description: The most each image's width is, in CSS pixels; 0 hugs the content
         type: number
         default: 0
+      theme:
+        description: The theme the images are drawn in, a built-in theme's name or a theme seed's JSON; empty draws Projections' own
+        type: string
+        default: github
       allow-previous-release:
         description: Accept the latest release, the version just before the Action's, while the Action's own isn't published
         type: boolean
@@ -93,6 +97,7 @@ jobs:
           allow-previous-release: ${{ inputs.allow-previous-release }}
           # Only 0 hugs the content (compare's empty); any other value reaches compare, which rejects a negative one.
           max-width: ${{ inputs.max-width != 0 && inputs.max-width || '' }}
+          theme: ${{ inputs.theme }}
   comment:
     needs: compare
     # Without images: the comment links the comparison artifact, which holds them.
@@ -121,6 +126,7 @@ jobs:
       - uses: $/comment
         with:
           pr-artifacts: ${{ steps.artifact.outputs.artifacts }}
+          pr-artifacts-unpublished: ${{ steps.artifact.outputs.unpublished }}
           artifact-name: projections-comparison-${{ inputs.run-id }}
           artifact-url: ${{ needs.compare.outputs.artifact-url }}
           html-artifact-url: ${{ needs.compare.outputs.html-artifact-url }}

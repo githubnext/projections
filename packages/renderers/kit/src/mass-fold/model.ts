@@ -37,6 +37,11 @@ export interface MassFold {
   open: boolean
   /** The card's label: `48 tables removed`, or open, `Hide 48 removed tables`. */
   label: string
+  /**
+   * The BCP 47 locale its closed label is in: the one the kit's message that says it was found in, so a message it is
+   * nested in (`fold.show`) isolates it where their directions differ.
+   */
+  labelLocale?: string
 }
 
 /** A model with its mass changes folded (`foldMassChanges`), and what each fold stands for. */
@@ -64,13 +69,20 @@ export interface MassFoldOptions {
   /**
    * BCP 47 locale for the count, before the kit's words could be replaced.
    *
-   * @deprecated Give the kit's words (`messages`, `useKitMessages()`): a label says them, its numbers included.
+   * @deprecated Give the kit's words (`messages`, `useKitMessages()`): a label says them, its numbers included
+   * (deprecations: kit-fold-label-locale).
    */
   locale?: string
   /**
    * Whether items outside any container fold together only when they share their neighbours (the default), so a
    * dependency graph's scattered removals stay apart. False where the top-level items share one namespace, as a database
    * schema's tables do: they fold by status and kind alone.
+   */
+  byNeighbors?: boolean
+  /**
+   * `byNeighbors` under its earlier, UK spelling.
+   *
+   * @deprecated Use `byNeighbors` (deprecations: renderer-uk-names).
    */
   byNeighbours?: boolean
 }

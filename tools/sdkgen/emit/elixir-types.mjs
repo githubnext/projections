@@ -3,7 +3,7 @@
 // `use Projections.Record`, which decodes a JSON object leniently (a field this SDK doesn't know is kept in `extra`) and
 // encodes it back as it was read; each enum a module naming its values, which stay strings. Per domain schema, a module
 // holds its kinds' records and a constructor per kind (`Projections.Domains.Database.column(id, label, data)`). The
-// codecs are behaviour, hand-written in Projections.Record; these files are only data: each field's names and shape.
+// codecs are behavior, hand-written in Projections.Record; these files are only data: each field's names and shape.
 import {header, pascal, snake} from '../contract.mjs'
 import {ELIXIR_LINE, elixirRoot, elixirString, escaped, heredoc, listItem, wrapped} from './elixir.mjs'
 

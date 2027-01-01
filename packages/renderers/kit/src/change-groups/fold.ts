@@ -3,7 +3,7 @@
 import type {SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {kindCountWords} from '../counts.js'
-import {formatKitMessage, givenMessages, kitMessages, kitWord, type KitMessages} from '../messages.js'
+import {formatKitMessage, givenMessages, kitMessages, kitMessageWord, localeOf, type KitMessageId, type KitMessages} from '../messages.js'
 import type {ChangeStatus, Entity, Extraction} from '@githubnext/projections-schemas'
 import type {ComparisonModel} from '../model.js'
 import {containmentOf, type Folding} from '../mass-fold/groups.js'
@@ -41,6 +41,11 @@ export interface IdenticalFold {
   open: boolean
   /** The card's label (`identicalGroupLabel`): `5 jobs modified`, `40 routes`; open, `Hide 5 modified jobs`. */
   label: string
+  /**
+   * The BCP 47 locale its closed label is in: the one the kit's message that says it was found in, so a message it is
+   * nested in (`fold.show`) isolates it where their directions differ.
+   */
+  labelLocale?: string
 }
 
 /** A model with its groups of identical changes drawn as cards (`foldIdenticalChanges`), and what each stands for. */
@@ -66,7 +71,8 @@ export interface IdenticalFoldOptions {
   /**
    * BCP 47 locale for the count, before the kit's words could be replaced.
    *
-   * @deprecated Give the kit's words (`messages`, `useKitMessages()`): a label says them, its numbers included.
+   * @deprecated Give the kit's words (`messages`, `useKitMessages()`): a label says them, its numbers included
+   * (deprecations: kit-fold-label-locale).
    */
   locale?: string
 }
@@ -76,6 +82,13 @@ const sidesOf = (status: ChangeStatus): readonly Side[] => {
   if (status === 'added') return ['after']
   if (status === 'removed') return ['before']
   return sides
+}
+
+/** The kit's message an identical group's closed label is (`identicalGroupLabel`), by its collection and noun. */
+function closedLabelId(collection: 'entities' | 'relationships', noun: SummaryNoun | undefined): KitMessageId {
+  if (collection === 'relationships') return noun ? 'count.noun' : 'count.kind'
+  else if (noun) return 'fold.changed'
+  else return 'fold.changed-kind'
 }
 
 /**
@@ -97,7 +110,8 @@ export function identicalGroupLabel(
   const {count, kind, status} = fold
   if (fold.collection === 'relationships') {
     const counted = kindCountWords(count, kind, noun, messages)
-    return open ? formatKitMessage('fold.hide', {label: kitWord(counted)}, messages) : counted
+    const word = kitMessageWord(counted, messages, noun ? 'count.noun' : 'count.kind')
+    return open ? formatKitMessage('fold.hide', {label: word}, messages) : counted
   }
   if (noun) return formatKitMessage(open ? 'fold.hide-changed' : 'fold.changed', {count, noun, status}, messages)
   else return formatKitMessage(open ? 'fold.hide-changed-kind' : 'fold.changed-kind', {count, kind, status}, messages)
@@ -167,6 +181,7 @@ export function foldIdenticalChanges<X extends Extraction>(
       presents: [...plan.items],
       open: opened,
       label,
+      labelLocale: localeOf(options.messages ?? kitMessages, closedLabelId(collection, noun)),
     })
     folding.stands.set(id, [...group.changes])
     const [first] = entityRows

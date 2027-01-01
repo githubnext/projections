@@ -52,7 +52,7 @@ const (
 	Text LabelFormat = "text"
 )
 
-// Parts joins runs of code and text into a label and its parts: empty runs are dropped and neighbours in one format
+// Parts joins runs of code and text into a label and its parts: empty runs are dropped and neighbors in one format
 // joined. A label of one format comes back as that format with no parts, and an empty one as neither.
 func Parts(runs ...LabelPart) (label string, format LabelFormat, parts []LabelPart) {
 	for _, run := range runs {

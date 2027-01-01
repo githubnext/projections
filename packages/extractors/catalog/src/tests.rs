@@ -32,7 +32,6 @@ fn canary_fixture(id: &str, root: &std::path::Path, url: &str) -> Option<&'stati
         "mix-dependencies" => Some(("phoenix-app/v1", "mix.exs", "#")),
         "composer-dependencies" => Some(("storefront/v1", "composer.json", "json")),
         "terraform-modules" => Some(("moves", "main.tf", "#")),
-        "aspire-app-model" => Some(("shop/before", "src/Shop.AppHost/AppHost.cs", "//")),
         "github-agentic-workflows" => Some(("public", ".github/workflows/firewall.md", "markdown")),
         "django-migrations" => Some(("bookshop", "bookshop/catalog/migrations/0001_initial.py", "#")),
         "prisma-schema" => Some((".", "schema.prisma", "//")),
@@ -200,6 +199,7 @@ fn files_only_extractors_leave_repository_urls_inert() {
         "spring-di",
         "efcore-schema",
         "django-schema",
+        "prisma-schema",
         "scip-file-references",
         "command-output",
         "mcp-server",
@@ -224,13 +224,47 @@ fn files_only_extractors_leave_repository_urls_inert() {
         // repository with the sources on stdin. django-migrations runs its program with the same Python, isolated, and the
         // program reads the migrations as text through the SDK and runs nothing else. That one tool run is each one's
         // exception, in the isolation check too.
-        if matches!(extractor.id, "python-public-api" | "django-migrations") {
+        // ecto-schema and phoenix-routes run their programs with the machine's Elixir, which compiles the SDK and their
+        // libraries in memory and reads the sources as text through the SDK, from the runner's copy with no links in it,
+        // and runs nothing else.
+        if matches!(
+            extractor.id,
+            "python-public-api" | "django-migrations" | "ecto-schema" | "phoenix-routes"
+        ) {
+            continue;
+        }
+        // php-public-api, laravel-schema and laravel-routes run their programs with the machine's PHP outside the
+        // repository, without php.ini, and each program reads the sources as text through the PHP SDK and runs nothing
+        // else. That one tool run is each one's exception; their own tests run them.
+        if matches!(extractor.id, "php-public-api" | "laravel-schema" | "laravel-routes") {
+            continue;
+        }
+        // rails-schema and rails-routes read their schema and routes files through their programs, which use only Ruby's
+        // standard library and are run with the machine's Ruby outside the repository, isolated from the user's Ruby
+        // settings. That one tool run is each one's exception; their native tests run it.
+        if matches!(extractor.id, "rails-schema" | "rails-routes") {
             continue;
         }
         // go-orm-schema reads every source through its program, the Go SDK's, which uses only Go's standard library and
         // is run with the machine's Go outside the repository, isolated from the user's Go settings, with no proxy. That
         // one tool run is its exception; its native test runs it.
         if extractor.id == "go-orm-schema" {
+            continue;
+        }
+        // nestjs-routes and drizzle-schema read every file through their libraries, on the TypeScript SDK, which a Node
+        // program shipped with Projections runs with the machine's Node.js, outside the repository: each reads the
+        // revision's files through the request and runs nothing else. That one tool run is each one's exception; their
+        // tests run it.
+        // aspire-app-model reads every source through its program, the .NET SDK's, run with the machine's `dotnet`
+        // outside the repository, with no trust and no network. That one tool run is its exception; its native test runs
+        // it.
+        if matches!(extractor.id, "nestjs-routes" | "drizzle-schema" | "aspire-app-model") {
+            continue;
+        }
+        // jpa-schema reads every source through its program, a prebuilt jar of the Java SDK and its library, which uses
+        // only the JDK's standard library and is run with the machine's Java outside the repository, with none of the
+        // user's Java options. That one tool run is its exception; the CLI's first-party comparison runs it.
+        if extractor.id == "jpa-schema" {
             continue;
         }
         let subject_root = scratch.path().join(extractor.id);
@@ -370,14 +404,20 @@ fn every_built_in_that_may_run_a_tool_says_whose_packages_it_reads() {
     for (id, _) in PACKAGES {
         assert!(IDS.contains(id), "{id} is no built-in extractor");
     }
-    assert_eq!(packages("dotnet-public-api"), Packages::Of(&[Ecosystem::DotNet]));
-    assert_eq!(packages("github-actions-jobs"), Packages::Of(&[]));
-    assert_eq!(packages("no-such-extractor"), Packages::Any);
+    assert_eq!(packages("dotnet-public-api", &json!({}), None), Packages::Of(&[Ecosystem::DotNet]));
+    assert_eq!(packages("github-actions-jobs", &json!({}), None), Packages::Of(&[]));
+    assert_eq!(packages("no-such-extractor", &json!({}), None), Packages::Any);
+    // prisma-schema reads the project's Prisma, but a snapshot in Rust, with no packages.
+    let snapshot = json!({"snapshot": "schema.json"});
+    assert_eq!(packages("prisma-schema", &json!({}), None), Packages::Of(&[Ecosystem::JavaScript]));
+    assert_eq!(packages("prisma-schema", &snapshot, None), Packages::Of(&[]));
+    assert!(reads_node_packages("prisma-schema", &json!({"schema": "schema.prisma"}), None));
+    assert!(!reads_node_packages("prisma-schema", &snapshot, None));
 }
 
 #[test]
 fn every_link_free_built_in_names_operating_systems_once() {
-    for (id, systems) in LINK_FREE {
+    for (id, systems, _) in LINK_FREE {
         assert!(IDS.contains(id), "{id} is no built-in extractor");
         assert!(!systems.is_empty(), "{id} names no operating system");
         for (index, system) in systems.iter().enumerate() {
@@ -385,7 +425,18 @@ fn every_link_free_built_in_names_operating_systems_once() {
             assert!(!systems[..index].contains(system), "{id} names {system} twice");
         }
     }
-    assert!(link_free("no-such-extractor").is_empty());
+    assert!(link_free("no-such-extractor", &json!({})).is_empty());
+    // jpa-schema reads a snapshot in Rust, with no copy.
+    assert_eq!(link_free("jpa-schema", &json!({})), ["macos", "windows"]);
+    assert!(link_free("jpa-schema", &json!({"snapshot": "schema.json"})).is_empty());
+    // A built-in on the TypeScript SDK reads the runner's copy on Windows, where Node can't refuse a link itself.
+    assert_eq!(link_free("nestjs-routes", &json!({})), ["windows"]);
+    assert_eq!(link_free("prisma-schema", &json!({})), ["windows"]);
+    assert!(link_free("prisma-schema", &json!({"snapshot": "schema.json"})).is_empty());
+    assert_eq!(link_free("drizzle-schema", &json!({})), ["windows"]);
+    // swift-public-api reads saved symbol graphs from the copy on Windows; a dump reads the compiler's output, with none.
+    assert_eq!(link_free("swift-public-api", &json!({"symbolGraphPath": "graphs"})), ["windows"]);
+    assert!(link_free("swift-public-api", &json!({})).is_empty());
 }
 
 #[test]
@@ -423,7 +474,85 @@ fn every_built_in_that_runs_a_tool_says_what_it_reaches_over_the_network() {
     // Nothing, for a built-in that reads files or runs only the project's own compiler, or a custom extractor.
     assert!(network(&definition("typescript-public-api", json!({}))).is_none());
     assert!(network(&definition("github-actions-jobs", json!({}))).is_none());
+    // A built-in that reads files with the machine's Node.js names it, so doctor and explore can say when it's missing.
+    assert!(network(&definition("nestjs-routes", json!({}))).is_none());
+    assert_eq!(programs(&definition("nestjs-routes", json!({})))[0].program, "node");
+    assert!(network(&definition("drizzle-schema", json!({}))).is_none());
+    assert_eq!(programs(&definition("drizzle-schema", json!({})))[0].program, "node");
     assert!(network(&json!({"extractor": {"command": ["npx", "-y", "tool"]}})).is_none());
+}
+
+#[test]
+fn a_built_in_that_loads_the_repository_s_installed_packages_requires_trust() {
+    // Loading a package installed in the repository runs its code, whatever the built-in reads with it.
+    let mut loading: Vec<_> = projections_extractor_typescript_support::LOADS_INSTALLED_PACKAGES.to_vec();
+    loading.sort_unstable();
+    assert_eq!(loading, ["effect-di", "nestjs-di", "typescript-public-api"]);
+    for id in loading {
+        assert!(reads_node_packages(id, &json!({}), None), "{id}");
+        assert!(requires_trust(&json!({"extractor": id, "inputs": {}})), "{id}");
+        assert_eq!((find(id).unwrap().descriptor)().trust, Trust::WhenExecutingTools, "{id}");
+    }
+    // prisma-schema reads the project's installed Prisma, but only its schema engine, WebAssembly in V8's sandbox, never
+    // the repository's JavaScript: it reads installed packages without trust.
+    assert!(reads_node_packages("prisma-schema", &json!({}), None));
+    assert!(!requires_trust(&json!({"extractor": "prisma-schema", "inputs": {}})));
+}
+
+#[test]
+fn a_scripted_definition_is_looked_up_as_the_built_in_it_composes() {
+    let inputs = json!({"helm": {"chart": "charts/app"}});
+    let named = json!({"extractor": "kubernetes-resources", "inputs": inputs});
+    let scripted = json!({"extractor": {"builtin": "kubernetes-resources", "script": "k8s.star"}, "inputs": inputs});
+    assert_eq!(builtin(&scripted), Some("kubernetes-resources"));
+    assert_eq!(programs(&scripted), programs(&named));
+    assert!(!programs(&scripted).is_empty());
+    assert_eq!(network(&scripted), network(&named));
+    assert!(network(&scripted).is_some());
+    // Its script may read other files, and is one itself, so the built-in's hints don't say what's relevant.
+    assert!(!relevance(&named).is_empty());
+    assert!(relevance(&scripted).is_empty());
+    // A script is repository code, even over inputs the built-in reads without trust.
+    let files = json!({"extractor": {"builtin": "kubernetes-resources", "script": "k8s.star"}, "inputs": {"paths": ["deploy/*.yaml"]}});
+    assert!(requires_trust(&files));
+    assert!(!requires_trust(
+        &json!({"extractor": "kubernetes-resources", "inputs": {"paths": ["deploy/*.yaml"]}})
+    ));
+    // A script may read another workspace, so the doctor doesn't judge the lockfile the inputs name.
+    let read = |path: &str| match path {
+        "package.json" => Some(r#"{"name": "app", "packageManager": "bun@1.2.0"}"#.to_owned()),
+        "bun.lock" => Some(r#"{"lockfileVersion": 4}"#.to_owned()),
+        _ => None,
+    };
+    assert!(unsupported_lockfile(&json!({"extractor": "workspace-dependencies"}), &read).is_some());
+    let scripted = json!({"extractor": {"builtin": "workspace-dependencies", "script": "deps.star"}});
+    assert_eq!(unsupported_lockfile(&scripted, &read), None);
+    // A scripted import runs no tool, though its script needs trust; a scripted restore runs dotnet.
+    let nuget = |inputs: Value| json!({"extractor": {"builtin": "nuget-dependencies", "script": "deps.star"}, "inputs": inputs});
+    assert!(!builtin_requires_trust(&nuget(json!({"assetsPaths": ["obj/project.assets.json"]}))));
+    assert!(requires_trust(&nuget(json!({"assetsPaths": ["obj/project.assets.json"]}))));
+    assert!(builtin_requires_trust(&nuget(json!({}))));
+    // An import runs no tool, but reads the revision on disk, where Git-ignored files and build outputs are.
+    let import = json!({"assetsPaths": ["obj/project.assets.json"]});
+    assert!(runs_no_tool("nuget-dependencies", &import));
+    assert!(!reads_files_only("nuget-dependencies", &import));
+    assert!(!runs_no_tool("nuget-dependencies", &json!({})));
+    // A restore of a project outside the projection reads the whole revision, however its path is spelled; one inside
+    // reads the projection, and an import its assets files.
+    let beyond = |projects: Value| reads_beyond_project("nuget-dependencies", &json!({"projects": projects}));
+    assert!(beyond(json!(["App/App.csproj", "../Shared/Shared.csproj"])));
+    assert!(beyond(json!(["sub/../../Shared/Shared.csproj"])));
+    assert!(!beyond(json!(["App/App.csproj", "./sub/../App/App.csproj"])));
+    assert!(!reads_beyond_project(
+        "nuget-dependencies",
+        &json!({"projects": ["../Shared/Shared.csproj"], "assetsPaths": ["obj/project.assets.json"]})
+    ));
+    // Its default hints cover only files inside the projection, so such a restore has none.
+    let restore = |projects: Value| json!({"id": "nuget", "extractor": "nuget-dependencies", "inputs": {"projects": projects}});
+    assert!(relevance(&restore(json!(["../Shared/Shared.csproj"]))).is_empty());
+    assert!(!relevance(&restore(json!(["App/App.csproj"]))).is_empty());
+    // Only Windows separates a path's parts at `\`, as the SDK resolves it: elsewhere `sub\part` is one name.
+    assert_eq!(beyond(json!(["sub\\part/../../Domain/Domain.csproj"])), cfg!(unix));
 }
 
 #[test]

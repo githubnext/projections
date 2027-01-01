@@ -16,7 +16,9 @@ const EXTRACTOR: &str = "python-public-api";
 /// parses with is older than its project requires, naming the version to install and `inputs.python`.
 pub(crate) fn need(root: &Path, project: &Path, definition: &Value) -> Option<String> {
     let path = std::env::var("PATH").ok();
-    unmet(root, project, definition, path.as_deref(), crate::python::version)
+    unmet(root, project, definition, path.as_deref(), |prefix| {
+        crate::python::version(prefix, &[root, project])
+    })
 }
 
 /// [`need`], with the search path `path`, and `version` asking an interpreter's argv prefix for its version
@@ -28,7 +30,7 @@ fn unmet(
     path: Option<&str>,
     version: impl Fn(&[String]) -> Option<String>,
 ) -> Option<String> {
-    if definition["extractor"] != EXTRACTOR {
+    if crate::extractors::builtin(definition) != Some(EXTRACTOR) {
         return None;
     }
     let inputs = &definition["inputs"];
@@ -120,9 +122,18 @@ mod tests {
         let tools = tempfile::tempdir().unwrap();
         std::fs::write(checkout.path().join("pyproject.toml"), "[project]\nrequires-python = \">=3.14\"\n").unwrap();
         std::fs::create_dir_all(checkout.path().join("bin")).unwrap();
-        let owned = checkout.path().join("bin/python3");
-        std::fs::write(&owned, "").unwrap();
-        std::fs::write(tools.path().join("python3"), "").unwrap();
+        // Programs the runner would start: executable, and on Windows named with an extension it runs.
+        let name = format!("python3{}", std::env::consts::EXE_SUFFIX);
+        let owned = checkout.path().join("bin").join(&name);
+        let machine = tools.path().join(&name);
+        for file in [&owned, &machine] {
+            std::fs::write(file, "").unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(file, std::fs::Permissions::from_mode(0o755)).unwrap();
+            }
+        }
         let asked = std::cell::RefCell::new(Vec::new());
         let version = |prefix: &[String]| {
             asked.borrow_mut().push(prefix[0].clone());
@@ -141,6 +152,6 @@ mod tests {
         // Behind one outside it on PATH, it is passed over for that one.
         let both = std::env::join_paths([checkout.path().join("bin"), tools.path().to_owned()]).unwrap();
         assert!(super::unmet(checkout.path(), checkout.path(), &default, both.to_str(), version).is_some());
-        assert_eq!(*asked.borrow(), [tools.path().join("python3").display().to_string()]);
+        assert_eq!(*asked.borrow(), [machine.display().to_string()]);
     }
 }

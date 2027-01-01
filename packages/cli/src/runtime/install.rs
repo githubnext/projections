@@ -7,10 +7,13 @@
 //! it runs again only when its lockfile changes. A lockfile that matches the
 //! working tree's borrows the working tree's installation instead.
 
-use std::collections::BTreeSet;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use serde_json::Value;
+
+use crate::extractors::RevisionFiles;
 
 use super::{Runner, revision::Revision};
 use crate::environment::{Environment, Step};
@@ -134,7 +137,8 @@ impl Install {
             .iter()
             .zip(&self.declared)
             .skip_while(|(step, _)| !due(step))
-            .find(|(step, _)| path.is_none_or(|path| super::which_in(&step.run[0], path).is_none()))
+            // Found as the step's run, which is trusted, finds it ([`super::trusted`]).
+            .find(|(step, _)| path.is_none_or(|path| super::trusted(&step.run[0], path).is_none()))
             .map(|(step, declared)| {
                 let program = Path::new(&step.run[0])
                     .file_stem()
@@ -146,17 +150,81 @@ impl Install {
 }
 
 /// Whether `definition`'s extractor reads the project's installed Node
-/// packages: a built-in that uses the project's TypeScript, or a custom
-/// command that Node or Bun runs.
-pub(crate) fn reads_node_packages(definition: &Value) -> bool {
+/// packages: a built-in that uses the project's TypeScript (or, on `revision`,
+/// its Prisma), or a custom command that Node or Bun runs. Without `revision`,
+/// as for any revision.
+pub(crate) fn reads_node_packages(definition: &Value, revision: Option<&dyn RevisionFiles>) -> bool {
     match &definition["extractor"] {
-        Value::String(id) => crate::extractors::reads_node_packages(id),
+        Value::String(id) => crate::extractors::reads_node_packages(id, &definition["inputs"], revision),
         extractor => extractor["command"][0].as_str().is_some_and(|program| {
             Path::new(program)
                 .file_stem()
                 .and_then(|name| name.to_str())
                 .is_some_and(|name| NODE_PROGRAMS.contains(&name))
         }),
+    }
+}
+
+/// A revision's files under the project, within the scope of the definition that reads them, read through the runner
+/// for a policy that depends on what the revision holds. It reads each file once.
+pub(super) struct ProjectFiles<'a> {
+    runner: &'a Runner,
+    revision: &'a Revision,
+    /// The definition's scope, repository-relative, its globs expanded on the revision; `None` when it may read the
+    /// whole revision.
+    scope: Option<Vec<String>>,
+    read: RefCell<BTreeMap<String, Option<String>>>,
+}
+
+impl<'a> ProjectFiles<'a> {
+    pub(super) fn new(runner: &'a Runner, revision: &'a Revision, definition: &Value) -> Self {
+        Self {
+            runner,
+            revision,
+            scope: revision.scope(definition),
+            read: RefCell::default(),
+        }
+    }
+
+    /// Whether the definition may read `file` (repository-relative): it is at or under a path of its scope.
+    fn in_scope(&self, file: &str) -> bool {
+        self.scope.as_ref().is_none_or(|scope| {
+            scope
+                .iter()
+                .any(|path| file == path || file.strip_prefix(path.as_str()).is_some_and(|rest| rest.starts_with('/')))
+        })
+    }
+}
+
+impl RevisionFiles for ProjectFiles<'_> {
+    fn files(&self) -> Vec<String> {
+        let prefix = crate::project::prefix();
+        let inside = if prefix.is_empty() { String::new() } else { format!("{prefix}/") };
+        self.revision
+            .files
+            .iter()
+            .filter(|file| self.in_scope(file))
+            .filter_map(|file| file.strip_prefix(&inside).map(str::to_owned))
+            .collect()
+    }
+
+    fn read(&self, paths: &[String]) -> Vec<Option<String>> {
+        let unread: Vec<String> = paths
+            .iter()
+            .filter(|path| !self.read.borrow().contains_key(*path))
+            .cloned()
+            .collect();
+        if !unread.is_empty() {
+            let located: Vec<String> = unread.iter().map(|path| crate::project::path(path)).collect();
+            let texts: Vec<Option<String>> = match self.runner.read_files(self.revision, &located, 16 * 1024 * 1024) {
+                Ok(texts) => texts.into_iter().map(|bytes| String::from_utf8(bytes).ok()).collect(),
+                // One batch: when any of them can't be read, none is, and the policy assumes the most.
+                Err(_) => vec![None; unread.len()],
+            };
+            self.read.borrow_mut().extend(unread.into_iter().zip(texts));
+        }
+        let read = self.read.borrow();
+        paths.iter().map(|path| read.get(path).cloned().flatten()).collect()
     }
 }
 
@@ -283,16 +351,6 @@ fn step_id(directory: &str, taken: &mut BTreeSet<String>) -> String {
     id
 }
 
-/// On Windows, package managers are `.cmd` shims a bare name doesn't start.
-fn program(argv: &mut [String]) {
-    #[cfg(windows)]
-    if let Some(path) = super::which(&argv[0]) {
-        argv[0] = path.to_string_lossy().into_owned();
-    }
-    #[cfg(not(windows))]
-    let _ = argv;
-}
-
 impl Runner {
     /// Records that `failure`'s commit couldn't install its own Node packages, for the command to say once.
     pub(super) fn install_failed(&self, failure: super::InstallFailure) {
@@ -307,11 +365,12 @@ impl Runner {
     /// differ from the working tree's: none unless its extractor reads them
     /// and a lockfile governing it is among those that differ.
     pub(super) fn node_install(&self, examined: &Revision, definition: &Value, differing: &[String]) -> Option<Install> {
-        if !reads_node_packages(definition) {
+        let files = ProjectFiles::new(self, examined, definition);
+        if !reads_node_packages(definition, Some(&files)) {
             return None;
         }
         // Only those that concern it ([`super::borrowing`]): a renderer's beside what it reads is Projections' own.
-        let reads = super::borrowing::Reads::of(definition);
+        let reads = super::borrowing::Reads::of(definition, Some(&files));
         let mut lockfiles = governing(examined, definition);
         lockfiles.retain(|lockfile| reads.concerns(lockfile));
         let changed: Vec<String> = lockfiles.iter().filter(|path| differing.contains(path)).cloned().collect();
@@ -328,8 +387,8 @@ impl Runner {
             .map(|lockfile| {
                 let directory = lockfile.rsplit_once('/').map_or("", |(parent, _)| parent);
                 let berry = lockfile.ends_with("yarn.lock") && self.yarn_berry(examined, directory, lockfile);
-                let mut run = command(lockfile, berry);
-                program(&mut run);
+                // A bare package manager (`npm`, a `.cmd` shim on Windows) is found as the step runs.
+                let run = command(lockfile, berry);
                 Step {
                     id: step_id(directory, &mut taken),
                     run,
@@ -386,202 +445,4 @@ impl Runner {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn node_programs_and_typescript_built_ins_read_node_packages() {
-        assert!(reads_node_packages(&json!({"extractor": "typescript-public-api"})));
-        assert!(reads_node_packages(&json!({"extractor": "nestjs-di"})));
-        assert!(!reads_node_packages(&json!({"extractor": "cargo-dependencies"})));
-        assert!(reads_node_packages(&json!({"extractor": {"command": ["node", "extract.mjs"]}})));
-        assert!(reads_node_packages(
-            &json!({"extractor": {"command": ["/usr/local/bin/bun", "extract.ts"]}})
-        ));
-        assert!(!reads_node_packages(&json!({"extractor": {"command": ["python3", "extract.py"]}})));
-    }
-
-    /// A revision of `files` on disk, as a temporary materialization.
-    fn revision(files: &[(&str, &str)]) -> Revision {
-        let directory = tempfile::tempdir().unwrap();
-        for (path, text) in files {
-            let file = directory.path().join(path);
-            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-            std::fs::write(file, text).unwrap();
-        }
-        let mut names: Vec<String> = files.iter().map(|(path, _)| (*path).to_owned()).collect();
-        names.sort();
-        Revision {
-            storage: super::super::revision::Storage::Temporary(directory),
-            entries: names.iter().map(|path| (path.clone(), ("100644".to_owned(), None))).collect(),
-            files: names,
-            skipped: Vec::new(),
-            unwritable: Default::default(),
-            repository: json!({"ref": "test"}),
-            tree: None,
-            identity: Default::default(),
-        }
-    }
-
-    fn install(files: &[(&str, &str)], definition: Value, differing: &[&str]) -> Option<Install> {
-        let examined = revision(files);
-        let differing: Vec<String> = differing.iter().map(|path| (*path).to_owned()).collect();
-        Runner::new(std::env::temp_dir(), true).node_install(&examined, &definition, &differing)
-    }
-
-    #[test]
-    fn npm_shrinkwrap_governs_before_package_lock() {
-        let files = [("npm-shrinkwrap.json", "{}"), ("package-lock.json", "{}"), ("index.ts", "")];
-        let definition = json!({"extractor": "typescript-public-api"});
-        let found = install(&files, definition.clone(), &["npm-shrinkwrap.json"]).unwrap();
-        assert_eq!(found.lockfiles, ["npm-shrinkwrap.json"]);
-        assert!(install(&files, definition, &["package-lock.json"]).is_none());
-    }
-
-    #[test]
-    fn a_module_named_with_its_class_is_governed_by_its_own_lockfile() {
-        let files = [("apps/api/package-lock.json", "{}"), ("apps/api/src/app.module.ts", "")];
-        let definition = json!({"extractor": "nestjs-di", "inputs": {"module": "apps/api/src/app.module.ts#AppModule"}});
-        let found = install(&files, definition, &["apps/api/package-lock.json"]).unwrap();
-        assert_eq!(found.environment.prepare[0].directory, "apps/api");
-    }
-
-    #[test]
-    fn yarn_berry_is_told_by_its_lockfile_or_declared_version() {
-        let definition = json!({"extractor": "typescript-public-api"});
-        // On Windows the program is resolved to its full path; compare its name.
-        let run = |files: &[(&str, &str)]| {
-            let mut run = install(files, definition.clone(), &["yarn.lock"]).unwrap().environment.prepare[0]
-                .run
-                .clone();
-            run[0] = Path::new(&run[0]).file_stem().unwrap().to_string_lossy().into_owned();
-            run.join(" ")
-        };
-        let berry = "yarn install --immutable --mode=skip-build";
-        assert_eq!(run(&[("yarn.lock", "__metadata:\n  version: 8\n")]), berry);
-        assert!(run(&[("yarn.lock", "# yarn lockfile v1\n")]).contains("--frozen-lockfile"));
-        // An unreadable lockfile (here, a directory) falls back to packageManager.
-        let declared = [("yarn.lock/x", ""), ("package.json", r#"{"packageManager":"yarn@4.5.0"}"#)];
-        let examined = revision(&declared);
-        let runner = Runner::new(std::env::temp_dir(), true);
-        assert!(runner.yarn_berry(&examined, "", "yarn.lock"));
-    }
-
-    #[test]
-    fn a_renderers_lockfile_is_never_installed_beside_the_projects_own() {
-        let files = [
-            ("package-lock.json", "{}"),
-            (".projections/surface/renderer/package-lock.json", "{}"),
-            (".projections/surface/renderer/package.json", "{}"),
-        ];
-        let definition = json!({"extractor": {"command": ["node", "extract.mjs"]},
-            "inputs": {"package": ".projections/surface/renderer/package.json"}});
-        // The root's differs: only it is installed.
-        let found = install(&files, definition.clone(), &["package-lock.json"]).unwrap();
-        assert_eq!(found.lockfiles, ["package-lock.json"]);
-        assert_eq!(found.environment.prepare.len(), 1);
-        // Only the renderer's differs: nothing is.
-        assert!(install(&files, definition, &[".projections/surface/renderer/package-lock.json"]).is_none());
-    }
-
-    #[test]
-    fn a_lockfile_path_with_glob_characters_is_its_own_key() {
-        let files = [("apps/web[1]/package-lock.json", "{}"), ("apps/web[1]/index.ts", "")];
-        let definition = json!({"extractor": "typescript-public-api", "inputs": {"entrypoints": ["apps/web[1]/index.ts"]}});
-        let found = install(&files, definition, &["apps/web[1]/package-lock.json"]).unwrap();
-        let listed = ["apps/web[1]/package-lock.json".to_owned(), "apps/web1/package-lock.json".to_owned()];
-        assert_eq!(found.environment.prepare[0].matches(&listed).unwrap(), [&listed[0]]);
-    }
-
-    #[test]
-    #[cfg(unix)]
-    fn every_step_from_the_first_due_one_needs_its_package_manager() {
-        let step = |id: &str, program: &str| crate::environment::Step {
-            id: id.to_owned(),
-            run: vec![program.to_owned(), "install".to_owned()],
-            key: vec![format!("{id}/lockfile")],
-            directory: id.to_owned(),
-            environment: Vec::new(),
-            timeout_ms: TIMEOUT_MS,
-        };
-        let install = Install {
-            environment: Environment {
-                path: ".github/projections/environment.json".to_owned(),
-                prepare: vec![step("npm", "npm"), step("yarn", "yarn")],
-                toolchain: Vec::new(),
-                strategy: None,
-                devcontainer: None,
-            },
-            lockfiles: vec!["npm/package-lock.json".to_owned(), "yarn/yarn.lock".to_owned()],
-            declared: vec![None, None],
-            differing: Vec::new(),
-        };
-        let keys = std::collections::BTreeMap::from([("npm".to_owned(), "new".to_owned()), ("yarn".to_owned(), "same".to_owned())]);
-        let state = tempfile::tempdir().unwrap();
-        std::fs::write(
-            state.path().join("prepare.json"),
-            json!({"steps": {"npm": {"status": "succeeded", "key": "old"}, "yarn": {"status": "succeeded", "key": "same"}}}).to_string(),
-        )
-        .unwrap();
-        let records = crate::environment::Records::new(state.path().to_path_buf());
-        let bin = tempfile::tempdir().unwrap();
-        std::fs::write(bin.path().join("npm"), "").unwrap();
-        // `yarn` is current, but runs after `npm`, which is due: it needs yarn, which isn't there.
-        let missing = install.unavailable(Some(bin.path().as_os_str()), &keys, &records).unwrap();
-        assert!(missing.contains("yarn"), "{missing}");
-        std::fs::write(bin.path().join("yarn"), "").unwrap();
-        assert_eq!(install.unavailable(Some(bin.path().as_os_str()), &keys, &records), None);
-    }
-
-    /// A root workspace install that runs after a nested one may rewrite the nested `node_modules`: only the last
-    /// install that ran is recorded.
-    #[test]
-    fn only_the_last_install_that_ran_is_recorded() {
-        let files = [
-            ("package-lock.json", "{}"),
-            ("apps/web/package-lock.json", "{}"),
-            ("apps/web/index.ts", ""),
-        ];
-        let definition = json!({"extractor": "typescript-public-api", "inputs": {"entrypoints": ["apps/web/index.ts"]}});
-        let mut examined = revision(&files);
-        for (path, _) in files {
-            examined
-                .entries
-                .insert(path.to_owned(), ("100644".to_owned(), Some(format!("blob {path}"))));
-        }
-        let differing = ["package-lock.json".to_owned(), "apps/web/package-lock.json".to_owned()];
-        let found = Runner::new(std::env::temp_dir(), true)
-            .node_install(&examined, &definition, &differing)
-            .unwrap();
-        let outcome = |step: &Step, status: &str| json!({"id": step.id, "status": status});
-        let [nested, root] = [&found.environment.prepare[0], &found.environment.prepare[1]];
-        assert_eq!((nested.directory.as_str(), root.directory.as_str()), ("apps/web", "."));
-        let recorded = found
-            .recorded(&examined, &[outcome(nested, "succeeded"), outcome(root, "succeeded")])
-            .unwrap();
-        assert_eq!(
-            (recorded.directory.as_str(), recorded.blob.as_str()),
-            ("", "blob package-lock.json")
-        );
-        let recorded = found
-            .recorded(&examined, &[outcome(nested, "succeeded"), outcome(root, "current")])
-            .unwrap();
-        assert_eq!(recorded.directory, "apps/web");
-        assert!(
-            found
-                .recorded(&examined, &[outcome(nested, "current"), outcome(root, "current")])
-                .is_none()
-        );
-    }
-
-    #[test]
-    fn step_ids_are_filename_safe_and_unique() {
-        let mut taken = BTreeSet::new();
-        assert_eq!(step_id("", &mut taken), "node-install");
-        assert_eq!(step_id("apps/web site", &mut taken), "node-install-apps-web-site");
-        assert_eq!(step_id("apps/web@site", &mut taken), "node-install-apps-web-site-2");
-        assert_eq!(ancestors("a/b").collect::<Vec<_>>(), ["a/b", "a", ""]);
-        assert_eq!(ancestors("").collect::<Vec<_>>(), [""]);
-    }
-}
+mod tests;

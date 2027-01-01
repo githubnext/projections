@@ -38,14 +38,10 @@ workflows:
         - 'actions/checkout@v6.1.0'
         - 'actions/setup-node@v6.5.0'
         - 'actions/upload-artifact@v7.0.2'
-<<<<<<< HEAD
-        - 'taiki-e/install-action@v2.91.7'
+        - 'taiki-e/install-action@v2.91.8'
     '.github/workflows/last-known-good.yml':
         - 'actions/checkout@v6.1.0'
         - 'actions/setup-node@v6.5.0'
-=======
-        - 'taiki-e/install-action@v2.91.8'
->>>>>>> origin/agorischek/release-from-known-good-commit
     '.github/workflows/move-major-tag.yml':
         - 'actions/checkout@v6.1.0'
         - 'actions/setup-node@v6.5.0'

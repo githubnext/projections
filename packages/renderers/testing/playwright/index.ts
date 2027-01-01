@@ -15,7 +15,7 @@ import {checksPerStageRequest, framesPerStagePage, framesSinceNavigation, keepsR
 import {retryingTransient, type TransientFailure} from './transient.js'
 import {selectedChecks} from '../src/checks/runner.js'
 import type {
-  CheckId,
+  CheckName,
   CheckResult,
   ProbeCall,
   StageApi,
@@ -270,11 +270,11 @@ export async function checkScenario(
   page: Page,
   inspector: FixturesInspector,
   scenario: string,
-  options: {checks?: CheckId[]; shareLayouts?: boolean} = {},
+  options: {checks?: CheckName[]; shareLayouts?: boolean} = {},
 ): Promise<CheckResult[]> {
   // The checks start their frames in the page, out of `stagePage`'s reach: in WebKit they run a few at a time, and
   // the page starts over between them (one suite for a large graph would otherwise keep over a gigabyte of frames).
-  const ids = options.checks ?? selectedChecks({})
+  const ids = selectedChecks(options.checks ? {checks: options.checks} : {})
   const batch = keepsRemovedFrames(page) ? checksPerStageRequest : ids.length
   const results: CheckResult[] = []
   for (let start = 0; start < ids.length; start += batch) {
@@ -303,7 +303,7 @@ export async function expectScenarioToPass(
   page: Page,
   inspector: FixturesInspector,
   scenario: string,
-  options: {checks?: CheckId[]} = {},
+  options: {checks?: CheckName[]} = {},
 ): Promise<CheckResult[]> {
   const results = await checkScenario(page, inspector, scenario, options)
   expect(checkFailures(results), `${scenario}: built-in renderer checks`).toEqual([])

@@ -80,7 +80,7 @@ const settledReads: ReadonlyMap<ProbeCall, CheckId> = new Map<ProbeCall, CheckId
   ['identifiers', 'identifiers'],
   ['headerCounts', 'header-counts'],
   ['stageInsets', 'stage-insets'],
-  ['labels', 'label-centring'],
+  ['labels', 'label-centering'],
 ])
 
 /**

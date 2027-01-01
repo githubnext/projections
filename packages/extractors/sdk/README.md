@@ -196,7 +196,12 @@ example with tests.
   on Unix, empty on Windows), never an empty one, which Unix reads as the
   working directory; `programs::or_no_search_path` gives it for a search path
   you build. `programs::runs_as_written` says whether a name runs as a path
-  rather than being found on `PATH`.
+  rather than being found on `PATH`. `programs::interpreter` finds an
+  interpreter a bridge starts (Python, Ruby, PHP, `dotnet`) by one rule for
+  every name, dotted (`python3.12`) or not: the first `program` (on Windows,
+  `program.exe`) in an absolute directory of the path that
+  `programs::admissible` approves outside the directories you exclude, and, when
+  there is none, whether one of them was kept out.
 - With the `testing` feature, `testing::context` and `testing::trusted` build a
   context for a directory without a runner, `testing::git_objects` a request
   that reads a commit from Git objects, `testing::skip_without` skips a test

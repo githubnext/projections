@@ -98,6 +98,7 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
   [tables](guides/renderer-kit-tables.md),
   [identical changes](guides/renderer-kit-change-groups.md),
   [edge labels](guides/renderer-kit-edge-labels.md),
+  [routes and arrows](guides/renderer-kit-routes.md),
   [scope switches](guides/renderer-kit-scope-switches.md),
   [the kit's words](guides/renderer-kit-words.md),
   [change emphasis](guides/change-emphasis.md), and

@@ -61,7 +61,7 @@ function sideOf(course: readonly Point[], card: CardBox): string | undefined {
 }
 
 /**
- * The deliberate exception to a relationship staying drawn while it moves (the round-card exception in the kit graphs guide): where the two layouts a move
+ * The deliberate exception to a relationship staying drawn while it moves (the round-card exception in the kit routes guide): where the two layouts a move
  * runs between route it past a card both draw, but on opposite sides, any route between would cross the card, so it
  * fades out on one course and in on the other instead. True when, of the frames holding courses and cards (at progress
  * 0 and 1, and where the renderer holds still between), the nearest either side of `progress` that draw it in full

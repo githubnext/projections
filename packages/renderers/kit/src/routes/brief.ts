@@ -3,8 +3,7 @@
  * one radius, each turning less than a quarter, joined by a short straight slant, instead of two tiny quarter turns.
  * Its length along the route depends on the shift alone (at most two full turns' worth, `2 × routeRadius`), never on
  * the room around it, so a small shift in a tall gap stays brief rather than swooping across the gap.
- * The brief S is the one named exception to straight runs and standard turns (see the kit graphs guide's edge
- * routing): don't replace it with two quarter turns.
+ * The brief S is the one named exception to straight runs and standard turns (see the kit routes guide): don't replace it with two quarter turns.
  */
 import type {Point} from '../edge-arrows.js'
 import {joinSplines, lineSpline, type Spline} from '../splines.js'

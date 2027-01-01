@@ -242,7 +242,7 @@ test('a label on an S-bend sits on its curve, and never covers another line or c
 })
 
 test('a labelled pair drawn apart again, its label left out, takes a port each, not the one its arrow would have', async () => {
-  const {labelLinks} = await import('../dist/react/graph-canvas/labelled-links.js')
+  const {labelLinks} = await import('../dist/react/graph-canvas/labeled-links.js')
   const {drawnEdge} = await import('../dist/graph-canvas/edges.js')
   const {orthogonalSpline, arrowHeadReach, isDrawnSquare, squareRoute} = await import('../dist/index.js')
   // Two aligned cards, and two relationships the layout routed as the one arrow their label names: one port each end.

@@ -1754,7 +1754,7 @@ test("dist's checksum files are rewritten in sha256sum's format in their artifac
 })
 
 /** Runs the release approval's draft step with a fake gh, the release being `state` (none, draft or published). */
-async function draftRelease(t, state, body, prerelease = false) {
+async function draftRelease(t, state, body, prerelease = false, title = 'v1.0.0') {
   const directory = await mkdtemp(path.join(tmpdir(), 'projections-release-draft-'))
   t.after(() => rm(directory, {recursive: true, force: true}))
   const files = {
@@ -1762,7 +1762,7 @@ async function draftRelease(t, state, body, prerelease = false) {
     'CHANGELOG.md': '# Changelog\n\n## v1.0.0\n\n### Fixes\n\n- **A fix** (#1).\n',
     'manifest/dist-manifest.json': JSON.stringify({
       announcement_tag: 'v1.0.0',
-      announcement_title: 'v1.0.0',
+      announcement_title: title,
       announcement_is_prerelease: prerelease,
       announcement_github_body: body,
     }),
@@ -1872,4 +1872,9 @@ test('once approved, the release is drafted with notes read from dist-manifest.j
   assert.equal(published.code, 1)
   assert.match(published.output, /v1\.0\.0 is already published/u)
   assert.equal(published.calls.length, 1, 'only looked')
+  // A title of more than one line, even without a final newline, drafts nothing and deletes no earlier draft.
+  const split = await draftRelease(t, 'draft', '## Release Notes\n\nShort.\n', false, 'v1.0.0\nsecond line')
+  assert.equal(split.code, 1, split.output)
+  assert.match(split.output, /title isn't one line/u)
+  assert.deepEqual(split.calls, [])
 })

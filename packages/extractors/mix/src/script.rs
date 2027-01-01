@@ -60,6 +60,7 @@ const RULES: GraphRules = GraphRules {
         "unreferenced",
     ],
     drawn_ids: &["project:", "package:", "project-root"],
+    drawn_kinds: &[],
     owns: &[],
 };
 

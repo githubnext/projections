@@ -1,3 +1,7 @@
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; the CLI starts its own through runtime::launch"
+)]
 mod support;
 use projections_cli::fixtures::{load, renderer_manifest, resolve, validate};
 use serde_json::{Value, json};

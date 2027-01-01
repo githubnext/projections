@@ -1,6 +1,10 @@
 //! Where extractors run: in place, from Git objects, or in a copy, and what
 //! provenance says about it.
 
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; the CLI starts its own through runtime::launch"
+)]
 #![cfg(unix)]
 
 mod support;

@@ -342,6 +342,7 @@ impl Runner {
         };
         // Where the extractor publishes its document instead of stdout (`.decisions/0070`), removed once read.
         let result = super::result_file::ResultFile::for_extractor(definition, &environment);
+        let purpose = format!("extractor of {}", definition["id"].as_str().unwrap_or("a projection"));
         let bounds = super::process::Bounds {
             stdout: usize::try_from(super::limits::output_bytes(definition)).unwrap_or(usize::MAX),
             drain: usize::try_from(super::limits::MAX_OUTPUT_BYTES).unwrap_or(usize::MAX),
@@ -353,6 +354,7 @@ impl Runner {
             own: false,
             // A built-in's argv is this executable's own ([`crate::extractors::command`]).
             builtin,
+            purpose: &purpose,
         };
         let output = if let Some((engine, image)) = &self.isolation {
             self.run_container(

@@ -8,7 +8,7 @@ use std::{
     collections::{BTreeMap, HashMap},
     io::Read,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::Stdio,
     sync::{Mutex, OnceLock},
     time::{Duration, Instant},
 };
@@ -190,7 +190,7 @@ fn answered(dotnet: &Path, directory: &Path, environment: &BTreeMap<String, Stri
 /// `nuget.config` of its own is in the way, for at most `timeout`: unanswered when it, or its output, didn't end within
 /// `timeout`, and `None` when it couldn't start.
 fn probe(dotnet: &Path, directory: &Path, environment: &BTreeMap<String, String>, timeout: Duration) -> Option<Probed> {
-    let mut child = Command::new(dotnet)
+    let (mut child, recorded) = crate::runtime::launch(dotnet, "ask NuGet where its packages are")
         .args(["nuget", "locals", "global-packages", "--list"])
         .current_dir(directory)
         .env_clear()
@@ -216,8 +216,10 @@ fn probe(dotnet: &Path, directory: &Path, environment: &BTreeMap<String, String>
         }
         let _ = child.kill();
         let _ = child.wait();
+        recorded.timed_out();
         return waited.is_ok().then_some(Probed::Unanswered);
     };
+    recorded.ended(status);
     // Within the same deadline: a process `dotnet` started may still hold its output open after it exits, which is as
     // unanswered as a `dotnet` that hasn't exited.
     let mut said = String::new();

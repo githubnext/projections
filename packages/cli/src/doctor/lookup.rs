@@ -3,7 +3,9 @@
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
+
+use crate::runtime::Launch;
 use std::time::{Duration, Instant};
 
 /// How long a program asked what it reports about itself (`dotnet --list-sdks`, `go env GOVERSION`) may take.
@@ -12,11 +14,11 @@ const ASK_LIMIT: Duration = Duration::from_secs(10);
 /// What `command` prints on stdout when it exits successfully within [`ASK_LIMIT`]; `None` when it can't start, fails
 /// or runs past it, and is killed, or is a batch file, which doctor and explore never run
 /// ([`crate::runtime::runs_as_batch`]).
-pub(super) fn asked(command: &mut Command) -> Option<String> {
+pub(super) fn asked(command: &mut Launch) -> Option<String> {
     if crate::runtime::runs_as_batch(&command.get_program().to_string_lossy()) {
         return None;
     }
-    let mut child = command
+    let (mut child, recorded) = command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -30,10 +32,12 @@ pub(super) fn asked(command: &mut Command) -> Option<String> {
             _ => {
                 let _ = child.kill();
                 let _ = child.wait();
+                recorded.timed_out();
                 return None;
             }
         }
     };
+    recorded.ended(status);
     let mut output = String::new();
     child.stdout.take()?.read_to_string(&mut output).ok()?;
     status.success().then_some(output)

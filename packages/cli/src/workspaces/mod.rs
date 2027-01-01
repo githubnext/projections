@@ -264,7 +264,7 @@ fn clone_file(source: &Path, target: &Path) -> Result<()> {
     } else {
         bail!("Copy-on-write clones need macOS (APFS) or Linux (btrfs, XFS)");
     };
-    let status = std::process::Command::new(&argv[0])
+    let status = crate::runtime::launch(&argv[0], "clone a file copy-on-write")
         .args(&argv[1..])
         .arg(source)
         .arg(target)

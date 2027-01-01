@@ -7,7 +7,6 @@
 use projections_extractor_catalog::candidacy::{jpa_schema_java as java, jpa_schema_path, jpa_schema_starts_java as starts_java};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 /// The built-in extractor that runs its program with the machine's Java.
 const EXTRACTOR: &str = "jpa-schema";
@@ -72,7 +71,7 @@ fn unmet(
 /// `path` (the built-in's, without the repository's directories, so a launcher script never finds a program the
 /// repository holds) and the system root, so no option of the user's reaches it.
 fn feature(java: &Path, path: Option<&str>) -> Option<u32> {
-    let mut command = Command::new(java);
+    let mut command = crate::runtime::launch(java, "ask Java its version");
     command.arg("-version").env_clear().current_dir(std::env::temp_dir());
     if let Some(path) = path {
         command.env("PATH", path);

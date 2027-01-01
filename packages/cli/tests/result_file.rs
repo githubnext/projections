@@ -1,6 +1,10 @@
 //! An extractor's result file (`.decisions/0070-extractor-result-file.md`): a document published in the file the
 //! request names is the result, and stdout is then only log; one that publishes nothing is read from stdout.
 
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; the CLI starts its own through runtime::launch"
+)]
 #![cfg(unix)]
 
 mod support;

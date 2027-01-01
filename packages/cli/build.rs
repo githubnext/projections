@@ -6,6 +6,10 @@ mod version;
 
 /// Git's output in this crate's directory, trimmed; `None` when Git or the repository isn't there.
 fn git(args: &[&str]) -> Option<String> {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the build script runs at build time, never in a run of the CLI"
+    )]
     let output = Command::new("git")
         .args(args)
         .current_dir(env!("CARGO_MANIFEST_DIR"))

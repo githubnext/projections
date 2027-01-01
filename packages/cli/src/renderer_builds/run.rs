@@ -3,7 +3,7 @@
 use std::{
     collections::BTreeMap,
     io::{BufRead, BufReader, Read},
-    process::{Command, Stdio},
+    process::Stdio,
     sync::Arc,
 };
 
@@ -12,7 +12,7 @@ use serde_json::Value;
 use super::process::{kill, kill_forcefully, program};
 use super::{
     Build, BuildState, MAX_LINE, MAX_LINES, Phase, Plan, RendererBuilds, build_script,
-    constants::{COMMAND_TIMEOUT, KILL_GRACE},
+    constants::{BUILD, COMMAND_TIMEOUT, KILL_GRACE},
     plan_sources, read_build_line,
 };
 use crate::supervision::Group;
@@ -119,7 +119,7 @@ impl RendererBuilds {
                 }
             };
             let batch = crate::runtime::batch_environment(&found, &environment, &[]);
-            let mut command = Command::new(&found);
+            let mut command = crate::runtime::launch(&found, BUILD);
             command.args(&argv[1..]).env_clear().envs(environment).envs(batch);
             command
         } else {
@@ -143,7 +143,7 @@ impl RendererBuilds {
                     return;
                 }
             };
-            let mut command = Command::new(&npm);
+            let mut command = crate::runtime::launch(&npm, BUILD);
             command
                 .args(["run", script])
                 .env("FORCE_COLOR", "0")
@@ -169,7 +169,7 @@ impl RendererBuilds {
                 return;
             }
         };
-        group.prepare(&mut command);
+        group.prepare(command.command());
         // The bundle it writes is no longer the one the record says was built, and while it runs, it's writing it.
         let prepared = {
             let _transition = self.transitions.lock().unwrap_or_else(|e| e.into_inner());
@@ -188,11 +188,11 @@ impl RendererBuilds {
         if let Some(descriptor) = writer.as_ref().and_then(super::record::Writer::descriptor) {
             use std::os::unix::process::CommandExt;
             unsafe {
-                command.pre_exec(move || super::record::name_group(descriptor));
+                command.command().pre_exec(move || super::record::name_group(descriptor));
             }
         }
-        let mut child = match command.spawn() {
-            Ok(child) => child,
+        let (mut child, recorded) = match command.spawn() {
+            Ok(started) => started,
             Err(error) => {
                 self.set(projection, failed(format!("{shown} didn't start: {error}")));
                 return;
@@ -235,7 +235,11 @@ impl RendererBuilds {
         let (builds, projection, definition, plan) = (self.clone(), projection.to_owned(), definition.clone(), plan.clone());
         let leader = child.id();
         std::thread::spawn(move || {
-            let code = child.wait().ok().and_then(|status| status.code());
+            let status = child.wait().ok();
+            if let Some(status) = status {
+                recorded.ended(status);
+            }
+            let code = status.and_then(|status| status.code());
             // On Windows its job ends what it left running, before its output is drained, so nothing it left holds the
             // output open. On Unix a group is only its leader's id: dropping it ends nothing.
             #[allow(clippy::drop_non_drop)]

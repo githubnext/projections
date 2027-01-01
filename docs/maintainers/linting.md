@@ -274,6 +274,19 @@ Left out:
 - `clippy.toml` in `packages/cli` disallows `Result::unwrap_or_default` for the
   same reason. Call sites where an error genuinely means the default must use
   `#[expect(clippy::disallowed_methods, reason = "…")]`.
+- `processes/chokepoint` (`npm run check:processes`,
+  `tools/scripts/check-processes.mjs`, a `tools check --fast` gate): the CLI
+  starts its programs through one recorded place, so a run lists what the CLI
+  started. That place is `runtime::launch`
+  (`packages/cli/src/runtime/process/launch.rs`), which records the program it
+  found, why it started it, the directory it runs in and how it ended.
+  `--verbose` says each start on stderr, and a failed extraction's log lists
+  them. The list is an audit trail of the CLI's own code, not a guarantee: what
+  those programs start in turn is invisible to it. The script flags
+  `Command::new` in the CLI's Rust sources outside that file and its tests, and
+  `clippy.toml` disallows `std::process::Command::new` too, allowed only there
+  (`#[expect]`) and in test code. Each language is one entry in the script's
+  `languages`.
 - `no-restricted-properties` forbids Playwright's `waitForTimeout`: a fixed
   sleep is too long on a fast machine and too short on a slow one. Wait for what
   the test needs instead: a web-first assertion, `expect.poll` or

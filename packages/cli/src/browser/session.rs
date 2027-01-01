@@ -3,7 +3,7 @@
 
 use std::{
     path::PathBuf,
-    process::{Child, Command, Stdio},
+    process::{Child, Stdio},
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicU64, Ordering},
@@ -78,6 +78,8 @@ fn signalled(_: std::process::ExitStatus) -> bool {
 /// A running headless browser and its DevTools connection.
 pub struct Browser {
     child: Child,
+    /// Its start in the run's record, which says how it ended once it is stopped.
+    recorded: crate::runtime::Start,
     group: Group,
     writer: Arc<Mutex<Option<Writer>>>,
     messages: mpsc::Receiver<Result<Value, String>>,
@@ -119,7 +121,7 @@ impl Browser {
             .tempdir()
             .context("Cannot create a temporary browser profile")?;
         super::warn_without_sandbox(options.sandbox);
-        let mut command = Command::new(options.executable);
+        let mut command = crate::runtime::launch(options.executable, "browser");
         command
             .args(arguments(
                 profile.path(),
@@ -136,27 +138,30 @@ impl Browser {
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
         let mut group = Group::new()?;
-        group.prepare(&mut command);
+        group.prepare(command.command());
         #[cfg(unix)]
         let pipes = if options.transport == Transport::Pipe {
-            Some(unix::attach(&mut command)?)
+            Some(unix::attach(command.command())?)
         } else {
             None
         };
         #[cfg(not(unix))]
         let pipes = ();
-        let mut child = command
+        let (mut child, recorded) = command
             .spawn()
             .with_context(|| format!("Could not start the browser {}", options.executable.display()))?;
         if let Err(error) = group.adopt(&mut child) {
             let _ = child.kill();
-            let _ = child.wait();
+            if let Ok(status) = child.wait() {
+                recorded.ended(status);
+            }
             return Err(error);
         }
         let stderr = Output::read(child.stderr.take());
         let (sender, messages) = mpsc::channel();
         let browser = Browser {
             child,
+            recorded,
             group,
             writer: Arc::default(),
             messages,
@@ -404,7 +409,9 @@ impl Browser {
         *self.writer.lock().unwrap_or_else(|error| error.into_inner()) = None;
         let stopped = self.group.stop(&mut self.child);
         let _ = self.child.kill();
-        let _ = self.child.wait();
+        if let Ok(status) = self.child.wait() {
+            self.recorded.ended(status);
+        }
         stopped.and(self.group.drain())
     }
 }

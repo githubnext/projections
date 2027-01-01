@@ -77,11 +77,11 @@ pub fn declared(declared: &str) -> Result<()> {
 }
 
 /// `pattern`, a glob, as [`glob`] matches it and a glob anchor names it: without a trailing `/`, and with its `.` and
-/// `..` steps resolved by their text ([`lexical`]), as a declared path's are, so it matches what it names. An absolute
-/// one stays absolute, matching nothing of the revision.
+/// `..` steps resolved by their text ([`lexical`]), as a declared path's are, so it matches what it names. A rooted
+/// one stays as it is, matching nothing of the revision.
 pub(crate) fn glob_pattern(pattern: &str) -> String {
     let trimmed = pattern.trim_end_matches('/');
-    if has_dot_steps(trimmed) && !trimmed.starts_with('/') {
+    if has_dot_steps(trimmed) && !rooted(trimmed) {
         lexical(trimmed)
     } else {
         trimmed.to_owned()
@@ -320,8 +320,9 @@ pub fn globs(value: Option<&Value>, label: &str) -> Result<Vec<Regex>> {
             .iter()
             .map(|s| {
                 declared(s).map_err(|error| anyhow::anyhow!("{label}: {error}"))?;
+                // Rooted as a path the project holds is: at `/`, or on Windows at a drive (`C:/`, `C:`).
                 ensure!(
-                    !s.starts_with('/'),
+                    !rooted(s),
                     "{label}: {}",
                     crate::say::say(crate::contract::messages::PATH_OUTSIDE_REPOSITORY, &[("path", s)])
                 );
@@ -456,6 +457,11 @@ mod separator_tests {
             "inputs.paths: Path must stay within the repository: /./schema/*.graphql"
         );
         assert!(!glob("/./schema/*.graphql").unwrap().is_match("schema/a.graphql"));
+        // On Windows a drive roots it too, as it does a declared path ([`project_path`]).
+        assert_eq!(
+            globs(Some(&serde_json::json!(["C:/schema/*.graphql"])), "inputs.paths").is_err(),
+            cfg!(windows)
+        );
     }
 
     #[test]

@@ -244,6 +244,12 @@ mod tests {
         // Ours only in a comment beside a source of its own is no source: the rule stays as it is.
         let mentioned = format!("<style>@font-face{{font-family:X;src:url(custom.woff2)/* url({FONT_URL}AAAA) */}}</style>");
         assert_eq!(dropped(&mentioned, &fonts), mentioned);
+        // A `src` of ours overridden by a later `src` of its own: only ours goes, and the rule stays.
+        let overridden = format!("<style>@font-face{{font-family:X;src:url({FONT_URL}AAAA);src:url(custom.woff2)}}</style>");
+        assert_eq!(
+            dropped(&overridden, &fonts),
+            "<style>@font-face{font-family:X;src:url(custom.woff2)}</style>"
+        );
     }
 
     #[test]

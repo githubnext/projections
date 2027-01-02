@@ -199,9 +199,10 @@ fn entry_url(entry: &str) -> Option<String> {
     Some(entry[start..end].trim().trim_matches(['"', '\'']).to_owned())
 }
 
-/// The `@font-face` `rule` without the `src` entries that load a font `ours` names: `None` when no source of its own is
-/// left, so the whole rule goes, and the rule as it is when none of its active sources is ours (a mention in a comment
-/// is no source).
+/// The `@font-face` `rule` without the `src` entries that load a font `ours` names, and without a `src` declaration left
+/// with none: `None` when no `src` declaration is left, so the whole rule goes (a later `src` of its own, which overrides
+/// an earlier one, keeps it), and the rule as it is when none of its active sources is ours (a mention in a comment is
+/// no source).
 pub(super) fn without_sources(rule: &str, ours: impl Fn(&str) -> bool) -> Option<String> {
     let (Some(open), Some(close)) = (find(rule, b'{'), rule.rfind('}')) else {
         return Some(rule.to_owned());
@@ -209,6 +210,7 @@ pub(super) fn without_sources(rule: &str, ours: impl Fn(&str) -> bool) -> Option
     let body = &rule[open + 1..close];
     let mut declarations = Vec::new();
     let mut changed = false;
+    let mut sources_left = false;
     for (start, end) in split(body, b';') {
         let declaration = &body[start..end];
         let colon = find(declaration, b':');
@@ -225,15 +227,19 @@ pub(super) fn without_sources(rule: &str, ours: impl Fn(&str) -> bool) -> Option
             .filter(|entry| entry_url(entry).is_none_or(|url| !ours(&url)))
             .collect();
         if kept.len() == entries.len() {
+            sources_left = true;
             declarations.push(declaration.to_owned());
         } else if kept.iter().all(|entry| active(entry).trim().is_empty()) {
-            return None;
+            changed = true;
         } else {
             changed = true;
+            sources_left = true;
             declarations.push(format!("{}{}", &declaration[..=colon], kept.join(",")));
         }
     }
-    if changed {
+    if changed && !sources_left {
+        None
+    } else if changed {
         Some(format!("{}{{{}}}{}", &rule[..open], declarations.join(";"), &rule[close + 1..]))
     } else {
         Some(rule.to_owned())

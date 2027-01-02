@@ -3,15 +3,14 @@
 Status: **decided**: the owner settled every question
 ([settled questions](#settled-questions)), and the
 [feasibility check](#feasibility-check-preparation) confirmed the
-`extractor.test.yaml` format, with runner changes it needs. Nothing here is
-implemented. The commands it uses follow
-[0225](../../../.decisions/0225-check-runs-nothing.md): `projections check`
-validates and runs nothing, and `projections test` runs every test file and
-everything that runs code. While this is reviewed, the per-SDK work to make each
-extension harness pass the shared `well-formed` family
-([#2027](https://github.com/githubnext/projections/issues/2027) to
-[#2035](https://github.com/githubnext/projections/issues/2035), and
-[#2041](https://github.com/githubnext/projections/issues/2041)) is paused.
+`extractor.test.yaml` format, with runner changes it needs. Step 1 of the
+[order of work](#order-of-work) is done: the `well-formed` family left the SDK
+conformance suite with its 258 gaps, and its tracking issue
+([#2056](https://github.com/githubnext/projections/issues/2056)) and the paused
+per-SDK issues closed. Nothing else here is implemented. The commands it uses
+follow [0225](../../../.decisions/0225-check-runs-nothing.md):
+`projections check` validates and runs nothing, and `projections test` runs
+every test file and everything that runs code.
 
 A team that writes a custom extractor, or extends a built-in with stages of its
 own, needs to know two things: that its own code does what it means, and that

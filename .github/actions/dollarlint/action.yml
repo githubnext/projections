@@ -7,11 +7,19 @@ runs:
     - uses: $/.github/actions/node
     - shell: bash
       run: npm ci --ignore-scripts --no-audit --no-fund
-    # Remote schemas (SchemaStore and the others .dollarlint.toml allows), fetched at most once a day.
+    # Remote schemas (SchemaStore and the others .dollarlint.toml allows), fetched at most once a day. Saved by runs on
+    # main; a pull request restores main's latest and saves none.
     - id: day
       shell: bash
       run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
-    - uses: actions/cache@v6.1.0
+    - if: github.event_name != 'pull_request'
+      uses: actions/cache@v6.1.0
+      with:
+        path: ~/.cache/dollarlint
+        key: dollarlint-schemas-${{ steps.day.outputs.day }}
+        restore-keys: dollarlint-schemas-
+    - if: github.event_name == 'pull_request'
+      uses: actions/cache/restore@v6.1.0
       with:
         path: ~/.cache/dollarlint
         key: dollarlint-schemas-${{ steps.day.outputs.day }}

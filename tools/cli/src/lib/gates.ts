@@ -161,7 +161,7 @@ export const gates: Gate[] = [
     name: 'workflow-caches',
     fast: true,
     description:
-      "No job that holds credentials restores a cache, and its setup actions set their caching off; the cache families pull-request-caches.yml keeps the newest of group main's caches as their tests say (npm run check:workflow-caches)",
+      "No job that holds credentials restores a cache, and its setup actions set their caching off; no job a pull request runs saves a cache; the cache families pull-request-caches.yml keeps the newest of group main's caches as their tests say (npm run check:workflow-caches)",
     plan: () => ({commands: [npm('run', '--silent', 'check:workflow-caches')]}),
   },
   {

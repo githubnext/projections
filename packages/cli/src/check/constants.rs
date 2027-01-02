@@ -36,3 +36,6 @@ pub const FINAL_READ: Duration = Duration::from_secs(1);
 
 /// Below this, a report says a time to a tenth of a second: a check that just started has run for less than one.
 pub const TENTHS_BELOW: Duration = Duration::from_secs(10);
+
+/// The most locales the languages step's line names, so it stays one short line; `--json` lists them all.
+pub const MAX_NAMED_LOCALES: usize = 4;

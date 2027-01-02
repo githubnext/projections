@@ -13,7 +13,8 @@ module GitHubNext
 
       # The generation store's snapshot the request names (`generations.file`, JSON Lines of `{path, basis, value}`),
       # or an empty one: the first run, `--regenerate`, or a runner that keeps no store. Never fails a run over the
-      # store: an unreadable snapshot is empty, and a damaged line is skipped, its value generated again.
+      # store: an unreadable snapshot is empty, and a damaged line is skipped, its value generated again. Each value is
+      # as its extractor held it, read back from what its writer wrote: an exact number is the number it is.
       def self.read(request)
         message = request.is_a?(Request) ? request.message.to_h : request
         settings = message["generations"] if message.is_a?(Hash)
@@ -34,7 +35,7 @@ module GitHubNext
           end
           next unless entry.is_a?(Hash) && entry["path"].is_a?(String) && entry["basis"].is_a?(String) && entry.key?("value")
 
-          values[[entry["path"], entry["basis"]]] = entry["value"]
+          values[[entry["path"], entry["basis"]]] = ExactNumbers.decoded(entry["value"])
         end)
       end
 

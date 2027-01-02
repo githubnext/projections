@@ -42,6 +42,10 @@ export const decimalRadix = 10
  * repository, or a full log, fits with room to spare.
  */
 export const gitOutputBytes = 64 * 1024 * 1024
+/** The most output, in bytes, the message catalogs check may print as JSON: every owner's report, fallbacks listed. */
+export const messageCatalogsOutputBytes = 16 * 1024 * 1024
+/** The most message IDs the message catalogs gate names in one locale's warning; the rest are counted. */
+export const namedFallbacks = 5
 /** The most output, in bytes, the OSV scan may print as JSON for `tools version`'s advisory listing. */
 export const advisoryListingBytes = 16 * 1024 * 1024
 /** How long `tools version` waits for the OSV scan, in milliseconds, before listing it as failed: two minutes. */

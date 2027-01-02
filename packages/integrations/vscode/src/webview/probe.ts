@@ -4,7 +4,7 @@ import {pagePollMs, probeTimerMs, probedBarText, probedFrames} from '../constant
 // frames' messages.
 
 /**
- * From the page's first paint: whether the web Inspector's empty state ("No extraction loaded") ever showed, and the
+ * From the page's first paint: whether the web Inspector's empty state (`data-empty-state`, "No extraction loaded") ever showed, and the
  * loading indicators drawn (the most at once, the tallest, and how many samples saw one).
  */
 const probe = {
@@ -72,7 +72,7 @@ function shownIndicators(): Element[] {
 
 /** The first paint, the empty state and the skeleton and its toolbar strip, as drawn now. */
 function sampleFirstStates() {
-  if (!probe.empty && (document.body as HTMLElement | null)?.textContent.includes('No extraction loaded')) probe.empty = true
+  if (!probe.empty && document.querySelector('[data-empty-state]')) probe.empty = true
   probe.firstPaint ??= performance.getEntriesByName('first-contentful-paint')[0]?.startTime
   if (document.querySelector('[data-skeleton]')) probe.skeleton = true
   const strip = document.querySelector('[data-skeleton] .pj-skeleton-toolbar')

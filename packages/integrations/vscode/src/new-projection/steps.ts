@@ -7,7 +7,6 @@ import {
   freeId,
   idProblem,
   initArguments,
-  initFailure,
   languageItems,
   parseExtractors,
   parseRenderers,
@@ -15,6 +14,7 @@ import {
   type Language,
   type Plan,
 } from '../new-projection-model.js'
+import {initDocument, initFailure} from '../new-projection-cli.js'
 import {byTitle} from '../projections/definitions.js'
 import {definitionDirectories, folderDefinitionPath} from '../definition-layout.js'
 import {CliError, title, type Wizard} from './wizard.js'
@@ -103,10 +103,10 @@ async function initFailed(
   folder: vscode.WorkspaceFolder,
   plan: Plan,
   failure: unknown,
-): Promise<{plan: Plan; output: string} | undefined> {
-  const kind = failure instanceof CliError && !failure.missing ? initFailure(failure.message) : 'other'
+): Promise<{plan: Plan; prompt: string} | undefined> {
+  const kind = failure instanceof CliError && !failure.missing ? initFailure(failure.code) : 'other'
   if (kind === 'language' && failure instanceof Error) {
-    let retried: {plan: Plan; output: string} | undefined
+    let retried: {plan: Plan; prompt: string} | undefined
     await wizard.error(failure.message, {
       title: 'Choose a Language…',
       run: async () => {
@@ -133,18 +133,20 @@ export async function create(
   wizard: Wizard,
   folder: vscode.WorkspaceFolder,
   plan: Plan,
-): Promise<{plan: Plan; output: string} | undefined> {
+): Promise<{plan: Plan; prompt: string} | undefined> {
   const {host} = wizard
-  let output: string
+  let created: {text: string; prompt: string}
   try {
-    output = await vscode.window.withProgress(
-      {location: vscode.ProgressLocation.Notification, title: `Projections: creating ${plan.title.trim() || plan.id}…`},
-      () => wizard.runCli(folder, initArguments(plan)),
+    created = initDocument(
+      await vscode.window.withProgress(
+        {location: vscode.ProgressLocation.Notification, title: `Projections: creating ${plan.title.trim() || plan.id}…`},
+        () => wizard.runCli(folder, [...initArguments(plan), '--json']),
+      ),
     )
   } catch (failure) {
     return initFailed(wizard, folder, plan, failure)
   }
-  host.output.info(output.trim())
+  host.output.info(created.text.trim())
   const model = host.model(folder)
   await model.refresh()
   await vscode.window.showTextDocument(vscode.Uri.joinPath(folder.uri, ...definitionPath(plan).split('/')), {preview: false})
@@ -153,7 +155,7 @@ export async function create(
   void vscode.window
     .showInformationMessage(`Projections: created ${model.title(plan.id)} in ${definitionPath(plan)}.`, 'Show Next Steps')
     .then(choice => choice && host.output.show(true))
-  return {plan, output}
+  return {plan, prompt: created.prompt}
 }
 
 /** Opens the chat in agent mode with the prompt, for the person to send; without a chat, copies it. */

@@ -43,7 +43,12 @@ else if (path.includes('/actions/runs/1/jobs')) out({name: 'changes', conclusion
 else if (path.includes('/compare/main...')) out({status: world.onMain})
 else if (path.endsWith('/git/ref/heads/last-known-good')) {
   if (world.branch) out({object: {sha: world.branch}})
-  else { process.stderr.write('gh: Not Found (HTTP 404)'); process.exit(1) }
+  else {
+    // --include prints the response's status line first, which the script reads; gh's own words it never does.
+    if (args.includes('--include')) process.stdout.write('HTTP/2.0 404 Not Found\\r\\n\\r\\n{"message":"Not Found"}')
+    process.stderr.write('gh: Not Found (HTTP 404)')
+    process.exit(1)
+  }
 } else if (path.includes('/compare/')) out({status: world.ahead})
 else if (args.includes('POST') || args.includes('PATCH')) out({})
 else { process.stderr.write('unexpected: ' + args.join(' ')); process.exit(1) }

@@ -11,6 +11,7 @@ import {
   readFileSync,
   readdirSync,
   realpathSync,
+  rmSync,
   symlinkSync,
   truncateSync,
   writeFileSync,
@@ -39,7 +40,7 @@ import {
   snapshotIds,
   snapshotIndex,
   snapshotName,
-  snapshotNotes,
+  readNotes,
   snapshotPlan,
   splitBatch,
   uploadsSarif,
@@ -47,6 +48,7 @@ import {
   writerProfile,
 } from '../src/lib.mjs'
 import {maxWidthInput} from '../src/max-width.mjs'
+import {capabilitiesOfVersion, cliCapabilities, listedCapabilities} from '../src/capabilities.mjs'
 import {maxImageBytes, publishTarget, repositoryDirectory, subjectProblem} from '../src/publish-target.mjs'
 import {cliCandidates} from '../src/pull-request/lib.mjs'
 import {releaseSignerPattern} from '../src/release.mjs'
@@ -1892,57 +1894,115 @@ test('max-width caps each snapshot with --max-width when set, and passes nothing
   for (const bad of ['0', '-5', '12.5', '1e3', '0800', '1600px', 'wide']) {
     assert.throws(() => maxWidthInput(bad), /^Error: max-width must be a positive whole number of CSS pixels/u, bad)
   }
-  const drawn = async (options, respond = () => ({status: 0, stderr: ''})) => {
+  const current = new Set(['color-mode', 'color-modes', 'max-width'])
+  const drawn = async (options, capabilities = current) => {
     const calls = []
     const runs = await drawColorModes(
       'out',
       'files',
       args => {
         calls.push(args)
-        return respond(args)
+        return {status: 0, stderr: ''}
       },
-      options,
+      {...options, capabilities},
     )
     return {calls, runs}
   }
   // Empty: nothing is added, so a CLI from before --max-width draws as it did.
   const hugging = await drawn({})
   assert.deepEqual(hugging.calls, [['--png', path.join('out', 'files.png'), '--color-mode', 'light,dark']])
-  assert.deepEqual((await drawn(undefined)).calls, hugging.calls)
-  // Set: every run is capped, the one-color-mode runs of a CLI from before --theme light,dark too.
+  assert.deepEqual((await drawn({maxWidth: undefined}, new Set(['color-mode', 'color-modes']))).calls, hugging.calls)
+  // Set: every run is capped, the one-color-mode runs of a CLI from before --color-mode light,dark too.
   const capped = await drawn({maxWidth: '1600'})
   assert.deepEqual(capped.calls, [['--png', path.join('out', 'files.png'), '--color-mode', 'light,dark', '--max-width', '1600']])
-  // A CLI from before --color-mode named it --theme: the same run again, with --theme.
-  const refusesColorMode = args =>
-    args.includes('--color-mode') ? {status: 2, stderr: "error: unexpected argument '--color-mode' found\n"} : {status: 0, stderr: ''}
-  const named = await drawn({maxWidth: '1600'}, refusesColorMode)
-  assert.deepEqual(named.calls.slice(1), [['--png', path.join('out', 'files.png'), '--theme', 'light,dark', '--max-width', '1600']])
+  // A CLI from before --color-mode (it doesn't list `color-mode`) named it --theme.
+  const named = await drawn({maxWidth: '1600'}, new Set(['color-modes', 'max-width']))
+  assert.deepEqual(named.calls, [['--png', path.join('out', 'files.png'), '--theme', 'light,dark', '--max-width', '1600']])
   assert.deepEqual(
     named.runs.map(run => [run.colorModes, run.result.status]),
     [[['light', 'dark'], 0]],
   )
-  // A CLI from before two color modes in one run, which came before --color-mode, refuses both.
-  const refusesBoth = args => {
-    if (args.includes('--color-mode')) return refusesColorMode(args)
-    else if (args.includes('light,dark')) return {status: 2, stderr: "error: invalid value 'light,dark' for '--theme <THEME>'\n"}
-    else return {status: 0, stderr: ''}
-  }
-  const older = await drawn({maxWidth: '1600'}, refusesBoth)
+  // A CLI from before two color modes in one run draws each on its own.
+  const older = await drawn({maxWidth: '1600'}, new Set(['max-width']))
   assert.deepEqual(
-    older.calls.filter(args => args.includes('--theme') && !args.includes('light,dark')).map(args => args.slice(-3)),
+    older.calls.map(args => args.slice(-4)),
     [
-      ['light', '--max-width', '1600'],
-      ['dark', '--max-width', '1600'],
+      ['--theme', 'light', '--max-width', '1600'],
+      ['--theme', 'dark', '--max-width', '1600'],
     ],
   )
-  // A CLI from before --max-width refuses it: the error names the input to change.
-  const unknown = await drawn({maxWidth: '1600'}, () => ({
-    status: 2,
-    stderr: "error: unexpected argument '--max-width' found\n\nUsage: projections show [OPTIONS]\n",
-  }))
+  // A CLI from before --max-width isn't run: the error names the input to change.
+  const unknown = await drawn({maxWidth: '1600'}, new Set(['color-mode', 'color-modes']))
+  assert.deepEqual(unknown.calls, [])
   assert.equal(unknown.runs.length, 1)
   assert.equal(unknown.runs[0].result.status, 2)
   assert.match(unknown.runs[0].result.stderr, /^projections: this CLI doesn't know --max-width: .*leave the max-width input empty\n$/u)
+  // A CLI that writes its notes to a file is given one, and the run's notes are what it wrote there.
+  const noting = await drawColorModes(
+    'out',
+    'files',
+    args => {
+      const file = args[args.indexOf('--notes') + 1]
+      writeFileSync(file, JSON.stringify({format: 'projections.notes', version: 0, notes: [{severity: 'note', message: ' Withheld '}]}))
+      return {status: 0, stderr: 'projections: warning: not read from here\n'}
+    },
+    {capabilities: new Set([...current, 'notes-file'])},
+  )
+  assert.deepEqual(noting[0].result.notes, [{severity: 'note', message: 'Withheld'}])
+  // One from before that has none: its stderr is for people.
+  assert.deepEqual(hugging.runs[0].result.notes, [])
+})
+
+test('the CLI is asked what it can do, and a CLI from before that list has what its release had', () => {
+  const listed = {format: 'projections.version', version: 0, cli: '0.17.0', capabilities: ['locale', 'notes-file'], helpers: []}
+  assert.deepEqual(listedCapabilities(JSON.stringify(listed)), ['locale', 'notes-file'])
+  assert.equal(listedCapabilities('projections 0.16.0\n'), undefined)
+  assert.equal(listedCapabilities(JSON.stringify({format: 'projections.error'})), undefined)
+  assert.deepEqual(capabilitiesOfVersion('projections 0.6.0').toSorted(), [])
+  assert.deepEqual(capabilitiesOfVersion('projections 0.11.2').toSorted(), [
+    'apng',
+    'color-modes',
+    'max-width',
+    'pr-artifact-art',
+    'renderer-bundle',
+  ])
+  assert.ok(capabilitiesOfVersion('projections 0.16.0').includes('image-themes'))
+  assert.ok(!capabilitiesOfVersion('projections 0.16.0').includes('locale'), 'newer than the list: never had')
+  assert.ok(capabilitiesOfVersion('projections 0.17.0-dev.abc1234').includes('color-mode'))
+  const asked = []
+  const run = (command, args) => {
+    asked.push(args)
+    return {stdout: args.includes('--json') ? 'projections 0.14.0\n' : 'projections 0.14.0\n'}
+  }
+  const capabilities = cliCapabilities('/an/old/projections', run)
+  assert.ok(capabilities.has('apng-color-modes') && !capabilities.has('color-mode'))
+  assert.equal(cliCapabilities('/an/old/projections', run), capabilities, 'asked once')
+  assert.deepEqual(asked, [['--version', '--json'], ['--version']])
+})
+
+test('notes are read from the file --notes names, not from stderr', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'projections-notes-test-'))
+  const file = path.join(directory, 'notes.json')
+  assert.deepEqual(readNotes(file), [], 'none written')
+  writeFileSync(
+    file,
+    JSON.stringify({
+      format: 'projections.notes',
+      version: 0,
+      notes: [
+        {severity: 'note', message: 'The custom renderer is withheld'},
+        {severity: 'warning', message: 'The image draws the files projection at 40% of its size'},
+        {severity: 'shout', message: 'not a severity'},
+      ],
+    }),
+  )
+  assert.deepEqual(readNotes(file), [
+    {severity: 'note', message: 'The custom renderer is withheld'},
+    {severity: 'warning', message: 'The image draws the files projection at 40% of its size'},
+  ])
+  writeFileSync(file, 'not json')
+  assert.deepEqual(readNotes(file), [])
+  rmSync(directory, {recursive: true, force: true})
 })
 
 test('snapshots: listed IDs, file names, what each projection renders, and where snapshots may be committed', () => {
@@ -1951,16 +2011,6 @@ test('snapshots: listed IDs, file names, what each projection renders, and where
   assert.throws(() => snapshotIds('../x'), /invalid projection ID/u)
   assert.throws(() => snapshotIds(Array.from({length: 21}, (_, index) => `p${index}`).join(',')), /at most 20/u)
   assert.equal(snapshotName('files', 'dark'), 'files.dark.png')
-  assert.deepEqual(
-    snapshotNotes(
-      'projections: note: The custom renderer is withheld\r\nprojections: warning: The image draws the files projection at 40% of its size\nWrote files.png\n',
-    ),
-    [
-      {severity: 'note', message: 'The custom renderer is withheld'},
-      {severity: 'warning', message: 'The image draws the files projection at 40% of its size'},
-    ],
-  )
-  assert.deepEqual(snapshotNotes(''), [])
   // Each listed projection's extraction of the projected commit renders once; the rest are skipped, saying why.
   const merge = {kind: 'pull-request', number: 7, base: repeatedSha('a'), head: repeatedSha('b'), revision: repeatedSha('e')}
   const manifest = {

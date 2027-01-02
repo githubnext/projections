@@ -29,9 +29,18 @@ allow:
   - path: packages/host/inspector/src/sweep/thumbnails.tsx
     count: 1
     reason: Serializes thumbnail fetches; each cell's promise still rejects, while the queue ignores failures.
-  - path: packages/integrations/copilot-canvas/extension.mjs
+  - path: packages/integrations/github-action/src/capabilities.mjs
     count: 1
-    reason: Reads the last viewer from the canvas record; corrupt data is treated as none.
+    reason: Reads what `--version --json` printed; a CLI from before that document prints its version instead, which isn't JSON, and then its version decides.
+  - path: packages/integrations/github-action/src/pull-request/comparison-failure.mjs
+    count: 1
+    reason: Reads the projections.error a failed compare printed; a run that printed none (it crashed, or was killed) has no report, and what it said is shown instead.
+  - path: packages/integrations/vscode/src/new-projection-cli.ts
+    count: 1
+    reason: Reads the JSON a projections command printed; text that isn't JSON is no document, which its caller reports as a failure.
+  - path: packages/integrations/copilot-canvas/extension.mjs
+    count: 2
+    reason: Reads the last viewer from the canvas record, where corrupt data is treated as none; and what `--version --json` printed, where a CLI from before that document prints its version instead, which isn't JSON, and then its version decides.
   - path: packages/integrations/vscode/src/cli-facts.ts
     count: 3
     reason: Optional facts the CLI gives (changed files, a scope's identity, a pair's commits); when it can't say (outside a repository, an unknown ref), the tab counts no files, can't mark its result current by scope, or names no commit.

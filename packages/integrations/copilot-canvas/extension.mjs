@@ -38,6 +38,35 @@ function run(args, cwd, timeout = 300_000) {
   })
 }
 
+/** The release that named the color mode `--color-mode`, for a CLI from before `--version --json` lists what it can do. */
+const colorModeRelease = [0, 15]
+
+/** The capabilities a `projections.version` document printed in `text` lists, or undefined when it isn't one. */
+function listedCapabilities(text) {
+  let document
+  try {
+    document = JSON.parse(text)
+  } catch {
+    return undefined
+  }
+  return document?.format === 'projections.version' && Array.isArray(document.capabilities) ? document.capabilities : undefined
+}
+
+/**
+ * Whether the CLI names the color mode `--color-mode` (decision 0234: asked, never read from a refusal's words): its
+ * `--version --json` lists `color-mode`, or, from a CLI from before that list, which prints only its version, that
+ * version is `colorModeRelease` or later. One whose version it can't read is taken to be current.
+ */
+async function takesColorMode(cwd) {
+  const {stdout} = await run(['--version', '--json'], cwd)
+  const listed = listedCapabilities(stdout)
+  if (listed) return listed.includes('color-mode')
+  const [, major, minor] = /(\d+)\.(\d+)\.\d+/u.exec(stdout) ?? []
+  if (major === undefined) return true
+  else if (Number(major) !== colorModeRelease[0]) return Number(major) > colorModeRelease[0]
+  else return Number(minor) >= colorModeRelease[1]
+}
+
 /**
  * What the CLI says of a directory, from `projections mcp` started there (with `root`, `--root PROJECT`, for an action
  * that names its project): the tools' schemas and descriptions (its
@@ -181,30 +210,25 @@ async function call({cwd, root}, name, input, themes) {
       if (!names.length && typeof input.theme === 'string') names = (await describe(cwd, root)).themes
       const theme = screenshotTheme(input, names)
       const colorMode = typeof input.colorMode === 'string' ? input.colorMode : undefined
-      // The color mode is `--color-mode`, which a CLI from before it refuses before doing anything, having named it
-      // `--theme`; such a CLI draws in no theme but its own, so a screenshot asking for one fails rather than drawing
-      // without it.
-      const screenshot = flag =>
-        run(
-          [
-            ...root,
-            'view',
-            'screenshot',
-            '--out',
-            out,
-            ...options(input, keys),
-            ...(colorMode ? [flag, colorMode] : []),
-            ...(theme ? ['--theme', theme] : []),
-          ],
-          cwd,
-        )
-      let shot = await screenshot('--color-mode')
-      if (shot.code === 2 && /unexpected argument '--color-mode'/u.test(shot.stderr ?? '')) {
-        if (theme) {
-          throw new CanvasError('projections_failed', 'This Projections CLI draws no theme in screenshots: update it to draw in one')
-        }
-        shot = await screenshot('--theme')
+      // The color mode is `--color-mode`; a CLI from before it named it `--theme`, and draws in no theme but its own, so
+      // a screenshot asking for one fails rather than drawing without it.
+      const current = await takesColorMode(cwd)
+      if (!current && theme) {
+        throw new CanvasError('projections_failed', 'This Projections CLI draws no theme in screenshots: update it to draw in one')
       }
+      const shot = await run(
+        [
+          ...root,
+          'view',
+          'screenshot',
+          '--out',
+          out,
+          ...options(input, keys),
+          ...(colorMode ? [current ? '--color-mode' : '--theme', colorMode] : []),
+          ...(theme ? ['--theme', theme] : []),
+        ],
+        cwd,
+      )
       if (shot.code !== 0) throw new CanvasError('projections_failed', failure(shot))
       const data = (await readFile(out)).toString('base64')
       return {

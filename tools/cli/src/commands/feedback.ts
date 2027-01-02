@@ -10,6 +10,7 @@ import {arrayOf, either, isNumber, isString, optional, parseJson, shape} from '.
 
 /** `gh issue list --json number,title,url`. */
 const isIssueList = arrayOf(shape({number: isNumber, title: isString, url: isString}))
+const isLabelList = arrayOf(shape({name: isString}))
 
 /** The package.json fields feedback reads: the version and where the repository is. */
 const isManifest = shape({version: optional(isString), repository: optional(either(isString, shape({url: optional(isString)})))})
@@ -111,6 +112,11 @@ export function feedbackReport(root: string, options: FeedbackOptions) {
       ],
     }
   }
+  // Whether the repository has the label, asked before filing: never told from the words gh refuses it in.
+  const labelled = gh(root, ['label', 'list', '--repo', repository, '--search', FEEDBACK_LABEL, '--json', 'name'])
+  const hasLabel =
+    labelled.ok &&
+    parseJson(labelled.stdout || '[]', isLabelList, '`gh label list --json name`').some(label => label.name === FEEDBACK_LABEL)
   const create = (labels: boolean) =>
     gh(root, [
       'issue',
@@ -123,12 +129,8 @@ export function feedbackReport(root: string, options: FeedbackOptions) {
       draft.body,
       ...(labels ? ['--label', FEEDBACK_LABEL] : []),
     ])
-  let created = create(true)
-  let note: string | undefined
-  if (!created.ok && /label/iu.test(created.stderr)) {
-    created = create(false)
-    note = `The ${FEEDBACK_LABEL} label doesn't exist in ${repository}; filed without it.`
-  }
+  const created = create(hasLabel)
+  const note = hasLabel ? undefined : `The ${FEEDBACK_LABEL} label doesn't exist in ${repository}; filed without it.`
   if (!created.ok) {
     return {
       status: 'url' as const,

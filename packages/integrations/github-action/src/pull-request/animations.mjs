@@ -3,8 +3,8 @@
 import {copyFileSync, mkdtempSync, readFileSync, rmSync, statSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
-import {drawInColorModes, predatesAnimation, predatesBothColorModes, sha256, snapshotColorModes} from '../lib.mjs'
-import {explainMaxWidth, maxWidthArguments} from '../max-width.mjs'
+import {drawInColorModes, noting, sha256, snapshotColorModes} from '../lib.mjs'
+import {sized} from '../max-width.mjs'
 import {maxImageBytes, maxImagesBytes} from '../publish-target.mjs'
 import {animationName, annotation, keepNotes, maxAnimationSeconds, colorModes} from './lib.mjs'
 
@@ -17,41 +17,35 @@ const overrun = `it was still recording at the end of its share of the compariso
 
 /**
  * Draws the playback of the comparison `id` in every color mode (`snapshotColorModes`) into `directory`, as one looping animated
- * PNG each at its `animationName`, by calling `run` with the `show` options that say what to draw where: once with
- * `--color-mode light,dark` (`drawInColorModes`), which records the playback on one page in each color mode (writing `--apng <id>.animated.png` as
- * each color mode's `recordedAnimationName`, which the caller renames to its `animationName`), or, with a CLI from before that (it
- * refuses two color modes for --apng, `predatesBothColorModeAnimations`), once for each color mode (`--apng FILE --color-mode MODE`),
- * with the same `maxWidth` as `drawColorModes`. A CLI from before `--apng` refuses it before doing anything
- * (`predatesAnimation`), and nothing more is tried. Returns each run's `{colorModes, result}`.
+ * PNG each at its `animationName`, by calling `run` with the `show` options that say what to draw where: once with both
+ * color modes (`drawInColorModes`), which records the playback on one page in each (writing `--apng <id>.animated.png` as
+ * each color mode's `recordedAnimationName`, which the caller renames to its `animationName`), or, with a CLI that can't
+ * (it lacks `apng-color-modes`, `capabilities.mjs`), once for each color mode (`--apng FILE --color-mode MODE`), with
+ * the same `maxWidth` as `drawColorModes`. Returns each run's `{colorModes, result}`.
  * @param {string} directory
  * @param {string} id
  * @param {(drawing: string[]) => any} run
- * @param {{maxWidth?: string}} [options]
+ * @param {{maxWidth?: string, capabilities: ReadonlySet<string>}} options
  */
-async function drawAnimations(directory, id, run, {maxWidth} = {}) {
-  const sizing = maxWidthArguments(maxWidth)
-  const draw = async drawing => explainMaxWidth(await run([...drawing, ...sizing]))
-  const both = await drawInColorModes(draw, ['--apng', path.join(directory, `${id}.animated.png`)], snapshotColorModes.join(','))
-  if (!predatesBothColorModeAnimations(both)) return [{colorModes: snapshotColorModes, result: both}]
+async function drawAnimations(directory, id, run, {maxWidth, capabilities}) {
+  const draw = sized(noting(run, capabilities), maxWidth, capabilities)
+  if (capabilities.has('apng-color-modes')) {
+    const both = await drawInColorModes(
+      draw,
+      ['--apng', path.join(directory, `${id}.animated.png`)],
+      snapshotColorModes.join(','),
+      capabilities,
+    )
+    return [{colorModes: snapshotColorModes, result: both}]
+  }
   console.log('This CLI records one color mode a run, so each color mode is recorded on its own')
   const runs = []
   for (const colorMode of snapshotColorModes) {
-    const result = await drawInColorModes(draw, ['--apng', path.join(directory, animationName(id, colorMode))], colorMode)
+    const result = await drawInColorModes(draw, ['--apng', path.join(directory, animationName(id, colorMode))], colorMode, capabilities)
     runs.push({colorModes: [colorMode], result})
     if (result.status !== 0) break
   }
   return runs
-}
-
-/**
- * Whether a CLI run refused `--apng FILE --theme light,dark`, as a CLI from before recording both color modes in one run
- * does: one that takes two color modes for stills but one for --apng (`--frames and --apng draw one --theme`), or one from
- * before two color modes at all (`predatesBothColorModes`). See `drawAnimations`.
- */
-function predatesBothColorModeAnimations(result) {
-  return (
-    predatesBothColorModes(result) || (result.status === 1 && /--frames and --apng draw one --theme/u.test(String(result.stderr ?? '')))
-  )
 }
 
 /**
@@ -69,10 +63,11 @@ function recordedAnimationName(id, colorMode) {
  * as its images are drawn (lib.mjs's `drawAnimations`): `{animations}`, both color modes' (each with the `bytes`
  * publishedAnimations weighs) or none, as one color mode alone would show the other color mode's readers the wrong one. What
  * the CLI said is added to `notes`, and why it couldn't, which is warned about. `{refused: true}` when the CLI is from
- * before --apng.
- * @param {{maxWidth?: string, notes: string[], failure: (result: any) => string, deadline: number}} options
+ * before --apng (it lacks `apng`, `capabilities.mjs`), which isn't run.
+ * @param {{maxWidth?: string, capabilities: ReadonlySet<string>, notes: string[], failure: (result: any) => string, deadline: number}} options
  */
 async function recordAnimations(directory, id, show, options) {
+  if (!options.capabilities.has('apng')) return {animations: [], refused: true}
   // Recorded apart, so its files never meet another projection's, whose names its own intermediate names can be.
   const staging = mkdtempSync(path.join(tmpdir(), 'projections-recording-'))
   try {
@@ -83,12 +78,11 @@ async function recordAnimations(directory, id, show, options) {
 }
 
 /** recordAnimations, recorded into `staging` and copied into `directory` only once every color mode is recorded. */
-async function recordAnimationsIn(staging, directory, id, show, {maxWidth, notes, failure, deadline}) {
+async function recordAnimationsIn(staging, directory, id, show, {maxWidth, capabilities, notes, failure, deadline}) {
   const animations = []
   // At least a millisecond: a timeout of 0 is none at all.
   const bounded = drawing => show(drawing, {timeout: Math.max(1, Math.ceil(deadline - performance.now()))})
-  for (const {colorModes: recorded, result} of await drawAnimations(staging, id, bounded, {maxWidth})) {
-    if (predatesAnimation(result)) return {animations: [], refused: true}
+  for (const {colorModes: recorded, result} of await drawAnimations(staging, id, bounded, {maxWidth, capabilities})) {
     if (result.status !== 0) {
       // Whether the timeout stopped it, as the run says: a timer can fire a little before the clock reaches the deadline.
       const message = result.timedOut ? overrun : failure(result)
@@ -96,7 +90,7 @@ async function recordAnimationsIn(staging, directory, id, show, {maxWidth, notes
       notes.push(`Couldn't animate it: ${message}`)
       break
     }
-    keepNotes(id, result.stderr, notes)
+    keepNotes(id, result.notes, notes)
     for (const colorMode of recorded) {
       // A run that recorded every color mode wrote each beside the file it was given (`recordedAnimationName`).
       const file = recorded.length > 1 ? recordedAnimationName(id, colorMode) : animationName(id, colorMode)
@@ -120,7 +114,7 @@ export function animatesProjection(projection) {
  * among the `sharing` projections still to record, this one included, so time one doesn't use goes to those after it.
  * None starts once the run has spent all of it, which a note says, and one still recording at the end of its share is
  * stopped, so the stills are written in time. `{refused}` when the CLI is from before --apng, and the `seconds` it took.
- * @param {{maxWidth?: string, notes: string[], failure: (result: any) => string, spent: number, sharing?: number}} options
+ * @param {{maxWidth?: string, capabilities: ReadonlySet<string>, notes: string[], failure: (result: any) => string, spent: number, sharing?: number}} options
  */
 export async function animateProjection(directory, projection, show, {sharing = 1, ...options}) {
   if (!animatesProjection(projection)) return {seconds: 0}
@@ -141,7 +135,7 @@ export async function animateProjection(directory, projection, show, {sharing = 
  * is left, and what one doesn't use goes to those after it, so the first can't spend the time of the rest. Each
  * projection keeps its `notes`. A CLI from before --apng records none after the first (`refuse` says so). Returns the
  * seconds they took together.
- * @param {{show: (recording: any) => Function, refuse: () => void, maxWidth?: string, failure: (result: any) => string}} options
+ * @param {{show: (recording: any) => Function, refuse: () => void, maxWidth?: string, capabilities: ReadonlySet<string>, failure: (result: any) => string}} options
  */
 export async function animateProjections(directory, recordings, {show, refuse, ...options}) {
   let seconds = 0

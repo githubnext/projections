@@ -8,12 +8,10 @@ import {
   agentPrompt,
   customItems,
   definitionDirectory,
-  failureMessage,
   freeId,
   identifierPattern,
   idProblem,
   initArguments,
-  initFailure,
   languageItems,
   parseExtractors,
   parseRenderers,
@@ -21,6 +19,7 @@ import {
   startItems,
   writesExtractor,
 } from '../src/new-projection-model.ts'
+import {errorReport, failureMessage, initDocument, initFailure} from '../src/new-projection-cli.ts'
 
 // As `projections extractor list --json` and `GET /api/renderers` list them (abridged).
 const extractors = parseExtractors({
@@ -190,28 +189,40 @@ test('IDs are checked against the definition schema the CLI validates with, and 
   assert.equal(freeId('packages', taken), 'packages-2')
 })
 
-test('failures are recognized so the error can offer their fix', () => {
+test("failures are recognized by their report's code so the error can offer their fix, never by its words", () => {
+  const report = (code, message) => JSON.stringify({format: 'projections.error', version: 0, error: {code, message, diagnostics: []}})
+  assert.deepEqual(errorReport(report('PROJECTION_EXISTS', 'Projection deps already has files')), {
+    code: 'PROJECTION_EXISTS',
+    message: 'Projection deps already has files',
+  })
+  assert.equal(errorReport('projections: Projection deps already exists at x'), undefined)
+  assert.equal(initFailure('PROJECTION_EXISTS'), 'exists')
+  assert.equal(initFailure('LANGUAGE_REQUIRED'), 'language')
+  assert.equal(initFailure('ERROR'), 'other')
+  assert.equal(initFailure(undefined), 'other')
+  // Without a report, what's shown is its error line, for display alone.
   assert.equal(
     failureMessage('warning: x\nError: Projection deps already exists at .github/projections/deps/projection.json\n'),
     'Projection deps already exists at .github/projections/deps/projection.json',
   )
-  assert.equal(initFailure('Projection deps already has files, so nothing was written: a. Choose another ID, or edit them'), 'exists')
-  assert.equal(initFailure("Choose the extractor's language with --language node, python or go."), 'language')
-  assert.equal(initFailure('Unknown extractor x'), 'other')
 })
 
-test("the agent's prompt is the one projections init printed, with what the person described", () => {
-  const printed = [
-    'Created:',
-    '  .github/projections/flags/projection.json',
-    '',
-    'Ask your coding agent:',
-    '  Build the "flags" projection in this repository so it shows <what this projection should show>. Start from the scaffold.',
-    '',
-  ].join('\n')
+test("the agent's prompt is the one projections init gave, with what the person described", () => {
+  const printed = JSON.stringify({
+    format: 'projections.init',
+    version: 0,
+    created: ['.github/projections/flags/projection.json'],
+    updated: [],
+    kept: [],
+    prompt: 'Build the "flags" projection in this repository so it shows <what this projection should show>. Start from the scaffold.',
+    text: 'Created:\n  .github/projections/flags/projection.json\n',
+  })
+  const {prompt, text} = initDocument(printed)
+  assert.match(text, /^Created:/u)
   assert.equal(
-    agentPrompt(printed, 'the feature flags and the services that read them.', 'flags'),
+    agentPrompt(prompt, 'the feature flags and the services that read them.', 'flags'),
     'Build the "flags" projection in this repository so it shows the feature flags and the services that read them. Start from the scaffold.',
   )
   assert.match(agentPrompt('', 'routes', 'api'), /^Build the "api" projection in this repository so it shows routes\./u)
+  assert.throws(() => initDocument('Created:\n'), /no projections\.init document/u)
 })

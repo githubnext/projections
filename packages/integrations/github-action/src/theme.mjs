@@ -31,37 +31,25 @@ export function drawsInTheme(options) {
   return options.some(option => option === '--png' || option === '--apng' || option === '--html')
 }
 
-/** What a CLI from before themes for images lists after refusing a `--theme` value. */
-const oldThemeValues = '[possible values: light, dark]'
-
 /**
- * Whether a CLI run refused `theme` as `--theme`'s value because it predates themes for images: it took only color
- * modes there, split at commas, so it names only a seed's first comma-separated piece, and lists the two it takes. A
- * CLI that takes themes and refuses this one (an unknown name, a seed that isn't valid) says why instead, and that
- * refusal stands.
+ * The `--theme` that `show` draws in, from the `theme` input (`themeInput`): `drawing` runs `run` with a run's
+ * `options` and `--theme` when they draw something a theme colors (`drawsInTheme`). A CLI from before themes for images
+ * (it lacks `image-themes`, `capabilities.mjs`) is never given one: the first run that would have been calls
+ * `onRefused`, and every run draws in Projections' own theme.
+ * @param {string | undefined} text
+ * @param {ReadonlySet<string>} capabilities
+ * @param {{onRefused: () => void}} handlers
  */
-export function predatesImageThemes(result, theme) {
-  const refused = theme.split(',')[0]
-  const stderr = String(result.stderr ?? '')
-  return result.status === 2 && stderr.includes(`invalid value '${refused}' for '--theme`) && stderr.includes(oldThemeValues)
-}
-
-/**
- * The `--theme` that `show` draws in, from the `theme` input (`themeInput`), until a CLI refuses it: `drawing` runs
- * `run` with a run's `options` and `--theme` when they draw something a theme colors (`drawsInTheme`), and, when the
- * CLI refuses it (`predatesImageThemes`), calls `onRefused` and runs them again without it, as every later run is.
- */
-export function showTheme(text, {onRefused}) {
+export function showTheme(text, capabilities, {onRefused}) {
   const theme = themeInput(text)
   let given = theme !== undefined
   return {
-    async drawing(options, run) {
-      const themed = given && drawsInTheme(options) ? ['--theme', theme] : []
-      const result = await run([...options, ...themed])
-      if (!themed.length || !predatesImageThemes(result, theme)) return result
-      given = false
-      onRefused()
-      return run(options)
+    drawing(options, run) {
+      if (given && drawsInTheme(options) && !capabilities.has('image-themes')) {
+        given = false
+        onRefused()
+      }
+      return run([...options, ...(given && drawsInTheme(options) ? ['--theme', theme] : [])])
     },
   }
 }

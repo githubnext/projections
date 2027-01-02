@@ -1,5 +1,6 @@
 // The TypeScript files an extraction reads: those `inputs.sources` selects (files, folders or globs), or every TypeScript
 // file outside tests, dependencies and build output.
+import {PathOutsideRepositoryError} from '../../extractor/paths.ts'
 import {MPEG_TS_PACKET_BYTES, MPEG_TS_PACKETS_CHECKED, MPEG_TS_SYNC_BYTE} from './constants.ts'
 import {failing, RoutesFailure} from './failure.ts'
 import {checkSources} from './options.ts'
@@ -122,7 +123,7 @@ function present(revision: Listed, trimmed: string): boolean {
     exists = revision.exists(trimmed)
   } catch (error) {
     // Out of the repository: the anchor's own refusal says so.
-    if (error instanceof RangeError && error.message.startsWith('Path must stay within the repository')) revision.subjectExists(trimmed)
+    if (error instanceof PathOutsideRepositoryError) revision.subjectExists(trimmed)
     throw error
   }
   revision.subjectFound(trimmed, exists)

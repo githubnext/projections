@@ -14,13 +14,21 @@ const segments = (path: string) => path.split(process.platform === 'win32' ? /[\
 const leavesAtOnce = (path: string) =>
   path.includes('\0') || (path !== '' && separates(path.charAt(0))) || (process.platform === 'win32' && path.includes(':'))
 
+/** A path that would leave the repository, which `repositoryPath` refuses: a caller tells it by its class, never its words. */
+export class PathOutsideRepositoryError extends RangeError {
+  constructor(path: string) {
+    super(`Path must stay within the repository: ${path}`)
+    this.name = 'PathOutsideRepositoryError'
+  }
+}
+
 /**
  * `relative`, a path in the project `project` (repository-relative, `""` for the repository's root), as a
  * repository-relative `/`-separated path, joined lexically: `.` and empty segments drop, and each `..` climbs one
  * directory, out of the project if it must, but never out of the repository.
  */
 export function repositoryPath(project: string, relative: string): string {
-  const outside = () => new RangeError(`Path must stay within the repository: ${relative}`)
+  const outside = () => new PathOutsideRepositoryError(relative)
   if (leavesAtOnce(project) || leavesAtOnce(relative)) throw outside()
   const parts: string[] = []
   for (const part of [...segments(project), ...segments(relative)]) {

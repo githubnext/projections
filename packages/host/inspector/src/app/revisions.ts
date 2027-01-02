@@ -57,20 +57,17 @@ export function choiceLabel(ref: string, document: ExtractionDocument, revisions
 }
 /** The CLI's message saying an extraction was supplied as extractor output, by its ID (`packages/cli/messages/en.json`). */
 const suppliedOutputId = 'cli.supplied-output'
-/** How that message's English starts: an extraction saved before `limitationEntries` is read by it. */
-const suppliedPrefix = 'Supplied as extractor output in '
 type Provenance = ExtractionDocument['provenance']
 
-/** The file its limitations say a supplied extraction came from: its entries' words name it, else older English does. */
+/**
+ * The file its limitation entries' words say a supplied extraction came from (decision 0234: never its English).
+ * An extraction saved before those entries names none.
+ */
 function suppliedPath(provenance: Provenance): string | undefined {
-  const entries = provenance.limitationEntries
-  if (entries) {
-    // Any of an entry's messages may say it.
-    const file = entries.flatMap(entry => entry.words ?? []).find(word => word.id === suppliedOutputId)?.args.file
-    return typeof file === 'string' ? file : undefined
-  }
-  const limitation = provenance.limitations?.find(text => text.startsWith(suppliedPrefix))
-  return limitation?.slice(suppliedPrefix.length).split('; ')[0]
+  // Any of an entry's messages may say it.
+  const file = (provenance.limitationEntries ?? []).flatMap(entry => entry.words ?? []).find(word => word.id === suppliedOutputId)
+    ?.args.file
+  return typeof file === 'string' ? file : undefined
 }
 
 /**

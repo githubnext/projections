@@ -15,19 +15,19 @@ export function maxWidthInput(text) {
   return value
 }
 
-/** The `show` options that cap an image's width at `maxWidth` (`maxWidthInput`): none when it's undefined. */
-export function maxWidthArguments(maxWidth) {
-  return maxWidth ? ['--max-width', maxWidth] : []
-}
+/** What a run that can't cap an image's width (`sized`) fails with: what to do about the `max-width` input. */
+const unsized = "projections: this CLI doesn't know --max-width: install a newer release, or leave the max-width input empty\n"
 
 /**
- * A CLI run, with the error of a CLI from before `--max-width` (which refuses the option before doing anything) said
- * as what to do about the `max-width` input.
+ * `run`, each run capping an image's width at `maxWidth` (`maxWidthInput`) with `--max-width`: unchanged when it's
+ * undefined. A CLI from before that option (it lacks `max-width`, `capabilities.mjs`) isn't run: each run fails with
+ * what to do about the input.
+ * @param {(drawing: string[]) => any} run
+ * @param {string | undefined} maxWidth
+ * @param {ReadonlySet<string>} capabilities
  */
-export function explainMaxWidth(result) {
-  if (result.status !== 2 || !/unexpected argument '--max-width'/u.test(String(result.stderr ?? ''))) return result
-  return {
-    ...result,
-    stderr: "projections: this CLI doesn't know --max-width: install a newer release, or leave the max-width input empty\n",
-  }
+export function sized(run, maxWidth, capabilities) {
+  if (!maxWidth) return run
+  if (!capabilities.has('max-width')) return async () => ({status: 2, stdout: '', stderr: unsized, notes: []})
+  return drawing => run([...drawing, '--max-width', maxWidth])
 }

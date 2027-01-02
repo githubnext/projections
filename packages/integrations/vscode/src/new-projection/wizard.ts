@@ -1,19 +1,24 @@
 import * as vscode from 'vscode'
 import {execFile} from 'node:child_process'
 import type {NewProjectionHost} from '../new-projection.js'
-import {failureMessage} from '../new-projection-model.js'
+import {errorReport, failureMessage} from '../new-projection-cli.js'
 import {ensureExecutable, resolveCli} from '../runner/cli.js'
 import {wizardOutputBytes} from '../constants.ts'
 
 export const title = 'New projection'
 
-/** A CLI run that failed: its message, and whether the executable is missing. */
+/**
+ * A CLI run that failed: its message, whether the executable is missing, and the code of the failure report it printed
+ * when run with `--json` (`projections.error`), which says what failed.
+ */
 export class CliError extends Error {
   readonly missing: boolean
+  readonly code: string | undefined
 
-  constructor(message: string, missing: boolean) {
+  constructor(message: string, missing: boolean, code?: string) {
     super(message)
     this.missing = missing
+    this.code = code
   }
 }
 
@@ -65,12 +70,10 @@ export class Wizard {
         }
         const missing = (error as NodeJS.ErrnoException).code === 'ENOENT'
         if (stderr.trim()) this.host.output.error(stderr.trim())
-        reject(
-          new CliError(
-            missing ? `The projections CLI isn't installed: ${executable} was not found.` : failureMessage(stderr || error.message),
-            missing,
-          ),
-        )
+        const report = errorReport(stdout)
+        if (missing) reject(new CliError(`The projections CLI isn't installed: ${executable} was not found.`, true))
+        else if (report) reject(new CliError(report.message, false, report.code))
+        else reject(new CliError(failureMessage(stderr || error.message), false))
       })
     })
   }

@@ -4,7 +4,7 @@
 // request. No dependencies; Node 20 or later.
 import {artifactContract} from '../artifact-contract.generated.mjs'
 import {pageSize} from '../github.mjs'
-import {artifactManifest, commitSha, markdownText, snapshotNotes} from '../lib.mjs'
+import {artifactManifest, commitSha, markdownText} from '../lib.mjs'
 import {noticeTexts} from '../notice-texts.mjs'
 import {compareTags} from '../release.mjs'
 import {shortened} from '../shortened.mjs'
@@ -264,8 +264,13 @@ export function comparisonNotices(comparison) {
   return notices.length ? notices.map(notice => String(notice).slice(0, maxNoticeText)) : undefined
 }
 
-/** Whether a comparison failed because the two sides were extracted with different definitions. */
-export const redefined = message => /different projection definitions/u.test(message ?? '')
+/**
+ * The option that leaves the Projections mark out of a pull request artifact page when `art` is off: none when it's on,
+ * or with a CLI from before the option (it lacks `pr-artifact-art`, capabilities.mjs), whose pages have no mark.
+ * @param {boolean} art
+ * @param {ReadonlySet<string>} capabilities
+ */
+export const prArtifactArtArguments = (art, capabilities) => (art || !capabilities.has('pr-artifact-art') ? [] : ['--no-pr-artifact-art'])
 
 /**
  * Whether a projection lacks a comparable extraction on one side.
@@ -308,11 +313,16 @@ export function listsImages(id, files, name) {
   return files === undefined || (Array.isArray(files) && files.every(valid))
 }
 
-/** Adds the notes and warnings the CLI printed drawing `id` to `notes`, once each, warning of its warnings. */
-export function keepNotes(id, stderr, notes) {
-  for (const note of snapshotNotes(stderr)) {
+/**
+ * Adds the notes and warnings the CLI gave drawing `id` (a run's `notes`, lib.mjs's `noting`) to `notes`, once each,
+ * warning of its warnings.
+ * @param {string} id
+ * @param {{severity: string, message: string}[] | undefined} said
+ * @param {string[]} notes
+ */
+export function keepNotes(id, said, notes) {
+  for (const note of said ?? []) {
     if (note.severity === 'warning') console.log(annotation('warning', `Projection ${id}`, note.message))
-    // The sandbox is the runner's own business.
-    if (!/sandbox is off/u.test(note.message) && !notes.includes(note.message)) notes.push(note.message)
+    if (!notes.includes(note.message)) notes.push(note.message)
   }
 }

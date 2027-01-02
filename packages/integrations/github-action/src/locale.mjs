@@ -35,31 +35,28 @@ export function takesLocale(value) {
   return typeof value === 'string' && isLocale(value)
 }
 
-/** Whether a CLI run refused `--locale`, as a CLI from before it does. */
-export function predatesLocale(result) {
-  return result.status === 2 && /unexpected argument '--locale'/u.test(String(result.stderr ?? ''))
-}
-
 /**
- * The `--locale` that `show` draws in, from the `locale` input (`localeInput`), until a CLI refuses it: `drawing` runs
- * `run` with a run's `options` and `--locale`, and, when the CLI refuses it (`predatesLocale`), calls `onRefused` and
- * runs them again without it, as every later run is. `locale` is the locale it draws in: undefined without one, or once
- * the CLI refused it.
+ * The `--locale` that `show` draws in, from the `locale` input (`localeInput`): `drawing` runs `run` with a run's
+ * `options` and `--locale`. A CLI from before it (it lacks `locale`, `capabilities.mjs`) is never given one: the first
+ * run calls `onRefused`, and every run draws as with no locale. `locale` is the locale it draws in: undefined without
+ * one, or with such a CLI.
+ * @param {string | undefined} text
+ * @param {ReadonlySet<string>} capabilities
+ * @param {{onRefused: () => void}} handlers
  */
-export function showLocale(text, {onRefused}) {
+export function showLocale(text, capabilities, {onRefused}) {
   const locale = localeInput(text)
   let given = locale !== undefined
   return {
     get locale() {
-      return given ? locale : undefined
+      return given && capabilities.has('locale') ? locale : undefined
     },
-    async drawing(options, run) {
-      if (!given) return run(options)
-      const result = await run([...options, '--locale', locale])
-      if (!predatesLocale(result)) return result
-      given = false
-      onRefused()
-      return run(options)
+    drawing(options, run) {
+      if (given && !capabilities.has('locale')) {
+        given = false
+        onRefused()
+      }
+      return run(given ? [...options, '--locale', locale] : options)
     },
   }
 }

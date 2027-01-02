@@ -38,23 +38,25 @@ test("a toolchain that is missing or too old is a reason the case can't run", ()
   )
 })
 
-test("a failure is the CLI's code, the extractor's summary and its first error, without where the whole error was written", () => {
+test("a failure is the CLI's code and the summary and first error the extractor reported, never its message's words", () => {
   const message =
-    "Extractor demo exited with exit status: 1: Go isn't installed. First: `go` didn't start. The whole error is in ~/.cache/projections/logs/2026-01-01T00-00-00Z-x-demo.log"
-  assert.deepEqual(failureOf({error: {code: 'EXTRACTOR_FAILED', message}}), {
+    "Extractor demo exited with exit status: 1: Go isn't installed. First: `go` didn't start. The whole error is in ~/.cache/x.log"
+  const failure = {summary: "Go isn't installed.", first: {message: "`go` didn't start."}}
+  assert.deepEqual(failureOf({error: {code: 'EXTRACTOR_FAILED', message, failure}}), {
     code: 'EXTRACTOR_FAILED',
     summary: "Go isn't installed.",
     first: "`go` didn't start.",
   })
-  assert.deepEqual(failureOf({error: {code: 'TRUST_REQUIRED', message: 'Explicit --trust is required'}}), {
-    code: 'TRUST_REQUIRED',
-    summary: 'Explicit --trust is required',
-  })
+  // A located first error is worded as the SDKs word it: where, its code, then its message.
+  const located = {summary: 'TypeScript reported 1 error.', first: {message: 'Cannot find name', path: 'src/a.ts', line: 3, code: 'TS2304'}}
+  assert.deepEqual(failureOf({error: {code: 'EXTRACTOR_FAILED', message, failure: located}}).first, 'src/a.ts:3 TS2304: Cannot find name')
+  // Without a reported failure, the code alone: the message is for people.
+  assert.deepEqual(failureOf({error: {code: 'TRUST_REQUIRED', message: 'Explicit --trust is required'}}), {code: 'TRUST_REQUIRED'})
 })
 
-test("warnings are those the extractor reported, among the document's limitations", () => {
-  const document = {provenance: {limitations: ['Local execution is not a sandbox.', 'The extractor warned: a.sql: skipped']}}
-  assert.deepEqual(warningsOf(document), ['a.sql: skipped'])
+test("warnings are those the extractor reported, among the document's limitation entries", () => {
+  // Limitations in English alone say nothing a case reads.
+  assert.deepEqual(warningsOf({provenance: {limitations: ['The extractor warned: a.sql: skipped']}}), [])
   const warned = {id: 'cli.extractor-warned', args: {warning: 'b.sql: skipped'}}
   const entries = [
     {message: 'Avertissement', words: [{id: 'cli.other', args: {}}, warned]},

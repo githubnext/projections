@@ -17,13 +17,29 @@ const moveIt = moveFlag === '1'
 const branch = 'last-known-good'
 if (!repo || !sha) throw new Error('GITHUB_REPOSITORY and HEAD_SHA are required')
 
+/** The HTTP status GitHub answers for what isn't there. */
+const notFound = 404
+
 /** Runs `gh api`, returning its parsed output, or undefined for a 404 when `missingOk`. */
 function api(args, {missingOk = false} = {}) {
   // Compare responses carry every changed file's patch: callers filter them to the status with --jq.
   const result = spawnSync('gh', ['api', ...args], {encoding: 'utf8', maxBuffer: 1 << 26})
   if (result.status === 0) return result.stdout.trim() ? JSON.parse(result.stdout) : undefined
-  if (missingOk && /HTTP 404|Not Found/u.test(result.stderr)) return undefined
+  if (missingOk && status(args) === notFound) return undefined
   throw new Error(`gh api ${args.join(' ')}: ${result.stderr.trim()}`)
+}
+
+
+/**
+ * The HTTP status GitHub answers `gh api` with `args` (without --jq, which would filter the status line out): the
+ * status line `--include` prints first (`HTTP/2.0 404 Not Found`), never gh's own words about it (decision 0234).
+ */
+function status(args) {
+  const filtered = args.indexOf('--jq')
+  const plain = filtered < 0 ? args : [...args.slice(0, filtered), ...args.slice(filtered + 2)]
+  const result = spawnSync('gh', ['api', '--include', ...plain], {encoding: 'utf8', maxBuffer: 1 << 26})
+  const [version, code] = (result.stdout ?? '').split('\n', 1)[0].split(' ')
+  return version?.startsWith('HTTP/') ? Number(code) : undefined
 }
 
 const report = []

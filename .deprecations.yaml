@@ -212,8 +212,6 @@ deprecations:
       - {path: packages/cli/src/limitation/mod.rs, contains: 'pub(crate) fn recorded'}
       - {path: packages/cli/src/limitation/read.rs, contains: SUPPLIED_PREFIX}
       - {path: packages/cli/src/runtime/limits.rs, contains: 'provenance["limitations"]'}
-      - {path: packages/host/inspector/src/app/revisions.ts, contains: suppliedPrefix}
-      - {path: tools/scripts/extractor-cases/outcome.mjs, contains: WARNED}
       - {path: docs/contracts/saved-documents.md, contains: limitationEntries}
 
   - id: comparison-notices-strings

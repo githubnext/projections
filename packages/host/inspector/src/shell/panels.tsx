@@ -28,8 +28,13 @@ const statusTone: Record<string, string> = {
   moved: 'pj:border-moved-border pj:bg-surface-raised pj:bg-linear-to-r pj:from-moved-muted pj:to-moved-muted pj:text-moved',
 }
 
-export function Empty({children}: {children: ReactNode}) {
-  return <p className={empty}>{children}</p>
+/** A panel with nothing to show, saying so; `extraction` marks one with no extraction loaded (`data-empty-state`). */
+export function Empty({children, extraction = false}: {children: ReactNode; extraction?: boolean}) {
+  return (
+    <p className={empty} data-empty-state={extraction ? '' : undefined}>
+      {children}
+    </p>
+  )
 }
 
 export function DiagnosticsList({diagnostics}: {diagnostics: readonly Diagnostic[]}) {
@@ -88,7 +93,7 @@ export function RawOutput({jobs}: {jobs: readonly InspectorJob[]}) {
 }
 
 export function ExtractionJson({choices}: {choices: readonly ExtractionChoice[]}) {
-  if (!choices.length) return <Empty>No extraction loaded.</Empty>
+  if (!choices.length) return <Empty extraction>No extraction loaded.</Empty>
   return (
     <div className={cn('pj:grid pj:min-w-0 pj:gap-3', choices.length > 1 && 'pj:lg:grid-cols-2')}>
       {choices.map(choice => (

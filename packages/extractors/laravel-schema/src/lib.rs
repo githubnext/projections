@@ -19,7 +19,7 @@ pub const ID: &str = "laravel-schema";
 const SCHEMA: &str = "database/v0";
 
 /// The built-in's program, which composes `GitHubNext\Projections\Laravel\Schema\LaravelSchema::defaults`. Interim, as
-/// the bridge that runs it is (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
+/// the bridge that runs it is (`docs/builtins/README.md#interim-bundling`).
 const PROGRAM: Program = Program {
     id: ID,
     libraries: &["laravel"],

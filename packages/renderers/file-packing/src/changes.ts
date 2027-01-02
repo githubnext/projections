@@ -184,8 +184,9 @@ export function changeText(part: ChangePart): string {
 }
 
 /**
- * How a status line words a status (one icon and one string, decision 0076): its parts joined (`statusLine`), or for a
- * modified item whose changes it names, its other parts joined, if any (`head`), before the changes (`modified`).
+ * How a status line words a status (one icon and one string, packages/renderers/README.md#change-marks): its parts
+ * joined (`statusLine`), or for a modified item whose changes it names, its other parts joined, if any (`head`), before
+ * the changes (`modified`).
  */
 export function lineStatus(
   parts: readonly StatusPart[],

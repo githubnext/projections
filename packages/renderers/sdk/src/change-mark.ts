@@ -1,5 +1,6 @@
 // The change marks the summary bars set before each change count (`ChangeMark`): the change's status icon, the kit's
-// `statusIcons`, in its bare variant (not encircled), never a text or text-like `+`, `−` or `~` (decision 0044).
+// `statusIcons`, in its bare variant (not encircled), never a text or text-like `+`, `−` or `~`
+// (packages/renderers/README.md#change-marks).
 import {createElement, type ReactNode} from 'react'
 import {changeMarkBox, changeMarkGap, changeMarkRise} from './constants.js'
 import {iconMaskStyle} from './icons.js'

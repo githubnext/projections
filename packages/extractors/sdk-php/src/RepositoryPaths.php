@@ -11,7 +11,7 @@ namespace GitHubNext\Projections\Extractor;
  * file by its path, and reads it only when Linux says the file it opened is at that path: a component swapped for a
  * link in between leads to a file at another path, and the read is refused. Other platforms can't say, so there a read
  * is refused (the SDK's README), unless the runner gave a copy with no links in it (`repository.linkFree.root`, decision
- * 0072), which is read by path on every platform.
+ * 0218), which is read by path on every platform.
  *
  * @internal
  */

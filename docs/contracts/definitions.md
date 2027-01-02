@@ -428,10 +428,11 @@ kind's `noun` and each field's `phrase`) are in its source language in
 `projection.json`. Viewers who read another language get them from the
 definition's catalogs: one file per language in its folder's `messages`
 directory, named after the language's BCP 47 locale tag (`messages/es.json`,
-`messages/pt-BR.json`, or with an extension, `messages/ar-u-nu-latn.json`), as
-[decision 0115](../../.decisions/0115-definition-catalogs-are-files-beside-it.md)
-settles. `projection.json` doesn't change, and a viewer reads the definition's
-own text wherever a catalog lacks a word.
+`messages/pt-BR.json`, or with an extension, `messages/ar-u-nu-latn.json`).
+Words are chosen only at the presentation edge
+([decision 0222](../../.decisions/0222-words-chosen-at-the-edge.md)):
+`projection.json` doesn't change, and a viewer reads the definition's own text
+wherever a catalog lacks a word.
 
 A catalog is a JSON object (its schema is
 [`definition-catalog/v0.json`](../reference/schemas/definition-catalog.md)).
@@ -479,3 +480,9 @@ the after extraction's, as they take its `presentation`. Like `presentation`,
 catalogs are outside the definition digest: words never keep two extractions
 from being compared, and a reused extraction records the current definition's
 catalogs.
+
+A view words the projection in its viewer's language, the browser's. An image is
+worded in the language `--locale` names, English without it. An `--html` or
+`--pr-artifact` page written with `--locale` keeps that language for every
+reader and carries only the catalogs it reads; one written without it follows
+its reader's browser.

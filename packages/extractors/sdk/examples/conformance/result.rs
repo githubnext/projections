@@ -1,4 +1,4 @@
-//! The result family (`.decisions/0070-extractor-result-file.md`): an extractor that prints around publishing its
+//! The result family (`docs/contracts/extractor-result.md`): an extractor that prints around publishing its
 //! extraction to the file the request names, run as a process of its own through [`serve`].
 
 use anyhow::{Context as _, Result, ensure};

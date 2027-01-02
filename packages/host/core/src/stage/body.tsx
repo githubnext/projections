@@ -21,6 +21,7 @@ import {UtilityArea} from './utility.js'
 import {SwipeHandle} from './swipe-handle.js'
 import {keptSection, useKeptPane, type PaneShape} from './kept-pane.js'
 import {chipInset} from '../constants.js'
+import type {RevisionFacts} from '../revision-label.js'
 
 /** What a pane shows while its renderer loads or after it fails, if anything: `ProjectionStage`'s `renderStatus`. */
 export type RenderStatus = ((pane: PaneState, side: Side | 'main') => ReactNode) | null | undefined
@@ -34,6 +35,7 @@ export function StageBody({
   projection,
   beforeLabel,
   afterLabel,
+  revisions,
   stackBelow,
   renderStatus,
   fill,
@@ -46,6 +48,8 @@ export function StageBody({
   projection: ProjectionController
   beforeLabel: ReactNode
   afterLabel: ReactNode
+  /** Each side's revision as data (`ProjectionStage`'s `revisions`), which its label draws. */
+  revisions: {before?: RevisionFacts | undefined; after?: RevisionFacts | undefined}
   stackBelow: number
   renderStatus: RenderStatus
   fill: boolean
@@ -210,6 +214,7 @@ export function StageBody({
       as: shape.mode === 'side-by-side' ? ('h3' as const) : ('span' as const),
       className: shape.mode === 'swipe' ? 'ph-swipe-label' : 'ph-pane-label',
       align,
+      revision: revisions[side],
     } as const
     if (chips) {
       // The chip starts where the renderer's content does: the stage inset the frame is given, less how far it bleeds.

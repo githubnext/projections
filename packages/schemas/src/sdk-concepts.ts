@@ -4,6 +4,8 @@ import type {SdkConcept} from './sdk.js'
 import {libraryConcepts} from './sdk-concepts-libraries.js'
 
 const scriptEntry = {gap: 'a script reads `request` and calls `result()`'}
+/** An SDK that doesn't yet resolve a path the definition declares apart from one the revision lists (#1787). */
+const declaredPathGap = {gap: 'not yet (#1787)'}
 
 /** Each shared concept and each SDK's names for it. */
 export const sdkConcepts: readonly SdkConcept[] = [
@@ -200,6 +202,21 @@ export const sdkConcepts: readonly SdkConcept[] = [
       elixir: ['Request.subject_matches?()'],
       php: ['Request::subjectMatches()'],
       ruby: ['Request#subject_matches?'],
+    },
+  },
+  {
+    concept: 'A path the definition declares',
+    cells: {
+      typescript: declaredPathGap,
+      python: declaredPathGap,
+      rust: ['Context::declared_path'],
+      go: declaredPathGap,
+      dotnet: declaredPathGap,
+      java: declaredPathGap,
+      swift: declaredPathGap,
+      elixir: declaredPathGap,
+      php: declaredPathGap,
+      ruby: declaredPathGap,
     },
   },
   {

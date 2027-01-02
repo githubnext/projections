@@ -1,4 +1,4 @@
-// The built-in themes, by name (decision 0079): what Projections looks like in both color modes when a link
+// The built-in themes, by name (docs/concepts/themes.md): what Projections looks like in both color modes when a link
 // (`?theme=NAME`) or a command (`--theme NAME`) names one. One registry serves the pages and the CLI, which reads
 // its generated copy (packages/cli/src/view/built-in-themes.generated.json, written by
 // packages/cli/scripts/built-in-themes.mjs). This module holds data alone, so that script can import it as it is.

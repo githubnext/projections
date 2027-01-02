@@ -11,7 +11,10 @@ impl Context {
     /// exists at the examined revision. One that doesn't is recorded as missing:
     /// the revision predates it, or it was removed, so the extraction describes the
     /// revision without it and says so ([`Context::finish`]) rather than failing.
+    /// One that holds a `\`, as no declared path may, is an error
+    /// ([`crate::declared`]).
     pub fn input_exists(&self, relative: &str) -> Result<bool> {
+        crate::declared(relative)?;
         let exists = self.exists(relative)?;
         if !exists {
             self.missing_input(relative);

@@ -317,7 +317,7 @@ final class Request
 
     /**
      * The runner's copy of the revision's files with no link in it (`repository.linkFree.root`), which it gives where the
-     * definition's `extractor.linkFree` names this operating system (decision 0072); null when it gave none.
+     * definition's `extractor.linkFree` names this operating system (decision 0218); null when it gave none.
      *
      * @throws \RuntimeException the copy's path isn't absolute
      */

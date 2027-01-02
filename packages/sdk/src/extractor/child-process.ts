@@ -46,7 +46,7 @@ function errorLike(value: unknown): boolean | typeof UNREADABLE {
  * child process that failed (`execFileSync`, `execSync`, `spawnSync`'s or `execFile`'s error) says: how it ended,
  * in the SDK's own words, never its program, its command line or what it wrote. Its program isn't named: Node's error
  * doesn't say whether a shell ran the command, so its command line can't be told from an argument list, and Projections
- * never parses one (.decisions/0033-no-shell-string-parsing.md). Undefined for any other value, which a summary gives by
+ * never parses one (.decisions/0217-shell-strings-are-never-parsed.md). Undefined for any other value, which a summary gives by
  * its type alone.
  */
 export function toolFailure(thrown: unknown): ToolSaid | undefined {

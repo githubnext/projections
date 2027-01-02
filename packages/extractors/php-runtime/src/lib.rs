@@ -1,4 +1,4 @@
-//! Interim (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`): the bridge from a Rust built-in to its PHP
+//! Interim (`docs/builtins/README.md#interim-bundling`): the bridge from a Rust built-in to its PHP
 //! extractor, deleted when the PHP extractors publish to Packagist and move out of the CLI.
 //!
 //! A PHP built-in is a program (`packages/extractors/sdk-php/cmd/<id>/main.php`) composing its library's defaults, as a

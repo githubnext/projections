@@ -12,7 +12,7 @@ list.
 
 ## What the helper bundles
 
-- **drizzle-kit 1.0.0-rc.6**, **jsonc-parser 3.3.1** and **typebox 1.4.3**:
+- **drizzle-kit 1.0.0-rc.6**, **jsonc-parser 3.3.1** and **typebox 1.4.12**:
   esbuild joins their modules into one file. It renames identifiers where they
   would collide and leaves out code drizzle-schema doesn't reach. The file isn't
   minified, and nothing else is changed. drizzle-kit's repository license is

@@ -111,7 +111,8 @@ impl Handler {
     /// `max`.
     pub fn data(&self) -> Value {
         let mut handler = self.limits.clone();
-        handler.insert("kind".into(), json!(self.kind));
+        // Its kind is its key under `safe-outputs`, which is literal.
+        handler.insert("kind".into(), json!(crate::lock::literal_text(&self.kind)));
         if self.max_defaulted {
             handler.insert("maxDeclared".into(), json!(false));
         }
@@ -175,7 +176,7 @@ impl SafeOutputs {
         let sources: Map<String, Value> = self.sources.iter().map(|(kind, via)| (kind.clone(), json!([via]))).collect();
         json!({
             "handlers": self.handlers.iter().map(Handler::data).collect::<Vec<_>>(),
-            "jobs": self.jobs,
+            "jobs": self.jobs.iter().map(|job| crate::lock::literal_text(job)).collect::<Vec<_>>(),
             "staged": self.staged,
             "allowedDomains": self.allowed_domains,
             "sources": sources,

@@ -82,8 +82,8 @@ the way [`runner.md`](../runner.md) and [`runner/`](../runner/) do.
 
 For documentation, a change that would take a page past the limit means deciding
 what the page is
-([decision 0089](../../.decisions/0089-docs-split-or-declared-whole.md)). If
-it's overloaded, as most are, split it into focused topic pages, with the
+([decision 0228](../../.decisions/0228-long-pages-split-or-declared-whole.md)).
+If it's overloaded, as most are, split it into focused topic pages, with the
 original path kept as their index. If it's truly atomic, such as an end-to-end
 guide read from start to finish, give it a variance whose reason says why it
 reads best whole. A page at exactly the limit still meets the standard, so it
@@ -116,3 +116,9 @@ the standard, excluded or gone), so the change that shrinks a file also lowers
 or removes its variance: `node tools/scripts/considered.mjs lower` does both.
 (You can also run `npm run considered -- variance add`, though be aware it
 strips comments from the YAML file.)
+
+The variances are sorted by path with a blank line before each, so two changes
+to neighboring variances touch separate lines and merge without a conflict.
+`lower` keeps that layout, `node tools/scripts/considered.mjs format` restores
+it (after `variance add`, say), and `npm run check:considered` fails when the
+file isn't laid out.

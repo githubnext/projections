@@ -349,13 +349,17 @@ and `'wasm-unsafe-eval'`, not general `'unsafe-eval'`. Worker disposal is tied
 to page teardown.
 
 It also builds the page of an HTML export (`projections show|compare --html`)
-under `dist/client/export/`: `page.js` (`src/export/page.ts` with the mountable
-Inspector, one module that imports nothing) and `engine-worker.js` (the engine
-Worker as one module). The CLI writes both into the exported file with the
-document, the Wasm modules and the renderer documents, gzipped; the page
-inflates them (`DecompressionStream`), starts the Worker from a `data:` URL,
-since a page opened from `file://` can't start a module Worker from a Blob URL,
-and answers its transport from the file.
+under `dist/client/export/`: `page.js` (`src/export/page.ts` with the Inspector,
+one module that imports nothing) and `engine-worker.js` (the engine Worker as
+one module). The CLI writes both into the exported file with the document, the
+Wasm modules and the renderer documents, gzipped; the page inflates them
+(`DecompressionStream`), starts the Worker from a `data:` URL, since a page
+opened from `file://` can't start a module Worker from a Blob URL, and presents
+the document written into it. It starts the Inspector with `startInspector`
+(`src/start.tsx`), as `mountInspector` does, but has no runner, so it leaves out
+what only a runner opens (its client, fixtures, Explore and snapshots), and it
+loads its document with `loadWrittenArtifact`, without the JSON schemas'
+validators, since the CLI's Engine loaded it first.
 
 `npm run build -w @githubnext/projections-inspector` builds the UI library and
 browser assets. The native CLI embeds `dist/client` (for its headless pages and

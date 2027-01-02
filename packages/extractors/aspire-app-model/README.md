@@ -44,7 +44,7 @@ whose default composition of stages (`aspire-app-model/hosts`,
 `src/lib.rs` here is the descriptor, and runs the program through
 [`dotnet-support`](../dotnet-support/README.md) until the .NET packages publish
 to NuGet
-([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)):
+([interim bundling](../../../docs/builtins/README.md#interim-bundling)):
 
 1. **`Lexing`** splits the source into identifiers, strings, numbers and
    punctuation. Comments, preprocessor lines and file-based apps' `#:`

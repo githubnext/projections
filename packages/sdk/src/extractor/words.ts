@@ -1,7 +1,7 @@
-// A failure's summary as messages of the extractor SDKs' English catalog (decision 0119): each an ID of
+// A failure's summary as messages of the extractor SDKs' English catalog (decision 0222): each an ID of
 // packages/extractors/sdk/messages/en.json and its arguments, which every SDK emits alike for the same failure, beside
 // the summary's English, which this SDK writes as it always has: it formats no catalog
-// (.decisions/0111-extractor-sdks-language-alone-and-idiomatic.md). The messages are kept in one registry for the
+// (.decisions/0208-integrations-in-their-ecosystems-language.md). The messages are kept in one registry for the
 // process, under a registered symbol, as a stage's or a tool's failure's words are (stage-failure.ts, tool-error.ts): a
 // copy of this module knows them too.
 import {MAX_SUMMARY_CHARS, MAX_WORDS, WHITE_SPACE} from './constants.ts'

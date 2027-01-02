@@ -1,5 +1,5 @@
 // typescript-public-api's `printed` stage: each drawn entity's declaration as TypeScript's declaration emit prints it,
-// recorded as the contract fact `printed` (decision 0043, docs/design/public-api-fidelity.md). A change the other facts
+// recorded as the contract fact `printed` (decision 0206, docs/design/public-api-fidelity.md). A change the other facts
 // miss (a re-export made type-only, a merged declaration's value side, a type parameter's binding) changes this text,
 // so a comparison shows it, classified `unknown`, rather than nothing.
 import type * as TypeScript from 'typescript'

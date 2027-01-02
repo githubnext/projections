@@ -218,7 +218,7 @@ model, CRDs, deployment facts and selectors), the stages and what each leaves in
 the `Database`, and the example its extension conformance test runs.
 
 **Without Rust (experimental):** a convention can be a
-[Starlark script](../../../docs/guides/starlark-scripts.md#tetragon-policies)
+[Starlark script](../../../docs/guides/starlark-modules.md#tetragon-policies)
 the CLI runs itself, with no toolchain or build. Its stage goes after the
 policies stage and gets the shared graph context: it reads the policies, their
 probes, selectors, hooks and subjects, and what the deployment stages added;

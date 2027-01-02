@@ -76,7 +76,7 @@ impl Runner {
     /// The Java extractor SDK's jar ([`crate::java::jar_in`]), unpacked in this runner's cache, when a custom
     /// extractor's `argv` takes it on its class path ([`crate::java::takes_class_path`]) and the launcher options its
     /// `environment` passes name none, or the failure that says this CLI was built without it. Interim,
-    /// `.decisions/0091-sdks-bundled-until-their-registry-publishes.md`.
+    /// `docs/contracts/extractors.md`.
     pub(super) fn java_sdk(
         &self,
         custom: bool,
@@ -95,7 +95,7 @@ impl Runner {
     /// The Swift extractor SDK's package ([`crate::swift::package_in`]), unpacked in this runner's cache and named in
     /// `environment`'s [`crate::swift::VARIABLE`], when a custom extractor's `argv` builds and runs a package
     /// ([`crate::swift::runs_package`]) and its environment names no SDK of its own, which comes first; or the failure
-    /// that says this CLI has no copy of it. Interim, `.decisions/0091-sdks-bundled-until-their-registry-publishes.md`.
+    /// that says this CLI has no copy of it. Interim, `docs/contracts/extractors.md`.
     pub(super) fn swift_sdk(
         &self,
         custom: bool,

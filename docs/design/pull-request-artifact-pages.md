@@ -113,6 +113,11 @@ built-in renderer:
   off every page: graph 2,935 KB → 2,803 KB, database 2,042 KB → 1,910 KB. The
   rest they share, mostly a React runtime, is about 45 KB compressed (2% of a
   page); sharing it would mean building the built-in renderers without it, so it
+  stays. A custom renderer built with the renderer SDK holds the same fonts, so
+  its document shares them too (another 130 KB off a page that carries one),
+  unless its own text already reads as a placeholder; the CLI marks a custom
+  document it shared (`customFontsShared`), and the page puts fonts back only in
+  that one. A font a custom renderer bundles that differs from the page script's
   stays.
 - **A budget.** `html-export.spec.ts` fails when a typical page (a graph
   renderer comparison with its stills) passes 3.0 MB.

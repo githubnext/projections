@@ -18,7 +18,7 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 starlark = { version = "0.14.3", optional = true }
 
 [features]
-# Starlark scripts that compose the built-in's pipeline (experimental, decision 0100): the `@projections/terraform`
+# Starlark scripts that compose the built-in's pipeline (experimental, decision 0210): the `@projections/terraform`
 # module.
 scripts = ["dep:allocative", "dep:projections-extractor-starlark", "dep:starlark"]
 

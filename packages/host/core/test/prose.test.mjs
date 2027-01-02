@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {Prose, TableView, TextView} from '../dist/ui/index.js'
-import {subjectRows} from '../dist/index.js'
+import {subjectRows, summaryFigures} from '../dist/index.js'
 
 const noop = () => undefined
 
@@ -62,4 +62,13 @@ test('with no figures, the text view still says the subject is absent, as the su
   const props = {subject, rows: [], progress: 1, selectedId: null, onSelect: noop}
   assert.match(renderToStaticMarkup(createElement(TextView, {...props, summary: []})), /Summary: Not in this revision\./u)
   assert.doesNotMatch(renderToStaticMarkup(createElement(TextView, props)), /data-summary-sentence/u)
+})
+
+test("the text view states the summary in the view's locale, as the bar does", () => {
+  const extraction = {protocolVersion: 0, schema: 'dag/v0', entities: [], relationships: []}
+  const subject = {mode: 'extraction', extraction}
+  const summary = summaryFigures(subject, [{type: 'fact', id: 'tables', count: 1234, noun: {singular: 'table', plural: 'tables'}}])
+  const text = locale => renderToStaticMarkup(createElement(TextView, {subject, rows: [], progress: 1, selectedId: null, summary, locale}))
+  assert.match(text('de-DE'), /Summary: 1\.234 tables\./u)
+  assert.match(text('en-US'), /Summary: 1,234 tables\./u)
 })

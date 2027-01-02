@@ -1,4 +1,4 @@
-// The words a host sends a frame from catalogs above the renderer's own (decision 0099): a definition's, by locale, for
+// The words a host sends a frame from catalogs above the renderer's own (decision 0222): a definition's, by locale, for
 // the frame's locale chain. A malformed entry is a presentation hint gone wrong: it is dropped, never the environment.
 import {isLocaleTag} from '../presentation/messages/catalogs.js'
 import {frameMessageLimits} from '../constants.js'

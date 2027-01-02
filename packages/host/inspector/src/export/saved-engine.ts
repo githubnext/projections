@@ -2,7 +2,7 @@
 // whose preview on GitHub runs no WebAssembly and no Workers, and whose size limit leaves no room for the Engine's
 // JavaScript build. The CLI asked its own Engine, as it wrote the page, everything presenting the document asks: it
 // wrote the document as the Engine loads it (so loading it answers with what it is given) and the answers that aren't
-// part of the document (`SavedAnswers`). This computes nothing (decision 0004): it answers for the one document it was
+// part of the document (`SavedAnswers`). This computes nothing (decision 0207): it answers for the one document it was
 // written with, with what the CLI's Engine answered, and refuses anything else.
 import type {
   AttributionSide,

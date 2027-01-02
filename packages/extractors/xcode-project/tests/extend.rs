@@ -188,3 +188,30 @@ fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
         assert!(!error.contains("missing nope"), "{error}");
     }
 }
+
+#[test]
+fn what_an_earlier_stage_puts_in_a_target_s_data_is_written_as_it_put_it() {
+    // A team's stage: data in the form `numbers::parse` gives, an integer past 64 bits and a string with the mark.
+    let downloads = Stage::new("acme/downloads", |xcode| {
+        for target in &mut xcode.targets {
+            let data = projections_extractor_sdk::numbers::parse(r#"{"downloads": 18446744073709551616, "tag": "\uE0001"}"#)?;
+            target.data.extend(data.as_object().unwrap().clone());
+        }
+        Ok(())
+    });
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../xcode-modules/tests/fixtures/harbor-app")
+        .canonicalize()
+        .unwrap();
+    let definition = json!({"id": "xcode", "extractor": "xcode-modules", "inputs": {}});
+    let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
+    let extraction = extract(&cx, |options| defaults(options).after(STAGE_TARGETS, [downloads])).unwrap();
+    let extraction = cx.finish(extraction).unwrap();
+    let harbor = &by_id(&extraction, "entities")[&target("Harbor")];
+    assert_eq!(
+        harbor["data"]["downloads"],
+        json!({"exactNumber": "18446744073709551616"}),
+        "{harbor}"
+    );
+    assert_eq!(harbor["data"]["tag"], "\u{E000}1", "{harbor}");
+}

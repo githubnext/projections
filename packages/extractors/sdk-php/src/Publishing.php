@@ -8,7 +8,7 @@ use GitHubNext\Projections\Extractor\Schema\ResultFile;
 
 /**
  * Publishing the extractor's one document, the extraction or a failure report
- * (.decisions/0070-extractor-result-file.md): to the file the request names in `result`, written beside it and renamed
+ * (docs/contracts/extractor-result.md): to the file the request names in `result`, written beside it and renamed
  * to it once, so nothing else the process prints can mix with it; else to stdout, as the runner reads it from an
  * extractor that doesn't publish one.
  *

@@ -72,6 +72,24 @@ The VS Code extension also opens these pages when you select a built-in part.
 
 <!-- end generated: extractors -->
 
+## Interim bundling
+
+A built-in written in its ecosystem's language
+([0208](../../.decisions/0208-integrations-in-their-ecosystems-language.md))
+ships inside the CLI until its library publishes to that ecosystem's registry or
+mirror. The CLI embeds the built-in's program, its SDK and its library. The
+built-in's Rust crate describes it, checks what it can without the runtime (its
+inputs, a snapshot) and runs the program. A built-in that only reads files runs
+its program with the ecosystem's runtime on the machine, never one the examined
+repository holds or names.
+
+When the library publishes, the built-in moves out as a package a team
+references from a program of its own. Its built-in name keeps working,
+deprecated, for one minor release, with a warning that names the package, and
+the bridge that ran it is deleted with the name. Each extractor SDK is bundled
+for custom extractors the same way until it publishes
+([the extractor contract](../contracts/extractors.md)).
+
 ## Comparator
 
 The [default comparator](comparators/default.md) matches items by ID and
@@ -140,8 +158,8 @@ IDs, and commands in code spans.
 A page that a change would take past the 500-code-line limit is split, unless it
 is truly one piece and gets a variance whose reason says why, and is never
 condensed or tweaked to fit
-([decision 0089](../../.decisions/0089-docs-split-or-declared-whole.md)). To
-split it, move whole sections into topic pages in a directory named after the
+([decision 0228](../../.decisions/0228-long-pages-split-or-declared-whole.md)).
+To split it, move whole sections into topic pages in a directory named after the
 page (`renderers/graph/` for `renderers/graph.md`), keep the page as their index
 with its generated blocks and every section heading, and link each moved section
 from where it was. Split a page early enough that its generated `extractors`

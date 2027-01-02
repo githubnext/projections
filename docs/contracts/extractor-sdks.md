@@ -26,7 +26,7 @@ Swift's is the SwiftPM package `projections-swift`, with the library
 `projections init --language swift` starter is a SwiftPM package that depends on
 it: on the copy the CLI bundles, which the runner names in
 `PROJECTIONS_SWIFT_SDK`, until the SDK's mirror repository publishes it
-([0091](../../.decisions/0091-sdks-bundled-until-their-registry-publishes.md)).
+([interim bundling](../builtins/README.md#interim-bundling)).
 
 Each shared concept has a name in every SDK. A `—` cell is a deliberate gap and
 says why. This table is also the checklist for a new SDK, and
@@ -54,6 +54,7 @@ from `packages/schemas/src/sdk.ts`), so edit the contract rather than the table:
 | Run a tool, with a purpose | `Request.run()` | `Request.run()` | `Context::tool`, `ToolCommand` | `Request.Run` | `Request.Run()` | `Request.run()`, `ToolCommand` | `Request.run()`, `ToolCommand` | `Request.run()` | `Request::run()` | `Request#run` |
 | A subject anchor, a path | `Request.subjectExists()` | `Request.subject_exists()` | `Context::subject_exists` | `Request.SubjectExists` | `Request.SubjectExists()` | `Request.subjectExists()` | `Request.subjectExists()` | `Request.subject_exists?()` | `Request::subjectExists()` | `Request#subject_exists?` |
 | A subject anchor, a glob | `Request.subjectMatches()` | `Request.subject_matches()` | `Context::subject_matches` | `Request.SubjectMatches` | `Request.SubjectMatches()` | `Request.subjectMatches()` | `Request.subjectMatches()` | `Request.subject_matches?()` | `Request::subjectMatches()` | `Request#subject_matches?` |
+| A path the definition declares | — not yet (#1787) | — not yet (#1787) | `Context::declared_path` | — not yet (#1787) | — not yet (#1787) | — not yet (#1787) | — not yet (#1787) | — not yet (#1787) | — not yet (#1787) | — not yet (#1787) |
 | Report the subject's presence | `extraction()` | `extraction()` | `Context::finish` | `Request.Finish` | `Request.Finish()` | `Request.finish()` | `Request.finish()` | `Request.finish()` | `Request::finish()` | `Request#finish` |
 | The extraction, checked and sorted | `extraction()` | `extraction()` | `extraction`, `normalize_extraction` | `Extraction`, `Normalize` | `Request.Finish()` | `Request.finish()` | `Request.finish()` | `Request.finish()` | `Request::finish()` | `Request#finish`, `Projections.normalize` |
 | Write it, once | `result()` | `result()` | `run` | `Result`, `Write` | `Request.Write()` | `Request.write()` | `Extractor.run()` | `Request.write()` | `Request::write()` | `Request#write` |

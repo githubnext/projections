@@ -8,7 +8,7 @@ const Text = Type.String({minLength: 1, pattern: '\\S'})
 const RepositoryPath = Type.String({minLength: 1, pattern: '^[^/\\\\][^\\\\]*$', description: 'A repository-relative path.'})
 
 /**
- * `.built-ins/stages-pending.json`: the extractor libraries that don't follow decision 0019's stage rules yet, by rule;
+ * `.built-ins/stages-pending.json`: the extractor libraries that don't follow decision 0209's stage rules yet, by rule;
  * the lists only shrink (tools/scripts/check-built-ins/stages.mjs).
  */
 export const StagesPendingSchema = Closed({
@@ -19,7 +19,8 @@ export const StagesPendingSchema = Closed({
 
 /**
  * `packages/schemas/removed-in-v1.json`: every node a v0 schema marks deprecated, with what replaces it and how v1's
- * upgrade step handles it (decision 0093; tools/scripts/check-removed-in-v1.mjs).
+ * upgrade step handles it (docs/maintainers/schema-publishing.md#replacing-a-field;
+ * tools/scripts/check-removed-in-v1.mjs).
  */
 export const RemovedInV1Schema = Closed({
   description: Text,
@@ -118,6 +119,26 @@ export const PortabilitySchema = Closed({
       path: RepositoryPath,
       rule: Type.String({pattern: '^[a-z][a-z0-9-]*$', description: "A rule's name in tools/scripts/check-portability.mjs."}),
       reason: Type.String({minLength: 1, pattern: '\\S', description: 'Why the code is right on Linux, macOS and Windows.'}),
+    }),
+  ),
+})
+
+/**
+ * `.github/privileged-triggers.yaml`: the workflows that may run on pull_request_target or workflow_run, each with why
+ * (tools/scripts/check-workflow-triggers.mjs).
+ */
+export const PrivilegedTriggersSchema = Closed({
+  allow: Type.Array(
+    Closed({
+      workflow: Type.String({pattern: '^\\.github/workflows/[^/]+\\.ya?ml$', description: 'The workflow file, from the repository root.'}),
+      trigger: Type.Union([Type.Literal('pull_request_target'), Type.Literal('workflow_run')], {
+        description: 'The privileged trigger it runs on.',
+      }),
+      reason: Type.String({
+        minLength: 1,
+        pattern: '\\S',
+        description: "Why it needs the base repository's token on a pull request's behalf.",
+      }),
     }),
   ),
 })

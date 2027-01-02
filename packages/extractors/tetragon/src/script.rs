@@ -1,10 +1,10 @@
-//! The `tetragon-policies` built-in's Starlark scripts (**experimental**, decision 0100): the module a script loads,
+//! The `tetragon-policies` built-in's Starlark scripts (**experimental**, decision 0210): the module a script loads,
 //! `@projections/tetragon`, over the policies the policies stage reads. With the `scripts` feature.
 //!
 //! The module exports `tetragon`: the stage names (`tetragon.POLICIES` is [`STAGE_POLICIES`], and so on), a factory
 //! for each stage (`tetragon.workloads(paths = ["deploy/apps/*.yaml"])`) and `tetragon.defaults(options)`, the
 //! built-in's pipeline. A script's stage goes after the policies stage and gets the shared graph context
-//! ([`GraphContext`]): it reads the policies, their probes, selectors, hooks and subjects, and the relationships between
+//! ([`GraphContext`](projections_extractor_starlark::GraphContext)): it reads the policies, their probes, selectors, hooks and subjects, and the relationships between
 //! them; sets values of its own; removes a policy with every relationship to it, which the later stages then leave
 //! out too; adds entities and relationships; and reports warnings. What the policies say stays as they say it.
 
@@ -16,8 +16,7 @@ use crate::{Database, Helm, Kustomize, Options, Sources, extract, options, workl
 use anyhow::{Result, anyhow, bail};
 use projections_extractor_sdk::Context;
 use projections_extractor_starlark::{
-    Binding, Composed, DrawnValues, GraphContext, GraphHost, GraphRules, Runtime, builtin_stage, compose, new_pipeline, runs_as_defined,
-    to_json,
+    Binding, Composed, DrawnValues, GraphHost, GraphRules, Runtime, builtin_stage, compose, new_pipeline, runs_as_defined, to_json,
 };
 use serde_json::{Value as Json, json};
 use starlark::environment::GlobalsBuilder;
@@ -141,6 +140,7 @@ const RULES: GraphRules = GraphRules {
         "filters:",
     ],
     // A policy's probes, and a probe's selectors, go with it when a script removes it, as what they contain does.
+    drawn_kinds: &[],
     owns: &["declares", "filters"],
 };
 
@@ -230,7 +230,7 @@ fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool, recorded: &Drawn
                     if drawn {
                         recorded.record(entities);
                     }
-                    let mut host = GraphHost {
+                    let host = GraphHost {
                         entities,
                         relationships,
                         runtime: &runtime,
@@ -238,8 +238,9 @@ fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool, recorded: &Drawn
                         drawn,
                         rules: &RULES,
                         recorded: Some(&recorded),
+                        lookup: &projections_extractor_starlark::Lookup::default(),
                     };
-                    runtime.run_stage(&stage, &run, GraphContext, &mut host)
+                    host.run(&run)
                 })
             }))
         }

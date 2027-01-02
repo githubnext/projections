@@ -2,7 +2,7 @@ namespace GitHubNext.Projections.Extractor;
 
 /// <summary>
 /// What a failure report's summary shares of an exception the extractor doesn't throw with <see cref="Extractor.Fail"/>
-/// (.decisions/0034-failure-summaries-are-the-sdks-words.md). Either way the exception goes to stderr, the run's log the
+/// (.decisions/0216-shared-summaries-hold-authored-words.md). Either way the exception goes to stderr, the run's log the
 /// summary points to.
 /// </summary>
 public enum Summaries

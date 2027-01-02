@@ -13,6 +13,7 @@ import type {EvidenceLink} from '../../details/evidence.js'
 import type {PairForm, ProjectionFeatures, ViewKind} from '../blocks.js'
 import type {NoticeMemory} from '../../notice-memory.js'
 import type {ComparisonMade} from '../../compare.js'
+import type {RevisionFacts} from '../../revision-label.js'
 
 /**
  * The props of `ProjectionView`: the subject to show and the renderers that can draw it, the projection's settings
@@ -65,8 +66,17 @@ export interface ProjectionViewProps {
    * renderer say the definition's words in the viewer's language from them. Absent: its English.
    */
   definitionCatalogs?: Readonly<Record<string, FrameCatalog>> | undefined
+  /** The BCP 47 locale the view words and formats in (`ProjectionOptions.locale`). Absent: the browser's. */
+  locale?: string | undefined
   beforeLabel?: string
   afterLabel?: string
+  /**
+   * The before and after revisions' parts as data (`RevisionFacts`, `ComparisonPair.subjectRevisions`), beside their
+   * labels: a pane chip draws a side's name and subject from them rather than reading its label back. The labels stay
+   * what the view says of each side (accessible names, tooltips, the details' columns).
+   */
+  beforeRevision?: RevisionFacts | undefined
+  afterRevision?: RevisionFacts | undefined
   colorMode?: ColorMode | 'auto'
   /** Theme token overrides, keyed by token name. */
   themeTokens?: Record<string, string>

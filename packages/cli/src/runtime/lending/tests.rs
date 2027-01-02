@@ -62,7 +62,7 @@ fn what_cannot_be_linked_is_said_not_claimed() {
     assert!(lent.made.is_empty());
     let limitations = lent.limitations();
     assert!(
-        limitations[0].contains("node_modules (") && limitations[0].contains("Developer Mode"),
+        limitations[0].english().contains("node_modules (") && limitations[0].english().contains("Developer Mode"),
         "{limitations:?}"
     );
 }
@@ -118,7 +118,7 @@ fn a_workspace_package_loads_the_copys_source_when_it_holds_it() {
         ["@repo/model → packages/model"]
     );
     let limitations = lent.limitations();
-    let says = |text: &str| limitations.iter().any(|limitation| limitation.contains(text));
+    let says = |text: &str| limitations.iter().any(|limitation| limitation.english().contains(text));
     assert!(says("Not cached") && says("other → packages/other") && says("workspace packages (@repo/model)"));
     assert!(says("node_modules/.bin") && says("(@repo/model, other)"), "{limitations:?}");
 }
@@ -243,7 +243,7 @@ fn a_workspace_keeps_only_an_install_from_the_runs_lockfile() {
         settled.kept,
         [("apps/web/node_modules".to_owned(), "apps/web/yarn.lock".to_owned())]
     );
-    let limitations = settled.limitations().join("\n");
+    let limitations = settled.limitations().iter().map(Limitation::english).collect::<Vec<_>>().join("\n");
     assert!(limitations.contains("apps/web/node_modules (apps/web/yarn.lock)"), "{limitations}");
     assert!(limitations.contains("tracks files in vendor/node_modules"), "{limitations}");
     for gone in ["node_modules", "apps/api/node_modules", "tools/node_modules"] {
@@ -468,7 +468,7 @@ fn a_node_modules_the_commit_partly_tracks_is_lent_beside_its_files() {
     assert_eq!(fs::read_link(lent_modules.join("@other/c")).unwrap(), modules.join("@other/c"));
     assert_eq!(fs::read_to_string(lent_modules.join("x.js")).unwrap(), "tracked");
     assert!(lent.lent());
-    let limitations = lent.limitations().join("\n");
+    let limitations = lent.limitations().iter().map(Limitation::english).collect::<Vec<_>>().join("\n");
     assert!(
         limitations.contains("This commit tracks files in node_modules, so the working tree's installed packages were lent beside them."),
         "{limitations}"

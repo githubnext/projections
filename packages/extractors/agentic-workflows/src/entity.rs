@@ -22,10 +22,13 @@ impl Workflow {
             }
         }
         let lock_findings = self.lock.iter().flat_map(|lock| &lock.findings);
-        data.insert("path".into(), json!(path));
+        // Its path and group are literal text: drawn in the form the extraction's writer reads, so one that starts with the
+        // integer mark stays a string. Its findings are drawn so where they're made; the rest is read from YAML.
+        let literal = crate::lock::literal;
+        data.insert("path".into(), literal(json!(path)));
         data.insert("findings".into(), json!(lock_findings.chain(&self.findings).collect::<Vec<_>>()));
         if let Some(group) = &self.group {
-            data.insert("group".into(), json!(group));
+            data.insert("group".into(), literal(json!(group)));
         }
         for (field, value) in &self.data {
             data.insert(field.clone(), value.clone());
@@ -50,7 +53,9 @@ impl Workflow {
         data.insert("activation".into(), self.activation.data());
         data.insert("permissions".into(), self.permissions.clone());
         data.insert("safeOutputs".into(), self.safe_outputs.data());
-        data.insert("secrets".into(), json!(self.secrets));
+        // Each name is part of an expression, not a value read whole, so it's marked as literal text here.
+        let secrets: Vec<String> = self.secrets.iter().map(|secret| crate::lock::literal_text(secret)).collect();
+        data.insert("secrets".into(), json!(secrets));
         data.insert(
             "imports".into(),
             json!(self.imports.iter().map(|import| import.data()).collect::<Vec<_>>()),
@@ -72,10 +77,17 @@ impl Workflow {
 }
 
 /// A group's entity: `group:<name>`, listing its workflows by name, sorted.
-pub fn group_entity(group: &str, mut workflows: Vec<&str>) -> Value {
-    workflows.sort();
+pub fn group_entity(group: &str, workflows: Vec<&str>) -> Value {
     json!({
         "id": format!("group:{group}"), "kind": "group", "label": group, "confidence": "authoritative",
-        "data": {"workflows": workflows},
+        "data": members(workflows),
     })
+}
+
+/// A group's data: the labels of its workflows, sorted, in the form the extraction's writer reads (they're file names,
+/// so a label is written as it is, never as a number).
+pub fn members(mut workflows: Vec<&str>) -> Value {
+    workflows.sort();
+    let data = json!({"workflows": workflows});
+    projections_extractor_sdk::numbers::parse(&data.to_string()).unwrap_or(data)
 }

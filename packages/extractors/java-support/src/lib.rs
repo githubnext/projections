@@ -47,7 +47,7 @@ pub struct Program {
 /// The extraction `program` draws of the revision the definition `cx` runs examines, its warnings reported as `cx`'s;
 /// the program reports its own failures, in its library's words. Its trust is the caller's to check first: a program
 /// runs the repository's own code. Interim, until the Java extractors publish to Maven Central
-/// (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
+/// (`docs/builtins/README.md#interim-bundling`).
 pub fn program(cx: &Context, program: &Program) -> Result<Value> {
     let jar = jar(cx, program)?;
     let mut names = cx.granted()?;
@@ -176,7 +176,7 @@ pub(crate) fn jar(cx: &Context, program: &Program) -> Result<PathBuf> {
 }
 
 /// `error` reported as failing for `summary`, its own text the first error's message: an error that already reports a
-/// failure is kept, so the more precise summary wins (.decisions/0034-failure-summaries-are-the-sdks-words.md).
+/// failure is kept, so the more precise summary wins (.decisions/0216-shared-summaries-hold-authored-words.md).
 fn failing(summary: &str, error: anyhow::Error) -> anyhow::Error {
     if error.downcast_ref::<Failed>().is_some() || error.chain().any(|cause| cause.is::<Failed>()) {
         return error;

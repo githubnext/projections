@@ -6,6 +6,7 @@ import type {ComparisonDocument, ExtractionDocument} from '@githubnext/projectio
 import {isBuiltInThemeName, parseThemeSeed, type ThemeChoice} from '@githubnext/projections-host'
 import {bytesFromBase64} from '../base64.js'
 import type {SavedAnswers} from './saved-engine.js'
+import {absentOrLocale, writtenLocale} from './locale.js'
 
 /** Bytes gzipped, in base64. */
 type Packed = string
@@ -31,6 +32,11 @@ export interface ExportFile {
   /** The document's custom renderer's document, when it draws with one the CLI could serve. */
   custom?: Packed
   /**
+   * The custom renderer's document names the page script's fonts by placeholder (`withBundledFonts`): only then does
+   * the page put them back, so text of its own that reads as a placeholder stays as it is.
+   */
+  customFontsShared?: true
+  /**
    * Why the page draws with the built-in renderer for its schema though its definition names a custom renderer (left
    * out of a pull request artifact page too large with it, say), in the CLI's words.
    */
@@ -41,15 +47,21 @@ export interface ExportFile {
    */
   origin?: string
   /**
-   * The theme the page is drawn in instead of Projections' own (`--theme THEME`, decision 0079): a built-in theme's
-   * name (`{name: 'github'}` for a pull request artifact on GitHub) or a seed, as the viewer takes one from its link.
+   * The theme the page is drawn in instead of Projections' own (`--theme THEME`, docs/concepts/themes.md): a built-in
+   * theme's name (`{name: 'github'}` for a pull request artifact on GitHub) or a seed, as the viewer takes one from its
+   * link.
    */
   theme?: ThemeChoice
   /**
-   * The color mode the page opens in (`--color-mode light|dark`, decision 0079), below the reader's choice, a framing
-   * page's and the URL's `?color-mode=`; without it, the reader's system's.
+   * The color mode the page opens in (`--color-mode light|dark`, docs/concepts/themes.md), below the reader's choice, a
+   * framing page's and the URL's `?color-mode=`; without it, the reader's system's.
    */
   colorMode?: 'light' | 'dark'
+  /**
+   * The BCP 47 locale the page was written in (`--locale`): it words and formats in it whoever reads it, and holds only
+   * its catalogs. Without it, the reader's browser's.
+   */
+  locale?: string
   /** The surface showing the page names what it compares (a pull request page, its base and head): `InspectorHost.revisionsNamed`. */
   revisionsNamed?: true
   /** `srcdoc`: renderer frames load their documents as `srcdoc`, for a page whose policy admits no `blob:` frames. */
@@ -64,10 +76,12 @@ export interface ExportData {
   engine: {worker: string; wasm: Uint8Array<ArrayBuffer>; comparator: Uint8Array<ArrayBuffer>} | {saved: SavedAnswers}
   renderers: {catalog: unknown; documents: Record<string, string>}
   custom?: string
+  customFontsShared?: true
   withheld?: string
   origin?: string
   theme?: ThemeChoice
   colorMode?: 'light' | 'dark'
+  locale?: string
   revisionsNamed?: true
   frames?: 'srcdoc'
   details?: 'panel'
@@ -117,10 +131,12 @@ function isExport(value: unknown): value is ExportFile {
     isRecord(value.renderers) &&
     strings(value.renderers.documents) &&
     (value.custom === undefined || typeof value.custom === 'string') &&
+    absentOr(value.customFontsShared, true) &&
     (value.withheld === undefined || typeof value.withheld === 'string') &&
     (value.origin === undefined || typeof value.origin === 'string') &&
     (value.theme === undefined || isThemeChoice(value.theme)) &&
     absentOr(value.colorMode, 'light', 'dark') &&
+    absentOrLocale(value.locale) &&
     absentOr(value.revisionsNamed, true) &&
     absentOr(value.frames, 'srcdoc') &&
     absentOr(value.details, 'panel')
@@ -187,10 +203,12 @@ export async function unpackExport(file: ExportFile): Promise<ExportData> {
     engine: unpackedEngine,
     renderers: {catalog: file.renderers.catalog, documents: Object.fromEntries(documents)},
     ...(custom === undefined ? {} : {custom}),
+    ...(file.customFontsShared ? {customFontsShared: true as const} : {}),
     ...(file.withheld === undefined ? {} : {withheld: file.withheld}),
     ...(file.origin === undefined ? {} : {origin: file.origin}),
     ...(file.theme === undefined ? {} : {theme: file.theme}),
     ...(file.colorMode === undefined ? {} : {colorMode: file.colorMode}),
+    ...writtenLocale(file.locale),
     ...(file.revisionsNamed ? {revisionsNamed: true as const} : {}),
     ...(file.frames === undefined ? {} : {frames: file.frames}),
     ...(file.details === undefined ? {} : {details: file.details}),

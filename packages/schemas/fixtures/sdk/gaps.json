@@ -1,7 +1,7 @@
 {
   "version": 0,
   "description": "Per SDK, each conformance case it does not run (<family>/<case>) and why: a case about values its types rule out, or behaviour it does not implement yet. The runner (tools/scripts/sdk-conformance.mjs) fails a gap for a case that no longer exists. ceiling is how many there are: a gap can only be removed, lowering it.",
-  "ceiling": 427,
+  "ceiling": 457,
   "gaps": {
     "go": {
       "protocol/items-that-are-a-string": "Extraction.Entities is a slice",
@@ -62,7 +62,11 @@
       "declared-paths/a-declared-anchor-climbing-with-backslashes-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
       "declared-paths/a-declared-anchor-rooted-at-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
       "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
-      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where one may leave the project, never the repository"
+      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where one may leave the project, never the repository",
+      "declared-paths/a-declared-path-is-read": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
+      "declared-paths/a-declared-path-with-a-backslash-is-refused": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
+      "declared-paths/a-declared-path-climbing-with-backslashes-is-refused": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
+      "declared-paths/a-declared-path-may-not-leave-the-repository": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are"
     },
     "rust": {
       "protocol/items-that-are-a-string": "The Rust SDK leaves an extraction's items to the Engine, which checks their shape when the runner reads them",
@@ -126,13 +130,7 @@
       "well-formed/the-first-invalid-missing-input-in-input-order": "The harness says its own words: Invalid extraction: invalid-type at /missingInputs/1: Expected a nonempty string",
       "well-formed/too-many-missing-inputs-before-a-duplicate": "The harness says its own words: Invalid extraction: missing-inputs-limit at /missingInputs: At most 256 missing inputs",
       "well-formed/too-many-missing-inputs-before-an-invalid-one": "The harness says its own words: Invalid extraction: missing-inputs-limit at /missingInputs: At most 256 missing inputs",
-      "well-formed/missing-inputs-before-an-item-s-unknown-field": "The harness says its own words: Invalid extraction: duplicate-missing-input at /missingInputs: Missing inputs must be distinct",
-      "declared-paths/a-declared-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
-      "declared-paths/a-declared-anchor-climbing-with-backslashes-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
-      "declared-paths/a-declared-anchor-rooted-at-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
-      "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
-      "declared-paths/a-glob-anchor-is-resolved-lexically": "Matches a glob anchor as written rather than resolving its `..` steps by text",
-      "declared-paths/a-glob-anchor-may-not-leave-the-repository": "Matches a glob anchor that climbs above the repository against the project's files, rather than refusing it"
+      "well-formed/missing-inputs-before-an-item-s-unknown-field": "The harness says its own words: Invalid extraction: duplicate-missing-input at /missingInputs: Missing inputs must be distinct"
     },
     "dotnet": {
       "protocol/items-that-are-a-string": "Extraction.Entities is a List<Entity>",
@@ -193,7 +191,11 @@
       "declared-paths/a-declared-anchor-climbing-with-backslashes-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
       "declared-paths/a-declared-anchor-rooted-at-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
       "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
-      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where one may leave the project, never the repository"
+      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where one may leave the project, never the repository",
+      "declared-paths/a-declared-path-is-read": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
+      "declared-paths/a-declared-path-with-a-backslash-is-refused": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
+      "declared-paths/a-declared-path-climbing-with-backslashes-is-refused": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
+      "declared-paths/a-declared-path-may-not-leave-the-repository": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are"
     },
     "python": {
       "well-formed/an-unknown-field": "The harness says its own words: Extraction is not well formed: an extraction has no field owner",
@@ -231,7 +233,11 @@
       "declared-paths/a-declared-anchor-climbing-with-backslashes-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
       "declared-paths/a-declared-anchor-rooted-at-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
       "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
-      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where one may leave the project, never the repository"
+      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where one may leave the project, never the repository",
+      "declared-paths/a-declared-path-is-read": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
+      "declared-paths/a-declared-path-with-a-backslash-is-refused": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
+      "declared-paths/a-declared-path-climbing-with-backslashes-is-refused": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
+      "declared-paths/a-declared-path-may-not-leave-the-repository": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are"
     },
     "typescript": {
       "well-formed/an-unknown-field": "The harness reports another problem first: Extraction is not well formed: /owner schema is false",
@@ -276,7 +282,11 @@
       "declared-paths/a-declared-anchor-climbing-with-backslashes-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
       "declared-paths/a-declared-anchor-rooted-at-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
       "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
-      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where one may leave the project, never the repository"
+      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where one may leave the project, never the repository",
+      "declared-paths/a-declared-path-is-read": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
+      "declared-paths/a-declared-path-with-a-backslash-is-refused": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
+      "declared-paths/a-declared-path-climbing-with-backslashes-is-refused": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
+      "declared-paths/a-declared-path-may-not-leave-the-repository": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are"
     },
     "java": {
       "failures/failed-tools-held-together": "Java has no error that holds several: an exception holds one cause, and its suppressed ones aren't in its message",
@@ -326,7 +336,11 @@
       "declared-paths/a-declared-anchor-climbing-with-backslashes-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
       "declared-paths/a-declared-anchor-rooted-at-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
       "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
-      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where one may leave the project, never the repository"
+      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where one may leave the project, never the repository",
+      "declared-paths/a-declared-path-is-read": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
+      "declared-paths/a-declared-path-with-a-backslash-is-refused": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
+      "declared-paths/a-declared-path-climbing-with-backslashes-is-refused": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
+      "declared-paths/a-declared-path-may-not-leave-the-repository": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are"
     },
     "swift": {
       "failures/failed-tools-held-together": "Swift has no error that holds several: an error wraps at most one underlying error, by the SDK's ChainedError or Foundation's NSUnderlyingErrorKey",
@@ -341,7 +355,11 @@
       "declared-paths/a-declared-anchor-climbing-with-backslashes-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
       "declared-paths/a-declared-anchor-rooted-at-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
       "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
-      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where one may leave the project, never the repository"
+      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where one may leave the project, never the repository",
+      "declared-paths/a-declared-path-is-read": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
+      "declared-paths/a-declared-path-with-a-backslash-is-refused": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
+      "declared-paths/a-declared-path-climbing-with-backslashes-is-refused": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
+      "declared-paths/a-declared-path-may-not-leave-the-repository": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are"
     },
     "elixir": {
       "failures/failed-tools-held-together": "Elixir has no error that holds several: an exception is a struct, and one that holds others is a library's own",
@@ -385,7 +403,11 @@
       "declared-paths/a-declared-anchor-climbing-with-backslashes-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
       "declared-paths/a-declared-anchor-rooted-at-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
       "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
-      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where one may leave the project, never the repository"
+      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where one may leave the project, never the repository",
+      "declared-paths/a-declared-path-is-read": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
+      "declared-paths/a-declared-path-with-a-backslash-is-refused": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
+      "declared-paths/a-declared-path-climbing-with-backslashes-is-refused": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
+      "declared-paths/a-declared-path-may-not-leave-the-repository": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are"
     },
     "php": {
       "failures/failed-tools-held-together": "PHP has no error that holds several: an exception holds one previous error, and its message is its own",
@@ -422,7 +444,11 @@
       "declared-paths/a-declared-anchor-climbing-with-backslashes-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
       "declared-paths/a-declared-anchor-rooted-at-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
       "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
-      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where one may leave the project, never the repository"
+      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where one may leave the project, never the repository",
+      "declared-paths/a-declared-path-is-read": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
+      "declared-paths/a-declared-path-with-a-backslash-is-refused": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
+      "declared-paths/a-declared-path-climbing-with-backslashes-is-refused": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
+      "declared-paths/a-declared-path-may-not-leave-the-repository": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are"
     },
     "ruby": {
       "failures/failed-tools-held-together": "Ruby has no error that holds several: an error has one cause, and the standard library has no aggregate of errors",
@@ -448,7 +474,11 @@
       "declared-paths/a-declared-anchor-climbing-with-backslashes-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
       "declared-paths/a-declared-anchor-rooted-at-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
       "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
-      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where one may leave the project, never the repository"
+      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where one may leave the project, never the repository",
+      "declared-paths/a-declared-path-is-read": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
+      "declared-paths/a-declared-path-with-a-backslash-is-refused": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
+      "declared-paths/a-declared-path-climbing-with-backslashes-is-refused": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
+      "declared-paths/a-declared-path-may-not-leave-the-repository": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are"
     }
   }
 }

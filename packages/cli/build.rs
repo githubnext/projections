@@ -120,7 +120,7 @@ fn helpers(destination: &Path) -> String {
             "../extractors/sdk-go",
             "The Go SDK module, the Go built-ins' programs",
         ),
-        // Interim, until the Python extractors publish to PyPI (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
+        // Interim, until the Python extractors publish to PyPI (docs/builtins/README.md#interim-bundling).
         (
             "helpers/python-sdk/projections",
             "../cli/python/projections",
@@ -141,7 +141,7 @@ fn helpers(destination: &Path) -> String {
             "../extractors/sdk-python/python/projections_python",
             "The Python built-ins' library, with python-public-api's helper",
         ),
-        // Interim, until the PHP extractors publish to Packagist (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
+        // Interim, until the PHP extractors publish to Packagist (docs/builtins/README.md#interim-bundling).
         (
             "helpers/php-extractors/autoload.php",
             "../extractors/sdk-php/autoload.php",
@@ -167,7 +167,7 @@ fn helpers(destination: &Path) -> String {
             "../extractors/sdk-php/php-api/src",
             "php-public-api's library (githubnext/projections-php-api)",
         ),
-        // Interim, until the Ruby extractors publish to RubyGems (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
+        // Interim, until the Ruby extractors publish to RubyGems (docs/builtins/README.md#interim-bundling).
         (
             "helpers/ruby-sdk",
             "../extractors/sdk-ruby/lib",
@@ -183,7 +183,7 @@ fn helpers(destination: &Path) -> String {
             "../extractors/sdk-ruby/rails/lib",
             "The Rails built-ins' library (rails-schema's and rails-routes')",
         ),
-        // Interim, until the Elixir extractors publish to hex.pm (.decisions/0102-built-ins-bundled-until-their-package-publishes.md):
+        // Interim, until the Elixir extractors publish to hex.pm (docs/builtins/README.md#interim-bundling):
         // their sources, which the machine's Elixir compiles in memory to run a program.
         (
             "helpers/elixir-extractors/lib",
@@ -223,11 +223,11 @@ fn helpers(destination: &Path) -> String {
         (
             "helpers/java-programs",
             "../extractors/sdk-java/cmd/publish",
-            // Interim, until the Java extractors publish to Maven Central (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
+            // Interim, until the Java extractors publish to Maven Central (docs/builtins/README.md#interim-bundling).
             "The Java built-ins' prebuilt programs (node packages/extractors/sdk-java/scripts/publish.mjs)",
         ),
         // Interim, until the Swift extractor SDK's mirror publishes it
-        // (.decisions/0091-sdks-bundled-until-their-registry-publishes.md): its manifest and the targets it declares.
+        // (docs/contracts/extractors.md): its manifest and the targets it declares.
         (
             "helpers/swift-sdk/projections-swift/Package.swift",
             "../extractors/sdk-swift/Package.swift",
@@ -244,7 +244,7 @@ fn helpers(destination: &Path) -> String {
             "The Swift extractor SDK's tests, a target its manifest declares",
         ),
         // Interim, until the Swift built-ins publish from their mirror repository
-        // (.decisions/0102-built-ins-bundled-until-their-package-publishes.md): their package's manifest and the
+        // (docs/builtins/README.md#interim-bundling): their package's manifest and the
         // targets it declares, which the machine's Swift builds into the built-ins' programs, with the SDK above.
         (
             "helpers/swift-extractors/swift-api/Package.swift",
@@ -264,7 +264,7 @@ fn helpers(destination: &Path) -> String {
         (
             "helpers/java-sdk",
             "../extractors/sdk-java/extractor/publish",
-            // Interim, until the Java extractor SDK publishes to Maven Central (.decisions/0091-sdks-bundled-until-their-registry-publishes.md).
+            // Interim, until the Java extractor SDK publishes to Maven Central (docs/contracts/extractors.md).
             "The Java extractor SDK's jar, which a custom Java extractor runs with (node packages/extractors/sdk-java/scripts/publish.mjs, with a JDK 22 or newer)",
         ),
         (
@@ -275,7 +275,7 @@ fn helpers(destination: &Path) -> String {
         (
             "helpers/dotnet-programs",
             "../extractors/sdk-dotnet/cmd/publish",
-            // Interim, until the .NET extractors publish to NuGet (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
+            // Interim, until the .NET extractors publish to NuGet (docs/builtins/README.md#interim-bundling).
             "The .NET built-ins' prebuilt programs (node packages/extractors/dotnet-support/scripts/publish.mjs)",
         ),
         (
@@ -286,7 +286,7 @@ fn helpers(destination: &Path) -> String {
         (
             "helpers/node/drizzle-schema.mjs",
             "../extractors/drizzle-typescript/dist/helper/drizzle-schema.mjs",
-            // Interim, until @githubnext/projections-drizzle publishes to npm (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
+            // Interim, until @githubnext/projections-drizzle publishes to npm (docs/builtins/README.md#interim-bundling).
             "The drizzle-schema built-in's Node program (npm run build --workspace @githubnext/projections-drizzle)",
         ),
     ] {

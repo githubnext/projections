@@ -125,3 +125,11 @@ test("each command runs this repository's scripts from its own copy, pins the ac
   const dependencies = new Set(read('.github/actions/action-dependencies/action.yml').runs.steps.map(step => step.uses))
   assert.deepEqual([...dependencies].toSorted(), [...all].toSorted())
 })
+
+test("Dependabot's security updates for actions scan every command's directory, so they move each pinned SHA together", () => {
+  const actions = read('.github/dependabot.yml').updates.find(update => update['package-ecosystem'] === 'github-actions')
+  for (const file of Object.values(commands)) {
+    assert.ok(actions.directories.includes(path.posix.join('/', path.posix.dirname(file))), `.github/dependabot.yml must scan ${file}`)
+  }
+  assert.ok(actions.directories.includes('/.github/actions/*'), '.github/dependabot.yml must scan the composite actions')
+})

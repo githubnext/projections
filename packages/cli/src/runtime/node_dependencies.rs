@@ -8,10 +8,12 @@ use std::path::{Path, PathBuf};
 use anyhow::Result;
 use serde_json::{Value, json};
 
+use crate::limitation::{self, Limitation};
+
 use super::{
     Runner,
     not_installed::{Blocked, InstallNeedsNetwork, NotInstalled, borrowed_note},
-    revision::{Revision, named_paths},
+    revision::{MAX_NAMED_SKIPPED, Revision, named_paths},
 };
 
 /// Where a commit's dependencies are, and what the run says about them.
@@ -27,7 +29,7 @@ pub(super) struct Dependencies {
     pub(super) approximate: bool,
     /// What the run borrowed, said with its failure.
     pub(super) borrowed: Option<String>,
-    pub(super) limitations: Vec<String>,
+    pub(super) limitations: Vec<Limitation>,
 }
 
 impl Runner {
@@ -117,10 +119,10 @@ impl Runner {
                             .map(|outcome| json!({"id": outcome["id"], "key": outcome["key"]}))
                             .collect();
                         install.record(examined, &outcomes, lease.map(|lease| &lease.records))?;
-                        out.limitations.push(format!(
-                            "The workspace installed this commit's own Node packages with scripts disabled ({}), because its lockfiles differ from the working tree's ({}).",
-                            install.commands(),
-                            named_paths(&install.differing)
+                        out.limitations.push(limitation::installed_own(
+                            install.command_list(),
+                            &install.differing,
+                            MAX_NAMED_SKIPPED,
                         ));
                         checkout = root.to_path_buf();
                     }
@@ -157,27 +159,17 @@ impl Runner {
             if let Some(reason) = &failure {
                 out.approximate = true;
                 out.install_failed = true;
-                out.limitations.push(format!(
-                    "Approximate: this commit's lockfiles differ from the working tree's ({}), and installing its own Node packages failed: {reason}. Dependencies were borrowed from the working tree instead.",
-                    named_paths(&differing)
-                ));
+                out.limitations
+                    .push(limitation::install_failed(&differing, MAX_NAMED_SKIPPED, reason));
             } else if matches!(why, NotInstalled::Held) {
                 out.approximate = true;
-                out.limitations.push(format!(
-                    "Approximate: the extractor was held fixed (--hold-extractor), so the working tree's installed packages, and the extractor they hold, ran over this commit's files, whose lockfiles differ from them ({}).",
-                    named_paths(&differing)
-                ));
+                out.limitations.push(limitation::extractor_held(&differing, MAX_NAMED_SKIPPED));
             } else if !differing.is_empty() {
                 out.approximate = true;
-                let remedy = why.remedy();
-                out.limitations.push(format!(
-                    "Approximate: dependencies were borrowed from the working tree, whose lockfiles differ from this commit's ({}). {remedy} {} so a workspace installs this commit's own.",
-                    named_paths(&differing),
-                    ".github/projections/environment.json"
-                ));
-            } else {
                 out.limitations
-                    .push("Dependencies were borrowed from the working tree, whose lockfiles match this commit's.".into());
+                    .push(limitation::dependencies_borrowed(&differing, MAX_NAMED_SKIPPED, why.remedy()));
+            } else {
+                out.limitations.push(limitation::lockfiles_match());
             }
         }
         out.checkout = checkout;

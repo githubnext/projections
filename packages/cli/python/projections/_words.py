@@ -1,7 +1,7 @@
 """A failure's summary as messages of the extractor SDKs' English catalog
-(.decisions/0119-producer-words-are-a-catalog-beside-it.md): each an ID of packages/extractors/sdk/messages/en.json and
+(.decisions/0222-words-chosen-at-the-edge.md): each an ID of packages/extractors/sdk/messages/en.json and
 its arguments, which every SDK emits alike for the same failure, beside the summary's English, which this SDK writes as
-it always has: it formats no catalog (.decisions/0111-extractor-sdks-language-alone-and-idiomatic.md)."""
+it always has: it formats no catalog (.decisions/0208-integrations-in-their-ecosystems-language.md)."""
 
 # An extractor that ended with an error the SDK has no other words for, and with the error's class (`type`).
 EXTRACTOR_FAILED = "sdk.extractor-failed"

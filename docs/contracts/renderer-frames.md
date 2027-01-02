@@ -45,7 +45,7 @@ handshake by sending `ready`.
   `rendered`) and `extendedNouns` (`true` when the host reads a summary noun's
   `definition`; see the summary bar below).
 - `messages`, in `init` and `environment`, is words from catalogs above the
-  renderer's own (decision 0099): `definition`, a map from each BCP 47 locale of
+  renderer's own (decision 0222): `definition`, a map from each BCP 47 locale of
   the frame's chain (`localeChain(locale)`: `pt-BR`, `pt`, `en`) to the
   definition's catalog in it. A key that starts with `/` is a JSON Pointer to
   the definition's own text (`/title`, `/presentation/noun`,
@@ -246,7 +246,7 @@ nesting them introduces no new trust requirement.
 A custom renderer declares the built-in renderers it nests in its manifest's
 `nests` (by name, or a name one handles; `rendererConfig`'s `nests` writes it).
 A page that carries a custom renderer for a pull request's Artifacts tab, which
-GitHub limits to 16 MiB, carries only those built-in renderers, so a request for
+GitHub limits to 1 MiB, carries only those built-in renderers, so a request for
 an undeclared one gets an `error` there. It leaves out the built-in renderer for
 the extraction's schema too, unless the custom renderer nests it, so a reader
 can't switch that page to it; a custom renderer that stops there leaves the

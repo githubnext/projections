@@ -39,5 +39,15 @@ export declare function packageNotice(entry: BundledPackage): string
 export declare function bundleNotices(title: string, moduleIds: Iterable<string>): string
 /** Sections of a notices file, keyed by their `===== name version (license) =====` heading. */
 export declare function noticeSections(text: string): Map<string, string>
+/**
+ * A license text without the copyright notices it opens with: those notices, and the rest (`terms`), which packages
+ * under the same license share. A text whose head doesn't read as title, copyright notices, then terms is kept whole.
+ */
+export declare function licenseTerms(text: string): {copyrights: string[]; terms: string}
+/**
+ * Notices files as one, each distinct license text once, after every package version it covers: each named with its
+ * version and license, its license file and its own copyright notices and notes.
+ */
+export declare function groupNotices(title: string, texts: Iterable<string>, exclude?: ReadonlySet<string>): string
 /** Merges notices files into one, each package version once, in heading order. */
 export declare function mergeNotices(title: string, texts: Iterable<string>, exclude?: ReadonlySet<string>): string

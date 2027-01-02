@@ -221,7 +221,7 @@ test('a selection with . or .. segments is read lexically, out of the project bu
   assert.deepEqual(scoped.missingInputs, ['src/./gone.ts'])
   // Out of the repository, it fails as an anchor out of the project does.
   const refused = await failure(() => nested('../../outside'))
-  assert.match(refused.message, /The anchor "\.\.\/\.\.\/outside" isn't within the project/u)
+  assert.match(refused.message, /The anchor "\.\.\/\.\.\/outside" isn't within the repository/u)
 })
 
 test('the controllers and applications stages read Nest from the packages they were made with', async () => {

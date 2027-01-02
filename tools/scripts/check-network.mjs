@@ -1,5 +1,5 @@
 // Rule `network/gated`: every network access the CLI starts goes through its network gate
-// (packages/cli/src/network.rs; docs/design/proposals/network.md, .decisions/0040-no-surprise-network-use.md). The gate's
+// (packages/cli/src/network.rs; docs/design/proposals/network.md, .decisions/0214-network-never-a-surprise.md). The gate's
 // helpers are the only code that may name the GitHub CLI or Git's fetch, so this flags the string literals "gh" and
 // "fetch" anywhere else in the CLI's Rust sources, tests aside. The process runner refuses such a command without the
 // gate's permit when it runs; this fails review before it does. A Rust source isn't something ESLint reads, which is why
@@ -16,7 +16,7 @@ export const markedRule = 'network/marked-tests'
 
 /**
  * How many Rust tests say they need the network: the offline CI job runs every other with only loopback
- * (docs/runner/network.md#checking-it-in-ci). Recorded debt only steps down (.decisions/0011-debt-only-steps-down.md):
+ * (docs/runner/network.md#checking-it-in-ci). Recorded debt only steps down (AGENTS.md):
  * marking another test raises this in the same change, which review sees, and a test that no longer needs it lowers it.
  */
 export const networkTests = 0

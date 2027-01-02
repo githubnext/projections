@@ -414,6 +414,7 @@ mod tests {
                 height: SIDE,
                 scale: 1.0,
                 sandbox: Sandbox::from_environment(),
+                locale: None,
                 startup: Duration::from_secs(60),
                 cancel: Arc::new(AtomicBool::new(false)),
             })

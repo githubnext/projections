@@ -53,7 +53,8 @@ test('the pull request workflow needs only contents: read, and the images step a
   // This repository's own pull request workflow grants only what the pull request workflow needs.
   const caller = read('.github/workflows/projections-pull-request.yml').jobs['pull-request']
   assert.deepEqual(caller.permissions, comments)
-  // It compares every completed run, a cancelled one too: a comparison defers to any newer artifact (decision 0066).
+  // It compares every completed run, a cancelled one too: a comparison defers to any newer artifact
+  // (packages/integrations/github-action/README.md#the-pull-request-comment).
   assert.equal(caller.if, undefined)
 })
 

@@ -1,6 +1,6 @@
 // A declaration's written form (api/v0 `data.written`): its text as its language writes it, as fragments pointing into
-// its contract, read into where each overload, parameter list and parameter is written (decision 0049). The extractor
-// wrote it; nothing here reads the language's syntax.
+// its contract, read into where each overload, parameter list and parameter is written
+// (docs/design/signature-pieces.md). The extractor wrote it; nothing here reads the language's syntax.
 
 import type {Entity} from '@githubnext/projections-schemas'
 import {isRecord, isSignature, listOf, type Parameter, type Signature} from './contract-shapes.js'

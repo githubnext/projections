@@ -3,7 +3,7 @@
 module GitHubNext
   module Projections
     # A failure's summary, of an error the extractor didn't report with `Projections.fail`, in the SDK's words alone
-    # (.decisions/0034-failure-summaries-are-the-sdks-words.md): which of a pipeline's stages failed, outermost first,
+    # (.decisions/0216-shared-summaries-hold-authored-words.md): which of a pipeline's stages failed, outermost first,
     # then how a failed tool the error holds ended, through its causes, else the class of the first error that isn't a
     # stage's failure. Never a message: one could repeat what a tool was given or wrote, or a secret, and the summary is
     # shared beyond the run's log, which keeps the whole error and which the runner's summary points to. With
@@ -23,7 +23,7 @@ module GitHubNext
       # What may separate a message's own words from its cause's message it repeats, besides white space.
       SEPARATORS = ":;,-"
       # What a summary calls a failed command it didn't run itself: Projections names a program only from its own tool
-      # runner (.decisions/0033-no-shell-string-parsing.md).
+      # runner (.decisions/0217-shell-strings-are-never-parsed.md).
       A_COMMAND = "A command"
       # How `Kernel#system` with `exception: true` says a command failed: its exit status, or the signal that stopped it.
       SYSTEM_FAILED = /\ACommand failed with (?:exit (\d+)|SIG\w+ \(signal (\d+)\)|signal (\d+))(?::|\z)/
@@ -66,7 +66,7 @@ module GitHubNext
       end
 
       # The summary of `error` (`of`), and it as the SDKs' messages, shown in order (`Words`,
-      # .decisions/0119-producer-words-are-a-catalog-beside-it.md): nil with `:messages` summaries, which are the
+      # .decisions/0222-words-chosen-at-the-edge.md): nil with `:messages` summaries, which are the
       # extractor's own, and for a summary not all in the SDK's words or cut to its bound.
       def with_words(error, summaries = :sdk)
         messages = summaries == :messages

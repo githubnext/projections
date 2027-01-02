@@ -30,6 +30,7 @@ import {DefinitionSchema, DeterminismClass, Identifier, RendererReference, Repro
 import {artifactRenderers} from './artifact-renderers.js'
 import {ExtractionSchema} from './extraction.js'
 import {annotated, Closed, define, Dictionary} from './support.js'
+import {LimitationEntriesField, LimitationsField, NoticeEntrySchema} from './entries.js'
 
 /** A nonempty string. */
 export const NonEmpty = Type.String({minLength: 1})
@@ -197,56 +198,63 @@ export const ConfigurationRecordSchema = define(
 )
 
 /** The JSON Schema of a saved extraction's `Provenance`. */
-export const ProvenanceSchema = Closed({
-  revision: RevisionSchema,
-  extractor: Closed({
-    id: NonEmpty,
-    version: Type.String({
-      minLength: 1,
-      description:
-        "A built-in extractor's identity version, which changes whenever a release changes how it writes IDs (`1` until the first such change); `unversioned` for a command extractor.",
-    }),
-    release: Type.Optional(
-      Type.String({
+export const ProvenanceSchema = Closed(
+  {
+    revision: RevisionSchema,
+    extractor: Closed({
+      id: NonEmpty,
+      version: Type.String({
         minLength: 1,
-        maxLength: maxReleaseLength,
         description:
-          'The Projections release whose built-in extractor produced it: its package version, so a development build records the release it was cut from. Absent for a command extractor, whose code its definition digest covers, and in extractions saved before Projections recorded it.',
+          "A built-in extractor's identity version, which changes whenever a release changes how it writes IDs (`1` until the first such change); `unversioned` for a command extractor.",
+      }),
+      release: Type.Optional(
+        Type.String({
+          minLength: 1,
+          maxLength: maxReleaseLength,
+          description:
+            'The Projections release whose built-in extractor produced it: its package version, so a development build records the release it was cut from. Absent for a command extractor, whose code its definition digest covers, and in extractions saved before Projections recorded it.',
+        }),
+      ),
+    }),
+    definition: DefinitionSchema,
+    definitionDigest: Type.String({
+      description: "`sha256:` digest of the canonical definition and its extractor's and comparator's declared sources.",
+      pattern: '^sha256:[0-9a-f]{64}$',
+    }),
+    definitionCatalogs: Type.Optional(
+      Dictionary(DefinitionCatalogSchema, {
+        description:
+          "The definition's catalogs (`messages/<locale>.json` beside it), by BCP 47 locale: its own text and the messages it rewords, in each language it has. Viewers word the projection from them; like `presentation`, they never keep two extractions from being compared, so they stay out of `definitionDigest`. Absent when it has none.",
+        maxProperties: maxDefinitionCatalogs,
+        propertyNames: LocaleTag,
       }),
     ),
-  }),
-  definition: DefinitionSchema,
-  definitionDigest: Type.String({
-    description: "`sha256:` digest of the canonical definition and its extractor's and comparator's declared sources.",
-    pattern: '^sha256:[0-9a-f]{64}$',
-  }),
-  definitionCatalogs: Type.Optional(
-    Dictionary(DefinitionCatalogSchema, {
-      description:
-        "The definition's catalogs (`messages/<locale>.json` beside it), by BCP 47 locale: its own text and the messages it rewords, in each language it has. Viewers word the projection from them; like `presentation`, they never keep two extractions from being compared, so they stay out of `definitionDigest`. Absent when it has none.",
-      maxProperties: maxDefinitionCatalogs,
-      propertyNames: LocaleTag,
-    }),
-  ),
-  reproducibility: ReproducibilityLevel,
-  limitations: Type.Array(NonEmpty),
-  toolchain: Type.Optional(Dictionary(NonEmpty)),
-  execution: Type.Optional(ExecutionSchema),
-  configuration: Type.Optional(ConfigurationRecordSchema),
-  generated: Type.Optional(
-    Closed(
-      {
-        values: Type.Integer({minimum: 0, description: 'The concrete generated values in the extraction.'}),
-        reused: Type.Integer({minimum: 0, description: 'How many reused a stored value: the same declared path, basis digest and value.'}),
-        sources: Type.Array(Type.Enum(['local', 'ci']), {
-          uniqueItems: true,
-          description: 'The generation stores the reused values came from: `local`, or `ci` for values harvested from a CI artifact.',
-        }),
-      },
-      {description: 'Generated values the extraction holds, and how many the generation store supplied.'},
+    reproducibility: ReproducibilityLevel,
+    limitations: LimitationsField,
+    limitationEntries: LimitationEntriesField,
+    toolchain: Type.Optional(Dictionary(NonEmpty)),
+    execution: Type.Optional(ExecutionSchema),
+    configuration: Type.Optional(ConfigurationRecordSchema),
+    generated: Type.Optional(
+      Closed(
+        {
+          values: Type.Integer({minimum: 0, description: 'The concrete generated values in the extraction.'}),
+          reused: Type.Integer({
+            minimum: 0,
+            description: 'How many reused a stored value: the same declared path, basis digest and value.',
+          }),
+          sources: Type.Array(Type.Enum(['local', 'ci']), {
+            uniqueItems: true,
+            description: 'The generation stores the reused values came from: `local`, or `ci` for values harvested from a CI artifact.',
+          }),
+        },
+        {description: 'Generated values the extraction holds, and how many the generation store supplied.'},
+      ),
     ),
-  ),
-})
+  },
+  {anyOf: [{required: ['limitations']}, {required: ['limitationEntries']}]},
+)
 
 /** The JSON Schema of an `ExtractionDocument`, the root of the published `extraction-document/v0.json`. */
 export const ExtractionDocumentSchema = define(
@@ -352,8 +360,16 @@ export const ComparisonDocumentSchema = define(
       attribution: Type.Optional(AttributionSchema),
       notices: Type.Optional(
         Type.Array(Notice, {
+          deprecated: true,
           description:
-            'Informational: how the compared revisions define the projection differently, for example a changed definition or a projection missing at one revision. When `attribution` differs, or one side is `unrecorded`, its notice leads. Not verified.',
+            'The notices of `noticeEntries`, in English alone and in the same order. Deprecated for `noticeEntries`, which v1 keeps in its place; writers write both until then.',
+          maxItems: maxNotices,
+        }),
+      ),
+      noticeEntries: Type.Optional(
+        Type.Array(NoticeEntrySchema, {
+          description:
+            'Informational: how the compared revisions define the projection differently (a changed definition, a projection missing at one revision), each its English and, where the CLI wrote it, its words. An `attribution` that differs, or an `unrecorded` side, leads. Not verified. Absent from comparisons saved before Projections recorded it.',
           maxItems: maxNotices,
         }),
       ),

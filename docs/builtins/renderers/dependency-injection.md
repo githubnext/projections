@@ -198,7 +198,7 @@ at runtime" / "alias of").
   (for example, with the NestJS and Spring extractors' `include` input) to see
   the rest.
 - Layout is automatic, from the extraction's meaning rather than placement
-  ([0046](../../../.decisions/0046-layout-from-meaning.md)). Only a comparison
+  ([0219](../../../.decisions/0219-layout-from-meaning.md)). Only a comparison
   of more than 150 registrations is grouped by module, and only by the module,
   assembly or package its extractor names.
 - It flags that a lifetime changed, but doesn't judge whether that change is

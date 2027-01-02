@@ -1,4 +1,4 @@
-//! Structured messages and their English (decisions 0099 and 0119): a producer of words a viewer reads keeps them in a
+//! Structured messages and their English (decision 0222): a producer of words a viewer reads keeps them in a
 //! MessageFormat 2 catalog beside its code, `messages/en.json`, which it embeds, and emits each message as its ID and
 //! arguments (`Message`) with its English formatted from that catalog here. Hosts word the same message in the
 //! viewer's language from catalogs; Rust only ever formats English.
@@ -7,8 +7,9 @@
 //! `\|`, `\}`); `{$name}` and `{$name :string}` for a string; `{$count :integer}` for a whole number, with English's
 //! thousands separators unless `useGrouping=never`; `{$size :kit:bytes}` for a byte count (options of both in
 //! [`number`]); `{$items :kit:list}` for a list of strings (its options in [`list`]); `{#code}…{/code}`
-//! markup, said as a prose code span; and `.input {$name :string}` declarations with a `.match` on them, whose
-//! variants have literal keys and `*`. Anything else is refused when the catalog is read, and a missing argument when
+//! markup, said as a prose code span; and `.input {$name :string}` and `.input {$count :integer}` declarations with
+//! a `.match` on them, whose variants have literal keys and `*`: a count's key is a whole number, matched exactly, or
+//! its English plural category (`one` for 1, else `other`). Anything else is refused when the catalog is read, and a missing argument when
 //! a message is formatted. A catalog's JSON is read, and a message written as JSON, at the Engine's boundary
 //! (`crate::message_catalog`, `crate::message_json`).
 

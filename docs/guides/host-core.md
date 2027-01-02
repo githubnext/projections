@@ -77,7 +77,7 @@ of observing the view's DOM:
   playback. For a host that captures the projection, or reveals it, only once it
   is drawn.
 
-`ProjectionStage({projection, labels?, paneLabels?, hidden?, stackBelow?, renderStatus?, legend?, fill?})`
+`ProjectionStage({projection, labels?, revisions?, paneLabels?, hidden?, stackBelow?, renderStatus?, legend?, fill?})`
 mounts and coordinates the sandboxed frames for the active comparison mode:
 
 - **Animated** renders a single frame.
@@ -220,13 +220,13 @@ provides the headless pair picker. It returns:
 - Actions: `setBefore`, `setAfter`, `swap`, and `retry`.
 
 **Revision labels.** An `ExtractionChoice`'s `label` names its revision in one
-line, `main · "Add auth" · 2 days ago`: the name (an identifier, which pane
-chips set in the monospace face), a detail (the commit's subject in quotes, or
-the short commit beside a named ref) and its age. `formatRevisionLabel(parts)`
-writes one, `parseRevisionLabel(label)` reads it back
-(`{name, detail?, subject?, when?}`; any text is all `name`),
-`revisionLabelName` is the name a compact picker shows, and `revisionAge(date)`
-is the age (`5 minutes ago`).
+line, `main · "Add auth" · 2 days ago`; its `revision` (a `RevisionFacts`) holds
+the parts: name (mono in pane chips), commit, subject and date. Picker and chips
+draw them without reading the label back; `pair.subjectRevisions` passes them to
+a view's `beforeRevision` and `afterRevision` (the stage's `revisions`).
+`revisionLabelText(facts)` words a label in the host's `revision.*` messages,
+`revisionName` and `revisionAge` its name and age. The deprecated
+`parseRevisionLabel` and `revisionLabelName` read back a label without facts.
 
 `useComparisonSession(options)` keeps what the person chooses while they move
 between pairs: the mode, the swipe divider, highlighting, the scope, find, the

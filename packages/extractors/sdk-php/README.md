@@ -57,7 +57,7 @@ to stderr, the run's log. To share why it failed, throw
 `Extractor::fail('No composer.json in the project')`, in your own words, or opt
 in to sharing your errors' messages with
 `Extractor::run($extract, Summaries::Messages)`
-([decision 0034](../../../.decisions/0034-failure-summaries-are-the-sdks-words.md)).
+([decision 0216](../../../.decisions/0216-shared-summaries-hold-authored-words.md)).
 A summary in the SDK's words is also in the failure report as `words`, messages
 of the SDKs' catalog (`packages/extractors/sdk/messages/en.json`), so a viewer
 can say it in their language; one from `Extractor::fail`, or with
@@ -164,7 +164,7 @@ should be the one of the Projections release that runs your extractor.
 
 The PHP built-ins are written on this SDK, each a library beside it, a Composer
 package of its own, and a program the CLI runs until they publish to Packagist
-([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)):
+([interim bundling](../../../docs/builtins/README.md#interim-bundling)):
 
 <!-- prettier-ignore -->
 | Built-in | Library | Program |
@@ -178,7 +178,7 @@ Neither the libraries nor the programs are in the SDK's package.
 ## Why it is built this way
 
 Every extractor SDK follows
-[decision 0111](../../../.decisions/0111-extractor-sdks-language-alone-and-idiomatic.md):
+[decision 0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md):
 it depends on its language alone, generates its types with `tools/sdkgen`, and
 follows its language's idioms. What that means here:
 
@@ -214,9 +214,9 @@ names follow PHP's idioms where they differ from the other SDKs':
   installs. CI tests on 8.3, so nothing newer creeps in.
 - **No Composer or PHPUnit in our build.** Our builds install packages only
   through the committed registry
-  ([0013](../../../.decisions/0013-committed-registry.md)), which doesn't serve
-  Packagist. A runner of 100 lines replaces PHPUnit, and any contributor with
-  PHP tests the SDK.
+  ([package sources](../../../CONTRIBUTING.md#package-sources)), which doesn't
+  serve Packagist. A runner of 100 lines replaces PHPUnit, and any contributor
+  with PHP tests the SDK.
 - **Readonly classes over `json_decode`'s objects.** Named arguments make a
   record easy to build (`new Entity(id: 'a', kind: 'file', label: 'a.php')`),
   and a class per type gives editors and static analysis its fields. JSON
@@ -233,7 +233,7 @@ names follow PHP's idioms where they differ from the other SDKs':
 - PHP has no error that holds several, so the conformance cases that need one
   are declared gaps, as they are for Java.
 - PHP can't open a file relative to a held directory without following a link
-  ([0073](../../../.decisions/0073-reads-open-relative-to-each-directory.md)),
+  ([0218](../../../.decisions/0218-declared-paths-stay-in-the-repository.md)),
   so a read checks each component with `lstat`, opens the file by its path, and
   reads it only when Linux says, through `/proc/self/fd`, that the file it
   opened is at that path and is the one `lstat` checked, still linked: a
@@ -242,9 +242,9 @@ names follow PHP's idioms where they differ from the other SDKs':
   enough, since both lookups follow a parent swapped before them. No other
   platform tells PHP where a file it opened is, so on macOS and Windows a read
   from disk reads the runner's copy with no links in it
-  ([0072](../../../.decisions/0072-runner-gives-a-link-free-copy.md)), as
-  [reading the revision](#reading-the-revision) describes, and without that copy
-  fails closed; reads from Git objects work everywhere.
+  ([0218](../../../.decisions/0218-declared-paths-stay-in-the-repository.md)),
+  as [reading the revision](#reading-the-revision) describes, and without that
+  copy fails closed; reads from Git objects work everywhere.
 
 ### Rejected alternatives
 

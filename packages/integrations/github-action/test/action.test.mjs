@@ -366,6 +366,11 @@ test('a batch splits into one verified document per projection, error items keep
   assert.ok(manifest.projections[1].diagnostics[0].message.endsWith("x See the run's log."))
   assert.equal(manifest.projections[2].status, 'not-produced')
   assert.equal(manifest.projections[0].notices, undefined)
+  // A result's notices are its entries' English, the manifest's strings, over an older CLI's `notices`.
+  const said = "CI hasn't projected `services` at `eeeeeee`: no run ran for it. It was extracted here instead."
+  const entry = {message: said, words: [{id: 'cli.extracted-here', args: {projection: 'services'}}]}
+  const worded = {...batch, results: [{...batch.results[0], notices: ['Older.'], noticeEntries: [entry]}]}
+  assert.deepEqual(splitBatch(worded, options).manifest.projections[0].notices, [said])
   // A comparison is never what the Action produces.
   assert.throws(() => splitBatch({...batch, operation: 'compare'}, options), /show batch/u)
   assert.throws(() => splitBatch({...batch, results: [{id: '../x', status: 'extracted', extraction}]}, options), /Invalid/u)

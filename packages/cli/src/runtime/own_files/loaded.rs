@@ -14,7 +14,7 @@ use std::{
 
 use serde_json::Value;
 
-use crate::runtime::{constants::MOST_SCANNED_OWN_FILES, lending::Via, scope::within};
+use crate::runtime::{constants::MOST_SCANNED_OWN_FILES, lending::Via, scope::holds};
 
 use command::{NodeOption, PACKAGE_RUNNERS, node_options, node_program, runs_executables, unread_command};
 use installed::dependencies;
@@ -98,7 +98,7 @@ pub(super) fn read(repository: &Path, copy: &Path, files: &[String], project: &s
         read: BTreeSet::new(),
         pending: files
             .iter()
-            .filter(|file| node_source(file) && within(code, file))
+            .filter(|file| node_source(file) && holds(code, file))
             .cloned()
             .collect(),
         imported: Vec::new(),
@@ -131,7 +131,7 @@ pub(super) fn read(repository: &Path, copy: &Path, files: &[String], project: &s
     // The extractor's other code (a Python program) may run a package's executable too, and when its program isn't
     // Node's, Node.
     let node_program = command.first().is_some_and(|program| node_program(program));
-    for file in files.iter().filter(|file| !node_source(file) && within(code, file)) {
+    for file in files.iter().filter(|file| !node_source(file) && holds(code, file)) {
         let Ok(bytes) = fs::read(copy.join(file)) else {
             continue;
         };

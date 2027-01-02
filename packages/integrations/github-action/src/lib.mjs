@@ -12,6 +12,8 @@ import {
   projectionId,
   writerProfile,
 } from './artifact.mjs'
+import {predatesLocale} from './locale.mjs'
+import {noticeTexts} from './notice-texts.mjs'
 import {explainMaxWidth, maxWidthArguments} from './max-width.mjs'
 import {packRenderer} from './renderers.mjs'
 import {extractionPresence, extractionSize} from './presence.mjs'
@@ -152,7 +154,7 @@ export function splitBatch(parsed, {subject, repository, run, cli, action, trust
         status: found.every(diagnostic => diagnostic.code === buildOutputsUnavailable) ? 'not-produced' : 'error',
         ...(typeof title === 'string' && title ? {title: truncate(title, 200)} : {}),
         diagnostics: found,
-        ...notices(item.notices),
+        ...notices(noticeTexts(item)),
       })
       continue
     }
@@ -176,7 +178,7 @@ export function splitBatch(parsed, {subject, repository, run, cli, action, trust
     const path = artifactPath(id, 'extraction')
     place(files, path, bytes)
     const verification = withVerification(id, item, (file, contents) => place(files, file, contents))
-    projections.push({id, status: item.status, path, sha256: sha256(bytes), ...reference, ...notices(item.notices), ...verification})
+    projections.push({id, status: item.status, path, sha256: sha256(bytes), ...reference, ...notices(noticeTexts(item)), ...verification})
   }
   const manifest = {
     format: 'projections.artifact',
@@ -490,9 +492,10 @@ export function predatesRendererBundle(result) {
 
 /**
  * Whether a CLI run refused an option a newer CLI takes, `--color-mode`, `--theme light,dark`, `--apng`,
- * `--no-pr-artifact-art` or `--renderer-bundle`, before doing anything.
+ * `--no-pr-artifact-art`, `--renderer-bundle` or `--locale`, before doing anything.
  */
 export const refusedOption = result =>
+  predatesLocale(result) ||
   predatesColorMode(result) ||
   predatesBothColorModes(result) ||
   predatesAnimation(result) ||

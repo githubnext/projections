@@ -1,5 +1,5 @@
 // nestjs-routes' failures, as it reports them: a summary in its own words of what went wrong and what to do, and the
-// error itself as the first error's message, which stays in the run's log (.decisions/0034-failure-summaries-are-the-sdks-words.md).
+// error itself as the first error's message, which stays in the run's log (.decisions/0216-shared-summaries-hold-authored-words.md).
 import type {Diagnostic} from '@githubnext/projections-sdk/extractor'
 
 /** A failure nestjs-routes understood: its summary, and the first error, located where it is known. */

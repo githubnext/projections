@@ -23,6 +23,7 @@ import {
   comparatorFile,
   comparatorPath,
   comparisonIndex,
+  comparisonNotices,
   manifestProblem,
   maxAnimationSeconds,
   maxBaseRuns,
@@ -38,7 +39,6 @@ import {
   maxFailureText,
   maxNotices,
   maxNoticeText,
-  maxPrArtifactBytes,
 } from '../src/pull-request/lib.mjs'
 import {checkRenderers, rendererChoice, rendererStates, stageRenderers} from '../src/pull-request/renderers.mjs'
 import {rendererCopy} from '../src/artifact.mjs'
@@ -1861,8 +1861,10 @@ test("the artifact command leaves out a page GitHub refuses, with GitHub's answe
     writeFileSync(eventPath, JSON.stringify({workflow_run: {repository: stack.own, ...push}}))
     const comparisonDirectory = path.join(directory, 'comparison')
     mkdirSync(path.join(comparisonDirectory, 'pr-artifacts'), {recursive: true})
-    const projection = (id, title, size = 0) => {
-      const bytes = Buffer.from(`<!doctype html><title>${title}</title>${' '.repeat(size)}`)
+    // A page of `size` bytes in all, when given.
+    const projection = (id, title, size) => {
+      const page = `<!doctype html><title>${title}</title>`
+      const bytes = Buffer.from(page + ' '.repeat(Math.max(0, (size ?? 0) - Buffer.byteLength(page))))
       writeFileSync(path.join(comparisonDirectory, 'pr-artifacts', `${id}.html`), bytes)
       const counts = {added: 1, removed: 0, modified: 0}
       return {id, title, status: 'changed', notable: true, counts, prArtifact: {path: `pr-artifacts/${id}.html`, sha256: sha256(bytes)}}
@@ -1877,8 +1879,9 @@ test("the artifact command leaves out a page GitHub refuses, with GitHub's answe
       projections: [
         projection('services', 'Services'),
         projection('teams', 'Teams'),
-        // Over GitHub's limit: left out before it is sent.
-        projection('large', 'Large', maxPrArtifactBytes),
+        // GitHub takes a page of exactly 1,048,576 bytes; one byte more is left out before it is sent.
+        projection('exact', 'Exact', 1_048_576),
+        projection('large', 'Large', 1_048_577),
         {id: 'stable', title: 'Stable', status: 'unchanged', notable: false},
       ],
       notes: [],
@@ -1909,22 +1912,23 @@ test("the artifact command leaves out a page GitHub refuses, with GitHub's answe
     )
     assert.ok(warning.length < 2 * maxErrorAnswer)
     assert.match(refused.stdout, /Published Teams projection as artifact 2 of pull request #3\./u)
-    assert.match(refused.stdout, /2 of 3 pages weren't published: Services projection, Large projection\./u)
+    assert.match(refused.stdout, /2 of 4 pages weren't published: Services projection, Large projection\./u)
     assert.deepEqual(JSON.parse(refused.outputs.artifacts), [
       {id: 'teams', name: 'Teams projection', number: 2, url: `https://github.com/${repository}/pull/3/artifacts/2`},
+      {id: 'exact', name: 'Exact projection', number: 3, url: `https://github.com/${repository}/pull/3/artifacts/3`},
     ])
     assert.deepEqual(JSON.parse(refused.outputs.unpublished), [
       {id: 'services', name: 'Services projection', reason: 'GitHub answered 422'},
       {
         id: 'large',
         name: 'Large projection',
-        reason: `its page is ${maxPrArtifactBytes + Buffer.byteLength('<!doctype html><title>Large</title>')} bytes, more than the ${maxPrArtifactBytes} GitHub takes`,
+        reason: 'its page is 1048577 bytes, more than the 1048576 GitHub takes',
       },
     ])
     assert.ok(!api.state.requests.some(request => request.path.endsWith('/Large%20projection')))
     assert.deepEqual(
       api.state.prArtifacts.get(3).map(artifact => artifact.name),
-      ['Stable projection', 'Teams projection'],
+      ['Stable projection', 'Teams projection', 'Exact projection'],
     )
     // Already gone is removed, not a token that can't write.
     assert.match(refused.stdout, /Removed Stable projection \(artifact 9\): the pull request no longer changes stable\./u)
@@ -2266,6 +2270,11 @@ if (colorModes.length > 1 && process.env.STAND_IN_COLOR_MODES === 'one') {
   process.stderr.write("error: invalid value '" + colorModes.join(',') + "' for '--theme <THEME>'\\n")
   process.exit(2)
 }
+// STAND_IN_LOCALE: old refuses --locale as a CLI from before it does.
+if (args.includes('--locale') && process.env.STAND_IN_LOCALE === 'old') {
+  process.stderr.write("error: unexpected argument '--locale' found\\n")
+  process.exit(2)
+}
 // STAND_IN_RENDERER: old refuses --renderer-bundle as a CLI from before it does.
 if (args.includes('--renderer-bundle') && process.env.STAND_IN_RENDERER === 'old') {
   process.stderr.write("error: unexpected argument '--renderer-bundle' found\\n")
@@ -2438,6 +2447,64 @@ test(
       namedIndex.projections[0].images.map(file => file.path),
       ['teams.light.png', 'teams.dark.png'],
     )
+    rmSync(directory, {recursive: true, force: true})
+  },
+)
+
+test(
+  'render words the images, viewers and pull request artifact pages in the locale input, and as with none with a CLI from before it',
+  {skip: process.platform === 'win32' && 'Stands in for the CLI with a Node script'},
+  async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-render-'))
+    const document = JSON.stringify({projection: {title: 'Teams'}})
+    const render = (name, extra) =>
+      script('pull-request/render.mjs', {
+        PROJECTIONS_INPUTS: renderInputs(path.join(directory, name), [['teams', document]], 1),
+        RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+        INPUT_THEME: 'github',
+        INPUT_HTML: 'true',
+        INPUT_PR_ARTIFACTS: 'true',
+        ...extra,
+      })
+    const german = await render('german', {INPUT_LOCALE: ' de-CH '})
+    assert.equal(german.status, 0, german.stderr)
+    assert.match(german.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark --locale de-CH --theme github$/mu)
+    assert.match(german.stdout, /^projections show --from \S+ --html \S+ --locale de-CH --theme github$/mu)
+    assert.match(german.stdout, /^projections show --from \S+ --pr-artifact \S+ --locale de-CH$/mu)
+    // Empty words them in English: no --locale, as before.
+    const english = await render('english', {INPUT_LOCALE: ''})
+    assert.equal(english.status, 0, english.stderr)
+    assert.doesNotMatch(english.stdout, /--locale/u)
+    // Anything but a locale tag fails the step, naming the input, before anything is drawn.
+    for (const [name, locale] of [
+      ['underscore', 'de_DE'],
+      ['singleton', 'en-a'],
+      ['unicode', 'de-u'],
+      ['long-language', 'german'],
+      ['transformed', 'en-t-de'],
+    ]) {
+      const invalid = await render(name, {INPUT_LOCALE: locale})
+      assert.notEqual(invalid.status, 0, locale)
+      assert.match(invalid.stderr, /locale is a BCP 47 locale tag/u)
+      assert.doesNotMatch(invalid.stdout, /projections show/u)
+    }
+    // Extensions and private use the CLI takes pass, a `t` in private use too.
+    for (const [name, locale] of [
+      ['extended', 'ar-EG-u-nu-latn-x-site'],
+      ['private-t', 'de-x-t-site'],
+      ['private-t-last', 'en-x-t'],
+    ]) {
+      const taken = await render(name, {INPUT_LOCALE: locale})
+      assert.equal(taken.status, 0, taken.stderr)
+      assert.match(taken.stdout, new RegExp(`--locale ${locale}`, 'u'))
+    }
+    // A CLI from before --locale refuses it: drawn again in English, the log says so once, and later runs don't ask.
+    const old = await render('old', {INPUT_LOCALE: 'de', STAND_IN_LOCALE: 'old'})
+    assert.equal(old.status, 0, old.stderr)
+    assert.equal(old.stdout.match(/can't draw in a locale, so images are in English and pages in their reader's language/gu)?.length, 1)
+    assert.match(old.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark --theme github$/mu)
+    assert.doesNotMatch(old.stdout, /--html \S+ --locale/u)
+    assert.doesNotMatch(old.stdout, /unexpected argument '--locale'/u)
     rmSync(directory, {recursive: true, force: true})
   },
 )
@@ -2616,6 +2683,16 @@ test(
     rmSync(directory, {recursive: true, force: true})
   },
 )
+
+test("the comment reads a comparison's notices from its entries' English, else from an older CLI's notices", () => {
+  const entry = {
+    message: 'The head changes the comparator file for api.',
+    words: [{id: 'cli.comparator-file-changed', args: {projection: 'api'}}],
+  }
+  assert.deepEqual(comparisonNotices({noticeEntries: [entry], notices: ['Older.']}), [entry.message])
+  assert.deepEqual(comparisonNotices({notices: ['Older.']}), ['Older.'])
+  assert.equal(comparisonNotices({noticeEntries: []}), undefined)
+})
 
 test("the comment keeps as many notices, each as long, as the comparison document's schema allows", () => {
   const schema = JSON.parse(readFileSync(path.join(root, 'packages/schemas/schemas/comparison-document/v0.json'), 'utf8'))

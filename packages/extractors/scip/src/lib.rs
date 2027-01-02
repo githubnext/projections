@@ -31,6 +31,8 @@ mod constants;
 mod failure;
 mod options;
 mod pipeline;
+#[cfg(feature = "scripts")]
+pub mod script;
 
 pub use constants::{DOCUMENT_SAMPLE, MAX_EVIDENCE, MAX_INDEX_BYTES, MAX_SYMBOLS};
 pub use options::{Options, Source, options};
@@ -193,7 +195,9 @@ impl Links {
             }
         }
         for directory in directories {
-            if directory.split('/').any(|segment| segment == "node_modules") {
+            // Only a directory the SDK's checks keep in the repository is joined to it: on Windows one with a drive in
+            // a segment (`a/D:cache`) would replace the root.
+            if directory.split('/').any(|segment| segment == "node_modules") || repository_path(&directory).is_err() {
                 continue;
             }
             let installed = checkout.join(&directory).join("node_modules");
@@ -488,6 +492,7 @@ impl<'c> Database<'c> {
             json!({"id":file_id(file),"kind":"file","label":file,
                 "confidence":"derived","evidence":[{"kind":"scip-document","source":file}]})
         }));
+        let drawn = self.relationships.len();
         self.relationships.extend(self.connections.iter().map(|((from, to), c)| {
             json!({
                 "id":reference_id(from, to),"kind":"references",
@@ -497,6 +502,9 @@ impl<'c> Database<'c> {
                 "confidence":"derived","evidence":c.evidence,
             })
         }));
+        // The symbols are the index's text: drawn as it has them, never as a number. What an earlier stage drew is
+        // marked as that stage marked it.
+        projections_extractor_sdk::numbers::mark_data(&mut self.relationships[drawn..]);
         Ok(())
     }
 

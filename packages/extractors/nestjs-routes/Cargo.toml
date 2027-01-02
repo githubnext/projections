@@ -12,7 +12,6 @@ projections-extractor-sdk = { path = "../sdk" }
 projections-extractor-typescript-support = { path = "../typescript-support" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
-
 [dev-dependencies]
 projections-extractor-sdk = { path = "../sdk", features = ["testing"] }
 tempfile = "3"

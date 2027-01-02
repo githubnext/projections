@@ -28,7 +28,9 @@ use std::{
 
 use anyhow::{Context, Result};
 
-/// How many links that couldn't be made a limitation names.
+use crate::limitation::{self, Limitation};
+
+/// How many links that couldn't be made, or entries the commit's own are used for, a limitation names.
 const NAMED_FAILURES: usize = 3;
 
 /// What one run lent a copy: the `node_modules` directories it made there and the links it added beside a commit's
@@ -65,50 +67,26 @@ impl Lent {
     /// What the run's limitations say about what was lent: that the run isn't cached, links that couldn't be made
     /// (Windows without the privilege to make them), whose imports don't resolve, and what may load the working
     /// tree's source.
-    pub(super) fn limitations(&self) -> Vec<String> {
+    pub(super) fn limitations(&self) -> Vec<Limitation> {
+        let names = |packages: &[(String, String)]| packages.iter().map(|(name, _)| name.clone()).collect();
         let mut limitations = Vec::new();
         if self.lent() {
-            limitations.push("Not cached: it borrowed the working tree's installed packages, which its cache key doesn't hold.".to_owned());
+            limitations.push(limitation::lent_not_cached());
         }
         if !self.beside.is_empty() {
-            let mut said = format!(
-                "This commit tracks files in {}, so the working tree's installed packages were lent beside them.",
-                self.beside.join(", ")
-            );
-            if !self.shadowed.is_empty() {
-                said.push_str(&format!(
-                    " Where it tracks an entry the working tree also installs ({}), the commit's own is used.",
-                    some(&self.shadowed)
-                ));
-            }
-            limitations.push(said);
+            limitations.push(limitation::lent_beside(&self.beside, &self.shadowed, NAMED_FAILURES));
         }
         if !self.failed.is_empty() {
-            let named = some(&self.failed);
-            limitations.push(format!(
-                "The working tree's installed packages couldn't all be linked into the copy ({named}), so a Node extractor's imports of those don't resolve. On Windows, turn on Developer Mode or grant the privilege to create symbolic links."
-            ));
+            limitations.push(limitation::lent_links_failed(&self.failed, NAMED_FAILURES));
         }
         if !self.transitive.is_empty() {
-            let names: Vec<&str> = self.transitive.iter().map(|(name, _)| name.as_str()).collect();
-            limitations.push(format!(
-                "Installed packages that import the repository's own workspace packages ({}) resolve them from the working tree, where they are installed, so those imports may load the working tree's source rather than this revision's.",
-                names.join(", ")
-            ));
+            limitations.push(limitation::lent_transitive(names(&self.transitive)));
         }
         if !self.unheld.is_empty() {
-            let named: Vec<String> = self.unheld.iter().map(named).collect();
-            limitations.push(format!(
-                "Installed packages that are the repository's own source the copy doesn't hold load the working tree's: {}.",
-                named.join(", ")
-            ));
+            limitations.push(limitation::lent_unheld(self.unheld.iter().map(named).collect()));
         }
         if !self.executables.is_empty() {
-            let names: Vec<&str> = self.executables.iter().map(|(name, _)| name.as_str()).collect();
-            limitations.push(format!(
-                "Executables run through node_modules/.bin are the working tree's, so one a workspace package provides ({}) runs the working tree's source.",
-                names.join(", ")
-            ));
+            limitations.push(limitation::lent_executables(names(&self.executables)));
         }
         limitations
     }
@@ -192,22 +170,12 @@ impl Drop for Lent {
 
 /// Adds what `lent` says ([`Lent::limitations`]) to a run's `limitations`, each once: the examined revision's copy and
 /// the program's may say the same.
-pub(super) fn say(lent: &[Lent], limitations: &mut Vec<String>) {
+pub(super) fn say(lent: &[Lent], limitations: &mut Vec<Limitation>) {
     for limitation in lent.iter().flat_map(Lent::limitations) {
         if !limitations.contains(&limitation) {
             limitations.push(limitation);
         }
     }
-}
-
-/// The first of `named` a limitation names, then how many more.
-fn some(named: &[String]) -> String {
-    let more = named.len().saturating_sub(NAMED_FAILURES);
-    let mut said = named[..named.len().min(NAMED_FAILURES)].join(", ");
-    if more > 0 {
-        said.push_str(&format!(" and {more} more"));
-    }
-    said
 }
 
 /// A workspace package, `(name, path)`, as `name → path`.

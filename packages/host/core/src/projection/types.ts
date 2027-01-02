@@ -79,13 +79,19 @@ export type ProjectionOptions = {
   /** Defaults from the projection definition. */
   presentation?: PresentationDefaults | undefined
   /**
-   * The definition's catalogs by BCP 47 locale (decision 0099): its own text (title, nouns, field phrases) by JSON
+   * The definition's catalogs by BCP 47 locale (decision 0222): its own text (title, nouns, field phrases) by JSON
    * Pointer, and the kit's and renderer's words it rewords for its projection. Frames are sent the catalogs of the
    * viewer's locale chain (`RendererEnvironment.messages`), and the summary bar words a figure that names the
    * definition's noun in the viewer's language. Absent: the definition's English.
    */
   definitionCatalogs?: Readonly<Record<string, FrameCatalog>> | undefined
   colorMode?: ColorMode | 'auto'
+  /**
+   * The BCP 47 locale the view words and formats in: renderers are told it (`RendererEnvironment.locale`), and it picks
+   * the definition's catalogs. For a view drawn for someone else (an image or a shared page, `--locale`). Omitted, the
+   * browser's (`navigator.language`).
+   */
+  locale?: string | undefined
   /** Theme token overrides, keyed by token name, for example from a design system. */
   themeTokens?: Record<string, string>
   /** Called when a renderer or the host asks to open a source location. The embedder decides whether to navigate. */
@@ -373,6 +379,8 @@ export interface ProjectionController {
    * summary bar's controls) reads it the way renderers read `RendererEnvironment.medium`.
    */
   medium: RendererMedium
+  /** The BCP 47 locale the view words and formats in (`ProjectionOptions.locale`, else the browser's): its own chrome's too. */
+  locale: string
   search: string
   selectedId: string | null
   /** The selected row with the targets it presents, and the specific target when one was chosen. */

@@ -65,8 +65,14 @@ internal static partial class Messages
     /// <summary>Said when a subject anchor is empty or not a path.</summary>
     internal const string AnchorInvalid = "An anchor of the subject is a nonempty project-relative path or glob, not {anchor}";
 
-    /// <summary>Said when a subject anchor leaves the project.</summary>
-    internal const string AnchorOutsideProject = "The anchor {anchor} isn't within the project; name it relative to the project";
+    /// <summary>Said when a subject anchor leaves the repository.</summary>
+    internal const string AnchorOutsideProject = "The anchor {anchor} isn't within the repository; name it relative to the project";
+
+    /// <summary>Said when a path an extractor reads leaves the repository: it is absolute, holds a NUL, or climbs above the root with <c>..</c>.</summary>
+    internal const string PathOutsideRepository = "Path must stay within the repository: {path}";
+
+    /// <summary>Said when a path the definition declares (an input, a subject anchor or a scope) holds a <c>\</c>, which no declared path may, on any system.</summary>
+    internal const string PathBackslash = "Use / to separate the folders of a declared path, not \\: {path}";
 
     /// <summary>Said when a subject anchor is outside the definition's declared scope.</summary>
     internal const string AnchorOutsideScope = "The anchor {anchor} is outside the declared scope ({scope}); declare it in the definition's scope";

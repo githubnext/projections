@@ -20,7 +20,7 @@ inflections.read(&parse(initializer, "config/initializers/inflections.rb")?);
 ## Programs
 
 Interim, until the Ruby extractors publish to RubyGems
-([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)):
+([interim bundling](../../../docs/builtins/README.md#interim-bundling)):
 `program::run(cx, &program)` runs a built-in's Ruby program,
 `packages/extractors/sdk-ruby/cmd/<id>/main.rb`, and answers its extraction. It
 runs with the machine's Ruby 3.3 or newer (`ruby` on `PATH`, never one inside

@@ -326,8 +326,10 @@ export const TokenEstimatesSchema = Closed({
  * `repository.root`, then reads `accessors`, calls the request's methods in `checks` (each `[name, argument]`), reports
  * the `warnings` listed, and calls result() with `result` or fail() with `fail` (`[summary, first?]`), and expects
  * `expected` (the checks' values without a `result`), the failure report on stdout (`report`), an `error` or a message
- * starting with `errorStartsWith`. A case's `generations` are the generation store's entries (`path`, `basis`, `value`)
- * its request replays.
+ * starting with `errorStartsWith`, or any error (`refused`). A case's `generations` are the generation store's entries
+ * (`path`, `basis`, `value`) its request replays. The declared-paths family's cases (`declared-paths.json`) are protocol
+ * cases whose revision may also hold files with text (`contents`), `links` and files beside it (`outside`), listed as
+ * the runner lists them (`listed`), on POSIX alone (`posix`).
  */
 export const ExtractorHelpersSchema = Closed({
   version: Type.Literal(0),
@@ -362,6 +364,15 @@ export const ExtractorHelpersSchema = Closed({
         ]),
         Type.Object({files: Type.Optional(Type.Array(Type.String({minLength: 1}), {minItems: 1}))}),
         Type.Object({warnings: Type.Optional(Type.Array(Type.Unknown(), {minItems: 1}))}),
+        // A declared-paths case's revision: files with text, links (to a path in it, or to `outside:` one beside it),
+        // the files beside it, whether the runner lists the revision's files, and whether it runs on POSIX alone.
+        Type.Object({
+          contents: Type.Optional(Dictionary(Type.String())),
+          links: Type.Optional(Dictionary(Type.String({minLength: 1}))),
+          outside: Type.Optional(Dictionary(Type.String())),
+          listed: Type.Optional(Type.Literal(true)),
+          posix: Type.Optional(Type.Literal(true)),
+        }),
         Type.Object({
           generations: Type.Optional(
             Type.Array(Closed({path: Type.String({minLength: 1}), basis: Text, value: Type.Unknown()}), {minItems: 1}),
@@ -372,6 +383,8 @@ export const ExtractorHelpersSchema = Closed({
           Type.Object({report: Type.Unknown()}, {required: ['report']}),
           Type.Object({error: Text}),
           Type.Object({errorStartsWith: Text}),
+          // Any error, whose words are each SDK's own: what matters is that nothing is read.
+          Type.Object({refused: Type.Literal(true)}, {required: ['refused']}),
         ]),
       ],
       {unevaluatedProperties: false},

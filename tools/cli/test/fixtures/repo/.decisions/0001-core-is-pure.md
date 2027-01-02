@@ -3,7 +3,6 @@ id: '0001'
 title: Keep the core pure.
 status: accepted
 date: 2026-12-18
-kind: invariant
 supersedes: []
 superseded_by: []
 keywords: [purity, side effects]

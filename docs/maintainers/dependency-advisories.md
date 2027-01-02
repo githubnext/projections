@@ -1,7 +1,7 @@
 # Dependency advisories
 
 Advisories block only the change that brings them in
-([decision 0123](../../.decisions/0123-dependency-advisories-block-only-their-change.md)):
+([decision 0227](../../.decisions/0227-advisories-block-only-their-change.md)):
 a pull request fails when it adds a dependency, or moves one to a version, with
 a known advisory, and nothing else about advisories blocks a pull request or a
 release.

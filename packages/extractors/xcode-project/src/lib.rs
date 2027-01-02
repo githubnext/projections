@@ -36,6 +36,8 @@ mod pins;
 mod pipeline;
 mod plist;
 mod project;
+#[cfg(feature = "scripts")]
+pub mod script;
 mod settings;
 mod sources;
 mod targets;
@@ -164,6 +166,12 @@ impl<'c> Xcode<'c> {
                 data.insert("resolved".into(), json!(by_project));
             }
         }
+        // The projects and pins are read as literal text: what they say is drawn as they say it, never as a number. A
+        // target is marked as it's drawn, before a stage's own data joins it ([`graph::build`]).
+        for entity in self.graph.entities.iter_mut().filter(|entity| entity["kind"] != "target") {
+            projections_extractor_sdk::numbers::mark_data(std::slice::from_mut(entity));
+        }
+        projections_extractor_sdk::numbers::mark_data(&mut self.graph.relationships);
         Ok(())
     }
 
@@ -213,6 +221,9 @@ impl<'c> Xcode<'c> {
             })
             .collect();
         let mut metadata = std::mem::take(&mut self.metadata);
+        // What the projects name (paths, modules, products, sources) is literal text, marked as the writer reads it; an
+        // extension's metadata is its own stage's, in that form already.
+        let literal = |value: Value| projections_extractor_sdk::numbers::parse(&value.to_string()).unwrap_or(value);
         for (field, value) in [
             ("projects", json!(described)),
             ("unresolvedModules", json!(unnamed)),
@@ -220,10 +231,10 @@ impl<'c> Xcode<'c> {
             ("unreadSources", json!(unread)),
             ("missingSources", json!(self.missing_sources())),
         ] {
-            metadata.insert(field.into(), value);
+            metadata.insert(field.into(), literal(value));
         }
         if !self.limitations.is_empty() {
-            metadata.insert("limitations".into(), json!(self.limitations));
+            metadata.insert("limitations".into(), literal(json!(self.limitations)));
         }
         extraction(
             "graph/v0",

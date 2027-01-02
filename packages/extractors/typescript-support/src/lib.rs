@@ -100,7 +100,7 @@ const HELPER_NODE: &str = "Node.js 20 or newer";
 /// `build` its build command), run as an extractor with the machine's Node.js, one of the releases `requires` names
 /// (`Node.js 20.19 or newer`), which a missing Node's failure names too: `request` on stdin, and its extraction, whose
 /// warnings are reported to `cx`, read from stdout. Interim, until the built-in's library publishes to npm
-/// (.decisions/0102-built-ins-bundled-until-their-package-publishes.md): delete it with the built-in's bridge.
+/// (docs/builtins/README.md#interim-bundling): delete it with the built-in's bridge.
 pub fn node_program(cx: &Context, installed: &str, source: std::path::PathBuf, build: &str, requires: &str) -> Result<Value> {
     let id = cx.extractor().to_owned();
     let program = cx.helper(installed, source)?;

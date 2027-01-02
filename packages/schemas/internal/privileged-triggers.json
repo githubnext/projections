@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Privileged workflow triggers (internal)",
+  "description": "Generated from packages/schemas/src/repository; internal and unversioned, never published. Validates .github/privileged-triggers.yaml (see .dollarlint.toml).",
+  "type": "object",
+  "required": ["allow"],
+  "properties": {
+    "allow": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["workflow", "trigger", "reason"],
+        "properties": {
+          "workflow": {
+            "type": "string",
+            "pattern": "^\\.github/workflows/[^/]+\\.ya?ml$",
+            "description": "The workflow file, from the repository root."
+          },
+          "trigger": {
+            "anyOf": [
+              {"type": "string", "const": "pull_request_target"},
+              {"type": "string", "const": "workflow_run"}
+            ],
+            "description": "The privileged trigger it runs on."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Why it needs the base repository's token on a pull request's behalf."
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

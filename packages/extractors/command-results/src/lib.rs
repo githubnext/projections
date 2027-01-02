@@ -28,12 +28,14 @@
 mod failure;
 mod options;
 mod pipeline;
+#[cfg(feature = "scripts")]
+pub mod script;
 
 pub use options::{Options, options, read_commands};
 pub use pipeline::{Pipeline, ResultsFamily, STAGE_COMMANDS, STAGE_ENTITIES, STAGE_RUN, Stage, commands, defaults, entities, run_stage};
 
 use anyhow::Result;
-use projections_extractor_sdk::{Context, Diagnostic, LabelFormat, extraction, fail, label_format};
+use projections_extractor_sdk::{Context, Diagnostic, LabelFormat, extraction, fail, label_format, numbers};
 use regex::Regex;
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
@@ -250,7 +252,8 @@ impl<'c> Results<'c> {
     pub fn draw(&mut self) -> Result<()> {
         for captured in &self.captured {
             let Captured { command, text, data } = captured;
-            let mut shown = json!({"text":text,"presentation":command.presentation.as_str()});
+            // What a command printed is text: never read as a number.
+            let mut shown = numbers::parse(&json!({"text":text,"presentation":command.presentation.as_str()}).to_string())?;
             for (field, value) in data {
                 shown[field] = value.clone();
             }

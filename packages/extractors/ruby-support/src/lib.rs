@@ -10,7 +10,7 @@
 //! [`program::run`] runs a Ruby built-in's program (`rails-schema`'s and
 //! `rails-routes`'), with the machine's Ruby, isolated: interim, until the Ruby
 //! extractors publish to RubyGems
-//! (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
+//! (`docs/builtins/README.md#interim-bundling`).
 
 mod ast;
 pub mod inflect;

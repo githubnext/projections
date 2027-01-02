@@ -193,7 +193,7 @@ pub(super) fn defaults_json(defaults: &ViewDefaults) -> Value {
 }
 
 /// Whether `defaults`, a viewer's `control/defaults`, are an earlier version's, which names its color mode `theme`
-/// (decision 0122), so this version can't tell which color mode its page shows.
+/// (docs/concepts/themes.md), so this version can't tell which color mode its page shows.
 pub fn earlier_defaults(defaults: &Value) -> bool {
     defaults.get("colorMode").is_none() && defaults.get("theme").is_some()
 }

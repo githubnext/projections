@@ -452,7 +452,6 @@ exactly as `margin-left` and `top` do, and they follow the writing direction in
 any other. Box sizes may stay `width` and `height` (a measure of text reads best
 as `max-inline-size`). A layout's coordinates, an element placed at computed
 pixel positions on a canvas, keep `left` and `top` with a disable comment that
-says so
-([Styles use CSS logical properties](../../.decisions/0094-css-logical-properties.md)).
+says so ([Styles use CSS logical properties](../maintainers/linting.md)).
 `npm run check:styles` and lint (`logical/inline-styles`) hold the kit and the
 built-in renderers to it.

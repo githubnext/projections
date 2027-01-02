@@ -53,7 +53,8 @@ pub fn diagnostics(front: &Map<String, Value>, imported: &[Import], deprecated: 
     for (via, unknown, renamed) in sources {
         let place = via.map(|via| format!(" in `{via}`")).unwrap_or_default();
         let subject = |field: &str| {
-            let mut facts = json!({"field": field});
+            // A field's name is a YAML key, which is literal; the import's path is read from YAML, already marked.
+            let mut facts = json!({"field": crate::lock::literal(json!(field))});
             if let Some(via) = via {
                 facts["file"] = json!(via);
             }
@@ -72,10 +73,10 @@ pub fn diagnostics(front: &Map<String, Value>, imported: &[Import], deprecated: 
             ));
         }
         for (field, value) in unknown {
-            result
-                .fields
-                .push(via.map_or_else(|| field.clone(), |via| format!("{via}: {field}")));
-            let mut entry = json!({"field": field, "value": value});
+            // The key is literal; prefixed with the import's already-marked path, the whole name is marked by it.
+            let name = via.map_or_else(|| crate::lock::literal_text(&field), |via| format!("{via}: {field}"));
+            result.fields.push(name);
+            let mut entry = json!({"field": crate::lock::literal_text(&field), "value": value});
             if let Some(via) = via {
                 entry["via"] = json!(via);
             }

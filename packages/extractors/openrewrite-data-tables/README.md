@@ -99,6 +99,39 @@ The [`openrewrite` README](../openrewrite/README.md) describes the core (the CSV
 reader, the tables, and the graph's rules), the stages and what each leaves in
 the `Database`, and the example its extension conformance test runs.
 
+**Without Rust (experimental):** a convention can be a
+[Starlark script](../../../docs/guides/starlark-modules.md#openrewrite-data-tables)
+the CLI runs itself, with no toolchain or build. Its stage goes after the uses
+stage and gets the shared graph context: it reads the modules, sources, packages
+and artifacts, and what uses and depends on what; sets values of its own;
+removes an entity with what it contains and every relationship to them; and
+reports warnings. What the tables say stays as they say it. The definition names
+the built-in and the script, and runs with `--trust`:
+
+```python
+load("@projections/openrewrite", "openrewrite")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return openrewrite.defaults(options).after(openrewrite.DEPENDENCIES, stage("acme/owners", owners))
+
+def owners(context):
+    for artifact in context.entities(kind = "artifact"):
+        if artifact["id"].startswith("artifact:org.junit"):
+            context.value(artifact["id"], "owner", "testing")
+```
+
+```json
+{
+  "id": "openrewrite",
+  "extractor": { "builtin": "openrewrite-data-tables", "script": ".github/projections/openrewrite/extract.star" },
+  "execution": { "buildOutputs": ["target/rewrite/datatables/**/*.csv"] }
+}
+```
+
+[`tests/script.rs`](tests/script.rs) checks that a script's convention gives
+exactly the extraction the same stage in Rust does.
+
 ## Tests
 
 ```sh

@@ -31,7 +31,7 @@ by `node tools/scripts/notices.mjs --write`:
 | `static_interner/` | `static_interner` 0.1.3 | `LICENSE-APACHE`<br>`LICENSE-MIT` | https://github.com/facebook/buck2 at `77ab09e80c2b5e8d7645a4b99f401f089984105b` | A dependency of `pagable`. buck2 has no tag for it; it was published from `f90bfd1` with uncommitted Cargo.toml changes, which this release commit adds, and its files match the package. The license files are the same at both. |
 | `strong_hash/` | `strong_hash` 0.1.0<br>`strong_hash_derive` 0.1.0 | `LICENSE-APACHE`<br>`LICENSE-MIT` | https://github.com/facebook/buck2 at `e70bc31b87465f74ded2feacf2937b32597b3659` | Dependencies of `pagable` and `starlark`. buck2 has no tag for them and the packages record no commit; this is buck2's head when both were published, and its files match the packages. |
 | `verus_builtin_macros/` | `verus_builtin_macros` 0.0.0-2026-11-01-0251 | `LICENSE` | https://github.com/verus-lang/verus at `release/0.2026.11.02.8bf68ee` | Erases `packages/engine/verified`'s proofs at build time. Published from `9efe4d9` (merged as `a58c936`), first released in this tag; `LICENSE` is identical at all three. |
-| `wasmi/` | `wasmi` 2.0.0<br>`wasmi_collections` 2.0.0<br>`wasmi_core` 2.0.0<br>`wasmi_ir` 2.0.0 | `LICENSE-APACHE`<br>`LICENSE-MIT` | https://github.com/wasmi-labs/wasmi at `v2.0.0` |  |
+| `wasmi/` | `wasmi` 2.0.6<br>`wasmi_collections` 2.0.6<br>`wasmi_core` 2.0.6<br>`wasmi_ir` 2.0.6 | `LICENSE-APACHE`<br>`LICENSE-MIT` | https://github.com/wasmi-labs/wasmi at `v2.0.6` |  |
 | `wasmparser/` | `wasmparser` 0.228.0 | `LICENSE-APACHE`<br>`LICENSE-Apache-2.0_WITH_LLVM-exception`<br>`LICENSE-MIT` | https://github.com/bytecodealliance/wasm-tools at `v1.228.0` |  |
 <!-- end generated: notices -->
 

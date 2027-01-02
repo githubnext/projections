@@ -239,7 +239,7 @@ impl<'a> Content<'a> {
 
 /// Data paths that never make a change when only one side has them, because an
 /// older extraction, or an extractor that leaves their stage out, doesn't write
-/// them: `api/v0`'s `contract.printed` (decision 0043), .NET's
+/// them: `api/v0`'s `contract.printed` (decision 0206), .NET's
 /// `contract.native.placed`, the place of each generic parameter a
 /// declaration's types name, with its `supertypes` and `constraints`, which
 /// an older extraction's `placed` lacks, and TypeScript's `contract.native.privateMembers` and

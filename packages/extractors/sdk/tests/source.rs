@@ -440,3 +440,38 @@ fn presence_is_left_unreported_without_anchors_and_as_written_when_the_extractor
     reported["presence"] = json!("present");
     assert_eq!(cx.finish(reported).unwrap()["presence"], "present");
 }
+
+/// A revision on disk holding `files` (each with its own path as its text), materialized, examined from `project`.
+#[cfg(unix)]
+fn materialized_project(files: &[&str], project: &str) -> (tempfile::TempDir, Context) {
+    let root = tempfile::tempdir().unwrap();
+    for file in files {
+        fs::create_dir_all(root.path().join(file).parent().unwrap()).unwrap();
+        fs::write(root.path().join(file), file).unwrap();
+    }
+    let cx = Context::new(
+        "t",
+        request(json!({"mode": "materialized", "root": root.path(), "project": project})),
+    )
+    .unwrap();
+    (root, cx)
+}
+
+// Unix only: Windows forbids `*` in a file name, and the project's own name holds one here.
+#[cfg(unix)]
+#[test]
+fn a_glob_anchor_that_leaves_the_project_matches_the_revisions_files_beside_it() {
+    let (_root, cx) = materialized_project(&["team*/app/a.txt", "team*/shared/b.txt"], "team*/app");
+    let files = cx.files().unwrap().to_vec();
+    assert_eq!(files, ["a.txt"]);
+    assert!(cx.subject_matches("../shared/*.txt", &files).unwrap());
+    assert!(cx.subject_matches("../app/*.txt", &files).unwrap());
+    assert!(!cx.subject_matches("../shared/*.json", &files).unwrap());
+    assert!(cx.subject_matches_any(&["../missing/*.txt", "../shared/*.txt"], &files).unwrap());
+    // The project's own path is taken as it is: `team*` is that folder, not a glob matching `teamX`.
+    let (_root, cx) = materialized_project(&["team*/app/a.txt", "teamX/shared/b.txt"], "team*/app");
+    let files = cx.files().unwrap().to_vec();
+    assert!(!cx.subject_matches("../shared/*.txt", &files).unwrap());
+    // Nor may one climb above the repository.
+    assert!(cx.subject_matches("../../../*.txt", &files).is_err());
+}

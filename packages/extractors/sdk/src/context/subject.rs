@@ -64,13 +64,15 @@ impl Context {
     /// path anchor, a pattern without a wildcard outside a declared scope is an
     /// error; one with a wildcard is matched within the scope. Its `.` and `..`
     /// steps are resolved by their text, as a path anchor's are, and one that
-    /// climbs above the repository is an error.
+    /// climbs above the repository is an error. One that leaves the project
+    /// (`../shared/*.txt`) is matched against the revision's files in the scope
+    /// ([`Context::repository_files`]) rather than `files`, which hold the
+    /// project's alone.
     pub fn subject_matches(&self, pattern: &str, files: &[String]) -> Result<bool> {
         let original = pattern;
         let pattern = &self.glob_anchor(pattern)?;
         self.require_in_scope(original, pattern, true)?;
-        let glob = crate::glob(pattern)?;
-        let matches = files.iter().any(|file| glob.is_match(file));
+        let matches = self.glob_anchor_matches(pattern, files)?;
         self.subject_found(pattern, matches);
         Ok(matches)
     }
@@ -96,8 +98,7 @@ impl Context {
         let patterns = if reachable.is_empty() { patterns } else { reachable };
         let mut matching = vec![];
         for pattern in &patterns {
-            let glob = crate::glob(&self.glob_anchor(pattern)?)?;
-            if files.iter().any(|file| glob.is_match(file)) {
+            if self.glob_anchor_matches(&self.glob_anchor(pattern)?, files)? {
                 matching.push(*pattern);
             }
         }
@@ -124,6 +125,36 @@ impl Context {
             say(messages::ANCHOR_INVALID, &[("anchor", &quoted(&Value::from(pattern)))])
         );
         Ok(resolved)
+    }
+
+    /// Whether the glob anchor `pattern`, as [`Context::glob_anchor`] resolves it, matches one of `files`, the
+    /// project's as the extractor lists them. One whose `..` steps leave the project is matched against the revision's
+    /// files in the scope instead: the directory those steps reach (`packages` for `../shared/*.txt` from
+    /// `packages/app`) taken as the path it is, never as a glob, and the rest of the pattern matched beneath it.
+    fn glob_anchor_matches(&self, pattern: &str, files: &[String]) -> Result<bool> {
+        let climbs = pattern.split('/').take_while(|step| *step == "..").count();
+        if climbs == 0 {
+            let glob = crate::glob(pattern)?;
+            return Ok(files.iter().any(|file| glob.is_match(file)));
+        }
+        let project: Vec<&str> = self.project().split('/').filter(|step| !step.is_empty()).collect();
+        // One that climbs above the repository is refused before it is matched ([`Context::glob_anchor`]).
+        let Some(kept) = project.len().checked_sub(climbs) else {
+            return Ok(false);
+        };
+        let base = project[..kept].join("/");
+        let glob = crate::glob(&pattern.split('/').skip(climbs).collect::<Vec<_>>().join("/"))?;
+        let beneath = |file: &str| -> Option<String> {
+            if base.is_empty() {
+                return Some(file.to_owned());
+            }
+            file.strip_prefix(base.as_str())?.strip_prefix('/').map(str::to_owned)
+        };
+        Ok(self
+            .repository_files()?
+            .iter()
+            .filter_map(|file| beneath(file))
+            .any(|file| glob.is_match(&file)))
     }
 
     /// The anchor `name`, as `relative` gave it, as a repository path: an

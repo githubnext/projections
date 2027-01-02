@@ -98,17 +98,24 @@ defmodule Projections.Conformance.Driver do
           Map.has_key?(test_case, "fail") ->
             apply(Extractor, :fail, test_case["fail"])
 
+          Map.has_key?(test_case, "readWritten") ->
+            written(request, Extractor.read_written(test_case["readWritten"]))
+
           Map.has_key?(test_case, "result") ->
-            {:ok, out} = StringIO.open("")
-            result = native(request, test_case["result"])
-            Request.write(request, Request.finish(request, result), out)
-            {:ok, {_, written}} = StringIO.close(out)
-            JSON.decode!(written)
+            written(request, native(request, test_case["result"]))
 
           true ->
             checked
         end
     end
+  end
+
+  # `extraction` finished and written as an Elixir extractor writes it, read back as JSON.
+  defp written(request, extraction) do
+    {:ok, out} = StringIO.open("")
+    Request.write(request, Request.finish(request, extraction), out)
+    {:ok, {_, written}} = StringIO.close(out)
+    JSON.decode!(written)
   end
 
   # A case's result with each `{"native": [type, text]}` in its free-form data the number an Elixir extractor holds (an

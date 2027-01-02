@@ -3,19 +3,35 @@
 // restores: such a job restores main's caches (actions/cache/restore) and saves none.
 import {isCacheAction, setups} from './setups.mjs'
 
+/** What keeps a term off on a pull request: it holds only away from one, or only on the default branch. */
+const GUARDS = [/^github\.event_name ?!= ?['"]pull_request['"]$/u, /^github\.ref ?== ?['"]refs\/heads\/main['"]$/u]
+
+/** A term that is falsy wherever it is: `false`, or an empty string. */
+const FALSY = /^(?:false|''|"")$/u
+
 /**
- * Whether the expression `text` is off on a pull request: it holds only away from one (`github.event_name !=
- * 'pull_request'`), or only on the default branch (`github.ref == 'refs/heads/main'`), or it is `false`.
+ * Whether the expression `text` is off on a pull request, read conservatively: every `||` branch is falsy there, a
+ * falsy literal or a chain of `&&` terms one of which is a guard (`GUARDS`). Anything it can't read so, a negation,
+ * a parenthesized group or a branch without a guard, isn't: `github.event_name != 'pull_request' || true` caches on
+ * every pull request. The node action's `github.event_name != 'pull_request' && 'npm' || ''` is off.
  */
 export function offOnPullRequests(text) {
   if (text === false) return true
   else if (typeof text !== 'string') return false
-  const expression = text.replaceAll(/\s+/gu, ' ')
-  return (
-    /github\.event_name ?!= ?['"]pull_request['"]/u.test(expression) ||
-    /github\.ref ?== ?['"]refs\/heads\/main['"]/u.test(expression) ||
-    /^(?:\$\{\{ ?)?false(?: ?\}\})?$/u.test(expression.trim())
-  )
+  const expression = text
+    .trim()
+    .replace(/^\$\{\{(.*)\}\}$/su, '$1')
+    .replaceAll(/\s+/gu, ' ')
+    .trim()
+    // A call whose arguments hold no operator or group, such as cancelled() or contains(inputs.part, 'upgrade'), is one
+    // term of its chain.
+    .replaceAll(/[A-Za-z_][\w.]*\([^()!&|]*\)/gu, 'call')
+  // A negation of anything but such a call, or a parenthesized group, is read as on.
+  if (/!(?!=|call)/u.test(expression) || /[()]/u.test(expression)) return false
+  return expression
+    .split('||')
+    .map(branch => branch.trim())
+    .every(branch => FALSY.test(branch) || branch.split('&&').some(term => GUARDS.some(guard => guard.test(term.trim()))))
 }
 
 /**
@@ -77,10 +93,7 @@ export function pullRequestSaves(name, inputs = {}, gated = false) {
       ? []
       : [problem(key, `set ${name_} only away from one`)]
   })
-  // setup-gradle saves only on the default branch unless `cache-read-only` says otherwise.
-  const gradle = name === 'gradle/actions/setup-gradle' ? input(inputs, 'cache-read-only') : {value: undefined}
-  const readWrite = gradle.value !== undefined && literally(gradle.value, false) ? [problem(gradle.key, 'leave cache-read-only out')] : []
-  return [...byDefault, ...setOn, ...unset, ...readWrite]
+  return [...byDefault, ...setOn, ...unset, ...(name === 'gradle/actions/setup-gradle' ? gradleSaves(inputs, problem) : [])]
 }
 
 /** Whether a workflow runs on a pull request's own events: its `on` names pull_request. */
@@ -89,4 +102,19 @@ export function runsOnPullRequests(workflow) {
   if (typeof on === 'string') return on === 'pull_request'
   else if (Array.isArray(on)) return on.includes('pull_request')
   else return Boolean(on && typeof on === 'object' && Object.hasOwn(on, 'pull_request'))
+}
+
+/**
+ * How setup-gradle (6.5.0) saves on a pull request: it saves only on the default branch unless `cache-read-only` is set
+ * to anything but true, or `cache-write-only`, which overrides it, to anything but false; `cache-disabled: true` turns
+ * caching off whatever they say.
+ */
+function gradleSaves(inputs, problem) {
+  if (literally(input(inputs, 'cache-disabled').value, true)) return []
+  const readOnly = input(inputs, 'cache-read-only')
+  const writeOnly = input(inputs, 'cache-write-only')
+  return [
+    ...(readOnly.value === undefined || literally(readOnly.value, true) ? [] : [problem(readOnly.key, 'leave cache-read-only out')]),
+    ...(writeOnly.value === undefined || literally(writeOnly.value, false) ? [] : [problem(writeOnly.key, 'leave cache-write-only out')]),
+  ]
 }

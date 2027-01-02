@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {check, credentials} from './check-workflow-caches.mjs'
 import {violations} from './check-workflow-caches/setups.mjs'
-import {pullRequestSaves} from './check-workflow-caches/pull-requests.mjs'
+import {offOnPullRequests, pullRequestSaves} from './check-workflow-caches/pull-requests.mjs'
 
 /** An Actions expression around `text`, built so that ESLint reads no template string in it. */
 const expression = text => ['$', '{{ ', text, ' }}'].join('')
@@ -135,6 +135,13 @@ test('a job a pull request runs restores caches and saves none: a cache action o
   assert.deepEqual(messages('gradle/actions/setup-gradle', {'cache-read-only': false}), [
     'gradle/actions/setup-gradle saves its cache on a pull request',
   ])
+  assert.deepEqual(messages('gradle/actions/setup-gradle', {'cache-read-only': expression('false')}), [
+    'gradle/actions/setup-gradle saves its cache on a pull request',
+  ])
+  assert.deepEqual(messages('gradle/actions/setup-gradle', {'cache-write-only': true}), [
+    'gradle/actions/setup-gradle saves its cache on a pull request',
+  ])
+  assert.deepEqual(messages('gradle/actions/setup-gradle', {'cache-write-only': true, 'cache-disabled': true}), [])
   assert.deepEqual(messages('actions/checkout', {}), [])
 })
 
@@ -179,4 +186,20 @@ test("pull request workflows' jobs are checked into their composite actions, and
     ['.github/actions/cached/action.yml:5: actions/cache saves on a pull request'],
   )
   assert.match(problems[0].message, /pr\.yml's build job runs on pull requests/u)
+})
+
+test('an expression is off on pull requests only where every branch is', () => {
+  const guard = "github.event_name != 'pull_request'"
+  assert.equal(offOnPullRequests(expression(guard)), true)
+  assert.equal(offOnPullRequests(expression("github.ref == 'refs/heads/main'")), true)
+  assert.equal(offOnPullRequests(expression(`${guard} && 'npm' || ''`)), true)
+  assert.equal(offOnPullRequests(`contains(inputs.part, 'upgrade') && ${guard}`), true)
+  assert.equal(offOnPullRequests(expression(`!cancelled() && ${guard}`)), true)
+  assert.equal(offOnPullRequests(false), true)
+  assert.equal(offOnPullRequests(expression(`${guard} || true`)), false)
+  assert.equal(offOnPullRequests(expression(`!(${guard})`)), false)
+  assert.equal(offOnPullRequests(expression("github.event_name == 'pull_request'")), false)
+  assert.equal(offOnPullRequests(expression(`(${guard} || inputs.save) && true`)), false)
+  assert.equal(offOnPullRequests('npm'), false)
+  assert.equal(offOnPullRequests(true), false)
 })

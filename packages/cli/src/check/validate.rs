@@ -37,7 +37,7 @@ impl Checker<'_> {
 
 /// Notes on `step`, of a `projections check` that runs every step, the command that runs it once `check` only validates
 /// (`moving`), when it's a step that moves (deprecations: check-runs-tests).
-pub(super) fn note_moving(step: &mut Value, root: &Path, id: &str, definition: &Value, supplied: bool) {
+pub(super) fn note_moving(step: &mut Value, root: &Path, id: &str, definition: &Value, supplied: bool, parity: Option<&str>) {
     let kind = match step["id"].as_str().unwrap_or_default() {
         "comparator-tests" => "comparators",
         "rule-tests" => "rules",
@@ -53,7 +53,11 @@ pub(super) fn note_moving(step: &mut Value, root: &Path, id: &str, definition: &
         _ => return,
     };
     let from = if supplied && kind == "renderers" { " --from FILE" } else { "" };
-    step["moving"] = json!(format!("projections test {kind} -p {id}{from}"));
+    let parity = match (step["id"].as_str(), parity) {
+        (Some("parity"), Some(revision)) => format!(" --parity {}", super::render::shell_word(revision)),
+        _ => String::new(),
+    };
+    step["moving"] = json!(format!("projections test {kind} -p {id}{from}{parity}"));
 }
 
 /// Whether `projections check` builds the definition's renderer: a renderer package that declares a build.

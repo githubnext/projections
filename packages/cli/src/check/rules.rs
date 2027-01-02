@@ -54,25 +54,15 @@ pub(super) fn steps(runner: &Runner, id: &str, extraction: Option<&Value>, parts
     steps
 }
 
-/// `projections check --static`'s rules step for a projection with a rules file: enforcing the rules on a supplied
-/// extraction (`--from`), else checking that the rules file, and its tests file, load and type-check without running a
-/// case. None without a rules file.
+/// `projections check --static`'s rules steps for a projection with a rules file: that the rules file, and its tests file,
+/// load and type-check without running a case, then, with a supplied extraction (`--from`), enforcing the rules on it.
+/// None without a rules file.
 pub(super) fn static_steps(runner: &Runner, id: &str, extraction: Option<&Value>) -> Vec<Value> {
-    match extraction {
-        Some(_) => steps(
-            runner,
-            id,
-            extraction,
-            Parts {
-                tests: false,
-                enforce: true,
-            },
-            None,
-        ),
-        None => match runner.rules_source("working-tree", id) {
-            Ok(Some(source)) => vec![validated(&source)],
-            Ok(None) => Vec::new(),
-            Err(_) => steps(
+    let source = match runner.rules_source("working-tree", id) {
+        Ok(Some(source)) => source,
+        Ok(None) => return Vec::new(),
+        Err(_) => {
+            return steps(
                 runner,
                 id,
                 None,
@@ -81,9 +71,17 @@ pub(super) fn static_steps(runner: &Runner, id: &str, extraction: Option<&Value>
                     enforce: true,
                 },
                 None,
-            ),
-        },
+            );
+        }
+    };
+    let validation = validated(&source);
+    let valid = validation["status"] == "pass";
+    let mut steps = vec![validation];
+    // A supplied extraction is judged by rules that load.
+    if valid && let Some(document) = extraction {
+        steps.push(enforce(runner, id, &source, Some(document)));
     }
+    steps
 }
 
 /// Whether the rules file, and its tests file when it has one, load and type-check, running none of their cases.

@@ -163,3 +163,15 @@ fn naming_only_renderer_scenarios_skips_extracting() {
     assert!(!options(&["core-edit", "head"]).renderer_only());
     assert!(!options(&["working-tree"]).renderer_only());
 }
+
+#[test]
+fn a_moving_parity_step_keeps_its_revision() {
+    let root = tempfile::tempdir().unwrap();
+    let definition = json!({"id": "deps", "renderer": "graph"});
+    let mut step = json!({"id": "parity"});
+    super::validate::note_moving(&mut step, root.path(), "deps", &definition, false, Some("v1.2"));
+    assert_eq!(step["moving"], "projections test extractors -p deps --parity v1.2");
+    let mut step = json!({"id": "render"});
+    super::validate::note_moving(&mut step, root.path(), "deps", &definition, true, None);
+    assert_eq!(step["moving"], "projections test renderers -p deps --from FILE");
+}

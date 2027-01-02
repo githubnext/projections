@@ -433,7 +433,9 @@ fn enforcing_alone_never_reads_the_rule_tests() {
     let tested = steps(&["test", "rules", "-p", "deps", "--json"]);
     let rules = tested.iter().find(|step| step["id"] == "rules").unwrap();
     assert!(rules["message"].as_str().unwrap().contains("is not UTF-8"), "{tested:#?}");
+}
 
+#[test]
 fn check_static_loads_the_rules_without_running_a_case_and_check_notes_what_moves_to_test() {
     let directory = repository(&[("ui", "db")]);
     let root = directory.path();
@@ -475,6 +477,22 @@ fn check_static_loads_the_rules_without_running_a_case_and_check_notes_what_move
     assert_eq!(broken[1]["status"], "fail", "{broken:#?}");
     assert_eq!(broken[1]["problems"][0]["location"]["path"], ".github/projections/deps/rules.yaml");
     assert!(!ok);
+    // A case whose extraction isn't one fails validation, with or without a supplied extraction, though no case runs.
+    git(root, &["checkout", "--quiet", "--", "."]);
+    crate::support::write(
+        root.join(".github/projections/deps/rules.test.yaml"),
+        "format: projections.rule-tests\nversion: 0\ncases:\n  - name: broken\n    extraction: 3\n    expect:\n      ui-never-uses-db: {outcome: pass}\n",
+    )
+    .unwrap();
+    for args in [&["--static"][..], &["--static", "--from", "saved.json"][..]] {
+        let mut all = vec!["check", "-p", "deps", "--json"];
+        all.extend(args);
+        let (steps, ok) = steps(&all);
+        let file = steps.iter().find(|step| step["id"] == "rules-file").unwrap();
+        assert!(!ok && file["status"] == "fail", "{steps:#?}");
+        assert!(file["message"].as_str().unwrap().contains("The extraction is invalid"), "{file}");
+    }
+    git(root, &["checkout", "--quiet", "--", "."]);
     // A flag only projections test takes says which command takes it.
     let output = cli(root, &["check", "-p", "deps", "--static", "--update"]);
     assert!(!output.status.success());

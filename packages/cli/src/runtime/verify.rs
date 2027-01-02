@@ -360,7 +360,42 @@ fn check(source: &RulesSource) -> Result<()> {
         None => (source.path.as_str(), NO_TESTS),
     };
     let input = json!({"protocolVersion": 0, "rules": source.text, "tests": tests, "cases": []});
-    call(RULES_TEST_EXPORT, &input, &source.path, Some(path)).map(drop)
+    call(RULES_TEST_EXPORT, &input, &source.path, Some(path))?;
+    check_extractions(path, tests)
+}
+
+/// Whether each case of a rule tests file (`text`, at `path`) gives a valid extraction, as running it would check first:
+/// a run of no cases skips them, so [`check`] validates them here, evaluating no rule.
+fn check_extractions(path: &str, text: &str) -> Result<()> {
+    let Ok(document) = projections_rules_yaml::parse(text) else {
+        return Ok(());
+    };
+    let mut diagnostics = Vec::new();
+    for (index, case) in document.value["cases"].as_array().into_iter().flatten().enumerate() {
+        let at = format!("/cases/{index}/extraction");
+        let Err(failure) = projections_engine::Extraction::from_json(&case["extraction"], &at) else {
+            continue;
+        };
+        // A case's place: its name's, as the extraction is a mapping, not a scalar with a place of its own.
+        let place = document
+            .positions
+            .get(&format!("/cases/{index}/name"))
+            .map_or_else(String::new, |position| {
+                format!("Line {}, column {}: ", position.line, position.column)
+            });
+        diagnostics.extend(
+            failure
+                .iter()
+                .map(|diagnostic| (format!("{place}The extraction is invalid: {diagnostic}"), at.clone())),
+        );
+    }
+    if diagnostics.is_empty() {
+        return Ok(());
+    }
+    Err(anyhow::Error::new(InvalidRules {
+        path: path.to_owned(),
+        diagnostics,
+    }))
 }
 
 /// Runs a projection's rule tests: a `projections.rule-test-report`.

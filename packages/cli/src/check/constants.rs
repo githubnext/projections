@@ -39,3 +39,6 @@ pub const TENTHS_BELOW: Duration = Duration::from_secs(10);
 
 /// The characters of a commit ID a CI skip names it by.
 pub(super) const SHORT_COMMIT: usize = 12;
+
+/// The largest comparator file `check --static` reads, as extraction reads them (1 MiB).
+pub(super) const COMPARATOR_BYTES: usize = 1024 * 1024;

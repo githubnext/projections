@@ -157,9 +157,7 @@ pub(super) fn comparator_step(root: &Path, definition: &Value) -> Option<Value> 
     let Some(path) = crate::project::comparator_file(definition) else {
         return Some(step("comparator", TITLE, "fail", "The comparator file is outside the repository"));
     };
-    let loaded = fs::read(root.join(&path))
-        .map_err(|error| anyhow::anyhow!("Comparator file {path} can't be read: {error}"))
-        .and_then(|bytes| crate::artifact::load_comparator(&path, &bytes));
+    let loaded = read_comparator(root, &path).and_then(|bytes| crate::artifact::load_comparator(&path, &bytes));
     Some(match loaded {
         Ok(_) => {
             let mut value = step("comparator", TITLE, "pass", format!("{path} is valid"));
@@ -172,4 +170,24 @@ pub(super) fn comparator_step(root: &Path, definition: &Value) -> Option<Value> 
             value
         }
     })
+}
+
+/// The comparator file `path`'s bytes: a regular file below `root`, reached through no symlink, at most
+/// [`super::constants::COMPARATOR_BYTES`].
+fn read_comparator(root: &Path, path: &str) -> anyhow::Result<Vec<u8>> {
+    use std::io::Read;
+    let maximum = super::constants::COMPARATOR_BYTES;
+    let file = projections_extractor_sdk::open_beneath(root, path)
+        .map_err(|error| anyhow::anyhow!("Comparator file {path} can't be read: {error:#}"))?;
+    anyhow::ensure!(
+        file.metadata()?.is_file() && file.metadata()?.len() <= maximum as u64,
+        "Comparator file {path} must be a regular file of at most {maximum} bytes"
+    );
+    let mut bytes = Vec::new();
+    file.take(maximum as u64 + 1).read_to_end(&mut bytes)?;
+    anyhow::ensure!(
+        bytes.len() <= maximum,
+        "Comparator file {path} grew past {maximum} bytes while it was read"
+    );
+    Ok(bytes)
 }

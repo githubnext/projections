@@ -262,7 +262,23 @@ pub async fn check(runner: &Runner, options: Options) -> Result<Value> {
                 .filter(|kind| test.kinds.is_empty() || test.kinds.contains(kind))
                 .map(Kind::name)
                 .collect();
-            json!({"format": "projections.test", "version": 0, "ok": ok, "kinds": kinds, "projections": projections})
+            let mut report = json!({"format": "projections.test", "version": 0, "ok": ok, "kinds": kinds, "projections": projections});
+            // Every comparator test file runs: those no projection uses too, when no projection is named.
+            if options.runs(Kind::Comparators) && options.ids.is_empty() {
+                let suites: Vec<Value> = crate::comparator_tests::standalone(runner, options.update, options.coverage)?
+                    .iter()
+                    .map(|suite| {
+                        let mut step = crate::comparator_tests::step(suite);
+                        step["title"] = json!(suite.path);
+                        step
+                    })
+                    .collect();
+                if !suites.is_empty() {
+                    report["ok"] = json!(ok && suites.iter().all(|step| step["status"] != "fail"));
+                    report["suites"] = json!(suites);
+                }
+            }
+            report
         }
     })
 }

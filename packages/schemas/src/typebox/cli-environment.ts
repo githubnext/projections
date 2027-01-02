@@ -192,6 +192,12 @@ export const CliTestSchema = define(
       kinds: Type.Array(Type.Enum(['comparators', 'rules', 'extractors', 'renderers']), {
         description: 'The kinds of test that ran: those named on the command line, or every one.',
       }),
+      suites: Type.Optional(
+        Type.Array(CheckStepSchema, {
+          description:
+            'With the comparators kind and no projection named, the comparator test files no projection uses, each run alone as a comparator tests step titled with its path.',
+        }),
+      ),
       projections: Type.Array(
         Type.Union([
           define(

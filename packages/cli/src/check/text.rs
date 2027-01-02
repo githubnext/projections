@@ -16,6 +16,13 @@ pub fn text(report: &Value) -> String {
             step_text(&mut text, step);
         }
     }
+    let suites = report["suites"].as_array().map(Vec::as_slice).unwrap_or_default();
+    if !suites.is_empty() {
+        text.push_str("Comparator tests no projection uses\n");
+        for step in suites {
+            step_text(&mut text, step);
+        }
+    }
     text.push_str(conclusion(report));
     text
 }

@@ -463,6 +463,29 @@ fn test_runs_only_the_kinds_it_names() {
     );
     let (_, text, ok) = test_command(root, &["comparators", "-p", "deps"], false);
     assert!(ok && text.ends_with("All tests passed.\n"), "{text}");
+    // Without -p, the comparator test files no projection uses run too, each alone.
+    fs::copy(
+        root.join("tools/priority.comparator.yaml"),
+        root.join("tools/other.comparator.yaml"),
+    )
+    .unwrap();
+    fs::write(
+        root.join("tools/other.comparator.test.yaml"),
+        "format: projections.comparator-tests\nversion: 0\ncases:\n  - name: unchanged\n    before: fixtures/before.json\n    after: fixtures/before.json\n    expect: {count: {changes: 0}}\n",
+    )
+    .unwrap();
+    let (report, text, _) = test_command(root, &["comparators", "--json"], false);
+    assert_eq!(report["suites"][0]["title"], "tools/other.comparator.test.yaml", "{text}");
+    assert_eq!(report["suites"][0]["status"], "pass", "{text}");
+    let (_, text, _) = test_command(root, &["comparators"], false);
+    assert!(
+        text.contains("Comparator tests no projection uses\n  pass tools/other.comparator.test.yaml: 1 case passes\n"),
+        "{text}"
+    );
+    let (report, _, _) = test_command(root, &["comparators", "-p", "deps", "--json"], false);
+    assert!(report.get("suites").is_none());
+    fs::remove_file(root.join("tools/other.comparator.test.yaml")).unwrap();
+    fs::remove_file(root.join("tools/other.comparator.yaml")).unwrap();
     // Every kind: the extractors' steps and the renderer's run too.
     let (report, _, _) = test_command(root, &["-p", "deps", "--no-browser", "--json"], false);
     assert_eq!(report["kinds"], json!(["comparators", "rules", "extractors", "renderers"]));

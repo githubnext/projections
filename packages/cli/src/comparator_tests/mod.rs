@@ -14,7 +14,7 @@ mod run;
 mod sources;
 mod step;
 
-pub use api::{RunRequest, list, run};
+pub use api::{RunRequest, list, run, standalone};
 pub use run::run_file;
 pub use step::{Options, check_step, step, text};
 

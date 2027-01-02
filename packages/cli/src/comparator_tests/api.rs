@@ -176,3 +176,27 @@ pub fn run(runner: &Runner, request: &RunRequest) -> Result<Value> {
     }
     Ok(json!({"results": results}))
 }
+
+/// The comparator test files no projection uses, each run alone (so a revision case is skipped), as `projections test`
+/// runs them beside the projections' own.
+pub fn standalone(runner: &Runner, update: bool, coverage: bool) -> Result<Vec<super::Report>> {
+    let root = runner.repository_root()?;
+    Ok(test_files(runner, &root)?
+        .into_iter()
+        .filter(|(_, _, definitions)| definitions.is_empty())
+        .map(|(tests, _, _)| {
+            run_file(
+                &root.join(&tests),
+                &Context {
+                    root: &root,
+                    projection: None,
+                    runner: Some(runner),
+                    update,
+                    cases: None,
+                    coverage,
+                    checked_out: None,
+                },
+            )
+        })
+        .collect())
+}

@@ -15,6 +15,11 @@
       "type": "array",
       "items": {"enum": ["comparators", "rules", "extractors", "renderers"]}
     },
+    "suites": {
+      "description": "With the comparators kind and no projection named, the comparator test files no projection uses, each run alone as a comparator tests step titled with its path.",
+      "type": "array",
+      "items": {"$ref": "https://schemas.projections.githubnext.com/cli/check/v0.json#/$defs/step"}
+    },
     "projections": {
       "type": "array",
       "items": {"anyOf": [{"$ref": "#/$defs/projection"}, {"$ref": "#/$defs/invalidProjection"}]}

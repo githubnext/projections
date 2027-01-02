@@ -13,6 +13,7 @@ definitions into [`packages/schemas/schemas/cli/test/v0.json`](../../../packages
 | `version` | `0` | Yes |  |
 | `ok` | boolean | Yes |  |
 | `kinds` | array of `"comparators"` or `"rules"` or `"extractors"` or `"renderers"` | Yes | The kinds of test that ran: those named on the command line, or every one. |
+| `suites` | array of [`step`](cli-check.md#step) |  | With the comparators kind and no projection named, the comparator test files no projection uses, each run alone as a comparator tests step titled with its path. |
 | `projections` | array of [`projection`](#projection) or [`invalidProjection`](#invalidprojection) | Yes |  |
 
 No other properties are allowed.

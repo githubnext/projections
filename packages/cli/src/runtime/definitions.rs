@@ -150,6 +150,13 @@ impl Runner {
         self.scan(&revision)
     }
 
+    /// `definition`'s catalogs at a revision (`messages/<locale>.json` in its projection's folder), by locale, or
+    /// none when it has none.
+    pub fn catalogs_at(&self, reference: &str, definition: &Value) -> Result<Option<Value>> {
+        let revision = self.capture_paths(reference, Some(&definition_paths()))?;
+        self.definition_catalogs(&revision, definition)
+    }
+
     /// The definitions at a revision, reading only the definition directories.
     pub fn discover(&self, reference: &str) -> Result<Vec<Value>> {
         let revision = self.capture_paths(reference, Some(&definition_paths()))?;

@@ -133,6 +133,11 @@ const CORPUS: &[Entry] = &[
     ),
     entry("a-class-can-hold-a-slash", &["w[/]x"], &["w/x", "wx"]),
     entry(
+        "a-class-names-a-glob-character-itself",
+        &["notes/[[]ab].md"],
+        &["notes/[ab].md", "notes/a.md", "notes/b.md"],
+    ),
+    entry(
         "alternatives",
         &["{apps,libs}/*/project.json"],
         &[

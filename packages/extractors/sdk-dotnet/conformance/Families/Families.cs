@@ -22,6 +22,5 @@ internal static class Families
         ["tokens"] = TokensFamily.Answer,
         ["composition"] = CompositionFamily.Answer,
         ["preservation"] = PreservationFamily.Answer,
-        ["well-formed"] = WellFormedFamily.Answer,
     };
 }

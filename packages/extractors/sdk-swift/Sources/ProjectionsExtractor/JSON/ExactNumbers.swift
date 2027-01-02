@@ -12,16 +12,27 @@ enum ExactNumbers {
     /// past JavaScript's safe-integer range (``JSONNumber/exactNumberText``) as an exact number,
     /// `{"exactNumber": "<text>"}`. `data` and `metadata` themselves are never forms.
     static func written(_ document: JSONObject) -> JSONObject {
-        var written = document
+        freeForm(document, value)
+    }
+
+    /// `document`, an extraction a writer wrote, as its extractor held it: in its items' `data` and its `metadata`, each
+    /// value ``decoded(_:)``. `data` and `metadata` themselves are never forms.
+    static func read(_ document: JSONObject) -> JSONObject {
+        freeForm(document, decoded)
+    }
+
+    /// `document` with `each` done to each value of its items' `data` and its `metadata`.
+    private static func freeForm(_ document: JSONObject, _ each: (JSONValue) -> JSONValue) -> JSONObject {
+        var output = document
         for listed in ["entities", "relationships"] {
             if let items = document.array(listed) {
-                written[listed] = .array(items.map(item))
+                output[listed] = .array(items.map { item($0, each) })
             }
         }
         if let metadata = document.object("metadata") {
-            written["metadata"] = .object(fields(metadata))
+            output["metadata"] = .object(fields(metadata, each))
         }
-        return written
+        return output
     }
 
     /// `value` as an extractor holds it, read back from what a writer wrote (a generated value the generation store
@@ -46,16 +57,16 @@ enum ExactNumbers {
         }
     }
 
-    /// An entity or relationship with its `data` written; anything else as it is.
-    private static func item(_ item: JSONValue) -> JSONValue {
+    /// An entity or relationship with `each` done to its `data`; anything else as it is.
+    private static func item(_ item: JSONValue, _ each: (JSONValue) -> JSONValue) -> JSONValue {
         guard case .object(var members) = item, let data = members.object("data") else { return item }
-        members["data"] = .object(fields(data))
+        members["data"] = .object(fields(data, each))
         return .object(members)
     }
 
-    /// Each value of `members` written, never `members` itself: an item's data and the metadata aren't forms.
-    private static func fields(_ members: JSONObject) -> JSONObject {
-        JSONObject(members.map { ($0.key, value($0.value)) })
+    /// `each` of the values of `members`, never `members` itself: an item's data and the metadata aren't forms.
+    private static func fields(_ members: JSONObject, _ each: (JSONValue) -> JSONValue) -> JSONObject {
+        JSONObject(members.map { ($0.key, each($0.value)) })
     }
 
     private static func value(_ value: JSONValue) -> JSONValue {
@@ -69,7 +80,7 @@ enum ExactNumbers {
             if let key = collision(members), let member = members[key] {
                 return .object(JSONObject([(escape + key, self.value(member))]))
             }
-            return .object(fields(members))
+            return .object(fields(members, self.value))
         default:
             return value
         }

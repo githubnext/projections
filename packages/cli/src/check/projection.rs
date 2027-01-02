@@ -44,6 +44,7 @@ impl Checker<'_> {
         let id = definition["id"].as_str().unwrap_or_default().to_owned();
         let options = self.options;
         let mut steps = vec![step("definition", "Definition", "pass", "Valid")];
+        steps.extend(super::languages::languages_step(self.runner, definition));
         // Only renderer scenarios are checked: nothing is extracted, compared or tested.
         let narrowed = options.renderer_only();
         let extraction = if narrowed {

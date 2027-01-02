@@ -188,6 +188,41 @@ export const NoChangesWordingSchema = Closed({
   ),
 })
 
+/**
+ * `packages/schemas/fixtures/message-syntax.json`: whether a message is MessageFormat 2 as the renderer SDK reads it
+ * (`messageArguments`), which the CLI (`artifact::catalog::syntax::check_message`) must decide alike. Each case expects
+ * `messageformat`'s name for the first error its `source` fails with, `null` when it reads.
+ */
+export const MessageSyntaxSchema = Closed({
+  version: Type.Literal(0),
+  description: Text,
+  cases: Type.Array(
+    Closed({
+      id: Id,
+      source: Type.String(),
+      error: Type.Union([
+        Type.Enum([
+          'parse-error',
+          'missing-syntax',
+          'empty-token',
+          'bad-escape',
+          'extra-content',
+          'bad-input-expression',
+          'duplicate-option-name',
+          'duplicate-attribute',
+          'key-mismatch',
+          'missing-fallback',
+          'missing-selector-annotation',
+          'duplicate-declaration',
+          'duplicate-variant',
+        ]),
+        Type.Null(),
+      ]),
+    }),
+    {minItems: 1},
+  ),
+})
+
 const AttributionSide = Type.Object(
   {provenance: Type.Object({extractor: Type.Object({version: Text})})},
   {description: "An extraction document, cut to what attribution reads: its provenance's extractor and configuration record."},

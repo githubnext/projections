@@ -125,3 +125,29 @@ fn recorded_catalogs_are_checked_by_locale() {
         "{error:#}"
     );
 }
+
+#[test]
+fn a_message_is_message_format_2_by_the_verdicts_the_renderer_sdk_reaches() {
+    let fixture: Value = serde_json::from_str(include_str!("../../../../schemas/fixtures/message-syntax.json")).unwrap();
+    let cases = fixture["cases"].as_array().unwrap();
+    assert!(!cases.is_empty());
+    for case in cases {
+        let verdict = syntax::check_message(case["source"].as_str().unwrap())
+            .err()
+            .map(|error| error.kind);
+        assert_eq!(verdict, case["error"].as_str(), "{}", case["id"]);
+    }
+}
+
+#[test]
+fn a_reworded_message_that_isnt_message_format_2_is_reported_at_its_key_unless_recorded() {
+    let (pointer, message) = failure(json!({"kit.summary.nothing": "{$count unchanged"}));
+    assert_eq!(pointer, "/kit.summary.nothing");
+    assert!(message.contains("isn't a MessageFormat 2 message"), "{message}");
+    assert!(message.contains("(at character 9)"), "{message}");
+    let recorded = json!({"es": {"kit.summary.nothing": "{$count unchanged"}});
+    assert_eq!(validate_catalogs(&recorded, &definition()).unwrap(), recorded);
+    let worded =
+        json!({"kit.summary.nothing": ".input {$count :integer}\n.match $count\none {{{$count} sin cambios}}\n* {{{$count} sin cambios}}"});
+    assert_eq!(validate_catalog(&worded, &definition()).unwrap(), worded);
+}

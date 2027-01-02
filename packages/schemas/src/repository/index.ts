@@ -180,6 +180,12 @@ export const repositorySchemas: RepositorySchema[] = [
     schema: fixtures.SdkContractSchema,
   },
   {
+    name: 'message-syntax',
+    title: 'MessageFormat 2 syntax cases',
+    files: 'packages/schemas/fixtures/message-syntax.json',
+    schema: fixtures.MessageSyntaxSchema,
+  },
+  {
     name: 'missing-input-notices',
     title: 'Missing input notice cases',
     files: 'packages/schemas/fixtures/missing-input-notices.json',

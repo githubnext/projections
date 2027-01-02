@@ -190,19 +190,40 @@ fn noun(value: &Value, pointer: &str, what: &str) -> Result<()> {
     Ok(())
 }
 
+/// How much of a catalog is checked: a catalog the CLI reads with its definition is checked whole; one recorded in a
+/// saved extraction is read as an older CLI could have recorded it, whose reworded messages' MessageFormat 2 it didn't
+/// check, since a message that doesn't read only falls back to the English where it is shown.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reading {
+    Definition,
+    Recorded,
+}
+
 /// One entry of a catalog, under `key`, checked against `definition`.
-fn entry(definition: &Value, key: &str, value: &Value) -> Result<()> {
+fn entry(definition: &Value, key: &str, value: &Value, reading: Reading) -> Result<()> {
     let pointer = format!("/{}", pointer_token(key));
     if key.is_empty() || key.chars().count() > MAX_KEY_CHARS {
         return Err(at(&pointer, format!("A catalog's keys are 1 to {MAX_KEY_CHARS} characters")));
     }
     if !key.starts_with('/') {
-        // A message ID the definition rewords: text, blank included (its owner decides what a blank message does), or
-        // a noun.
+        // A message ID the definition rewords: MessageFormat 2, blank included (its owner decides what a blank message
+        // does), or a noun.
         if value.is_object() {
             return noun(value, &pointer, key);
         }
-        words(value, MAX_TEXT_CHARS, true, &pointer, key)?;
+        let message = words(value, MAX_TEXT_CHARS, true, &pointer, key)?;
+        if reading == Reading::Definition
+            && let Err(error) = syntax::check_message(message)
+        {
+            return Err(at(
+                &pointer,
+                format!(
+                    "{key} isn't a MessageFormat 2 message: {} (at character {}). A catalog words another owner's message in MessageFormat 2, as its English is written; write a literal {{, }}, | or \\ as \\{{, \\}}, \\| or \\\\",
+                    error.reason(),
+                    error.at + 1
+                ),
+            ));
+        }
         return Ok(());
     }
     let Some(tokens) = tokens(key) else {
@@ -229,20 +250,25 @@ fn entry(definition: &Value, key: &str, value: &Value) -> Result<()> {
 
 /// A catalog, checked against `definition` (as recorded, with its built-in extractor's default noun and phrases): its
 /// pointers name text the definition has, worded as text or, for a noun, as a noun with `forms.other`; its message IDs
-/// are text or nouns; and it keeps within the schema's bounds. Errors carry the offending entry's pointer in the file.
+/// are MessageFormat 2 messages ([`syntax::check_message`]) or nouns; and it keeps within the schema's bounds. Errors carry the offending entry's pointer in the file.
 pub fn validate_catalog(value: &Value, definition: &Value) -> Result<Value> {
+    check_catalog(value, definition, Reading::Definition)
+}
+
+/// A catalog checked against `definition`, as `reading` checks it.
+fn check_catalog(value: &Value, definition: &Value, reading: Reading) -> Result<Value> {
     let entries = value
         .as_object()
         .ok_or_else(|| anyhow!("A catalog must be an object of words by JSON Pointer or message ID"))?;
     ensure!(entries.len() <= MAX_ENTRIES, "A catalog holds at most {MAX_ENTRIES} entries");
     for (key, value) in entries {
-        entry(definition, key, value)?;
+        entry(definition, key, value, reading)?;
     }
     Ok(value.clone())
 }
 
 /// A saved extraction's `provenance.definitionCatalogs`: at most [`MAX_CATALOGS`] catalogs by locale, each checked
-/// against `definition` (as recorded) by [`validate_catalog`].
+/// against `definition` (as recorded) by [`validate_catalog`], but for its reworded messages' MessageFormat 2.
 pub fn validate_catalogs(value: &Value, definition: &Value) -> Result<Value> {
     let catalogs = value
         .as_object()
@@ -261,7 +287,7 @@ pub fn validate_catalogs(value: &Value, definition: &Value) -> Result<Value> {
             !checked.keys().any(|known| known.eq_ignore_ascii_case(locale)),
             "provenance.definitionCatalogs has two catalogs of the locale {locale:?}: keep one"
         );
-        let catalog = validate_catalog(catalog, definition)
+        let catalog = check_catalog(catalog, definition, Reading::Recorded)
             .map_err(|error| anyhow!("provenance.definitionCatalogs.{locale}{}: {error:#}", error_at(&error)))?;
         checked.insert(locale.clone(), catalog);
     }
@@ -277,6 +303,7 @@ fn error_at(error: &anyhow::Error) -> String {
 }
 
 mod coverage;
+mod syntax;
 pub use coverage::catalog_coverage;
 
 #[cfg(test)]

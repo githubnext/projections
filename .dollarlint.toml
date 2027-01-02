@@ -598,6 +598,10 @@ file = "packages/schemas/fixtures/sdk/contract.json"
 schema = "./packages/schemas/internal/sdk-contract.json"
 
 [[schemas.associations]]
+file = "packages/schemas/fixtures/message-syntax.json"
+schema = "./packages/schemas/internal/message-syntax.json"
+
+[[schemas.associations]]
 file = "packages/schemas/fixtures/missing-input-notices.json"
 schema = "./packages/schemas/internal/missing-input-notices.json"
 

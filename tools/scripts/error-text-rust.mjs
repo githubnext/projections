@@ -108,12 +108,16 @@ function itemEnd(source, index) {
   let nested = 0
   let opened = false
   return new Reader().read(source, index, character => {
-    if (character === '{') {
+    const opening = '([{'.includes(character)
+    const closing = ')]}'.includes(character)
+    // Before the body, a brace in the signature's brackets (`[u8; { 1 + 1 }]`) only nests.
+    if (!opened && nested > 0 && (opening || closing)) nested += opening ? 1 : -1
+    else if (character === '{') {
       depth += 1
       opened = true
     } else if (character === '}') depth -= 1
-    else if (character === '(' || character === '[') nested += 1
-    else if (character === ')' || character === ']') nested -= 1
+    else if (opening) nested += 1
+    else if (closing) nested -= 1
     return (opened && depth === 0) || (!opened && depth === 0 && nested === 0 && character === ';')
   })
 }

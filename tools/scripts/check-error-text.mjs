@@ -28,7 +28,7 @@ const rustFinds = String.raw`(?:contains|starts_with|ends_with|strip_prefix|stri
 const shown = String.raw`(?:stderr|stdout|message)`
 /** A string literal on one line with words in it (not `''`, which only asks whether there are any). */
 const jsLiteral = String.raw`(?:'(?:[^'\\\n]|\\.)+'|"(?:[^"\\\n]|\\.)+"|\x60(?:[^\x60\\$\n]|\\.)+\x60)`
-const rustLiteral = String.raw`"(?:[^"\\\n]|\\.)+"`
+const rustLiteral = String.raw`(?:"(?:[^"\\\n]|\\.)+"|b?r#*"[^"\n]+"#*)`
 /** Not the operand of `typeof`, whose comparison is with a type's name. */
 const notTypeof = String.raw`(?<!typeof\s+[\w.?\s]*)`
 /** What a read may do to the words first, trimming or folding their case, which leaves them words. */
@@ -79,7 +79,7 @@ export const rules = [
   },
   {
     files: rust,
-    pattern: String.raw`(?:\b${shown}|${rustDisplay})${rustTrimmed}\s*[!=]=\s*"[^"]|${rustLiteral}\s*[!=]=\s*(?:${rustPath}${shown}\b|\w+\s*${rustDisplay}|${rustDisplay})${rustTrimmed}${operandEnds}`,
+    pattern: String.raw`(?:\b${shown}|${rustDisplay})${rustTrimmed}\s*[!=]=\s*(?:"[^"]|b?r#*"[^"])|${rustLiteral}\s*[!=]=\s*(?:${rustPath}${shown}\b|\w+\s*${rustDisplay}|${rustDisplay})${rustTrimmed}${operandEnds}`,
     what: "compares a message, what a process printed or an error's Display with words",
   },
   {
@@ -96,12 +96,17 @@ export const rules = [
 
 /** Paths never checked: tests (which may assert a message's wording), generated and vendored code, fixtures. */
 const skipped =
-  /(?:^|\/)(?:node_modules|dist|target|vendor|fixtures|goldens|tests?|__tests__)\/|\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|[/_])tests\.rs$|^packages\/cli\/node\/extractor\.mjs$|^tools\/scripts\/(?:check-error-text|error-text-rust|error-text-code)\.mjs$/u
+  /(?:^|\/)(?:node_modules|dist|target|vendor|fixtures|goldens|tests?|__tests__)\/|\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|[/_])tests\.rs$|^packages\/cli\/node\/extractor\.mjs$|^tools\/scripts\/(?:check-error-text|error-text-rust|error-text-code|error-text-script|error-text-literals)\.mjs$/u
 
-/** Each match in `source` of the rules that apply, by where it starts; of two that overlap, the earlier is kept. */
-function matches(source, applying) {
+/**
+ * Each match in `source` of the rules that apply that starts in its code (`isCode`), by where it starts; of two that
+ * overlap, the earlier is kept. Matches outside code go first, so one in a comment hides none beside it.
+ */
+function matches(source, applying, isCode) {
   const all = applying.flatMap(rule =>
-    [...source.matchAll(rule.pattern)].map(match => ({start: match.index, end: match.index + match[0].length, what: rule.what})),
+    [...source.matchAll(rule.pattern)]
+      .filter(match => isCode(match.index))
+      .map(match => ({start: match.index, end: match.index + match[0].length, what: rule.what})),
   )
   all.sort((left, right) => left.start - right.start)
   const kept = []
@@ -127,7 +132,7 @@ export function findings(files, read) {
     const original = read(path)
     const source = rust.test(path) ? withoutTests(original) : original
     const isCode = inCode(path, source)
-    for (const {start, end, what} of matches(source, applying).filter(match => isCode(match.start))) {
+    for (const {start, end, what} of matches(source, applying, isCode)) {
       const from = source.lastIndexOf('\n', start - 1) + 1
       const to = source.indexOf('\n', end)
       const text = source.slice(from, to < 0 ? source.length : to)

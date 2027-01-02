@@ -182,3 +182,29 @@ test('a literal with escaped quotes is still a literal, and a raw string ends at
     ['src/escaped.ts:1', 'src/escaped.ts:2', 'src/escaped.rs:1', 'src/raw.rs:5'],
   )
 })
+
+test('what only looks like a read is left alone, and a read beside it still found', () => {
+  const hits = found({
+    'src/hidden.ts': "// .test(\nconst real = error.message.includes('cancelled')\n",
+    'src/page.tsx':
+      "const example = <code title=\"stderr.includes('x')\">error.message.includes('cancelled')</code>\nconst real = stderr.includes('y')\n",
+    'src/condition.ts': "if (ready) /https?:\\/\\//u.test(url); const bad = error.message.includes('cancelled')\n",
+    'src/quoted.rs': 'let example = "reason.contains(\\"x\\")";\nif stderr == r#"cancelled"# {}\nif r#"cancelled"# == stderr {}\n',
+    'src/signature.rs':
+      '#[cfg(test)]\nfn helper(stderr: &str, bytes: [u8; { 1 + 1 }]) -> bool { stderr.contains("test only") }\nfn real() -> bool { stderr.contains("z") }\n',
+    '.github/workflows/echo.yml':
+      '        echo done # [[ "$output" == *"gone"* ]]\n        echo \'[[ "$output" == *"gone"* ]]\'\n        if [[ "$output" == *"gone"* ]]; then\n',
+  })
+  assert.deepEqual(
+    hits.map(hit => `${hit.path}:${hit.line}`),
+    [
+      'src/hidden.ts:2',
+      'src/page.tsx:2',
+      'src/condition.ts:1',
+      'src/quoted.rs:2',
+      'src/quoted.rs:3',
+      'src/signature.rs:3',
+      '.github/workflows/echo.yml:3',
+    ],
+  )
+})

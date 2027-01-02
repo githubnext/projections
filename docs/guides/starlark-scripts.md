@@ -96,13 +96,40 @@ another.
   - `openapi.VERSION`, the version of this module (`0` while it's experimental).
     `load("@projections/openapi@0", "openapi")` fails before the script runs
     when the CLI's is another.
-- **`load("@projections/sdk/extractor", "stage")`** gives `stage(name, run)`: a
-  stage named `name` (stable and namespaced, such as `"acme/house-rules"`) that
-  calls `run(context)`.
+- **`load("@projections/sdk/extractor", "stage")`** gives
+  `stage(name, run, needs = [], gives = [])`: a stage named `name` (stable and
+  namespaced, such as `"acme/house-rules"`) that calls `run(context)`. It
+  `needs` guarantees an earlier stage gives, and `gives` ones later stages may
+  need (see [Guarantees](#guarantees)). The same module's
+  `guarantee(extractor, name)` makes a guarantee of the script's own, such as
+  `guarantee("acme", "owners-set")`.
 - **A pipeline** has `before(name, *stages)`, `after(name, *stages)`,
   `replace(name, stage)`, `without(name)` and `names()`. Naming a stage the
   pipeline doesn't have, or adding a second stage with a name it has, fails
   where the script calls it, listing the stages it has.
+
+### Guarantees
+
+A stage states what it requires of earlier stages, and what it promises later
+ones, as guarantees
+([decision 0231](../../.decisions/0231-stage-guarantees.md)), rather than
+relying on where it sits. A guarantee's value is `<extractor>/guarantee/<name>`,
+such as `code-statistics/guarantee/files-counted`. A module that declares its
+stages' guarantees exports them as `GUARANTEES`
+(`counts.GUARANTEES.FILES_COUNTED`).
+
+- A script's pipeline fails before anything runs when a stage needs a guarantee
+  no stage before it gives, or when a stage in place of one of the built-in's
+  doesn't give what that stage gave. It's checked once `pipeline` returns, so
+  the order of the operations that build it doesn't matter.
+- A stage that gives one of the built-in's guarantees is checked as the
+  built-in's is: if the guarantee has a check and it fails once the stage has
+  run, the stage fails. A stage in place of the built-in's that skips its work
+  can't pass for it.
+- Where a stage runs, and so what its context can do, is what the stages before
+  it gave: after `counts.COUNTS` means after a stage that gives
+  `counts.GUARANTEES.FILES_COUNTED`, the built-in's or one in its place.
+- A stage that declares none is checked for none, as before.
 
 ### The context
 
@@ -440,13 +467,13 @@ extraction on every machine, so its extractions are cached like the built-in's.
 A script's failure is the extraction's, with its first diagnostic at the
 script's line and column and a code that says what kind it is:
 
-| Code              | When                                                                                   |
-| ----------------- | -------------------------------------------------------------------------------------- |
-| `script/syntax`   | It doesn't parse.                                                                      |
-| `script/load`     | It loads a module the CLI doesn't bundle, or a version of one it doesn't have.         |
-| `script/pipeline` | It defines no `pipeline`, returns something else, or names a stage the pipeline lacks. |
-| `script/runtime`  | It fails while it runs: a missing key, a wrong type, a misspelled name, `fail()`.      |
-| `script/limit`    | It ran past its budget or call depth.                                                  |
+| Code              | When                                                                                                                    |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `script/syntax`   | It doesn't parse.                                                                                                       |
+| `script/load`     | It loads a module the CLI doesn't bundle, or a version of one it doesn't have.                                          |
+| `script/pipeline` | It defines no `pipeline`, returns something else, names a stage the pipeline lacks, or a stage's guarantee isn't given. |
+| `script/runtime`  | It fails while it runs: a missing key, a wrong type, a misspelled name, `fail()`.                                       |
+| `script/limit`    | It ran past its budget or call depth.                                                                                   |
 
 The script is checked when it loads, before anything runs: a misspelled name of
 a module it loads (`openapi.defualts`) fails there, even in a function no stage

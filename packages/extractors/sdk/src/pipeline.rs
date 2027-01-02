@@ -87,6 +87,9 @@ impl<T> State for Plain<T> {
 /// How a stage runs over the state, whatever it borrows.
 type Run<S> = dyn for<'c> Fn(&mut <S as State>::At<'c>) -> Result<()>;
 
+/// What separates a guarantee's extractor from its name in its value, so the value never equals a stage's name.
+const GUARANTEE_MARKER: &str = "/guarantee/";
+
 /// Whether a guarantee's promise holds of the state.
 type Check<S> = dyn for<'c> Fn(&<S as State>::At<'c>) -> bool;
 
@@ -125,7 +128,7 @@ impl<S: State> Guarantee<S> {
             bail!("{}", say(messages::GUARANTEE_NAME, &[("extractor", extractor), ("name", name)]));
         }
         Ok(Guarantee {
-            value: format!("{extractor}/guarantee/{name}"),
+            value: format!("{extractor}{GUARANTEE_MARKER}{name}"),
             checks: Vec::new(),
         })
     }
@@ -134,6 +137,21 @@ impl<S: State> Guarantee<S> {
     /// panics, saying why.
     pub fn new(extractor: &str, name: &str) -> Self {
         Self::try_new(extractor, name).unwrap_or_else(|error| panic!("{error}"))
+    }
+
+    /// The guarantee whose value is `value` (`<extractor>/guarantee/<name>`), without a check: so a library can name
+    /// its guarantees' values as constants, beside its stages' names. Fails when `value` isn't one.
+    pub fn try_from_value(value: &str) -> Result<Self> {
+        match value.split_once(GUARANTEE_MARKER) {
+            Some((extractor, name)) => Self::try_new(extractor, name),
+            None => bail!("`{value}` isn't a guarantee's value, which is <extractor>{GUARANTEE_MARKER}<name>"),
+        }
+    }
+
+    /// [`Guarantee::try_from_value`], for a value a library names once: one that isn't valid is a bug in it, so it
+    /// panics, saying why.
+    pub fn from_value(value: &str) -> Self {
+        Self::try_from_value(value).unwrap_or_else(|error| panic!("{error}"))
     }
 
     /// This guarantee, checked: once a stage that gives it has run, `check` says whether its promise holds of the
@@ -399,6 +417,15 @@ mod tests {
     use super::*;
 
     type Names = Plain<Vec<String>>;
+
+    #[test]
+    fn a_guarantee_s_value_names_it_again_and_another_string_does_not() {
+        let stripped = Guarantee::<Names>::new("typescript-public-api", "internal-stripped");
+        assert_eq!(Guarantee::<Names>::from_value(stripped.value()).value(), stripped.value());
+        // A stage's name is never a guarantee's value.
+        assert!(Guarantee::<Names>::try_from_value("typescript-public-api/strip").is_err());
+        assert!(Guarantee::<Names>::try_from_value("typescript-public-api/guarantee/Internal").is_err());
+    }
 
     #[test]
     fn a_replacement_keeps_every_check_the_stage_it_replaces_declares() {

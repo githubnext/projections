@@ -32,7 +32,10 @@ mod pipeline;
 pub mod script;
 
 pub use options::{Options, options, read_commands};
-pub use pipeline::{Pipeline, ResultsFamily, STAGE_COMMANDS, STAGE_ENTITIES, STAGE_RUN, Stage, commands, defaults, entities, run_stage};
+pub use pipeline::{
+    GUARANTEE_COMMANDS_READ, GUARANTEE_OUTPUTS_CAPTURED, GUARANTEE_OUTPUTS_DRAWN, Guarantee, Pipeline, ResultsFamily, STAGE_COMMANDS,
+    STAGE_ENTITIES, STAGE_RUN, Stage, commands, defaults, entities, guarantees, run_stage,
+};
 
 use anyhow::Result;
 use projections_extractor_sdk::{Context, Diagnostic, LabelFormat, extraction, fail, label_format, numbers};

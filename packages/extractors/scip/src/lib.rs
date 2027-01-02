@@ -37,8 +37,9 @@ pub mod script;
 pub use constants::{DOCUMENT_SAMPLE, MAX_EVIDENCE, MAX_INDEX_BYTES, MAX_SYMBOLS};
 pub use options::{Options, Source, options};
 pub use pipeline::{
-    Databases, Pipeline, STAGE_DEFINITIONS, STAGE_DOCUMENTS, STAGE_GRAPH, STAGE_INDEX, STAGE_REFERENCES, Stage, defaults, definitions,
-    documents, graph, index, references,
+    Databases, GUARANTEE_DEFINITIONS_FOUND, GUARANTEE_DOCUMENTS_READ, GUARANTEE_GRAPH_DRAWN, GUARANTEE_INDEX_READ,
+    GUARANTEE_REFERENCES_FOUND, Guarantee, Pipeline, STAGE_DEFINITIONS, STAGE_DOCUMENTS, STAGE_GRAPH, STAGE_INDEX, STAGE_REFERENCES, Stage,
+    defaults, definitions, documents, graph, guarantees, index, references,
 };
 pub use scip::types::{Document, Index, Occurrence, SymbolRole};
 

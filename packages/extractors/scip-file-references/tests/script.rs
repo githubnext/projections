@@ -114,7 +114,7 @@ const TEAMS: &str = r#"load("@projections/scip", "scip")
 load("@projections/sdk/extractor", "stage")
 
 def pipeline(options, inputs):
-    return scip.defaults(options).after(scip.GRAPH, stage("acme/teams", teams(inputs["team"])))
+    return scip.defaults(options).after(scip.GRAPH, stage("acme/teams", teams(inputs["team"]), needs = [scip.GUARANTEES.GRAPH_DRAWN]))
 
 def teams(team):
     def run(context):

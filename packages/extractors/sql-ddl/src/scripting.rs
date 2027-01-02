@@ -46,6 +46,7 @@ pub const BINDING: Binding = Binding {
     symbol: "sql",
     version: SCRIPT_VERSION,
     members: sql_module,
+    declarations: Vec::new,
 };
 
 /// The values of a table the tables stage writes itself, after a stage's: a script setting one would be overwritten.
@@ -107,7 +108,7 @@ fn options_json(options: &Options) -> Json {
 fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool) -> Result<Stage> {
     match composed {
         Composed::Builtin { name, options } => builtin(&name, &options),
-        Composed::Script { name, run } => {
+        Composed::Script { name, run, .. } => {
             let runtime = Rc::clone(runtime);
             let stage = name.clone();
             Ok(Stage::new(&name, move |database| {

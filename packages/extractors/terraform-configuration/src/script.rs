@@ -40,6 +40,7 @@ pub const BINDING: Binding = Binding {
     symbol: "terraform",
     version: SCRIPT_VERSION,
     members: terraform_module,
+    declarations: Vec::new,
 };
 
 /// What the graph context says and keeps for `terraform-modules`: the values of an entity the graph stage writes from
@@ -105,7 +106,7 @@ fn options_json(options: &Options) -> Json {
 fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool) -> Result<Stage> {
     match composed {
         Composed::Builtin { name, options } => builtin(&name, &options),
-        Composed::Script { name, run } => {
+        Composed::Script { name, run, .. } => {
             let runtime = Rc::clone(runtime);
             let stage = name.clone();
             Ok(Stage::new(&name, move |database| {

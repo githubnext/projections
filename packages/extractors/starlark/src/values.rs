@@ -2,6 +2,7 @@
 //! pipeline of them, with `before`, `after`, `replace` and `without` as the SDKs have them.
 
 use crate::convert::literal_to_starlark;
+use crate::guarantees::{Declared, declared_for, guarantee_value, stand_in};
 use allocative::Allocative;
 use anyhow::{Result, anyhow, bail};
 use projections_extractor_sdk::pipeline::{self, Plain};
@@ -9,6 +10,7 @@ use starlark::any::ProvidesStaticType;
 use starlark::coerce::Coerce;
 use starlark::environment::{GlobalsBuilder, Methods, MethodsBuilder};
 use starlark::starlark_module;
+use starlark::values::list::UnpackList;
 use starlark::values::tuple::UnpackTuple;
 use starlark::values::{Freeze, Heap, NoSerialize, StarlarkPagablePanic, StarlarkValue, Trace, Value, ValueLike, starlark_value};
 use starlark::{starlark_complex_value, starlark_simple_value};
@@ -33,12 +35,15 @@ impl Display for BuiltinStage {
 #[starlark_value(type = "builtin_stage")]
 impl<'v> StarlarkValue<'v> for BuiltinStage {}
 
-/// A named stage: `run` is the script's function it calls with the stage's context, or a [`BuiltinStage`].
+/// A named stage: `run` is the script's function it calls with the stage's context, or a [`BuiltinStage`]. A script's
+/// stage gives and needs the guarantees it declares, by value; a built-in's, those its binding declares for it.
 #[derive(Clone, Debug, Coerce, Trace, Freeze, ProvidesStaticType, NoSerialize, Allocative, StarlarkPagablePanic)]
 #[repr(C)]
 pub struct StageGen<V> {
     pub name: String,
     pub run: V,
+    pub gives: Vec<String>,
+    pub needs: Vec<String>,
 }
 
 starlark_complex_value!(pub Stage);
@@ -55,11 +60,16 @@ where
     Self: ProvidesStaticType<'v>,
 {
     fn get_attr(&self, attribute: &str, heap: Heap<'v>) -> Option<Value<'v>> {
-        (attribute == "name").then(|| heap.alloc(self.name.as_str()))
+        match attribute {
+            "name" => Some(heap.alloc(self.name.as_str())),
+            "gives" => Some(heap.alloc(self.gives.clone())),
+            "needs" => Some(heap.alloc(self.needs.clone())),
+            _ => None,
+        }
     }
 
     fn dir_attr(&self) -> Vec<String> {
-        vec!["name".to_owned()]
+        ["name", "gives", "needs"].map(str::to_owned).to_vec()
     }
 }
 
@@ -102,23 +112,31 @@ pub fn stage_name(value: Value<'_>) -> Option<String> {
     Stage::from_value(value).map(|stage| stage.name.clone())
 }
 
-/// A stage named `name` that runs `run`, checking the name.
-fn new_stage<'v>(heap: Heap<'v>, name: &str, run: Value<'v>) -> Result<Value<'v>> {
+/// A stage named `name` that runs `run`, giving and needing the guarantees of the values `gives` and `needs`, checking
+/// each.
+fn new_stage<'v>(heap: Heap<'v>, name: &str, run: Value<'v>, gives: &[&str], needs: &[&str]) -> Result<Value<'v>> {
     if name.is_empty() || name.contains('\0') {
         bail!("A stage's name is a nonempty string without NULs, such as \"acme/house-rules\"");
     }
+    let values = |values: &[&str]| values.iter().map(|value| guarantee_value(value)).collect::<Result<Vec<_>>>();
     Ok(heap.alloc(StageGen {
         name: name.to_owned(),
         run,
+        gives: values(gives)?,
+        needs: values(needs)?,
     }))
 }
 
-/// The built-in's own stage `name`, made with `options` (its factory's arguments, as JSON).
+/// The built-in's own stage `name`, made with `options` (its factory's arguments, as JSON), giving and needing what
+/// the binding says it does.
 pub fn builtin_stage<'v>(heap: Heap<'v>, name: &str, options: serde_json::Value) -> Value<'v> {
     let run = heap.alloc(BuiltinStage { options });
+    let Declared { gives, needs, .. } = declared_for(name);
     heap.alloc(StageGen {
         name: name.to_owned(),
         run,
+        gives,
+        needs,
     })
 }
 
@@ -141,9 +159,23 @@ fn checked<'v>(stages: &[Value<'v>]) -> Result<Vec<Value<'v>>> {
     Ok(stages.to_vec())
 }
 
-/// `this` recomposed by `edit`, which the SDK's own pipeline does on stand-ins of the same names, so a script's
-/// pipeline fails, in the SDK's words, exactly where a Rust or TypeScript one would: on a name it lacks, or a name it
-/// would have twice. `added` are the stages `edit` brings in.
+/// What the stage `value` gives and needs.
+pub fn declared(value: Value<'_>) -> Declared {
+    match Stage::from_value(value) {
+        Some(stage) => Declared {
+            stage: stage.name.clone(),
+            gives: stage.gives.clone(),
+            needs: stage.needs.clone(),
+        },
+        None => Declared::default(),
+    }
+}
+
+/// `this` recomposed by `edit`, which the SDK's own pipeline does on stand-ins of the same names, giving the same
+/// guarantees, so a script's pipeline fails, in the SDK's words, exactly where a Rust or TypeScript one would: on a
+/// name it lacks, a name it would have twice, or a replacement that drops a guarantee the stage it replaces gave.
+/// What each stage needs is checked once the pipeline is complete, so the order of its operations doesn't matter.
+/// `added` are the stages `edit` brings in.
 fn recompose<'v>(
     heap: Heap<'v>,
     this: &PipelineGen<Value<'v>>,
@@ -151,9 +183,9 @@ fn recompose<'v>(
     edit: impl FnOnce(pipeline::Pipeline<Plain<()>>, Vec<pipeline::Stage<Plain<()>>>) -> pipeline::Pipeline<Plain<()>>,
 ) -> Result<Value<'v>> {
     let added = checked(added)?;
-    let stand_in = |value: &Value<'v>| pipeline::Stage::<Plain<()>>::new(&stage_name(*value).unwrap_or_default(), |_| Ok(()));
-    let before = pipeline::Pipeline::from(this.stages.iter().map(stand_in).collect::<Vec<_>>());
-    let after = edit(before, added.iter().map(stand_in).collect());
+    let stand_ins = |values: &[Value<'v>]| -> Result<Vec<_>> { values.iter().map(|value| stand_in(&declared(*value), false)).collect() };
+    let before = pipeline::Pipeline::from(stand_ins(&this.stages)?);
+    let after = edit(before, stand_ins(&added)?);
     after.check()?;
     let stages = after
         .names()
@@ -217,18 +249,32 @@ fn pipeline_methods(builder: &mut MethodsBuilder) {
     }
 }
 
-/// `@projections/sdk/extractor`'s globals: `stage`.
+/// `@projections/sdk/extractor`'s globals: `stage` and `guarantee`.
 #[starlark_module]
 pub(crate) fn sdk_globals(builder: &mut GlobalsBuilder) {
     /// A stage named `name` (a stable, namespaced string, such as `"acme/house-rules"`) that calls `run` with the
-    /// stage's context.
-    fn stage<'v>(name: &str, run: Value<'v>, heap: Heap<'v>) -> anyhow::Result<Value<'v>> {
+    /// stage's context. It `needs` guarantees an earlier stage gives, and `gives` ones later stages may need (decision
+    /// 0231): each a guarantee's value, such as an extractor's `GUARANTEES` has or `guarantee` makes.
+    fn stage<'v>(
+        name: &str,
+        run: Value<'v>,
+        #[starlark(require = named, default = UnpackList::default())] needs: UnpackList<&str>,
+        #[starlark(require = named, default = UnpackList::default())] gives: UnpackList<&str>,
+        heap: Heap<'v>,
+    ) -> anyhow::Result<Value<'v>> {
         if run.get_type() != "function" {
             bail!(
                 "stage({name:?}, run) takes a function that receives the stage's context, but got {}",
                 run.get_type()
             );
         }
-        new_stage(heap, name, run)
+        new_stage(heap, name, run, &gives.items, &needs.items)
+    }
+
+    /// The guarantee `name` of `extractor` (a namespace of the script's own, such as `"acme"`), each lowercase words
+    /// joined by hyphens: its value, `<extractor>/guarantee/<name>`, which a stage gives or needs.
+    fn guarantee<'v>(extractor: &str, name: &str, heap: Heap<'v>) -> anyhow::Result<Value<'v>> {
+        let guarantee = pipeline::Guarantee::<Plain<()>>::try_new(extractor, name)?;
+        Ok(heap.alloc(guarantee.value()))
     }
 }

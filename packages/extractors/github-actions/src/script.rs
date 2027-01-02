@@ -41,6 +41,7 @@ pub const BINDING: Binding = Binding {
     symbol: "actions",
     version: SCRIPT_VERSION,
     members: actions_module,
+    declarations: Vec::new,
 };
 
 /// What a value the built-in never copies reads in a script's copy of a declaration, as the other built-ins write it.
@@ -112,7 +113,7 @@ fn options_json(options: &Options) -> Json {
 fn made(composed: Composed, runtime: &Rc<Runtime>, window: Window) -> Result<Stage> {
     match composed {
         Composed::Builtin { name, options } => builtin(&name, &options),
-        Composed::Script { name, run } => {
+        Composed::Script { name, run, .. } => {
             let runtime = Rc::clone(runtime);
             let stage = name.clone();
             Ok(Stage::new(&name, move |workflow| {

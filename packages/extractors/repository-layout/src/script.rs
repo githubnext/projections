@@ -38,6 +38,7 @@ pub const BINDING: Binding = Binding {
     symbol: "layout",
     version: SCRIPT_VERSION,
     members: layout_module,
+    declarations: Vec::new,
 };
 
 /// The inputs the files and lines stages read, which a script's `pipeline` receives as its options.
@@ -96,7 +97,7 @@ fn options_json(inputs: &Json) -> Json {
 fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool, recorded: &DrawnValues, limit: usize) -> Result<Stage> {
     match composed {
         Composed::Builtin { name, options } => builtin(&name, &options, limit),
-        Composed::Script { name, run } => {
+        Composed::Script { name, run, .. } => {
             let (runtime, recorded) = (Rc::clone(runtime), recorded.clone());
             let stage = name.clone();
             Ok(Stage::new(&name, move |layout| {

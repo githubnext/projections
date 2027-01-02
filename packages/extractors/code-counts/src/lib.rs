@@ -32,7 +32,8 @@ pub mod script;
 
 pub use options::{Options, options};
 pub use pipeline::{
-    Pipeline, STAGE_COUNTS, STAGE_ENTITIES, STAGE_FILES, STAGE_LANGUAGES, Stage, StatisticsFamily, counts, defaults, entities, files,
+    GUARANTEE_ENTITIES_DRAWN, GUARANTEE_FILES_COUNTED, GUARANTEE_FILES_SELECTED, GUARANTEE_LANGUAGES_ADDED_UP, Guarantee, Pipeline,
+    STAGE_COUNTS, STAGE_ENTITIES, STAGE_FILES, STAGE_LANGUAGES, Stage, StatisticsFamily, counts, defaults, entities, files, guarantees,
     languages,
 };
 pub use tokei::LanguageType;

@@ -46,6 +46,7 @@ pub const BINDING: Binding = Binding {
     symbol: "kubernetes",
     version: SCRIPT_VERSION,
     members: kubernetes_module,
+    declarations: Vec::new,
 };
 
 /// The extraction `script` composes, of the manifests the definition selects at the revision `cx` examines: as
@@ -81,7 +82,7 @@ fn options_json(options: &Options) -> Json {
 fn made(composed: Composed, runtime: &Rc<Runtime>) -> Result<Stage> {
     match composed {
         Composed::Builtin { name, .. } => builtin(&name),
-        Composed::Script { name, run } => {
+        Composed::Script { name, run, .. } => {
             let runtime = Rc::clone(runtime);
             let stage = name.clone();
             Ok(Stage::new(&name, move |cluster| {

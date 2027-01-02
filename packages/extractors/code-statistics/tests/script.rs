@@ -231,7 +231,8 @@ def early(context):
     assert_eq!(failed.line, Some(8), "{}", failed.message);
     assert!(failed.message.contains("put this stage after it"), "{}", failed.message);
 
-    // A later stage of the built-in's isn't proof an earlier one ran: without the counts stage, nothing is counted.
+    // Without the counts stage, nothing gives what the languages stage needs: the composition fails before any stage
+    // runs (decision 0231), rather than a stage reading counts nothing made.
     let failed = first(
         r#"load("@projections/code-counts", "counts")
 load("@projections/sdk/extractor", "stage")
@@ -243,14 +244,74 @@ def read(context):
     context.counted()
 "#,
     );
-    assert_eq!(failed.line, Some(8), "{}", failed.message);
-    assert!(failed.message.contains("counted by code-statistics/counts"), "{}", failed.message);
+    assert_eq!(
+        failed.message,
+        "`code-statistics/languages` needs `code-statistics/guarantee/files-counted`, which no stage before it gives"
+    );
 
     // A factory reads its options as the definition's inputs of the same names.
     let failed =
         first("load('@projections/code-counts', 'counts')\n\ndef pipeline(options, inputs):\n    return [counts.files(include = 'src')]\n");
     assert_eq!(failed.line, Some(4), "{}", failed.message);
     assert!(failed.message.contains("inputs.include"), "{}", failed.message);
+}
+
+/// What's wrong with the script `source`, as its extraction fails.
+fn failure(source: &str) -> String {
+    let error = scripted(source).0.expect_err("the script should fail");
+    format!("{error:#}")
+}
+
+#[test]
+fn a_script_s_stages_need_and_give_the_built_in_s_guarantees() {
+    let replaced = |gives: &str| {
+        // `gives` is the replacement's list of guarantees.
+        format!(
+            r#"load("@projections/code-counts", "counts")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return counts.defaults(options).replace(counts.LANGUAGES, stage("acme/languages", skip, gives = {gives}))
+
+def skip(context):
+    pass
+"#
+        )
+    };
+    // A stage in place of the built-in's keeps what it gave: without it, the composition fails.
+    let dropped = failure(&replaced("[]"));
+    assert!(
+        dropped.contains(
+            "`acme/languages` replaces `code-statistics/languages` without giving `code-statistics/guarantee/languages-added-up`"
+        ),
+        "{dropped}"
+    );
+    // And it's checked as the built-in's is: one that skips the work breaks the promise.
+    let broken = "`acme/languages` gives `code-statistics/guarantee/languages-added-up`, which doesn't hold once it has run";
+    // It's the script's failure, in that stage.
+    let given = first(&replaced("[counts.GUARANTEES.LANGUAGES_ADDED_UP]"));
+    assert_eq!(given.message, broken);
+    assert_eq!(given.code.as_deref(), Some("script/runtime"));
+    // What the built-in's stage gives is what a script reads of it.
+    assert_eq!(first(&replaced("counts.languages().gives")).message, broken);
+    // A stage that needs the drawn languages goes after the stage that draws them.
+    let early = failure(
+        r#"load("@projections/code-counts", "counts")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return counts.defaults(options).before(counts.ENTITIES, stage("acme/report", report, needs = [counts.GUARANTEES.ENTITIES_DRAWN]))
+
+def report(context):
+    pass
+"#,
+    );
+    assert!(
+        early.contains(
+            "`acme/report` needs `code-statistics/guarantee/entities-drawn`, which `code-statistics/entities` gives only after it runs"
+        ),
+        "{early}"
+    );
 }
 
 #[test]

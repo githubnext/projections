@@ -4,8 +4,8 @@
 
 use crate::facts::{FactPath, PathStep, Unrecorded};
 use crate::model::{
-    Change, Comparison, Context, Datum, Entity, Evidence, Extraction, Fields, Group, ItemRef, LabelPart, Location, Number, Relationship,
-    Reverse, Step,
+    Change, Comparison, Context, Datum, Entity, Evidence, Extraction, Fields, Group, ItemRef, LabelPart, Location, Number, Producer,
+    Relationship, Reverse, Step,
 };
 use crate::volatility::{Declaration, Presentation, Tolerance, Variation, Varied};
 use serde::ser::{Serialize, Serializer};
@@ -22,6 +22,7 @@ enum Field<'a> {
     Bool(bool),
     Number(Number),
     Count(usize),
+    Integer(u64),
     Fields(&'a Fields),
     Texts(&'a [String]),
     Names(&'a [&'static str]),
@@ -57,6 +58,7 @@ impl Serialize for Field<'_> {
             Field::Bool(value) => serializer.serialize_bool(*value),
             Field::Number(number) => number.serialize(serializer),
             Field::Count(count) => serializer.serialize_u64(*count as u64),
+            Field::Integer(integer) => serializer.serialize_u64(*integer),
             Field::Fields(fields) => serializer.collect_map(*fields),
             Field::Texts(texts) => serializer.collect_seq(*texts),
             Field::Names(names) => serializer.collect_seq(*names),
@@ -193,10 +195,20 @@ entries!(Presentation, |this| [
     ("field", Some(Field::Text(&this.field))),
 ]);
 
+/// An extraction's `producer`, as an object.
+fn producer(producer: &Producer) -> Field<'_> {
+    Field::Object(vec![
+        ("name", Some(Field::Text(&producer.name))),
+        ("version", Some(Field::Text(&producer.version))),
+    ])
+}
+
 /// An extraction's entries other than its items.
-fn extraction_fields(this: &Extraction) -> [Entry<'_>; 11] {
+fn extraction_fields(this: &Extraction) -> [Entry<'_>; 13] {
     [
         ("protocolVersion", Some(Field::Number(this.protocol_version))),
+        ("epoch", (this.epoch != 1).then_some(Field::Integer(this.epoch))),
+        ("producer", this.producer.as_ref().map(producer)),
         ("schema", Some(Field::Text(this.schema))),
         ("vocabularies", nonempty(&this.vocabularies).map(Field::Names)),
         ("fluency", this.fluency.as_deref().map(Field::Fluency)),
@@ -213,6 +225,8 @@ fn extraction_fields(this: &Extraction) -> [Entry<'_>; 11] {
 entries!(Extraction, |this| {
     let [
         protocol_version,
+        epoch,
+        producer,
         schema,
         vocabularies,
         fluency,
@@ -226,6 +240,8 @@ entries!(Extraction, |this| {
     ] = extraction_fields(this);
     [
         protocol_version,
+        epoch,
+        producer,
         schema,
         vocabularies,
         fluency,

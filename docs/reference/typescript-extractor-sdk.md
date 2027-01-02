@@ -177,7 +177,7 @@ checks the rest. When the extractor checked its subject (`request.subjectExists(
 ### `Extraction`
 
 ```ts
-interface Extraction extends Omit<{ correspondence?: Record<string, string[]>; entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; unrecorded?: string[][]; }[]; fluency?: Record<string, number>; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; presentation?: { collection?: "entities" | "relationships"; field: string; kinds?: string[]; }[]; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; to: string; unrecorded?: string[][]; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; unrecorded?: string[][]; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
+interface Extraction extends Omit<{ correspondence?: Record<string, string[]>; entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; unrecorded?: string[][]; }[]; epoch?: number; fluency?: Record<string, number>; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; presentation?: { collection?: "entities" | "relationships"; field: string; kinds?: string[]; }[]; producer?: { name: string; version: string; }; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; to: string; unrecorded?: string[][]; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; unrecorded?: string[][]; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
 ```
 
 One aspect of the code at one revision, as an extractor writes it to stdout.
@@ -186,11 +186,13 @@ One aspect of the code at one revision, as an extractor writes it to stdout.
 |---|---|---|
 | `correspondence` | `correspondence?: Record<string, Array<string>>` |  |
 | `entities` | `entities: Array<Entity>` |  |
+| `epoch` | `epoch?: number` |  |
 | `fluency` | `fluency?: Record<string, number>` |  |
 | `metadata` | `metadata?: Record<string, Json>` |  |
 | `missingInputs` | `missingInputs?: Array<string>` |  |
 | `presence` | `presence?: "absent" \| "present"` |  |
 | `presentation` | `presentation?: Array<{ collection?: "entities" \| "relationships"; field: string; kinds?: string[]; }>` |  |
+| `producer` | `producer?: { name: string; version: string; }` |  |
 | `protocolVersion` | `protocolVersion: 0` |  |
 | `relationships` | `relationships: Array<Relationship>` |  |
 | `schema` | `schema: "api/v0" \| "architecture/v0" \| "dag/v0" \| "database/v0" \| "graph/v0" \| "metrics/v0" \| "treemap/v0"` |  |
@@ -201,10 +203,11 @@ One aspect of the code at one revision, as an extractor writes it to stdout.
 ### `ExtractionFields`
 
 ```ts
-interface ExtractionFields extends Partial<Omit<Extraction, "entities" | "metadata" | "protocolVersion" | "relationships" | "schema">>
+interface ExtractionFields extends Partial<Omit<Extraction, "entities" | "epoch" | "metadata" | "producer" | "protocolVersion" | "relationships" | "schema">>
 ```
 
-What an extraction holds, for `extraction()` and `result()`.
+What an extraction holds, for `extraction()` and `result()`. Not yet `epoch` or `producer`, which readers accept a
+release before the SDK writes them.
 
 | Member | Signature | Description |
 |---|---|---|
@@ -869,7 +872,7 @@ One thing wrong with the inputs: where (`inputs.tasks[0]`) and what.
 ### `parseOptions`
 
 ```ts
-parseOptions<Schema extends TSchema>(schema: Schema, inputs: unknown): Static<Schema>
+parseOptions<Schema extends TSchema>(schema: Schema, inputs: unknown): StaticType<[], "Encode", {}, {}, Schema>
 ```
 
 The definition's `inputs` (`request.inputs`) as `schema`'s typed value: each property's `default` filled in, then

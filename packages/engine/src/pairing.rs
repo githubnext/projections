@@ -1,5 +1,6 @@
 //! Whether two extractions can be compared: they must come from one projection,
-//! one definition and one version of its component code. This is the only
+//! one definition and one version of its component code, read by one epoch of
+//! its extractor ([`crate::epochs`]). This is the only
 //! implementation; JavaScript hosts reach it through the `pair` operation
 //! (`engine.pair`), and the shared conformance corpus checks it everywhere.
 
@@ -43,6 +44,9 @@ pub enum Pairing {
     /// The recorded definitions agree, their [`DESCRIPTIVE_FIELDS`] aside, but their digests
     /// differ: the bytes of their extractor's or comparator's declared sources do.
     Components,
+    /// One definition, but different epochs of its extractor read the sides: they
+    /// read code too differently to compare.
+    Epoch { before: u64, after: u64 },
 }
 
 impl Pairing {
@@ -52,6 +56,7 @@ impl Pairing {
             Self::Projection => json!({"pairing": "projection"}),
             Self::Definition(differing) => json!({"pairing": "definition", "differing": differing}),
             Self::Components => json!({"pairing": "components"}),
+            Self::Epoch { before, after } => json!({"pairing": "epoch", "before": before, "after": after}),
         }
     }
 }
@@ -60,6 +65,7 @@ struct Side<'a> {
     id: &'a str,
     definition: Value,
     digest: &'a str,
+    epoch: u64,
 }
 
 fn side<'a>(document: &'a Value, path: &str) -> Result<Side<'a>, Failure> {
@@ -76,12 +82,14 @@ fn side<'a>(document: &'a Value, path: &str) -> Result<Side<'a>, Failure> {
         id: string(&document["projection"]["id"], "/projection/id")?,
         definition: extraction_definition(definition),
         digest: string(&document["provenance"]["definitionDigest"], "/provenance/definitionDigest")?,
+        epoch: crate::parse::epoch_of(&document["extraction"], &format!("{path}/extraction"))?,
     })
 }
 
 /// Whether extraction documents `before` and `after` can be compared, from their
-/// `projection.id`, `provenance.definition` and `provenance.definitionDigest`;
-/// other fields are ignored. Fails when one of those is missing or mistyped.
+/// `projection.id`, `provenance.definition`, `provenance.definitionDigest` and
+/// `extraction.epoch`; other fields are ignored. The epoch is checked last, since
+/// only one definition names one extractor. Fails when one of those is missing or mistyped.
 pub fn pairing(before: &Value, after: &Value) -> Result<Pairing, Failure> {
     let (before, after) = (side(before, "/before")?, side(after, "/after")?);
     if before.id != after.id {
@@ -103,6 +111,11 @@ pub fn pairing(before: &Value, after: &Value) -> Result<Pairing, Failure> {
         Pairing::Definition(differing)
     } else if before.digest != after.digest {
         Pairing::Components
+    } else if before.epoch != after.epoch {
+        Pairing::Epoch {
+            before: before.epoch,
+            after: after.epoch,
+        }
     } else {
         Pairing::Same
     })

@@ -6,7 +6,9 @@ mod comparison;
 mod extraction;
 
 pub use comparison::{Change, Comparison, Context, Correspondence, Counts, Group, Reverse, Status, Step, StepKind, variation};
-pub use extraction::{Confidence, Entity, Evidence, Extraction, Item, ItemRef, LabelFormat, LabelPart, Link, Location, Node, Relationship};
+pub use extraction::{
+    Confidence, Entity, Evidence, Extraction, Item, ItemRef, LabelFormat, LabelPart, Link, Location, Node, Producer, Relationship,
+};
 pub use projections_engine_verified::datum::{Datum, Fields, Number, lookup};
 
 /// An extraction's two collections.

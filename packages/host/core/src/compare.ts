@@ -60,7 +60,8 @@ export interface ComputedComparison {
 
 /**
  * Why a comparison failed: the extractions belong to different projections (`projection-mismatch`) or were produced by
- * different definitions (`definition-mismatch`, with what differs in `details`); the comparator the definition declares
+ * different definitions (`definition-mismatch`, with what differs in `details`) or by different epochs of their
+ * extractor, which are never compared (`epoch-mismatch`, with the side to extract again in `details`); the comparator the definition declares
  * can't run here (`comparator-unavailable`); a comparator file's content doesn't match its recorded digest
  * (`comparator-digest-mismatch`); the comparator is invalid or threw (`comparator-failed`); or a custom comparator's
  * result failed the engine's validation (`invalid-comparison`, with each diagnostic in `details`).
@@ -68,6 +69,7 @@ export interface ComputedComparison {
 export type ComparisonErrorCode =
   | 'projection-mismatch'
   | 'definition-mismatch'
+  | 'epoch-mismatch'
   | 'comparator-unavailable'
   | 'comparator-digest-mismatch'
   | 'comparator-failed'
@@ -106,7 +108,7 @@ const definitionParts: Record<keyof Definition, string> = {
  * Explains why two extractions can't be compared as one definition's (`ProjectionEngine.pair`): which parts of their
  * definitions differ or, when the definitions agree, that the content of their extractor's or comparator's declared sources does.
  */
-export function explainDefinitionMismatch(pairing: Exclude<DefinitionPairing, {pairing: 'same' | 'projection'}>): string[] {
+export function explainDefinitionMismatch(pairing: Exclude<DefinitionPairing, {pairing: 'same' | 'projection' | 'epoch'}>): string[] {
   if (pairing.pairing === 'components') {
     return ["The definitions are identical, so the content of their extractor's or comparator's declared sources differs."]
   }
@@ -150,6 +152,14 @@ export async function computeComparison({
     throw new ComparisonError(
       'projection-mismatch',
       `These extractions belong to different projections (${before.projection.id} and ${after.projection.id}).`,
+    )
+  }
+  if (pairing.pairing === 'epoch') {
+    const reextract = pairing.before < pairing.after ? 'base' : 'head'
+    throw new ComparisonError(
+      'epoch-mismatch',
+      `Different epochs of the extractor read these extractions (${pairing.before} and ${pairing.after}), which read code too differently to compare.`,
+      [`Extract the ${reextract} again with the other side's extractor.`],
     )
   }
   if (pairing.pairing !== 'same') {

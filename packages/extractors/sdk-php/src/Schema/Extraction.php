@@ -105,6 +105,18 @@ final readonly class Extraction implements \JsonSerializable
          * @var list<list<string>>|null
          */
         public ?array $unrecorded = null,
+        /**
+         * The extractor's epoch, which it raises when it starts reading code too differently for its old and new output
+         * to be compared. Two extractions from different epochs of one extractor are never compared: the comparison
+         * reports them incommensurate and names the side to extract again. Omitted: epoch 1, which writers leave out.
+         * Part of the digest.
+         */
+        public ?int $epoch = null,
+        /**
+         * What the extractor says it is: its name and version, as it declares them. Informational: nothing decides
+         * whether or how two extractions compare by it. Part of the digest.
+         */
+        public ?ExtractionProducer $producer = null,
     ) {}
 
     /**
@@ -129,6 +141,8 @@ final readonly class Extraction implements \JsonSerializable
             correspondence: Json::object($fields['correspondence'] ?? null),
             fluency: Json::object($fields['fluency'] ?? null),
             unrecorded: Json::list($fields['unrecorded'] ?? null, static fn (mixed $item): mixed => Json::list($item, Json::string(...))),
+            epoch: Json::int($fields['epoch'] ?? null),
+            producer: Json::record($fields['producer'] ?? null, ExtractionProducer::fromJson(...)),
         );
     }
 
@@ -149,6 +163,8 @@ final readonly class Extraction implements \JsonSerializable
             'correspondence' => Json::asObject($this->correspondence),
             'fluency' => Json::asObject($this->fluency),
             'unrecorded' => $this->unrecorded,
+            'epoch' => $this->epoch,
+            'producer' => $this->producer,
         ]);
     }
 }

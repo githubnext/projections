@@ -154,10 +154,17 @@ test('a pairing is one of the four, and a definition mismatch lists what differs
     {pairing: 'projection'},
     {pairing: 'components'},
     {pairing: 'definition', differing: ['title']},
+    {pairing: 'epoch', before: 1, after: 2},
   ]) {
     assert.deepEqual(await pair(valid), valid)
   }
-  for (const invalid of [{pairing: 'definition'}, {pairing: 'definition', differing: [1]}, {pairing: 'other'}]) {
+  for (const invalid of [
+    {pairing: 'definition'},
+    {pairing: 'definition', differing: [1]},
+    {pairing: 'epoch', before: 1},
+    {pairing: 'epoch', before: '1', after: 2},
+    {pairing: 'other'},
+  ]) {
     await assert.rejects(pair(invalid), EngineTransportError)
   }
 })

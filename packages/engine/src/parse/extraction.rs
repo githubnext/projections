@@ -10,7 +10,7 @@ use crate::canonical::{canonical_order, word};
 use crate::data_rules::{DATA_RULES, VOCABULARIES};
 use crate::facts;
 use crate::mib;
-use crate::model::{Collection, Entity, Evidence, Extraction, Number, Relationship};
+use crate::model::{Collection, Entity, Evidence, Extraction, Number, Producer, Relationship};
 use crate::presence;
 use crate::validate::{MAX_ENTITIES, MAX_EXTRACTION_BYTES, MAX_RELATIONSHIPS, SCHEMAS, check_identities, sort_items, validate_domain};
 use crate::volatility::check_bases;
@@ -21,6 +21,12 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 /// At most this many missing inputs are recorded on an extraction.
 pub const MAX_MISSING_INPUTS: usize = 256;
 
+/// The longest `producer.name`, in characters (Unicode scalar values), as JSON Schema's `maxLength` counts them.
+pub const MAX_PRODUCER_NAME_CHARACTERS: usize = 256;
+
+/// The longest `producer.version`, in characters, as JSON Schema's `maxLength` counts them.
+pub const MAX_PRODUCER_VERSION_CHARACTERS: usize = 128;
+
 /// Reads an extraction: validates it and returns it normalized, with
 /// defaults filled in and vocabularies, missing inputs, declarations and
 /// items in canonical order. `path` prefixes diagnostics.
@@ -29,6 +35,8 @@ pub(crate) fn read(value: &Value, path: &str) -> Result<Extraction, Failure> {
         value,
         &[
             "protocolVersion",
+            "epoch",
+            "producer",
             "schema",
             "vocabularies",
             "fluency",
@@ -67,6 +75,8 @@ pub(crate) fn read(value: &Value, path: &str) -> Result<Extraction, Failure> {
     .unwrap_or_default();
     let mut extraction = Extraction {
         protocol_version,
+        epoch: optional(value, "epoch", path, super::epoch)?.unwrap_or(1),
+        producer: optional(value, "producer", path, producer)?,
         schema,
         fluency: optional(value, "fluency", path, |value, path| {
             read_facts::fluency(value, schema, &vocabularies, path)
@@ -154,6 +164,23 @@ fn correspondence(value: &Value, path: &str, extraction: &Extraction) -> Result<
 }
 
 /// The protocol version: 0, in either form.
+/// An extraction's `producer`: its extractor's nonblank `name` and `version`.
+fn producer(value: &Value, path: &str) -> Result<Producer, Failure> {
+    fields(value, &["name", "version"], path)?;
+    let part = |key: &str, maximum: usize| -> Result<String, Failure> {
+        let at = pointer(path, key);
+        let part = text(&value[key], &at, true)?;
+        if part.chars().count() > maximum {
+            return Err(fail("invalid-producer", &at, &format!("Expected at most {maximum} characters")));
+        }
+        Ok(part.to_owned())
+    };
+    Ok(Producer {
+        name: part("name", MAX_PRODUCER_NAME_CHARACTERS)?,
+        version: part("version", MAX_PRODUCER_VERSION_CHARACTERS)?,
+    })
+}
+
 fn version(value: &Value, path: &str) -> Result<Number, Failure> {
     match value {
         Value::Number(version) if version.as_f64() == Some(0.0) => number(version, path),

@@ -435,6 +435,24 @@ public sealed partial class Extraction
     [JsonPropertyName("unrecorded")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<List<string>>? Unrecorded { get; set; }
+
+    /// <summary>
+    /// The extractor's epoch, which it raises when it starts reading code too differently for its old and new output to
+    /// be compared. Two extractions from different epochs of one extractor are never compared: the comparison reports
+    /// them incommensurate and names the side to extract again. Omitted: epoch 1, which writers leave out. Part of the
+    /// digest.
+    /// </summary>
+    [JsonPropertyName("epoch")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? Epoch { get; set; }
+
+    /// <summary>
+    /// What the extractor says it is: its name and version, as it declares them. Informational: nothing decides whether
+    /// or how two extractions compare by it. Part of the digest.
+    /// </summary>
+    [JsonPropertyName("producer")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ExtractionProducer? Producer { get; set; }
 }
 
 /// <summary>
@@ -845,4 +863,23 @@ public static class Presence
     /// <c>absent</c>.
     /// </summary>
     public const string Absent = "absent";
+}
+
+/// <summary>
+/// What the extractor says it is: its name and version, as it declares them. Informational: nothing decides whether or
+/// how two extractions compare by it. Part of the digest.
+/// </summary>
+public sealed partial class ExtractionProducer
+{
+    /// <summary>
+    /// The extractor's name, such as its package's.
+    /// </summary>
+    [JsonPropertyName("name")]
+    public required string Name { get; set; }
+
+    /// <summary>
+    /// The extractor's version, as it declares it.
+    /// </summary>
+    [JsonPropertyName("version")]
+    public required string Version { get; set; }
 }

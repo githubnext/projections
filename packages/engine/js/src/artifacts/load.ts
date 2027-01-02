@@ -22,7 +22,8 @@ export const maxArtifactBytes = artifactByteLimit
  * Why `loadArtifact` rejected a saved artifact: oversized or non-string input (`ARTIFACT_SIZE`, `ARTIFACT_INPUT`), an
  * unknown format or invalid envelope (`ARTIFACT_FORMAT`, `ARTIFACT_SCHEMA`), provenance or a digest that does not
  * match (`ARTIFACT_PROVENANCE`, `ARTIFACT_DIGEST`), or a comparison its comparator does not reproduce
- * (`ARTIFACT_PROJECTION`, `ARTIFACT_DEFINITION`, `ARTIFACT_COMPARATOR`, `ARTIFACT_RULES`, `ARTIFACT_COMPARISON`).
+ * (`ARTIFACT_PROJECTION`, `ARTIFACT_DEFINITION`, `ARTIFACT_EPOCH`, `ARTIFACT_COMPARATOR`, `ARTIFACT_RULES`,
+ * `ARTIFACT_COMPARISON`).
  * Engine failures are rethrown as their own `EngineError` instead.
  */
 export class ArtifactError extends Error {
@@ -157,11 +158,19 @@ async function verifyComparison(
   comparisons: ArtifactComparisons,
 ): Promise<ComparisonDocument> {
   // One definition, with one version of its component code, explains both revisions (the engine decides).
-  const {pairing} = await engine.pair(value.before, value.after)
-  if (pairing === 'projection') {
+  const pairing = await engine.pair(value.before, value.after)
+  if (pairing.pairing === 'projection') {
     throw new ArtifactError('ARTIFACT_PROJECTION', '/after/projection/id', 'A comparison must describe the same projection')
   }
-  if (pairing !== 'same') {
+  if (pairing.pairing === 'epoch') {
+    const reextract = pairing.before < pairing.after ? 'before' : 'after'
+    throw new ArtifactError(
+      'ARTIFACT_EPOCH',
+      '/after/extraction/epoch',
+      `Different epochs of the extractor read the compared extractions (${pairing.before} and ${pairing.after}), which read code too differently to compare: extract the ${reextract} side again with the other's extractor`,
+    )
+  }
+  if (pairing.pairing !== 'same') {
     throw new ArtifactError(
       'ARTIFACT_DEFINITION',
       '/after/provenance/definitionDigest',

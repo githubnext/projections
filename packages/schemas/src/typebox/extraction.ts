@@ -5,6 +5,8 @@ import {
   maxEntities,
   maxFactPathSegments,
   maxMissingInputs,
+  maxProducerNameLength,
+  maxProducerVersionLength,
   maxPathLength,
   maxPointerLength,
   maxRelationships,
@@ -401,6 +403,28 @@ export const ExtractionSchema = define(
       ),
       unrecorded: Unrecorded(
         "Facts of its fluency the extraction doesn't record for any item, such as those of a stage a pipeline leaves out: each unknown, never its default, so no item has a value for them. Part of the digest.",
+      ),
+      epoch: Type.Optional(
+        Type.Integer({
+          minimum: 1,
+          maximum: safe,
+          description:
+            "The extractor's epoch, which it raises when it starts reading code too differently for its old and new output to be compared. " +
+            'Two extractions from different epochs of one extractor are never compared: the comparison reports them incommensurate and names the side to extract again. ' +
+            'Omitted: epoch 1, which writers leave out. Part of the digest.',
+        }),
+      ),
+      producer: Type.Optional(
+        Closed(
+          {
+            name: NonBlank({maxLength: maxProducerNameLength, description: "The extractor's name, such as its package's."}),
+            version: NonBlank({maxLength: maxProducerVersionLength, description: "The extractor's version, as it declares it."}),
+          },
+          {
+            description:
+              'What the extractor says it is: its name and version, as it declares them. Informational: nothing decides whether or how two extractions compare by it. Part of the digest.',
+          },
+        ),
       ),
     },
     {

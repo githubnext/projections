@@ -529,25 +529,28 @@ export interface Variation {
 }
 
 /**
- * What `ProjectionEngine.pair` reads of an extraction document: its projection's ID and its provenance's definition
- * and digest. A whole `ExtractionDocument` will do.
+ * What `ProjectionEngine.pair` reads of an extraction document: its projection's ID, its provenance's definition and
+ * digest, and its extraction's epoch (1 when absent). A whole `ExtractionDocument` will do.
  */
 export interface PairingSide {
   projection: {id: string}
   provenance: {definition: Definition; definitionDigest: string}
+  extraction?: Pick<Extraction, 'epoch'>
 }
 
 /**
  * Whether two extractions can be compared (`ProjectionEngine.pair`): `same` when they come from one projection, one
  * definition and one version of its component code; otherwise why not: different projections, recorded definitions
  * that differ in the `differing` top-level fields (`presentation`, viewers' initial settings, never counts), or equal
- * definitions whose digests differ because the bytes of their extractor's or comparator's declared sources do.
+ * definitions whose digests differ because the bytes of their extractor's or comparator's declared sources do, or one
+ * definition whose extractor read the sides in different epochs, which are never compared.
  */
 export type DefinitionPairing =
   | {pairing: 'same'}
   | {pairing: 'projection'}
   | {pairing: 'definition'; differing: string[]}
   | {pairing: 'components'}
+  | {pairing: 'epoch'; before: number; after: number}
 
 /**
  * What `ProjectionEngine.attribute` reads of an extraction document: its provenance's extractor (ID, identity

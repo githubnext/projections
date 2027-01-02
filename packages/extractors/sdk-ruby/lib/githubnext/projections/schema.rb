@@ -239,6 +239,16 @@ module GitHubNext
         # Facts of its fluency the extraction doesn't record for any item, such as those of a stage a pipeline leaves
         # out: each unknown, never its default, so no item has a value for them. Part of the digest.
         field :unrecorded, "unrecorded", [[:string]]
+
+        # The extractor's epoch, which it raises when it starts reading code too differently for its old and new output
+        # to be compared. Two extractions from different epochs of one extractor are never compared: the comparison
+        # reports them incommensurate and names the side to extract again. Omitted: epoch 1, which writers leave out.
+        # Part of the digest.
+        field :epoch, "epoch", :integer
+
+        # What the extractor says it is: its name and version, as it declares them. Informational: nothing decides
+        # whether or how two extractions compare by it. Part of the digest.
+        field :producer, "producer", :ExtractionProducer
       end
 
       # One thing an extraction describes.
@@ -451,6 +461,16 @@ module GitHubNext
         ABSENT = "absent"
         # Every value, in the schema's order.
         VALUES = [PRESENT, ABSENT].freeze
+      end
+
+      # What the extractor says it is: its name and version, as it declares them. Informational: nothing decides whether
+      # or how two extractions compare by it. Part of the digest.
+      class ExtractionProducer < Record
+        # The extractor's name, such as its package's. Required.
+        field :name_, "name", :string, required: true
+
+        # The extractor's version, as it declares it. Required.
+        field :version, "version", :string, required: true
       end
     end
   end

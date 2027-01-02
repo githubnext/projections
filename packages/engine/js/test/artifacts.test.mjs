@@ -245,6 +245,8 @@ test('comparison documents rerun the default comparator and reject tampered clai
   await rejects({...saved, after: other}, 'ARTIFACT_PROJECTION')
   const redefined = await document(after.extraction, {definitionDigest: `sha256:${'e'.repeat(64)}`})
   await rejects({...saved, after: redefined}, 'ARTIFACT_DEFINITION')
+  const reread = await document({...after.extraction, epoch: 2})
+  await rejects({...saved, after: reread}, 'ARTIFACT_EPOCH')
   // Presentation defaults are excluded from the definition digest and never block a comparison.
   const presented = await document(after.extraction, {definition: {...definition, presentation: {mode: 'swipe', durationMs: 4000}}})
   assert.deepEqual((await loadArtifact(encode({...saved, after: presented}), {engine})).after.provenance.definition.presentation, {

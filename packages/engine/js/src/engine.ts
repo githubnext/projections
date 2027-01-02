@@ -51,10 +51,11 @@ const isRevision = (value: unknown): value is Revision =>
   has(value, 'ref', 'string') &&
   has(value, 'commit', 'string') &&
   has(value, 'dirty', 'boolean')
-/** One of the four pairings; a definition mismatch lists what differs. */
+/** One of the five pairings; a definition mismatch lists what differs, and an epoch mismatch both epochs. */
 const isPairing = (value: unknown): value is DefinitionPairing => {
   if (!isObject(value)) return false
   if (value.pairing === 'definition') return Array.isArray(value.differing) && value.differing.every(item => typeof item === 'string')
+  if (value.pairing === 'epoch') return Number.isSafeInteger(value.before) && Number.isSafeInteger(value.after)
   return value.pairing === 'same' || value.pairing === 'projection' || value.pairing === 'components'
 }
 
@@ -65,6 +66,7 @@ function pairingSide(document: PairingSide): unknown {
   return {
     projection: present({id: side?.projection?.id}),
     provenance: present({definition: side?.provenance?.definition, definitionDigest: side?.provenance?.definitionDigest}),
+    extraction: present({epoch: side?.extraction?.epoch}),
   }
 }
 

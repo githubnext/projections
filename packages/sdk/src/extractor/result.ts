@@ -28,9 +28,12 @@ export type BuiltExtraction = Omit<Extraction, 'entities' | 'relationships' | 'm
   readonly metadata?: NativeData | undefined
 }
 
-/** What an extraction holds, for `extraction()` and `result()`. */
+/**
+ * What an extraction holds, for `extraction()` and `result()`. Not yet `epoch` or `producer`, which readers accept a
+ * release before the SDK writes them.
+ */
 export interface ExtractionFields extends Partial<
-  Omit<Extraction, 'protocolVersion' | 'schema' | 'entities' | 'relationships' | 'metadata'>
+  Omit<Extraction, 'protocolVersion' | 'schema' | 'entities' | 'relationships' | 'metadata' | 'epoch' | 'producer'>
 > {
   /** The protocol's version, as `extraction()` fills it in, so an extraction it built can be written as it is. */
   readonly protocolVersion?: Extraction['protocolVersion'] | undefined

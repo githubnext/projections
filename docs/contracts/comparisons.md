@@ -519,9 +519,14 @@ changes with the interpreter's revision.
 Two extractions can only be compared when the engine pairs them (`pair`, see
 [One implementation](../contracts.md#one-implementation-native-and-browser)):
 they must belong to the same projection, have recorded definitions that agree
-outside `presentation`, and share equal `definitionDigest` values. Otherwise
-Projections reports the mismatch and tells you whether the definition or its
-declared sources differ. By default, a comparison applies the base revision's
+outside `presentation`, share equal `definitionDigest` values, and come from one
+[epoch](extractions.md) of their extractor. Otherwise Projections reports the
+mismatch and tells you whether the definition or its declared sources differ,
+or, for two epochs (`epoch-mismatch`), which side to extract again: the one with
+the lower epoch, since an extractor's epoch only increases
+([decision 0237](../../.decisions/0237-two-epochs-never-compared.md)). The
+engine refuses two epochs wherever a comparison is made or checked, so no
+comparator compares them. By default, a comparison applies the base revision's
 definition and component code to both revisions, while `--definition head` uses
 the head revision's definition instead. If the projection is missing at the
 chosen definition revision, Projections fails explicitly and suggests a working

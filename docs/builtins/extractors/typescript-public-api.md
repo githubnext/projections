@@ -232,6 +232,12 @@ files keep. Merged declarations and overloads beside unmarked ones stay, as do
 members of type literals, object literals and declaration files. Without
 `stripInternal`, `@internal` declarations are part of the API.
 
+For projects using `stripInternal`, extract both revisions with the same
+extractor version. When switching to declaration-based extraction, re-extract
+the base revision before comparing it with the candidate. Comparing a saved
+extraction from the earlier reader with a new one can report changes in how the
+package was read rather than changes in its API.
+
 Exported types, declaration-file types, and types declared in another package
 (such as a sibling workspace package) appear by name in signatures, at any
 depth: an alias for a union stays named inside another union
@@ -519,6 +525,50 @@ built-in's passes in a small typed program, run as a custom extractor, without
 forking the built-in. The items it keeps have the built-in's IDs, so
 `api-compatibility` compares them as it does the built-in's. See
 [Extending](../../../packages/extractors/typescript-public-api/README.md#extending).
+
+For a declaration-aware pipeline, keep the built-in strip stage. The extractor
+switches checkers after entry selection, before listing exports. Even a
+replacement exports stage calling `exportsOf` sees the published bindings. The
+declaration-backed program keeps your project's source paths (`entry.file`) with
+`isDeclarationFile` set to `true`, so custom stages reading
+`program.getSourceFiles()` should match paths rather than filtering
+`!file.isDeclarationFile`. Select declarations and members once, together or
+separately. To rename the stage, pass its implementation directly, for example
+`{name: 'team/publish', run: stripInternal().run}`. To add behavior around it,
+use `before` and `after`. With standard export, declaration and member stages,
+hooks on completed draws still see the source before publication. An entry hook
+does not change that. To inspect the public result put the hook after strip.
+
+Removing strip or replacing it with a no-op keeps the source view. A callback
+such as `ctx => stripInternal().run(ctx)` is opaque: the extractor only learns
+at run time whether the callback actually strips. The extractor replays the
+built-in draws, member passes and removals in order, not your callbacks. A draw
+after the members pass stays declaration-only unless you draw its members too.
+
+A selector in front of a wrapper sees source bindings. For example, the first
+reporter might be an internal export. If your callback skips it, replay cannot
+know whether you would have selected a different reporter after emit. It can
+silently miss that export, or apply a choice to a different declaration with the
+same ID. Even a retained `typeof ns.X` can refer to a different binding. There
+is no diagnostic for this. Keep the built-in stage for selectors that need
+published bindings, or put the selector after the wrapper. To log the published
+reporters, inspect them after strip.
+
+A declarations pass uses the order of exports you supply, including when
+choosing between wildcard reporters. Share the same surfaces map across manual
+draws that should check each other for conflicts. Pass each format's reporting
+choice to `declare` and let it deduplicate IDs. Suppressing the second format
+because the first already drew the ID is ambiguous if the first disappears.
+Filtering duplicate IDs out of the export list can lose the same information.
+Filtering later work does not undo a completed draw: remove the drawn entity
+explicitly to do that.
+
+A pass after members can forward the strip stage even if you removed its
+original slot. In that composition a conditional export conflict can be deferred
+through the pass, but only an actual comparison of the published surfaces can
+clear it. A no-op does not count. The callback can therefore run before the
+conflict is reported. If it throws instead of forwarding, the conflict remains
+the primary error and the callback error is its cause.
 
 ## Build your own
 

@@ -4879,6 +4879,14 @@ var Context = class {
     for (const {steps: _steps, run: _run, ...entry} of this.startingPoints.values()) this.graph.entity(entry)
   }
 }
+const replacements = /* @__PURE__ */ new WeakMap()
+function slotOf(stage) {
+  return replacements.get(stage) ?? stage.name
+}
+const implementations = /* @__PURE__ */ new WeakMap()
+function implementationOf(run) {
+  return implementations.get(run) ?? run
+}
 /** Immutable, ordered named stages. */
 var Pipeline = class Pipeline {
   /** Its stages, in the order they run. */
@@ -4901,10 +4909,14 @@ var Pipeline = class Pipeline {
     this.stages = Object.freeze(
       stages.map(stage => {
         const {name, run} = stage
-        return Object.freeze({
+        const invoke = context => run.call(stage, context)
+        implementations.set(invoke, implementationOf(run))
+        const snapshot = Object.freeze({
           name,
-          run: context => run.call(stage, context),
+          run: invoke,
         })
+        if (replacements.has(stage)) replacements.set(snapshot, slotOf(stage))
+        return snapshot
       }),
     )
   }
@@ -4934,7 +4946,11 @@ var Pipeline = class Pipeline {
   /** A new pipeline with `stage` in place of the one named `name`; throws when it has no such stage. */
   replace(name, stage) {
     const index = this.index(name, 'in place of')
-    return new Pipeline([...this.stages.slice(0, index), stage, ...this.stages.slice(index + 1)])
+    const pipeline = new Pipeline([...this.stages.slice(0, index), stage, ...this.stages.slice(index + 1)])
+    const previous = this.stages[index]
+    const replacement = pipeline.stages[index]
+    if (previous && replacement) replacements.set(replacement, slotOf(previous))
+    return pipeline
   }
   /** A new pipeline without the stage named `name`; throws when it has no such stage. */
   without(name) {

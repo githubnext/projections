@@ -55,6 +55,7 @@ export interface Extract {
   readonly printed?: boolean
   /** A stage run after the built-in's `members`. */
   readonly stage?: ApiStage
+  readonly afterStrip?: ApiStage
 }
 
 /** The package written at `root` (by `writePackage`), extracted by the built-in's stages. */
@@ -74,7 +75,8 @@ export async function extractAt(root: string, files: readonly string[], options:
   }
   const stage = options.stage
   const base = stage ? defaults().after(TYPESCRIPT_PUBLIC_API.MEMBERS, stage) : defaults()
-  const pipeline = options.printed === false ? base : base.after(TYPESCRIPT_PUBLIC_API.STRIP_INTERNAL, printed())
+  const composed = options.afterStrip ? base.after(TYPESCRIPT_PUBLIC_API.STRIP_INTERNAL, options.afterStrip) : base
+  const pipeline = options.printed === false ? composed : composed.after(TYPESCRIPT_PUBLIC_API.STRIP_INTERNAL, printed())
   return build(await analyze(context), pipeline)
 }
 

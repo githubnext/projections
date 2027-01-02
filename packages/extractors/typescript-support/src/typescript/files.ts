@@ -21,6 +21,11 @@ export class RefusedInput extends Error {
 /** Where a file is read: an installed package's file on disk (`installed`), or one of the revision's through its reader. */
 type Location = {readonly key: string; readonly installed: string} | {readonly key: string; readonly revision: string}
 
+export function withinRoot(root: string, file: string): boolean {
+  const relative = path.relative(root, path.resolve(file))
+  return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative)
+}
+
 /**
  * The texts the compiler reads, loaded on demand from the examined revision.
  * The compiler asks for files and directories synchronously; what it asked for
@@ -159,10 +164,7 @@ export class SourceFiles {
     return [...(this.revisionFolders.get(relative) ?? [])].toSorted()
   }
 
-  within = (file: string): boolean => {
-    const relative = path.relative(this.root, path.resolve(file))
-    return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative)
-  }
+  within = (file: string): boolean => withinRoot(this.root, file)
 
   private missingInput(file: string, cause?: unknown): Error {
     const name = code(slash(path.relative(this.root, file)))

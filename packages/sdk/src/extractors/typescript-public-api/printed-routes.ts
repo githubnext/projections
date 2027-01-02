@@ -2,7 +2,7 @@
 // `import` it passes printed and narrowed to that one name.
 import path from 'node:path'
 import type * as TypeScript from 'typescript'
-import {slash} from '@githubnext/projections-typescript-support/api'
+import {isTypeOnlyExport, slash} from '@githubnext/projections-typescript-support/api'
 import {ELIDED_MODULE} from './constants.ts'
 import {declares} from './printed-syntax.ts'
 
@@ -17,11 +17,13 @@ interface Walk {
   readonly checker: TypeScript.TypeChecker
   readonly seen: Set<Node>
   readonly nominal: TypeScript.Declaration | undefined
+  assignment?: TypeScript.SourceFile
   typeOnly: boolean
 }
 
 /** The hops from an entry point to the module declaring an export, and whether one of them is type-only. */
 export interface Route {
+  readonly assignment?: TypeScript.SourceFile
   readonly hops: string[]
   readonly typeOnly: boolean
 }
@@ -44,7 +46,7 @@ export class Routes {
   route(checker: TypeScript.TypeChecker, source: TypeScript.SourceFile, name: string, nominal: TypeScript.Declaration | undefined): Route {
     const walk: Walk = {checker, seen: new Set(), nominal, typeOnly: false}
     const hops = this.#route(walk, source, name) ?? []
-    return {hops, typeOnly: walk.typeOnly}
+    return {hops, typeOnly: walk.typeOnly, ...(walk.assignment ? {assignment: walk.assignment} : {})}
   }
 
   /** A file's path from the project, with `/`. */
@@ -60,7 +62,8 @@ export class Routes {
       const local = this.#local(walk, source.statements, statement, name)
       if (local) return local
     }
-    return this.#star(walk, source.statements, name)
+    const module = walk.checker.getSymbolAtLocation(this.#ts.isSourceFile(source) ? source : source.parent.name)
+    return this.#star(walk, source.statements, name, !!module && isTypeOnlyExport(walk.checker, module, name))
   }
 
   /** The hops when `statement` exports `name` itself: by declaring it, by a named export, or as a namespace. */
@@ -70,6 +73,7 @@ export class Routes {
     if (name === 'default' && ts.isExportAssignment(statement) && ts.isIdentifier(statement.expression)) {
       const imported = this.#imported(walk, statements, statement.expression.text)
       if (imported.length) return [this.#print(statement, statement.getSourceFile()), ...imported]
+      walk.assignment = statement.getSourceFile()
     }
     if (declares(ts, statement, name)) return []
     if (!ts.isExportDeclaration(statement) || !statement.exportClause) return undefined
@@ -85,10 +89,9 @@ export class Routes {
   }
 
   /** The hops through the first `export * from` whose module exports `name`, a value one before a type-only one. */
-  #star(walk: Walk, statements: readonly Statement[], name: string): string[] | undefined {
+  #star(walk: Walk, statements: readonly Statement[], name: string, typeOnly: boolean): string[] | undefined {
     const ts = this.#ts
-    // A value star exporting the name makes it a value, whatever type-only star exports it too.
-    const stars = statements.toSorted((a, b) => Number(typeOnlyStar(ts, a)) - Number(typeOnlyStar(ts, b)))
+    const stars = typeOnly ? statements : statements.toSorted((a, b) => Number(typeOnlyStar(ts, a)) - Number(typeOnlyStar(ts, b)))
     for (const statement of stars) {
       if (!ts.isExportDeclaration(statement) || statement.exportClause || !statement.moduleSpecifier) continue
       const target = walk.checker.getSymbolAtLocation(statement.moduleSpecifier)

@@ -813,15 +813,15 @@
         "entities": [
           {
             "id": "ts-api:%40example%2Fapp:.:Widget",
-            "kind": "export",
+            "kind": "type",
             "label": "Widget",
             "data": {
-              "signature": "class Widget",
+              "signature": "type class Widget",
               "package": "@example/app",
               "subpath": ".",
               "contract": {
                 "declaration": "class",
-                "term": "class",
+                "term": "type-only class",
                 "visibility": "public",
                 "native": {
                   "nominalBrand": true,
@@ -829,59 +829,6 @@
                     "secret"
                   ]
                 }
-              }
-            },
-            "evidence": [
-              {
-                "kind": "typescript",
-                "source": "widget.ts",
-                "location": {
-                  "line": 2,
-                  "column": 1
-                }
-              }
-            ],
-            "confidence": "authoritative"
-          },
-          {
-            "id": "ts-api:%40example%2Fapp:.:Widget:constructor",
-            "kind": "member",
-            "label": "constructor",
-            "data": {
-              "signature": "new (id: string): Widget",
-              "contract": {
-                "declaration": "constructor",
-                "term": "constructor",
-                "visibility": "public",
-                "signatures": [
-                  {
-                    "parameters": [
-                      {
-                        "name": "id",
-                        "type": {
-                          "text": "string",
-                          "union": [
-                            {
-                              "text": "string",
-                              "primitive": "string"
-                            }
-                          ]
-                        },
-                        "optional": false,
-                        "variadic": false,
-                        "passing": "value"
-                      }
-                    ],
-                    "returns": {
-                      "text": "Widget",
-                      "union": [
-                        {
-                          "text": "Widget"
-                        }
-                      ]
-                    }
-                  }
-                ]
               }
             },
             "evidence": [
@@ -969,60 +916,6 @@
             "confidence": "authoritative"
           },
           {
-            "id": "ts-api:%40example%2Fapp:.:Widget:static:create",
-            "kind": "member",
-            "label": "create",
-            "data": {
-              "signature": "static create(id: string): Widget",
-              "contract": {
-                "declaration": "method",
-                "term": "method",
-                "visibility": "public",
-                "static": true,
-                "signatures": [
-                  {
-                    "parameters": [
-                      {
-                        "name": "id",
-                        "type": {
-                          "text": "string",
-                          "union": [
-                            {
-                              "text": "string",
-                              "primitive": "string"
-                            }
-                          ]
-                        },
-                        "optional": false,
-                        "variadic": false,
-                        "passing": "value"
-                      }
-                    ],
-                    "returns": {
-                      "text": "Widget",
-                      "union": [
-                        {
-                          "text": "Widget"
-                        }
-                      ]
-                    }
-                  }
-                ]
-              }
-            },
-            "evidence": [
-              {
-                "kind": "typescript",
-                "source": "widget.ts",
-                "location": {
-                  "line": 4,
-                  "column": 3
-                }
-              }
-            ],
-            "confidence": "authoritative"
-          },
-          {
             "id": "ts-api:%40example%2Fapp:.:WidgetOptions",
             "kind": "type",
             "label": "WidgetOptions",
@@ -1084,12 +977,6 @@
         ],
         "relationships": [
           {
-            "id": "contains:ts-api:%40example%2Fapp:.:Widget:ts-api:%40example%2Fapp:.:Widget:constructor",
-            "kind": "contains",
-            "from": "ts-api:%40example%2Fapp:.:Widget",
-            "to": "ts-api:%40example%2Fapp:.:Widget:constructor"
-          },
-          {
             "id": "contains:ts-api:%40example%2Fapp:.:Widget:ts-api:%40example%2Fapp:.:Widget:instance:id",
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:Widget",
@@ -1100,12 +987,6 @@
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:Widget",
             "to": "ts-api:%40example%2Fapp:.:Widget:instance:render"
-          },
-          {
-            "id": "contains:ts-api:%40example%2Fapp:.:Widget:ts-api:%40example%2Fapp:.:Widget:static:create",
-            "kind": "contains",
-            "from": "ts-api:%40example%2Fapp:.:Widget",
-            "to": "ts-api:%40example%2Fapp:.:Widget:static:create"
           },
           {
             "id": "contains:ts-api:%40example%2Fapp:.:WidgetOptions:ts-api:%40example%2Fapp:.:WidgetOptions:instance:label",
@@ -1453,15 +1334,15 @@
         "entities": [
           {
             "id": "ts-api:%40example%2Fapp:.:Widget",
-            "kind": "export",
+            "kind": "type",
             "label": "Widget",
             "data": {
-              "signature": "class Widget",
+              "signature": "type class Widget",
               "package": "@example/app",
               "subpath": ".",
               "contract": {
                 "declaration": "class",
-                "term": "class",
+                "term": "type-only class",
                 "visibility": "public",
                 "native": {
                   "nominalBrand": true,
@@ -1469,59 +1350,6 @@
                     "secret"
                   ]
                 }
-              }
-            },
-            "evidence": [
-              {
-                "kind": "typescript",
-                "source": "widget.ts",
-                "location": {
-                  "line": 2,
-                  "column": 1
-                }
-              }
-            ],
-            "confidence": "authoritative"
-          },
-          {
-            "id": "ts-api:%40example%2Fapp:.:Widget:constructor",
-            "kind": "member",
-            "label": "constructor",
-            "data": {
-              "signature": "new (id: string): Widget",
-              "contract": {
-                "declaration": "constructor",
-                "term": "constructor",
-                "visibility": "public",
-                "signatures": [
-                  {
-                    "parameters": [
-                      {
-                        "name": "id",
-                        "type": {
-                          "text": "string",
-                          "union": [
-                            {
-                              "text": "string",
-                              "primitive": "string"
-                            }
-                          ]
-                        },
-                        "optional": false,
-                        "variadic": false,
-                        "passing": "value"
-                      }
-                    ],
-                    "returns": {
-                      "text": "Widget",
-                      "union": [
-                        {
-                          "text": "Widget"
-                        }
-                      ]
-                    }
-                  }
-                ]
               }
             },
             "evidence": [
@@ -1609,60 +1437,6 @@
             "confidence": "authoritative"
           },
           {
-            "id": "ts-api:%40example%2Fapp:.:Widget:static:create",
-            "kind": "member",
-            "label": "create",
-            "data": {
-              "signature": "static create(id: string): Widget",
-              "contract": {
-                "declaration": "method",
-                "term": "method",
-                "visibility": "public",
-                "static": true,
-                "signatures": [
-                  {
-                    "parameters": [
-                      {
-                        "name": "id",
-                        "type": {
-                          "text": "string",
-                          "union": [
-                            {
-                              "text": "string",
-                              "primitive": "string"
-                            }
-                          ]
-                        },
-                        "optional": false,
-                        "variadic": false,
-                        "passing": "value"
-                      }
-                    ],
-                    "returns": {
-                      "text": "Widget",
-                      "union": [
-                        {
-                          "text": "Widget"
-                        }
-                      ]
-                    }
-                  }
-                ]
-              }
-            },
-            "evidence": [
-              {
-                "kind": "typescript",
-                "source": "widget.ts",
-                "location": {
-                  "line": 4,
-                  "column": 3
-                }
-              }
-            ],
-            "confidence": "authoritative"
-          },
-          {
             "id": "ts-api:%40example%2Fapp:.:WidgetOptions",
             "kind": "type",
             "label": "WidgetOptions",
@@ -1724,12 +1498,6 @@
         ],
         "relationships": [
           {
-            "id": "contains:ts-api:%40example%2Fapp:.:Widget:ts-api:%40example%2Fapp:.:Widget:constructor",
-            "kind": "contains",
-            "from": "ts-api:%40example%2Fapp:.:Widget",
-            "to": "ts-api:%40example%2Fapp:.:Widget:constructor"
-          },
-          {
             "id": "contains:ts-api:%40example%2Fapp:.:Widget:ts-api:%40example%2Fapp:.:Widget:instance:id",
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:Widget",
@@ -1740,12 +1508,6 @@
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:Widget",
             "to": "ts-api:%40example%2Fapp:.:Widget:instance:render"
-          },
-          {
-            "id": "contains:ts-api:%40example%2Fapp:.:Widget:ts-api:%40example%2Fapp:.:Widget:static:create",
-            "kind": "contains",
-            "from": "ts-api:%40example%2Fapp:.:Widget",
-            "to": "ts-api:%40example%2Fapp:.:Widget:static:create"
           },
           {
             "id": "contains:ts-api:%40example%2Fapp:.:WidgetOptions:ts-api:%40example%2Fapp:.:WidgetOptions:instance:label",

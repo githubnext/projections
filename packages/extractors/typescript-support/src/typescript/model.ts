@@ -12,6 +12,22 @@ export interface Package {
   directory: string
   manifest: Record<string, unknown>
 }
+/** Only declaration views generated in this run have a project-local origin. */
+export const declarationOrigins = new WeakMap<
+  ts.SourceFile,
+  {
+    original: ts.SourceFile
+    locate: (position: ts.LineAndCharacter) => ts.LineAndCharacter | undefined
+  }
+>()
+
+export function sourcePosition(node: ts.Node) {
+  const source = node.getSourceFile()
+  const position = source.getLineAndCharacterOfPosition(node.getStart(source))
+  const origin = declarationOrigins.get(source)
+  return origin ? origin.locate(position) : position
+}
+
 /** TypeScript compiler state and shared input model for API extraction steps. */
 export interface Project {
   context: ExtractorContext
@@ -132,6 +148,7 @@ export function evidence(project: Project, node: ts.Node, fallback?: ts.Node): E
     path.isAbsolute(relative) ||
     native(path.dirname(source.fileName)) === project.libraries
   if (external) return fallback ? evidence(project, fallback) : []
-  const position = source.getLineAndCharacterOfPosition(node.getStart(source))
+  const position = sourcePosition(node)
+  if (!position) return [{kind: 'typescript', source: relative}]
   return [{kind: 'typescript', source: relative, location: {line: position.line + 1, column: position.character + 1}}]
 }

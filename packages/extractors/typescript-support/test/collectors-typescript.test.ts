@@ -3558,7 +3558,12 @@ test('diamond, mixed and circular re-exports preserve type-only and runtime clas
     },
   }
   for (const [label, files] of Object.entries(runtimeCases)) {
-    assertRuntime(await extract(files), label)
+    // Both source and emitted callers get TS1362 for these type-first barrels.
+    const check =
+      label === 'mixed diamond (type-only then runtime)' || label === 'mixed export type * and export * on shared barrel'
+        ? assertTypeOnly
+        : assertRuntime
+    check(await extract(files), label)
   }
 })
 test('wildcard subpaths preserve distinct type-only and runtime export surfaces without duplicate declarations', async t => {

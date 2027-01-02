@@ -87,6 +87,13 @@ function isTypeOnlyExportWalk(checker: ts.TypeChecker, module: ts.Symbol, name: 
   if (direct) {
     return allTypeOnly(direct.declarations ?? [], item => isTypeOnlyDirectDeclaration(checker, item, visited))
   }
+  // The checker can list a class through both stars but omit its value
+  // (TS1362). Check at the barrel, including inside a named re-export.
+  const candidate = checker.getExportsOfModule(module).find(item => item.name === name)
+  if (candidate && hasRuntimeSurface(candidate.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(candidate) : candidate)) {
+    // In cycles an intermediate barrel can omit a value the requested barrel supplies.
+    return checker.getPropertyOfType(checker.getTypeOfSymbol(module), name) ? RUNTIME : TYPE_ONLY_MATCH
+  }
   let hasStarMatch = false
   let matched = false
   for (const statement of moduleStatements(module)) {

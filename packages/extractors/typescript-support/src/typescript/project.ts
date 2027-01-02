@@ -3,7 +3,7 @@ import type ts from 'typescript'
 import {requireContained, sourcePath, type ExtractorContext, type RevisionReader} from '../shared.js'
 import {compareIds} from '../values.js'
 import {entryMaps, inputs, native, slash, sourceExtension, strings, type Project} from './model.js'
-import {SourceFiles} from './files.js'
+import {SourceFiles, withinRoot} from './files.js'
 import {createHosts, readLibraries} from './hosts.js'
 import {apiPackages, declaresApi} from './packages.js'
 import {UNIDENTIFIED_API} from './entries.js'
@@ -114,7 +114,7 @@ async function loadTracked(files: SourceFiles): Promise<void> {
 }
 
 /** The programs' repository sources, outside `node_modules`, each with its program's checker. */
-function programSources(files: SourceFiles, programs: Project['programs']): Project['sources'] {
+export function programSources(root: string, programs: Project['programs']): Project['sources'] {
   const sources: Project['sources'] = []
   const seen = new Set<string>()
   // A file is read with the program it is a root of, such as an entry point's own, whose options are its package's;
@@ -127,7 +127,7 @@ function programSources(files: SourceFiles, programs: Project['programs']): Proj
       .map(source => ({source, program})),
   )
   for (const {source, program} of [...roots, ...programs.flatMap(reached)]) {
-    const outside = !files.within(source.fileName) || native(source.fileName).includes(`${path.sep}node_modules${path.sep}`)
+    const outside = !withinRoot(root, source.fileName) || native(source.fileName).includes(`${path.sep}node_modules${path.sep}`)
     if (seen.has(source.fileName) || outside) continue
     seen.add(source.fileName)
     if (sourceExtension.test(source.fileName)) sources.push({source, checker: program.getTypeChecker()})
@@ -188,7 +188,7 @@ export async function projectFor(
     packages,
     programs,
     errors,
-    sources: programSources(files, programs),
+    sources: programSources(root, programs),
     libraries: native(libraries.directory),
     read: hosts.loaded,
     realpath: hosts.realpath,

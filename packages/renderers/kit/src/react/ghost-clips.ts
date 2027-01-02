@@ -44,13 +44,20 @@ export function clipTo(
   local: (x: number, y: number) => {x: number; y: number},
   moved?: {x: number; y: number},
 ): MaskAt | undefined {
-  // The clip in the ghost's own px, through its own transform, from its border box's corner.
-  const [start, end] = [local(clip.x, clip.y), local(clip.x + clip.width, clip.y + clip.height)]
+  // The clip in the ghost's own px, through its own transform, from its border box's corner: the bounds of its four
+  // corners, exact when the ghost is only scaled, and never short of the clip when it is rotated or skewed.
+  const corners = [
+    local(clip.x, clip.y),
+    local(clip.x + clip.width, clip.y),
+    local(clip.x, clip.y + clip.height),
+    local(clip.x + clip.width, clip.y + clip.height),
+  ]
+  const [xs, ys] = [corners.map(({x}) => x), corners.map(({y}) => y)]
   const rect = {
-    left: Math.min(start.x, end.x),
-    top: Math.min(start.y, end.y),
-    width: Math.abs(end.x - start.x),
-    height: Math.abs(end.y - start.y),
+    left: Math.min(...xs),
+    top: Math.min(...ys),
+    width: Math.max(...xs) - Math.min(...xs),
+    height: Math.max(...ys) - Math.min(...ys),
   }
   const [width, height] = [Number.parseFloat(ghost.style.width) || 0, Number.parseFloat(ghost.style.height) || 0]
   const own = getComputedStyle(ghost)

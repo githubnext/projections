@@ -194,6 +194,12 @@ function View({scoped, reducedMotion, pending, many = false, crowded = false, op
             {'data-entity-id': 'halved', style: {width: 200, transform: 'scale(0.5)', transformOrigin: '0 0'}},
             h('div', {'data-entity-id': 'halved-part', style: {width: 200, height: 20}}),
           ),
+      // A block turned a quarter of the way round by its own transform, in a box that clips it.
+      h(
+        'div',
+        {style: {overflow: 'hidden', width: 60, height: 60}},
+        scoped ? null : h('div', {'data-entity-id': 'turned', style: {width: 40, height: 40, transform: 'rotate(45deg)'}}, 'Turned'),
+      ),
       // A block drawn at half its height by its own transform, 20 px down a box that clips it.
       h(
         'div',

@@ -326,6 +326,19 @@ test('a block drawn at its own scale leaving a box that clips it is clipped in i
   expect(y, 'from the box’s top, in its own px').toBeCloseTo(-40, 1)
 })
 
+test('a block turned by its own transform leaving a box that clips it still shows through its clip', async ({page}) => {
+  await switchToChanges(page)
+  const size = await page.evaluate(() => {
+    globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}})
+    const ghost = document.querySelector('[data-projections-glide-ghosts] [data-entity-id="turned"]')
+    return ghost ? getComputedStyle(ghost).maskSize : undefined
+  })
+  // Its clip, read through its turn, is the bounds of the box's corners: never a line that hides it all.
+  const [width = 0, height = 0] = (size ?? '').split(' ').map(Number.parseFloat)
+  expect(width, 'its mask has width').toBeGreaterThan(40)
+  expect(height, 'its mask has height').toBeGreaterThan(40)
+})
+
 test('what leaves keeps what it refers to inside it, and a block inside a scaled one keeps its size', async ({page}) => {
   const part = () => page.evaluate(() => document.querySelector('[data-entity-id="halved-part"]')?.getBoundingClientRect().width)
   const was = await part()

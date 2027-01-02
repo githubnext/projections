@@ -31,6 +31,8 @@ mod documents;
 mod failure;
 mod options;
 mod pipeline;
+#[cfg(feature = "scripts")]
+pub mod script;
 
 pub use documents::{
     Source, declares_document, is_comparator_file, is_renderer_identifier, is_renderer_name, is_scenario_id, optional_text, read_document,
@@ -118,6 +120,11 @@ pub const SCENARIO_FIELDS: &[&str] = &[
 /// The fields of a scenario's comparator, when it isn't only a file's path.
 pub const COMPARATOR_FIELDS: &[&str] = &["file", "options"];
 
+/// `value`, text a document's author wrote, as an entity's `data` holds it: a string is never read as a number.
+fn literal(value: Value) -> Value {
+    numbers::parse(&value.to_string()).unwrap_or(value)
+}
+
 /// The renderer that draws a scenario: a built-in's name, or a custom bundle's.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Renderer {
@@ -174,16 +181,16 @@ impl Scenario {
     /// its before, after, review, comparison and comparator, then [`Scenario::data`].
     pub fn entity_data(&self) -> Value {
         let mut data = Map::new();
-        data.insert("renderer".into(), json!(self.renderer.name));
+        data.insert("renderer".into(), literal(json!(self.renderer.name)));
         if let Some(bundle) = &self.renderer.bundle {
-            data.insert("bundle".into(), json!(bundle));
+            data.insert("bundle".into(), literal(json!(bundle)));
         }
-        data.insert("group".into(), json!(self.group));
+        data.insert("group".into(), literal(json!(self.group)));
         if let Some(description) = &self.description {
-            data.insert("description".into(), json!(description));
+            data.insert("description".into(), literal(json!(description)));
         }
         if let Some(presentation) = &self.presentation {
-            data.insert("presentation".into(), presentation.clone());
+            data.insert("presentation".into(), literal(presentation.clone()));
         }
         // Documents a writer wrote, read back so the extraction's own writer writes them again as they were: an exact
         // number stays one, never escaped as a real object.
@@ -199,7 +206,7 @@ impl Scenario {
                 data.insert("after".into(), embedded(&comparison.after));
                 data.insert("review".into(), embedded(&comparison.review));
                 data.insert("comparison".into(), embedded(&comparison.comparison));
-                data.insert("comparator".into(), json!(comparison.comparator));
+                data.insert("comparator".into(), literal(json!(comparison.comparator)));
             }
         }
         for (field, value) in &self.data {
@@ -244,12 +251,12 @@ impl Document {
     /// Its entity's `data`: its path, its renderer's name and its scenarios' IDs in order, then [`Document::data`].
     pub fn entity_data(&self) -> Value {
         let mut data = Map::new();
-        data.insert("path".into(), json!(self.repository_path));
+        data.insert("path".into(), literal(json!(self.repository_path)));
         if let Some(renderer) = &self.renderer {
-            data.insert("renderer".into(), json!(renderer.name));
+            data.insert("renderer".into(), literal(json!(renderer.name)));
         }
         let order = self.scenarios.iter().map(|scenario| json!(self.scenario_key(scenario))).collect();
-        data.insert("scenarios".into(), Value::Array(order));
+        data.insert("scenarios".into(), literal(Value::Array(order)));
         for (field, value) in &self.data {
             data.insert(field.clone(), value.clone());
         }

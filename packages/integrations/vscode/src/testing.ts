@@ -11,6 +11,7 @@ import {plan} from './testing/run.js'
 import {TestState, type Watched} from './testing/state.js'
 import {applyTree} from './testing/tree.js'
 import {noop} from './noop.ts'
+import {isRestrictedMode} from './sources.ts'
 import {comparatorTestsWatchGlob, rulesWatchGlobs} from './definition-layout.js'
 import {statusNotFound, statusOk, testRefreshMs} from './constants.ts'
 
@@ -35,11 +36,10 @@ function settledValue<T>(settled: PromiseSettledResult<T>): T {
  * case at its line in the `comparator.test.yaml` or `rules.test.yaml` (so the gutter runs them); a comparator test file
  * no projection uses is an item of its own. Listing and running go through the folder's shared `projections serve
  * --stdio` backend (`GET /api/comparator-tests` and `GET /api/rule-tests`, `POST /api/comparator-tests/run` and `POST
- * /api/rule-tests/run`); the view lists again when the backend reports working tree changes. Running tests needs no
- * trust (comparators and rules run sandboxed; checks run what the workspace's trust allows); the **Update snapshots**
- * profile, which writes comparator tests' snapshot files, exists only in a trusted workspace (the backend's
- * `--trust`). Results are in Test Results; a Rules check's findings are in Problems (`onProblems`), as definition
- * problems are.
+ * /api/rule-tests/run`); the view lists again when the backend reports working tree changes. In Restricted Mode no
+ * backend runs, so nothing is listed, and there is no **Update snapshots** profile (which writes comparator tests'
+ * snapshot files) until the workspace is trusted. Results are in Test Results; a Rules check's findings are in Problems
+ * (`onProblems`), as definition problems are.
  */
 export class ProjectionTests implements vscode.Disposable {
   readonly controller: vscode.TestController
@@ -97,7 +97,7 @@ export class ProjectionTests implements vscode.Disposable {
     void this.scan(false)
   }
 
-  /** Writes snapshots: only in a trusted workspace, as the backend's `--trust` allows. */
+  /** Writes snapshots: only in a trusted workspace, where the folder's backend runs. */
   private addUpdateProfile() {
     this.updateProfile ??= this.controller.createRunProfile(
       'Update snapshots',
@@ -136,7 +136,7 @@ export class ProjectionTests implements vscode.Disposable {
         if (method === 'changes') this.schedule(folder)
       })
     }
-    // A replaced backend (trust granted, or it exited) is subscribed to and listed again.
+    // A replaced backend (one started once the workspace is trusted, or after it exited) is subscribed to and listed again.
     watched.lease.onDidChange(runner => {
       subscribe(runner)
       this.schedule(folder)
@@ -167,8 +167,12 @@ export class ProjectionTests implements vscode.Disposable {
   async refresh(folder: vscode.WorkspaceFolder): Promise<void> {
     const watched = this.watched.get(folder.uri.toString())
     if (!watched) return
-    const warn = (error: unknown) =>
-      this.output.warn(`Projection tests in ${folder.name}: ${error instanceof Error ? error.message : String(error)}`)
+    const warn = (error: unknown) => {
+      // Restricted Mode runs no backend, so there is nothing to list until the workspace is trusted.
+      if (!isRestrictedMode(error)) {
+        this.output.warn(`Projection tests in ${folder.name}: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    }
     try {
       const runner = await watched.lease.current()
       const [comparators, rules] = await Promise.allSettled([

@@ -97,6 +97,8 @@ export class Sidebar implements vscode.Disposable {
       this.projectionsChanged.event(() => count('projections.refresh')),
       this.decorations.onDidChangeFileDecorations(() => count('projections.decorations')),
       vscode.workspace.onDidChangeWorkspaceFolders(() => this.sync()),
+      // Restricted Mode's welcome gives way to the projections, read once each folder's backend starts.
+      vscode.workspace.onDidGrantWorkspaceTrust(() => this.changed()),
     )
     void vscode.commands.executeCommand('setContext', 'projections.offerAddToCi', this.memento.get<boolean>(offerAddToCiKey) === true)
     this.sync()
@@ -179,7 +181,7 @@ export class Sidebar implements vscode.Disposable {
     void vscode.commands.executeCommand(
       'setContext',
       'projections.loaded',
-      models.every(model => model.definitions !== undefined || !!model.error),
+      vscode.workspace.isTrusted && models.every(model => model.definitions !== undefined || !!model.error),
     )
     void vscode.commands.executeCommand(
       'setContext',
@@ -256,6 +258,8 @@ export class Sidebar implements vscode.Disposable {
   }
 
   private folderRows(model: FolderModel): Node[] {
+    // Restricted Mode runs no backend, so there is nothing to list: the view's welcome says why, with Manage Workspace Trust.
+    if (!vscode.workspace.isTrusted) return []
     if (model.error && !model.definitions) return [{kind: 'message', label: model.error, icon: 'error'}]
     // The repository's choice is the Choice view's control above, not a row: the rows count the changes in it.
     return [

@@ -19,7 +19,7 @@ import {bundledCli, cliPath, compatibleVersion, incompatibility, resolveCli} fro
 import {createRpcClient, RpcError} from '../src/runner/rpc.ts'
 import {parseWrite, refusal} from '../src/writes.ts'
 import {addToCiPrompt, isAddToCiChoice} from '../src/projections/ci.ts'
-import {rendererPackage, scenarioRenderer, sourceArguments} from '../src/sources.ts'
+import {isRestrictedMode, rendererPackage, restrictedModeMessage, restrictedRefusal, sourceArguments} from '../src/sources.ts'
 
 const noop = () => undefined
 
@@ -181,9 +181,11 @@ test(
     git('add', '-A')
     git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'init')
     const logged = []
-    const runner = await startRunner({executable: cli, repository: root, trust: false, log: line => logged.push(line)})
+    const runner = await startRunner({executable: cli, repository: root, log: line => logged.push(line)})
     t.after(() => runner.stop())
-    assert.equal(runner.info.trusted, false)
+    // A repository's backend runs its projections' code; the extension passes no --trust.
+    assert.equal(runner.info.trusted, true)
+    assert.ok(!logged[0].includes('--trust'), logged[0])
     assert.equal(runner.info.explore, true)
     const replies = []
     const bridge = createBridge(runner, reply => replies.push(reply))
@@ -495,8 +497,16 @@ test('documents and renderer scenarios open with serve --stdio --document or --f
   await writeFile(path.join(root, 'package.json'), JSON.stringify({projections: {renderer: 'dist'}}))
   assert.equal(rendererPackage(root), true)
   assert.equal(rendererPackage(fileURLToPath(new URL('../../../renderers/api/dist/', import.meta.url))), true)
-  // A package's own renderer is repository code: it runs only in a trusted workspace.
-  assert.deepEqual(scenarioRenderer(root, true), {renderer: true, withheld: false})
-  assert.deepEqual(scenarioRenderer(root, false), {renderer: false, withheld: true})
-  assert.deepEqual(scenarioRenderer(tmpdir(), false), {renderer: false, withheld: false})
+})
+
+test("Restricted Mode starts only a saved document's backend, which runs none of the repository's code", () => {
+  for (const kind of ['repository', 'fixtures']) {
+    const refused = restrictedRefusal(kind, false)
+    assert.ok(isRestrictedMode(refused), kind)
+    assert.equal(refused.message, restrictedModeMessage)
+    assert.equal(restrictedRefusal(kind, true), undefined, kind)
+  }
+  assert.equal(restrictedRefusal('document', false), undefined)
+  assert.equal(restrictedRefusal('document', true), undefined)
+  assert.equal(isRestrictedMode(new Error(restrictedModeMessage)), false)
 })

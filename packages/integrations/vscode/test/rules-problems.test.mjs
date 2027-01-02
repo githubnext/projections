@@ -147,7 +147,7 @@ test(
       execFileSync('git', ['init', '--quiet'], {cwd: root})
       execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.com', 'add', '.'], {cwd: root})
       execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.com', 'commit', '--quiet', '-m', 'Start'], {cwd: root})
-      const runner = await startRunner({executable: cli, repository: root, trust: true, log: noop})
+      const runner = await startRunner({executable: cli, repository: root, log: noop})
       try {
         // Enforcing is a job, followed until it finishes.
         const job = await finishedJob(runner, '/api/enforce', {}, new AbortController().signal)

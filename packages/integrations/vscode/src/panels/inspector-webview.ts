@@ -23,6 +23,8 @@ import {
 import type {Runner} from '../runner.js'
 import type {Services} from '../services.js'
 import {pageLifecycle} from './page-lifecycle.js'
+import {isRestrictedMode} from '../sources.ts'
+import {offerWorkspaceTrust} from '../workspace-trust.ts'
 import {resolveCommits} from '../cli-facts.js'
 import {controlTimeoutMs, maxCopiedText, maxTestHoldMs, nonceBytes, promptShortCommit, queuedMessages} from '../constants.ts'
 
@@ -80,7 +82,7 @@ export class InspectorWebview {
     this.firstPage = firstPage
     this.page.start()
     this.lease = services.backends.lease(source)
-    // A replaced backend (with --trust once the workspace is trusted, or after it exited) gets a new bridge and page.
+    // A replaced backend (one started once the workspace is trusted, or after it exited) gets a new bridge and page.
     const unsubscribe = this.lease.onDidChange(runner => this.bind(runner))
     this.disposables.push(
       this.panel.onDidDispose(() => this.dispose()),
@@ -125,9 +127,13 @@ export class InspectorWebview {
       if (!this.runner) this.attach(runner)
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      this.output.error(message)
       webview.html = `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'"><body><p>${message.replaceAll(/[<&]/gu, c => (c === '<' ? '&lt;' : '&amp;'))}</p></body>`
-      void vscode.window.showErrorMessage(`Projections: ${message}`)
+      // Restricted Mode is no failure: trusting the workspace starts the backend, which binds this panel (`bind`).
+      if (isRestrictedMode(error)) void offerWorkspaceTrust()
+      else {
+        this.output.error(message)
+        void vscode.window.showErrorMessage(`Projections: ${message}`)
+      }
     }
   }
 

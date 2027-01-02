@@ -122,11 +122,11 @@ invalid definition shows its diagnostics directly, each linked to its line.
 a skeleton (`skeletonHtml`) before folder facts or the backend are ready. The
 full page loads in parallel while the backend starts, queuing requests until the
 bridge connects (the backend starting never forces a reload, though a replaced
-backend after workspace trust or an exit still reloads as usual). The skeleton
-matches the VS Code UI's exact colors and dimensions: an empty toolbar strip
-with its hairline (no fake controls), the summary bar strip, and a centered 16px
-spinning `loading` codicon reading "Loading <title>…" (static under reduced
-motion).
+backend started once the workspace is trusted, or after an exit, still reloads
+as usual). The skeleton matches the VS Code UI's exact colors and dimensions: an
+empty toolbar strip with its hairline (no fake controls), the summary bar strip,
+and a centered 16px spinning `loading` codicon reading "Loading <title>…"
+(static under reduced motion).
 
 Once mounted, the page replaces the skeleton piece by piece, and the Inspector's
 status readout (with Cancel) reuses the same spinner. Subsequent loads display
@@ -410,9 +410,10 @@ tab reloads the renderer.
 - **Status:** The Definition view's Renderer row displays `building` (with a
   spinning icon), `built`, or `build failed` (with the error details in its
   tooltip) right after the bundle name.
-- **Trust:** Because build scripts are repository code, nothing runs in an
-  untrusted workspace. The row displays `needs trust` and a notification offers
-  **Manage Workspace Trust**; once trusted, the build starts automatically.
+- **Trust:** Build scripts are repository code, and in Restricted Mode no
+  backend runs, so nothing builds; once the workspace is trusted, the backend
+  starts and open tabs' renderers build (see
+  [Restricted Mode](../../packages/integrations/vscode/README.md#restricted-mode)).
 - **Lifecycle:** Opening a tab whose renderer sources changed since its last
   build (or, before one, are newer than its bundle) also triggers a build. The
   watcher stops automatically once no tabs for that projection remain open.

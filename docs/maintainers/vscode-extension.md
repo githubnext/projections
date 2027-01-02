@@ -173,6 +173,18 @@ schema downloads disabled. It exercises the full extension end to end:
   default display is 1024×768 with animations disabled, `test/smoke/run.mjs`
   first switches to a 1920×1080 display and enables animations.
 
+That suite runs in a trusted workspace: `@vscode/test-electron`'s `runTests`
+always passes `--disable-workspace-trust`. So `test:vscode` then runs a second
+one, `test/smoke/restricted.mjs`, which starts the downloaded VS Code itself
+with the same arguments except that flag, a fresh profile and
+`security.workspace.trust.startupPrompt: "never"`, so the demo repository opens
+in Restricted Mode. `restricted-suite.cjs` checks that the extension starts no
+backend for the repository or for renderer scenarios (by the extension's own
+count of the backends it started and refused, and, outside Windows, by a
+stand-in CLI that records each process it is started as), that the Projections
+view lists nothing so its Restricted Mode welcome shows, and that Open Artifact…
+still opens a saved extraction.
+
 Several screenshot and asset scripts keep visual regressions in check:
 
 - `scripts/screenshots/capture-themes.mjs` records real VS Code `--vscode-*`

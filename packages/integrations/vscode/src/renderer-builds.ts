@@ -1,12 +1,11 @@
 // Custom renderer builds without a separate watch process. The folder's backend (the CLI service, as `projections
-// view` uses it too) runs them: when a custom renderer's source is saved in a trusted workspace while a tab of its
+// view` uses it too) runs them: when a custom renderer's source is saved while a tab of its
 // projection is open, the extension tells the backend (`POST /api/renderer-builds`), which starts the renderer
 // package's `watch` script (else runs its `build`) and reports its state and output (`rendererBuilds`
 // notifications). Each run shows in a background task's terminal, its errors in Problems through the
 // `$projections-renderer` problem matcher. The backend sees the rebuilt bundle (`renderer:<id>`) and tabs reload the
-// renderer, as for any renderer change. A watcher stops when no tab of its projection is open. In an untrusted
-// workspace nothing runs (the backend runs without --trust): the Definition view's Renderer row says it needs trust,
-// and a notification offers to trust it. The state of each build (building, built or failed) is the Renderer row's
+// renderer, as for any renderer change. A watcher stops when no tab of its projection is open. In Restricted Mode no
+// backend runs, so nothing builds. The state of each build (building, built or failed) is the Renderer row's
 // (`buildRow`). The logic is in renderer-build-model.ts and packages/cli/src/renderer_builds/.
 import * as vscode from 'vscode'
 import type {Disposable} from './disposable.js'
@@ -16,6 +15,7 @@ import type {Runner} from './runner.js'
 import {isRendererSource, rendererPackage, type BuildPhase, type BuildState} from './renderer-build-model.js'
 import {RelayTerminal} from './renderer-builds/relay-terminal.js'
 import {noop} from './noop.ts'
+import {isRestrictedMode} from './sources.ts'
 import {statusOk} from './constants.ts'
 
 export const rendererTaskType = 'projections-renderer'
@@ -70,7 +70,6 @@ const stateOf = (reported: Reported): BuildState => ({
 
 export class RendererBuilds implements vscode.Disposable {
   private readonly folders = new Map<string, Folder>()
-  private readonly asked = new Set<string>()
   private readonly changed = new vscode.EventEmitter<void>()
   /** A build's state changed (the Definition view's Renderer row). */
   readonly onDidChange = this.changed.event
@@ -116,18 +115,15 @@ export class RendererBuilds implements vscode.Disposable {
       })
     }
     void lease.current().then(subscribe, noop)
-    // A replaced backend (trust granted, or it exited) starts with no builds: each open tab's renderer is asked for
-    // again, and one saved while the workspace wasn't trusted builds now.
+    // A replaced backend (one started once the workspace is trusted, or after it exited) starts with no builds: each
+    // open tab's renderer is asked for again.
     const stopListening = lease.onDidChange(runner => {
       subscribe(runner)
-      const waiting = new Set([...entry.builds].filter(([, build]) => build.state.phase === 'untrusted').map(([projection]) => projection))
       for (const build of entry.builds.values()) build.terminal?.end(null)
       entry.builds.clear()
       this.changed.fire()
       for (const definition of this.host.projections(folder)) {
-        if (this.host.hasTab(folder, definition.id) && rendererPackage(definition)) {
-          void this.send(folder, definition.id, waiting.has(definition.id) ? 'saved' : 'opened')
-        }
+        if (this.host.hasTab(folder, definition.id) && rendererPackage(definition)) void this.send(folder, definition.id, 'opened')
       }
     })
     entry.stop = () => {
@@ -148,7 +144,10 @@ export class RendererBuilds implements vscode.Disposable {
       if (response.status === statusOk) this.apply(entry, response.body)
       else this.output.warn(`${projection}: the backend refused the renderer build (${response.status})`)
     } catch (error) {
-      this.output.warn(`${projection}: no renderer build: ${error instanceof Error ? error.message : String(error)}`)
+      // In Restricted Mode no backend runs, so nothing builds; that's no failure.
+      if (!isRestrictedMode(error)) {
+        this.output.warn(`${projection}: no renderer build: ${error instanceof Error ? error.message : String(error)}`)
+      }
     }
   }
 
@@ -170,12 +169,7 @@ export class RendererBuilds implements vscode.Disposable {
       const state = stateOf(item)
       if (JSON.stringify(state) !== JSON.stringify(build.state) || build.running !== item.running) changed = true
       build.state = state
-      if (item.phase === 'untrusted') void this.askTrust(entry.folder, item.projection)
-      if (
-        item.run > build.run &&
-        item.phase !== 'untrusted' &&
-        (item.running || (item.lines?.length !== undefined && item.lines.length > 0))
-      ) {
+      if (item.run > build.run && (item.running || (item.lines?.length !== undefined && item.lines.length > 0))) {
         // A new run: its own task terminal.
         build.terminal?.end(null)
         build.run = item.run
@@ -228,19 +222,6 @@ export class RendererBuilds implements vscode.Disposable {
     const definition = this.host.projections(folder).find(item => item.id === projection)
     if (!definition || !rendererPackage(definition)) return
     await this.send(folder, projection, 'opened')
-  }
-
-  /** Once per renderer: why nothing ran, with the way to trust the workspace. */
-  private async askTrust(folder: vscode.WorkspaceFolder, projection: string) {
-    const key = `${folder.uri.toString()}#${projection}`
-    if (this.asked.has(key)) return
-    this.asked.add(key)
-    const manage = 'Manage Workspace Trust'
-    const answer = await vscode.window.showInformationMessage(
-      `Projections can rebuild the ${projection} renderer when you save its sources, by running its npm script. That is repository code: trust the workspace to allow it.`,
-      manage,
-    )
-    if (answer === manage) await vscode.commands.executeCommand('workbench.trust.manage')
   }
 
   /** A watcher stops once no tab of its projection is open. */

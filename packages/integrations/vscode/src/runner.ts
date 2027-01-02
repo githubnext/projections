@@ -61,7 +61,7 @@ export interface ToolResult {
 /** A `projections serve --stdio` process this extension started, and its JSON-RPC client. */
 export interface Runner {
   readonly info: RunnerInfo
-  /** Whether it was started with `--trust` (the workspace is trusted). */
+  /** Whether it runs the repository's code: a repository's backend does; a saved document's or scenarios' doesn't. */
   readonly trusted: boolean
   /** Sends one API request; aborting `signal` cancels it in the backend. */
   request: (request: RunnerRequest, signal?: AbortSignal) => Promise<RunnerReply>
@@ -162,14 +162,13 @@ export function toolText(result: ToolResult): string {
 }
 
 /**
- * Starts `projections serve --stdio` in a repository and initializes it. With `trust` (a trusted workspace) it passes
- * `--trust`, which lets the backend execute the repository's extractor and renderer code; without it only built-in
- * extractors run. The backend has no port, token or listener: only this process reaches it, through its stdio.
+ * Starts `projections serve --stdio` in a repository and initializes it. A repository's backend runs its projections'
+ * code, as a test runner runs tests, so the extension starts one only in a trusted workspace (`restrictedRefusal`). The
+ * backend has no port, token or listener: only this process reaches it, through its stdio.
  */
 export async function startRunner({
   executable,
   repository,
-  trust,
   log,
   timeoutMs = serveStartMs,
   check,
@@ -177,7 +176,6 @@ export async function startRunner({
 }: {
   executable: string
   repository: string
-  trust: boolean
   /** More `serve` arguments, such as `--document FILE` or `--fixtures DIR`. */
   args?: string[]
   log: (line: string) => void
@@ -185,7 +183,7 @@ export async function startRunner({
   /** Refuses a backend this extension can't use: returns why (see `incompatibility`). */
   check?: (info: RunnerInfo) => string | undefined
 }): Promise<Runner> {
-  const args = ['serve', '--stdio', ...(trust ? ['--trust'] : []), ...extra]
+  const args = ['serve', '--stdio', ...extra]
   log(`Starting ${executable} ${args.join(' ')} in ${repository}`)
   const child: ChildProcess = spawn(executable, args, {cwd: repository, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true})
   const client = createRpcClient({input: child.stdout!, output: child.stdin!, log})

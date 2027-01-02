@@ -70,8 +70,8 @@ export function isRendererSource(definition: Definition, path: string): boolean 
   return rendererSources(definition).some(source => source === '.' || file === source || file.startsWith(`${source}/`))
 }
 
-/** A renderer build's state: `untrusted` (the workspace isn't, so nothing runs), then building, built or failed. */
-export type BuildPhase = 'untrusted' | 'building' | 'built' | 'failed'
+/** A renderer build's state: building, built or failed. */
+export type BuildPhase = 'building' | 'built' | 'failed'
 
 export interface BuildState {
   phase: BuildPhase
@@ -90,11 +90,6 @@ export function buildRow(state: BuildState): {description: string; icon?: string
   const script = state.script ? `\`npm run ${state.script}\`` : 'its build'
   const where = state.package ? ` in \`${state.package}\`` : ''
   switch (state.phase) {
-    case 'untrusted':
-      return {
-        description: 'needs trust',
-        detail: `Saving its sources would rebuild it (${script}${where}), which runs repository code: trust the workspace to allow it.`,
-      }
     case 'building':
       return {description: 'building', icon: 'loading~spin', detail: `Building (${script}${where}, a task in the terminal).`}
     case 'built':

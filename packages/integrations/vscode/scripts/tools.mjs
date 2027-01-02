@@ -15,7 +15,7 @@ const manifest = `${root}package.json`
 
 /** The contributions for the CLI's tools, asked of a backend started in this checkout. */
 export async function contributions(executable = cli) {
-  const runner = await startRunner({executable, repository: root, trust: false, log: noop})
+  const runner = await startRunner({executable, repository: root, log: noop})
   try {
     return (await runner.tools()).map(contribution)
   } finally {

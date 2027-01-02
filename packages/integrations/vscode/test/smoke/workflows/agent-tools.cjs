@@ -31,15 +31,9 @@ module.exports = async function agentTools({folder, api, invoke}) {
   const prepared = await tools.prepare('projections_set_part', {projection: 'packages', renderer: 'dag'})
   assert.match(prepared.invocationMessage, /packages/u)
   assert.equal(await fs.readFile(file, 'utf8'), original)
-  if (vscode.workspace.isTrusted) {
-    assert.match(prepared.confirmation.message, /\+ {3}"renderer": "dag"/u)
-    // Approved: the write is the preview's.
-    assert.match(await tools.invoke('projections_set_part', {projection: 'packages', renderer: 'dag'}), /^Saved the renderer of packages/u)
-    assert.match(await fs.readFile(file, 'utf8'), /"renderer": "dag"/u)
-    await fs.writeFile(file, original)
-  } else {
-    assert.equal(prepared.confirmation, undefined)
-    assert.match(await tools.invoke('projections_set_part', {projection: 'packages', renderer: 'dag'}), /trusted workspace/u)
-    assert.equal(await fs.readFile(file, 'utf8'), original)
-  }
+  assert.match(prepared.confirmation.message, /\+ {3}"renderer": "dag"/u)
+  // Approved: the write is the preview's.
+  assert.match(await tools.invoke('projections_set_part', {projection: 'packages', renderer: 'dag'}), /^Saved the renderer of packages/u)
+  assert.match(await fs.readFile(file, 'utf8'), /"renderer": "dag"/u)
+  await fs.writeFile(file, original)
 }

@@ -3,7 +3,9 @@
 /// order), no ID shared, and no field an extraction hasn't. The runner checks the rest.
 enum Normalization {
     /// An extraction's optional fields, besides its entities and relationships, as its message lists them.
-    static let optional = ["metadata", "missingInputs", "presence", "presentation", "vocabularies", "volatile"]
+    static let optional = [
+        "fluency", "metadata", "missingInputs", "presence", "presentation", "unrecorded", "vocabularies", "volatile",
+    ]
 
     /// The fields each kind of item needs, and what one is called.
     private struct Items {

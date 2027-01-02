@@ -173,6 +173,13 @@ example with tests.
   (`schema::database::column(id, label, &ColumnData {…})`). Records keep the
   fields they don't know, so what is read is written back unchanged. New code
   may use either.
+- `pipeline`: the named stages a composable built-in runs, which an extension
+  composes with `before`, `after`, `replace` and `without`. A stage names the
+  facts it writes (`Stage::with_facts`, or its `facts`), `Pipeline::run` returns
+  those of the stages that ran, and
+  `fluency::state(schema, vocabularies, recorded)` gives the extraction's
+  `fluency` and `unrecorded` (see
+  [fluency](../../../docs/contracts/fluency.md)).
 - `Scratch::temporary`: a private build directory in the system's temporary
   directory, removed on drop.
 - `programs`: how to find a program on a search path when the examined

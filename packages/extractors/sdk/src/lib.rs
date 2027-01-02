@@ -12,6 +12,7 @@ mod environment;
 pub use environment::WINDOWS_BASE;
 mod descriptor;
 mod entry;
+pub mod fluency;
 mod generation;
 mod lines;
 mod marked;

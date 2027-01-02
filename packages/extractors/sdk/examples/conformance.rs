@@ -67,6 +67,7 @@ fn answer(input: &str) -> Result<Value> {
         "failures" => failures(case),
         "result" => result::answer(case, CASE),
         "composition" => composition(case),
+        "fluency" => fluency(case),
         "preservation" => harness::preservation(case),
         "well-formed" => harness::well_formed(case),
         "contract" => contract_value(case["name"].as_str().unwrap_or_default()),
@@ -325,7 +326,7 @@ fn wrapped(cx: &Context, case: &Value) -> Result<anyhow::Error> {
                 Err(raising.borrow_mut().take().context("the stage ran twice")?)
             })]);
             match pipeline.run(&mut Vec::new()) {
-                Ok(()) => bail!("the stage {name} didn't fail"),
+                Ok(_) => bail!("the stage {name} didn't fail"),
                 Err(failed) => failed,
             }
         } else {
@@ -365,6 +366,35 @@ fn composition(case: &Value) -> Result<Value> {
     }
     pipeline.check()?;
     Ok(Value::from(pipeline.names()))
+}
+
+/// A fluency case: its stages, each recording its facts, composed and run; what the extraction states of its fluency.
+fn fluency(case: &Value) -> Result<Value> {
+    let stage = |given: &Value| -> Result<Stage> {
+        let mut stage = Stage::new(given["name"].as_str().unwrap_or_default(), |_| Ok(()));
+        stage.facts = serde_json::from_value(given["facts"].clone())?;
+        Ok(stage)
+    };
+    let stages = |value: &Value| -> Result<Vec<Stage>> { value.as_array().into_iter().flatten().map(stage).collect() };
+    let mut pipeline = Pipeline::from(stages(&case["stages"])?);
+    for operation in case["operations"].as_array().into_iter().flatten() {
+        let name = operation[1].as_str().unwrap_or_default();
+        pipeline = match operation[0].as_str().unwrap_or_default() {
+            "before" => pipeline.before(name, stages(&operation[2])?),
+            "after" => pipeline.after(name, stages(&operation[2])?),
+            "replace" => pipeline.replace(name, stage(&operation[2])?),
+            "without" => pipeline.without(name),
+            other => bail!("no operation {other}"),
+        };
+    }
+    let recorded = pipeline.run(&mut Vec::new())?;
+    let vocabularies: Vec<String> = serde_json::from_value(case.get("vocabularies").cloned().unwrap_or_else(|| json!([])))?;
+    let schema = case["schema"].as_str().unwrap_or_default();
+    Ok(serde_json::to_value(projections_extractor_sdk::fluency::state(
+        schema,
+        &vocabularies,
+        &recorded,
+    )?)?)
 }
 
 /// A contract constant by its name in the contract: the value this SDK uses.

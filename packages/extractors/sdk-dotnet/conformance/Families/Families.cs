@@ -21,6 +21,7 @@ internal static class Families
         ["generations"] = GenerationsFamily.Answer,
         ["tokens"] = TokensFamily.Answer,
         ["composition"] = CompositionFamily.Answer,
+        ["fluency"] = FluencyFamily.Answer,
         ["preservation"] = PreservationFamily.Answer,
         ["well-formed"] = WellFormedFamily.Answer,
     };

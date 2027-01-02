@@ -7,7 +7,7 @@ defmodule Projections.Testing.ExtractionItem do
 
   # The largest number JSON may hold in an extraction: JavaScript's safe integers, as the schema's `$defs/number` bounds.
   @max_safe 9_007_199_254_740_991
-  @item_fields ~w(label labelFormat labelParts data previousIds evidence confidence)
+  @item_fields ~w(label labelFormat labelParts data previousIds evidence confidence unrecorded)
   @needs %{"entities" => ~w(id kind), "relationships" => ~w(id kind from to)}
   @label_formats ~w(code text)
   @confidence ~w(authoritative derived inferred)

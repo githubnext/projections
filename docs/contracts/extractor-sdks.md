@@ -71,6 +71,9 @@ from `packages/schemas/src/sdk.ts`), so edit the contract rather than the table:
 | Write a declaration's written form | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` |
 | A written form's text | `writtenText()` | `written_text()` | `written_text` | `WrittenText` | `Written.Text()` | `Written.text()` | `Written.text()` | `Written.text()` | `Written::text()` | `Written.text` |
 | Compose a pipeline of stages | `Pipeline` | `Pipeline` | `pipeline::Pipeline` | `pipeline.Pipeline` | `Pipeline` | `Pipeline` | `Pipeline` | `Pipeline` | `Pipeline` | `Pipeline` |
+| A stage's facts | `Stage.facts` | `Stage.facts` | `Stage::with_facts` | `pipeline.Stage.Facts` | `Stage.Facts` | `Stage.facts()` | — not yet: its extractions state no fluency | — not yet: its extractions state no fluency | — not yet: its extractions state no fluency | — not yet: its extractions state no fluency |
+| The facts the stages that ran record | `Context.recorded` | `Context.recorded` | `Pipeline::run` | `pipeline.Facts.Recorded()` | `IRecordsFacts.Recorded` | `Pipeline.run()` | — not yet: its extractions state no fluency | — not yet: its extractions state no fluency | — not yet: its extractions state no fluency | — not yet: its extractions state no fluency |
+| State the extraction's fluency | `fluency()` | `fluency()` | `fluency::state` | `Fluency()` | `Fluency.State()` | `Fluency.state()` | — not yet: its extractions state no fluency | — not yet: its extractions state no fluency | — not yet: its extractions state no fluency | — not yet: its extractions state no fluency |
 | Check an extension preserves the built-in's items | `compose()` | `compose()` | `testing::compose` | `pipeline.Preserve` | `Preservation.Compose()` | `Preservation.compose()` | — no harness, as the per-SDK harnesses are being retired | `Preservation.compose()` | `Preservation::compose()` | — no harness, as the per-SDK harnesses are being retired |
 | Report a warning | `warn()` | `warn()` | `Context::warn` | `Request.Warn` | `Request.Warn()` | `Request.warn()` | `Request.warn()` | `Request.warn()` | `Request::warn()` | `Request#warn` |
 | A located message | `Diagnostic` | — a dict with its fields, or a string for a message alone | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` |
@@ -120,6 +123,7 @@ lists both):
 | `pipeline` | `composition` |
 | `extension-harness` | `preservation`, `well-formed` |
 | `redaction` | — none yet |
+| `fluency` | `fluency` |
 
 <!-- end generated: sdk-tiers -->
 

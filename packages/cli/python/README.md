@@ -202,6 +202,13 @@ stage that raises fails the run with `StageFailedError`
 (`Stage "turbo/tasks" failed`), which a failure's summary names in the SDK's
 words, never the error's message.
 
+A stage may name the facts it writes, each a path under `data`
+(`Stage(NAMES.TASKS, run, facts=[["contract", "sealed"]])`); the pipeline
+records those of each stage that runs in `context.recorded`, and
+`result(..., **fluency(schema, vocabularies, context.recorded))` states the
+extraction's `fluency` and the facts no stage recorded as `unrecorded` (see
+[fluency](../../../docs/contracts/fluency.md)).
+
 `projections.testing.compose()` checks that a composition keeps every item the
 built-in draws, unchanged, keeps its schema and draws the same extraction when
 run again, and returns the items it adds. `fixture_request()` makes a request

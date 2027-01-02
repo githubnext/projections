@@ -33,6 +33,8 @@ const languages = {
     declares: name => [
       new RegExp(`^\\s*(?:def|class)\\s+${name}\\b`, 'mu'),
       new RegExp(`^${name}\\s*=`, 'mu'),
+      // A dataclass's field.
+      new RegExp(`^\\s+${name}:\\s*\\S`, 'mu'),
       new RegExp(`__all__\\s*=\\s*\\[[^\\]]*"${name}"`, 'u'),
     ],
   },

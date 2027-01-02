@@ -34,6 +34,12 @@ export const sdkTiers: readonly SdkTier[] = [
     description: "The extension test harness: what an extension preserves of a built-in's items, and the extractions it reads.",
   },
   {name: 'redaction', required: false, description: "#1179's shared Redaction utility."},
+  {
+    name: 'fluency',
+    required: false,
+    description:
+      "Fluency (docs/contracts/fluency.md): the facts each stage records, and the extraction's `fluency` and `unrecorded` from them.",
+  },
 ]
 
 /** The conformance suite's families. */
@@ -96,6 +102,13 @@ export const sdkFamilies: readonly SdkFamily[] = [
     cases: 'sdk/composition.json',
     description:
       'Pipelines of stages and operations on them (before, after, in place of, without); the order the stages run in, or the shared message for a stage the pipeline lacks or has twice.',
+  },
+  {
+    name: 'fluency',
+    tier: 'fluency',
+    cases: 'sdk/fluency.json',
+    description:
+      "A schema, vocabularies and a pipeline of stages, each recording facts, composed as `composition`'s are and run; the `fluency` and `unrecorded` the extraction states from the facts of the stages that ran, or the shared message for a fact the schema and vocabularies don't declare.",
   },
   {
     name: 'preservation',

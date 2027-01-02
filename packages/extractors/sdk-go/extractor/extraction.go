@@ -23,6 +23,12 @@ type Extraction struct {
 	Relationships []Relationship
 	// Vocabularies are typed conventions the extraction follows over its schema, such as dependency-injection/v0.
 	Vocabularies []string
+	// Fluency is the fluency level the extraction writes for each schema and vocabulary it follows that has facts
+	// (docs/contracts/fluency.md). [Fluency] states it, with Unrecorded.
+	Fluency map[string]int
+	// Unrecorded are facts of its fluency the extraction doesn't record for any item, such as those of a stage a
+	// pipeline leaves out, each a path under data.
+	Unrecorded [][]string
 	// Volatile declares data that may vary between runs at the same revision, and how much.
 	Volatile []Volatile
 	// Presentation declares top-level data fields the extractor supplies in its ecosystem's own idiom for presentation,
@@ -92,6 +98,8 @@ type document struct {
 	Entities        []Entity       `json:"entities"`
 	Relationships   []Relationship `json:"relationships"`
 	Vocabularies    []string       `json:"vocabularies,omitempty"`
+	Fluency         map[string]int `json:"fluency,omitempty"`
+	Unrecorded      [][]string     `json:"unrecorded,omitempty"`
 	Volatile        []Volatile     `json:"volatile,omitempty"`
 	Presentation    []Presentation `json:"presentation,omitempty"`
 	MissingInputs   []string       `json:"missingInputs,omitempty"`
@@ -112,8 +120,8 @@ func (e Extraction) document() document {
 	if relationships == nil {
 		relationships = []Relationship{}
 	}
-	return document{ProtocolVersion, schema, entities, relationships, e.Vocabularies, e.Volatile, e.Presentation, e.MissingInputs,
-		e.Presence, e.Metadata, e.Warnings}
+	return document{ProtocolVersion, schema, entities, relationships, e.Vocabularies, e.Fluency, e.Unrecorded, e.Volatile,
+		e.Presentation, e.MissingInputs, e.Presence, e.Metadata, e.Warnings}
 }
 
 // MarshalJSON writes the extraction as the protocol has it: protocolVersion and schema filled in, and entities and
@@ -129,8 +137,8 @@ func (e *Extraction) UnmarshalJSON(text []byte) error {
 	if err := decodeNumbers(text, &d); err != nil {
 		return err
 	}
-	*e = Extraction{d.Schema, d.Entities, d.Relationships, d.Vocabularies, d.Volatile, d.Presentation, d.MissingInputs, d.Presence,
-		d.Metadata, d.Warnings}
+	*e = Extraction{d.Schema, d.Entities, d.Relationships, d.Vocabularies, d.Fluency, d.Unrecorded, d.Volatile, d.Presentation,
+		d.MissingInputs, d.Presence, d.Metadata, d.Warnings}
 	return nil
 }
 

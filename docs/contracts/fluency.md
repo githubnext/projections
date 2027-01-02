@@ -85,3 +85,28 @@ to one side only with a non-default value as `{path, side, value}` in
 difference ([comparisons](comparisons.md)). Until an ecosystem's vocabulary
 types the facts under `api/v0`'s `contract.native`, that object is one fact,
 compared whole.
+
+## Writing it
+
+An extraction that states its `fluency` claims every fact of its levels except
+the ones it lists, so a writer states only what its code records. The SDKs with
+the `fluency` tier (TypeScript, Python, Rust, Go, C# and Java; see
+[extractor SDKs](extractor-sdks.md#sdk-consistency) for each one's names) state
+it from the stages that ran:
+
+- Each pipeline stage says which facts it writes (TypeScript's `Stage.facts`),
+  each by its path, such as `["contract", "sealed"]`.
+- Running a pipeline records the facts of each stage that ran without failing
+  (`Context.recorded`), so a stage a team leaves out, or replaces with one that
+  records less, leaves its facts unrecorded.
+- `fluency(schema, vocabularies, recorded)` gives the extraction's `fluency`,
+  the current level of the schema and each vocabulary with facts, and
+  `unrecorded`, every fact of them no stage recorded, in order of path. It gives
+  nothing for a schema without facts, and fails with the shared message when a
+  recorded path names no fact, which a typo would.
+
+The levels and facts come from one table every SDK generates from the published
+schemas (`facts` in the SDK contract,
+`packages/schemas/fixtures/sdk/contract.json`), and the `fluency` conformance
+family holds each SDK to the same answers. An extractor that doesn't state its
+`fluency` reads as level 1, as before.

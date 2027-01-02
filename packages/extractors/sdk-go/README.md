@@ -172,6 +172,12 @@ line.
   constraints and joins them (`contains`, `constrains`, `references`,
   `foreign-key` and `many-to-many`), with each item's evidence and confidence,
   and `ItemID` and `ColumnID` write the IDs the schema built-ins share.
+- The `extractor/pipeline` package composes named stages that share a context. A
+  stage's `Facts` are the facts it writes; a context that embeds
+  `pipeline.Facts` records them as each stage runs, and
+  `extractor.Fluency(schema, vocabularies, state.Recorded())` returns the
+  extraction's `Fluency` and `Unrecorded`
+  ([fluency](../../../docs/contracts/fluency.md)).
 
 The [API reference](../../../docs/reference/go-extractor-sdk.md) lists every
 type and function.

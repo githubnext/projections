@@ -16,7 +16,7 @@ use GitHubNext\Projections\Extractor\Schema\Extraction;
 final class Normalization
 {
     /** An extraction's optional fields, besides its entities and relationships. */
-    public const array OPTIONAL = ['metadata', 'missingInputs', 'presence', 'presentation', 'vocabularies', 'volatile'];
+    public const array OPTIONAL = ['fluency', 'metadata', 'missingInputs', 'presence', 'presentation', 'unrecorded', 'vocabularies', 'volatile'];
 
     /** Each collection's required string fields, and what one of its items is called. */
     private const array REQUIRED = [

@@ -29,10 +29,10 @@ _MAX_EXTRACTION_DEPTH = 50
 _MAX_SAFE = 2**53 - 1
 # An item's fields, as the extraction schema closes them, and those each kind of item needs.
 _ITEM_FIELDS = {
-    "entities": (("id", "kind"), {"label", "labelFormat", "labelParts", "data", "previousIds", "evidence", "confidence"}),
-    "relationships": (("id", "kind", "from", "to"), {"label", "labelFormat", "labelParts", "data", "previousIds", "evidence", "confidence"}),
+    "entities": (("id", "kind"), {"label", "labelFormat", "labelParts", "data", "previousIds", "evidence", "confidence", "unrecorded"}),
+    "relationships": (("id", "kind", "from", "to"), {"label", "labelFormat", "labelParts", "data", "previousIds", "evidence", "confidence", "unrecorded"}),
 }
-_DOCUMENT_FIELDS = {"protocolVersion", "schema", "vocabularies", "entities", "relationships", "volatile", "presentation", "missingInputs", "presence", "metadata"}
+_DOCUMENT_FIELDS = {"protocolVersion", "schema", "vocabularies", "entities", "relationships", "volatile", "presentation", "missingInputs", "presence", "metadata", "fluency", "unrecorded"}
 _LABEL_FORMATS = ("code", "text")
 _CONFIDENCE = ("authoritative", "derived", "inferred")
 

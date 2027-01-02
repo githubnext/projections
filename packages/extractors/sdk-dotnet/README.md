@@ -76,7 +76,11 @@ double `"1e+16"`. To keep such a double one, put it in the data as a value
   warnings and failures; paths read inside the revision and tools run with
   bounded output (`Request.ReadText`, `Request.Run`); canonical JSON, generated
   values and token estimates; pipelines of stages (`Pipeline<TContext>`,
-  `Stage<TContext>`, `Graph`).
+  `Stage<TContext>`, `Graph`). A stage lists the facts it writes
+  (`Stage.Facts`), a run records those of the stages that ran on a context that
+  is an `IRecordsFacts` (`Recorded`), and `Fluency.State` turns them into the
+  extraction's `fluency` and `unrecorded`
+  ([fluency](../../../docs/contracts/fluency.md)).
 - `GitHubNext.Projections.Extractor.Testing`: the extension conformance harness
   (`Preservation.Compose`).
 - `GitHubNext.Projections.Extractors.DotnetServices`, `.EfCore` and
@@ -102,7 +106,7 @@ double `"1e+16"`. To keep such a double one, put it in the data as a value
 helper's JSON, read by `internal` source each of them compiles in.
 
 `tools/sdkgen` generates `GitHubNext.Projections.Extractor/Contract/` (the
-contract's constants, shared messages and token weights) and
+contract's constants and facts, shared messages and token weights) and
 `GitHubNext.Projections.Extractor/Schema/` (the protocol's and domain schemas'
 types) from the SDK contract
 ([`contract.json`](../../schemas/fixtures/sdk/contract.json)) and the published

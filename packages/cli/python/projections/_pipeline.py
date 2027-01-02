@@ -9,7 +9,7 @@ import json
 import re
 import weakref
 from collections import namedtuple
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Generic, TypeVar
 
@@ -186,6 +186,7 @@ class Context(Generic[Analysis, Step]):
         self.metadata: dict[str, Any] = {}
         self._entries: dict[str, Entry[Step]] = {}
         self._sealed = False
+        self._recorded: list[tuple[str, ...]] = []
 
     def add_entry(self, namespace: str, key: str, label: str, data: Mapping[str, Any], steps: Iterable[Step] = ()) -> Entry[Step]:
         """Adds an entry point `namespace:key` that runs `steps`, as a team's stage does, in a namespace the extractor
@@ -205,6 +206,16 @@ class Context(Generic[Analysis, Step]):
         for step in steps:
             entry.run(step)
         return entry
+
+    @property
+    def recorded(self) -> list[tuple[str, ...]]:
+        """The facts the stages that ran record (`Stage.facts`), in the order they ran: what `fluency()` takes to state
+        the extraction's `fluency` and `unrecorded`."""
+        return list(self._recorded)
+
+    def _record(self, facts: Iterable[Sequence[str]]) -> None:
+        """Records that a stage that ran writes `facts`: what `Pipeline.run` does for each."""
+        self._recorded.extend(tuple(fact) for fact in facts)
 
     def entries(self) -> list[Entry[Step]]:
         """The entries added so far."""
@@ -229,6 +240,15 @@ class Stage(Generic[Analysis, Step]):
     name: str
     #: What it does over the shared context; what it raises fails the run, naming the stage.
     run: Callable[[Context[Analysis, Step]], None]
+    #: The facts it writes (docs/contracts/fluency.md), each its path under `data`, such as `("contract", "sealed")`:
+    #: once it runs, the extraction knows them. A fact no stage that ran records is stated `unrecorded`.
+    facts: Sequence[Sequence[str]] = ()
+
+    def __post_init__(self) -> None:
+        if any(isinstance(fact, str) for fact in self.facts):
+            raise TypeError(f"The stage `{self.name}`'s facts are paths, each a list of keys, not a string")
+        # Its own copy, so what the caller holds changing later doesn't change what the stage records.
+        object.__setattr__(self, "facts", tuple(tuple(fact) for fact in self.facts))
 
 
 class StageFailedError(Exception):
@@ -309,8 +329,9 @@ class Pipeline(Generic[Analysis, Step]):
         return Pipeline((*self.stages[:index], *self.stages[index + 1 :]))
 
     def run(self, context: Context[Analysis, Step]) -> None:
-        """Runs each stage over `context`, in order, then draws the context's entries. A stage's failure raises
-        `StageFailedError` (`Stage "<name>" failed`) from the stage's error."""
+        """Runs each stage over `context`, in order, recording the facts of each that succeeds (`Context.recorded`),
+        then draws the context's entries. A stage's failure raises `StageFailedError` (`Stage "<name>" failed`) from the
+        stage's error."""
         for stage in self.stages:
             try:
                 stage.run(context)
@@ -319,4 +340,5 @@ class Pipeline(Generic[Analysis, Step]):
                 # The name as written, quoted as the words quote it.
                 _raised[failure] = (str(failure), _message(STAGE_FAILED, stage=json.dumps(stage.name, ensure_ascii=False)))
                 raise failure from error
+            context._record(getattr(stage, "facts", ()))
         context.finish()

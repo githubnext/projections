@@ -3,7 +3,7 @@
   "title": "Extractor SDK contract (internal)",
   "description": "Generated from packages/schemas/src/repository; internal and unversioned, never published. Validates packages/schemas/fixtures/sdk/contract.json (see .dollarlint.toml).",
   "type": "object",
-  "required": ["version", "description", "languages", "constants", "codes", "messages", "concepts", "tiers", "families"],
+  "required": ["version", "description", "languages", "constants", "codes", "messages", "concepts", "tiers", "families", "facts"],
   "properties": {
     "version": {"type": "number", "const": 0},
     "description": {"type": "string", "minLength": 1, "pattern": "\\S"},
@@ -263,6 +263,20 @@
         "additionalProperties": false
       },
       "minItems": 1
+    },
+    "facts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["owner", "since", "path"],
+        "properties": {
+          "owner": {"type": "string", "minLength": 1, "pattern": "\\S"},
+          "since": {"type": "integer", "minimum": 1},
+          "path": {"type": "array", "items": {"type": "string", "minLength": 1, "pattern": "\\S"}, "minItems": 1}
+        },
+        "additionalProperties": false
+      },
+      "description": "Each fact of the domain schemas and vocabularies: its owner, the fluency level that added it and its path under `data`."
     }
   },
   "additionalProperties": false

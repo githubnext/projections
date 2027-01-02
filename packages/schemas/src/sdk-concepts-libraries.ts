@@ -6,6 +6,8 @@ import type {SdkConcept} from './sdk.js'
 const scriptFail = {gap: '`fail()` writes it and exits'}
 /** An SDK that ships no extension test harness: the per-SDK harnesses are being retired. */
 const unshippedHarness = {gap: 'no harness, as the per-SDK harnesses are being retired'}
+/** An SDK without the `fluency` tier (docs/contracts/fluency.md), whose extractions state no fluency yet. */
+const noFluency = {gap: 'not yet: its extractions state no fluency'}
 
 /** The shared concepts past the request and its extraction, and each SDK's names for them. */
 export const libraryConcepts: readonly SdkConcept[] = [
@@ -143,6 +145,51 @@ export const libraryConcepts: readonly SdkConcept[] = [
       elixir: ['Pipeline'],
       php: ['Pipeline'],
       ruby: ['Pipeline'],
+    },
+  },
+  {
+    concept: "A stage's facts",
+    cells: {
+      typescript: ['Stage.facts'],
+      python: ['Stage.facts'],
+      rust: ['Stage::with_facts'],
+      go: ['pipeline.Stage.Facts'],
+      dotnet: ['Stage.Facts'],
+      java: ['Stage.facts()'],
+      swift: noFluency,
+      elixir: noFluency,
+      php: noFluency,
+      ruby: noFluency,
+    },
+  },
+  {
+    concept: 'The facts the stages that ran record',
+    cells: {
+      typescript: ['Context.recorded'],
+      python: ['Context.recorded'],
+      rust: ['Pipeline::run'],
+      go: ['pipeline.Facts.Recorded()'],
+      dotnet: ['IRecordsFacts.Recorded'],
+      java: ['Pipeline.run()'],
+      swift: noFluency,
+      elixir: noFluency,
+      php: noFluency,
+      ruby: noFluency,
+    },
+  },
+  {
+    concept: "State the extraction's fluency",
+    cells: {
+      typescript: ['fluency()'],
+      python: ['fluency()'],
+      rust: ['fluency::state'],
+      go: ['Fluency()'],
+      dotnet: ['Fluency.State()'],
+      java: ['Fluency.state()'],
+      swift: noFluency,
+      elixir: noFluency,
+      php: noFluency,
+      ruby: noFluency,
     },
   },
   {

@@ -459,6 +459,17 @@ export const SdkContractSchema = Closed({
     Closed({name: Kebab, tier: Kebab, description: Text, cases: Type.Optional(Type.String({pattern: '^[a-z0-9/-]+\\.json$'}))}),
     {minItems: 1},
   ),
+  facts: Type.Array(
+    Closed({
+      owner: Text,
+      since: Type.Integer({minimum: 1}),
+      path: Type.Array(Text, {minItems: 1}),
+    }),
+    {
+      description:
+        'Each fact of the domain schemas and vocabularies: its owner, the fluency level that added it and its path under `data`.',
+    },
+  ),
 })
 
 /**

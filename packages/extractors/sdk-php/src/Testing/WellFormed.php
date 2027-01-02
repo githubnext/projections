@@ -23,13 +23,13 @@ final class WellFormed
 
     /** An extraction's fields. */
     private const array DOCUMENT_FIELDS = [
-        'protocolVersion', 'schema', 'vocabularies', 'entities', 'relationships', 'volatile', 'presentation', 'missingInputs', 'presence', 'metadata',
+        'protocolVersion', 'schema', 'vocabularies', 'entities', 'relationships', 'volatile', 'presentation', 'missingInputs', 'presence', 'metadata', 'fluency', 'unrecorded',
     ];
 
     /** The fields each kind of item needs, and those it may have. */
     private const array ITEM_FIELDS = [
-        'entities' => [['id', 'kind'], ['label', 'labelFormat', 'labelParts', 'data', 'previousIds', 'evidence', 'confidence']],
-        'relationships' => [['id', 'kind', 'from', 'to'], ['label', 'labelFormat', 'labelParts', 'data', 'previousIds', 'evidence', 'confidence']],
+        'entities' => [['id', 'kind'], ['label', 'labelFormat', 'labelParts', 'data', 'previousIds', 'evidence', 'confidence', 'unrecorded']],
+        'relationships' => [['id', 'kind', 'from', 'to'], ['label', 'labelFormat', 'labelParts', 'data', 'previousIds', 'evidence', 'confidence', 'unrecorded']],
     ];
 
     private const array LABEL_FORMATS = ['code', 'text'];

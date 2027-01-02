@@ -125,6 +125,9 @@ const messageFailNeedsSummary = "{function} needs a summary, a nonempty string, 
 // messageExtractorFailed is said when an extractor ends with an error that says nothing, which its failure report names.
 const messageExtractorFailed = "The extractor failed"
 
+// messageFactUnknown is said when a stage records a path that names no fact of the extraction's schema or the vocabularies it follows.
+const messageFactUnknown = "{fact} names no fact of {schema} or the vocabularies the extraction follows"
+
 // messageNumberNotFinite is said when a value to write as JSON holds a number JSON cannot hold.
 const messageNumberNotFinite = "JSON numbers are finite, not {value}"
 
@@ -136,3 +139,42 @@ const messageBasisPartName = "Basis part {name}: a letter, then up to 63 letters
 
 // messageBasisVerbatimPart is said when a basis part kept verbatim is not a nonempty string of at most the limit.
 const messageBasisVerbatimPart = "Basis part {name} is kept verbatim, so it must be a nonempty string of at most {maxBasisPartBytes} bytes"
+
+// fact is one fact of a domain schema or vocabulary: its owner, the fluency level that added it and its path under
+// data.
+type fact struct {
+	owner string
+	since int
+	path  []string
+}
+
+// facts is each fact of the domain schemas and vocabularies (docs/contracts/fluency.md), by owner and then path.
+var facts = []fact{
+	{"api/v0", 1, []string{"contract"}},
+	{"api/v0", 1, []string{"contract", "abstract"}},
+	{"api/v0", 1, []string{"contract", "access"}},
+	{"api/v0", 1, []string{"contract", "attributes"}},
+	{"api/v0", 1, []string{"contract", "constraints"}},
+	{"api/v0", 1, []string{"contract", "declaration"}},
+	{"api/v0", 1, []string{"contract", "hiddenMembers"}},
+	{"api/v0", 1, []string{"contract", "native"}},
+	{"api/v0", 1, []string{"contract", "nonExhaustive"}},
+	{"api/v0", 1, []string{"contract", "optional"}},
+	{"api/v0", 3, []string{"contract", "printed"}},
+	{"api/v0", 1, []string{"contract", "readonly"}},
+	{"api/v0", 1, []string{"contract", "required"}},
+	{"api/v0", 1, []string{"contract", "sealed"}},
+	{"api/v0", 1, []string{"contract", "signatures"}},
+	{"api/v0", 3, []string{"contract", "signatures", "parameters", "type", "union", "array"}},
+	{"api/v0", 3, []string{"contract", "signatures", "returns", "union", "array"}},
+	{"api/v0", 1, []string{"contract", "source"}},
+	{"api/v0", 1, []string{"contract", "static"}},
+	{"api/v0", 1, []string{"contract", "supertypes"}},
+	{"api/v0", 1, []string{"contract", "term"}},
+	{"api/v0", 1, []string{"contract", "type"}},
+	{"api/v0", 3, []string{"contract", "type", "union", "array"}},
+	{"api/v0", 3, []string{"contract", "typeParameters"}},
+	{"api/v0", 1, []string{"contract", "underlying"}},
+	{"api/v0", 2, []string{"contract", "value"}},
+	{"api/v0", 1, []string{"contract", "visibility"}},
+}

@@ -11,7 +11,7 @@ import * as contract from '../src/extractor/constants/contract.generated.ts'
 import {Context, Pipeline} from '../src/extractor/pipeline.ts'
 import {compose} from '../src/extractor/testing.ts'
 import {estimateTokens, tokenPieces} from '../src/extractor/tokens.ts'
-import {fail, generations, readRequest, request, result, setSummaries, warn} from '../src/extractor.ts'
+import {fail, fluency, generations, readRequest, request, result, setSummaries, warn} from '../src/extractor.ts'
 import {native} from './native.mjs'
 
 /** How many characters of what a failed tool wrote a failures case's `quote` keeps. */
@@ -65,6 +65,17 @@ function protocol(testCase) {
   else return {error: `the extractor exited with ${run.status}, stdout ${JSON.stringify(run.stdout)}: ${run.stderr}`}
 }
 
+/** `stages`, each made a stage by `stage`, composed by `operations` as the composition family's cases give them. */
+function composed(stages, operations, stage) {
+  let pipeline = new Pipeline(stages.map(stage))
+  for (const [operation, name, argument] of operations) {
+    if (operation === 'replace') pipeline = pipeline.replace(name, stage(argument))
+    else if (operation === 'without') pipeline = pipeline.without(name)
+    else pipeline = pipeline[operation](name, ...argument.map(stage))
+  }
+  return pipeline
+}
+
 /** A composition case: its stages, each recording its name in the context's analysis (one named `fails` fails), composed. */
 async function composition(testCase) {
   const stage = name => ({
@@ -74,16 +85,19 @@ async function composition(testCase) {
       context.analysis.push(name)
     },
   })
-  let pipeline = new Pipeline(testCase.stages.map(stage))
-  for (const [operation, name, argument] of testCase.operations) {
-    if (operation === 'replace') pipeline = pipeline.replace(name, stage(argument))
-    else if (operation === 'without') pipeline = pipeline.without(name)
-    else pipeline = pipeline[operation](name, ...argument.map(stage))
-  }
+  const pipeline = composed(testCase.stages, testCase.operations, stage)
   if (!testCase.run) return {value: pipeline.stages.map(each => each.name)}
   const context = new Context([], [])
   await pipeline.run(context)
   return {value: context.analysis}
+}
+
+/** A fluency case: its stages, each recording its facts, composed and run; what the extraction states of its fluency. */
+async function fluencyCase(testCase) {
+  const pipeline = composed(testCase.stages, testCase.operations, ({name, facts}) => ({name, facts, run: () => undefined}))
+  const context = new Context([], [])
+  await pipeline.run(context)
+  return {value: fluency(testCase.schema, testCase.vocabularies ?? [], context.recorded)}
 }
 
 /** A preservation case: the harness over the built-in's extraction and the extension's (`again` the second time). */
@@ -210,6 +224,7 @@ const families = {
       ? {value: requestFrom(JSON.stringify(testCase.value)).toJSON()}
       : {value: structuredClone(testCase.value)},
   composition,
+  fluency: fluencyCase,
   preservation,
   'well-formed': wellFormed,
   failures,

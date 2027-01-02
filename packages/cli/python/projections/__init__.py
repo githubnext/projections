@@ -31,6 +31,7 @@ from ._contract import DEFAULT_SCHEMA, MAX_BASIS_PART_BYTES, MAX_BASIS_PARTS, MA
 from ._exact_numbers import _with_exact_numbers
 from ._extraction import extraction
 from ._files import _listed, _listed_before, _walk
+from ._fluency import fluency
 from ._generations import Generations, basis, basis_digest, generations, sha256
 from . import _paths
 from ._messages import _quoted, _say
@@ -86,6 +87,7 @@ __all__ = [
     "estimate_tokens",
     "extraction",
     "fail",
+    "fluency",
     "generations",
     "log",
     "read_request",

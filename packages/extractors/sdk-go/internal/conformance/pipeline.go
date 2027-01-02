@@ -40,31 +40,14 @@ func composition(text json.RawMessage) (any, error) {
 	if err := json.Unmarshal(text, &c); err != nil {
 		return nil, err
 	}
-	composed := pipeline.Pipeline[ran](named(c.Stages))
-	for _, operation := range c.Operations {
-		var verb, name string
-		if err := errors.Join(json.Unmarshal(operation[0], &verb), json.Unmarshal(operation[1], &name)); err != nil {
-			return nil, err
-		}
-		var names []string
-		var with string
-		if len(operation) > 2 && json.Unmarshal(operation[2], &names) != nil {
-			if err := json.Unmarshal(operation[2], &with); err != nil {
-				return nil, err
-			}
-		}
-		switch verb {
-		case "before":
-			composed = composed.Before(name, named(names)...)
-		case "after":
-			composed = composed.After(name, named(names)...)
-		case "replace":
-			composed = composed.Replace(name, stage(with))
-		case "without":
-			composed = composed.Without(name)
-		default:
-			return nil, errors.New("no operation " + verb)
-		}
+	byName := func(given json.RawMessage) (pipeline.Stage[ran], error) {
+		var name string
+		err := json.Unmarshal(given, &name)
+		return stage(name), err
+	}
+	composed, err := compose(named(c.Stages), c.Operations, byName)
+	if err != nil {
+		return nil, err
 	}
 	if c.Run {
 		state := ran{}
@@ -77,6 +60,105 @@ func composition(text json.RawMessage) (any, error) {
 		return nil, err
 	}
 	return composed.Names(), nil
+}
+
+// compose is stages composed as operations say, as composition and fluency cases write them: ["before" or "after",
+// name, [stage…]], ["replace", name, stage] or ["without", name], each stage read by read.
+func compose[State any](stages pipeline.Pipeline[State], operations [][]json.RawMessage,
+	read func(json.RawMessage) (pipeline.Stage[State], error),
+) (pipeline.Pipeline[State], error) {
+	for _, operation := range operations {
+		var verb, name string
+		if err := errors.Join(json.Unmarshal(operation[0], &verb), json.Unmarshal(operation[1], &name)); err != nil {
+			return nil, err
+		}
+		switch verb {
+		case "before", "after":
+			var given []json.RawMessage
+			if err := json.Unmarshal(operation[2], &given); err != nil {
+				return nil, err
+			}
+			var add []pipeline.Stage[State]
+			for _, each := range given {
+				added, err := read(each)
+				if err != nil {
+					return nil, err
+				}
+				add = append(add, added)
+			}
+			if verb == "before" {
+				stages = stages.Before(name, add...)
+			} else {
+				stages = stages.After(name, add...)
+			}
+		case "replace":
+			with, err := read(operation[2])
+			if err != nil {
+				return nil, err
+			}
+			stages = stages.Replace(name, with)
+		case "without":
+			stages = stages.Without(name)
+		default:
+			return nil, errors.New("no operation " + verb)
+		}
+	}
+	return stages, nil
+}
+
+// fluent is a fluency case's state: the facts of the stages that ran.
+type fluent struct {
+	pipeline.Facts
+}
+
+// fluency composes the case's stages, each recording its facts and doing nothing else, runs them, and answers the
+// fluency and unrecorded the extraction states.
+func fluency(text json.RawMessage) (any, error) {
+	var c struct {
+		Schema       string              `json:"schema"`
+		Vocabularies []string            `json:"vocabularies"`
+		Stages       []json.RawMessage   `json:"stages"`
+		Operations   [][]json.RawMessage `json:"operations"`
+	}
+	if err := json.Unmarshal(text, &c); err != nil {
+		return nil, err
+	}
+	read := func(given json.RawMessage) (pipeline.Stage[fluent], error) {
+		var s struct {
+			Name  string     `json:"name"`
+			Facts [][]string `json:"facts"`
+		}
+		err := json.Unmarshal(given, &s)
+		return pipeline.Stage[fluent]{Name: s.Name, Run: func(*fluent) error { return nil }, Facts: s.Facts}, err
+	}
+	var stages pipeline.Pipeline[fluent]
+	for _, given := range c.Stages {
+		each, err := read(given)
+		if err != nil {
+			return nil, err
+		}
+		stages = append(stages, each)
+	}
+	composed, err := compose(stages, c.Operations, read)
+	if err != nil {
+		return nil, err
+	}
+	var state fluent
+	if err := composed.Run(&state); err != nil {
+		return nil, err
+	}
+	levels, unrecorded, err := extractor.Fluency(c.Schema, c.Vocabularies, state.Recorded())
+	if err != nil {
+		return nil, err
+	}
+	stated := map[string]any{}
+	if levels != nil {
+		stated["fluency"] = levels
+	}
+	if unrecorded != nil {
+		stated["unrecorded"] = unrecorded
+	}
+	return stated, nil
 }
 
 // preservation runs the harness over the built-in's extraction and the extension's (again, the second time).

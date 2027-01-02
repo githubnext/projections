@@ -7,7 +7,7 @@ module GitHubNext
     # checks found.
     module Normalization
       # An extraction's optional fields, besides its entities and relationships.
-      OPTIONAL = %w[metadata missingInputs presence presentation vocabularies volatile].freeze
+      OPTIONAL = %w[fluency metadata missingInputs presence presentation unrecorded vocabularies volatile].freeze
 
       # The optional fields a Ruby hash may name in snake_case.
       SNAKE = {"missing_inputs" => "missingInputs"}.freeze

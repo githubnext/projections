@@ -530,6 +530,31 @@ function highestSince(fields: Readonly<Record<string, FieldRule>>): number {
   return highest
 }
 
+/** One fact: the schema or vocabulary that declares it, the fluency level that added it and its path under `data`. */
+export interface DomainFact {
+  owner: DomainSchema | Vocabulary
+  since: number
+  path: readonly string[]
+}
+
+/** Every fact the data rules declare, by owner and then path, each once: a fact's path passes through lists of values. */
+export const domainFacts: readonly DomainFact[] = (() => {
+  const facts = new Map<string, DomainFact>()
+  function visit(owner: DomainSchema | Vocabulary, path: readonly string[], shape: Shape | FieldRule): void {
+    if (shape.type === 'array') visit(owner, path, shape.items)
+    else if (shape.type === 'record') for (const [name, field] of Object.entries(shape.fields)) fieldFacts(owner, [...path, name], field)
+  }
+  function fieldFacts(owner: DomainSchema | Vocabulary, path: readonly string[], field: FieldRule): void {
+    if (field.since !== undefined) facts.set(JSON.stringify([owner, path]), {owner, since: field.since, path})
+    visit(owner, path, field)
+  }
+  for (const rule of dataRules as readonly DataRule[]) {
+    for (const [name, field] of Object.entries(rule.fields)) fieldFacts(rule.vocabulary ?? rule.schema, [name], field)
+  }
+  const key = (fact: DomainFact) => [fact.owner, ...fact.path].join('\u0000')
+  return [...facts.values()].toSorted((a, b) => (key(a) < key(b) ? -1 : Number(key(a) > key(b))))
+})()
+
 /**
  * Each domain schema's and vocabulary's current fluency level, the highest `since` among its facts: what an extraction
  * that knows all of them writes in `fluency`. A schema or vocabulary without facts has none and is left out.

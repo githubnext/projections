@@ -108,6 +108,11 @@ final class Messages {
      */
     static final String STAGE_MISSING = "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}";
 
+    /**
+     * Said when a stage records a path that names no fact of the extraction's schema or the vocabularies it follows.
+     */
+    static final String FACT_UNKNOWN = "{fact} names no fact of {schema} or the vocabularies the extraction follows";
+
     /** Said when a pipeline has two stages with one name. */
     static final String STAGE_DUPLICATE = "the pipeline has two stages named `{name}`; its stages are {stages}";
 

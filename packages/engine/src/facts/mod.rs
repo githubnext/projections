@@ -285,10 +285,18 @@ impl Walk<'_> {
 
     /// One fact of the pair, by what each side knows.
     fn fact(&mut self, field: &Field, fact: Fact, before: &mut Fields, after: &mut Fields) {
-        if touches(self.protect, &self.steps) {
-            return;
-        }
         let name = field.name;
+        match protection(self.protect, &self.steps) {
+            Protection::None => {}
+            Protection::Within => return,
+            // A protected path below: the container stays as written, and each fact inside checks its own.
+            Protection::Above => {
+                if let (Some(old), Some(new)) = (before.get_mut(name), after.get_mut(name)) {
+                    self.nested(field.field_type, old, new);
+                }
+                return;
+            }
+        }
         let known = [(0, &*before), (1, &*after)].map(|(side, data)| {
             self.facts.sides[side].knows(self.owner, fact.since, &self.path, self.items[side], data.contains_key(name))
         });
@@ -352,12 +360,23 @@ impl Walk<'_> {
     }
 }
 
-/// Whether a path in an item is at, above or below a path `skip` sets aside.
-fn touches(skip: &Skip, path: &[PathStep]) -> bool {
+/// Where a path in an item is beside the paths a comparison sets aside.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Protection {
+    /// Neither at, above nor below one.
+    None,
+    /// At or below one: its values stay as written.
+    Within,
+    /// Above one: it holds one.
+    Above,
+}
+
+/// Where `path` is beside the paths `skip` sets aside.
+fn protection(skip: &Skip, path: &[PathStep]) -> Protection {
     let mut node = skip;
     for step in path {
         if node.here {
-            return true;
+            return Protection::Within;
         }
         let below = match step {
             PathStep::Key(key) => node.below.get(key),
@@ -365,10 +384,10 @@ fn touches(skip: &Skip, path: &[PathStep]) -> bool {
         };
         match below {
             Some(below) => node = below,
-            None => return false,
+            None => return Protection::None,
         }
     }
-    true
+    if node.here { Protection::Within } else { Protection::Above }
 }
 
 /// Orders concrete paths segment by segment: keys by UTF-16 code units,

@@ -611,3 +611,22 @@ fn a_schema_without_facts_names_none_in_unrecorded() {
         "unrecorded": [["contract", "sealed"]]});
     assert_eq!(failure(&graph).0, "unknown-fact");
 }
+
+#[test]
+fn a_fact_beside_a_protected_one_still_compares_by_the_rule() {
+    // `printed` on one side only is set aside, and its siblings in `contract` compare as facts.
+    let before = api(class(json!({"sealed": false})), json!({}));
+    let parameters = json!([{"name": "T", "constraints": []}]);
+    let after = api(
+        class(json!({"printed": "declare class C<T> {}", "typeParameters": parameters})),
+        stamped(),
+    );
+    assert_eq!(
+        compared(&before, &after),
+        (
+            false,
+            json!([{"path": ["contract", "typeParameters"], "side": "after", "value": parameters}]),
+            true
+        )
+    );
+}

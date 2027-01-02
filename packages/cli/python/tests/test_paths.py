@@ -112,7 +112,6 @@ class PathsTest(unittest.TestCase):
             with self.assertRaisesRegex(ExtractorInputError, "Path must stay within the repository"):
                 request_for(self.root).resolve_path(outside)
 
-    @unittest.skipUnless(can_link(), "this platform can't make symlinks here")
     def test_an_anchor_is_checked_among_the_repositorys_files_within_the_scope(self):
         from projections.testing import isolated
 
@@ -126,6 +125,7 @@ class PathsTest(unittest.TestCase):
         self.assertFalse(isolated(lambda: scoped.subject_exists("api")))
         self.assertTrue(isolated(lambda: request_for(self.root, "api").subject_exists("../web")))
 
+    @unittest.skipUnless(can_link(), "this platform can't make symlinks here")
     def test_a_symlink_is_never_followed(self):
         outside = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, outside)

@@ -267,8 +267,9 @@ first release:
 - **Deploy key:** add a write-enabled deploy key (for instance, "Release: move
   major version tag") as the bypass for the major-tag ruleset. Store its private
   key as the `MAJOR_TAG_DEPLOY_KEY` secret in the **`major-tag` environment**,
-  restricted to `v*.*.*` tags with no required reviewers (the release itself was
-  already approved).
+  restricted to `v*.*.*` tags, with required reviewers. A stable release pauses
+  twice for review: in `release` before it publishes, and in `major-tag` before
+  `v0` moves. A prerelease moves no tag, so it never reaches the second.
 - **Immutable releases:** enable immutable releases so published tags and assets
   can't be modified after the fact.
 
@@ -489,7 +490,10 @@ squash-merges ([merging](merging.md)).
    the `major-tag` environment, which checks out nothing, then pushes over SSH
    with the key, but only if the tag still points where the decision saw it. It
    never moves the tag backward or onto a prerelease, and creates it if it
-   doesn't exist yet. If you ever need to re-run it for a release, invoke:
+   doesn't exist yet. A stable release pauses there a second time, at
+   **custom-move-major-tag / move**, until a `major-tag` environment reviewer
+   approves moving the tag; a prerelease moves no tag and never pauses there. If
+   you ever need to re-run it for a release, invoke:
    `gh workflow run move-major-tag.yml --ref v0.2.0 -f tag=v0.2.0`.
 
 7. Once the stable release is published, move the upgrade test to it: the

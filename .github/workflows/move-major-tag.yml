@@ -118,7 +118,9 @@ jobs:
     if: needs.decide.outputs.major != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    # No reviewers: the release was approved in the release environment. Only v*.*.* tags may deploy here.
+    # A stable release's second pause for review: the release environment approved publishing it, and a major-tag
+    # reviewer approves moving the tag to it. A prerelease moves no tag, so it never gets here. Only v*.*.* tags may
+    # deploy here.
     environment: major-tag
     permissions:
       contents: read

@@ -129,6 +129,7 @@ public final class FactoriesTest {
             assertEqual(glob, run(root, "{\"sources\":[\"src/../src/*.java\"]}", JpaSchema::defaults));
             assertEqual(folder, run(root, "{\"sources\":[\"lib/../src/PetOwner.java\"]}", JpaSchema::defaults));
             assertEqual(folder, run(root, "{\"sources\":[\"src//\"]}", JpaSchema::defaults));
+            assertEqual(folder, run(root, "{\"sources\":[\"*/../src\"]}", JpaSchema::defaults));
             assertEqual(glob, run(root, "{\"sources\":[\"src//*.java\"]}", JpaSchema::defaults));
             JsonObject absent = (JsonObject) Json.parse(run(root, "{\"sources\":[\"lib/../missing\"]}", JpaSchema::defaults));
             assertEqual(Json.parse("[\"missing\"]"), absent.get("missingInputs"));

@@ -78,7 +78,8 @@ final class Sources {
         // Resolved as written, so `/` is refused rather than trimmed away.
         String resolved = Subjects.resolved(request, selection);
         List<String> chosen = new ArrayList<>();
-        if (glob(trimmed)) {
+        // A glob by what it names once resolved: `*/../src` is the folder `src`.
+        if (glob(resolved)) {
             if (!Subjects.matches(request, resolved, files)) {
                 // A declared one the revision lacks is a missing input even when another is there, named as the
                 // subject check names it.

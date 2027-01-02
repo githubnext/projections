@@ -165,6 +165,40 @@ optionally an `id` (else `kind:from->to`) and the rest.
 | `#relationships` | `def relationships` | Its relationships, in ID order. |
 | `#reserved` | `attr_reader :reserved` | The namespaces only the extractor's own stages add items in: `draw` refuses them. |
 
+### `Guarantee`
+
+```ruby
+class Guarantee
+```
+
+A guarantee with a check (decision 0231): once a stage that gives it has run, its check says whether its promise
+holds of the context, and the run fails, naming the stage, when it doesn't. Give one where the check is cheap and
+meaningful; a stage gives a guarantee without one as its value alone, as `Projections.guarantee` makes it.
+`Guarantee.new(INTERNAL_STRIPPED) { |names| names.none? { |name| name.start_with?("_") } }`, say. It is frozen:
+a pipeline keeps the guarantee it was made with.
+
+| Member | Signature | Description |
+|---|---|---|
+| `.new` | `def self.new(name, check = nil, &block)` | The guarantee `name`, a value `Projections.guarantee` makes, checked by `check`, a block or anything that responds to `call`, given the context. |
+| `#check` | `attr_reader :check` | Whether its promise holds of the context, once a stage that gives it has run: anything that responds to `call`. |
+| `#holds?` | `def holds?(context)` | Whether its promise holds of `context`. |
+| `#inspect` | `def inspect` | Its class and name, as a line of text. |
+| `#name` | `attr_reader :name` | Its value: its extractor, `/guarantee/` and its name, as `Projections.guarantee` makes it. |
+
+### `GuaranteeBrokenError`
+
+```ruby
+class GuaranteeBrokenError < Error
+```
+
+A stage's guarantee broke: it gave `guarantee`, whose check found it doesn't hold once the stage had run.
+
+| Member | Signature | Description |
+|---|---|---|
+| `.new` | `def self.new(stage, guarantee)` |  |
+| `#guarantee` | `attr_reader :guarantee` | The guarantee's value. |
+| `#stage` | `attr_reader :stage` | The stage that gave it. |
+
 ### `HeldNumber`
 
 ```ruby
@@ -293,15 +327,18 @@ class Pipeline
 
 Immutable, ordered named stages over one shared context, which a team composes with stages of its own (`before`,
 `after`, `replace`, `without`, each a new pipeline). The other SDKs have the same pipeline, with the same names and
-messages.
+messages. A composition that names a stage it doesn't have, or has two stages with one name, fails when it is
+composed; one in which a stage needs a guarantee no stage before it gives fails when it is checked or run, before
+any stage runs, so a composition may add the stage that gives it later.
 
 | Member | Signature | Description |
 |---|---|---|
 | `.new` | `def self.new(stages = [])` | A pipeline of `stages`, in order; fails when two have one name, before any runs. |
 | `#after` | `def after(name, *added)` | A new pipeline with `added` after the stage named `name`; fails when it has no such stage, or a name twice. |
 | `#before` | `def before(name, *added)` | A new pipeline with `added` before the stage named `name`; fails when it has no such stage, or a name twice. |
-| `#replace` | `def replace(name, stage)` | A new pipeline with `stage` in place of the one named `name`; fails when it has no such stage. |
-| `#run` | `def run(context)` | Runs each stage over `context`, in order, and answers it; a `Context` is finished then, its entries drawn. A stage's failure raises `StageFailedError` (`Stage "<name>" failed`), its cause the stage's error. |
+| `#check` | `def check` | Fails, with the SDK contract's words, when a stage needs a guarantee no stage before it gives: the first such need, in the order the stages run, naming the first stage after it that gives it, if one does (decision 0231). An extraction checks it before it reads anything, so no other failure comes first. |
+| `#replace` | `def replace(name, stage)` | A new pipeline with `stage` in place of the one named `name`; fails when it has no such stage, when `stage` has another stage's name, or else when it doesn't give each guarantee the one it replaces gave. A guarantee `stage` gives without a check keeps every check the replaced stage declares of it, each of which must hold. |
+| `#run` | `def run(context)` | Checks the pipeline's guarantees (`check`), then runs each stage over `context`, in order, and answers it; a `Context` is finished then, its entries drawn. A stage's failure raises `StageFailedError` (`Stage "<name>" failed`), its cause the stage's error; a guarantee it gives whose check then finds it doesn't hold raises `GuaranteeBrokenError`. |
 | `#stages` | `attr_reader :stages` | Its stages, in the order they run. |
 | `#without` | `def without(name)` | A new pipeline without the stage named `name`; fails when it has no such stage. |
 
@@ -352,6 +389,28 @@ Ends the extractor because it failed for `summary`, in your own words, the first
 message, or a hash or `Diagnostic` as `Request#warn` takes): raises `ExtractorFailedError`, which `run` writes as
 the failure report, with the warnings reported so far. Keep tool output and secrets out of `summary`; put a tool's
 own text in `first`'s message.
+
+### `Projections.guarantee`
+
+```ruby
+def self.guarantee(extractor, name)
+```
+
+The guarantee `name` of `extractor` (decision 0231): `<extractor>/guarantee/<name>`, so
+`guarantee("typescript-public-api", "internal-stripped")` is `"typescript-public-api/guarantee/internal-stripped"`,
+which never equals a stage's name. Fails, with the SDK contract's words, when either isn't lowercase words joined
+by hyphens, starting with a letter.
+
+### `Projections.guarantees`
+
+```ruby
+def self.guarantees(extractor, **keys)
+```
+
+An extractor's guarantees, to export as constants beside its stage names: each of `keys` under `extractor`, so
+`guarantees("prisma", tables_read: "tables-read").tables_read` is `"prisma/guarantee/tables-read"`. Name each for
+the state it promises (`tables-read`, not `tables`), and document what holds once it's given. Fails, with the SDK
+contract's words, on an extractor or name that isn't lowercase words joined by hyphens, even with no names.
 
 ### `Projections.log`
 
@@ -540,14 +599,20 @@ class Stage
 
 A named stage of a pipeline: an operation over the shared context, run in the pipeline's order. Its name is the
 extractor's namespace and its own (`turbo/tasks`); what it does is a block, or anything that responds to `call`,
-given the context.
+given the context. It may say what it requires of earlier stages and what it promises later ones as guarantees
+(decision 0231): it `needs` one an earlier stage `gives`, rather than relying on the order or names of the stages:
+`Stage.new(NAMES.dependencies, needs: [GUARANTEES.tasks_drawn]) { |context| … }`, say.
 
 | Member | Signature | Description |
 |---|---|---|
-| `.new` | `def self.new(name, operation = nil, &block)` |  |
-| `#call` | `def call(context)` | Runs it over `context`. |
+| `.new` | `def self.new(name, operation = nil, gives: [], needs: [], &block)` | The stage `name`, which runs `operation` or the block, giving `gives` (values or `Guarantee`s) to the stages after it and needing a stage before it to give each of `needs` (values, or `Guarantee`s, read as their values). |
+| `#call` | `def call(context)` | Runs it over `context`, then checks each guarantee it gives that has a check (`check`), and answers what its operation answers. A library that runs its stages itself, rather than through `Pipeline#run`, runs each with this, so their checks run (not those it keeps in a pipeline as a replacement: `Pipeline#run` runs those, and a stage's own, itself, once it has called it). |
+| `#check` | `def check(context)` | Checks each guarantee it gives that has a check, once it has run over `context`; raises `GuaranteeBrokenError`, with the SDK contract's words, naming the stage and the guarantee, when one doesn't hold. |
+| `#gives` | `attr_reader :gives` | The guarantees it gives the stages after it, in the order it declares them: each a value, as `Projections.guarantee` makes it, or a `Guarantee`, whose check runs once it has run. |
+| `#gives?` | `def gives?(value)` | Whether it gives the guarantee whose value is `value`. |
 | `#inspect` | `def inspect` | Its class and name, as a line of text. |
 | `#name` | `attr_reader :name` | Its name: the extractor's namespace and its own. |
+| `#needs` | `attr_reader :needs` | The values of the guarantees it needs a stage before it to give, in the order it declares them. |
 
 ### `StageFailedError`
 

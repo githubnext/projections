@@ -269,6 +269,36 @@ module Conformance
     given["run"] ? pipeline.run([]) : pipeline.stages.map(&:name)
   end
 
+  # A guarantees case (decision 0231): a guarantee's value, or a pipeline whose stages, each a name or
+  # `{name, gives, needs, checks}`, record their names as a composition case's do; a guarantee a stage `checks` holds
+  # once the stage it names has run.
+  def guarantees(given)
+    return Projections.guarantee(*given["guarantee"]) if given.key?("guarantee")
+
+    stage = lambda do |spec|
+      spec = {"name" => spec} if spec.is_a?(String)
+      name = spec["name"]
+      checks = spec["checks"] || {}
+      gives = (spec["gives"] || []).map do |value|
+        checks.key?(value) ? Projections::Guarantee.new(value) { |ran| ran.include?(checks[value]) } : value
+      end
+      Projections::Stage.new(name, gives:, needs: spec["needs"] || []) do |ran|
+        raise "the stage `fails` ran" if name == "fails"
+
+        ran << name
+      end
+    end
+    pipeline = Projections::Pipeline.new(given["stages"].map(&stage))
+    given["operations"].each do |operation, name, argument|
+      pipeline = case operation
+                 when "replace" then pipeline.replace(name, stage.call(argument))
+                 when "without" then pipeline.without(name)
+                 else pipeline.public_send(operation, name, *argument.map(&stage))
+                 end
+    end
+    given["run"] ? pipeline.run([]) : pipeline.check.stages.map(&:name)
+  end
+
   # A result case, run as an extractor runs: its exit status and what it wrote to stdout. The runner reads its result.
   def result(given)
     environment = {CASE => Projections::Json.generate(given)}
@@ -302,7 +332,8 @@ module Conformance
     "failures" => method(:failures),
     "result" => method(:result),
     "tokens" => method(:tokens),
-    "composition" => method(:composition)
+    "composition" => method(:composition),
+    "guarantees" => method(:guarantees)
   }.freeze
 
   # Answers the case on stdin.

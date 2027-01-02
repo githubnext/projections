@@ -215,10 +215,17 @@ test("a bundle holds the SDK's font faces in one marked element before any scrip
       assert.doesNotMatch(html.slice(html.indexOf('</style>', start)), /Projector (?:Sans|Mono)['"]?\s*;/u)
     }
     assert.match(await built(`${sdk}${face('Brand')}`), /@font-face\s*\{\s*font-family:\s*["']?Brand/u)
-    // Another face of their families, under a condition, keeps the stylesheet whole: no fonts element, and no failure.
-    const conditional = await built(`${sdk}@media print { ${face('Projector Sans')} }`)
-    assert.ok(!conditional.includes('data-projections-fonts'))
-    assert.match(conditional, /@media print\s*\{\s*@font-face/u)
+    // A face of their families under a condition, beside the SDK's or as the only one, keeps the stylesheet whole: no
+    // fonts element, and no failure.
+    for (const css of [
+      `${sdk}@media print { ${face('Projector Sans')} }`,
+      `@media print { ${sdk} }`,
+      `${face('Projector Sans')}@media print { ${face('Projector Mono')} }`,
+    ]) {
+      const conditional = await built(css)
+      assert.ok(!conditional.includes('data-projections-fonts'), css)
+      assert.match(conditional, /@media print\s*\{\s*@font-face/u)
+    }
   } finally {
     delete globalThis.mounted
     rmSync(root, {recursive: true, force: true})

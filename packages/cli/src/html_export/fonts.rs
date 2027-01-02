@@ -114,7 +114,7 @@ fn emptied(script: &str, fonts: &HashMap<usize, String>) -> String {
 }
 
 /// The element the renderer SDK's build holds its fonts' `@font-face` rules in, apart from the rest of the stylesheet
-/// (`fontsElement` in the SDK's `vite.ts`).
+/// (`fontsElement` in the SDK's `font-faces.ts`).
 const FONTS_ELEMENT: &str = "<style data-projections-fonts>";
 const STYLE_END: &str = "</style>";
 

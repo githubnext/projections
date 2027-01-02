@@ -24,5 +24,5 @@ extractor.
 
 [`model-upgrades.comparator.test.yaml`](model-upgrades.comparator.test.yaml)
 states what the comparator makes of rewording, an input change and a model
-upgrade. `projections check -p <id>` runs the cases for a projection that uses
-the comparator.
+upgrade. `projections test comparators -p <id>` runs the cases for a projection
+that uses the comparator.

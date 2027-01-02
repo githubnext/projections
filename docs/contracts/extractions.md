@@ -337,7 +337,7 @@ subject, without `+N` or `−N` changes (see
 [the summary bar](../guides/host-ui.md#the-summary-bar)).
 `projections explore --sweep` marks such a change, and one where the subject is
 absent on both sides, with the cell's `presence`, and doesn't judge it (see
-[`explore`](../runner/commands.md)). `projections check` says that the
+[`explore`](../runner/commands.md)). `projections test extractors` says that the
 projection describes nothing when its subject is absent at the checked revision.
 Each reads the reported `presence` and falls back to the inference only for an
 extraction that omits it.

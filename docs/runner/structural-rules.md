@@ -52,7 +52,8 @@ answers in offline review or fixtures mode.
   accepted, so they aren't problems. Extracting runs a repository extractor only
   with `--trust`; without it, that projection's `error` says so.
 
-`projections check`'s Structural rules step (`rules`) carries the same
-`problems` beside its `verification`, and its Rule tests step (`rule-tests`)
-carries those of a tests file that doesn't load, so the `check` tool's steps
-give an editor's Problems what a run found.
+The Structural rules step (`rules`) of `projections test extractors` (and of
+`projections check --static --from FILE`) carries the same `problems` beside its
+`verification`, and the Rule tests step (`rule-tests`) of
+`projections test rules` carries those of a tests file that doesn't load, so the
+`check` and `test` tools' steps give an editor's Problems what a run found.

@@ -84,6 +84,6 @@ part of it whose click selects it, and so does an element that holds items, such
 as a background whose click clears the selection. Each finding says how to fix
 it.
 
-`projections check`, the Inspector's **Run checks** and the Playwright helpers
-(`checkScenario`, `expectScenarioToPass`, so a scaffolded renderer's `npm test`)
-run it by default.
+`projections test renderers`, the Inspector's **Run checks** and the Playwright
+helpers (`checkScenario`, `expectScenarioToPass`, so a scaffolded renderer's
+`npm test`) run it by default.

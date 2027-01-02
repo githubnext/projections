@@ -317,7 +317,7 @@ walkthrough, or read [Custom comparators](../design/declarative-comparators.md)
 for the full reference. Keep tests right next to the comparator in a
 `comparator.test.yaml` file (`X.comparator.test.yaml` for `X.comparator.yaml`)
 ([Test a custom comparator](order-of-changes.md#test-a-custom-comparator)), and
-`projections check` will run them automatically.
+`projections test comparators` will run them.
 
 Every comparator in this repository is written as a comparator file. If a rule
 needs compiler or resolver knowledge—such as whether one type is assignable to
@@ -345,7 +345,7 @@ something unchanged when its data differs. See
 
 ### Where custom comparators run today
 
-- **The CLI:** `show`, `compare`, `check`, and `bookmark run` all execute the
+- **The CLI:** `show`, `compare`, `test`, and `bookmark run` all execute the
   definition's comparator file, and `validate --comparator FILE` reproduces a
   saved comparison.
 - **The Inspector:** Live previews of your working tree, saved documents, and

@@ -243,9 +243,9 @@ Build `diff` first, because comparisons open in it by default and it is where
 reviewers spend their time. It is excluded from the defaults because only your
 renderer knows how to lay out the union of both revisions in its own visual
 language—rendering `after` alone drops every removed item, so the SDK cannot
-synthesize a diff automatically. `projections check` warns when a renderer lacks
-diff mode; see the kit's [diff mode helpers](renderer-kit.md#diff-mode) to get
-started.
+synthesize a diff automatically. `projections check --static` warns when a
+renderer lacks diff mode; see the kit's
+[diff mode helpers](renderer-kit.md#diff-mode) to get started.
 
 If your animations need more breathing room than the host's default playback
 speed, declare `capabilities.pace: {stepMs}` with an integer between 300 and

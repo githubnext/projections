@@ -342,10 +342,10 @@ A relative `extractor.command` runs the definition's own copy of the program,
 from the definition's project in the revision that supplied the definition. That
 revision holds only committed files, so a command such as `.venv/bin/python`,
 which Git ignores, starts in your working tree but not in a comparison, and
-`projections check` reports that it could not start. Start the extractor with an
-interpreter on `PATH` instead, and have it hand over to the environment that
-`request.repository.checkout` holds (your checkout, or a workspace that prepare
-steps installed):
+`projections test extractors` reports that it could not start. Start the
+extractor with an interpreter on `PATH` instead, and have it hand over to the
+environment that `request.repository.checkout` holds (your checkout, or a
+workspace that prepare steps installed):
 
 ```python
 # .github/projections/models/run-in-venv.py: runs extract.py with the checkout's .venv.

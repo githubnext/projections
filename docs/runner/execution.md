@@ -183,11 +183,11 @@ because they describe the examined revision that such a read bypasses. Put the
 extractor's own code and configuration in `sources` (so they are intentionally
 read from the definition revision and included in its digest, with a notice when
 the other revision changes them), and read all repository data through
-`request.repository.root`. Running [`projections check`](commands.md) catches
-this mistake by re-running custom extractors from a copy containing only the
-definition's own files (definition directories, declared sources, and command
-paths) while keeping the working tree at `root`, warning if the output differs
-or fails.
+`request.repository.root`. Running [`projections test extractors`](commands.md)
+catches this mistake by re-running custom extractors from a copy containing only
+the definition's own files (definition directories, declared sources, and
+command paths) while keeping the working tree at `root`, warning if the output
+differs or fails.
 
 Built-in extractors run under the exact same pipeline as custom ones. The runner
 launches each as a subprocess of the CLI itself (`projections __extract <id>`),
@@ -456,8 +456,8 @@ project-relative files, directories and globs (`.` means the project itself, and
 A glob (`*` within a path segment, `**` across them) names what it matches in
 each revision: the runner resolves it against that revision's own files, so a
 matching file or directory added later is in scope, and everything below names
-those paths (`repository.scope`, a sparse workspace, `check`'s copy and the
-cache key), whichever SDK an extractor bundles. A directory a glob matches holds
+those paths (`repository.scope`, a sparse workspace, `test`'s copy and the cache
+key), whichever SDK an extractor bundles. A directory a glob matches holds
 everything in it, as `packages/features/**/tasker/trigger` does. A glob that
 matches nothing reads nothing. Alternatives (`{a,b}`) nest 124 deep at most, and
 a glob's regular expression 250 levels: the runner refuses a deeper one in a
@@ -479,14 +479,14 @@ enforced or verified:
   scope as declared as `repository.declaredScope`, which subject anchors are
   checked against too.
 - **Workspaces** using the `sparse` strategy check out only the declared scope.
-- **`projections check`** re-extracts the working tree from a copy containing
+- **`projections test`** re-extracts the working tree from a copy containing
   only the scope and compares the results. If they match, the scope is recorded
   as verified for that definition digest in `scopes/<repository>.json` inside
   the per-user cache; if they differ, it warns and lists what changed so you
   know the extractor read outside its scope. The copy borrows your installed
   packages; when one of them links to the repository's own source outside the
   scope and the extractor's own code (an npm workspace package), the scoped run
-  could read that source from your working tree, so `check` warns and names the
+  could read that source from your working tree, so `test` warns and names the
   package rather than verifying the scope, and drops any earlier verification.
   Its "Reads through repository.root" step warns the same way when such a
   package is outside the extractor's own code and that code (with what its

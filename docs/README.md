@@ -20,8 +20,8 @@ to the next page you're likely to need.
    [pull request artifacts](setup/pull-request-artifacts.md) for an interactive
    viewer in the pull request's **Artifacts** tab.
 3. [Run projections locally](runner.md) to learn every CLI workflow, including
-   `explore`, `show`, `compare`, `check`, image export, and the GitHub CLI
-   extension.
+   `explore`, `show`, `compare`, `check`, `test`, image export, and the GitHub
+   CLI extension.
 4. Read the [how-it-works guide](guides/how-it-works.md) to see how projections,
    extractors, comparators, and renderers fit together and how to customize each
    one. If you'd rather draw what changed yourself, as a Mermaid diagram in a

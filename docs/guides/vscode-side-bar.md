@@ -269,12 +269,12 @@ When a projection has a scope (local execution M5—either an explicit
 `execution.scope` or the files named by a built-in's inputs),
 `GET /api/identity` also returns `scope`, its `scopedTree` (`sha256:` across
 each scoped path's Git object), and whether the scope is verified (enforced by
-the SDK for built-ins or verified by `projections check`). When verified,
-staleness compares the result's own scope identity (`src/scope.ts`, derived from
-`provenance.execution.tree` and `scope` the same way the backend computes
-`scopedTree`) instead of the entire tree, so edits outside the scope leave the
-result fresh. Otherwise—or if the result was captured under a different scope—it
-falls back to comparing the whole tree.
+the SDK for built-ins or verified by `projections test extractors`). When
+verified, staleness compares the result's own scope identity (`src/scope.ts`,
+derived from `provenance.execution.tree` and `scope` the same way the backend
+computes `scopedTree`) instead of the entire tree, so edits outside the scope
+leave the result fresh. Otherwise—or if the result was captured under a
+different scope—it falls back to comparing the whole tree.
 
 Execution provenance also controls the status badges shown beside the choice.
 For an observation (`determinism: "observed"`, such as live timings), the tab

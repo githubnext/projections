@@ -488,7 +488,7 @@ script's line and column and a code that says what kind it is:
 The script is checked when it loads, before anything runs: a misspelled name of
 a module it loads (`openapi.defualts`) fails there, even in a function no stage
 calls yet. A misspelled key of a declaration (`operation["data"]["verb"]`) fails
-when the stage reads it. `projections check -p <id> --trust` runs the
+when the stage reads it. `projections test extractors -p <id>` runs the
 projection's extraction, so it shows either before CI does.
 
 ## Where it fits

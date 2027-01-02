@@ -2,7 +2,8 @@
 #
 # What a reviewer should read in agentic workflow changes, as cases over the
 # github-agentic-workflows extractor's fixtures and hand-made edges. Run them with
-# `projections check -p <id>` in a repository whose projection uses these rules.
+# `projections test comparators -p <id>` in a repository whose projection uses
+# these rules.
 format: projections.comparator-tests
 version: 0
 

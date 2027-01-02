@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../../packages/schemas/schemas/comparator-tests/v0.json
 #
 # What test-timings.comparator.yaml makes of test results with volatile
-# durations: `projections check -p <id>` runs these cases.
+# durations: `projections test comparators -p <id>` runs these cases.
 format: projections.comparator-tests
 version: 0
 

@@ -228,15 +228,16 @@ downloads, not extractions or anything an extraction is read from. An extraction
 must come out the same with the cache empty, full, or trimmed between two runs,
 so nothing in it is part of an extraction's identity: the
 [extraction cache](#extraction-cache)'s key, the definition digest and
-provenance never include it, and `projections check` reruns the extractor with
-whatever it holds. A sweep may extract several revisions of a projection one
-after another with the same directory, and two processes may extract with it at
-once, so write to it as a cache does: name what you keep by what it was made
-from (a lockfile's digest, a version), write to a temporary name and rename it
-into place, and treat anything missing as a miss. Its whole directory is trimmed
-with the others, to 4 GiB across every projection by default
-(`PROJECTIONS_EXTRACTOR_CACHE_BYTES`, or `toolchainCaches.extractor.budgetBytes`
-in `config.json`), and deleting it is always safe.
+provenance never include it, and `projections test extractors` reruns the
+extractor with whatever it holds. A sweep may extract several revisions of a
+projection one after another with the same directory, and two processes may
+extract with it at once, so write to it as a cache does: name what you keep by
+what it was made from (a lockfile's digest, a version), write to a temporary
+name and rename it into place, and treat anything missing as a miss. Its whole
+directory is trimmed with the others, to 4 GiB across every projection by
+default (`PROJECTIONS_EXTRACTOR_CACHE_BYTES`, or
+`toolchainCaches.extractor.budgetBytes` in `config.json`), and deleting it is
+always safe.
 
 To build a harness with Cargo there, write its manifest in the extraction's
 temporary directory, depending on the examined revision's crates by their
@@ -388,10 +389,10 @@ local extraction cache, ensuring their official status is evaluated fresh on
 every run.
 
 To check whether your local environment matches CI, run
-`projections check --parity REV --remote`. It extracts the commit locally
-without reusing anything and compares the result against CI's artifact for the
-same commit and definition. Differences are reported as measurements rather than
-errors (for example, "varies between this environment and CI run 4242 on 12% of
-items") to surface environment drift. Just like `check`'s rerun comparison,
-differences confined to declared `volatile` fields within their tolerances count
-as a match.
+`projections test extractors --parity REV --remote`. It extracts the commit
+locally without reusing anything and compares the result against CI's artifact
+for the same commit and definition. Differences are reported as measurements
+rather than errors (for example, "varies between this environment and CI run
+4242 on 12% of items") to surface environment drift. Just like `test`'s rerun
+comparison, differences confined to declared `volatile` fields within their
+tolerances count as a match.

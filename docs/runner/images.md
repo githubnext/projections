@@ -62,8 +62,9 @@ any width (tables) gets 1280. The summary bar widens it up to 1280, then wraps.
 
 On `show`, `--from FILE` renders a saved extraction or comparison without
 running any extractor; `--definition`, `--trust`, and the container options
-behave as usual. `projections check --png FILE` renders a projection the same
-way, 1280 pixels wide and at most 800 tall.
+behave as usual. `projections check --png FILE`, deprecated in favor of
+`projections show -p ID --png FILE`, renders a projection the same way, 1280
+pixels wide and at most 800 tall.
 
 **Animations.** `--apng FILE` captures an animated comparison exactly as the
 viewer loops it at 1× speed (forward from base to head, a hold, backward, and a
@@ -114,7 +115,7 @@ out of the box.
 **Running as root.** The browser keeps its sandbox unless you turn it off, and
 Chrome refuses to launch as root (such as inside a container) with its sandbox
 on. Run the command as a regular user where you can. Where you can't, opt in
-with `--browser-no-sandbox` (on `check` and on `--png`) or by setting
+with `--browser-no-sandbox` (on `test` and on `--png`) or by setting
 `PROJECTIONS_BROWSER_NO_SANDBOX=1`, which every command that starts a browser
 reads, including `serve` and the MCP server. The CLI never turns the sandbox off
 on its own, and prints a warning when it does. The trade-off: with the sandbox
@@ -139,10 +140,10 @@ each launch holds one of two lock files in `browser-launches/` inside the cache
 directory until its DevTools connection responds. This staggers parallel test
 runs or concurrent sessions so macOS doesn't abort simultaneous launches. If a
 browser is killed by a signal before responding, the CLI retries launching it
-once. A single `check` run reuses one browser across every projection's renderer
-checks and image, and the Inspector service keeps its thumbnail/screenshot
-browser alive for 30 seconds after each render; every render still uses an
-isolated browser context so no state leaks between them.
+once. A single `test` run reuses one browser across every projection's renderer
+checks, and the Inspector service keeps its thumbnail/screenshot browser alive
+for 30 seconds after each render; every render still uses an isolated browser
+context so no state leaks between them.
 
 **What is rendered.** The CLI computes the document identically to `show` or
 `compare`, then opens the Inspector's mountable bundle at the reserved origin

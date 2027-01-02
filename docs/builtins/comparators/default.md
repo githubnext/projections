@@ -195,7 +195,9 @@ As you edit the comparator file, VS Code validates its CEL expressions live with
 diagnostics, hovers, and completions. An open projection tab picks up your
 uncommitted edits ("Your edits") and re-runs the comparison whenever you save.
 You can run the comparator's tests and projection checks from the Testing view,
-or from a terminal with `projections check -p <id>`.
+or from a terminal: `projections test comparators -p <id>` runs the comparator's
+tests alone, and `projections check --static -p <id>` then
+`projections test -p <id>` run the rest.
 
 To go deeper, see
 [Write a custom comparator](../../guides/order-of-changes.md#write-a-custom-comparator)

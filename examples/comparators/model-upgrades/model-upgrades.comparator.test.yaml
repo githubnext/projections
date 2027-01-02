@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../../packages/schemas/schemas/comparator-tests/v0.json
 #
 # What model-upgrades.comparator.yaml makes of generated summaries:
-# `projections check -p <id>` runs these cases.
+# `projections test comparators -p <id>` runs these cases.
 format: projections.comparator-tests
 version: 0
 

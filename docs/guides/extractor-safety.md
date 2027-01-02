@@ -153,8 +153,8 @@ unchanged extraction
   never its line number or order in the file
   ([stable IDs](contribute-a-built-in-extractor.md#stable-ids)).
 - **Declare what does vary**: `execution.determinism`, `volatile` fields and
-  generated values. `projections check` reruns an extraction that isn't
-  `observed` to check its determinism, and names what varied.
+  generated values. `projections test extractors` reruns an extraction that
+  isn't `observed` to check its determinism, and names what varied.
 
 ## 5. Share only what you wrote to be shared
 

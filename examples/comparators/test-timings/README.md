@@ -20,5 +20,5 @@ comparison's metadata; see
 
 [`test-timings.comparator.test.yaml`](test-timings.comparator.test.yaml) states
 what the comparator makes of jitter within tolerance, a regression beyond it and
-a status change. `projections check -p <id>` runs the cases for a projection
-that uses the comparator.
+a status change. `projections test comparators -p <id>` runs the cases for a
+projection that uses the comparator.

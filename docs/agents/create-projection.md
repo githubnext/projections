@@ -82,9 +82,11 @@ Code's agent the Projections extension offers them (`#projections_compare`
 and the others), and any MCP client (GitHub Copilot CLI, Claude Code, Codex)
 gets the same tools from `projections mcp`, an MCP server over standard input
 and output. They are the commands below as tools that answer in short text:
-`list_projections`, `explore`, `sweep`, `compare`, `check`,
-`run_comparator_tests` and `describe_part` read; `adopt`, `set_part` (a
-definition's extractor, comparator or renderer) and `update_snapshots` write, and preview first. In VS Code the person approves the preview; over
+`list_projections`, `explore`, `sweep`, `compare`, `check` and
+`describe_part` read; `test` runs the projections' code and may build a custom
+renderer's output, without a preview, as `prepare` runs prepare steps; `adopt`,
+`set_part` (a definition's extractor, comparator or renderer) and
+`update_snapshots` write, and preview first. In VS Code the person approves the preview; over
 MCP the preview returns a `confirm` token: show the person the preview, and
 call again with the token only when they agree. `open_projection`,
 `current_view`, `screenshot` and `refresh` are the view tools ([Show the
@@ -104,8 +106,8 @@ keeps one.
 Without the tools you work headless: every step below is a `projections`
 command that prints text or JSON, and `projections view show`, `current`,
 `screenshot` and `refresh` are the view tools as commands. To look at a
-projection yourself, draw it to an image (`--png FILE` on `show`, `compare`
-and `check`).
+projection yourself, draw it to an image (`--png FILE` on `show` and
+`compare`).
 
 ### Show the person
 
@@ -452,8 +454,9 @@ compared and what you couldn't verify.
    [Visual craft](#visual-craft). To see data the repository doesn't produce yet,
    write the extraction by hand and draw or check it without the extractor:
    `projections show --from made.json -p <id> --png /tmp/made.png`,
-   `projections check -p <id> --from made.json` (add `--trust` for a custom
-   renderer: it is repository code too).
+   `projections check -p <id> --static --from made.json` (the extraction and
+   the rules over it) and `projections test renderers -p <id> --from made.json`
+   (the renderer checks on it).
    Show the person what you see once it draws: the viewer extracts the working
    tree with your uncommitted projection code and replays on a save
    (`refresh` when it says it is out of date). In VS
@@ -492,26 +495,33 @@ compared and what you couldn't verify.
    applies their uncommitted projection code to both, as
    `--definition-revision working-tree` does.
 
-5. **Check it end to end** before you say it works (the `check` tool runs
-   the same checks, and `render: true` adds the renderer checks). While editing
-   the definition, extractor, or comparator, use
-   `projections check -p <id> --trust --no-render`. For renderer changes, use
-   `projections check -p <id> --trust --scenario working-tree` to check one
-   scenario. Run the full check before committing:
+5. **Check and test it end to end** before you say it works (the `check`
+   tool with `scope: "static"`, then the `test` tool, run the same). While
+   editing the definition, extractor, or comparator, use
+   `projections test -p <id> --no-browser` (or
+   `projections test comparators rules -p <id>` for the comparator and rule
+   cases alone; a comparator case's `{revision: …}` runs the extractor). For renderer changes, use
+   `projections test renderers -p <id> --scenario working-tree` to check one
+   scenario. Run both before committing:
 
    ```sh
-   projections check -p <id> --trust                       # every check, pass/fail/warn/skip
-   projections check -p <id> --trust --png /tmp/<id>.png   # and look at the image
+   projections check -p <id> --static            # validate it, running nothing
+   projections test -p <id>                      # every test, pass/fail/warn/skip
+   projections show -p <id> --png /tmp/<id>.png  # and look at the image
    ```
 
-   `check` validates the definition, extracts the working tree, compares it
-   with `HEAD`, checks that a custom renderer's bundle is built and current,
-   and runs the renderer checks every renderer must pass in a headless
-   browser. It exits nonzero when anything fails; `--json` gives the same
-   report as data. `check` compares `HEAD` with the working tree, so with
-   nothing changed its comparison checks are skipped; real comparisons come
-   from history pairs (step 4), and a custom renderer's `scenarios.json`
-   comparisons, which `check` also runs. `projections doctor` says what is missing (a toolchain, an
+   `check --static` validates the definition, that rules and comparator
+   files load, and that a custom renderer's bundle is there and current.
+   `test` extracts the working tree, compares it with `HEAD`, runs the
+   comparator and rule tests, builds a custom renderer, and runs the renderer
+   checks every renderer must pass in a headless browser. Each exits nonzero
+   when anything fails; `--json` gives the same report as data. `test`
+   compares `HEAD` with the working tree, so with nothing changed its
+   comparison checks are skipped; real comparisons come from history pairs
+   (step 4), and a custom renderer's `scenarios.json` comparisons, which
+   `test` also runs. A bare `projections check` still runs every step in
+   this release, naming the `projections test` command of each step that
+   moves. `projections doctor` says what is missing (a toolchain, an
    unbuilt bundle) without running anything.
 6. **Commit** the definition and every part's sources, a custom renderer's
    `renderer.json` included, but never its built `dist/`: the scaffold's
@@ -556,7 +566,7 @@ location:** that is the definition's revision on both sides of a comparison,
 which then shows no change. Declare the extractor's own files in
 `extractor.sources` (`init --command` declares its program and any path it names
 in `.github/projections/<id>/`; add helpers it imports from elsewhere);
-`projections check` warns when it reads anything else there.
+`projections test extractors` warns when it reads anything else there.
 
 In a Go repository, if you compile a probe against the examined revision's
 packages to query its registry instead of parsing source, keep the probe outside
@@ -722,7 +732,7 @@ missing path in `missingInputs` when the subject doesn't exist.
   instead: a file in `source`, a position in
   `"location": {"line": 12, "column": 5}` (not a top-level `line`). The
   default comparator ignores evidence, so moved code isn't a change.
-  `projections check` warns about count-, list- and line-like fields a custom
+  `projections test extractors` warns about count-, list- and line-like fields a custom
   extractor puts in `data`, unless the definition reads the field (`sizeBy`)
   or declares it `volatile`; a sweep that marks the projection `noisy` is the
   other sign.
@@ -734,7 +744,7 @@ missing path in `missingInputs` when the subject doesn't exist.
   repeats one change many times.
 - **Deterministic**: the same revision must give the same extraction. Sort
   output (`result()` does); never read the clock, the network, random numbers or the
-  environment. `projections check` reruns it and warns, naming what varied.
+  environment. `projections test extractors` reruns it and warns, naming what varied.
   Declare `execution.determinism` honestly: `pure` (only the files),
   `environmental` (the default: also the toolchain and dependencies) or
   `observed` (timings and other varying data).
@@ -893,7 +903,7 @@ for developing and checking the renderer, including cases the repository's
 history doesn't have yet (an empty extraction, a very large one, every kind of
 change). Start them from real output (`projections show v1 -p <id> --trust
 --json`), and test the projection itself against real history pairs, not
-scenarios. `npm test` and `projections check` run the checks the host holds
+scenarios. `npm test` and `projections test renderers` run the checks the host holds
 every renderer to. Show the person the renderer in the viewer, on real
 extractions or on a scenario (`open_projection` with `scenario`, or
 `projections view show -p <id> --scenario <id>`): the viewer builds a custom
@@ -946,9 +956,10 @@ animated from the same view if time allows. The starter does this:
   `ChangeSign`) as a mark before what changed, and no icon where the words
   state the change as a quantity or a before and after (`+9 lines`,
   `77 → 158 lines`).
-- `projections check` warns when a renderer has no diff mode, and its
-  `diff-changes`, `diff-neutral`, `diff-clipping`, `stable-layout`,
-  `status-text` and `status-glyphs` checks hold the diff to these rules.
+- `projections check --static` warns when a renderer has no diff mode, and
+  the `diff-changes`, `diff-neutral`, `diff-clipping`, `stable-layout`,
+  `status-text` and `status-glyphs` renderer checks
+  (`projections test renderers`) hold the diff to these rules.
 
 **Fold what didn't change, from the first version.** Most of a real
 comparison is unchanged: drawn whole, a small change is lost in thousands of
@@ -1207,7 +1218,7 @@ width and in dark mode, and check:
 9. Is every icon before a group's title or a card's kind word, never in a row?
 
 Fix what fails, redraw and check again before showing the person.
-`projections check` catches some of these: `touching`, `repeated-headers`,
+`projections test renderers` catches some of these: `touching`, `repeated-headers`,
 `status-bands`, `unchecked-surfaces`, `changes-shown`, `change-values` and `subject-icons` fail, and `chip-density`, `mixed-treatments` and `code-font` (code such as a path, `Class@method`, a `--flag`, a `snake_case` or dotted name, a `key:value` expression or a version standing alone in the sans font, or several words of prose in monospace; a product named for its domain such as `fonio.ai`, a version mentioned among words and a list of names between commas are not reported) report craft notes as warnings (`code-font` only for a renderer of the definition's own, and never inside a font it declared with `font` or `valueFont`, a `DataTable` column's `font` included). Fix each note, or tell the person why you kept it.
 
 ### Comparator
@@ -1245,7 +1256,7 @@ volatile values that differ (`{path, within, generated, because}`, `[]` when non
 `generated.only(change, ['model'])` finds model-only regenerations), and changes
 that only varied within tolerance skip `classify` and steps; `variables` name values and
 `functions` name typed expressions. Comparator files are checked when they load, with
-each problem's line and column (`projections check -p <id>`). The Engine
+each problem's line and column (`projections check -p <id> --static`). The Engine
 still rejects a comparison that hides or invents a change. This comparator
 file tells steps that touch the listed IDs first:
 
@@ -1297,9 +1308,9 @@ Prefer partial expectations that say what the comparator is for: `order`,
 `groups` (every group, with the `summary` and `changes` you list),
 `changes` (each selects one change by `item` or `id`), `count`, a subset of
 `metadata`, or `error`. Add `snapshot: snapshots/<name>.json` for regression
-over the whole comparison; `projections check -p <id> --update` writes it.
-Run `projections check -p <id> --no-render` until the step "Comparator
-tests" passes; a failure names the expectation, its line and column, and a
+over the whole comparison; `projections test comparators -p <id> --update`
+writes it. Run `projections test comparators -p <id>` until the step
+"Comparator tests" passes; a failure names the expectation, its line and column, and a
 diff. Add `--coverage` to see the functions, expressions and decision outcomes
 no case runs, by line, and add cases for the ones that matter. Never edit a snapshot or an expectation just to make a failure go away
 without understanding it. In VS Code, the person sees and runs the same cases
@@ -1344,8 +1355,9 @@ rules:
 Write `rules.test.yaml` beside it (format `projections.rule-tests`): each
 case is one small extraction and, per rule, its `outcome` and every violation by
 its keys. Every rule needs a case where it fires and a conforming witness (an
-item it judges and doesn't report). `projections check -p <id> --no-render` runs
-the tests and the rules; `projections enforce -p <id>` explains each violation.
+item it judges and doesn't report). `projections test rules -p <id>` runs the
+tests, and `projections test extractors -p <id>` the rules over the working
+tree; `projections enforce -p <id>` explains each violation.
 Existing violations the person accepts become exceptions under the rule, each
 with a `reason` the person agrees to: `projections enforce -p <id> --record
 --add` appends them with empty reasons to fill in, and `--record` alone removes

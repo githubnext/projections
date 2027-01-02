@@ -21,7 +21,7 @@ Artifact…** and **Projections: Open Renderer Scenarios…**.
 
 Every `request` is handled in memory by the Inspector service (see
 [Requests](#requests) for the full endpoint list), the same service used by the
-CLI's headless `--png` and `check` pages.
+CLI's headless `--png` and renderer test pages.
 
 **Trust and writes.** Passing `--trust` allows repository code (custom
 extractors and custom renderers) to run and enables saving via
@@ -403,8 +403,8 @@ projections serve --stdio --fixtures scenarios.json --renderer .
 In VS Code, running **Projections: Open Renderer Scenarios…** on a renderer
 package (or any folder containing `scenarios.json`) launches fixtures mode with
 that `scenarios.json` and the package passed as `--renderer`. Running
-`projections check` executes the same checks headlessly against a custom
-renderer package's scenarios.
+`projections test renderers` executes the same checks headlessly against a
+custom renderer package's scenarios.
 
 Pass `--fixtures <PATH>...` (repeatable, accepting individual files or
 directories containing `scenarios.json`) to serve
@@ -462,22 +462,22 @@ directly.
 Tests for a custom comparator live right beside it—`comparator.test.yaml` for
 `comparator.yaml`, `X.comparator.test.yaml` for `X.comparator.yaml` (see the
 [comparator test format](../contracts/comparisons.md#comparator-tests)).
-`projections check` runs them automatically as its `comparator-tests` step for
-every projection using a custom comparator, right after the comparison and
-before renderer and browser checks, even when the working tree fails to extract
-(fixture-based cases don't require it).
+`projections test comparators` runs them as its `comparator-tests` step for
+every projection using a custom comparator, even when the working tree fails to
+extract, and without `-p` also those of comparator files no projection uses.
+`projections check --static` only checks that the comparator file loads.
 
 The step passes with "N cases pass", fails listing the failing cases, warns if a
 comparator has no test file (`No tests beside <file>: add <path>`), and is
 skipped for the default comparator. Cases execute once per projection that uses
 the comparator: cases without explicit options inherit that projection's
-options, and `{revision}` sources extract with its working-tree definition—so
-they require `--trust` when the extractor runs repository code (and are skipped
-with a note otherwise).
+options, and `{revision}` sources extract with its working-tree definition. In
+CI a `{revision}` case of a commit other than the one checked out is skipped
+with a note, while `HEAD` runs in place.
 
-Pass `projections check --update` to write or refresh snapshots (expectations
-are never rewritten), with the step listing what it `written`. Pass
-`projections check --coverage` to collect the comparator file's
+Pass `projections test comparators --update` to write or refresh snapshots
+(expectations are never rewritten), with the step listing what it `written`.
+Pass `projections test comparators --coverage` to collect the comparator file's
 [rule coverage](../contracts/comparisons.md#rule-coverage): the summary ends
 with `coverage: functions 12/14 (85.7%), expressions …, branches …`, the JSON
 step includes
@@ -486,11 +486,11 @@ step includes
 text report prints each uncovered item as
 `uncovered <file>:<line>:<column> <message>`.
 
-Use `projections check -p <id> --no-render` as your fast inner loop. There is no
-separate `projections test` command: agents and CI already run `check`, its
-results are structured in `--json`, and editors integrate through the API below.
-In `--json`, the step includes a repository-relative `file` and `cases`, each
-shaped as
+Use `projections test comparators -p <id>` as your fast inner loop: no browser
+starts, and only a `{revision}` case extracts. Its results are structured in
+`--json` (the `projections.test` document), and editors integrate through the
+API below. In `--json`, the step includes a repository-relative `file` and
+`cases`, each shaped as
 `{"id", "name", "status": "pass"|"fail"|"skip", "location": {"path", "line", "column"}, "durationMs", "failures": [{"expectation", "message", "location", "expected"?, "actual"?, "diff"?}], "message"?}`.
 If a test file fails to parse, the step fails with `diagnostics`
 (`{"pointer", "message", "location"}`). Text output prints each failing case's
@@ -509,8 +509,8 @@ explorer (such as VS Code's Testing view):
   files, a single `path`, specific case IDs, or one projection, returning
   `{"results": [{"path", "projection", "cases": [...], "written"?, "diagnostics"?, "coverage"?}]}`—one
   result per projection using the comparator (`projection: null` if none does,
-  skipping revision cases). Case objects match the `check` step's schema.
-  Running tests needs no `--trust` because comparators are sandboxed, though
+  skipping revision cases). Case objects match the `test` step's schema. Running
+  tests needs no `--trust` because comparators are sandboxed, though
   `update: true` writes snapshots and requires `--trust` (403 otherwise, like
   `POST /api/definition`), and revision cases whose extractor runs repository
   code are skipped without it. Passing `coverage: true` attaches each result's

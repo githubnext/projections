@@ -108,7 +108,7 @@ install:
 - **Load-time checking:** Comparator files are type-checked when loaded, so
   unknown fields, unknown functions, bad arguments, and type mismatches are all
   reported at once with line and column numbers. Running
-  `projections check -p <id>` reports the same diagnostics.
+  `projections check -p <id> --static` reports the same diagnostics.
 - **Inputs and standard library:** Every expression can read `before`, `after`,
   `options`, and `baseline` (the default comparison), and individual sections
   expose extra bindings like `change` in `steps` and `classify`. Define shared
@@ -176,13 +176,13 @@ cases:
   expectations to document intent, and use snapshots as a safety net for
   everything else.
 
-Run `projections check -p dependencies --no-render` to execute your test cases
+Run `projections test comparators -p dependencies` to execute your test cases
 inside the same sandbox viewers use; any failure points to the exact line and
 column along with the expected value and a diff. When you intentionally change
-behavior, `projections check --update` creates or refreshes snapshots without
-ever touching your written expectations.
+behavior, `projections test comparators --update` creates or refreshes snapshots
+without ever touching your written expectations.
 
-Run `projections check -p dependencies --no-render --coverage` to inspect
+Run `projections test comparators -p dependencies --coverage` to inspect
 [rule coverage](../contracts/comparisons.md#rule-coverage): it lists every
 function, expression, and branch outcome your test cases never hit, by line
 number, so you can add a missing case or trim dead branches. Editors can also

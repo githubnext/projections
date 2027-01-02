@@ -77,8 +77,8 @@ least one side, so **never read the examined revision relative to the working
 directory or the extractor's own location**—if you do, both sides read the same
 revision and the comparison shows no change. Code or configuration files the
 extractor needs from its own revision belong in `sources`, which come from the
-definition's revision by design. `projections check` warns if an extractor reads
-anything else beside itself.
+definition's revision by design. `projections test extractors` warns if an
+extractor reads anything else beside itself.
 
 `repository.project` names the definition's
 [project](../runner/execution.md#nested-projects)—the directory holding

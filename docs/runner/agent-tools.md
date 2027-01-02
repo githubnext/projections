@@ -40,12 +40,26 @@ KB, never raw documents—alongside the same facts in `structuredContent`.
   quarter as much when ranking. `latest` summarizes the most recent sweep (such
   as one run in the Explore view).
 - `check` returns `projections check`'s report with pass, fail, warn, or skip
-  per check; `render` includes the renderer checks.
+  per check. `scope: "static"` only validates, running nothing, like
+  `projections check --static`, and refuses `render`, `scenarios`, and `checks`.
+  `scope: "all"` (the default in this release; a later one makes it `static`)
+  runs every step, as a bare `projections check` does, each step that moves to
+  `test` saying so, and `render` includes the renderer checks.
+- `test` runs `projections test`'s kinds (`kinds`: `comparators`, `rules`,
+  `extractors`, `renderers`; every one by default) and reports each step as
+  pass, fail, warn, or skip. `browser: false` builds a custom renderer without
+  drawing anything, `coverage` adds comparator tests' rule coverage, and
+  `scenarios` and `checks` pick the renderer checks to run. Call `check` with
+  `scope: "static"`, then `test`, before saying a projection works;
+  `kinds: ["comparators", "rules"]` is the fast loop. `projections: []` tests
+  every projection and, with `comparators`, the comparator test files no
+  projection uses. It builds a custom renderer, so it isn't read-only.
 - `prepare` runs the environment's prepare steps (`projections prepare`) in the
   working tree—or in a commit's workspace when `revision` is set—returning each
   step's outcome or the failing step with the tail of its log. Requires trust.
 - `run_comparator_tests` runs comparator test cases and reports each failure's
-  expectation, message, and diff.
+  expectation, message, and diff. It is deprecated in favor of `test` with
+  `kinds: ["comparators"]` and is removed in 0.18.0.
 - `describe_part` describes a built-in extractor, renderer, or the comparator:
   what it reads or accepts, its inputs or options, and a starter definition
   template.
@@ -129,10 +143,10 @@ exits when standard input closes or on a signal.
 Because `projections mcp` exposes the exact same tools and schemas as
 `serve --stdio`, VS Code's agent and every other MCP client get an identical
 interface. The view actions (`open_projection`, `current_view`, `refresh`) are
-handled by the viewer, and `compare`, `check`, `describe_part`, `set_part`, and
-`screenshot` fill in omitted arguments from what the viewer is currently showing
-(noting that they did so), mirroring how VS Code's tools read from the active
-projection tab.
+handled by the viewer, and `compare`, `check`, `test`, `describe_part`,
+`set_part`, and `screenshot` fill in omitted arguments from what the viewer is
+currently showing (noting that they did so), mirroring how VS Code's tools read
+from the active projection tab.
 
 **Reviewing a change to the tools.** This repository's own `agent-tools`
 projection (`.github/projections/agent-tools/projection.json`) extracts every
@@ -169,8 +183,8 @@ A single viewer server can host multiple **named viewers** side by side. Pass
 view tools and `screenshot`, to create or address one on first use. Each named
 viewer keeps its own state and URL (`http://127.0.0.1:PORT/TOKEN/?viewer=NAME`),
 and its open pages mirror only each other. Omitting a name uses the default
-viewer, which is also where `compare`, `check`, and `set_part` pull their
-defaults.
+viewer, which is also where `compare`, `check`, `test`, and `set_part` pull
+their defaults.
 
 Running `projections view` serves the viewer until interrupted and prints its
 tokenized URL (`http://127.0.0.1:PORT/TOKEN/`). Requests missing the random

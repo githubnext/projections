@@ -9,7 +9,7 @@ renderers and comparators, alone or together. It presents results with
 `@githubnext/projections-host`. It has no page of its own: the VS Code extension
 (`packages/integrations/vscode/`) mounts it in a webview over
 `projections serve --stdio`, the CLI mounts it in headless pages for `--png` and
-`check`, and the browser suite mounts it in a test harness (see
+`test`, and the browser suite mounts it in a test harness (see
 [Integration boundary](#integration-boundary)). It is not a hosted application
 or an authentication provider.
 
@@ -332,8 +332,8 @@ highlighting scope, affordances inside their unit, a host-drawn legend, no
 horizontal overflow at phone width and the selection round trip. They measure
 the renderer document through a probe the runner injects only in fixtures mode.
 `?view=stage` is a bare stage for tests (`window.projectionsStage`), which
-`projections check` mounts in a headless page; see the testing package. The
-frames its check runs load share their graph layouts through the probe, so a
+`projections test renderers` mounts in a headless page; see the testing package.
+The frames its check runs load share their graph layouts through the probe, so a
 picture many checks inspect is laid out once.
 
 ## Browser assets

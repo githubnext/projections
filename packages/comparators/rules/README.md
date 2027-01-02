@@ -70,7 +70,7 @@ runs.
 cargo test --release -p projections-comparator-rules   # everything, with the full generated corpus and the regression ceilings
 cargo test -p projections-rules-yaml                     # the YAML subset and the test format
 cargo test -p projections-rules-editor                   # the editors' language service
-cargo test -p projections-cli --test comparator_tests    # every comparator test file in the repository, run as projections check runs them
+cargo test -p projections-cli --test comparator_tests    # every comparator test file in the repository, run as projections test runs them
 npm run check:comparators                                # every comparator file and docs example: schema, checks and lint (after npm run build)
 npm run test:rust:rules-coverage                         # the built-in rules comparators' rule coverage gates, with what is uncovered by line
 cargo run --release -p projections-comparator-rules --example check -- file.comparator.yaml   # diagnostics with line and column

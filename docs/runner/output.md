@@ -50,6 +50,6 @@ When that side's subject is absent (`presence: "absent"`, or inferred for an
 empty extraction that omits it), the notice says the change adds or removes it
 ("`ci.yml` is new at `d0c4770e` …"), and one line replaces the status counts
 ("Added in this change: 7 items."). `show` says when the projection has nothing
-to show. `check` still fails its extraction step; when the subject is absent, it
+to show. `test` still fails its extraction step; when the subject is absent, it
 says the projection describes nothing there. An input file that exists but fails
 to parse remains an error.

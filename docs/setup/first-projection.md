@@ -98,7 +98,8 @@ Keep the tab open as you iterate:
   **Projections** output channel, and extraction failures (including stderr)
   surface in the Problems panel on the definition file.
 - **Testing** (VS Code's built-in Testing view) runs the projection's checks and
-  comparator tests, mapping failures right to their source lines.
+  tests (comparator tests included), mapping failures right to their source
+  lines.
 
 In the Viewing section, **Recent changes** lists commits that modified a
 projection, and **Bookmark** saves a revision pair you want to come back to.
@@ -129,8 +130,9 @@ Because the agent works through regular files and the CLI, it can verify its own
 changes at every step. `projections show` runs the extractor and pinpoints any
 schema or output errors (pass `--json` to get a structured `projections.error`
 document), `--png FILE` renders the projection to an image the agent can
-inspect, and `projections check` validates the definition, extraction,
-comparison, and renderer in one go. You can also run `projections doctor` to
+inspect, `projections check --static` validates the definition and renderer
+without running anything, and `projections test` runs the extraction,
+comparison, tests, and renderer checks. You can also run `projections doctor` to
 check what's missing in the checkout without executing anything, or
 `projections help authoring` to print the same guide contained in the skill.
 
@@ -168,7 +170,7 @@ package (`"renderer": {"source": ".github/projections/<id>/renderer"}`), and the
 package's own `renderer.json` holds the renderer's manifest (its name, title and
 comparison modes) and `build`, the command that builds it: `npm run build`,
 which writes `dist/`. Nobody commits `dist/`: with trust (`--trust`, or a
-trusted workspace in VS Code) the viewer, images and `projections check` run the
+trusted workspace in VS Code) the viewer, images and `projections test` run the
 build when the sources change
 ([say where a renderer's output comes from](../guides/renderer-source.md)).
 
@@ -234,16 +236,18 @@ projection code to both sides:
 projections compare v1..v2 -p service-map --trust --definition-revision working-tree
 ```
 
-While editing the definition, extractor, or comparator, run the checks that do
-not need a browser:
+While editing the definition, extractor, or comparator, validate it and run the
+tests that do not need a browser:
 
 ```sh
-projections check -p service-map --trust --no-render
+projections check -p service-map --static
+projections test -p service-map --no-browser
 ```
 
-Run `projections check -p service-map --trust` before committing to include the
-renderer checks. When working on a renderer, use `--scenario working-tree` to
-check the current revision without running every saved scenario.
+Run `projections test -p service-map` before committing to include the renderer
+checks. When working on a renderer, use
+`projections test renderers -p service-map --scenario working-tree` to check the
+current revision without running every saved scenario.
 
 Save any revision pairs worth revisiting in `.projections-bookmarks.json` (see
 [bookmarks](../runner/commands.md)), then run `projections bookmark run` to

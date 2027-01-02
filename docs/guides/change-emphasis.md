@@ -169,7 +169,8 @@ when anything holding one moves or resizes, or anything moves up or down.
 
 When `neutral-endpoints` fails, its message names the property that changed, or
 the part one side draws and the other doesn't. Run just that check while you fix
-it: `projections check -p <id> --scenario <id> --only neutral-endpoints`.
+it:
+`projections test renderers -p <id> --scenario <id> --only neutral-endpoints`.
 
 A unit whose whole form is taken over both revisions, so it never changes while
 scrubbing, can't look at an endpoint as that revision alone draws it: the

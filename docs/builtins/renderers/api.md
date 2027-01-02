@@ -337,8 +337,8 @@ In VS Code, an open projection tab picks up your uncommitted definition changes
 ("Your edits"), and saving renderer source files automatically rebuilds and
 reloads the view in a trusted workspace (using the package's `watch` or `build`
 script). Run projection and renderer checks from the Testing view or via
-`projections check -p <id>`. For a full walkthrough, see
-[Develop a renderer](../../guides/develop-a-renderer.md), the
+`projections check -p <id> --static` and `projections test -p <id>`. For a full
+walkthrough, see [Develop a renderer](../../guides/develop-a-renderer.md), the
 [renderer kit guide](../../guides/renderer-kit.md), and the
 [renderer kit API](../../reference/renderer-kit.md)—including `ValueChange` for
 displaying before-and-after values.

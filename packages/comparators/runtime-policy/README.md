@@ -63,7 +63,7 @@ including hosted views; see
 states what a reviewer should read in the `tetragon-policies` extractor's
 fixtures: interpretations, summaries and the order of steps. Copy it beside the
 comparator file, as `comparator.test.yaml` (with fixtures of your own), and
-`projections check -p <id> --no-render` runs it; here:
+`projections test comparators -p <id>` runs it; here:
 
 ```sh
 cargo test -p projections-cli --test comparator_tests   # every comparator test file in the repository

@@ -300,8 +300,9 @@ along with a line diff of their JSON.
 A snapshot stores the entire validated comparison as JSON with keys sorted by
 UTF-16 code units, two-space indentation, and a trailing newline. Snapshots are
 compared by value so formatting tweaks don't cause spurious failures. A missing
-or mismatched snapshot fails until you run `projections check --update`, which
-only updates snapshots and never alters expectations.
+or mismatched snapshot fails until you run
+`projections test comparators --update`, which only updates snapshots and never
+alters expectations.
 
 **Why a sibling file, not a `tests:` section.** Because a custom comparator's
 digest hashes the canonical comparator file, embedding tests inside it would
@@ -313,17 +314,17 @@ fetch tests or fixtures, and tests reference relative files that don't belong in
 pure comparator data. Test files are never included in a definition's digest and
 are never read by hosts.
 
-`projections check` runs the sibling test file beside each projection's
-comparator file once per projection (supplying that projection's options to
-cases without their own, and using its definition for revision cases). See
-[the runner](../runner/stdio-backend.md#comparator-tests) for the check step and
-API.
+`projections test comparators` runs the sibling test file beside each
+projection's comparator file once per projection (supplying that projection's
+options to cases without their own, and using its definition for revision
+cases). See [the runner](../runner/stdio-backend.md#comparator-tests) for the
+test step and API.
 
 ### Rule coverage
 
-Running `projections check --coverage` (or setting `coverage: true` in the API
-and `run_comparator_tests`) reports which parts of a comparator file your test
-cases actually exercised. In coverage mode, the interpreter tracks:
+Running `projections test comparators --coverage` (or setting `coverage: true`
+in the API and the `test` tool) reports which parts of a comparator file your
+test cases actually exercised. In coverage mode, the interpreter tracks:
 
 - **functions** — each entry in `functions` whenever its body runs.
 - **expressions** — every other expression (checks, variables, identity passes,
@@ -345,7 +346,7 @@ lists every entry with its comparator-file `path` (JSON pointer), `line`,
 `column`, and `count`: `functions` by `name`, `expressions`, and `branches` with
 their `kind` (`conditional`, `match`, `cond`, `and`, `or`, `exists`, `all`,
 `exists_one`, `filter`, `map`), shortened source `condition`, and `outcome`.
-Case reports are summed per test file, and the check step reports covered and
+Case reports are summed per test file, and the test step reports covered and
 total counts per kind, the percentage, and every uncovered entry by line—for
 example, ``uncovered X.comparator.yaml:74:12 `value == null` was never true``.
 

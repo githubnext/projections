@@ -243,7 +243,7 @@ why. In practice:
 
 - `projections list --json` includes `rendererRequiresTrust` for each projection
   so you can see which custom renderers need trust.
-- The Inspector, the viewer, `show`/`compare --png`, and `check`'s renderer
+- The Inspector, the viewer, `show`/`compare --png`, and `test`'s renderer
   checks only run a custom renderer when `--trust` is passed (or in a trusted
   workspace in VS Code, which passes `--trust` to its backend), so authoring a
   renderer requires trust too.
@@ -271,12 +271,12 @@ declare how reproducible your extractor is via `execution.determinism`:
 - `observed` covers timings, coverage, and other live measurements where every
   run is a fresh observation and is never reused silently.
 
-When you run `projections check`, Projections runs your extractor twice and
-warns you—naming the exact fields that differed—if the outputs don't match. As
-with tests, the run CI publishes is a commit's official extraction, while local
-runs are clearly labelled as local runs. Comparators, by contrast, are always
-deterministic because their rules are pure expressions evaluated in a sandbox
-with no clock, randomness, or I/O. For the full rationale, see
+When you run `projections test extractors`, Projections runs your extractor
+twice and warns you—naming the exact fields that differed—if the outputs don't
+match. As with tests, the run CI publishes is a commit's official extraction,
+while local runs are clearly labelled as local runs. Comparators, by contrast,
+are always deterministic because their rules are pure expressions evaluated in a
+sandbox with no clock, randomness, or I/O. For the full rationale, see
 [determinism and authority](../models/domain-model/extension-points.md#determinism-and-authority).
 
 ### Volatile data
@@ -372,10 +372,10 @@ pair it with the **basis** it came from: an object of named string parts
 Comparisons judge a generated value by its basis, never by its wording. If the
 basis didn't change, a reworded summary counts as expected variation: the item
 stays `unchanged`, appears in no step, records `varied` with `generated: true`,
-and passes `projections check` as reproducible. If any part of the basis
-changed, the item becomes `modified`, and its `varied` entry lists the changed
-keys in `because` (such as `["input"]` or `["model"]`), allowing hosts to
-explain that it was "regenerated because the input changed". A basis can't
+and passes `projections test extractors` as reproducible. If any part of the
+basis changed, the item becomes `modified`, and its `varied` entry lists the
+changed keys in `because` (such as `["input"]` or `["model"]`), allowing hosts
+to explain that it was "regenerated because the input changed". A basis can't
 itself be volatile, and an item must include a basis whenever it includes the
 generated value.
 
@@ -410,8 +410,8 @@ const summary = await store.generate('/data/summary', summaryBasis, () => model.
 
 An extractor that calls a language model is repository code that needs network
 access and credentials. Declare `execution.network` and any required credential
-variables in `execution.environment`, mark it `environmental` (`check` warns if
-a `pure` extraction contains generated values), and run it with `--trust`.
+variables in `execution.environment`, mark it `environmental` (`test` warns if a
+`pure` extraction contains generated values), and run it with `--trust`.
 
 Hosts badge every generated field as **Generated**. When a value was reworded
 from the same inputs, hosts show the After text with a toggle to inspect Before;

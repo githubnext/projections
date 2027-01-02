@@ -102,9 +102,9 @@ a comparison show real changes rather than noise. The baseline: sort every
 collection by a stable key, and never read the clock, random numbers, the
 network (outside a [declared live mode](#no-network-by-default)) or environment
 values other than those that select the toolchain, the installed dependencies,
-or which code in the revision to read. `projections check` reruns an extraction
-and warns, naming what varied. CI fails a built-in whose rerun differs, via
-`--strict-determinism`.
+or which code in the revision to read. `projections test extractors` reruns an
+extraction and warns, naming what varied. CI fails a built-in whose rerun
+differs, via `--strict-determinism`.
 
 Where something legitimately isn't determined by the files alone, say so
 explicitly rather than hiding it or dropping it. Each mechanism has its

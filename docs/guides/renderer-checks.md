@@ -3,8 +3,8 @@
 The checks every built-in renderer must pass, which run on yours too: the
 fixtures workbench runs them when you press **Run checks**
 ([develop a renderer](develop-a-renderer.md#3-run-the-checks)), and so do
-`projections check` and `@githubnext/projections-sdk/testing`. Each check
-reports as passed, failed (with what broke and where), or skipped.
+`projections test renderers` and `@githubnext/projections-sdk/testing`. Each
+check reports as passed, failed (with what broke and where), or skipped.
 [The built-in checks](../../packages/renderers/testing/checks.md) lists them by
 ID.
 

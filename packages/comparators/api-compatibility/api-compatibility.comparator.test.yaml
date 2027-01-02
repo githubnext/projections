@@ -1,8 +1,8 @@
 # yaml-language-server: $schema=../../schemas/schemas/comparator-tests/v0.json
 #
 # Each ecosystem's compatibility verdicts, as cases over the API renderer's
-# fixtures. Run them with `projections check -p <id>` in a repository whose
-# projection uses these rules.
+# fixtures. Run them with `projections test comparators -p <id>` in a repository
+# whose projection uses these rules.
 format: projections.comparator-tests
 version: 0
 

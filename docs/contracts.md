@@ -268,7 +268,7 @@ head's.
   host draws with the built-in renderer for the extraction's schema and says
   why. Every host enforces this rule: the Inspector and viewer, VS Code (where a
   trusted workspace passes `--trust`), `show`/`compare --png`, the `screenshot`
-  tool, and `check`'s renderer checks. Because a renderer development server
+  tool, and `test`'s renderer checks. Because a renderer development server
   serves live package sources rather than the committed bundle, the Inspector
   only connects to one with `--trust`. A renderer package's build command
   (`renderer.json`'s `build`) runs repository code too, so it runs only with the

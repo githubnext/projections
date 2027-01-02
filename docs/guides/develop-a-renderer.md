@@ -61,8 +61,8 @@ kind and its changes using the domain vocabulary and facts you provide via
 `nouns` and `facts` (see the kit's
 [summary bar documentation](renderer-kit-components.md#presentation-helpers-and-components)).
 Running `projections init --renderer custom` scaffolds a renderer wired up this
-way, and `projections check` will warn you if a renderer does not provide a diff
-mode.
+way, and `projections check --static` will warn you if a renderer does not
+provide a diff mode.
 
 Declare the nouns for the kinds you draw as plain data in
 `rendererConfig({nouns})` (`DeclaredNouns`): a singular and a plural per kind,
@@ -259,8 +259,8 @@ every built-in renderer must pass. Each check reports as passed, failed (with
 what broke and where), or skipped. [Renderer checks](renderer-checks.md) lists
 every check and what it asks of a renderer.
 
-`projections check` runs the same checks on the projection's working tree, its
-comparison with `HEAD` and every scenario in the renderer package's
+`projections test renderers` runs the same checks on the projection's working
+tree, its comparison with `HEAD` and every scenario in the renderer package's
 `scenarios.json`. While you work on the renderer, narrow it to what you're
 fixing: `--scenario <id>` checks one scenario (repeat it for more), and naming
 only `scenarios.json` scenarios skips extracting and comparing, so a run takes
@@ -271,7 +271,7 @@ the command that reruns just its failed checks:
 ```text
   fail Renderer checks, scenarios.json core-edit: 27 passed, 1 failed, 4 skipped
          - Neutral endpoints: At Before, "core" is emphasized: …
-         Rerun just this: projections check -p turn-cost --scenario core-edit --only neutral-endpoints --trust
+         Rerun just this: projections test renderers -p turn-cost --scenario core-edit --only neutral-endpoints
 ```
 
 The full run stays the default, and it's what CI should run.

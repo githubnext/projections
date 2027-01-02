@@ -100,6 +100,21 @@ test("a test-only item's generics, where clause, closure types and nested module
   assert.deepEqual(findings(text, rust), [7, 13, 23, 26, 33])
 })
 
+test('an attribute in a comment or a string compiles nothing out', () => {
+  const after = 'fn production() { Command::new("git"); }'
+  for (const [name, lines] of [
+    ['a block comment', ['/*', '#[cfg(test)]', '*/', after]],
+    ['a line comment', ['// #[cfg(test)]', after]],
+    ['a doc comment', ['/// #[cfg(test)]', after]],
+    ['a string', ['const NOTE: &str = "', '#[cfg(test)]', '";', after]],
+    ['a raw string', ['const NOTE: &str = r#"', '#[cfg(test)]', '"#;', after]],
+  ]) {
+    assert.deepEqual(findings(lines.join('\n'), rust), [lines.length], name)
+  }
+  // A real one, inner, compiles the whole file only for tests.
+  assert.deepEqual(findings(['#![cfg(test)]', after].join('\n'), rust), [])
+})
+
 test("the CLI's Rust sources are read, and code outside it is not", () => {
   assert.equal(rust.read('packages/cli/src/doctor/go.rs'), true)
   assert.equal(rust.read('packages/cli/src/runtime/process.rs'), true)

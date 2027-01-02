@@ -117,6 +117,19 @@ test('a module an OS guard declares out of line is guarded whole, from the file 
   assert.deepEqual(guardedModules('tests/windows.rs', '#![cfg(windows)]\nmod support;\n'), [])
 })
 
+test('an OS guard in a comment or a string guards nothing', () => {
+  const after = 'fn production() {}'
+  for (const lines of [
+    ['/*', '#[cfg(windows)]', '*/', after],
+    ['/*', '#![cfg(windows)]', '*/', after],
+    ['/// #[cfg(windows)]', after],
+    ['const NOTE: &str = "', '#[cfg(windows)]', '";', after],
+    ['const NOTE: &str = r#"', '#[cfg(windows)]', '"#;', after],
+  ]) {
+    assert.deepEqual(guardedLines(lines.join('\n')), [], lines.join(' / '))
+  }
+})
+
 test("a guarded static's value is read to its semicolon, past the blocks and operators in it", () => {
   const rust = [
     '#[cfg(windows)]', // 1

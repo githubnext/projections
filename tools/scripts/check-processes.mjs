@@ -10,6 +10,7 @@ import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {closing} from '../cli/src/lib/ci-rust-brackets.ts'
 import {itemEnd} from '../cli/src/lib/ci-rust-extent.ts'
+import {cfgAttributes} from '../cli/src/lib/ci-rust-tokens.ts'
 import {codeOnly} from './check-network.mjs'
 
 export const rule = 'processes/chokepoint'
@@ -84,9 +85,6 @@ export const languages = [
 /** A `cfg` attribute's condition, from its `(` to its `)`, that compiles what it applies to only for tests. */
 const testCondition = /^\(\s*(?:test|all\(\s*test\b[\s\S]*\))\s*\)$/u
 
-/** The start of an outer `cfg` attribute. */
-const outerCfg = /^\s*#\[cfg\(/u
-
 /** The text of `lines` from `open` to `close`, both included. */
 function between(lines, open, close) {
   if (open.line === close.line) return lines[open.line].slice(open.column, close.column + 1)
@@ -103,14 +101,16 @@ function between(lines, open, close) {
 export function rustWithoutTests(text) {
   const lines = text.split('\n')
   const kept = [...lines]
-  for (let index = 0; index < lines.length; index++) {
-    if (!outerCfg.test(lines[index])) continue
-    const open = {line: index, column: lines[index].indexOf('(')}
+  let covered = -1
+  // Read as code: an attribute in a comment or a string compiles nothing out.
+  for (const {line, open, inner} of cfgAttributes(lines)) {
+    if (line <= covered) continue
     const close = closing(lines, open, '(', ')')
     if (!testCondition.test(between(lines, open, close))) continue
-    const end = itemEnd(lines, {line: close.line, column: close.column + 1})
-    for (let blank = index; blank <= Math.min(end, lines.length - 1); blank++) kept[blank] = ''
-    index = end
+    // An inner attribute (`#![cfg(test)]`) compiles the whole file only for tests.
+    if (inner) return lines.map(() => '').join('\n')
+    covered = itemEnd(lines, {line: close.line, column: close.column + 1})
+    for (let blank = line; blank <= Math.min(covered, lines.length - 1); blank++) kept[blank] = ''
   }
   return kept.join('\n')
 }

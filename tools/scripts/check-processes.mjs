@@ -62,7 +62,8 @@ function pathDeclaredForTests(text, file) {
   const declarations = lines.flatMap((line, index) => {
     if (pathAttribute.exec(line)?.[1] !== file || !code[index].includes('#[')) return []
     const declaration = code.findIndex((later, at) => at >= index && moduleDeclaration.test(later))
-    return declaration === -1 ? [] : [declaration]
+    if (declaration === -1) return []
+    return [declaration]
   })
   if (declarations.length === 0) return undefined
   return declarations.every(index => kept[index].trim() === '')

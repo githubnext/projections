@@ -14,7 +14,7 @@ import {
   type Language,
   type Plan,
 } from '../new-projection-model.js'
-import {initDocument, initFailure} from '../new-projection-cli.js'
+import {initDocument, initFailure, listedCapabilities} from '../new-projection-cli.js'
 import {byTitle} from '../projections/definitions.js'
 import {definitionDirectories, folderDefinitionPath} from '../definition-layout.js'
 import {CliError, title, type Wizard} from './wizard.js'
@@ -128,6 +128,16 @@ async function initFailed(
   return undefined
 }
 
+/**
+ * Runs `projections init` for `plan`: with `--json` when the CLI lists `init-json`, so what it wrote, its prompt and
+ * why it refused are fields; an older CLI prints words for a person only, so its prompt is left to `agentPrompt`'s own.
+ */
+async function init(wizard: Wizard, folder: vscode.WorkspaceFolder, plan: Plan): Promise<{text: string; prompt: string}> {
+  const capabilities = listedCapabilities(await wizard.runCli(folder, ['--version', '--json']).catch(() => ''))
+  if (capabilities.includes('init-json')) return initDocument(await wizard.runCli(folder, [...initArguments(plan), '--json']))
+  else return {text: await wizard.runCli(folder, initArguments(plan)), prompt: ''}
+}
+
 /** Writes the projection with `projections init`, then opens its definition and tab and selects its row. */
 export async function create(
   wizard: Wizard,
@@ -137,11 +147,9 @@ export async function create(
   const {host} = wizard
   let created: {text: string; prompt: string}
   try {
-    created = initDocument(
-      await vscode.window.withProgress(
-        {location: vscode.ProgressLocation.Notification, title: `Projections: creating ${plan.title.trim() || plan.id}…`},
-        () => wizard.runCli(folder, [...initArguments(plan), '--json']),
-      ),
+    created = await vscode.window.withProgress(
+      {location: vscode.ProgressLocation.Notification, title: `Projections: creating ${plan.title.trim() || plan.id}…`},
+      () => init(wizard, folder, plan),
     )
   } catch (failure) {
     return initFailed(wizard, folder, plan, failure)

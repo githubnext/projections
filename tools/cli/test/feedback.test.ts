@@ -10,6 +10,7 @@ import {
   repositorySlug,
   similarity,
 } from '../src/lib/feedback.ts'
+import {lacksLabel} from '../src/commands/feedback.ts'
 
 // Home directories are assembled at runtime: check:boundaries rejects literal machine paths in the repository.
 const home = ['', 'Users', 'someone'].join('/')
@@ -116,4 +117,11 @@ test('redact composes both, and similar titles score high', () => {
   assert.equal(redact(`${root}/a token=abcdefghij`, root, home), 'a token=[redacted]')
   assert.ok(similarity('[agent feedback] tools check skips docs gate', 'tools check silently skips the docs gate') >= 0.5)
   assert.ok(similarity('tools check skips docs gate', 'feedback URL too long') < 0.2)
+})
+
+test('feedback is filed without its label only when gh listed the labels and it was not there', () => {
+  const listed = (names: string[]) => ({ok: true, stdout: JSON.stringify(names.map(name => ({name})))})
+  assert.equal(lacksLabel(listed(['bug'])), true)
+  assert.equal(lacksLabel(listed([FEEDBACK_LABEL])), false)
+  assert.equal(lacksLabel({ok: false, stdout: ''}), false, 'a failed lookup proves nothing')
 })

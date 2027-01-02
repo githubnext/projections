@@ -51,6 +51,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+/**
+ * The capabilities `projections --version --json` listed (its `projections.version` document's), or an empty list for
+ * a CLI from before it, which prints only its version.
+ */
+export function listedCapabilities(printed: string): string[] {
+  const document = parsed(printed)
+  const listed = field(document, 'format') === 'projections.version' ? field(document, 'capabilities') : undefined
+  return Array.isArray(listed) ? listed.filter((item): item is string => typeof item === 'string') : []
+}
+
 /** `text` as JSON, or undefined when it isn't JSON. */
 function parsed(text: string): unknown {
   try {

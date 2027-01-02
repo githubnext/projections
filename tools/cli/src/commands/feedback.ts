@@ -112,11 +112,7 @@ export function feedbackReport(root: string, options: FeedbackOptions) {
       ],
     }
   }
-  // Whether the repository has the label, asked before filing: never told from the words gh refuses it in.
-  const labelled = gh(root, ['label', 'list', '--repo', repository, '--search', FEEDBACK_LABEL, '--json', 'name'])
-  const hasLabel =
-    labelled.ok &&
-    parseJson(labelled.stdout || '[]', isLabelList, '`gh label list --json name`').some(label => label.name === FEEDBACK_LABEL)
+  const hasLabel = !lacksLabel(gh(root, ['label', 'list', '--repo', repository, '--search', FEEDBACK_LABEL, '--json', 'name']))
   const create = (labels: boolean) =>
     gh(root, [
       'issue',
@@ -142,6 +138,16 @@ export function feedbackReport(root: string, options: FeedbackOptions) {
     }
   }
   return {status: 'filed' as const, repository, url: created.stdout.trim(), ...(note ? {note} : {}), next: [`${TOOLS} context`]}
+}
+
+/**
+ * Whether the repository lacks the feedback label, from what `gh label list --json name` gave (`labelled`), asked
+ * before filing rather than told from the words gh refuses a label in. Only a list gh gave without it says so: when
+ * asking failed, the issue is filed with the label, as the repository has it.
+ */
+export function lacksLabel(labelled: {ok: boolean; stdout: string}): boolean {
+  if (!labelled.ok) return false
+  else return !parseJson(labelled.stdout || '[]', isLabelList, '`gh label list --json name`').some(label => label.name === FEEDBACK_LABEL)
 }
 
 /** A spawned process's output: null, whatever Node's types say, when it couldn't start. */

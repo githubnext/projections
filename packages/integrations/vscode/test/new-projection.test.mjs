@@ -19,7 +19,7 @@ import {
   startItems,
   writesExtractor,
 } from '../src/new-projection-model.ts'
-import {errorReport, failureMessage, initDocument, initFailure} from '../src/new-projection-cli.ts'
+import {errorReport, failureMessage, initDocument, initFailure, listedCapabilities} from '../src/new-projection-cli.ts'
 
 // As `projections extractor list --json` and `GET /api/renderers` list them (abridged).
 const extractors = parseExtractors({
@@ -225,4 +225,8 @@ test("the agent's prompt is the one projections init gave, with what the person 
   )
   assert.match(agentPrompt('', 'routes', 'api'), /^Build the "api" projection in this repository so it shows routes\./u)
   assert.throws(() => initDocument('Created:\n'), /no projections\.init document/u)
+  // init runs with --json only for a CLI that lists it; one from before --version --json prints only its version.
+  const version = JSON.stringify({format: 'projections.version', version: 0, cli: '0.17.0', capabilities: ['init-json'], helpers: []})
+  assert.deepEqual(listedCapabilities(version), ['init-json'])
+  assert.deepEqual(listedCapabilities('projections 0.16.0\n'), [])
 })

@@ -22,6 +22,7 @@ pub(crate) use check::check;
 use crate::data_rules::{DATA_RULES, DataRule, Fact, Field, FieldType};
 use crate::model::{Collection, Datum, Extraction, Fields, ItemRef, Side};
 use crate::{Failure, fail, pointer, utf16_cmp};
+use projections_engine_verified::content::Skip;
 use std::cmp::Ordering;
 
 /// At most this many facts are listed as `unrecorded`, by the run or one item.
@@ -154,9 +155,9 @@ impl Knowledge {
 /// Both sides' knowledge, for comparing their matched pairs.
 #[derive(Debug, Clone)]
 pub struct Facts {
-    schema: &'static str,
-    /// The vocabularies either side declares.
-    vocabularies: Vec<&'static str>,
+    /// The rules with facts of the schema and the vocabularies either side
+    /// declares.
+    rules: Vec<&'static DataRule>,
     sides: [Knowledge; 2],
 }
 
@@ -176,6 +177,7 @@ pub struct Normalized {
 /// item-level `unrecorded`.
 struct Walk<'w> {
     facts: &'w Facts,
+    protect: &'w Skip,
     owner: &'static str,
     items: [&'w [FactPath]; 2],
     path: FactPath,
@@ -206,29 +208,37 @@ impl Facts {
         if before.schema != after.schema {
             return None;
         }
-        let mut vocabularies: Vec<&'static str> = before.vocabularies.iter().chain(&after.vocabularies).copied().collect();
-        vocabularies.sort_unstable();
-        vocabularies.dedup();
-        let facts = Facts {
-            schema: after.schema,
-            vocabularies,
-            sides: [Knowledge::of(before), Knowledge::of(after)],
-        };
-        let any = DATA_RULES
+        let declared = |vocabulary: &'static str| before.vocabularies.contains(&vocabulary) || after.vocabularies.contains(&vocabulary);
+        let rules: Vec<&'static DataRule> = DATA_RULES
             .iter()
-            .filter(|rule| rule.schema == facts.schema && rule.vocabulary.is_none_or(|vocabulary| facts.vocabularies.contains(&vocabulary)))
-            .any(|rule| highest(rule.fields) > 0);
-        any.then_some(facts)
+            .filter(|rule| rule.schema == after.schema && rule.vocabulary.is_none_or(declared))
+            .filter(|rule| highest(rule.fields) != 0)
+            .collect();
+        (!rules.is_empty()).then(|| Facts {
+            rules,
+            sides: [Knowledge::of(before), Knowledge::of(after)],
+        })
     }
 
     /// A matched pair's data normalized for comparison, or `None` when no
-    /// fact applies or the data are equal, so nothing needs normalizing.
-    pub fn normalize(&self, before: &ItemRef, after: &ItemRef) -> Option<Normalized> {
-        if before.data == after.data || before.collection != after.collection {
+    /// fact applies or the data are equal, so nothing needs normalizing. A
+    /// fact at, above or below a path `protect` sets aside (a volatile value,
+    /// a presentation field) keeps its values as written, and is never
+    /// reported.
+    pub fn normalize(&self, before: &ItemRef, after: &ItemRef, protect: &Skip) -> Option<Normalized> {
+        if before.data == after.data {
             return None;
         }
-        let applicable: Vec<&DataRule> = rules(self.schema, &self.vocabularies, before.collection, before.kind)
-            .filter(|rule| rule.kinds.is_none_or(|kinds| kinds.contains(&after.kind)))
+        let collection = before.collection.name();
+        let applicable: Vec<&DataRule> = self
+            .rules
+            .iter()
+            .copied()
+            .filter(|rule| rule.collection == collection)
+            .filter(|rule| {
+                rule.kinds
+                    .is_none_or(|kinds| kinds.contains(&before.kind) && kinds.contains(&after.kind))
+            })
             .collect();
         if applicable.is_empty() {
             return None;
@@ -241,6 +251,7 @@ impl Facts {
         for rule in applicable {
             let mut walk = Walk {
                 facts: self,
+                protect,
                 owner: owner(rule),
                 items: [before.unrecorded, after.unrecorded],
                 path: Vec::new(),
@@ -277,6 +288,9 @@ impl Walk<'_> {
 
     /// One fact of the pair, by what each side knows.
     fn fact(&mut self, field: &Field, fact: Fact, before: &mut Fields, after: &mut Fields) {
+        if touches(self.protect, &self.steps) {
+            return;
+        }
         let name = field.name;
         let known = [(0, &*before), (1, &*after)].map(|(side, data)| {
             self.facts.sides[side].knows(self.owner, fact.since, &self.path, self.items[side], data.contains_key(name))
@@ -339,6 +353,25 @@ impl Walk<'_> {
             _ => {}
         }
     }
+}
+
+/// Whether a path in an item is at, above or below a path `skip` sets aside.
+fn touches(skip: &Skip, path: &[PathStep]) -> bool {
+    let mut node = skip;
+    for step in path {
+        if node.here {
+            return true;
+        }
+        let below = match step {
+            PathStep::Key(key) => node.below.get(key),
+            PathStep::Index(index) => node.below.get(&index.to_string()),
+        };
+        match below {
+            Some(below) => node = below,
+            None => return false,
+        }
+    }
+    true
 }
 
 /// Orders concrete paths segment by segment: keys by UTF-16 code units,

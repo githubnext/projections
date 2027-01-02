@@ -56,6 +56,7 @@ windows-sys = { version = "0.61", features = [
 projections-comparator-default = { path = "../comparators/default" }
 projections-extractor-go-support = { path = "../extractors/go-support" }
 projections-extractor-swift-runtime = { path = "../extractors/swift-runtime" }
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 wat = "1"
 
 # Released by dist (GitHub Releases and installers) even though no crate is published to crates.io.

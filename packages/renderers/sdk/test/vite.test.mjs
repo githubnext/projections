@@ -187,6 +187,30 @@ test('a view builds into the bundle with renderer.json from the same config', as
   }
 })
 
+test("a bundle holds the SDK's font faces in one marked element before any script, and its author's faces with the rest", async () => {
+  const face = family => `@font-face { font-family: '${family}'; src: url(data:font/woff2;base64,AAAA) format('woff2') }\n`
+  const root = stubRenderer({'src/view.js': 'export default function View() { return "view" }\n'})
+  writeFileSync(join(root, 'kit/react.css'), `${face('Projector Sans')}${face('Projector Mono')}${face('Brand')}.pk { display: block }\n`)
+  try {
+    const kit = join(root, 'kit').replaceAll('\\', '/')
+    await build({...rendererConfig({view: 'src/view.js', name: 'fonts', title: 'Fonts', kit}), root, configFile: false, logLevel: 'silent'})
+    const html = readFileSync(join(root, 'dist/index.html'), 'utf8')
+    const start = html.indexOf('<style data-projections-fonts>')
+    assert.ok(start !== -1 && start < html.indexOf('<script'), 'the fonts element comes before any script')
+    const element = html.slice(start, html.indexOf('</style>', start))
+    assert.equal(html.indexOf('<style data-projections-fonts>', start + 1), -1, 'one fonts element')
+    assert.match(element, /Projector Sans/u)
+    assert.match(element, /Projector Mono/u)
+    assert.doesNotMatch(element, /Brand|\.pk/u)
+    const rest = html.slice(html.indexOf('</style>', start))
+    assert.doesNotMatch(rest, /Projector (?:Sans|Mono)/u)
+    assert.match(rest, /@font-face\s*\{\s*font-family:\s*["']?Brand/u)
+  } finally {
+    delete globalThis.mounted
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
 test("a renderer's declared nouns go into renderer.json and, unless its view words kinds itself, to the kit", async () => {
   const nouns = JSON.parse(
     '{"service": {"singular": "service", "plural": "services"}, "relationships:contains": false, "__proto__": false}',

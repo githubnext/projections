@@ -10,11 +10,11 @@
 //!
 //! A pull request artifact page carries none of them (decision 0233): it is only viewed, never exported, so its text is
 //! drawn in the viewer's system fonts. Its page script holds each font as an empty string ([`emptied`]), and its
-//! renderer documents drop the `@font-face` rules that held them ([`dropped`]).
+//! renderer documents drop the element the renderer SDK's build holds the fonts' rules in ([`dropped`]). The CLI reads
+//! no CSS: a document built before the SDK set its fonts apart, or one whose author wrote font rules of their own, keeps
+//! them.
 
 use std::collections::HashMap;
-
-mod css;
 
 /// What starts a bundled font's `data:` URL.
 const FONT_URL: &str = "data:font/woff2;base64,";
@@ -113,27 +113,28 @@ fn emptied(script: &str, fonts: &HashMap<usize, String>) -> String {
     out
 }
 
-/// `document` without the page script's `fonts` in the `@font-face` rules of its `<style>` elements: each `src` entry that
-/// loads one goes, and a rule left with no source of its own goes whole, so its text is drawn in the fonts that follow in
-/// its font stack. A source of its own stays, as does a font it holds anywhere else (a script's string, a comment).
+/// The element the renderer SDK's build holds its fonts' `@font-face` rules in, apart from the rest of the stylesheet
+/// (`fontsElement` in the SDK's `vite.ts`).
+const FONTS_ELEMENT: &str = "<style data-projections-fonts>";
+const STYLE_END: &str = "</style>";
+
+/// `document` without the SDK's fonts element ([`FONTS_ELEMENT`]), when it has one where the SDK writes it (before any
+/// script) and it holds one of the page script's `fonts`; otherwise `document` exactly as it is.
 fn dropped(document: &str, fonts: &HashMap<usize, String>) -> String {
-    let ours = |url: &str| fonts.get(&url.len()).is_some_and(|font| font == url);
-    let mut out = String::with_capacity(document.len());
-    let mut copied = 0;
-    for (style, end) in css::style_bodies(document) {
-        for (start, stop) in css::font_face_rules(&document[style..end]) {
-            let rule = &document[style + start..style + stop];
-            let kept = css::without_sources(rule, ours);
-            if kept.as_deref() == Some(rule) {
-                continue;
-            }
-            out.push_str(&document[copied..style + start]);
-            out.push_str(kept.as_deref().unwrap_or_default());
-            copied = style + stop;
+    let element = document.find(FONTS_ELEMENT).and_then(|start| {
+        let body = start + FONTS_ELEMENT.len();
+        let end = body + document[body..].find(STYLE_END)?;
+        let before_scripts = !document[..start].to_ascii_lowercase().contains("<script");
+        let ours = urls(&document[body..end]).any(|(_, url)| fonts.get(&url.len()).is_some_and(|font| font == url));
+        (before_scripts && ours).then_some((start, end + STYLE_END.len()))
+    });
+    match element {
+        Some((start, end)) => {
+            let end = if document[end..].starts_with('\n') { end + 1 } else { end };
+            format!("{}{}", &document[..start], &document[end..])
         }
+        None => document.to_owned(),
     }
-    out.push_str(&document[copied..]);
-    out
 }
 
 /// Every font `data:` URL in `text`, whole, with where it starts, in order.
@@ -188,71 +189,63 @@ mod tests {
     }
 
     #[test]
-    fn a_pull_request_artifacts_documents_hold_none_of_the_page_scripts_fonts_and_keep_their_own() {
+    fn a_pull_request_artifacts_documents_drop_the_sdks_fonts_element_and_nothing_else() {
         let script = format!(r#"const a="{FONT_URL}AAAA",b="{FONT_URL}BBBBBB==";"#);
         let fonts = of_script(&script);
         assert_eq!(emptied(&script, &fonts), r#"const a="",b="";"#);
-        let document = format!(
-            "<style>a{{color:red}}@font-face{{font-family:A;src:url({FONT_URL}AAAA) format(\"woff2\")}}b{{}}@font-face{{font-family:B;src:url({FONT_URL}BBBBBB==)}}@font-face{{font-family:C;src:url({FONT_URL}CC)}}</style>"
-        );
+        let element = format!("{FONTS_ELEMENT}@font-face{{font-family:A;src:url({FONT_URL}AAAA)}}</style>\n");
+        let document = format!("<head><title>T</title>{element}<style>\np{{}}</style>\n</head><body><script>x</script></body>");
         assert_eq!(
             dropped(&document, &fonts),
-            format!("<style>a{{color:red}}b{{}}@font-face{{font-family:C;src:url({FONT_URL}CC)}}</style>")
+            "<head><title>T</title><style>\np{}</style>\n</head><body><script>x</script></body>"
         );
-        // A font of its own whose URL only starts with the page script's, or one held outside a stylesheet, stays.
-        let own = format!("<style>@font-face{{src:url({FONT_URL}AAAA12BB)}}</style><img src=\"{FONT_URL}AAAA\">");
-        assert_eq!(dropped(&own, &fonts), own);
+        // Rules an author wrote, in an element of their own, stay; so does a marked element after a script, or one that
+        // holds none of the page script's fonts.
+        let authored = format!("<style>@font-face{{font-family:A;src:url({FONT_URL}AAAA)}}</style>");
+        assert_eq!(dropped(&authored, &fonts), authored);
+        let late = format!("<script>x</script>{element}");
+        assert_eq!(dropped(&late, &fonts), late);
+        let foreign = format!("{FONTS_ELEMENT}@font-face{{src:url({FONT_URL}CC)}}</style>");
+        assert_eq!(dropped(&foreign, &fonts), foreign);
     }
 
-    #[test]
-    fn a_rule_is_found_past_the_comments_and_strings_in_it() {
-        let fonts = of_script(&format!(r#"const a="{FONT_URL}AAAA";"#));
-        // A comment naming the at-rule, and braces in a comment and in a string, are the rule's text, not its bounds.
-        let document = format!(
-            "<STYLE media=\"all\">p{{}}/* @font-face{{ */@font-face{{/* @font-face from the SDK }} */font-family:\"A}}\";src:url({FONT_URL}AAAA)}}q{{}}</STYLE>"
-        );
-        assert_eq!(dropped(&document, &fonts), "<STYLE media=\"all\">p{}/* @font-face{ */q{}</STYLE>");
-        // A `<style>` in a script's string or in a comment is no stylesheet: the one after it still loses its rule.
-        let rule = format!("@font-face{{src:url({FONT_URL}AAAA)}}");
-        let document = format!("<script>const tag=\"<style>\";</script><!-- <style> --><style>{rule}p{{}}</style>");
-        assert_eq!(
-            dropped(&document, &fonts),
-            "<script>const tag=\"<style>\";</script><!-- <style> --><style>p{}</style>"
-        );
-        // Nor does a quoted attribute end a tag, or name one: a `>` in a `<style>` tag's media query, a `<script>` in a title.
-        let document = format!("<div title=\"<script>\"></div><style media=\"(width > 0px)\">{rule}p{{}}</style>");
-        assert_eq!(
-            dropped(&document, &fonts),
-            "<div title=\"<script>\"></div><style media=\"(width > 0px)\">p{}</style>"
-        );
-        // A `<style>` in a textarea is its text, and a closing tag is named only when a delimiter ends the name.
-        let document = format!("<textarea><style>{rule}</style></textarea><script>\"</script-not-a-tag><style>{rule}</style>\"</script>");
-        assert_eq!(dropped(&document, &fonts), document);
-    }
-
-    #[test]
-    fn a_rule_keeps_its_own_sources_and_loses_only_ours() {
-        let fonts = of_script(&format!(r#"const a="{FONT_URL}AAAA";"#));
-        // Ours as a fallback after a source of its own: only ours goes.
-        let mixed = format!(
-            "<style>@font-face{{font-family:X;src:url(custom.woff2) format(\"woff2\"),url(\"{FONT_URL}AAAA\") format(\"woff2\")}}</style>"
-        );
-        assert_eq!(
-            dropped(&mixed, &fonts),
-            "<style>@font-face{font-family:X;src:url(custom.woff2) format(\"woff2\")}</style>"
-        );
-        // Ours only in a comment beside a source of its own is no source: the rule stays as it is.
-        let mentioned = format!("<style>@font-face{{font-family:X;src:url(custom.woff2)/* url({FONT_URL}AAAA) */}}</style>");
-        assert_eq!(dropped(&mentioned, &fonts), mentioned);
-        // A `src` of ours overridden by a later `src` of its own: only ours goes, and the rule stays.
-        let overridden = format!("<style>@font-face{{font-family:X;src:url({FONT_URL}AAAA);src:url(custom.woff2)}}</style>");
-        assert_eq!(
-            dropped(&overridden, &fonts),
-            "<style>@font-face{font-family:X;src:url(custom.woff2)}</style>"
-        );
-        // A descriptor or function named with CSS escapes is the same one.
-        let escaped = format!("<style>@font-face{{font-family:X;s\\72 c:u\\rl({FONT_URL}AAAA)}}</style>");
-        assert_eq!(dropped(&escaped, &fonts), "<style></style>");
+    proptest::proptest! {
+        /// Any document, however it mentions the fonts, styles, scripts or the marker, is written exactly as it is, or
+        /// with only one whole fonts element taken out: from the marker to the first `</style>` after it.
+        #[test]
+        fn a_document_is_written_byte_for_byte_but_for_one_whole_fonts_element(
+            pieces in proptest::collection::vec(
+                proptest::prop_oneof![
+                    proptest::strategy::Just(format!("{FONT_URL}AAAA")),
+                    proptest::strategy::Just(FONTS_ELEMENT.to_owned()),
+                    proptest::strategy::Just("<style>".to_owned()),
+                    proptest::strategy::Just("</style>".to_owned()),
+                    proptest::strategy::Just("<style data-projections-font>".to_owned()),
+                    proptest::strategy::Just("data-projections-fonts".to_owned()),
+                    proptest::strategy::Just("@font-face{src:url(".to_owned()),
+                    proptest::strategy::Just(")}".to_owned()),
+                    proptest::strategy::Just("<script>".to_owned()),
+                    "[ -~\\n]{0,12}",
+                ],
+                0..40,
+            )
+        ) {
+            let fonts = of_script(&format!(r#"const a="{FONT_URL}AAAA";"#));
+            let document = pieces.concat();
+            let out = dropped(&document, &fonts);
+            if out != document {
+                let start = document.find(FONTS_ELEMENT).expect("only a fonts element is taken out");
+                let removed = &document[start..start + document.len() - out.len()];
+                proptest::prop_assert_eq!(&out[..start], &document[..start]);
+                proptest::prop_assert_eq!(&out[start..], &document[start + removed.len()..]);
+                proptest::prop_assert!(!document[..start].contains("<script"));
+                let element = removed.strip_suffix('\n').unwrap_or(removed);
+                proptest::prop_assert!(element.ends_with(STYLE_END));
+                proptest::prop_assert_eq!(element.matches(STYLE_END).count(), 1);
+                let font = format!("{FONT_URL}AAAA");
+                proptest::prop_assert!(element.contains(&font));
+            }
+        }
     }
 
     #[test]

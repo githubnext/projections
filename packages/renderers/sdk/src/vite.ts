@@ -139,6 +139,38 @@ function rendererManifestOf(options: Omit<RendererBuildOptions, 'entry' | 'outDi
 }
 
 /**
+ * The token set's own faces (the SDK's `fonts.css`, which the kit's `base.css` imports) as Vite writes them into a
+ * bundle's stylesheet: whole rules, minified.
+ */
+const bundledFace = /@font-face\{font-family:\s*["']?Projector (?:Sans|Mono)["']?;[^{}]*\}/gu
+/** Any face of the token set's own families, set apart or not. */
+const anyBundledFace = /@font-face\s*\{[^{}]*Projector (?:Sans|Mono)/u
+/**
+ * The element a bundle holds its `bundledFace` rules in, apart from the rest of its stylesheet and before any script, so
+ * a page that draws in the viewer's fonts (a pull request artifact, decision 0233) drops exactly that element and reads
+ * no CSS. The CLI names it too (`packages/cli/src/html_export/fonts.rs`).
+ */
+const fontsElement = '<style data-projections-fonts>'
+
+/**
+ * A bundle's stylesheet `css` as two: its `bundledFace` rules, and the rest. The build fails when a face of the token
+ * set's own families is left in the rest, rather than write one the fonts element doesn't hold.
+ */
+function bundledFaces(css: string): {faces: string; rest: string} {
+  const faces = Array.from(css.matchAll(bundledFace), ([face]) => face)
+  const rest = css.replaceAll(bundledFace, '')
+  if (anyBundledFace.test(rest)) {
+    throw new Error("The renderer build wrote a Projector font face the SDK couldn't set apart; fonts.css or Vite's CSS output changed")
+  }
+  return {faces: faces.join(''), rest}
+}
+
+/** A `<style>` element that opens with `open` and holds `css`, or nothing when there is no `css`. */
+function styleElement(open: string, css: string): string {
+  return css ? `${open}${inline(css, 'style')}</style>\n` : ''
+}
+
+/**
  * Replaces the bundled `renderer.js` and `renderer.css` with one
  * self-contained `index.html` (inline script and style, renderer content
  * security policy) and writes `renderer.json` beside it, plus
@@ -170,6 +202,7 @@ export function rendererBundlePlugin(options: Omit<RendererBuildOptions, 'entry'
           ...bundledFontFiles(css),
         ])
         for (const name of Object.keys(bundle)) Reflect.deleteProperty(bundle, name)
+        const {faces, rest} = bundledFaces(css)
         const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -178,9 +211,9 @@ export function rendererBundlePlugin(options: Omit<RendererBuildOptions, 'entry'
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 ${sdkMeta()}<title>${escape(options.title)}</title>
-<style>${preInitStyle}</style>
+${styleElement(fontsElement, faces)}<style>${preInitStyle}</style>
 <script>${preInitScript}</script>
-${css ? `<style>\n${inline(css, 'style')}</style>\n` : ''}</head>
+${styleElement('<style>\n', rest)}</head>
 <body>
 <div id="root"></div>
 <script>

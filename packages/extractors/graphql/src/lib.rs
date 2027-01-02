@@ -178,8 +178,15 @@ fn sources(cx: &Context, options: &Options) -> Result<Vec<Source>> {
             DEFAULT_PATHS.iter().map(|path| (*path).to_owned()).collect()
         }
     };
-    let exclude =
-        globs(Some(&json!(options.exclude)), "inputs.exclude").map_err(|error| crate::options::invalid("inputs.exclude", error))?;
+    globs(Some(&json!(options.exclude)), "inputs.exclude").map_err(|error| crate::options::invalid("inputs.exclude", error))?;
+    // Excluded as they are selected, by the files each glob matches as resolved ([`Context::glob_files`]).
+    let mut excluded = std::collections::BTreeSet::new();
+    for pattern in &options.exclude {
+        excluded.extend(
+            cx.glob_files(pattern, files)
+                .map_err(|error| crate::options::invalid("inputs.exclude", error))?,
+        );
+    }
     // The files each glob matches as its anchor does ([`Context::glob_files`]): beside the project too, where the scope
     // holds them, so a schema found present is one read.
     let mut selected = std::collections::BTreeSet::new();
@@ -190,7 +197,7 @@ fn sources(cx: &Context, options: &Options) -> Result<Vec<Source>> {
         );
     }
     let mut sources = vec![];
-    for file in selected.into_iter().filter(|file| !exclude.iter().any(|glob| glob.is_match(file))) {
+    for file in selected.into_iter().filter(|file| !excluded.contains(file)) {
         let text = cx.read_source(&file).map_err(|error| {
             failure::failing(
                 "A GraphQL file can't be read: leave it out with inputs.exclude, or make it a regular text file",

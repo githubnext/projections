@@ -214,4 +214,14 @@ fn a_policy_glob_beside_the_project_reads_what_it_finds() {
         read.iter().map(|source| source.label.as_str()).collect::<Vec<_>>(),
         ["../shared/policy.yaml"]
     );
+    // An exclusion is resolved as the inclusion is: the same glob, however it climbs, leaves out what it selects.
+    let glob = "../../packages/shared/*.yaml";
+    let selection = Sources::Selected {
+        helm: None,
+        kustomize: None,
+        paths: Some(vec![glob.to_owned()]),
+        exclude: vec![glob.to_owned()],
+    };
+    let (read, _) = sources(cx.root(), &files, &selection, &cx).unwrap();
+    assert!(read.is_empty());
 }

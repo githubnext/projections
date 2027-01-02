@@ -29,11 +29,11 @@ fn a_manifest_glob_beside_the_project_reads_what_it_finds() {
         std::fs::create_dir_all(root.join(file).parent().unwrap()).unwrap();
         std::fs::write(root.join(file), text).unwrap();
     }
-    let extract = |paths: &str| {
+    let extract_with = |paths: &str, exclude: &[&str]| {
         let request = serde_json::json!({
             "protocolVersion": 0,
             "projection": {"id": "resources", "definition": {"id": "resources", "extractor": "kubernetes-resources",
-                "inputs": {"paths": [paths]}}},
+                "inputs": {"paths": [paths], "exclude": exclude}}},
             "repository": {"mode": "materialized", "root": &root, "project": "packages/app",
                 "revision": {"kind": "commit", "ref": "HEAD", "commit": "c", "dirty": false}},
             "capabilities": {"trusted": false, "network": false},
@@ -41,11 +41,15 @@ fn a_manifest_glob_beside_the_project_reads_what_it_finds() {
         let cx = projections_extractor_sdk::Context::new("kubernetes-resources", request).unwrap();
         projections_extractor_sdk::testing::extract(&cx, |cx| projections_extractor_kubernetes::collect(cx, defaults))
     };
+    let extract = |paths: &str| extract_with(paths, &[]);
     let beside = extract("../shared/*.yaml");
     // A chart's templates beside the project are told as the project's are: skipped, not read as manifests.
     let charted = extract("../shared/**/*.yaml");
     // However the glob spells its climb: the chart is told by the files its resolved path holds.
     let spelled = extract("./../shared/chart/templates/*.yaml");
+    // An exclusion is resolved as the inclusion is: the same glob, however it climbs, leaves out what it selects.
+    let glob = "../../packages/shared/*.yaml";
+    let excluded = extract_with(glob, &[glob]);
     std::fs::remove_dir_all(&root).unwrap();
     // Present, and read: never manifests found but left unread.
     let beside = beside.unwrap();
@@ -63,4 +67,6 @@ fn a_manifest_glob_beside_the_project_reads_what_it_finds() {
         spelled["metadata"]["limitations"].to_string().contains("Helm charts' templates"),
         "{spelled}"
     );
+    let excluded = excluded.unwrap();
+    assert_eq!(excluded["metadata"]["objects"], 0, "{excluded}");
 }

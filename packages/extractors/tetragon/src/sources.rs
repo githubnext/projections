@@ -158,14 +158,19 @@ pub fn sources(root: &Path, files: &[String], selection: &Sources, cx: &Context)
             cx.subject_matches_any(DEFAULT_PATHS, files)?,
         ),
     };
-    let exclude = globs(Some(&json!(exclude)), "inputs.exclude").map_err(|error| invalid("inputs.exclude", &error))?;
+    globs(Some(&json!(exclude)), "inputs.exclude").map_err(|error| invalid("inputs.exclude", &error))?;
+    // Excluded as they are selected, by the files each glob matches as resolved ([`Context::glob_files`]).
+    let mut excluded = std::collections::BTreeSet::new();
+    for pattern in exclude {
+        excluded.extend(cx.glob_files(pattern, files).map_err(|error| invalid("inputs.exclude", &error))?);
+    }
     // The files each glob matches as its anchor does ([`Context::glob_files`]): beside the project too, where the scope
     // holds them, so a policy set found present is one read.
     let mut matched = std::collections::BTreeSet::new();
     for pattern in &include {
         matched.extend(cx.glob_files(pattern, files).map_err(|error| invalid("inputs.paths", &error))?);
     }
-    matched.retain(|file| !exclude.iter().any(|glob| glob.is_match(file)));
+    matched.retain(|file| !excluded.contains(file));
     for file in matched {
         let text = cx.read_source(&file).map_err(|error| {
             failing(

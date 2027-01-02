@@ -95,6 +95,14 @@ fn a_workflow_glob_beside_the_project_selects_what_it_finds() {
     let found = workflow_files(&cx, Some(&["../app/docs/*.md".to_owned()]), &[]).unwrap();
     assert_eq!(found, ["docs/notes.md"]);
     assert_eq!(cx.missing_inputs(), ["../app/docs/*.md"]);
+    // An exclusion is resolved as the inclusion is: the same glob, however it climbs, leaves out what it selects.
+    let glob = "../../packages/shared/.github/workflows/*.md";
+    let cx = context(glob);
+    assert!(
+        workflow_files(&cx, Some(&[glob.to_owned()]), &[glob.to_owned()])
+            .unwrap()
+            .is_empty()
+    );
     // A path the declared scope doesn't hold is an error, as any subject anchor outside it is.
     let path = "../shared/.github/workflows/triage.md";
     let cx = scoped(path, Some(vec!["packages/app"]));

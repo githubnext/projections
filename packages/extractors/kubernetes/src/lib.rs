@@ -163,7 +163,12 @@ fn manifests(cx: &Context, options: &Options) -> Result<(Vec<Manifest>, Vec<Stri
             DEFAULT_PATHS.iter().map(|path| (*path).to_owned()).collect()
         }
     };
-    let exclude = compiled(&options.exclude).map_err(|error| options::invalid_exclude(&error))?;
+    compiled(&options.exclude).map_err(|error| options::invalid_exclude(&error))?;
+    // Excluded as they are selected, by the files each glob matches as resolved ([`Context::glob_files`]).
+    let mut excluded = std::collections::BTreeSet::new();
+    for pattern in &options.exclude {
+        excluded.extend(cx.glob_files(pattern, files).map_err(|error| options::invalid_exclude(&error))?);
+    }
     // The files each glob matches as its anchor does ([`Context::glob_files`]): beside the project too, where the scope
     // holds them, so manifests found present are read. A chart beside the project is told by the files around them.
     let mut selected = std::collections::BTreeSet::new();
@@ -182,7 +187,7 @@ fn manifests(cx: &Context, options: &Options) -> Result<(Vec<Manifest>, Vec<Stri
         listed.extend(cx.glob_files(&format!("{}**", "../".repeat(climbs)), files)?);
     }
     let mut templates = 0;
-    for file in selected.iter().filter(|file| !exclude.iter().any(|glob| glob.is_match(file))) {
+    for file in selected.iter().filter(|file| !excluded.contains(*file)) {
         if in_chart_templates(file, &listed) {
             templates += 1;
             continue;

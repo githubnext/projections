@@ -27,16 +27,21 @@ fn a_schema_glob_beside_the_project_reads_what_it_finds() {
         std::fs::create_dir_all(root.join(file).parent().unwrap()).unwrap();
         std::fs::write(root.join(file), text).unwrap();
     }
-    let request = serde_json::json!({
-        "protocolVersion": 0,
-        "projection": {"id": "api", "definition": {"id": "api", "extractor": "graphql-schema",
-            "inputs": {"paths": ["../shared/*.graphql"]}}},
-        "repository": {"mode": "materialized", "root": &root, "project": "packages/app",
-            "revision": {"kind": "commit", "ref": "HEAD", "commit": "c", "dirty": false}},
-        "capabilities": {"trusted": false, "network": false},
-    });
-    let cx = projections_extractor_sdk::Context::new("graphql-schema", request).unwrap();
-    let extraction = projections_extractor_sdk::testing::extract(&cx, |cx| projections_extractor_graphql::collect(cx, defaults));
+    let extract = |inputs: serde_json::Value| {
+        let request = serde_json::json!({
+            "protocolVersion": 0,
+            "projection": {"id": "api", "definition": {"id": "api", "extractor": "graphql-schema", "inputs": inputs}},
+            "repository": {"mode": "materialized", "root": &root, "project": "packages/app",
+                "revision": {"kind": "commit", "ref": "HEAD", "commit": "c", "dirty": false}},
+            "capabilities": {"trusted": false, "network": false},
+        });
+        let cx = projections_extractor_sdk::Context::new("graphql-schema", request).unwrap();
+        projections_extractor_sdk::testing::extract(&cx, |cx| projections_extractor_graphql::collect(cx, defaults))
+    };
+    let extraction = extract(serde_json::json!({"paths": ["../shared/*.graphql"]}));
+    // An exclusion is resolved as the inclusion is: the same glob, however it climbs, leaves out what it selects.
+    let glob = "../../packages/shared/*.graphql";
+    let excluded = extract(serde_json::json!({"paths": [glob], "exclude": [glob]}));
     std::fs::remove_dir_all(&root).unwrap();
     let extraction = extraction.unwrap();
     // Present, and read: never a schema found but left unread.
@@ -46,4 +51,6 @@ fn a_schema_glob_beside_the_project_reads_what_it_finds() {
         serde_json::json!(["../shared/schema.graphql"]),
         "{extraction}"
     );
+    let excluded = excluded.unwrap();
+    assert_eq!(excluded["metadata"]["files"], serde_json::json!([]), "{excluded}");
 }

@@ -271,7 +271,7 @@ pub fn workflow_files(cx: &Context, paths: Option<&[String]>, exclude: &[String]
         }
         None => DEFAULT_PATHS.iter().map(|pattern| (*pattern).to_owned()).collect(),
     };
-    let exclude = globs(Some(&json!(exclude)), "inputs.exclude").map_err(|error| options::invalid_exclude(&error))?;
+    globs(Some(&json!(exclude)), "inputs.exclude").map_err(|error| options::invalid_exclude(&error))?;
     globs(Some(&json!(patterns)), "inputs.paths").map_err(|error| options::invalid_paths(&error))?;
     let files = cx.files()?;
     // The files each glob matches as its anchor does ([`Context::glob_files`]): beside the project too, where the scope
@@ -280,10 +280,15 @@ pub fn workflow_files(cx: &Context, paths: Option<&[String]>, exclude: &[String]
     for pattern in &patterns {
         candidates.extend(cx.glob_files(pattern, files)?);
     }
+    // Excluded as they are selected, by the files each glob matches as resolved ([`Context::glob_files`]).
+    let mut excluded = BTreeSet::new();
+    for pattern in exclude {
+        excluded.extend(cx.glob_files(pattern, files).map_err(|error| options::invalid_exclude(&error))?);
+    }
     let selected: Vec<String> = candidates
         .into_iter()
         .filter(|file| selectable(file))
-        .filter(|file| !exclude.iter().any(|glob| glob.is_match(file)))
+        .filter(|file| !excluded.contains(file))
         .collect();
     // The subject is the workflows: markdown that is none (documentation, shared components) leaves them absent. A
     // file that can't be read counts, so reading it fails as it would without this check.

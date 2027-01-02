@@ -33,6 +33,11 @@
       "error": "a guarantee is named by lowercase words joined by hyphens, as `typescript-public-api` and `internal-stripped` are, not `prisma` and `tables--read`"
     },
     {
+      "id": "a-name-that-starts-with-a-digit-is-not-valid",
+      "guarantee": ["prisma", "2-tables"],
+      "error": "a guarantee is named by lowercase words joined by hyphens, as `typescript-public-api` and `internal-stripped` are, not `prisma` and `2-tables`"
+    },
+    {
       "id": "stages-that-declare-nothing-compose-as-they-always-have",
       "stages": ["tables", "uses"],
       "operations": [["after", "tables", ["mine"]]],

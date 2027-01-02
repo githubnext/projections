@@ -109,13 +109,16 @@ impl<S: State> Clone for Guarantee<S> {
 }
 
 impl<S: State> Guarantee<S> {
-    /// The guarantee `name` of the extractor `extractor`, each lowercase words joined by hyphens
-    /// (`typescript-public-api`, `internal-stripped`), without a check. Fails, with the SDK contract's words, when one
+    /// The guarantee `name` of the extractor `extractor`, each lowercase words joined by hyphens and starting with a
+    /// letter (`typescript-public-api`, `internal-stripped`), as a stage's namespace and name are, without a check. Fails, with the SDK contract's words, when one
     /// isn't.
     pub fn try_new(extractor: &str, name: &str) -> Result<Self> {
+        // As a stage's namespace and name are: lowercase words joined by hyphens, the first starting with a letter.
         let words = |text: &str| {
-            text.split('-')
-                .all(|word| !word.is_empty() && word.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()))
+            text.starts_with(|c: char| c.is_ascii_lowercase())
+                && text
+                    .split('-')
+                    .all(|word| !word.is_empty() && word.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()))
         };
         if !words(extractor) || !words(name) {
             bail!("{}", say(messages::GUARANTEE_NAME, &[("extractor", extractor), ("name", name)]));

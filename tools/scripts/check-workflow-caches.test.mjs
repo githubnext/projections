@@ -143,6 +143,11 @@ test('a job a pull request runs restores caches and saves none: a cache action o
   ])
   assert.deepEqual(messages('gradle/actions/setup-gradle', {'cache-write-only': true, 'cache-disabled': true}), [])
   assert.deepEqual(messages('actions/checkout', {}), [])
+  // setup-java saves nothing read-only.
+  assert.deepEqual(messages('actions/setup-java', {cache: 'maven', 'cache-jdk': false, 'cache-read-only': true}), [])
+  assert.deepEqual(messages('actions/setup-java', {cache: 'maven', 'cache-jdk': false}), [
+    'actions/setup-java saves its cache on a pull request',
+  ])
 })
 
 test("pull request workflows' jobs are checked into their composite actions, and a step or job kept off pull requests passes", () => {
@@ -200,6 +205,9 @@ test('an expression is off on pull requests only where every branch is', () => {
   assert.equal(offOnPullRequests(expression(`!(${guard})`)), false)
   assert.equal(offOnPullRequests(expression("github.event_name == 'pull_request'")), false)
   assert.equal(offOnPullRequests(expression(`(${guard} || inputs.save) && true`)), false)
+  assert.equal(offOnPullRequests(expression(`'x && github.event_name != "pull_request" && y'`)), false)
+  assert.equal(offOnPullRequests(expression("'x && github.event_name != ''pull_request'' && y'")), false)
+  assert.equal(offOnPullRequests(expression('github.event_name != "pull_request"')), false)
   assert.equal(offOnPullRequests('npm'), false)
   assert.equal(offOnPullRequests(true), false)
 })

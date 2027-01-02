@@ -3,17 +3,21 @@
 // restores: such a job restores main's caches (actions/cache/restore) and saves none.
 import {isCacheAction, setups} from './setups.mjs'
 
-/** What keeps a term off on a pull request: it holds only away from one, or only on the default branch. */
-const GUARDS = [/^github\.event_name ?!= ?['"]pull_request['"]$/u, /^github\.ref ?== ?['"]refs\/heads\/main['"]$/u]
+/**
+ * What keeps a term off on a pull request: it holds only away from one, or only on the default branch. Actions
+ * expressions quote strings in single quotes only.
+ */
+const GUARD = /github\.event_name ?!= ?'pull_request'|github\.ref ?== ?'refs\/heads\/main'/gu
 
-/** A term that is falsy wherever it is: `false`, or an empty string. */
-const FALSY = /^(?:false|''|"")$/u
+/** A term that is falsy wherever it is: `false`, or the empty string. */
+const FALSY = /^(?:false|empty)$/u
 
 /**
  * Whether the expression `text` is off on a pull request, read conservatively: every `||` branch is falsy there, a
- * falsy literal or a chain of `&&` terms one of which is a guard (`GUARDS`). Anything it can't read so, a negation,
- * a parenthesized group or a branch without a guard, isn't: `github.event_name != 'pull_request' || true` caches on
- * every pull request. The node action's `github.event_name != 'pull_request' && 'npm' || ''` is off.
+ * falsy literal or a chain of `&&` terms one of which is a guard (`GUARD`). Anything it can't read so, a negation,
+ * a parenthesized group, a double quote or a branch without a guard, isn't: `github.event_name != 'pull_request' ||
+ * true` caches on every pull request, and a guard inside a string literal guards nothing. The node action's
+ * `github.event_name != 'pull_request' && 'npm' || ''` is off.
  */
 export function offOnPullRequests(text) {
   if (text === false) return true
@@ -23,15 +27,19 @@ export function offOnPullRequests(text) {
     .replace(/^\$\{\{(.*)\}\}$/su, '$1')
     .replaceAll(/\s+/gu, ' ')
     .trim()
+    // Each guard, then each string literal, becomes one token, so no operator inside a literal splits it.
+    .replaceAll(GUARD, 'guard')
+    .replaceAll("''", 'empty')
+    .replaceAll(/'[^']*'/gu, 'literal')
     // A call whose arguments hold no operator or group, such as cancelled() or contains(inputs.part, 'upgrade'), is one
     // term of its chain.
     .replaceAll(/[A-Za-z_][\w.]*\([^()!&|]*\)/gu, 'call')
-  // A negation of anything but such a call, or a parenthesized group, is read as on.
-  if (/!(?!=|call)/u.test(expression) || /[()]/u.test(expression)) return false
+  // A negation of anything but such a call, a parenthesized group, or a quote Actions doesn't read, is read as on.
+  if (/!(?!=|call)/u.test(expression) || /[()"']/u.test(expression)) return false
   return expression
     .split('||')
     .map(branch => branch.trim())
-    .every(branch => FALSY.test(branch) || branch.split('&&').some(term => GUARDS.some(guard => guard.test(term.trim()))))
+    .every(branch => FALSY.test(branch) || branch.split('&&').some(term => term.trim() === 'guard'))
 }
 
 /**
@@ -71,7 +79,7 @@ export function pullRequestSaves(name, inputs = {}, gated = false) {
     ]
   }
   const setup = Object.hasOwn(setups, name) ? setups[name] : undefined
-  if (setup === undefined) return []
+  if (setup === undefined || savesNothing(name, inputs)) return []
   const problem = (key, change) => ({input: key, message: `${name} saves its cache on a pull request: ${change}`})
   // An input whose default saves a cache, left as it is or set on: the setups table's `off` value turns it off.
   const byDefault = Object.entries(SAVES_BY_DEFAULT[name] ?? {}).flatMap(([name_, expected]) => {
@@ -117,4 +125,12 @@ function gradleSaves(inputs, problem) {
     ...(readOnly.value === undefined || literally(readOnly.value, true) ? [] : [problem(readOnly.key, 'leave cache-read-only out')]),
     ...(writeOnly.value === undefined || literally(writeOnly.value, false) ? [] : [problem(writeOnly.key, 'leave cache-write-only out')]),
   ]
+}
+
+/**
+ * Whether the setup action `name` restores its cache and saves none, as `inputs` say: setup-java 6.3.0 skips every save
+ * with `cache-read-only: true`.
+ */
+function savesNothing(name, inputs) {
+  return name === 'actions/setup-java' && literally(input(inputs, 'cache-read-only').value, true)
 }

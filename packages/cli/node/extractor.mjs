@@ -5062,25 +5062,29 @@ var Context = class {
     for (const {steps: _steps, run: _run, ...entry} of this.startingPoints.values()) this.graph.entity(entry)
   }
 }
+/** Throws when a stage of `stages` has no name, or two have one name. */
+function named(stages) {
+  const names = /* @__PURE__ */ new Set()
+  for (const stage of stages) {
+    const name = stage.name
+    if (typeof name !== 'string' || !name) throw new Error('A stage needs a name')
+    if (names.has(stage.name))
+      throw new Error(
+        say('stageDuplicate', {
+          name: stage.name,
+          stages: stages.map(each => each.name).join(', '),
+        }),
+      )
+    names.add(stage.name)
+  }
+}
 /** Immutable, ordered named stages. */
 var Pipeline = class Pipeline {
   /** Its stages, in the order they run. */
   stages
   /** A pipeline of `stages`, in order; throws when two have one name. */
   constructor(stages = []) {
-    const names = /* @__PURE__ */ new Set()
-    for (const stage of stages) {
-      const name = stage.name
-      if (typeof name !== 'string' || !name) throw new Error('A stage needs a name')
-      if (names.has(stage.name))
-        throw new Error(
-          say('stageDuplicate', {
-            name: stage.name,
-            stages: stages.map(each => each.name).join(', '),
-          }),
-        )
-      names.add(stage.name)
-    }
+    named(stages)
     this.stages = Object.freeze(
       stages.map(stage => {
         const {name, run, gives = [], needs = []} = stage
@@ -5117,12 +5121,13 @@ var Pipeline = class Pipeline {
     return new Pipeline([...this.stages.slice(0, index), ...add, ...this.stages.slice(index)])
   }
   /**
-   * A new pipeline with `stage` in place of the one named `name`; throws when it has no such stage, or when `stage`
-   * doesn't give each guarantee the one it replaces gave. A guarantee `stage` gives without a check keeps the replaced
+   * A new pipeline with `stage` in place of the one named `name`; throws when it has no such stage, when `stage` has
+   * another stage's name, or else when it doesn't give each guarantee the one it replaces gave. A guarantee `stage` gives without a check keeps the replaced
    * stage's.
    */
   replace(name, stage) {
     const index = this.index(name, 'in place of')
+    named([...this.stages.slice(0, index), stage, ...this.stages.slice(index + 1)])
     const replacement = this.stages[index] ? kept(this.stages[index], stage) : stage
     return new Pipeline([...this.stages.slice(0, index), replacement, ...this.stages.slice(index + 1)])
   }

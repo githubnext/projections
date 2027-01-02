@@ -258,6 +258,20 @@ export interface Stage<Analysis, Step = never> {
   readonly needs?: readonly GuaranteeName[]
 }
 
+/** Throws when a stage of `stages` has no name, or two have one name. */
+function named(stages: readonly {readonly name: string}[]): void {
+  const names = new Set<string>()
+  for (const stage of stages) {
+    // A JavaScript caller's stage may have no name, which the type rules out.
+    const name: unknown = stage.name
+    if (typeof name !== 'string' || !name) throw new Error('A stage needs a name')
+    if (names.has(stage.name)) {
+      throw new Error(say('stageDuplicate', {name: stage.name, stages: stages.map(each => each.name).join(', ')}))
+    }
+    names.add(stage.name)
+  }
+}
+
 /** Immutable, ordered named stages. */
 export class Pipeline<Analysis, Step = never> {
   /** Its stages, in the order they run. */
@@ -265,16 +279,7 @@ export class Pipeline<Analysis, Step = never> {
 
   /** A pipeline of `stages`, in order; throws when two have one name. */
   constructor(stages: readonly Stage<Analysis, Step>[] = []) {
-    const names = new Set<string>()
-    for (const stage of stages) {
-      // A JavaScript caller's stage may have no name, which the type rules out.
-      const name: unknown = stage.name
-      if (typeof name !== 'string' || !name) throw new Error('A stage needs a name')
-      if (names.has(stage.name)) {
-        throw new Error(say('stageDuplicate', {name: stage.name, stages: stages.map(each => each.name).join(', ')}))
-      }
-      names.add(stage.name)
-    }
+    named(stages)
     this.stages = Object.freeze(
       stages.map(stage => {
         const {name, run, gives = [], needs = []} = stage
@@ -310,12 +315,14 @@ export class Pipeline<Analysis, Step = never> {
   }
 
   /**
-   * A new pipeline with `stage` in place of the one named `name`; throws when it has no such stage, or when `stage`
-   * doesn't give each guarantee the one it replaces gave. A guarantee `stage` gives without a check keeps the replaced
+   * A new pipeline with `stage` in place of the one named `name`; throws when it has no such stage, when `stage` has
+   * another stage's name, or else when it doesn't give each guarantee the one it replaces gave. A guarantee `stage` gives without a check keeps the replaced
    * stage's.
    */
   replace(name: StageName, stage: Stage<Analysis, Step>): Pipeline<Analysis, Step> {
     const index = this.index(name, 'in place of')
+    // A name the replacement repeats is the composition's failure before any guarantee it drops.
+    named([...this.stages.slice(0, index), stage, ...this.stages.slice(index + 1)])
     const replacement = this.stages[index] ? kept(this.stages[index], stage) : stage
     return new Pipeline([...this.stages.slice(0, index), replacement, ...this.stages.slice(index + 1)])
   }

@@ -58,6 +58,14 @@ impl Runner {
         self.rules_source_in(&revision, id)
     }
 
+    /// The rules a projection has at `reference`, as [`Runner::rules_source`] reads them, without reading its tests
+    /// (`tests` is `None`): for enforcing the rules, which a tests file that can't be read mustn't stop.
+    pub fn rules_alone(&self, reference: &str, id: &str) -> Result<Option<RulesSource>> {
+        let paths = candidates(id);
+        let revision = self.capture_paths(reference, Some(&paths))?;
+        self.read_rules(&revision, id, false)
+    }
+
     /// The rules each of `ids` has at `reference`, as [`Runner::rules_source`] reads them, from one capture of
     /// every one's candidate paths (one working-tree scan, however many projections), or why each can't be read.
     pub fn rules_sources(&self, reference: &str, ids: &[String]) -> Result<Vec<(String, Result<Option<RulesSource>>)>> {
@@ -127,6 +135,11 @@ impl Runner {
     /// The rules `id` has in `revision`, or, when they can't be read, an
     /// [`UnreadableRules`] that says which file.
     pub(super) fn rules_source_in(&self, revision: &Revision, id: &str) -> Result<Option<RulesSource>> {
+        self.read_rules(revision, id, true)
+    }
+
+    /// The rules `id` has in `revision`, with its tests when `with_tests`, or an [`UnreadableRules`].
+    fn read_rules(&self, revision: &Revision, id: &str, with_tests: bool) -> Result<Option<RulesSource>> {
         let present: Vec<String> = candidates(id).into_iter().filter(|path| revision.files.contains(path)).collect();
         let (tests, rules): (Vec<&String>, Vec<&String>) = present.iter().partition(|path| layout::is_rule_tests(path));
         // A rules file's path, from a rules or tests file's.
@@ -163,6 +176,7 @@ impl Runner {
             text: read(path).map_err(unreadable)?,
             tests: tests
                 .first()
+                .filter(|_| with_tests)
                 .map(|tests| Ok::<_, anyhow::Error>(((*tests).clone(), read(tests).map_err(unreadable)?)))
                 .transpose()?,
         }))

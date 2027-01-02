@@ -14,6 +14,11 @@ use super::constants::{
     CI, GITHUB_ACTIONS, HOME_VARIABLES, KEPT_LOGS, LOG_NAME_ATTEMPTS, LOG_RETENTION, LOGS_DIRECTORY, NOT_CI, NOTHING_ON_STDERR,
 };
 
+/// Whether the CLI runs in CI, as the environment says ([`in_ci`]).
+pub fn running_in_ci() -> bool {
+    in_ci(|name| std::env::var(name).ok())
+}
+
 /// Whether the CLI runs in CI, as `variable` says: in a GitHub Actions job ([`GITHUB_ACTIONS`], or the variables the
 /// run's log is linked with, [`super::shared::run_log`]), or with [`CI`] set to anything but a value that says it isn't.
 pub(super) fn in_ci(variable: impl Fn(&str) -> Option<String>) -> bool {

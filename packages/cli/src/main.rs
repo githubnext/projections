@@ -2,7 +2,7 @@ use anyhow::{Context, Result};
 use clap::{CommandFactory, Parser, Subcommand, error::ErrorKind};
 use projections_cli::commands::{
     self, Adopt, Bookmark, Cache, Canvas, Check, Compare, Doctor, Enforce, Explore, Extractor, Init, List, Mcp, Migrate, Prepare,
-    PullRequest, Reported, Serve, Show, Tokens, Validate, View, ViewCommand, Workspace, output,
+    PullRequest, Reported, Serve, Show, Test, Tokens, Validate, View, ViewCommand, Workspace, output,
 };
 use projections_cli::{assets, diagnostics, help_text, scaffold};
 use std::{
@@ -21,6 +21,7 @@ Get started:
 Build a projection of your codebase:
   init        Scaffold a projection, or add a part to one, and the agent skill
   check       Verify projections end to end: extraction, comparison and renderer checks
+  test        Run projections' tests: comparator and rule tests, extractors and renderers
   enforce     Enforce projections' structural rules on one revision: rules files beside their definitions
   doctor      Show what this checkout needs to run its projections, running nothing
   migrate     Move projections in the flat layout, no longer read, into their own folders
@@ -92,6 +93,8 @@ enum Commands {
     Init(Init),
     /// Verify projections end to end: extraction, comparison and renderer checks
     Check(Check),
+    /// Run projections' tests: comparator and rule tests, extractors and renderers
+    Test(Test),
     /// Enforce projections' structural rules on one revision: rules files beside their definitions
     Enforce(Enforce),
     /// Move projections in the flat layout, no longer read, into their own folders
@@ -213,6 +216,7 @@ fn help(topic: &[String], all: bool) -> Result<()> {
 fn gave_trust(command: &Commands) -> bool {
     match command {
         Commands::Check(Check { execution, .. })
+        | Commands::Test(Test { execution, .. })
         | Commands::Enforce(Enforce { execution, .. })
         | Commands::Prepare(Prepare { execution, .. })
         | Commands::Show(Show { execution, .. })
@@ -233,6 +237,7 @@ fn wants_json(command: &Commands) -> bool {
         Commands::Show(args) => args.format.json || args.format.output.is_some(),
         Commands::Compare(args) => args.format.json || args.format.output.is_some(),
         Commands::Check(args) => args.json,
+        Commands::Test(args) => args.json,
         Commands::Enforce(args) => args.format.json || args.format.output.is_some(),
         Commands::Doctor(args) => args.json,
         Commands::Prepare(args) => args.json,
@@ -368,6 +373,7 @@ async fn run(directory: &Path, command: Commands) -> Result<()> {
     match command {
         Commands::Init(args) => commands::init(directory, args),
         Commands::Check(args) => commands::check(directory, args).await,
+        Commands::Test(args) => commands::test(directory, args).await,
         Commands::Enforce(args) => commands::enforce(directory, args).await,
         Commands::Doctor(args) => commands::doctor(directory, args),
         Commands::Prepare(args) => commands::prepare(directory, args),

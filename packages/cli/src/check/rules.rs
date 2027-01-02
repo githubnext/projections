@@ -8,9 +8,26 @@ use serde_json::{Value, json};
 const TESTS: (&str, &str) = ("rule-tests", "Rule tests");
 const RULES: (&str, &str) = ("rules", "Structural rules");
 
-/// The rule tests and structural rules steps of a projection with a rules file; none without one.
-pub(super) fn steps(runner: &Runner, id: &str, extraction: Option<&Value>, narrowed: Option<&str>) -> Vec<Value> {
-    let source = match runner.rules_source("working-tree", id) {
+/// Which of a projection's rules steps run.
+pub(super) struct Parts {
+    /// The rule tests (`projections test rules`).
+    pub(super) tests: bool,
+    /// Enforcing the rules on the extraction (`projections test extractors`).
+    pub(super) enforce: bool,
+}
+
+/// The rule tests and structural rules steps of a projection with a rules file, as `parts` selects; none without one.
+pub(super) fn steps(runner: &Runner, id: &str, extraction: Option<&Value>, parts: Parts, narrowed: Option<&str>) -> Vec<Value> {
+    if !parts.tests && !parts.enforce {
+        return Vec::new();
+    }
+    // Enforcing alone never reads the tests, so a tests file that can't be read doesn't stop it.
+    let read = if parts.tests {
+        runner.rules_source("working-tree", id)
+    } else {
+        runner.rules_alone("working-tree", id)
+    };
+    let source = match read {
         Ok(Some(source)) => source,
         Ok(None) => return Vec::new(),
         Err(error) => {
@@ -20,10 +37,20 @@ pub(super) fn steps(runner: &Runner, id: &str, extraction: Option<&Value>, narro
             return vec![value];
         }
     };
-    if let Some(reason) = narrowed {
-        return vec![step(TESTS.0, TESTS.1, "skip", reason), step(RULES.0, RULES.1, "skip", reason)];
+    let mut steps = Vec::new();
+    if parts.tests {
+        steps.push(match narrowed {
+            Some(reason) => step(TESTS.0, TESTS.1, "skip", reason),
+            None => tests(&source),
+        });
     }
-    vec![tests(&source), enforce(runner, id, &source, extraction)]
+    if parts.enforce {
+        steps.push(match narrowed {
+            Some(reason) => step(RULES.0, RULES.1, "skip", reason),
+            None => enforce(runner, id, &source, extraction),
+        });
+    }
+    steps
 }
 
 fn tests(source: &runtime::RulesSource) -> Value {

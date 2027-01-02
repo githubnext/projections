@@ -181,6 +181,58 @@ export const CliCheckSchema = define(
   ),
 )
 
+/** The JSON Schema of `projections.test`, what `projections test --json` prints. */
+export const CliTestSchema = define(
+  'cli/test',
+  undefined,
+  Document(
+    'projections.test',
+    {
+      ok: Type.Boolean(),
+      kinds: Type.Array(Type.Enum(['comparators', 'rules', 'extractors', 'renderers']), {
+        description: 'The kinds of test that ran: those named on the command line, or every one.',
+      }),
+      suites: Type.Optional(
+        Type.Array(CheckStepSchema, {
+          description:
+            'With the comparators kind and no projection named, the comparator test files no projection uses, each run alone as a comparator tests step titled with its path.',
+        }),
+      ),
+      projections: Type.Array(
+        Type.Union([
+          define(
+            'cli/test',
+            'projection',
+            Closed(
+              {id: Identifier, title: Type.String(), ok: Type.Boolean(), steps: Type.Array(CheckStepSchema)},
+              {description: 'A projection tested: each step its kinds ran.'},
+            ),
+          ),
+          define(
+            'cli/test',
+            'invalidProjection',
+            Closed(
+              {
+                id: Type.String(),
+                title: Type.String(),
+                path: Type.String(),
+                ok: Type.Literal(false),
+                steps: Type.Array(CheckStepSchema),
+                diagnostics: Type.Array(DefinitionDiagnosticSchema),
+              },
+              {description: 'A definition file that failed to load.'},
+            ),
+          ),
+        ]),
+      ),
+    },
+    {
+      description:
+        "Projections' tests run: comparator and rule tests, extractors and renderers, of the kinds named (`projections test --json`).",
+    },
+  ),
+)
+
 // Environment ----------------------------------------------------------------------------------------------------
 
 const Strategy = Type.Enum(['fresh', 'worktree', 'clone', 'sparse', 'none'])

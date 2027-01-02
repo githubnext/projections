@@ -409,6 +409,251 @@ fn revision_cases_extract_with_the_working_tree_definition() {
     }
 }
 
+/// `projections test`, outside CI unless `ci`: its `projections.test` document, or what it printed when it failed
+/// before writing one, and whether it succeeded.
+fn test_command(root: &Path, args: &[&str], ci: bool) -> (Value, String, bool) {
+    let mut command = crate::support::projections();
+    command
+        .arg("test")
+        .args(args)
+        .current_dir(root)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null");
+    for variable in ["CI", "GITHUB_ACTIONS", "GITHUB_RUN_ID"] {
+        command.env_remove(variable);
+    }
+    if ci {
+        command.env("CI", "true");
+    }
+    let output = command.output().unwrap();
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    (
+        serde_json::from_slice(&output.stdout).unwrap_or(Value::Null),
+        text,
+        output.status.success(),
+    )
+}
+
+fn step_ids(report: &Value) -> Vec<String> {
+    report["projections"][0]["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|step| step["id"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[test]
+fn test_runs_only_the_kinds_it_names() {
+    let directory = repository();
+    let root = directory.path();
+    fs::write(root.join("tools/priority.comparator.test.yaml"), TESTS).unwrap();
+    // Only comparator tests: nothing is extracted, so an extractor that can't run doesn't matter.
+    let (report, text, ok) = test_command(root, &["comparators", "-p", "deps", "--update", "--json"], false);
+    assert!(ok, "{text}");
+    assert_eq!(report["format"], "projections.test");
+    assert_eq!(report["kinds"], json!(["comparators"]));
+    assert_eq!(step_ids(&report), ["definition", "comparator-tests"]);
+    assert_eq!(
+        report["projections"][0]["steps"][1]["written"],
+        json!(["tools/snapshots/plain.json"])
+    );
+    let (_, text, ok) = test_command(root, &["comparators", "-p", "deps"], false);
+    assert!(ok && text.ends_with("All tests passed.\n"), "{text}");
+    // Without -p, the comparator test files no projection uses run too, each alone.
+    fs::copy(
+        root.join("tools/priority.comparator.yaml"),
+        root.join("tools/other.comparator.yaml"),
+    )
+    .unwrap();
+    fs::write(
+        root.join("tools/other.comparator.test.yaml"),
+        "format: projections.comparator-tests\nversion: 0\ncases:\n  - name: unchanged\n    before: fixtures/before.json\n    after: fixtures/before.json\n    expect: {count: {changes: 0}}\n",
+    )
+    .unwrap();
+    // A folder's plain comparator.yaml is found too, though the Inspector offers only projection folders' own.
+    fs::create_dir_all(root.join("tools/order")).unwrap();
+    fs::copy(
+        root.join("tools/priority.comparator.yaml"),
+        root.join("tools/order/comparator.yaml"),
+    )
+    .unwrap();
+    fs::write(
+        root.join("tools/order/comparator.test.yaml"),
+        "format: projections.comparator-tests\nversion: 0\ncases:\n  - name: unchanged\n    before: ../fixtures/before.json\n    after: ../fixtures/before.json\n    expect: {count: {changes: 0}}\n",
+    )
+    .unwrap();
+    let (report, text, _) = test_command(root, &["comparators", "--json"], false);
+    let titles: Vec<&str> = report["suites"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|suite| suite["title"].as_str())
+        .collect();
+    assert_eq!(
+        titles,
+        ["tools/order/comparator.test.yaml", "tools/other.comparator.test.yaml"],
+        "{text}"
+    );
+    assert!(
+        report["suites"].as_array().unwrap().iter().all(|suite| suite["status"] == "pass"),
+        "{text}"
+    );
+    fs::remove_dir_all(root.join("tools/order")).unwrap();
+    let (_, text, _) = test_command(root, &["comparators"], false);
+    assert!(
+        text.contains("Comparator tests no projection uses\n  pass tools/other.comparator.test.yaml: 1 case passes\n"),
+        "{text}"
+    );
+    let (report, _, _) = test_command(root, &["comparators", "-p", "deps", "--json"], false);
+    assert!(report.get("suites").is_none());
+    fs::remove_file(root.join("tools/other.comparator.test.yaml")).unwrap();
+    fs::remove_file(root.join("tools/other.comparator.yaml")).unwrap();
+    // Every kind: the extractors' steps and the renderer's run too.
+    let (report, _, _) = test_command(root, &["-p", "deps", "--no-browser", "--json"], false);
+    assert_eq!(report["kinds"], json!(["comparators", "rules", "extractors", "renderers"]));
+    let ids = step_ids(&report);
+    for id in ["extract", "comparator-tests", "renderer", "render"] {
+        assert!(ids.iter().any(|step| step == id), "{id}: {ids:?}");
+    }
+    let render = &report["projections"][0]["steps"].as_array().unwrap().last().unwrap().clone();
+    assert_eq!((&render["status"], &render["message"]), (&json!("skip"), &json!("--no-browser")));
+    // Renderer tests without a browser only build the renderer: nothing is extracted, so the broken extractor passes.
+    let (report, text, ok) = test_command(root, &["renderers", "-p", "deps", "--no-browser", "--json"], false);
+    assert!(ok, "{text}");
+    assert!(!step_ids(&report).iter().any(|id| id == "extract" || id == "compare"), "{text}");
+    // Naming only a renderer package's scenario narrows the renderer tests alone: the other kinds asked for still run.
+    let (report, text, _) = test_command(
+        root,
+        &["comparators", "renderers", "-p", "deps", "--scenario", "cards", "--json"],
+        false,
+    );
+    let tests = report["projections"][0]["steps"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{text}"))
+        .iter()
+        .find(|step| step["id"] == "comparator-tests")
+        .cloned()
+        .unwrap();
+    assert_eq!(tests["status"], "pass", "{tests}");
+    // --update writes snapshots only when the comparators kind is named.
+    let (_, text, ok) = test_command(root, &["-p", "deps", "--update"], false);
+    assert!(!ok);
+    assert!(
+        text.contains("--update writes comparator tests' snapshots, so name the comparators kind"),
+        "{text}"
+    );
+    // --from draws a saved extraction, which a run without a browser never reads.
+    let (_, text, ok) = test_command(root, &["renderers", "-p", "deps", "--from", "missing.json", "--no-browser"], false);
+    assert!(!ok && text.contains("cannot be used with"), "{text}");
+    // A flag whose kind the run leaves out says so, rather than doing nothing.
+    let (_, text, ok) = test_command(root, &["rules", "-p", "deps", "--only", "palette"], false);
+    assert!(!ok);
+    assert!(
+        text.contains("--only belongs to the renderers tests, which this run leaves out"),
+        "{text}"
+    );
+}
+
+#[test]
+fn test_runs_comparator_tests_in_a_repository_without_projections() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    git(root, &["init", "--template=", "--quiet"]);
+    fs::create_dir_all(root.join("tools/fixtures")).unwrap();
+    fs::copy(
+        format!("{EXAMPLE}/priority-order.comparator.yaml"),
+        root.join("tools/priority.comparator.yaml"),
+    )
+    .unwrap();
+    fs::copy(format!("{EXAMPLE}/fixtures/before.json"), root.join("tools/fixtures/before.json")).unwrap();
+    fs::write(
+        root.join("tools/priority.comparator.test.yaml"),
+        "format: projections.comparator-tests\nversion: 0\ncases:\n  - name: unchanged\n    before: fixtures/before.json\n    after: fixtures/before.json\n    expect: {count: {changes: 1}}\n",
+    )
+    .unwrap();
+    // Without commits too.
+    let (report, text, _) = test_command(root, &["comparators", "--json"], false);
+    assert_eq!(report["suites"][0]["status"], "fail", "{text}");
+    git(root, &["add", "."]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    // The suite runs, and fails, without a projection: no built-in one stands in.
+    let (report, text, ok) = test_command(root, &["comparators", "--json"], false);
+    assert!(!ok, "{text}");
+    assert_eq!(report["projections"], json!([]), "{text}");
+    assert_eq!(report["suites"][0]["status"], "fail", "{text}");
+    // Other kinds still need a projection.
+    let (_, text, ok) = test_command(root, &["rules"], false);
+    assert!(!ok && text.contains("This repository defines no projections yet"), "{text}");
+}
+
+#[cfg(unix)]
+#[test]
+fn in_ci_test_examines_only_the_commit_checked_out() {
+    let directory = repository();
+    let root = directory.path();
+    fs::write(
+        root.join("extract.sh"),
+        "cat >/dev/null\nprintf '%s' '{\"protocolVersion\":0,\"schema\":\"graph/v0\",\"entities\":[{\"id\":\"a\",\"kind\":\"item\",\"label\":\"A\"}],\"relationships\":[]}'\n",
+    )
+    .unwrap();
+    let definition = json!({"id": "deps", "renderer": "graph",
+        "extractor": {"command": ["/bin/sh", "extract.sh"], "sources": ["extract.sh"]},
+        "comparator": "tools/priority.comparator.yaml"});
+    crate::support::write(
+        root.join(".projections/deps/projection.json"),
+        serde_json::to_vec(&definition).unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        root.join("tools/priority.comparator.test.yaml"),
+        "format: projections.comparator-tests\nversion: 0\ncases:\n  - name: since HEAD\n    before: {revision: HEAD}\n    after: {revision: working-tree}\n    expect: {count: {changes: 0}}\n  - name: since the start\n    before: {revision: HEAD~1}\n    after: {revision: working-tree}\n    expect: {count: {changes: 0}}\n",
+    )
+    .unwrap();
+    git(root, &["add", "."]);
+    git(root, &["commit", "--quiet", "-m", "Extractor"]);
+    let cases = |ci: bool| {
+        let (report, text, _) = test_command(root, &["comparators", "-p", "deps", "--json"], ci);
+        assert_eq!(report["format"], "projections.test", "{text}");
+        report["projections"][0]["steps"][1]["cases"].clone()
+    };
+    // Outside CI, the earlier commit is extracted (with the working tree's program).
+    assert_eq!(cases(false)[1]["status"], "pass");
+    // In CI, HEAD is the commit checked out, and runs; the earlier commit is skipped, saying why.
+    let ci = cases(true);
+    assert_eq!(ci[0]["status"], "pass", "{ci}");
+    assert_eq!(ci[1]["status"], "skip", "{ci}");
+    let message = ci[1]["message"].as_str().unwrap();
+    assert!(
+        message.starts_with("In CI, projections test examines only the commit checked out (")
+            && message.contains("and HEAD~1 is ")
+            && message.ends_with("(decision 0203); the job that checks that commit out tests it"),
+        "{message}"
+    );
+    // HEAD runs on a copy once a tracked file differs from it, and the step says why.
+    fs::write(root.join("tools/fixtures/before.json"), "{}").unwrap();
+    let (report, text, _) = test_command(root, &["comparators", "-p", "deps", "--json"], true);
+    let details = report["projections"][0]["steps"][1]["details"].to_string();
+    assert!(
+        details.contains("HEAD: It ran on a copy") && details.contains("the checkout's tracked files differ from the commit"),
+        "{text}"
+    );
+    git(root, &["checkout", "--quiet", "--", "."]);
+    // --parity of another commit is skipped the same way.
+    let (report, text, _) = test_command(root, &["extractors", "-p", "deps", "--parity", "HEAD~1", "--json"], true);
+    let parity = report["projections"][0]["steps"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{text}"))
+        .iter()
+        .find(|step| step["id"] == "parity")
+        .cloned()
+        .unwrap();
+    assert_eq!(parity["status"], "skip", "{parity}");
+}
+
 /// A repository without commits has no definitions yet, so the tests beside its
 /// comparator files are still listed; once it has commits, definitions that
 /// can't be read fail the listing with why, rather than reading as none.

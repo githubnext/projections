@@ -34,6 +34,7 @@ domain schemas an extraction's `schema` field selects.
 | [CLI viewer screenshot](cli-screenshot-v1.md) | `https://schemas.projections.githubnext.com/cli/screenshot/v1.json` | The PNG `projections view screenshot --json` wrote, and what it shows. |
 | [CLI sweep line](cli-sweep-line.md) | `https://schemas.projections.githubnext.com/cli/sweep-line/v0.json` | One line of a streamed sweep (`projections explore --sweep --json-lines`). |
 | [CLI sweep](cli-sweep.md) | `https://schemas.projections.githubnext.com/cli/sweep/v0.json` | Each candidate and adopted projection tried on recent changes (`projections explore --sweep --json`). |
+| [CLI test](cli-test.md) | `https://schemas.projections.githubnext.com/cli/test/v0.json` | Projections' tests run: comparator and rule tests, extractors and renderers, of the kinds named (`projections test --json`). |
 | [CLI validation](cli-validation.md) | `https://schemas.projections.githubnext.com/cli/validation/v0.json` | A valid saved extraction, comparison or scenarios document (`projections validate --json`). |
 | [CLI viewer](cli-view.md) | `https://schemas.projections.githubnext.com/cli/view/v0.json` | What the viewer shows and what the person selected (`projections view show\|current\|refresh --json`). |
 | [CLI workspace clean](cli-workspace-clean.md) | `https://schemas.projections.githubnext.com/cli/workspace-clean/v0.json` | The workspaces `projections workspace clean --json` removed, and those it kept. |

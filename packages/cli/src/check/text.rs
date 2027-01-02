@@ -16,12 +16,26 @@ pub fn text(report: &Value) -> String {
             step_text(&mut text, step);
         }
     }
-    text.push_str(if report["ok"] == true {
-        "All checks passed.\n"
-    } else {
-        "Some checks failed.\n"
-    });
+    let suites = report["suites"].as_array().map(Vec::as_slice).unwrap_or_default();
+    if !suites.is_empty() {
+        text.push_str("Comparator tests no projection uses\n");
+        for step in suites {
+            step_text(&mut text, step);
+        }
+    }
+    text.push_str(conclusion(report));
     text
+}
+
+/// The report's last line: whether everything passed, in the words of the command that made it.
+fn conclusion(report: &Value) -> &'static str {
+    let tested = report["format"] == "projections.test";
+    match (tested, report["ok"] == true) {
+        (false, true) => "All checks passed.\n",
+        (false, false) => "Some checks failed.\n",
+        (true, true) => "All tests passed.\n",
+        (true, false) => "Some tests failed.\n",
+    }
 }
 
 fn step_text(text: &mut String, step: &Value) {

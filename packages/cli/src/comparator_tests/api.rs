@@ -11,6 +11,9 @@ use projections_rules_yaml::suite;
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, path::Path};
 
+/// The most bytes the listing of comparator test files may take.
+const LISTING_BYTES: usize = 16 * 1024 * 1024;
+
 /// The comparator files with a test file beside them, and the projections using
 /// each: every comparator file in the working tree, and every one a definition names.
 fn test_files(runner: &Runner, root: &Path) -> Result<Vec<(String, String, Vec<Value>)>> {
@@ -168,10 +171,61 @@ pub fn run(runner: &Runner, request: &RunRequest) -> Result<Value> {
                     update: request.update,
                     cases: request.cases.as_deref(),
                     coverage: request.coverage,
+                    checked_out: None,
                 },
             );
             results.push(report.to_json());
         }
     }
     Ok(json!({"results": results}))
+}
+
+/// The comparator test files no projection uses, each run alone (so a revision case is skipped), as `projections test`
+/// runs them beside the projections' own: every `comparator.test.yaml` (or `X.comparator.test.yaml`, `.yml`) in the
+/// working tree beside its comparator file, found directly rather than through the Inspector's offering of comparators.
+pub fn standalone(runner: &Runner, update: bool, coverage: bool) -> Result<Vec<super::Report>> {
+    let root = runner.repository_root()?;
+    let definitions = if runner.resolve(&root, "HEAD").is_err() || !crate::workspace::authored(&root) {
+        Vec::new()
+    } else {
+        runner.discover("working-tree")?
+    };
+    let used: Vec<String> = definitions.iter().filter_map(crate::project::comparator_file).collect();
+    let patterns = [
+        ":(glob)**/comparator.test.yaml",
+        ":(glob)**/comparator.test.yml",
+        ":(glob)**/*.comparator.test.yaml",
+        ":(glob)**/*.comparator.test.yml",
+    ];
+    let mut arguments = vec!["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--"];
+    arguments.extend(patterns);
+    let listed = runner.git(&root, &arguments, None, LISTING_BYTES)?;
+    let mut tests: Vec<String> = std::str::from_utf8(&listed)?
+        .split('\0')
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned)
+        .collect();
+    tests.sort();
+    tests.dedup();
+    Ok(tests
+        .into_iter()
+        .filter_map(|tests| {
+            let rules = suite::rules_path(&tests)?;
+            (root.join(&tests).is_file() && root.join(&rules).is_file() && !used.contains(&rules)).then_some(tests)
+        })
+        .map(|tests| {
+            run_file(
+                &root.join(&tests),
+                &Context {
+                    root: &root,
+                    projection: None,
+                    runner: Some(runner),
+                    update,
+                    cases: None,
+                    coverage,
+                    checked_out: None,
+                },
+            )
+        })
+        .collect())
 }

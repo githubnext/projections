@@ -72,6 +72,7 @@ pub use diagnostics::{
 };
 pub(crate) use extract::MAX_TIMEOUT_MS;
 pub use extract::{definition_scope, determinism, effective_scope, timeout_ms, timeout_text};
+pub use failure_log::running_in_ci as in_ci;
 pub(crate) use install::{LOCKFILES as JAVASCRIPT_LOCKFILES, reads_node_packages};
 pub(crate) use install_report::unavailable_for;
 pub use install_report::{InstallFailure, install_notices};

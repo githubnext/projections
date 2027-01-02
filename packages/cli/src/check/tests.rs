@@ -156,6 +156,7 @@ fn naming_only_renderer_scenarios_skips_extracting() {
         coverage: false,
         parity: None,
         strict_determinism: false,
+        mode: super::Mode::Check,
     };
     assert!(!options(&[]).renderer_only());
     assert!(options(&["core-edit"]).renderer_only());

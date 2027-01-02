@@ -58,6 +58,8 @@ pub(super) struct Run<'a> {
     pub(super) tests: PathBuf,
     /// Extractions by revision, made once per file.
     pub(super) revisions: HashMap<String, Result<Value, (bool, String)>>,
+    /// In CI, why an extraction of the commit checked out ran on a copy, by revision.
+    pub(super) notes: Vec<String>,
 }
 
 impl Run<'_> {
@@ -81,10 +83,20 @@ impl Run<'_> {
                     .into());
                 };
                 let id = definition["id"].as_str().unwrap_or_default();
+                if let Some(reason) = crate::check::skipped_in_ci(runner, self.context.root, self.context.checked_out, revision) {
+                    return Err(Skipped(reason).into());
+                }
+                let checked_out = self.context.checked_out.is_some();
+                let notes = &mut self.notes;
                 let extracted = self.revisions.entry(revision.clone()).or_insert_with(|| {
                     runner
                         .show(id, revision, Some("working-tree"))
-                        .map(|document| document["extraction"].clone())
+                        .map(|document| {
+                            if let Some(reason) = checked_out.then(|| crate::check::not_in_place(&document)).flatten() {
+                                notes.push(format!("{revision}: {reason}"));
+                            }
+                            document["extraction"].clone()
+                        })
                         .map_err(|error| {
                             if error.chain().any(|cause| cause.is::<TrustRequired>()) {
                                 (true, format!("Extracting {revision} runs repository code ({id}'s extractor); trust the repository (--trust) to run this case"))

@@ -14,9 +14,9 @@ mod run;
 mod sources;
 mod step;
 
-pub use api::{RunRequest, list, run};
+pub use api::{RunRequest, list, run, standalone};
 pub use run::run_file;
-pub use step::{check_step, step, text};
+pub use step::{Options, check_step, step, text};
 
 use crate::runtime::Runner;
 use projections_rules_yaml::suite;
@@ -48,6 +48,9 @@ pub struct Context<'a> {
     /// Measure rule coverage: which of the comparator file's functions,
     /// expressions and branches the cases run.
     pub coverage: bool,
+    /// In CI under `projections test`, the commit checked out: a revision case
+    /// of any other commit is skipped (decision 0203).
+    pub checked_out: Option<&'a str>,
 }
 
 impl<'a> Context<'a> {
@@ -60,6 +63,7 @@ impl<'a> Context<'a> {
             update: false,
             cases: None,
             coverage: false,
+            checked_out: None,
         }
     }
 }
@@ -80,6 +84,8 @@ pub struct Report {
     /// With `coverage`, the `projections.rules-coverage` report of every case
     /// run, merged; `null` when no case ran the rules.
     pub coverage: Option<Value>,
+    /// In CI, why a revision case's extraction of the commit checked out ran on a copy, not in place.
+    pub notes: Vec<String>,
 }
 
 impl Report {

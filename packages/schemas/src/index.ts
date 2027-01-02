@@ -789,6 +789,7 @@ export type {
   CliScreenshot,
   CliSweep,
   CliSweepLine,
+  CliTest,
   CliValidation,
   CliView,
   CliWorkspaceClean,

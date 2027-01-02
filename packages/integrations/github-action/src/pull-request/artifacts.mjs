@@ -205,11 +205,13 @@ export function unpublishedReasons(reasons) {
 
 /**
  * The comment's line saying projection `id`'s pull request artifact couldn't be published this time, and why (`unpublished`,
- * the artifact command's reasons by ID), pointing to the run whose warning has the details; none when it was.
+ * the artifact command's reasons by ID), pointing to the run whose warning has the details; none when it was. In the
+ * comment's words (`say`, words.mjs).
+ * @param {(id: string, args?: Record<string, unknown>) => string} say
  */
-export function unpublishedLine(unpublished, id, runUrl) {
+export function unpublishedLine(unpublished, id, runUrl, say) {
   if (!unpublished || !Object.hasOwn(unpublished, id)) return []
   const reason = markdownText(String(unpublished[id]).slice(0, maxUnpublishedText))
-  const where = runUrl ? ` See the warning in the [comparison run](${runUrl}).` : ''
-  return ['', `This run couldn't publish it to the Artifacts tab: ${reason}.${where}`]
+  const run = runUrl ? 'linked' : 'unlinked'
+  return ['', say('action.unpublished', {run, reason, url: runUrl ?? ''})]
 }

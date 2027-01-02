@@ -144,6 +144,18 @@ public enum Extractor {
         try JSONValue.object(Normalization.normalized(Request.document(extraction))).decode()
     }
 
+    /// The extraction `written` holds, which ``Request/encode(_:)-(JSONObject)`` or another SDK's writer wrote, as its
+    /// extractor held it: in its items' `data` and its `metadata`, each exact number is the number it is
+    /// (``JSONNumber/init(exactNumber:)``), and each object escaped with `~` loses one. An extractor that replays an
+    /// extraction reads it with this, so that ``Request/encode(_:)-(JSONObject)`` writes it again as it was. `written`
+    /// is the extraction's JSON: of a saved document, its `extraction`; of an extractor's output, all but its
+    /// `warnings`. Its `correspondence`, which the runner writes and extractors don't, is left out.
+    public static func readWritten(_ written: JSONObject) -> JSONObject {
+        var read = ExactNumbers.read(written)
+        read.removeValue(forKey: "correspondence")
+        return read
+    }
+
     /// The report of `failure` with `warnings` and its summary's `words` (``FailureWords``), within the bytes the
     /// runner reads of one (``Limits/maxReportBytes``), whatever the request's `result.maxBytes`: whole when it fits,
     /// else without the warnings, else its summary alone, cut as an uncaught error's is, without words.

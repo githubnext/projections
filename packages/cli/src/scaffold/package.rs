@@ -275,7 +275,7 @@ pub(super) fn local_tarball(root: &Path, package: &Path, tarball: &Path) -> (Str
 /// depends on it by a `file:` path that is absolute or leads out of the
 /// repository, such as into a CLI checkout or cache. `None` otherwise.
 pub fn machine_specific_dependency(package: &Path, root: &Path, shown: &str) -> Option<String> {
-    let manifest: Value = serde_json::from_str(&fs::read_to_string(package.join("package.json")).ok()?).ok()?;
+    let manifest = read_manifest(&package.join("package.json"))?;
     let place = |specifier: &str| {
         let path = specifier.strip_prefix("file:")?;
         let drive = path.as_bytes().get(1) == Some(&b':') && path.as_bytes()[0].is_ascii_alphabetic();
@@ -323,6 +323,16 @@ pub fn renderer_package_problems(package: &Path, root: &Path, shown: &str) -> Op
     (!messages.is_empty()).then(|| messages.join(". "))
 }
 
+/// The largest `package.json` read, in bytes.
+const MANIFEST_BYTES: usize = 1024 * 1024;
+
+/// A renderer package's `package.json` (or an installed dependency's): a regular file, not a link, of at most
+/// [`MANIFEST_BYTES`], parsed; `None` when it isn't one, so `projections check --static` never follows a repository's
+/// link to a device or reads without bound.
+fn read_manifest(path: &Path) -> Option<Value> {
+    serde_json::from_slice(&crate::runtime::read_regular(path, MANIFEST_BYTES).ok()?).ok()
+}
+
 /// `path` with `.` and `..` resolved by name, without reading the filesystem: a `file:` path may name a tarball this
 /// machine doesn't have.
 fn lexical(path: &Path) -> PathBuf {
@@ -346,7 +356,7 @@ fn lexical(path: &Path) -> PathBuf {
 /// `None` when it has no such dependency, or depends on an unversioned tarball
 /// (a development build's) that isn't installed.
 pub fn renderer_package_version(package: &Path) -> Option<String> {
-    let read = |path: PathBuf| -> Option<Value> { serde_json::from_str(&fs::read_to_string(path).ok()?).ok() };
+    let read = |path: PathBuf| read_manifest(&path);
     let installed = package.join("node_modules").join(RENDERER_PACKAGE).join("package.json");
     if let Some(version) = read(installed).and_then(|manifest| manifest["version"].as_str().map(str::to_owned)) {
         return Some(version);
@@ -374,7 +384,7 @@ pub fn renderer_package_version(package: &Path) -> Option<String> {
 /// it and installs the renamed package; `None` when it doesn't.
 /// Its subpaths are unchanged, so its imports need only the new name.
 fn former_package(package: &Path, shown: &str) -> Option<String> {
-    let manifest: Value = serde_json::from_str(&fs::read_to_string(package.join("package.json")).ok()?).ok()?;
+    let manifest = read_manifest(&package.join("package.json"))?;
     // Every entry goes, or npm still fetches the former one: a renderer scaffolded from a local pack overrides it too.
     let keys: Vec<String> = ["dependencies", "devDependencies", "overrides"]
         .into_iter()
@@ -395,7 +405,7 @@ fn former_package(package: &Path, shown: &str) -> Option<String> {
 /// Why the renderer package in `package` (shown as `shown`) depends on a release tarball no release has: one of a
 /// development build's version, which a development build outside its checkout wrote. `None` otherwise.
 fn unreleased_dependency(package: &Path, shown: &str) -> Option<String> {
-    let manifest: Value = serde_json::from_str(&fs::read_to_string(package.join("package.json")).ok()?).ok()?;
+    let manifest = read_manifest(&package.join("package.json"))?;
     // Either field may hold it.
     let specifier = ["dependencies", "devDependencies"]
         .into_iter()
@@ -429,10 +439,7 @@ pub fn version_mismatch(package: &Path, shown: &str) -> Option<String> {
     let packed_here = version.contains("-dev.") && sdk == crate::NEXT_RELEASE;
     (sdk != VERSION && sdk != released(crate::VERSION) && !packed_here).then(|| {
         let install = this_matching_sdk().install(shown);
-        let manifest: Value = fs::read_to_string(package.join("package.json"))
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or(Value::Null);
+        let manifest = read_manifest(&package.join("package.json")).unwrap_or(Value::Null);
         format!(
             "{shown} uses {RENDERER_PACKAGE} {version}, but this projections is {}; they release together, so {}run {}npm install {} there (projections help init)",
             crate::VERSION,

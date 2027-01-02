@@ -98,7 +98,7 @@ fn directory_step(root: &Path, output: &str, label: String) -> (Value, Option<Pa
     if !directory.join("index.html").is_file() {
         return fail(format!("{label} has no output: {output} has no index.html"));
     }
-    let manifest = super::renderer::read_below(root, &format!("{output}/renderer.json"), MAX_SOURCE_BYTES)
+    let manifest = super::renderer::read_below(root, &renderer_source::join(output, "renderer.json"), MAX_SOURCE_BYTES)
         .ok()
         .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
         .map(|value| fixtures::renderer_manifest(&value));

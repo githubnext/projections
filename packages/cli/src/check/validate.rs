@@ -67,7 +67,7 @@ fn builds(root: &Path, definition: &Value) -> bool {
     let Ok(Some(Location::Package(package))) = location(definition) else {
         return false;
     };
-    std::fs::read(root.join(join(&package, SOURCE_FILE)))
+    super::renderer::read_below(root, &join(&package, SOURCE_FILE), crate::renderer_source::MAX_SOURCE_BYTES)
         .ok()
         .and_then(|bytes| parse_bytes(&bytes).ok())
         .is_some_and(|source| source.build.is_some())

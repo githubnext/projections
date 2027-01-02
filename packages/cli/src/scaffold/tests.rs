@@ -1272,3 +1272,19 @@ fn init_writes_nothing_when_it_rejects_the_skill() {
     assert!(error.contains("nothing was written"), "{error}");
     assert!(unchanged(repository.path()).is_empty());
 }
+
+#[cfg(unix)]
+#[test]
+fn a_renderer_package_manifest_that_is_a_link_is_never_read() {
+    let package = tempfile::tempdir().unwrap();
+    let installed = package.path().join("node_modules/@githubnext/projections-sdk");
+    std::fs::create_dir_all(&installed).unwrap();
+    std::os::unix::fs::symlink("/dev/zero", installed.join("package.json")).unwrap();
+    std::fs::write(
+        package.path().join("package.json"),
+        r#"{"dependencies": {"@githubnext/projections-sdk": "^1.2.3"}}"#,
+    )
+    .unwrap();
+    // The link is passed over, and the declared version read instead.
+    assert_eq!(super::renderer_package_version(package.path()).as_deref(), Some("1.2.3"));
+}

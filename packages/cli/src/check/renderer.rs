@@ -51,10 +51,14 @@ pub(super) fn renderer_step(root: &Path, definition: &Value, build: bool) -> (Va
             )
         },
     );
-    let manifest = match read_below(root, &format!("{relative}/renderer.json"), crate::renderer_source::MAX_SOURCE_BYTES)
-        .ok()
-        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
-        .map(|value| fixtures::renderer_manifest(&value))
+    let manifest = match read_below(
+        root,
+        &crate::renderer_source::join(&relative, "renderer.json"),
+        crate::renderer_source::MAX_SOURCE_BYTES,
+    )
+    .ok()
+    .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+    .map(|value| fixtures::renderer_manifest(&value))
     {
         Some(Ok(manifest)) if directory.join("index.html").is_file() => manifest,
         Some(Err(error)) => {

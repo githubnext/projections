@@ -92,6 +92,50 @@ public sealed class PathsTests : IDisposable
     }
 
     [Fact]
+    public void AnAnchorBesideTheProjectIsCheckedInTheScopeAtItsResolvedPath()
+    {
+        Write("packages/app/a.txt", "a");
+        Write("packages/shared/b.txt", "b");
+        Write("packages/other/c.txt", "c");
+        var request = Request("""{"project": "packages/app", "scope": ["packages/app", "packages/shared"]}""");
+
+        Assert.True(request.SubjectExists("../shared/b.txt"));
+        Assert.True(request.SubjectExists("src/../../shared"));
+        var outside = Assert.Throws<ArgumentException>(() => request.SubjectExists("../other/c.txt"));
+        Assert.Equal(
+            "The anchor \"packages/other/c.txt\" is outside the declared scope (packages/app, packages/shared); declare it in the definition's scope",
+            outside.Message);
+    }
+
+    [Fact]
+    public void AGlobAnchorIsCheckedBeforeItsStepsAreResolved()
+    {
+        Write("packages/app/a.txt", "a");
+        var request = Request("""{"project": "packages/app"}""");
+
+        Assert.True(request.SubjectMatches(".//*.txt"));
+        var error = Assert.Throws<ArgumentException>(() => request.SubjectMatches("bad\0/../*.txt"));
+        Assert.Equal("The anchor \"bad\\u0000/../*.txt\" isn't within the repository; name it relative to the project", error.Message);
+    }
+
+    [Fact]
+    public void ADeclaredPathRefusesABackslashWhereAListedNameKeepsIt()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        Write(@"packages/app/a\b.txt", "listed");
+        var request = Request("""{"project": "packages/app"}""");
+
+        Assert.Equal("listed", request.ReadText(@"a\b.txt"));
+        var declared = Assert.Throws<ExtractorInputException>(() => request.DeclaredPath(@"a\b.txt"));
+        Assert.Equal(@"Use / to separate the folders of a declared path, not \: a\b.txt", declared.Message);
+        Assert.Equal("../shared/b.txt", request.DeclaredPath("./src/../../shared/./b.txt"));
+    }
+
+    [Fact]
     public void ANamedPipeIsNotReadAsAFile()
     {
         if (OperatingSystem.IsWindows())

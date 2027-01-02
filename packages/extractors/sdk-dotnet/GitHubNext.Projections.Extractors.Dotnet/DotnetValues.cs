@@ -10,9 +10,6 @@ namespace GitHubNext.Projections.Extractors.Dotnet;
 /// </summary>
 internal static class DotnetValues
 {
-    /// <summary>The characters that separate a path's segments: <c>/</c>, and on Windows also <c>\</c>.</summary>
-    private static readonly char[] Separators = OperatingSystem.IsWindows() ? ['/', '\\'] : ['/'];
-
     /// <summary>How deep the JSON the .NET helper writes, or a snapshot holds, may nest.</summary>
     private const int MaxDepth = 128;
 
@@ -62,24 +59,23 @@ internal static class DotnetValues
 
     /// <summary>
     /// <paramref name="path" />, a path in the project an input names, as the subject checks
-    /// (<see cref="Request.SubjectExists" />) name the revision's files: <c>/</c>-separated (<c>\</c> separates too on
-    /// Windows), without <c>.</c> and empty segments, so <c>src/./App.csproj</c> is the file <c>src/App.csproj</c>. One
-    /// rooted at <c>/</c> or climbing through <c>/..</c> is left as written, and one naming the project itself too, for
-    /// the subject check to refuse or accept, quoting it.
+    /// (<see cref="Request.SubjectExists" />) name the revision's files: <c>/</c>-separated, without <c>.</c> and empty
+    /// segments, so <c>src/./App.csproj</c> is the file <c>src/App.csproj</c>. One holding a <c>\</c>, rooted at
+    /// <c>/</c> or climbing through <c>/..</c> is left as written, and one naming the project itself too, for the subject
+    /// check to refuse or accept, quoting it: a declared path separates its folders with <c>/</c> alone, on every system.
     /// </summary>
     /// <exception cref="ExtractorInputException">
-    /// The path rules refuse it, quoting it as written: a drive (<c>C:\src\App.csproj</c>) or <c>\..</c> leaving the
-    /// repository, on Windows.
+    /// The path rules refuse it, quoting it as written: a drive (<c>C:src/App.csproj</c>) on Windows.
     /// </exception>
     internal static string Anchor(Request request, string path)
     {
-        if (path.StartsWith('/') || path.Split('/').Contains(".."))
+        if (path.StartsWith('/') || path.Contains('\\', StringComparison.Ordinal) || path.Split('/').Contains(".."))
         {
             return path;
         }
 
         request.RepositoryPath(path);
-        var segments = path.Split(Separators).Where(segment => segment is not ("" or ".")).ToList();
+        var segments = path.Split('/').Where(segment => segment is not ("" or ".")).ToList();
         return segments.Count == 0 ? path : string.Join('/', segments);
     }
 

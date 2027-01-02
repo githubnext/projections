@@ -82,6 +82,49 @@ public static class RepositoryPaths
     }
 
     /// <summary>
+    /// Refuses <paramref name="declared" />, a path as a definition declares it (an input, a subject anchor or a scope),
+    /// when it holds a <c>\</c>, saying to use <c>/</c>. A declared path has <c>/</c> as its only separator on every
+    /// system, so a <c>\</c> is refused rather than read as a separator on Windows and a file-name character elsewhere.
+    /// Only declared paths are held to it: a file the revision lists may hold a <c>\</c> in its name where the system
+    /// allows one.
+    /// </summary>
+    /// <exception cref="ExtractorInputException">The path holds a <c>\</c>.</exception>
+    public static void CheckDeclared(string declared)
+    {
+        ArgumentNullException.ThrowIfNull(declared);
+        if (declared.Contains('\\', StringComparison.Ordinal))
+        {
+            throw new ExtractorInputException(Messages.Say(Messages.PathBackslash, ("path", declared)), declared);
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="path" />, a <c>/</c>-separated path or glob in the project, with its <c>.</c> and empty steps
+    /// dropped and each <c>..</c> resolved against the step before it, by their text alone; the <c>..</c> steps that
+    /// climb out of the project stay at its start.
+    /// </summary>
+    internal static string Lexical(string path)
+    {
+        var steps = new List<string>();
+        foreach (var step in path.Split('/'))
+        {
+            switch (step)
+            {
+                case "" or ".":
+                    break;
+                case ".." when steps.Count > 0 && steps[^1] != "..":
+                    steps.RemoveAt(steps.Count - 1);
+                    break;
+                default:
+                    steps.Add(step);
+                    break;
+            }
+        }
+
+        return string.Join('/', steps);
+    }
+
+    /// <summary>
     /// The file or directory <paramref name="relative" /> (repository-relative) names under <paramref name="root" />,
     /// checked segment by segment: every parent is a directory, none is a symlink, and the path itself exists and isn't
     /// a symlink, unless <paramref name="allowFinalSymlink" /> or <paramref name="allowMissing" /> allow it.

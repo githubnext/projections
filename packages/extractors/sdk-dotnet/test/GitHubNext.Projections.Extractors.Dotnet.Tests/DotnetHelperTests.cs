@@ -867,6 +867,29 @@ public sealed class DotnetHelperTests
         Assert.Empty(fake.Runs());
     }
 
+    [Theory]
+    [InlineData(@"src\App.csproj")]
+    [InlineData(@"..\App.csproj")]
+    public void AnInputPathWithABackslashIsRefusedOnEverySystem(string path)
+    {
+        using var fake = new FakeDotnet("backslash");
+
+        var errors = new[]
+        {
+            Assert.ThrowsAny<Exception>(() => fake.Collect(Api, new JsonObject { ["project"] = path, ["dotnet"] = fake.Executable })),
+            Assert.ThrowsAny<Exception>(() => fake.Collect(Services, new JsonObject { ["assembly"] = path, ["dotnet"] = fake.Executable })),
+            Assert.ThrowsAny<Exception>(() => fake.Collect(Services, new JsonObject { ["project"] = "App.csproj", ["assembly"] = path, ["dotnet"] = fake.Executable })),
+            Assert.ThrowsAny<Exception>(() => DotnetHelper.Read(fake.Request(new JsonObject { ["snapshot"] = path }, Api.Id, trusted: false), Api, fake.Helper, facts: true)),
+        };
+
+        Assert.All(errors, error =>
+        {
+            var failure = Assert.IsType<ExtractorFailedException>(error);
+            Assert.Equal($@"Use / to separate the folders of a declared path, not \: {path}", failure.First?.Message);
+        });
+        Assert.Empty(fake.Runs());
+    }
+
     [Fact]
     public void TheRecordingFakeReceivesTheArgvDotnetDoes()
     {

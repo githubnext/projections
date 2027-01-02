@@ -616,7 +616,7 @@
         "python": {"gap":"not yet (#1787)"},
         "rust": ["Context::declared_path"],
         "go": {"gap":"not yet (#1787)"},
-        "dotnet": {"gap":"not yet (#1787)"},
+        "dotnet": ["Request.DeclaredPath()"],
         "java": {"gap":"not yet (#1787)"},
         "swift": {"gap":"not yet (#1787)"},
         "elixir": ["Request.declared_path()"],

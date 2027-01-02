@@ -40,6 +40,40 @@ public final class RepositoryPaths {
     }
 
     /**
+     * Refuses {@code declared}, a path as a definition declares it (an input, a subject anchor or a scope), when it holds
+     * a {@code \}, saying to use {@code /}. A declared path has {@code /} as its only separator on every system, so a
+     * {@code \} is refused rather than read as a separator on Windows and a file-name character elsewhere. Only declared
+     * paths are held to it: a file the revision lists may hold a {@code \} in its name where the system allows one.
+     *
+     * @param declared the path as the definition declares it
+     * @throws ExtractorInputException it holds a {@code \}
+     */
+    public static void checkDeclared(String declared) throws ExtractorInputException {
+        if (declared.indexOf('\\') >= 0) {
+            throw new ExtractorInputException(Words.say(Messages.PATH_BACKSLASH, "path", declared), declared);
+        }
+    }
+
+    /**
+     * {@code path}, a {@code /}-separated path or glob in the project, with its {@code .} and empty steps dropped and
+     * each {@code ..} resolved against the step before it, by their text alone; the {@code ..} steps that climb out of
+     * the project stay at its start.
+     */
+    static String lexical(String path) {
+        List<String> steps = new ArrayList<>();
+        for (String step : path.split("/", -1)) {
+            if (step.isEmpty() || step.equals(".")) {
+                continue;
+            } else if (step.equals("..") && !steps.isEmpty() && !steps.get(steps.size() - 1).equals("..")) {
+                steps.remove(steps.size() - 1);
+            } else {
+                steps.add(step);
+            }
+        }
+        return String.join("/", steps);
+    }
+
+    /**
      * {@code relative}, a path in the project {@code project} (repository-relative, empty for the repository's root), as
      * a repository-relative {@code /}-separated path, joined lexically: {@code .} and empty segments drop, and each
      * {@code ..} climbs one directory, out of the project if it must, but never out of the repository.

@@ -3,6 +3,8 @@ package com.githubnext.projections.extractors.spring;
 import com.githubnext.projections.extractor.Diagnostic;
 import com.githubnext.projections.extractor.Extractor;
 import com.githubnext.projections.extractor.ExtractorFailedException;
+import com.githubnext.projections.extractor.ExtractorInputException;
+import com.githubnext.projections.extractor.RepositoryPaths;
 import com.githubnext.projections.extractor.Request;
 import com.githubnext.projections.extractor.json.JsonObject;
 import com.githubnext.projections.extractor.json.JsonString;
@@ -127,7 +129,17 @@ public record LaunchOptions(
 
     /** {@code inputs.project}, or {@code .} when it isn't given. */
     static String project(JsonObject inputs) {
-        return checked(PROJECT, () -> InputValues.input(inputs, "project", "."));
+        return checked(PROJECT, () -> declared(InputValues.input(inputs, "project", ".")));
+    }
+
+    /** {@code project}, refused when it holds a {@code \}: a declared path separates its folders with {@code /} alone, on every system. */
+    private static String declared(String project) {
+        try {
+            RepositoryPaths.checkDeclared(project);
+        } catch (ExtractorInputException refused) {
+            throw new IllegalArgumentException(refused.getMessage(), refused);
+        }
+        return project;
     }
 
     /** {@code inputs.build}, or null when it isn't given; its failure names {@code extractor}. */
@@ -189,7 +201,7 @@ public record LaunchOptions(
 
     /** {@code text}, checked as {@code inputs.project} is. */
     static String projectPath(String text) {
-        return checked(PROJECT, () -> InputValues.text(JsonString.of(text), "inputs.project"));
+        return checked(PROJECT, () -> declared(InputValues.text(JsonString.of(text), "inputs.project")));
     }
 
     /** {@code text}, checked as {@code inputs.mainClass} is. */

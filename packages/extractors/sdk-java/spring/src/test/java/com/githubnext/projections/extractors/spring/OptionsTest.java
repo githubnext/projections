@@ -179,10 +179,14 @@ public final class OptionsTest {
                 new LaunchOptions("", null, null, Map.of(), null), "{\"project\":\"\"}",
                 new LaunchOptions(".", null, " ", Map.of(), null), "{\"mainClass\":\" \"}",
                 new LaunchOptions(".", null, null, Map.of("a=b", "x"), null), "{\"properties\":{\"a=b\":\"x\"}}",
-                new LaunchOptions(".", null, null, Map.of(), List.of("")), "{\"profiles\":[\"\"]}");
+                new LaunchOptions(".", null, null, Map.of(), List.of("")), "{\"profiles\":[\"\"]}",
+                new LaunchOptions("app\\sub", null, null, Map.of(), null), "{\"project\":\"app\\\\sub\"}");
         given.forEach((options, inputs) -> assertEqual(
                 inputError(inputs),
                 assertThrows(ExtractorFailedException.class, () -> Application.read(request, options)).getMessage()));
+        assertEqual(
+                "inputs.project isn't a directory in the repository: set it to the Spring Boot application's project directory. First: Use / to separate the folders of a declared path, not \\: app\\sub",
+                inputError("{\"project\":\"app\\\\sub\"}"));
     }
 
     @Test

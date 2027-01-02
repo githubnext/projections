@@ -86,7 +86,7 @@ public record Application(Path project, BuildTool build, String mainClass, Map<S
     /**
      * Whether the revision has {@code project}, a path relative to the definition's project, resolved by name as
      * {@link Request#resolvePath} resolves it ({@code .} and empty segments dropped, each {@code ..} climbing one
-     * directory, and on Windows split at {@code \} too): {@code app/.} and {@code app/../app} are {@code app}. Within the
+     * directory): {@code app/.} and {@code app/../app} are {@code app}. Within the
      * definition's project it is an anchor of the subject ({@link Request#subjectExists}), which the SDKs name without
      * {@code ..}; a project beside it ({@code ../app}) is looked for on disk, within the repository and never through a
      * symlink.

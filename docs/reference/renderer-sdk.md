@@ -588,7 +588,8 @@ bundledTextWidth(text: string, style: BundledTextStyle): number
 
 The width of `text`, in CSS pixels, drawn in a bundled face (`style`): each grapheme's advance, a two-character
 ligature's width in place of its two characters, and the kerning between printable ASCII characters. A grapheme the
-face lacks takes a fallback width (`fallbackCharacterEm`): 1.25 em for a wide one, else the face's widest advance.
+face lacks takes a fallback width (`fallbackCharacterEm`): 1.25 em for a wide one, else the face's widest advance; one
+made only of default-ignorable characters (a zero-width space, a soft hyphen) takes none.
 The same on every machine, in a browser, a worker or Node, before any font loads.
 
 ### `catalogNounData`

@@ -29,6 +29,8 @@ const graphemes = new Intl.Segmenter(undefined, {granularity: 'grapheme'})
  */
 const wide =
   /[\p{Extended_Pictographic}\p{Regional_Indicator}\uFE0F\u20E3\u1100-\u115F\uA960-\uA97F\u2329\u232A\u2E80-\u303E\u3041-\u3247\u3250-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE10-\uFE19\uFE30-\uFE6B\uFF01-\uFF60\uFFE0-\uFFE6\u{16FE0}-\u{16FFF}\u{17000}-\u{18DFF}\u{1AFF0}-\u{1B2FF}\u{1D300}-\u{1D356}\u{1F200}-\u{1F248}\u{20000}-\u{3FFFD}]/u
+/** A grapheme with nothing to draw: only default-ignorable characters (a zero-width space or joiner, a soft hyphen). */
+const invisible = /^\p{Default_Ignorable_Code_Point}+$/u
 const decoded = new Map<string, Int8Array>()
 const digit = /^\d$/u
 
@@ -65,7 +67,8 @@ function kern(matrix: Int8Array, first: string, second: string): number {
 /**
  * The width of `text`, in CSS pixels, drawn in a bundled face (`style`): each grapheme's advance, a two-character
  * ligature's width in place of its two characters, and the kerning between printable ASCII characters. A grapheme the
- * face lacks takes a fallback width (`fallbackCharacterEm`): 1.25 em for a wide one, else the face's widest advance.
+ * face lacks takes a fallback width (`fallbackCharacterEm`): 1.25 em for a wide one, else the face's widest advance; one
+ * made only of default-ignorable characters (a zero-width space, a soft hyphen) takes none.
  * The same on every machine, in a browser, a worker or Node, before any font loads.
  */
 export function bundledTextWidth(text: string, style: BundledTextStyle): number {
@@ -90,6 +93,10 @@ export function bundledTextWidth(text: string, style: BundledTextStyle): number 
       total += ligature + kerned(previous, unit)
       previous = next
       index++
+      continue
+    }
+    if (invisible.test(unit)) {
+      previous = undefined
       continue
     }
     const known = advance(unit)

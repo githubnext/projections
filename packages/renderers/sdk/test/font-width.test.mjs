@@ -17,6 +17,16 @@ test('a character the faces lack takes a fallback width: wide for an emoji or CJ
   assert.equal(bundledTextWidth('🇬🇧', style), 12.5)
 })
 
+test('a zero-width space or joiner takes no width, and an emoji joined by one stays one wide grapheme', () => {
+  for (const face of ['sans', 'mono']) {
+    const style = {face, size: 12}
+    // Nothing is kerned across it.
+    assert.equal(bundledTextWidth('order\u200Bservice', style), bundledTextWidth('order', style) + bundledTextWidth('service', style))
+    assert.equal(bundledTextWidth('\u200B\u200C\u2060\u00AD', style), 0)
+  }
+  assert.equal(bundledTextWidth('👩\u200D💻', {face: 'sans', size: 10}), 12.5)
+})
+
 test('a decomposed accent measures as the composed character the face holds', () => {
   const style = {face: 'sans', size: 12}
   assert.equal(bundledTextWidth('Cafe\u0301', style), bundledTextWidth('Café', style))

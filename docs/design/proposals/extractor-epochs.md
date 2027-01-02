@@ -404,8 +404,10 @@ Hosts that can't extract show the result:
     branch, which for this pull request means never.
   - **`reextract` is `after`** (the head was read with the older epoch): "If
     your workflow installs the extractor at a floating version, run this pull
-    request's Projections run again. If this pull request pins an older version
-    than its base, it compares once it extracts with the base's extractor."
+    request's Projections run again, and the base commit's too if a newer
+    release has shipped since, and they compare once both are read with one
+    epoch. If this pull request pins an older version than its base, it compares
+    once it extracts with the base's extractor."
 
   Each run projects only its own commit, as 0203 requires.
 

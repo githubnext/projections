@@ -517,7 +517,12 @@ reader (`locale` in their data) and carry only the definition catalogs of its
 chain. Without it, images draw in English and pages follow their reader, as
 before. The compare command and the pull request workflow take a `locale` input,
 which they pass to every `show` they draw with; a CLI from before `--locale`
-draws in English. The comment's own words are next.
+draws in English. The comment's own words are a catalog of the Action's,
+`packages/integrations/github-action/messages/en.json` (`action.*`), formatted
+by a generated, dependency-free bundle of the renderer SDK's formatter in the
+locale the compare command recorded in its comparison, each message falling back
+to English. Why a comparison waits for its base is still English text the
+compare command records.
 
 **Checks.** The Action's input is documented and tested; a picture drawn with
 `--locale de` sets `lang` and the renderer's `locale`, and differs from the
@@ -543,6 +548,29 @@ catalogs (its definitions and custom renderers), the CLI offers the same check.
 **Checks.** The check's own cases: a missing translation is reported and not an
 error; a mismatched argument is an error; a pseudo-locale generated from the
 English is complete.
+
+**Landed for this repository.** `tools check` runs the message catalogs gate
+(`npm run check:message-catalogs`, `tools/scripts/check-message-catalogs.mjs`)
+over each owner's English and translations: the kit's `kitMessages` and host
+core's `hostMessages`, read from their build, with each translation a module
+beside its English named after its locale (`messages.fr.ts`, whose one export is
+its catalog); and the producers' `messages/<locale>.json` (the CLI's, the rules
+comparator's and the extractor SDKs'), English `en.json`. It fails on English or
+a translation that isn't MF2, a translation of an ID its English lacks or with
+other arguments than its English's (`messageArguments`), and a noun without
+`other`, and reports each message that falls back to English with each
+language's share translated. A `messages/en.json` in `packages/` that no owner
+registers is an error too. Adding an owner, such as a built-in renderer once it
+has a catalog, is one entry in the script's list. Not yet checked: an English
+message missing for an ID in use, and a noun's missing case, variant or trait,
+which need the IDs and nouns messages use.
+
+**Landed for a repository's definitions.** `projections check` reports each
+definition's catalogs in a languages step: for each locale, how many of the
+definition's texts (its title, description, nouns and field phrases) it words,
+and, in `--json`, which it leaves to English. The step never fails for a gap: a
+catalog with errors already makes the definition invalid. Custom renderers'
+catalogs aren't checked yet.
 
 ## Functions
 

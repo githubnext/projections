@@ -123,7 +123,7 @@ test('an attribute in a comment or a string compiles nothing out', () => {
 })
 
 test('the arm or statement after a test-only block is read, whatever it starts with', () => {
-  for (const pattern of ['(_, _)', '&None', '[..]', '-1', '| 1 | 2', '..=5', '*x']) {
+  for (const pattern of ['(_, _)', '&None', '&&None', '[..]', '-1', '| 1 | 2', '..=5', '*x', '!x']) {
     const text = [
       'fn f() {',
       '    match pair {',
@@ -183,7 +183,7 @@ test("the CLI's Rust sources are read, and code outside it is not", () => {
   assert.equal(rust.chokepoint, 'packages/cli/src/runtime/process/launch.rs')
 })
 
-test('a file named for tests is left out only when its parent module declares it for tests', () => {
+test('a file named for tests is left out only when every declaration of it is for tests', () => {
   const files = {
     'packages/cli/src/runtime/process.rs': '#[cfg(test)]\nmod tests;\n#[cfg(all(test, unix))]\n#[path = "x.rs"]\nmod program_tests;',
     'packages/cli/src/rules_api/mod.rs': 'mod rule_tests;\npub use rule_tests::run;',
@@ -192,8 +192,12 @@ test('a file named for tests is left out only when its parent module declares it
     'packages/cli/src/explore/nestjs.rs': '#[cfg(test)]\nmod tests;',
     'packages/cli/src/runtime/process/tests.rs': 'mod helper_tests;',
     'packages/cli/src/snapshot.rs': '#[cfg(test)]\n#[allow(\n    dead_code,\n)]\nmod tests;\nmod capture;',
+    'packages/cli/src/runtime/process/program.rs': 'fn f() {}\n#[cfg(test)]\n#[path = "checkout_tests.rs"]\nmod checkout;',
+    'packages/cli/src/runtime/worker.rs': '#[cfg(windows)]\n#[path = "worker_tests.rs"]\nmod worker;',
+    'packages/cli/src/runtime/both.rs': '#[cfg(test)]\n#[path = "shared_tests.rs"]\nmod shared;\n#[path = "shared_tests.rs"]\nmod again;',
   }
   const source = path => files[path]
+  const tracked = Object.keys(files)
   for (const path of [
     'packages/cli/src/runtime/process/tests.rs',
     'packages/cli/src/runtime/process/program_tests.rs',
@@ -203,13 +207,21 @@ test('a file named for tests is left out only when its parent module declares it
     'packages/cli/src/runtime/process/tests/helper_tests.rs',
     // Declared after a test-only attribute and one that spans lines.
     'packages/cli/src/snapshot/tests.rs',
-    // Declared nowhere it's found: a `#[path]` names it.
+    // Declared by a test-only `#[path]` in a file beside it.
+    'packages/cli/src/runtime/process/checkout_tests.rs',
+  ]) {
+    assert.equal(rustTestOnly(path, source, tracked), true, path)
+  }
+  // Named for tests, but compiled into every build: by its parent, by a `#[path]` for an OS, by a second `#[path]`, or
+  // declared nowhere that's found.
+  for (const path of [
+    'packages/cli/src/rules_api/rule_tests.rs',
+    'packages/cli/src/runtime/worker_tests.rs',
+    'packages/cli/src/runtime/shared_tests.rs',
     'packages/cli/src/runtime/capture/tests.rs',
   ]) {
-    assert.equal(rustTestOnly(path, source), true, path)
+    assert.equal(rustTestOnly(path, source, tracked), false, path)
   }
-  // Named for tests, but compiled into every build.
-  assert.equal(rustTestOnly('packages/cli/src/rules_api/rule_tests.rs', source), false)
   assert.equal(rustTestOnly('packages/cli/src/runtime/process/launch.rs', source), false)
   assert.equal(rustTestFile('packages/cli/src/runtime/process/launch.rs'), false)
 })

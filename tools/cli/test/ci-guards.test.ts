@@ -156,8 +156,10 @@ test("an inner OS guard covers the block it's in, not the whole file", () => {
   ].join('\n')
   assert.deepEqual(guardedLines(function_), [{from: 2, to: 8}])
   // A `;` in a parameter's array type doesn't start the item over.
-  const array = ['pub fn pack(', '    value: [u8; 7],', ') -> u8 {', '    #![cfg(windows)]', '    value[0]', '}'].join('\n')
-  assert.deepEqual(guardedLines(array), [{from: 1, to: 6}])
+  for (const parameter of ['value: [u8; 7],', 'value: [u8; { 7 }],']) {
+    const array = ['pub fn pack(', `    ${parameter}`, ') -> u8 {', '    #![cfg(windows)]', '    value[0]', '}'].join('\n')
+    assert.deepEqual(guardedLines(array), [{from: 1, to: 6}], parameter)
+  }
 })
 
 test('an OS guard in a comment or a string guards nothing', () => {

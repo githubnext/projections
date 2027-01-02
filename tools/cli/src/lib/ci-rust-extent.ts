@@ -80,6 +80,8 @@ function elementLine(stream: Iterable<Token>, from: number, {statement, generics
   let block: number | undefined
   // A token after a block that carries the expression on only with the one that follows it.
   let pending: string | undefined
+  // Whether it's a match arm (`pattern => …`), whose block body ends it: whatever follows is the next arm.
+  let arm = false
   for (const token of stream) {
     const {text, line} = token
     if (pending !== undefined) {
@@ -97,6 +99,8 @@ function elementLine(stream: Iterable<Token>, from: number, {statement, generics
       block = undefined
     }
     if (!bracket(open, text, before, generics)) return last
+    if (!open.length && text === '>' && before[0] === '=') arm = true
+    if (!open.length && text === '}' && !statement && arm) return line
     if (!open.length && text === '}' && !statement) block = line
     else if (!open.length && end.has(text)) return line
     before.unshift(text)

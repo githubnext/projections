@@ -43,21 +43,51 @@ function declaredForTests(text, name) {
   return !declares(rustWithoutTests(text))
 }
 
+/** A `#[path = "…"]` attribute, and the file it names. */
+const pathAttribute = /#\[\s*path\s*=\s*"([^"]*)"\s*\]/u
+
+/**
+ * Whether the Rust source `text` declares a module from the file `file`, in its directory, with `#[path = "file"]`
+ * only for tests: every such attribute is there, as code, but not once its test-only items are stripped
+ * ([`rustWithoutTests`]); `undefined` when no `#[path]` in it names that file.
+ */
+function pathDeclaredForTests(text, file) {
+  const lines = text.split('\n')
+  const code = codeOnly(text).split('\n')
+  const kept = rustWithoutTests(text).split('\n')
+  const declaring = lines.flatMap((line, index) => (pathAttribute.exec(line)?.[1] === file && code[index].includes('#[') ? [index] : []))
+  if (declaring.length === 0) return undefined
+  return declaring.every(index => kept[index].trim() === '')
+}
+
 /**
  * Whether the Rust file `path` is compiled only for tests, reading the files it names with `source` (its text, or
- * `undefined`): named as one ([`rustTestFile`]) and declared by its parent module behind a test-only attribute, or in a
- * parent compiled only for tests. A file named as one that no parent declares (one a `#[path]` names) counts as one; a
- * file named as one that a parent declares for every build (`rules_api/rule_tests.rs`) doesn't.
+ * `undefined`) and looking for `#[path]` declarations among `files` beside it. It must be named as one
+ * ([`rustTestFile`]), and every declaration found must be test-only: behind a test-only attribute, or in a module
+ * compiled only for tests. That covers its parent module's `mod name;`, and a `#[path = "name.rs"]` in a file beside
+ * it. A file named as one that nothing is found to declare is read, as is one that a parent declares for every build
+ * (`rules_api/rule_tests.rs`) or that a `#[path]` compiles in (`#[cfg(windows)] #[path = "worker_tests.rs"] mod worker;`).
  */
-export function rustTestOnly(path, source) {
+export function rustTestOnly(path, source, files = []) {
   if (!rustTestFile(path)) return false
   const {name, parents} = rustModule(path)
+  const found = []
   for (const parent of parents) {
     const text = source(parent)
     const declared = text === undefined ? undefined : declaredForTests(text, name)
-    if (declared !== undefined) return declared || rustTestOnly(parent, source)
+    if (declared === undefined) continue
+    found.push(declared || rustTestOnly(parent, source, files))
+    break
   }
-  return true
+  const directory = path.slice(0, path.lastIndexOf('/') + 1)
+  const file = path.slice(directory.length)
+  for (const sibling of files) {
+    if (sibling === path || !sibling.startsWith(directory) || sibling.slice(directory.length).includes('/')) continue
+    const text = sibling.endsWith('.rs') ? source(sibling) : undefined
+    const declared = text === undefined ? undefined : pathDeclaredForTests(text, file)
+    if (declared !== undefined) found.push(declared || rustTestOnly(sibling, source, files))
+  }
+  return found.length > 0 && found.every(Boolean)
 }
 
 /**
@@ -150,7 +180,7 @@ if (import.meta.main) {
   const problems = []
   const counts = []
   for (const language of languages) {
-    const paths = tracked.filter(path => language.read(path) && path !== language.chokepoint && !language.testOnly(path, source))
+    const paths = tracked.filter(path => language.read(path) && path !== language.chokepoint && !language.testOnly(path, source, tracked))
     for (const path of paths) {
       const text = source(path)
       if (text === undefined) continue

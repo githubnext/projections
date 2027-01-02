@@ -31,16 +31,21 @@ export function cfgAttributes(lines: readonly string[]): CfgAttribute[] {
   // The braces open at each token, each with the line its item starts on (the first token after the `{`, `}` or `;`
   // before it, a `;` in a signature's brackets, `[u8; 7]`, aside): the innermost is the block an inner attribute there
   // applies to.
-  const braces: {brace: Place; start: number}[] = []
+  // Each brace starts its own count of the parentheses and square brackets open inside it, and keeps the count around it.
+  const braces: {brace: Place; start: number; bracketed: number}[] = []
   let start: number | undefined
   let bracketed = 0
   for (const [index, token] of all.entries()) {
     start ??= token.line
+    const boundary = bracketed === 0
     if (token.text === '(' || token.text === '[') bracketed++
     else if ((token.text === ')' || token.text === ']') && bracketed > 0) bracketed--
-    if (token.text === '{') braces.push({brace: token, start})
-    else if (token.text === '}') braces.pop()
-    if (token.text === '{' || token.text === '}' || (token.text === ';' && bracketed === 0)) start = undefined
+    else if (token.text === '{') {
+      braces.push({brace: token, start, bracketed})
+      bracketed = 0
+    } else if (token.text === '}') bracketed = braces.pop()?.bracketed ?? 0
+    // A `{`, `}` or `;` in a signature's brackets (`[u8; { 7 }]`) is part of the item, not the end of one.
+    if (['{', '}', ';'].includes(token.text) && boundary && bracketed === 0) start = undefined
     if (token.text !== '#' || lines[token.line]?.search(/\S/u) !== token.column) continue
     const follows = (expected: readonly string[]) => expected.every((text, offset) => all[index + 1 + offset]?.text === text)
     const inner = follows(innerCfg)

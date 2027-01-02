@@ -61,3 +61,18 @@ defmodule Projections.StageFailedError do
   defp said({kind, value}), do: Exception.format_banner(kind, value)
   defp said(cause), do: Exception.message(cause)
 end
+
+defmodule Projections.GuaranteeBrokenError do
+  @moduledoc """
+  A stage of a `Projections.Pipeline` gives a guarantee whose check found, once the stage had run,
+  that it doesn't hold: `stage` names the stage, and `guarantee` is the guarantee's value
+  (decision 0231). The message is the one every SDK says.
+  """
+  defexception [:stage, :guarantee]
+
+  @type t :: %__MODULE__{stage: String.t(), guarantee: String.t()}
+
+  @impl true
+  def message(%__MODULE__{stage: stage, guarantee: guarantee}),
+    do: Projections.Words.say(:guarantee_broken, stage: stage, guarantee: guarantee)
+end

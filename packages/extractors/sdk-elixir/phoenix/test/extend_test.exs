@@ -7,7 +7,7 @@ defmodule Projections.Phoenix.ExtendTest do
 
   import ExUnit.CaptureIO
 
-  alias Projections.{Pipeline, Request, Stage, Testing}
+  alias Projections.{Guarantee, GuaranteeBrokenError, Pipeline, Request, Stage, Testing}
   alias Projections.Phoenix
   alias Projections.Phoenix.{Dsl, Evaluator, Options}
 
@@ -160,6 +160,26 @@ defmodule Projections.Phoenix.ExtendTest do
 
     assert Exception.message(error) =~
              "phoenix-routes/files, phoenix-routes/evaluate, phoenix-routes/entities"
+  end
+
+  test "the built-in checks the guarantees its stages need and give", %{tmp_dir: root} do
+    audited = Guarantee.new("acme", "audited")
+    uses = Stage.new("acme/uses", & &1, needs: [audited])
+
+    after_it = fn stages ->
+      &Pipeline.insert_after(Phoenix.defaults(&1), Phoenix.stage_evaluate(), stages)
+    end
+
+    assert_raise ArgumentError,
+                 "`acme/uses` needs `acme/guarantee/audited`, which no stage before it gives",
+                 fn -> extraction(root, @router, after_it.([uses])) end
+
+    audit =
+      Stage.new("acme/audit", & &1, gives: [Guarantee.checked(audited, fn _routing -> false end)])
+
+    assert_raise GuaranteeBrokenError,
+                 "`acme/audit` gives `acme/guarantee/audited`, which doesn't hold once it has run",
+                 fn -> extraction(root, @router, after_it.([audit, uses])) end
   end
 
   defp failure(root, stages) do

@@ -1,14 +1,15 @@
 # Epochs: when two extractions can't be compared
 
-Status: proposed. Nothing here is implemented. Its questions are settled
-([Settled questions](#settled-questions)), and its decision record is drafted
-(below) and waits for approval.
+Status: accepted (Jan 1, 2027); being built as the epochs pull requests, readers
+first. Its questions are settled ([Settled questions](#settled-questions)), and
+its decision record (below) is approved and lands as record 0237 with the first
+of them.
 
 A pull request's base is often extracted by an older extractor than its head
 ([0203](../../../.decisions/0203-ci-job-projects-own-commit.md)). Usually that
 is fine: a later release adds facts, which **fluency** settles (how much of a
 schema or vocabulary an extractor understands, a level that rises as facts are
-added; see [facts](../../contracts/facts.md#editions)), or fixes a bug, which a
+added; its contract is `docs/contracts/fluency.md`), or fixes a bug, which a
 comparison's attribution names. But sometimes an extractor changes how it reads
 code so broadly that an old extraction and a new one can't be meaningfully
 compared. Comparing them anyway produces a diff full of changes that aren't in
@@ -25,17 +26,17 @@ The word is packaging's: Debian and RPM put an epoch before a version to mark a
 reset across which versions don't compare normally. Here it marks a reset across
 which extractions don't compare at all.
 
-**Fluency is today's editions.** The
-[facts contract](../../contracts/facts.md#editions) and
-[fact editions](fact-editions.md) call a fluency level an _edition_. This
+**Fluency was called editions.** The facts contract and
+[fact editions](fact-editions.md) called a fluency level an _edition_. This
 proposal names it fluency: the extraction's `editions` becomes `fluency`, the
 fluency level it writes for each schema or vocabulary
 (`"fluency": {"api/v0": 4, "api-dotnet/v0": 3}`), and each fact's `since` names
-the fluency level that added it. Nothing else about editions changes, and none
-of it is implemented yet. A name needs no decision record
+the fluency level that added it. Nothing else about editions changes. A name
+needs no decision record
 ([0200](../../../.decisions/0200-what-a-decision-record-is.md)), so the rename
-lands in those two pages when this proposal is accepted; until then they keep
-the old word.
+lands with the fluency build
+([#2268](https://github.com/githubnext/projections/pull/2268)), which moves the
+contract to its own page, `docs/contracts/fluency.md`.
 
 ## Settled decisions this touches
 
@@ -597,10 +598,11 @@ Whether a definition mismatch should use the same document is left out: the
 Action's matching of the CLI's error text to find `redefined` projections is
 being removed separately, with all such matching in the repository.
 
-## Draft decision record
+## Decision record
 
-Not yet in `.decisions/`; it lands once approved. Fluency needs no record of its
-own: it's a name, and a name lives in the docs beside what it names.
+Approved, and lands in `.decisions/` as record 0237 with the first epochs pull
+request. Fluency needs no record of its own: it's a name, and a name lives in
+the docs beside what it names.
 
 > **Two epochs of an extractor are never compared**
 >

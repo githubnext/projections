@@ -67,14 +67,27 @@ impl Context {
     /// climbs above the repository is an error. One that leaves the project
     /// (`../shared/*.txt`) is matched against the revision's files in the scope
     /// ([`Context::repository_files`]) rather than `files`, which hold the
-    /// project's alone.
+    /// project's alone: an extractor that narrows `files` (to its workflows,
+    /// say) narrows [`Context::glob_files`]'s matches the same way and records
+    /// the anchor with [`Context::subject_found`].
     pub fn subject_matches(&self, pattern: &str, files: &[String]) -> Result<bool> {
         let original = pattern;
         let pattern = &self.glob_anchor(pattern)?;
         self.require_in_scope(original, pattern, true)?;
-        let matches = self.glob_anchor_matches(pattern, files)?;
+        let matches = !self.matching_files(pattern, files)?.is_empty();
         self.subject_found(pattern, matches);
         Ok(matches)
+    }
+
+    /// The files the glob anchor `pattern` matches, as the extractor reads them: those of `files` (the project's, as
+    /// it lists them), or, for a pattern whose `..` steps leave the project, the revision's files in the scope, each
+    /// relative to the project (`../shared/b.txt` from `packages/app`), which [`Context::read_source`] reads. Its `.`
+    /// and `..` steps are resolved as [`Context::subject_matches`] resolves them, and one that climbs above the
+    /// repository is an error. Select what to read with it wherever [`Context::subject_matches`] anchors the same
+    /// pattern, so a subject that is present is one the extractor reads. A file beside the project is found only when
+    /// the scope holds it: the scope is never widened to find one.
+    pub fn glob_files(&self, pattern: &str, files: &[String]) -> Result<Vec<String>> {
+        self.matching_files(&self.glob_anchor(pattern)?, files)
     }
 
     /// [`Context::subject_matches`] for alternative globs an extractor discovers
@@ -98,7 +111,7 @@ impl Context {
         let patterns = if reachable.is_empty() { patterns } else { reachable };
         let mut matching = vec![];
         for pattern in &patterns {
-            if self.glob_anchor_matches(&self.glob_anchor(pattern)?, files)? {
+            if !self.matching_files(&self.glob_anchor(pattern)?, files)?.is_empty() {
                 matching.push(*pattern);
             }
         }
@@ -127,20 +140,19 @@ impl Context {
         Ok(resolved)
     }
 
-    /// Whether the glob anchor `pattern`, as [`Context::glob_anchor`] resolves it, matches one of `files`, the
-    /// project's as the extractor lists them. One whose `..` steps leave the project is matched against the revision's
-    /// files in the scope instead: the directory those steps reach (`packages` for `../shared/*.txt` from
-    /// `packages/app`) taken as the path it is, never as a glob, and the rest of the pattern matched beneath it.
-    fn glob_anchor_matches(&self, pattern: &str, files: &[String]) -> Result<bool> {
+    /// [`Context::glob_files`] for `pattern` as [`Context::glob_anchor`] resolves it. One whose `..` steps leave the
+    /// project is matched beneath the directory those steps reach (`packages` for `../shared/*.txt` from
+    /// `packages/app`), taken as the path it is, never as a glob.
+    fn matching_files(&self, pattern: &str, files: &[String]) -> Result<Vec<String>> {
         let climbs = pattern.split('/').take_while(|step| *step == "..").count();
         if climbs == 0 {
             let glob = crate::glob(pattern)?;
-            return Ok(files.iter().any(|file| glob.is_match(file)));
+            return Ok(files.iter().filter(|file| glob.is_match(file)).cloned().collect());
         }
         let project: Vec<&str> = self.project().split('/').filter(|step| !step.is_empty()).collect();
         // One that climbs above the repository is refused before it is matched ([`Context::glob_anchor`]).
         let Some(kept) = project.len().checked_sub(climbs) else {
-            return Ok(false);
+            return Ok(vec![]);
         };
         let base = project[..kept].join("/");
         let glob = crate::glob(&pattern.split('/').skip(climbs).collect::<Vec<_>>().join("/"))?;
@@ -153,8 +165,9 @@ impl Context {
         Ok(self
             .repository_files()?
             .iter()
-            .filter_map(|file| beneath(file))
-            .any(|file| glob.is_match(&file)))
+            .filter(|file| beneath(file).is_some_and(|rest| glob.is_match(&rest)))
+            .map(|file| from_project(&project, file))
+            .collect())
     }
 
     /// The anchor `name`, as `relative` gave it, as a repository path: an
@@ -248,6 +261,16 @@ impl Context {
         }
         Ok(())
     }
+}
+
+/// `file`, a repository path, relative to the project whose path's steps are `project`: `../shared/b.txt` for
+/// `packages/shared/b.txt` from `packages/app`, and `a.txt` for `packages/app/a.txt`.
+fn from_project(project: &[&str], file: &str) -> String {
+    let steps: Vec<&str> = file.split('/').collect();
+    let common = project.iter().zip(&steps).take_while(|(left, right)| left == right).count();
+    let mut relative = vec![".."; project.len() - common];
+    relative.extend(&steps[common..]);
+    relative.join("/")
 }
 
 /// An anchor as the extraction names it: without a leading `./` or a trailing `/`; `""` for the project itself, which

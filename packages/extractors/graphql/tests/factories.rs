@@ -13,3 +13,37 @@ fn the_factories_make_the_built_in() {
     assert_eq!(extract(&sources, by_hand).unwrap(), built_in);
     assert_eq!(built_in.0["entities"].as_array().unwrap().len(), 4, "{}", built_in.0);
 }
+
+#[test]
+fn a_schema_glob_beside_the_project_reads_what_it_finds() {
+    let root = std::env::temp_dir().join(format!("projections-graphql-sibling-{}", std::process::id()));
+    for (file, text) in [
+        ("packages/app/README.md", "app"),
+        (
+            "packages/shared/schema.graphql",
+            "schema { query: Query }\ntype Query { me: String }\n",
+        ),
+    ] {
+        std::fs::create_dir_all(root.join(file).parent().unwrap()).unwrap();
+        std::fs::write(root.join(file), text).unwrap();
+    }
+    let request = serde_json::json!({
+        "protocolVersion": 0,
+        "projection": {"id": "api", "definition": {"id": "api", "extractor": "graphql-schema",
+            "inputs": {"paths": ["../shared/*.graphql"]}}},
+        "repository": {"mode": "materialized", "root": &root, "project": "packages/app",
+            "revision": {"kind": "commit", "ref": "HEAD", "commit": "c", "dirty": false}},
+        "capabilities": {"trusted": false, "network": false},
+    });
+    let cx = projections_extractor_sdk::Context::new("graphql-schema", request).unwrap();
+    let extraction = projections_extractor_sdk::testing::extract(&cx, |cx| projections_extractor_graphql::collect(cx, defaults));
+    std::fs::remove_dir_all(&root).unwrap();
+    let extraction = extraction.unwrap();
+    // Present, and read: never a schema found but left unread.
+    assert_eq!(extraction["presence"], "present", "{extraction}");
+    assert_eq!(
+        extraction["metadata"]["files"],
+        serde_json::json!(["../shared/schema.graphql"]),
+        "{extraction}"
+    );
+}

@@ -151,7 +151,7 @@ pub fn extract(sources: &[Source], pipeline: Pipeline) -> Result<(Value, Vec<Str
 /// The files `options` select at the revision `cx` examines, read.
 fn sources(cx: &Context, options: &Options) -> Result<Vec<Source>> {
     let files = cx.files()?;
-    let include = match &options.paths {
+    let patterns: Vec<String> = match &options.paths {
         Some(paths) => {
             for pattern in paths {
                 let matches = cx.subject_matches(pattern, files).map_err(|error| {
@@ -166,29 +166,35 @@ fn sources(cx: &Context, options: &Options) -> Result<Vec<Source>> {
                     cx.missing_input(pattern);
                 }
             }
-            globs(Some(&json!(paths)), "inputs.paths").map_err(|error| crate::options::invalid("inputs.paths", error))?
+            globs(Some(&json!(paths)), "inputs.paths").map_err(|error| crate::options::invalid("inputs.paths", error))?;
+            paths.clone()
         }
         None => {
             cx.subject_matches_any(&DEFAULT_PATHS, files)?;
-            globs(Some(&json!(DEFAULT_PATHS)), "inputs.paths")?
+            DEFAULT_PATHS.iter().map(|path| (*path).to_owned()).collect()
         }
     };
     let exclude =
         globs(Some(&json!(options.exclude)), "inputs.exclude").map_err(|error| crate::options::invalid("inputs.exclude", error))?;
+    // The files each glob matches as its anchor does ([`Context::glob_files`]): beside the project too, where the scope
+    // holds them, so a schema found present is one read.
+    let mut selected = std::collections::BTreeSet::new();
+    for pattern in &patterns {
+        selected.extend(
+            cx.glob_files(pattern, files)
+                .map_err(|error| crate::options::invalid("inputs.paths", error))?,
+        );
+    }
     let mut sources = vec![];
-    for file in files {
-        if include.iter().any(|glob| glob.is_match(file)) && !exclude.iter().any(|glob| glob.is_match(file)) {
-            sources.push(Source {
-                file: file.clone(),
-                text: cx.read_source(file).map_err(|error| {
-                    failure::failing(
-                        "A GraphQL file can't be read: leave it out with inputs.exclude, or make it a regular text file",
-                        Some(file),
-                        error,
-                    )
-                })?,
-            });
-        }
+    for file in selected.into_iter().filter(|file| !exclude.iter().any(|glob| glob.is_match(file))) {
+        let text = cx.read_source(&file).map_err(|error| {
+            failure::failing(
+                "A GraphQL file can't be read: leave it out with inputs.exclude, or make it a regular text file",
+                Some(&file),
+                error,
+            )
+        })?;
+        sources.push(Source { file, text });
     }
     Ok(sources)
 }

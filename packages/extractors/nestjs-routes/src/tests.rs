@@ -83,6 +83,31 @@ fn a_revision_without_what_the_sources_name_is_absent_as_the_library_writes_it()
 }
 
 #[test]
+fn a_selection_beside_the_project_is_left_for_the_library_to_read() {
+    // A glob whose matches are beside the project: the library reads them, so this is never an absent extraction with
+    // its anchor found.
+    let root = tempfile::tempdir().unwrap();
+    for file in ["packages/app/src/main.ts", "packages/shared/orders.controller.ts"] {
+        std::fs::create_dir_all(root.path().join(file).parent().unwrap()).unwrap();
+        std::fs::write(root.path().join(file), "export const x = 1;\n").unwrap();
+    }
+    let request = json!({
+        "protocolVersion": 0,
+        "projection": {"id": "routes", "definition": {"id": "routes", "extractor": "nestjs-routes",
+            "inputs": {"sources": "../shared/*.controller.ts"}}},
+        "repository": {
+            "mode": "materialized",
+            "root": root.path(),
+            "project": "packages/app",
+            "revision": {"kind": "commit", "ref": "HEAD", "commit": "c", "dirty": false},
+        },
+        "capabilities": {"trusted": false, "network": false},
+    });
+    let cx = Context::new(ID, request).unwrap();
+    assert!(without_selection(&cx).unwrap().is_none());
+}
+
+#[test]
 fn a_missing_selection_the_declared_scope_covers_is_absent_without_node() {
     // The scope this revision expands to lacks the controller the declared glob covers: one before it was added.
     let root = tempfile::tempdir().unwrap();

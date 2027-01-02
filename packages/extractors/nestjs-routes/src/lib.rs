@@ -217,12 +217,13 @@ fn selections(inputs: &Value) -> Vec<String> {
         .collect()
 }
 
-/// Whether the revision has what `selection` names: a file or folder, or a glob's match among `files`. `None` when
-/// that can't be told here (a selection outside the project or the declared scope), which the library reports.
+/// Whether the revision has what `selection` names: a file or folder, or a glob's match as its anchor matches it
+/// (`Context::glob_files`: among `files`, or beside the project where the scope holds it), so a selection found here
+/// is one the library reads. `None` when that can't be told here (a selection outside the project or the declared
+/// scope), which the library reports.
 fn selection_exists(cx: &Context, files: &[String], selection: &str) -> Option<bool> {
     if selection.contains(['*', '?']) {
-        let glob = projections_extractor_sdk::glob(selection).ok()?;
-        Some(files.iter().any(|file| glob.is_match(file)))
+        cx.glob_files(selection, files).ok().map(|found| !found.is_empty())
     } else {
         cx.exists(selection).ok().or_else(|| declared_subject(cx, selection))
     }

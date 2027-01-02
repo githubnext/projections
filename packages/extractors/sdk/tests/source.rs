@@ -468,10 +468,39 @@ fn a_glob_anchor_that_leaves_the_project_matches_the_revisions_files_beside_it()
     assert!(cx.subject_matches("../app/*.txt", &files).unwrap());
     assert!(!cx.subject_matches("../shared/*.json", &files).unwrap());
     assert!(cx.subject_matches_any(&["../missing/*.txt", "../shared/*.txt"], &files).unwrap());
+    // What they match, as the extractor reads it.
+    assert_eq!(cx.glob_files("../shared/*.txt", &files).unwrap(), ["../shared/b.txt"]);
+    assert_eq!(cx.glob_files("../app/*.txt", &files).unwrap(), ["a.txt"]);
+    assert_eq!(cx.glob_files("*.txt", &files).unwrap(), ["a.txt"]);
+    assert_eq!(cx.read_source("../shared/b.txt").unwrap(), "team*/shared/b.txt");
     // The project's own path is taken as it is: `team*` is that folder, not a glob matching `teamX`.
     let (_root, cx) = materialized_project(&["team*/app/a.txt", "teamX/shared/b.txt"], "team*/app");
     let files = cx.files().unwrap().to_vec();
     assert!(!cx.subject_matches("../shared/*.txt", &files).unwrap());
     // Nor may one climb above the repository.
     assert!(cx.subject_matches("../../../*.txt", &files).is_err());
+}
+
+// A sibling is found only when the scope holds it; the scope is never widened to find one.
+#[cfg(unix)]
+#[test]
+fn a_glob_anchor_beside_the_project_finds_only_what_the_scope_holds() {
+    let root = tempfile::tempdir().unwrap();
+    for file in ["packages/app/a.txt", "packages/shared/b.txt"] {
+        fs::create_dir_all(root.path().join(file).parent().unwrap()).unwrap();
+        fs::write(root.path().join(file), file).unwrap();
+    }
+    let scoped = |scope: Value| {
+        Context::new(
+            "t",
+            request(json!({"mode": "materialized", "root": root.path(), "project": "packages/app", "scope": scope})),
+        )
+        .unwrap()
+    };
+    let cx = scoped(json!(["packages/app"]));
+    let files = cx.files().unwrap().to_vec();
+    assert!(cx.glob_files("../shared/*.txt", &files).unwrap().is_empty());
+    assert!(!cx.subject_matches("../shared/*.txt", &files).unwrap());
+    let cx = scoped(json!(["packages/app", "packages/shared"]));
+    assert_eq!(cx.glob_files("../shared/*.txt", &files).unwrap(), ["../shared/b.txt"]);
 }

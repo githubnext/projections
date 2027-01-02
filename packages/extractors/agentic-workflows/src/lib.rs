@@ -245,11 +245,13 @@ impl<'c> Workflows<'c> {
     }
 }
 
-/// Reads a project-relative file of `cx`'s revision, or `None` when it doesn't have it, it is a directory or the path
-/// climbs out of the project: how workflows, imports and lock files are read.
+/// Reads a project-relative file of `cx`'s revision, or `None` when it doesn't have it, it is a directory or it is
+/// outside what the extraction may read: how workflows, imports and lock files are read. A path beside the project
+/// (the imports and lock of a workflow a glob anchor found there) is read as [`Context::read_source`] reads it, only
+/// where the scope holds it.
 pub fn reader(cx: &Context) -> impl Fn(&str) -> Option<String> + '_ {
     move |path: &str| {
-        if path.starts_with("..") || !cx.exists(path).ok()? || cx.is_dir(path).ok()? {
+        if !cx.exists(path).ok()? || cx.is_dir(path).ok()? {
             return None;
         }
         cx.read_source(path).ok()
@@ -270,17 +272,18 @@ pub fn workflow_files(cx: &Context, paths: Option<&[String]>, exclude: &[String]
         None => DEFAULT_PATHS.iter().map(|pattern| (*pattern).to_owned()).collect(),
     };
     let exclude = globs(Some(&json!(exclude)), "inputs.exclude").map_err(|error| options::invalid_exclude(&error))?;
-    let candidates: Vec<String> = cx
-        .files()?
-        .iter()
-        .filter(|file| selectable(file))
-        .filter(|file| !exclude.iter().any(|glob| glob.is_match(file)))
-        .cloned()
-        .collect();
-    let paths = globs(Some(&json!(patterns)), "inputs.paths").map_err(|error| options::invalid_paths(&error))?;
+    globs(Some(&json!(patterns)), "inputs.paths").map_err(|error| options::invalid_paths(&error))?;
+    let files = cx.files()?;
+    // The files each glob matches as its anchor does ([`Context::glob_files`]): beside the project too, where the scope
+    // holds them, so workflows found present are read.
+    let mut candidates = BTreeSet::new();
+    for pattern in &patterns {
+        candidates.extend(cx.glob_files(pattern, files).map_err(|error| options::invalid_paths(&error))?);
+    }
     let selected: Vec<String> = candidates
         .into_iter()
-        .filter(|file| paths.iter().any(|glob| glob.is_match(file)))
+        .filter(|file| selectable(file))
+        .filter(|file| !exclude.iter().any(|glob| glob.is_match(file)))
         .collect();
     // The subject is the workflows: markdown that is none (documentation, shared components) leaves them absent. A
     // file that can't be read counts, so reading it fails as it would without this check.
@@ -290,12 +293,28 @@ pub fn workflow_files(cx: &Context, paths: Option<&[String]>, exclude: &[String]
         .cloned()
         .collect();
     for pattern in &patterns {
+        // One beside the project is matched against the revision's files there, not `workflows`
+        // ([`Context::subject_matches`]): only a workflow among them anchors the subject.
+        let found = if leaves_project(cx, pattern) {
+            let found = cx.glob_files(pattern, files)?.iter().any(|file| workflows.contains(file));
+            cx.subject_found(pattern, found);
+            found
+        } else {
+            cx.subject_matches(pattern, &workflows)?
+        };
         // A declared one the revision lacks is a missing input even when another is there.
-        if !cx.subject_matches(pattern, &workflows)? {
+        if !found {
             cx.missing_input(pattern);
         }
     }
     Ok(selected)
+}
+
+/// Whether the glob `pattern`, resolved by its text, names files beside the project rather than in it.
+fn leaves_project(cx: &Context, pattern: &str) -> bool {
+    let project = cx.project();
+    projections_extractor_sdk::project_path(project, pattern)
+        .is_ok_and(|path| !project.is_empty() && path != project && !path.starts_with(&format!("{project}/")))
 }
 
 /// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into [`Options`]

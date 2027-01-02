@@ -143,7 +143,7 @@ fn manifests(cx: &Context, options: &Options) -> Result<(Vec<Manifest>, Vec<Stri
     if options.helm.is_some() && options.paths.is_none() {
         return Ok((read, vec![]));
     }
-    let include = match &options.paths {
+    let patterns: Vec<String> = match &options.paths {
         Some(patterns) => {
             for pattern in patterns {
                 // A declared one the revision lacks is a missing input even when another is there.
@@ -151,20 +151,29 @@ fn manifests(cx: &Context, options: &Options) -> Result<(Vec<Manifest>, Vec<Stri
                     cx.missing_input(pattern);
                 }
             }
-            compiled(patterns).map_err(|error| options::invalid_paths(&error))?
+            compiled(patterns).map_err(|error| options::invalid_paths(&error))?;
+            patterns.clone()
         }
         None => {
             cx.subject_matches_any(&DEFAULT_PATHS, files)?;
-            compiled(&DEFAULT_PATHS)?
+            DEFAULT_PATHS.iter().map(|path| (*path).to_owned()).collect()
         }
     };
     let exclude = compiled(&options.exclude).map_err(|error| options::invalid_exclude(&error))?;
-    let mut templates = 0;
-    for file in files {
-        if !include.iter().any(|glob| glob.is_match(file)) || exclude.iter().any(|glob| glob.is_match(file)) {
-            continue;
+    // The files each glob matches as its anchor does ([`Context::glob_files`]): beside the project too, where the scope
+    // holds them, so manifests found present are read. A chart beside the project is told by the files around them.
+    let mut selected = std::collections::BTreeSet::new();
+    let mut listed = files.to_vec();
+    for pattern in &patterns {
+        selected.extend(cx.glob_files(pattern, files).map_err(|error| options::invalid_paths(&error))?);
+        let climbs = pattern.split('/').take_while(|step| *step == "..").count();
+        if climbs > 0 {
+            listed.extend(cx.glob_files(&format!("{}**", "../".repeat(climbs)), files)?);
         }
-        if in_chart_templates(file, files) {
+    }
+    let mut templates = 0;
+    for file in selected.iter().filter(|file| !exclude.iter().any(|glob| glob.is_match(file))) {
+        if in_chart_templates(file, &listed) {
             templates += 1;
             continue;
         }

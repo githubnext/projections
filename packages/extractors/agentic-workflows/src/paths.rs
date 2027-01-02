@@ -29,9 +29,15 @@ pub fn dir(path: &str) -> String {
     path.rsplit_once('/').map(|(parent, _)| parent.to_owned()).unwrap_or_default()
 }
 
-/// Whether `path` is `base` or inside it.
+/// Whether `path` is `base` or inside it. Both are [`clean`]ed, so a `base` beside the project (`../shared/.github`, of
+/// a workflow a glob anchor found there) holds only what is under it, and the project's root never holds a path that
+/// climbs out of it.
 pub fn within(base: &str, path: &str) -> bool {
-    !path.starts_with("..") && (base.is_empty() || path == base || path.starts_with(&format!("{base}/")))
+    if base.is_empty() {
+        !path.starts_with("..")
+    } else {
+        path == base || path.starts_with(&format!("{base}/"))
+    }
 }
 
 /// gh-aw's `findGitHubFolder`: the nearest directory at or above `base`
@@ -158,6 +164,18 @@ mod tests {
         assert_eq!(resolve_import("/.agents/skills/a.md", base, base).unwrap(), ".agents/skills/a.md");
         assert!(resolve_import("../../etc/passwd", base, base).is_err());
         assert!(resolve_import("/etc/passwd", base, base).is_err());
+        // A workflow beside the project, found by a glob anchor there, resolves within its own `.github` folder only.
+        let beside = "../shared/.github/workflows";
+        assert_eq!(
+            resolve_import("shared/otlp.md", beside, beside).unwrap(),
+            "../shared/.github/workflows/shared/otlp.md"
+        );
+        assert_eq!(
+            resolve_import(".github/agents/x.md", beside, beside).unwrap(),
+            "../shared/.github/agents/x.md"
+        );
+        assert!(resolve_import("../../../a.md", beside, beside).is_err());
+        assert!(!within("", "../shared/.github/a.md"));
         // A cross-repository import resolves locally and is then missing, as in gh-aw.
         assert_eq!(
             resolve_import("owner/repo/a.md@v1", base, base).unwrap(),

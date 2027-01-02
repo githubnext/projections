@@ -74,9 +74,11 @@ Code's agent the Projections extension offers them (`#projections_compare`
 and the others), and any MCP client (GitHub Copilot CLI, Claude Code, Codex)
 gets the same tools from `projections mcp`, an MCP server over standard input
 and output. They are the commands below as tools that answer in short text:
-`list_projections`, `explore`, `sweep`, `compare`, `check`, `test`
-and `describe_part` read; `adopt`, `set_part` (a
-definition's extractor, comparator or renderer) and `update_snapshots` write, and preview first. In VS Code the person approves the preview; over
+`list_projections`, `explore`, `sweep`, `compare`, `check` and
+`describe_part` read; `test` runs the projections' code and may build a custom
+renderer's output, without a preview, as `prepare` runs prepare steps; `adopt`,
+`set_part` (a definition's extractor, comparator or renderer) and
+`update_snapshots` write, and preview first. In VS Code the person approves the preview; over
 MCP the preview returns a `confirm` token: show the person the preview, and
 call again with the token only when they agree. `open_projection`,
 `current_view`, `screenshot` and `refresh` are the view tools ([Show the

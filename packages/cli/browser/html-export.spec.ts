@@ -645,11 +645,14 @@ test.describe('a pull request artifact of a projection with a custom comparator'
   })
 })
 
-test("a pull request artifact's renderer shares the page script's fonts, and its frame has them as GitHub previews it", async ({
+test("a pull request artifact draws in the viewer's fonts: it holds none of Projections' own, as GitHub previews it", async ({
   page: tab,
 }) => {
   const html = readFileSync(artifact, 'utf8')
-  // The renderer document names the fonts rather than holding a second copy.
+  // Decision 0233: neither the page script nor the renderer documents carry the embedded fonts, whole or by placeholder.
+  expect(html).not.toContain('data:font/woff2')
+  const script = gunzipSync(Buffer.from(/id="projections-page">([^<]+)<\/script>/u.exec(html)?.[1] ?? '', 'base64')).toString('utf8')
+  expect(script).not.toContain('data:font/woff2')
   const data = object(/<script type="application\/json" id="projections-export">([^<]+)<\/script>/u.exec(html)?.[1] ?? '{}')
   const renderers = object(JSON.stringify(data.renderers))
   const documents = Object.values(object(JSON.stringify(renderers.documents))).map(packed =>
@@ -657,27 +660,22 @@ test("a pull request artifact's renderer shares the page script's fonts, and its
   )
   expect(documents.length).toBeGreaterThan(0)
   for (const document of documents) {
-    expect(document).toContain('projections-font:')
+    expect(document).not.toContain('projections-font:')
     expect(document).not.toContain('data:font/woff2')
   }
-  // In GitHub's preview frame, the renderer's frame has them back, and draws with them.
+  // In GitHub's preview frame, the renderer draws with no face of its own: its text is in the viewer's fonts.
   await openInPreview(tab, html)
   const frame = tab.locator('iframe.ph-frame').first()
-  await expect(frame).toHaveAttribute('srcdoc', /data:font\/woff2/u, {timeout: 30_000})
-  await expect(frame).not.toHaveAttribute('srcdoc', /projections-font:/u)
-  const renderer = frame.contentFrame()
-  await expect(renderer.locator('[data-entity-id^="package:"]').first()).toBeVisible({timeout: 30_000})
-  // A sandboxed frame keeps its document to itself: ask it, in its own context, which faces it loaded.
+  await expect(frame).not.toHaveAttribute('srcdoc', /data:font\/woff2|projections-font:/u, {timeout: 30_000})
+  await expect(frame.contentFrame().locator('[data-entity-id^="package:"]').first()).toBeVisible({timeout: 30_000})
+  // A sandboxed frame keeps its document to itself: ask it, in its own context, which faces it holds.
   const drawing = await (await frame.elementHandle()).contentFrame()
   if (!drawing) throw new Error('no renderer frame')
-  await expect
-    .poll(() =>
-      drawing.evaluate(() => [...document.fonts].some(face => face.family.includes('Projector Sans') && face.status === 'loaded')),
-    )
-    .toBe(true)
+  expect(await drawing.evaluate(() => [...document.fonts].map(face => face.family))).toEqual([])
+  expect(await tab.evaluate(() => [...document.fonts].map(face => face.family))).toEqual([])
 })
 
-test.describe("a page's custom renderer shares the page script's fonts", () => {
+test.describe("a page's custom renderer and the page script's fonts", () => {
   /** Marks the custom renderer's document, so its frame is told apart from a built-in one's. */
   const marker = '<meta name="test-renderer" content="custom">'
   let customArtifact: string
@@ -751,15 +749,21 @@ test.describe("a page's custom renderer shares the page script's fonts", () => {
     expect(faces).toEqual([true, true])
   }
 
-  test('a pull request artifact names them, and its srcdoc frame has them back as GitHub previews it', async ({page: tab}) => {
+  test("a pull request artifact's custom renderer holds none of them, and draws in the viewer's fonts as GitHub previews it", async ({
+    page: tab,
+  }) => {
     const html = readFileSync(customArtifact, 'utf8')
-    const document = customDocument(html)
-    expect(document).toContain('test-renderer')
-    expect(document).toContain('projections-font:')
-    expect(document).not.toContain('data:font/woff2')
+    const held = customDocument(html)
+    expect(held).toContain('test-renderer')
+    expect(held).not.toContain('projections-font:')
+    expect(held).not.toContain('data:font/woff2')
     await openInPreview(tab, html)
-    await expect(tab.locator('iframe.ph-frame').first()).toHaveAttribute('srcdoc', /test-renderer/u, {timeout: 30_000})
-    await holdsBundledFonts(tab)
+    const frame = tab.locator('iframe.ph-frame').first()
+    await expect(frame).toHaveAttribute('srcdoc', /test-renderer/u, {timeout: 30_000})
+    await expect(frame.contentFrame().locator('[data-entity-id^="package:"]').first()).toBeVisible({timeout: 30_000})
+    const drawing = await (await frame.elementHandle()).contentFrame()
+    if (!drawing) throw new Error('no renderer frame')
+    expect(await drawing.evaluate(() => [...document.fonts].map(face => face.family))).toEqual([])
   })
 
   test('an --html page names them, and its Blob frame has them back', async ({page: tab}) => {

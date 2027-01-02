@@ -10,11 +10,11 @@ test('code that matches the words of a message or of what a process printed is f
     'src/lib.ts': "const exists = error.message.includes('already exists')\n",
     'src/lib.rs': 'fn conflict(error: &anyhow::Error) -> bool {\n    error.to_string().contains("changed since")\n}\n',
     'src/said.rs': 'let gone = stderr.contains("HTTP 404");\nlet full = format!("{error:#}").starts_with("disk");\n',
-    '.github/workflows/tag.yml': '        if [[ "$found" == *"(HTTP 404)"* ]]; then\n',
+    '.github/workflows/tag.yml': '    - run: |\n        if [[ "$found" == *"(HTTP 404)"* ]]; then\n',
   })
   assert.deepEqual(
     hits.map(hit => `${hit.path}:${hit.line}`),
-    ['src/run.mjs:1', 'src/lib.ts:1', 'src/lib.rs:2', 'src/said.rs:1', 'src/said.rs:2', '.github/workflows/tag.yml:1'],
+    ['src/run.mjs:1', 'src/lib.ts:1', 'src/lib.rs:2', 'src/said.rs:1', 'src/said.rs:2', '.github/workflows/tag.yml:2'],
   )
 })
 
@@ -26,11 +26,12 @@ test('a read split across lines, and a comparison of words in either order, are 
     'src/compare.ts': "if (error.message ===\n  'cancelled') stop()\n",
     'src/equal.ts': "if (error.message === 'Maximum call stack size exceeded') deep()\nif ('cancelled' !== result.stderr.trim()) go()\n",
     'src/equal.rs': 'if error.to_string() == "cancelled" {}\nif "done" != output.stdout {}\n',
-    '.github/workflows/delete.yml': '        elif [[ "$output" != *"Could not find"* ]]; then\n',
+    '.github/workflows/delete.yml': '    - run: |\n        elif [[ "$output" != *"Could not find"* ]]; then\n',
     'src/trimmed.ts': "const exists = result.stderr.trim().includes('already exists')\n",
     'src/wrapped.ts': 'if (/cancelled/u.test(String(\n  error.message\n))) stop()\n',
     'src/trimmed.rs': 'if "cancelled" == error.to_string().trim() {}\nlet gone = stderr.trim().to_lowercase().contains("not found");\n',
-    '.github/workflows/same.yml': '        if [[ "$stderr" == "already exists" ]]; then\n        if [ "cancelled" != "$output" ]; then\n',
+    '.github/workflows/same.yml':
+      '    - run: |\n        if [[ "$stderr" == "already exists" ]]; then\n        if [ "cancelled" != "$output" ]; then\n',
   })
   assert.deepEqual(
     hits.map(hit => `${hit.path}:${hit.line}`),
@@ -43,13 +44,13 @@ test('a read split across lines, and a comparison of words in either order, are 
       'src/equal.ts:2',
       'src/equal.rs:1',
       'src/equal.rs:2',
-      '.github/workflows/delete.yml:1',
+      '.github/workflows/delete.yml:2',
       'src/trimmed.ts:1',
       'src/wrapped.ts:1',
       'src/trimmed.rs:1',
       'src/trimmed.rs:2',
-      '.github/workflows/same.yml:1',
       '.github/workflows/same.yml:2',
+      '.github/workflows/same.yml:3',
     ],
   )
 })
@@ -90,7 +91,7 @@ test("tests, a Rust file's test module and code that reads fields are left alone
     'src/codes.ts': "if (failure.reason === 'stale' || error === 'EPIPE') retry()\n",
     'src/kinds.ts': "if ('select' === message.type || message.type === 'select') pick()\n",
     'src/kinds.rs': 'if "ready" == message.code {}\n',
-    '.github/workflows/status.yml': '        if [ "$status" != "404" ]; then\n',
+    '.github/workflows/status.yml': '    - run: |\n        if [ "$status" != "404" ]; then\n',
   })
   assert.deepEqual(hits, [])
 })
@@ -135,7 +136,7 @@ test('a read is found whatever whitespace its calls and fields hold, in every fo
     'src/spaced.rs':
       'let a = stderr.trim(\n).contains("cancelled");\nif "cancelled" == error\n    .to_string() {}\nif format!("{error:#}") == "cancelled" {}\nif "cancelled" == format!("{error}") {}\n',
     '.github/workflows/quoted.yml':
-      '        if [ "$output" = \'already exists\' ]; then\n        if [[ "$output" == *cancelled* ]]; then\n        if [[ "$stderr" != *\'gone\'* ]]; then\n',
+      '    - run: |\n        if [ "$output" = \'already exists\' ]; then\n        if [[ "$output" == *cancelled* ]]; then\n        if [[ "$stderr" != *\'gone\'* ]]; then\n',
   })
   assert.deepEqual(
     hits.map(hit => `${hit.path}:${hit.line}`),
@@ -147,9 +148,9 @@ test('a read is found whatever whitespace its calls and fields hold, in every fo
       'src/spaced.rs:3',
       'src/spaced.rs:5',
       'src/spaced.rs:6',
-      '.github/workflows/quoted.yml:1',
       '.github/workflows/quoted.yml:2',
       '.github/workflows/quoted.yml:3',
+      '.github/workflows/quoted.yml:4',
     ],
   )
 })
@@ -159,7 +160,7 @@ test('words in a comment or a string are not read, and a regular expression hold
     'src/said.ts':
       "// error.message.includes('cancelled')\n/* stderr.includes('x') */\nconst example = \"error.message.includes('cancelled')\"\nconst url = /https?:\\/\\//u\nconst real = error.message.includes('y')\n",
     'src/said.rs': '// stderr.contains("x")\nlet example = "stderr.contains(\\"x\\")";\nlet real = stderr.contains("y");\n',
-    '.github/workflows/noted.yml': '        # [[ "$output" == *"gone"* ]]\n',
+    '.github/workflows/noted.yml': '    - run: |\n        # [[ "$output" == *"gone"* ]]\n',
     'src/array.rs':
       '#[cfg(test)]\nfn helper(bytes: &[u8; 1]) -> bool {\n    stderr.contains("test only")\n}\nfn real() -> bool { stderr.contains("z") }\n',
     'src/versions.yml': '        if [[ "$VERSION" == *-* ]]; then\n',
@@ -193,7 +194,7 @@ test('what only looks like a read is left alone, and a read beside it still foun
     'src/signature.rs':
       '#[cfg(test)]\nfn helper(stderr: &str, bytes: [u8; { 1 + 1 }]) -> bool { stderr.contains("test only") }\nfn real() -> bool { stderr.contains("z") }\n',
     '.github/workflows/echo.yml':
-      '        echo done # [[ "$output" == *"gone"* ]]\n        echo \'[[ "$output" == *"gone"* ]]\'\n        if [[ "$output" == *"gone"* ]]; then\n',
+      '    - run: |\n        echo done # [[ "$output" == *"gone"* ]]\n        echo \'[[ "$output" == *"gone"* ]]\'\n        if [[ "$output" == *"gone"* ]]; then\n',
   })
   assert.deepEqual(
     hits.map(hit => `${hit.path}:${hit.line}`),
@@ -204,7 +205,34 @@ test('what only looks like a read is left alone, and a read beside it still foun
       'src/quoted.rs:2',
       'src/quoted.rs:3',
       'src/signature.rs:3',
-      '.github/workflows/echo.yml:3',
+      '.github/workflows/echo.yml:4',
+    ],
+  )
+})
+
+test('line breaks, comments and look-alike syntax hide no read', () => {
+  const hits = found({
+    'src/broken.ts': "if (/cancelled/u.\n  test(error.message)) stop()\nconst a = error.message /* diagnostic */ .includes('cancelled')\n",
+    'src/division.ts': "const share = total            / divider; const b = error.message.includes('x')\n",
+    'src/commented.ts': "const re = /* urls */ /https?:\\/\\//u; const c = error.message.includes('y')\n",
+    'src/generic.tsx': "const identity = <T,>(value: T) => value\nconst d = error.message.includes('cancelled')\n",
+    'src/display.rs': 'if "gone" == make_error().to_string() {}\nif make_error().to_string() == "gone" {}\n',
+    '.github/workflows/globbed.yml': '    - run: |\n        if [[ "$output" = *"gone"* ]]; then exit 1; fi\n',
+    '.github/workflows/printed.yml':
+      '    - name: \'[[ "$output" == *"gone"* ]]\'\n      run: |\n        printf \'%s\\n\' \'first\n        [[ "$output" == *"gone"* ]]\n        last\'\n        if [[ "$output" == *"here"* ]]; then exit 1; fi\n',
+  })
+  assert.deepEqual(
+    hits.map(hit => `${hit.path}:${hit.line}`),
+    [
+      'src/broken.ts:1',
+      'src/broken.ts:3',
+      'src/division.ts:1',
+      'src/commented.ts:1',
+      'src/generic.tsx:2',
+      'src/display.rs:1',
+      'src/display.rs:2',
+      '.github/workflows/globbed.yml:2',
+      '.github/workflows/printed.yml:6',
     ],
   )
 })

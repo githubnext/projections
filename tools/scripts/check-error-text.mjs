@@ -10,7 +10,7 @@ import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {parse} from 'yaml'
-import {inCode} from './error-text-code.mjs'
+import {codeOf} from './error-text-code.mjs'
 import {withoutTests} from './error-text-rust.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
@@ -37,6 +37,8 @@ const rustTrimmed = String.raw`(?:\s*\.\s*(?:trim(?:_start|_end)?|to(?:_ascii)?_
 /** The fields a value's words are reached through (`result.`, `error?.`), however their lines break. */
 const jsPath = String.raw`(?:\w+\s*(?:\?\.|\.)\s*)*`
 const rustPath = String.raw`(?:\w+(?:\(\s*\))?\s*\.\s*)*`
+/** What a Rust Display is called on: a value, a field or what a call returns (`make_error()`). */
+const rustReceiver = String.raw`(?:\w+(?:\s*\([^()\n]*\))?\s*\.\s*)*\w+(?:\s*\([^()\n]*\))?`
 /** An error's Display in Rust: `.to_string()`, or `format!("{error}")` and its alternate form. */
 const rustDisplay = String.raw`(?:\.\s*to_string\s*\(\s*\)|format!\(\s*"\{[a-z_]*(?::#)?\}"\s*\))`
 /** A shell variable that holds a command's output or a message, quoted or not. */
@@ -59,7 +61,7 @@ export const rules = [
   },
   {
     files: scripts,
-    pattern: String.raw`\.(?:test|exec)\s*\(\s*(?:String\s*\(\s*)?${jsPath}${said}\b`,
+    pattern: String.raw`\.\s*(?:test|exec)\s*\(\s*(?:String\s*\(\s*)?${jsPath}${said}\b`,
     what: 'tests a regular expression against a message or what a process printed',
   },
   {
@@ -79,12 +81,12 @@ export const rules = [
   },
   {
     files: rust,
-    pattern: String.raw`(?:\b${shown}|${rustDisplay})${rustTrimmed}\s*[!=]=\s*(?:"[^"]|b?r#*"[^"])|${rustLiteral}\s*[!=]=\s*(?:${rustPath}${shown}\b|\w+\s*${rustDisplay}|${rustDisplay})${rustTrimmed}${operandEnds}`,
+    pattern: String.raw`(?:\b${shown}|${rustDisplay})${rustTrimmed}\s*[!=]=\s*(?:"[^"]|b?r#*"[^"])|${rustLiteral}\s*[!=]=\s*(?:${rustPath}${shown}\b|${rustReceiver}\s*${rustDisplay}|${rustDisplay})${rustTrimmed}${operandEnds}`,
     what: "compares a message, what a process printed or an error's Display with words",
   },
   {
     files: shell,
-    pattern: String.raw`[!=]=\s*\*"[^"\n]*"\*|${shellOutput}\s+[!=]=\s*(?:\*'[^'\n]*'\*|\*[^\s*"'\]]+\*)`,
+    pattern: String.raw`(?:==?|!=)\s*\*"[^"\n]*"\*|${shellOutput}\s+(?:==?|!=)\s*(?:\*'[^'\n]*'\*|\*[^\s*"'\]]+\*)`,
     what: "matches a command's output by a substring",
   },
   {
@@ -96,7 +98,7 @@ export const rules = [
 
 /** Paths never checked: tests (which may assert a message's wording), generated and vendored code, fixtures. */
 const skipped =
-  /(?:^|\/)(?:node_modules|dist|target|vendor|fixtures|goldens|tests?|__tests__)\/|\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|[/_])tests\.rs$|^packages\/cli\/node\/extractor\.mjs$|^tools\/scripts\/(?:check-error-text|error-text-rust|error-text-code|error-text-script|error-text-literals)\.mjs$/u
+  /(?:^|\/)(?:node_modules|dist|target|vendor|fixtures|goldens|tests?|__tests__)\/|\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|[/_])tests\.rs$|^packages\/cli\/node\/extractor\.mjs$|^tools\/scripts\/(?:check-error-text|error-text-rust|error-text-code|error-text-script|error-text-literals|error-text-shell)\.mjs$/u
 
 /**
  * Each match in `source` of the rules that apply that starts in its code (`isCode`), by where it starts; of two that
@@ -131,8 +133,8 @@ export function findings(files, read) {
     if (!applying.length) continue
     const original = read(path)
     const source = rust.test(path) ? withoutTests(original) : original
-    const isCode = inCode(path, source)
-    for (const {start, end, what} of matches(source, applying, isCode)) {
+    const {blanked, isCode} = codeOf(path, source)
+    for (const {start, end, what} of matches(blanked, applying, isCode)) {
       const from = source.lastIndexOf('\n', start - 1) + 1
       const to = source.indexOf('\n', end)
       const text = source.slice(from, to < 0 ? source.length : to)

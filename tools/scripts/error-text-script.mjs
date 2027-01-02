@@ -1,29 +1,35 @@
 // For error-text-code.mjs: where a script's code is, telling its comments, literals and (in `.jsx` and `.tsx`) JSX text
 // from it, a regular expression from a division, and a template's `${…}` and JSX's `{…}` as the code they are.
-import {blockEnd, lineEnd, quoted, regexEnd} from './error-text-literals.mjs'
+import {blockEnd, lineEnd, quoted, regexEnd, startsExpression, wordAt} from './error-text-literals.mjs'
 
-/** What may come before a regular expression literal in a script, rather than a division. */
-const beforeRegex = /(?:^|[(,=:[!&|?{};+\-*%<>~^]|\b(?:return|typeof|case|do|else|in|of|void|yield|await))\s*$/u
-
-/** What opens a parenthesis whose close a regular expression may follow: a control-flow condition's. */
-const controlFlow = /\b(?:if|while|for|with)\s*$/u
+/** The keywords whose parenthesized condition a statement, and so a regular expression, may follow. */
+const controlFlow = new Set(['if', 'while', 'for', 'with'])
 /** The start of a JSX element or fragment, in a `.jsx` or `.tsx` file where an expression may start. */
 const jsxStart = /^<[A-Za-z>]/u
+/** A TypeScript generic arrow function's type parameters in a `.tsx` file (`<T,>`, `<T extends U>`), which aren't JSX. */
+const typeParameters = /^<[A-Za-z_$][\w$]*\s*(?:,|extends\b)/u
 
 /**
- * Whether each index of `source` (a script) is code, as a mask: 1 for code, 0 in a comment, a literal or, in a `.jsx`
- * or `.tsx` file (`jsx`), JSX text.
+ * Whether each index of `source` (a script) is code, as masks: `code` 1 for code, 0 in a comment, a literal or, in a
+ * `.jsx` or `.tsx` file (`jsx`), JSX text; `comments` 1 in a comment.
  */
 export function scriptCode(source, jsx) {
   const code = new Uint8Array(source.length)
-  new Scanner(source, code, jsx).scan(0, false)
-  return code
+  const comments = new Uint8Array(source.length)
+  new Scanner(source, code, comments, jsx).scan(0, false)
+  return {code, comments}
 }
 
 /** Marks the code of a script in `code`, telling a regular expression from a division and JSX from a comparison. */
 class Scanner {
-  constructor(source, code, jsx) {
-    Object.assign(this, {source, code, jsx})
+  constructor(source, code, comments, jsx) {
+    Object.assign(this, {source, code, comments, jsx})
+  }
+
+  /** Skips the comment at `index` to `end`, marking it a comment; the index after. */
+  comment(index, end) {
+    this.comments.fill(1, index, end)
+    return end
   }
 
   /**
@@ -34,28 +40,37 @@ class Scanner {
     const {source, code} = this
     let depth = 0
     let index = start
-    /** Whether each open parenthesis is a control-flow condition's, and whether the last code closed one. */
+    /** Whether each open parenthesis is a control-flow condition's; whether the last code closed one, and where it is. */
     const parentheses = []
     let afterCondition = false
+    let last = -1
     while (index < source.length) {
       const character = source[index]
       const pair = source.slice(index, index + 2)
-      const before = source.slice(Math.max(0, index - 12), index)
-      const expression = beforeRegex.test(before) || afterCondition
-      if (pair === '//') index = lineEnd(source, index)
-      else if (pair === '/*') index = blockEnd(source, index)
+      const expression = startsExpression(source, last, afterCondition)
+      const element = this.jsx && expression && jsxStart.test(pair) && !typeParameters.test(source.slice(index, index + 80))
+      if (pair === '//') index = this.comment(index, lineEnd(source, index))
+      else if (pair === '/*') index = this.comment(index, blockEnd(source, index))
       else if (character === '"' || character === "'") index = quoted(source, index, code)
       else if (character === '`') index = this.template(index)
       else if (character === '/' && expression) index = regexEnd(source, index)
-      else if (this.jsx && expression && jsxStart.test(source.slice(index, index + 2))) index = this.element(index)
+      else if (element) index = this.element(index)
       else if (character === '}' && inside && depth === 0) return index + 1
       else {
         if (character === '{') depth += 1
         else if (character === '}') depth -= 1
-        else if (character === '(') parentheses.push(controlFlow.test(before))
-        if (!/\s/u.test(character)) afterCondition = character === ')' && parentheses.pop() === true
+        else if (character === '(') parentheses.push(last >= 0 && controlFlow.has(wordAt(source, last)))
+        if (!/\s/u.test(character)) {
+          afterCondition = character === ')' && parentheses.pop() === true
+          last = index
+        }
         code[index] = 1
         index += 1
+      }
+      // A literal, regular expression or element is an operand: what follows it doesn't start an expression.
+      if (index > 0 && !code[index - 1] && !this.comments[index - 1] && !/\s/u.test(source[index - 1] ?? '')) {
+        afterCondition = false
+        last = index - 1
       }
     }
     return index

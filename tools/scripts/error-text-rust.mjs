@@ -10,9 +10,12 @@ const testOnly = '#[cfg(test)]'
  */
 export class Reader {
   /** How many block comments are open. */
-  comments = 0
+  depth = 0
   /** @type {'code' | 'string' | {raw: number}} */
   state = 'code'
+  /** Where the outermost open block comment starts, and the comments read so far, as `[start, end]` ranges. */
+  commentStart = 0
+  comments = []
 
   /** Reads `source` from `index`, calling `code(character, index)` for code until it returns true; the index after. */
   read(source, start, code) {
@@ -30,16 +33,17 @@ export class Reader {
   /** Where the comment, string or character literal at `index` ends, or undefined when `index` is code. */
   step(source, index) {
     const rest = source.slice(index, index + 2)
-    if (this.comments) return this.inComment(source, index, rest)
+    if (this.depth) return this.inComment(source, index, rest)
     else if (this.state === 'string') return this.inString(source, index)
     else if (typeof this.state === 'object') return this.inRawString(source, index)
     else return this.opening(source, index, rest)
   }
 
   inComment(source, index, rest) {
-    if (rest === '/*') this.comments += 1
-    else if (rest === '*/') this.comments -= 1
+    if (rest === '/*') this.depth += 1
+    else if (rest === '*/') this.depth -= 1
     else return index + 1
+    if (!this.depth) this.comments.push([this.commentStart, index + 2])
     return index + 2
   }
 
@@ -59,9 +63,12 @@ export class Reader {
   opening(source, index, rest) {
     const raw = rawStringOpening(source, index)
     const previous = source[index - 1] ?? ''
-    if (rest === '//') return lineEnd(source, index)
-    else if (rest === '/*') {
-      this.comments = 1
+    if (rest === '//') {
+      this.comments.push([index, lineEnd(source, index)])
+      return lineEnd(source, index)
+    } else if (rest === '/*') {
+      this.depth = 1
+      this.commentStart = index
       return index + 2
     } else if (raw && !/\w/u.test(previous)) {
       this.state = {raw: raw[1].length}

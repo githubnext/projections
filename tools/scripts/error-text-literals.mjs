@@ -1,4 +1,5 @@
-// For error-text-script.mjs and error-text-code.mjs: where a script's comments and literals end.
+// For error-text-script.mjs: where a script's comments and literals end, and whether an expression starts where a
+// `/` or `<` is.
 
 /** The index of the newline ending the line `index` is on, or the source's end. */
 export function lineEnd(source, index) {
@@ -36,4 +37,41 @@ export function regexEnd(source, index) {
   at += 1
   while (at < source.length && /[a-z]/u.test(source[at])) at += 1
   return at
+}
+
+/** The keywords after which an expression starts, so a `/` opens a regular expression rather than dividing. */
+const expressionKeywords = new Set([
+  'return',
+  'typeof',
+  'case',
+  'do',
+  'else',
+  'in',
+  'of',
+  'void',
+  'yield',
+  'await',
+  'instanceof',
+  'new',
+  'delete',
+  'throw',
+])
+/** The punctuation after which an expression starts. */
+const expressionPunctuation = '(,=:[!&|?{};+-*%<>~^'
+/** The word that ends at `last` in `source`, if one does. */
+export function wordAt(source, last) {
+  return /[\w$]+$/u.exec(source.slice(Math.max(0, last - 15), last + 1))?.[0]
+}
+
+/**
+ * Whether an expression may start after the code at `last` (the last significant code, past whitespace and comments),
+ * so a `/` there opens a regular expression and a `<` a JSX element: after a keyword or punctuation that ends none,
+ * after a control-flow condition's `)` (`afterCondition`), or at the start.
+ */
+export function startsExpression(source, last, afterCondition) {
+  if (last < 0) return true
+  const character = source[last]
+  if (character === ')') return afterCondition
+  else if (/[\w$]/u.test(character)) return expressionKeywords.has(wordAt(source, last))
+  else return expressionPunctuation.includes(character)
 }

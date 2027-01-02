@@ -96,14 +96,15 @@ type Check<S> = dyn for<'c> Fn(&<S as State>::At<'c>) -> bool;
 /// (`internal-stripped`, not `strip`). Its value never equals a stage's name.
 pub struct Guarantee<S: State> {
     value: String,
-    check: Option<Rc<Check<S>>>,
+    /// Its checks, each of which must hold: none, one, or those of the stage a replacement keeps them from.
+    checks: Vec<Rc<Check<S>>>,
 }
 
 impl<S: State> Clone for Guarantee<S> {
     fn clone(&self) -> Self {
         Guarantee {
             value: self.value.clone(),
-            check: self.check.clone(),
+            checks: self.checks.clone(),
         }
     }
 }
@@ -125,7 +126,7 @@ impl<S: State> Guarantee<S> {
         }
         Ok(Guarantee {
             value: format!("{extractor}/guarantee/{name}"),
-            check: None,
+            checks: Vec::new(),
         })
     }
 
@@ -136,12 +137,10 @@ impl<S: State> Guarantee<S> {
     }
 
     /// This guarantee, checked: once a stage that gives it has run, `check` says whether its promise holds of the
-    /// state, and the stage fails when it doesn't. Give one where it's cheap and meaningful.
-    pub fn checked(self, check: impl for<'c> Fn(&S::At<'c>) -> bool + 'static) -> Self {
-        Guarantee {
-            check: Some(Rc::new(check)),
-            ..self
-        }
+    /// state, and the stage fails when it doesn't. Give one where it's cheap and meaningful. Checked again, each check must hold.
+    pub fn checked(mut self, check: impl for<'c> Fn(&S::At<'c>) -> bool + 'static) -> Self {
+        self.checks.push(Rc::new(check));
+        self
     }
 
     /// Its value: `<extractor>/guarantee/<name>`.
@@ -207,7 +206,7 @@ impl<S: State> Stage<S> {
     pub fn run(&self, state: &mut S::At<'_>) -> Result<()> {
         (self.run)(state)?;
         for given in &self.gives {
-            if given.check.as_ref().is_some_and(|check| !check(state)) {
+            if given.checks.iter().any(|check| !check(state)) {
                 bail!(
                     "{}",
                     say(messages::GUARANTEE_BROKEN, &[("stage", &self.name), ("guarantee", &given.value)])
@@ -350,7 +349,7 @@ impl<S: State> Pipeline<S> {
 
     /// These stages with the one named `name` replaced by `with`. Without one, or when `with` doesn't give each
     /// guarantee the stage it replaces gave, the composition fails when it runs. A guarantee `with` gives without a
-    /// check keeps the replaced stage's.
+    /// check keeps the replaced stage's checks of it, each of which must hold.
     pub fn replace(self, name: &str, with: Stage<S>) -> Self {
         let mut this = self.unique();
         let Some(at) = this.index(name) else {
@@ -359,12 +358,9 @@ impl<S: State> Pipeline<S> {
         let replaced = std::mem::replace(&mut this.0[at], with);
         // A guarantee the replacement gives without a check keeps the check of the stage it replaces, so a wrapper
         // that skips the stage it wraps is still found out.
-        for given in this.0[at].gives.iter_mut().filter(|given| given.check.is_none()) {
-            given.check = replaced
-                .gives
-                .iter()
-                .find(|old| old.value == given.value && old.check.is_some())
-                .and_then(|old| old.check.clone());
+        for given in this.0[at].gives.iter_mut().filter(|given| given.checks.is_empty()) {
+            let kept = replaced.gives.iter().filter(|old| old.value == given.value);
+            given.checks = kept.flat_map(|old| old.checks.iter().cloned()).collect();
         }
         let dropped = replaced.gives.iter().find(|given| !this.0[at].gives_value(&given.value));
         if let Some(dropped) = dropped {
@@ -398,6 +394,16 @@ mod tests {
     use super::*;
 
     type Names = Plain<Vec<String>>;
+
+    #[test]
+    fn a_replacement_keeps_every_check_the_stage_it_replaces_declares() {
+        let stripped = Guarantee::<Names>::new("typescript-public-api", "internal-stripped");
+        let strip = Stage::new("strip", |_| Ok(()))
+            .gives(&stripped.clone().checked(|_| true))
+            .gives(&stripped.clone().checked(|_| false));
+        let pipeline = Pipeline::from(vec![strip]).replace("strip", Stage::new("wrapped", |_| Ok(())).gives(&stripped));
+        assert!(pipeline.run(&mut Vec::new()).is_err());
+    }
 
     #[test]
     fn a_replacement_keeps_a_check_the_stage_it_replaces_declares_after_an_unchecked_one() {

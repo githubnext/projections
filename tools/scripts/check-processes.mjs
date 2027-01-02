@@ -25,15 +25,18 @@ function rustModule(path) {
   return {name, parents: [`${directory}.rs`, `${directory}/mod.rs`, `${directory}/lib.rs`, `${directory}/main.rs`]}
 }
 
-/** Whether `code` (code alone, one string a line) declares `mod name;` behind a test-only attribute; `undefined` when it declares no such module. */
-function declaredForTests(code, name) {
+/**
+ * Whether the Rust source `text` declares `mod name;` only for tests: the declaration is there, but not once its
+ * test-only items are stripped ([`rustWithoutTests`]); `undefined` when it declares no such module.
+ */
+function declaredForTests(text, name) {
   const declaration = new RegExp(String.raw`^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+${name}\s*;`, 'u')
-  const index = code.findIndex(line => declaration.test(line))
-  if (index === -1) return undefined
-  for (let line = index - 1; line >= 0 && code[line].trim().startsWith('#['); line--) {
-    if (testOnly(code[line])) return true
-  }
-  return false
+  const declares = source =>
+    codeOnly(source)
+      .split('\n')
+      .some(line => declaration.test(line))
+  if (!declares(text)) return undefined
+  return !declares(rustWithoutTests(text))
 }
 
 /**
@@ -47,7 +50,7 @@ export function rustTestOnly(path, source) {
   const {name, parents} = rustModule(path)
   for (const parent of parents) {
     const text = source(parent)
-    const declared = text === undefined ? undefined : declaredForTests(codeOnly(text).split('\n'), name)
+    const declared = text === undefined ? undefined : declaredForTests(text, name)
     if (declared !== undefined) return declared || rustTestOnly(parent, source)
   }
   return true
@@ -92,7 +95,8 @@ function close(scan, character) {
   while (scan.open.at(-1) === '<') scan.open.pop()
   if (scan.open.length === 0) return 'outside'
   scan.open.pop()
-  if (character === '}' && scan.open.length === 0) return 'end'
+  // A body's brace ends the item; past the `=` of a `static` or `const`, a block is part of its value, which ends at `;`.
+  if (character === '}' && scan.open.length === 0 && !scan.expression) return 'end'
   return undefined
 }
 

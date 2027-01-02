@@ -128,7 +128,9 @@ test("a semicolon inside an item's signature doesn't end its guard", () => {
 
 test('a guard reads on past a block an expression carries on, and stops at the end of what it guards', () => {
   // Measured against tree-sitter: the scanner ended these two early, at their first block.
-  assert.ok(plan('packages/cli/src/browser/session.rs', 144).platforms.length > 0, '`let … = if … { … } else { None };`')
+  const session = 'packages/cli/src/browser/session.rs'
+  const carried = (readText(root, session) ?? '').split('\n').findIndex(text => text.includes('let pipes = if')) + 1
+  assert.ok(carried > 0 && plan(session, carried).platforms.length > 0, '`let … = if … { … } else { None };`')
   const registry = 'packages/cli/src/view/registry.rs'
   const guarded = (readText(root, registry) ?? '').split('\n').findIndex(text => text.includes('if unsafe {')) + 1
   assert.ok(guarded > 0 && plan(registry, guarded).platforms.length > 0, '`if unsafe { … } != 0 { … }`')

@@ -89,8 +89,15 @@ test("a test-only item's generics, where clause, closure types and nested module
     '#[cfg(test)]',
     'static HELD: Mutex<Vec<u8>> = Mutex::new(Vec::new());',
     'fn held() { Command::new("e"); }',
+    '#[cfg(test)]',
+    'static SHELL: fn() -> Command = if cfg!(windows) {',
+    '    || Command::new("cmd")',
+    '} else {',
+    '    || Command::new("sh")',
+    '};',
+    'fn chosen() { Command::new("f"); }',
   ].join('\n')
-  assert.deepEqual(findings(text, rust), [7, 13, 23, 26])
+  assert.deepEqual(findings(text, rust), [7, 13, 23, 26, 33])
 })
 
 test("the CLI's Rust sources are read, and code outside it is not", () => {
@@ -110,6 +117,7 @@ test('a file named for tests is left out only when its parent module declares it
     'packages/cli/src/explore.rs': 'pub mod nestjs;',
     'packages/cli/src/explore/nestjs.rs': '#[cfg(test)]\nmod tests;',
     'packages/cli/src/runtime/process/tests.rs': 'mod helper_tests;',
+    'packages/cli/src/snapshot.rs': '#[cfg(test)]\n#[allow(\n    dead_code,\n)]\nmod tests;\nmod capture;',
   }
   const source = path => files[path]
   for (const path of [
@@ -119,6 +127,8 @@ test('a file named for tests is left out only when its parent module declares it
     'packages/cli/src/explore/nestjs/tests.rs',
     // Declared, without an attribute, by a module compiled only for tests.
     'packages/cli/src/runtime/process/tests/helper_tests.rs',
+    // Declared after a test-only attribute and one that spans lines.
+    'packages/cli/src/snapshot/tests.rs',
     // Declared nowhere it's found: a `#[path]` names it.
     'packages/cli/src/runtime/capture/tests.rs',
   ]) {

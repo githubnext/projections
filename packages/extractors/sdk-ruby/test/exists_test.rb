@@ -178,6 +178,12 @@ class ExistsTest < Minitest::Test
     assert nested.subject_exists?("../shared/config/routes.rb")
   end
 
+  def test_an_anchor_a_missing_build_output_names_is_absent
+    nested = request("buildOutputs" => ["shared/schema.json"])
+    refute nested.subject_exists?("../shared/schema.json")
+    assert nested.subject_exists?("../shared/config/routes.rb")
+  end
+
   def test_a_dot_dot_never_drops_a_drive_on_windows
     nested = request
     if Gem.win_platform?

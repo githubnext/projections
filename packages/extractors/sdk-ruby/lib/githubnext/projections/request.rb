@@ -203,9 +203,8 @@ module GitHubNext
         target = @subject.anchor_path(path, name)
         @subject.require_in_scope(path, name)
         exists = name.empty? || target.empty? || target == project ||
-                 repository_listing.any? { |file| file == target || file.start_with?("#{target}/") }
-        # One the revision lists is still never found through a link, as `exists?` finds none.
-        refuse_anchor_links(target, path) if exists && !target.empty? && target != project
+                 (repository_listing.any? { |file| file == target || file.start_with?("#{target}/") } &&
+                  anchor_reachable?(target, path))
         @subject.record(name, exists)
         exists
       end
@@ -496,11 +495,13 @@ module GitHubNext
         end
       end
 
-      # Fails when a component of `target`, the repository-relative path an anchor `given` names, is a symbolic link (on
-      # Windows, a junction either), on disk or in the examined commit's Git objects, as `exists?` refuses one.
-      def refuse_anchor_links(target, given)
+      # Whether `target`, the repository-relative path of an anchor `given` the revision lists, is there, as `exists?`
+      # finds it: on disk, a declared build output not yet built isn't. One with a symbolic link at any component (on
+      # Windows, a junction either), on disk or in the examined commit's Git objects, raises `ExtractorInputError`.
+      def anchor_reachable?(target, given)
         if repository["mode"] == GIT_OBJECTS
           refuse_listed_links(target, given)
+          true
         else
           Paths.reachable?(repository_root, target, given:)
         end

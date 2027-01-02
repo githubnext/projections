@@ -23,6 +23,8 @@ module GitHubNext
     module Paths
       # How much of a file one read takes.
       READ_CHUNK_BYTES = 64 * 1024
+      # The byte of a `/`.
+      SLASH = "/".ord
 
       module_function
 
@@ -65,12 +67,12 @@ module GitHubNext
         end.join("/")
       end
 
-      # `path` without its trailing `/`s, found by a scan rather than a pattern, which would retry each run of them from
-      # every position.
+      # `path` without its trailing `/`s, found by a scan of its bytes rather than a pattern, which would retry each run of
+      # them from every position, or its characters, which a multibyte string finds by scanning from its start.
       def without_trailing_slashes(path)
-        ending = path.length
-        ending -= 1 while ending.positive? && path[ending - 1] == "/"
-        path[0, ending]
+        ending = path.bytesize
+        ending -= 1 while ending.positive? && path.getbyte(ending - 1) == SLASH
+        path.byteslice(0, ending)
       end
 
       # Whether `pattern`, a `/`-separated glob, has a `.` or `..` step, which a glob anchor resolves by its text.

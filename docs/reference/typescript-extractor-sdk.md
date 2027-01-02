@@ -74,6 +74,8 @@ The state the stages of one run share: the library's analysis, the graph and the
 | `finish` | `finish(): void` | Draw entries even when the pipeline has no reach stage. |
 | `graph` | `readonly graph: Graph` | The items the stages add: the extraction's entities and relationships. |
 | `metadata` | `readonly metadata: Data` | The extraction's metadata, which stages may add to. |
+| `record` | `record(facts: ReadonlyArray<FactPath>): void` | Records that a stage that ran writes `facts`: what `Pipeline.run` does for each. |
+| `recorded` | `readonly recorded: ReadonlyArray<FactPath>` | The facts the stages that ran record (`Stage.facts`), in the order they ran: what `fluency()` takes to state the extraction's `fluency` and `unrecorded`. |
 | `sealEntries` | `sealEntries(): void` | Called by a reach stage before consuming entries. |
 
 ### `Data`
@@ -240,6 +242,14 @@ The document an extractor receives on stdin.
 | `repository` | `repository: Omit<{ buildOutputs?: string[]; checkout?: string; declaredScope?: string[]; files?: { file: string; }; git?: { directory: string; tree: string; }; linkFree?: { root: string; }; mode: "git-objects" \| "in-place" \| "materialized" \| "workspace"; project?: string; revision: { commit: string; dirty: boolean; kind: "commit" \| "working-tree"; ref: string; }; root?: string; scope?: string[]; }, "revision"> & { revision: Revision }` |  |
 | `result` | `result?: { file: string; maxBytes: number; }` |  |
 
+### `FactPath`
+
+```ts
+type FactPath = ReadonlyArray<string>
+```
+
+A fact's path: its keys under `data`, passing through lists of values, such as `["contract", "sealed"]`.
+
 ### `fail`
 
 ```ts
@@ -249,6 +259,30 @@ fail(summary: string, first?: Diagnostic | string): never
 Ends the extractor because it failed for `summary`, the first error it found being `first` (a string is one without
 a location): writes the failure report to stdout, with the warnings reported so far, and the failure to stderr, and
 exits with status 1. The runner then names that error as the reason, rather than a line of stderr.
+
+### `fluency`
+
+```ts
+fluency(schema: string, vocabularies?: ReadonlyArray<string>, recorded?: ReadonlyArray<FactPath>): Fluency
+```
+
+The `fluency` and `unrecorded` an extraction of `schema`, following `vocabularies`, states when its stages recorded
+the facts at `recorded` (`Context.recorded`, the facts of the stages that ran): the current level of the schema and
+each vocabulary with facts, and every fact of them not recorded. Spread it into `result()`. Nothing when none has
+facts. Throws when a recorded path names no fact of them, which a typo would.
+
+### `Fluency`
+
+```ts
+interface Fluency
+```
+
+What an extraction states of its fluency: the fields `result()` writes, each left out when it has none.
+
+| Member | Signature | Description |
+|---|---|---|
+| `fluency` | `fluency?: Record<string, number>` | The level it writes for each schema and vocabulary it follows that has facts. |
+| `unrecorded` | `unrecorded?: Array<Array<string>>` | The facts of those levels that no stage recorded, in order of path. |
 
 ### `generations`
 
@@ -557,6 +591,7 @@ A named stage of a pipeline: an operation over the shared context, run in the pi
 
 | Member | Signature | Description |
 |---|---|---|
+| `facts` | `readonly facts?: ReadonlyArray<FactPath>` | The facts it writes (docs/contracts/fluency.md), each its path under `data`, such as `["contract", "sealed"]`: once it runs, the extraction knows them. A fact no stage that ran records is stated `unrecorded`. |
 | `name` | `` readonly name: `${string}/${string}` `` | Its name: the extractor's namespace and its own (`turbo/tasks`). |
 | `run` | `readonly run: (context: Context<Analysis, Step>) => Promise<void> \| void` | What it does over the shared context; what it throws fails the run, naming the stage. |
 

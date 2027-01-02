@@ -43,6 +43,14 @@ pub const DEFAULT_STDOUT: usize = _
 
 What a tool may write to stdout unless the definition's `execution.maxOutputBytes` raises it: what the extractor itself may write.
 
+### `contract::FACTS`
+
+```rust
+pub const FACTS: &[Fact] = _
+```
+
+Each fact of the domain schemas and vocabularies (docs/contracts/fluency.md), by owner and then path.
+
 ### `contract::MAX_BASIS_PART_BYTES`
 
 ```rust
@@ -242,6 +250,14 @@ pub const EXTRACTOR_FAILED: &str = "The extractor failed"
 ```
 
 Said when an extractor ends with an error that says nothing, which its failure report names.
+
+### `contract::messages::FACT_UNKNOWN`
+
+```rust
+pub const FACT_UNKNOWN: &str = "{fact} names no fact of {schema} or the vocabularies the extraction follows"
+```
+
+Said when a stage records a path that names no fact of the extraction's schema or the vocabularies it follows.
 
 ### `contract::messages::FAIL_NEEDS_SUMMARY`
 
@@ -824,6 +840,17 @@ pub fn failure_report(failure: &Failed, warnings: &[Diagnostic]) -> Value
 ```
 
 A failure report: `failure`, and the `warnings` reported before it.
+
+### `fluency::state`
+
+```rust
+pub fn state(schema: &str, vocabularies: &[String], recorded: &[FactPath]) -> Result<Fluency>
+```
+
+The `fluency` and `unrecorded` an extraction of `schema`, following `vocabularies`, states when its stages recorded
+the facts at `recorded` (what [`Pipeline::run`](crate::pipeline::Pipeline::run) returns): the current level of the
+schema and each vocabulary with facts, and every fact of them not recorded. Nothing when none has facts. Fails when
+a recorded path names no fact of them, which a typo would.
 
 ### `glob`
 
@@ -1997,6 +2024,8 @@ The extractor SDK contract's constants and limits, which every SDK shares
 |---|---|---|
 | `DEFAULT_SCHEMA` | `pub const DEFAULT_SCHEMA: &str = "graph/v0"` | The domain schema an extraction declares unless it names another: the general one. |
 | `DEFAULT_STDOUT` | `pub const DEFAULT_STDOUT: usize = _` | What a tool may write to stdout unless the definition's `execution.maxOutputBytes` raises it: what the extractor itself may write. |
+| `Fact` | `pub struct Fact { .. }` | One fact of a domain schema or vocabulary: its owner, the fluency level that added it and its path under `data`. |
+| `FACTS` | `pub const FACTS: &[Fact] = _` | Each fact of the domain schemas and vocabularies (docs/contracts/fluency.md), by owner and then path. |
 | `MAX_BASIS_PART_BYTES` | `pub const MAX_BASIS_PART_BYTES: usize = 256` | The longest value of one basis part, in UTF-8 bytes. |
 | `MAX_BASIS_PARTS` | `pub const MAX_BASIS_PARTS: usize = 16` | The most named parts one generated value's basis may have. |
 | `MAX_ERROR_BYTES` | `pub const MAX_ERROR_BYTES: usize = _` | The most of an extractor's error its entry point writes to stderr, well inside the runner's 64 KiB bound. |
@@ -2035,6 +2064,7 @@ The shared protocol messages, each with `{placeholder}`s the SDK fills.
 | `EXTENSION_NOT_DETERMINISTIC` | `pub const EXTENSION_NOT_DETERMINISTIC: &str = "The extension is not deterministic"` | Said when an extension draws another extraction when run again on the same input. |
 | `EXTRACTION_UNKNOWN_FIELD` | `pub const EXTRACTION_UNKNOWN_FIELD: &str = "An extraction has no field {field}; besides its entities and relationships it may have {fields}"` | Said when the extraction has a field the protocol does not define. |
 | `EXTRACTOR_FAILED` | `pub const EXTRACTOR_FAILED: &str = "The extractor failed"` | Said when an extractor ends with an error that says nothing, which its failure report names. |
+| `FACT_UNKNOWN` | `pub const FACT_UNKNOWN: &str = "{fact} names no fact of {schema} or the vocabularies the extraction follows"` | Said when a stage records a path that names no fact of the extraction's schema or the vocabularies it follows. |
 | `FAIL_NEEDS_SUMMARY` | `pub const FAIL_NEEDS_SUMMARY: &str = "{function} needs a summary, a nonempty string, not {summary}"` | Said when a failure's summary is not a nonempty string. |
 | `FILE_LIST_NOT_PATHS` | `pub const FILE_LIST_NOT_PATHS: &str = "The revision's file list {file} is not an array of paths"` | Said when the runner's listing of the revision's files is not a JSON array of strings. |
 | `ITEM_ID_NOT_STRING` | `pub const ITEM_ID_NOT_STRING: &str = "{item}'s id must be a nonempty string, not {id}"` | Said when an item's ID is not a nonempty string. |
@@ -2155,6 +2185,22 @@ pub use projections_tokens::estimate;
 
 Token estimates, from the reference estimator: `estimate_tokens(text, version, family)`, the versions it ships and
 the newest of them. `Context::estimate_tokens` takes the version from the definition's `tokens`.
+
+### `fluency`
+
+```rust
+pub mod fluency
+```
+
+An extraction's fluency ([fluency](https://github.com/githubnext/projections/blob/main/docs/contracts/fluency.md)):
+the level it states for each schema and vocabulary it follows that has facts, and the facts of those levels its
+stages didn't record, from the fact table every SDK shares (`FACTS`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `FactPath` | `pub type FactPath = Vec<String>` | A fact's path: its keys under `data`, passing through lists of values, such as `["contract", "sealed"]`. |
+| `Fluency` | `pub struct Fluency { .. }` | What an extraction states of its fluency: its `fluency` and `unrecorded` fields, each left out when it has none. Set them on a [`schema::Extraction`](crate::schema::Extraction), whose fields have the same types, or serialize it into an extraction's JSON object. |
+| `state` | `pub fn state(schema: &str, vocabularies: &[String], recorded: &[FactPath]) -> Result<Fluency>` | The `fluency` and `unrecorded` an extraction of `schema`, following `vocabularies`, states when its stages recorded the facts at `recorded` (what [`Pipeline::run`](crate::pipeline::Pipeline::run) returns): the current level of the schema and each vocabulary with facts, and every fact of them not recorded. Nothing when none has facts. Fails when a recorded path names no fact of them, which a typo would. |
 
 ### `latest_token_estimator`
 
@@ -2292,6 +2338,10 @@ each library's own type, and `State` names its family: `Context` is already this
 
 A composition that names a stage it doesn't have, or has two stages with one name, fails when it is checked or run,
 before any stage runs, with the first such failure: so an earlier stage's error can't hide it.
+
+A stage names the facts it writes (`Stage::with_facts`); `Pipeline::run` returns those of the stages that ran,
+which [`fluency::state`](crate::fluency::state) turns into the extraction's `fluency` and `unrecorded`
+([fluency](https://github.com/githubnext/projections/blob/main/docs/contracts/fluency.md)).
 
 | Member | Signature | Description |
 |---|---|---|
@@ -2695,6 +2745,20 @@ same whoever starts it.
 | `with_helpers` | `pub fn with_helpers(self, resolve: impl Fn() -> Result<Option<PathBuf>> + Send + Sync + 'static) -> Self` | Locates the extractor's own helper files: `resolve` returns their directory, or `None` when they are in their source locations. It runs on each `Context::helper` lookup, so it can verify the files every time. |
 | `with_tools` | `pub fn with_tools(self, tools: impl Fn(&Invocation<'_>) -> Result<Output> + Send + Sync + 'static) -> Self` | Runs tools with `tools` instead of as child processes. |
 
+### `contract::Fact`
+
+```rust
+pub struct Fact { .. }
+```
+
+One fact of a domain schema or vocabulary: its owner, the fluency level that added it and its path under `data`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `owner` | `pub owner: &'static str` | The schema or vocabulary that declares it. |
+| `path` | `pub path: &'static [&'static str]` | Its keys under `data`, passing through lists of values. |
+| `since` | `pub since: u32` | The fluency level that added it. |
+
 ### `database::Confidence`
 
 ```rust
@@ -2907,6 +2971,29 @@ One file of the examined revision.
 | `size` | `pub size: u64` | Its size in bytes. |
 | `symlink` | `pub symlink: bool` | A symbolic link (its size is its target's length). |
 
+### `fluency::FactPath`
+
+```rust
+pub type FactPath = Vec<String>
+```
+
+A fact's path: its keys under `data`, passing through lists of values, such as `["contract", "sealed"]`.
+
+### `fluency::Fluency`
+
+```rust
+pub struct Fluency { .. }
+```
+
+What an extraction states of its fluency: its `fluency` and `unrecorded` fields, each left out when it has none.
+Set them on a [`schema::Extraction`](crate::schema::Extraction), whose fields have the same types, or serialize it
+into an extraction's JSON object.
+
+| Member | Signature | Description |
+|---|---|---|
+| `fluency` | `pub fluency: Option<BTreeMap<String, i64>>` | The level it writes for each schema and vocabulary it follows that has facts. |
+| `unrecorded` | `pub unrecorded: Option<Vec<FactPath>>` | The facts of those levels that no stage recorded, in order of path. |
+
 ### `Generations`
 
 ```rust
@@ -3079,7 +3166,7 @@ finds two stages with one name among them.
 | `check` | `pub fn check(&self) -> Result<()>` | Fails, saying what's wrong, when the composition names a stage it doesn't have or has two stages with one name: an extraction checks it before it reads anything, so no other failure comes first. |
 | `names` | `pub fn names(&self) -> Vec<&str>` | The stages' names, in the order they run. |
 | `replace` | `pub fn replace(self, name: &str, with: Stage<S>) -> Self` | These stages with the one named `name` replaced by `with`. Without one, the composition fails when it runs. |
-| `run` | `pub fn run(&self, state: &mut <S as State>::At) -> Result<()>` | Checks the composition (`Pipeline::check`), then runs each stage over `state`, in order. |
+| `run` | `pub fn run(&self, state: &mut <S as State>::At) -> Result<Vec<FactPath>>` | Checks the composition (`Pipeline::check`), then runs each stage over `state`, in order. Returns the facts the stages recorded (`Stage::facts`), in the order they ran: what [`fluency::state`](crate::fluency::state) takes. |
 | `without` | `pub fn without(self, name: &str) -> Self` | These stages without the one named `name`. Without one, the composition fails when it runs. Two stages with one name already fail it, whichever this removes. |
 
 ### `pipeline::Plain`
@@ -3100,9 +3187,11 @@ One named step of a pipeline.
 
 | Member | Signature | Description |
 |---|---|---|
+| `facts` | `pub facts: Vec<FactPath>` | The facts it writes, each its path under `data`, such as `["contract", "sealed"]`: once it runs, the extraction knows them. A fact no stage that ran records is stated `unrecorded`. |
 | `name` | `pub name: String` |  |
 | `new` | `pub fn new(name: &str, run: impl Fn(&mut <S as State>::At) -> Result<()> + 'static) -> Self` | A stage named `name` that runs `run`. Name it through the library's alias (`Stage::new`), which fixes the state, so a closure's parameter needs no type. |
 | `run` | `pub fn run(&self, state: &mut <S as State>::At) -> Result<()>` | Runs it over `state`. Its failure is the extraction's, as it is: an option that isn't valid says so. |
+| `with_facts` | `pub fn with_facts(self, facts: &[&[&str]]) -> Self` | This stage, recording that it writes `facts` when it runs: `.with_facts(&[&["contract"], &["contract", "sealed"]])`. |
 
 ### `Program`
 

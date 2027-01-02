@@ -1,3 +1,10 @@
+#![cfg_attr(
+    test,
+    allow(
+        clippy::disallowed_methods,
+        reason = "tests start their fixtures' programs directly; the CLI starts its own through runtime::launch"
+    )
+)]
 pub mod apng;
 pub mod artifact;
 pub mod assets;

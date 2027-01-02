@@ -3,6 +3,10 @@
 //! basis reuses the stored text; comparisons across a basis change; and what
 //! `check` says about them.
 
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; the CLI starts its own through runtime::launch"
+)]
 #![cfg(unix)]
 
 mod support;

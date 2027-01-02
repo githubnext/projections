@@ -1,7 +1,7 @@
 {
   "version": 0,
   "description": "Per SDK, each conformance case it does not run (<family>/<case>) and why: a case about values its types rule out, or behaviour it does not implement yet. The runner (tools/scripts/sdk-conformance.mjs) fails a gap for a case that no longer exists. ceiling is how many there are: a gap can only be removed, lowering it.",
-  "ceiling": 182,
+  "ceiling": 169,
   "gaps": {
     "go": {
       "protocol/items-that-are-a-string": "Extraction.Entities is a slice",
@@ -152,20 +152,7 @@
       "failures/failed-tools-whose-output-overlaps": "Elixir has no error that holds several: an exception is a struct, and one that holds others is a library's own",
       "failures/a-failed-tool-past-many-errors": "Elixir has no error that holds several: an exception is a struct, and one that holds others is a library's own",
       "failures/a-quote-of-a-failed-tool-past-many-errors": "Elixir has no error that holds several: an exception is a struct, and one that holds others is a library's own",
-      "failures/a-tool-the-sdk-ran-that-a-signal-stopped": "An Erlang port gives a program a signal stopped an exit status (128 and the signal's number), never which signal it was",
-      "declared-paths/an-anchor-may-leave-the-project-for-a-sibling": "Refuses any `..` in a subject anchor, where one may leave the project, never the repository",
-      "declared-paths/an-anchor-may-name-a-folder-beside-the-project": "Refuses any `..` in a subject anchor, where one may leave the project, never the repository",
-      "declared-paths/an-anchor-with-dot-dot-inside-the-project": "Refuses any `..` in a subject anchor, where one may leave the project, never the repository",
-      "declared-paths/an-anchor-beside-the-project-that-is-missing-is-absent": "Refuses any `..` in a subject anchor, where one may leave the project, never the repository",
-      "declared-paths/a-declared-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
-      "declared-paths/a-declared-anchor-climbing-with-backslashes-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
-      "declared-paths/a-declared-anchor-rooted-at-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
-      "declared-paths/a-glob-anchor-with-a-backslash-is-refused": "Takes a `\\` in a declared anchor as part of a name (or, on Windows, a separator) rather than refusing it",
-      "declared-paths/a-glob-anchor-is-resolved-lexically": "Refuses any `..` in a subject anchor, where one may leave the project, never the repository",
-      "declared-paths/a-declared-path-is-read": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
-      "declared-paths/a-declared-path-with-a-backslash-is-refused": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
-      "declared-paths/a-declared-path-climbing-with-backslashes-is-refused": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are",
-      "declared-paths/a-declared-path-may-not-leave-the-repository": "Has no accessor for a path the definition declares, which refuses a `\\` and otherwise resolves it as the repository's paths are"
+      "failures/a-tool-the-sdk-ran-that-a-signal-stopped": "An Erlang port gives a program a signal stopped an exit status (128 and the signal's number), never which signal it was"
     },
     "php": {
       "failures/failed-tools-held-together": "PHP has no error that holds several: an exception holds one previous error, and its message is its own",

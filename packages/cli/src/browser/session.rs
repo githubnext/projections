@@ -3,7 +3,7 @@
 
 use std::{
     path::PathBuf,
-    process::{Child, Command, Stdio},
+    process::{Child, Stdio},
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicU64, Ordering},
@@ -77,9 +77,36 @@ fn signalled(_: std::process::ExitStatus) -> bool {
     false
 }
 
+/// A browser that didn't do what was asked of it by its deadline, as the error says.
+#[derive(Debug)]
+struct DeadlinePassed(String);
+
+impl std::fmt::Display for DeadlinePassed {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for DeadlinePassed {}
+
+/// Whether `error` is a deadline running out: [`DeadlinePassed`], or a read the deadline's timeout ended (the DevTools
+/// WebSocket's handshake).
+fn passed_deadline(error: &anyhow::Error) -> bool {
+    error.chain().any(|cause| {
+        cause.is::<DeadlinePassed>()
+            || cause
+                .downcast_ref::<std::io::Error>()
+                .is_some_and(|error| matches!(error.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut))
+    })
+}
+
 /// A running headless browser and its DevTools connection.
 pub struct Browser {
     child: Child,
+    /// Its start in the run's record, which says how it ended once it is stopped.
+    recorded: crate::runtime::Start,
+    /// Whether it ran past its startup budget without answering, so stopping it is stopping it for that deadline.
+    timed_out: bool,
     group: Group,
     writer: Arc<Mutex<Option<Writer>>>,
     messages: mpsc::Receiver<Result<Value, String>>,
@@ -121,7 +148,7 @@ impl Browser {
             .tempdir()
             .context("Cannot create a temporary browser profile")?;
         super::warn_without_sandbox(options.sandbox);
-        let mut command = Command::new(options.executable);
+        let mut command = crate::runtime::launch(options.executable, "browser");
         command
             .args(arguments(
                 profile.path(),
@@ -139,27 +166,29 @@ impl Browser {
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
         let mut group = Group::new()?;
-        group.prepare(&mut command);
+        group.prepare(command.command());
         #[cfg(unix)]
         let pipes = if options.transport == Transport::Pipe {
-            Some(unix::attach(&mut command)?)
+            Some(unix::attach(command.command())?)
         } else {
             None
         };
         #[cfg(not(unix))]
         let pipes = ();
-        let mut child = command
+        let (mut child, recorded) = command
             .spawn()
             .with_context(|| format!("Could not start the browser {}", options.executable.display()))?;
         if let Err(error) = group.adopt(&mut child) {
             let _ = child.kill();
-            let _ = child.wait();
+            let _ = child.wait().map(|status| recorded.ended(status));
             return Err(error);
         }
         let stderr = Output::read(child.stderr.take());
         let (sender, messages) = mpsc::channel();
         let browser = Browser {
             child,
+            recorded,
+            timed_out: false,
             group,
             writer: Arc::default(),
             messages,
@@ -175,7 +204,15 @@ impl Browser {
     }
 
     /// Connects to the started browser and waits, at most `startup`, until it answers.
+    /// [`Browser::connect_within`], marking the browser as stopped for its startup budget when its connection failed
+    /// because that budget ran out ([`passed_deadline`]) and it is still running.
     fn connect(&mut self, pending: Pending, transport: Transport, startup: Duration) -> Result<()> {
+        let connected = self.connect_within(pending, transport, startup);
+        self.timed_out = connected.as_ref().err().is_some_and(passed_deadline) && matches!(self.child.try_wait(), Ok(None));
+        connected
+    }
+
+    fn connect_within(&mut self, pending: Pending, transport: Transport, startup: Duration) -> Result<()> {
         let deadline = Instant::now() + startup;
         let Pending { pipes, sender } = pending;
         #[cfg(not(unix))]
@@ -204,7 +241,7 @@ impl Browser {
         };
         *self.writer.lock().unwrap_or_else(|error| error.into_inner()) = Some(writer);
         if let Err(error) = self.call("Browser.getVersion", json!({}), None, deadline) {
-            let timed_out = Instant::now() >= deadline;
+            let timed_out = passed_deadline(&error);
             if self.cancel.load(Ordering::SeqCst) {
                 return Err(error);
             }
@@ -263,12 +300,14 @@ impl Browser {
                 }
             }
             self.check_alive()?;
-            ensure!(
-                Instant::now() < deadline,
-                "The browser did not open its DevTools endpoint within {} s{}",
-                startup.as_secs(),
-                self.diagnostics()
-            );
+            if Instant::now() >= deadline {
+                return Err(DeadlinePassed(format!(
+                    "The browser did not open its DevTools endpoint within {} s{}",
+                    startup.as_secs(),
+                    self.diagnostics()
+                ))
+                .into());
+            }
             thread::sleep(Duration::from_millis(50));
         }
     }
@@ -331,7 +370,7 @@ impl Browser {
             }
             let now = Instant::now();
             if now >= deadline {
-                bail!("The browser did not answer {method} in time{}", self.diagnostics());
+                return Err(DeadlinePassed(format!("The browser did not answer {method} in time{}", self.diagnostics())).into());
             }
             match self.messages.recv_timeout((deadline - now).min(Duration::from_millis(100))) {
                 Ok(Ok(value)) if value["id"] == id => {
@@ -407,7 +446,7 @@ impl Browser {
         *self.writer.lock().unwrap_or_else(|error| error.into_inner()) = None;
         let stopped = self.group.stop(&mut self.child);
         let _ = self.child.kill();
-        let _ = self.child.wait();
+        let _ = self.child.wait().map(|status| self.recorded.settled(status, self.timed_out));
         stopped.and(self.group.drain())
     }
 }

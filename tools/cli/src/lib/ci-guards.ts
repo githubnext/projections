@@ -14,12 +14,11 @@ import {changedLines, type Range} from './ci-lines.ts'
 import {closing} from './ci-rust-brackets.ts'
 import {moduleFiles} from './ci-rust.ts'
 import {itemEnd} from './ci-rust-extent.ts'
+import {cfgAttributes} from './ci-rust-attributes.ts'
 import {goBuildLines} from '../constants.ts'
 
 /** Names that make a `cfg` an OS guard, standing alone: not in a feature string such as "unix-sockets". */
 const osTerm = /(?<![\w"-])(?:windows|unix|target_os|target_family)(?![\w"-])/u
-const innerGuard = /^\s*#!\[cfg\(/u
-const outerGuard = /^\s*#\[cfg\(/u
 /** A Go build constraint (the file's first lines) naming an OS. */
 const goBuild = /^\/\/go:build .*\b(?:windows|linux|darwin|freebsd|openbsd|netbsd|dragonfly|unix|android|ios|solaris|aix|plan9)\b/mu
 
@@ -28,13 +27,16 @@ function guards(text: string): {whole: boolean; items: Range[]} {
   const lines = text.split('\n')
   if (goBuild.test(lines.slice(0, goBuildLines).join('\n'))) return {whole: true, items: []}
   const items: Range[] = []
-  for (let index = 0; index < lines.length; index++) {
-    const line = lines[index] ?? ''
-    const inner = innerGuard.test(line)
-    if (!inner && !outerGuard.test(line)) continue
-    const end = closing(lines, {line: index, column: line.indexOf('(')}, '(', ')')
+  // Read as code: an attribute in a comment or a string guards nothing.
+  for (const {line: index, open, inner, scope} of cfgAttributes(lines)) {
+    const end = closing(lines, open, '(', ')')
     if (!osTerm.test(lines.slice(index, end.line + 1).join('\n'))) continue
-    if (inner) return {whole: true, items: []}
+    // An inner guard covers the block it's in (an inline module's), or at the file's level, the file.
+    if (inner && !scope) return {whole: true, items: []}
+    if (scope) {
+      items.push({from: scope.from + 1, to: scope.to + 1})
+      continue
+    }
     items.push({from: index + 1, to: itemEnd(lines, {line: end.line, column: end.column + 1}) + 1})
   }
   return {whole: false, items}

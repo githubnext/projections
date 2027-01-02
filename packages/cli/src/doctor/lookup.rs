@@ -3,36 +3,32 @@
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
+use std::process::Stdio;
+
+use crate::runtime::Launch;
+use std::time::Duration;
 
 /// How long a program asked what it reports about itself (`dotnet --list-sdks`, `go env GOVERSION`) may take.
 const ASK_LIMIT: Duration = Duration::from_secs(10);
 
+/// How often a program asked what it reports about itself is looked at to see whether it has ended.
+const ASK_POLL: Duration = Duration::from_millis(5);
+
 /// What `command` prints on stdout when it exits successfully within [`ASK_LIMIT`]; `None` when it can't start, fails
 /// or runs past it, and is killed, or is a batch file, which doctor and explore never run
 /// ([`crate::runtime::runs_as_batch`]).
-pub(super) fn asked(command: &mut Command) -> Option<String> {
+pub(super) fn asked(command: &mut Launch) -> Option<String> {
     if crate::runtime::runs_as_batch(&command.get_program().to_string_lossy()) {
         return None;
     }
-    let mut child = command
+    let (mut child, recorded) = command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
         .ok()?;
-    let start = Instant::now();
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) if start.elapsed() < ASK_LIMIT => std::thread::sleep(Duration::from_millis(5)),
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return None;
-            }
-        }
+    let crate::runtime::Waited::Ended(status) = crate::runtime::wait_within(&mut child, &recorded, ASK_LIMIT, ASK_POLL) else {
+        return None;
     };
     let mut output = String::new();
     child.stdout.take()?.read_to_string(&mut output).ok()?;

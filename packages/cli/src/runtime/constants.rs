@@ -63,6 +63,10 @@ pub(super) const LOG_NAME_ATTEMPTS: usize = 100;
 /// The variables naming the home directory, the first set to an absolute path: a log under it is named from `~`.
 pub(super) const HOME_VARIABLES: &[&str] = &["HOME", "USERPROFILE"];
 
+/// The most starts of programs the CLI started that the run's record keeps, the latest ([`super::process::started`]):
+/// a server (`serve`, `view`, `mcp`) starts programs for as long as it runs.
+pub(super) const MOST_KEPT_STARTS: usize = 1_000;
+
 /// What a failure's log says when the extractor wrote nothing to stderr, so the file the pointer names is honest.
 pub(super) const NOTHING_ON_STDERR: &str = "The extractor wrote nothing to stderr.";
 

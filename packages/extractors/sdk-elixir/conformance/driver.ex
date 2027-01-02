@@ -78,9 +78,17 @@ defmodule Projections.Conformance.Driver do
         checked =
           for [name, argument] <- Map.get(test_case, "checks", []) do
             case name do
-              "subjectExists" -> Request.subject_exists?(request, argument)
-              "subjectMatches" -> Request.subject_matches?(request, argument)
-              "readText" -> Request.read_text!(request, argument)
+              "subjectExists" ->
+                Request.subject_exists?(request, argument)
+
+              "subjectMatches" ->
+                Request.subject_matches?(request, argument)
+
+              "readText" ->
+                Request.read_text!(request, argument)
+
+              "readDeclared" ->
+                Request.read_text!(request, Request.declared_path(request, argument))
             end
           end
 

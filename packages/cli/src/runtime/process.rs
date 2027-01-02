@@ -6,7 +6,7 @@ use std::{
     fs,
     io::{Read, Write},
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::Stdio,
     sync::{Arc, Mutex, atomic::Ordering, mpsc},
     thread,
     time::{Duration, Instant},
@@ -20,16 +20,21 @@ use pipes::joined_into;
 use program::found_from;
 
 mod failure;
+mod launch;
 mod paths;
 mod permitted;
 mod pipes;
+pub(crate) mod started;
 pub use failure::ProcessFailure;
 pub(super) use failure::SHOWN_BYTES;
+pub(crate) use launch::{Launch, Waited, launch, wait_within};
 pub(super) use program::has_directory;
 pub(crate) use program::{
     Finding, admissible, batch_environment, is_bare, located, path_of, probe_directory, probe_path, runs_as_batch, spawned, trusted,
 };
 pub(super) use projections_extractor_sdk::programs::enclosing_checkout;
+pub(crate) use started::Start;
+pub use started::{VERBOSE_VARIABLE, set_repository, set_verbose};
 
 /// How long one Git command may run.
 pub(super) const GIT_TIMEOUT_MS: u64 = 30_000;
@@ -64,6 +69,8 @@ pub(super) struct Bounds<'a> {
     /// ([`Runner::executable`]): only then does that executable start by its own path wherever it is, without the check a
     /// program named by a path gets without trust.
     pub(super) builtin: bool,
+    /// Why the process starts, as the record of the run's starts says it ([`started`]).
+    pub(super) purpose: &'a str,
 }
 
 impl Bounds<'_> {
@@ -79,6 +86,7 @@ impl Bounds<'_> {
             workspace: None,
             own: false,
             builtin: false,
+            purpose: "tool",
         }
     }
 }
@@ -160,6 +168,7 @@ impl Runner {
     ) -> Result<(Vec<u8>, Vec<u8>)> {
         let bounds = Bounds {
             own: true,
+            purpose: "Git",
             ..Bounds::stdout(maximum)
         };
         self.run_within(argv, cwd, input, timeout_ms, environment, &bounds)
@@ -213,7 +222,7 @@ impl Runner {
         if let Some(directory) = bounds.running {
             group.record_in(directory)?;
         }
-        let mut command = Command::new(&argv[0]);
+        let mut command = launch(&argv[0], bounds.purpose);
         command
             .args(&argv[1..])
             .current_dir(cwd)
@@ -223,8 +232,8 @@ impl Runner {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        group.prepare(&mut command);
-        let mut spawned = command.spawn().map_err(|error| super::StartFailure {
+        group.prepare(command.command());
+        let (mut spawned, recorded) = command.spawn().map_err(|error| super::StartFailure {
             program: argv[0].clone(),
             error,
         })?;
@@ -247,6 +256,9 @@ impl Runner {
         let start = Instant::now();
         let mut failure = None;
         let mut timed_out = false;
+        // Whether the runner stopped it, still running, for its deadline: what its record says, rather than a stop for
+        // another reason or an exit of its own.
+        let mut for_deadline = false;
         let mut watch = crate::footprint::Watch::new(bounds.memory);
         // A result directory written past what a result may hold stops the run.
         let mut overrun = super::result_file::Watch::new(bounds.result);
@@ -257,7 +269,8 @@ impl Runner {
             if self.cancel.load(Ordering::SeqCst) {
                 failure = Some(anyhow!(super::constants::CANCELLED));
             }
-            if start.elapsed() > Duration::from_millis(timeout_ms) {
+            // Its deadline, when nothing else has stopped it or is about to.
+            if launch::due(failure.is_some(), child.1, start, Duration::from_millis(timeout_ms)) {
                 failure = Some(anyhow!("{shown} timed out after {timeout_ms} ms"));
                 timed_out = true;
             }
@@ -269,11 +282,13 @@ impl Runner {
                 break status;
             }
             if failure.is_some() && !child.1 {
+                for_deadline = timed_out;
                 stop_child_group(&mut child)?;
                 child.1 = true;
             }
             thread::sleep(Duration::from_millis(5));
         };
+        recorded.settled(status, for_deadline);
         // Stopped by the runner, or due to be when it ended (a timeout or a cancellation seen as it exited), it published
         // nothing it finished: a container's processes may still be writing until it is removed.
         let stopped = child.1 || failure.is_some();
@@ -362,7 +377,7 @@ impl Runner {
         })?;
         let argv: &[String] = &found;
         let mut group = Group::new()?;
-        let mut command = Command::new(found_from(cwd, &argv[0]));
+        let mut command = launch(found_from(cwd, &argv[0]), "prepare step");
         command
             .args(&argv[1..])
             .current_dir(cwd)
@@ -372,8 +387,8 @@ impl Runner {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        group.prepare(&mut command);
-        let mut spawned = command.spawn().map_err(|error| super::StartFailure {
+        group.prepare(command.command());
+        let (mut spawned, start) = command.spawn().map_err(|error| super::StartFailure {
             program: argv[0].clone(),
             error,
         })?;
@@ -401,24 +416,31 @@ impl Runner {
         };
         let stdout = copy(Box::new(child.0.stdout.take().context("Missing child stdout")?), file.clone());
         let stderr = copy(Box::new(child.0.stderr.take().context("Missing child stderr")?), file.clone());
-        let start = Instant::now();
+        let began = Instant::now();
         let mut failure = None;
+        // As in [`Runner::run_within`].
+        let mut timed_out = false;
+        let mut for_deadline = false;
         let status = loop {
             if self.cancel.load(Ordering::SeqCst) {
                 failure = Some(anyhow!(super::constants::CANCELLED));
             }
-            if start.elapsed() > timeout {
+            if launch::due(failure.is_some(), child.1, began, timeout) {
                 failure = Some(anyhow!("Timed out after {} s", timeout.as_secs()));
+                timed_out = true;
             }
             if let Some(status) = child.0.try_wait()? {
                 break status;
             }
             if failure.is_some() && !child.1 {
+                for_deadline = timed_out;
                 stop_child_group(&mut child)?;
                 child.1 = true;
             }
             thread::sleep(Duration::from_millis(20));
         };
+        // Settled once it has ended, whatever becomes of its group or what it wrote.
+        start.settled(status, for_deadline);
         if !child.1 {
             stop_child_group(&mut child)?;
             child.1 = true;

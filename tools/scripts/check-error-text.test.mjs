@@ -169,3 +169,16 @@ test('words in a comment or a string are not read, and a regular expression hold
     ['src/said.ts:5', 'src/said.rs:3', 'src/array.rs:5'],
   )
 })
+
+test('a literal with escaped quotes is still a literal, and a raw string ends at its own delimiter however long', () => {
+  const hashes = '#'.repeat(90)
+  const hits = found({
+    'src/escaped.ts': "if (error.message === 'can\\'t load') stop()\nif ('can\\'t load' === error.message) stop()\n",
+    'src/escaped.rs': 'if "can\\"t load" == message {}\n',
+    'src/raw.rs': `#[cfg(test)]\nfn t() {\n    let _ = r${hashes}"{ " still raw {"${hashes};\n}\nfn real() -> bool { stderr.contains("x") }\n`,
+  })
+  assert.deepEqual(
+    hits.map(hit => `${hit.path}:${hit.line}`),
+    ['src/escaped.ts:1', 'src/escaped.ts:2', 'src/escaped.rs:1', 'src/raw.rs:5'],
+  )
+})

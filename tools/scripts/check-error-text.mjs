@@ -27,8 +27,8 @@ const rustFinds = String.raw`(?:contains|starts_with|ends_with|strip_prefix|stri
  */
 const shown = String.raw`(?:stderr|stdout|message)`
 /** A string literal on one line with words in it (not `''`, which only asks whether there are any). */
-const jsLiteral = String.raw`(?:'[^'\n]+'|"[^"\n]+"|\x60[^\x60$\n]+\x60)`
-const rustLiteral = String.raw`"[^"\n]*[^"\\\n]"`
+const jsLiteral = String.raw`(?:'(?:[^'\\\n]|\\.)+'|"(?:[^"\\\n]|\\.)+"|\x60(?:[^\x60\\$\n]|\\.)+\x60)`
+const rustLiteral = String.raw`"(?:[^"\\\n]|\\.)+"`
 /** Not the operand of `typeof`, whose comparison is with a type's name. */
 const notTypeof = String.raw`(?<!typeof\s+[\w.?\s]*)`
 /** What a read may do to the words first, trimming or folding their case, which leaves them words. */

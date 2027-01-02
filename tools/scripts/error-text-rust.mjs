@@ -57,7 +57,7 @@ export class Reader {
   }
 
   opening(source, index, rest) {
-    const raw = /^b?r(#*)"/u.exec(source.slice(index, index + 80))
+    const raw = rawStringOpening(source, index)
     const previous = source[index - 1] ?? ''
     if (rest === '//') return lineEnd(source, index)
     else if (rest === '/*') {
@@ -72,6 +72,18 @@ export class Reader {
     } else if (source[index] === "'") return characterEnd(source, index)
     else return undefined
   }
+}
+
+/** The opening of a raw string at `index` (`r"`, `br##"`), its `#`s however many, or undefined. */
+function rawStringOpening(source, index) {
+  let at = index
+  if (source[at] === 'b') at += 1
+  if (source[at] !== 'r') return undefined
+  at += 1
+  const hashes = at
+  while (source[at] === '#') at += 1
+  if (source[at] !== '"') return undefined
+  return [source.slice(index, at + 1), source.slice(hashes, at)]
 }
 
 /** The index of the newline that ends the line `index` is on, or the source's end. */

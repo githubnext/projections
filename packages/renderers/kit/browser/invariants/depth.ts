@@ -18,9 +18,12 @@ export type DepthIssue =
   | {kind: 'through'; link: string; part: 'line' | 'head' | 'origin'; over: string; under: string; at: DepthPoint}
   | {kind: 'end'; link: string; end: 'from' | 'to'; card: string; distance: number; at: DepthPoint}
 
+/** A point rounded to whole CSS px, for a report. */
+const rounded = ([x, y]: DepthPoint): DepthPoint => [Math.round(x), Math.round(y)]
+
 /**
  * Every way a frame breaks the depth rule (`DepthIssue`), judged from what `readDepth` read of it in the renderer's
- * document: `measureDepth(await root.evaluate(readDepth))`. Paint order is document order. A card counts as drawn where it
+ * document: `measureDepth(await root.evaluate(readDepth))`, in the paint order it reads. A card counts as drawn where it
  * is at least half opaque, a link where it is more than a fifth. A line masked out inside the cards it tucks under is
  * hidden there.
  */
@@ -59,8 +62,9 @@ export function measureDepth(frame: DepthFrame): DepthIssue[] {
         if (own.includes(over) || (!covered && own.some(card => card.order > over.order))) continue
         const mine = covered ?? topmost(own)
         const key = `through ${link.name} ${part.part} ${over.id} ${mine.id}`
-        if (!issues.has(key))
+        if (!issues.has(key)) {
           issues.set(key, {kind: 'through', link: link.name, part: part.part, over: over.id, under: mine.id, at: rounded(point)})
+        }
       }
     }
     for (const end of link.ends) {
@@ -82,9 +86,6 @@ export function measureDepth(frame: DepthFrame): DepthIssue[] {
   }
   return [...issues.values()]
 }
-
-/** A point rounded to whole CSS px, for a report. */
-const rounded = ([x, y]: DepthPoint): DepthPoint => [Math.round(x), Math.round(y)]
 
 /** How far a point is from a box's edge, inside or out. */
 function offEdge(rect: DepthRect, [x, y]: DepthPoint): number {

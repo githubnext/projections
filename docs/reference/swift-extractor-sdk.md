@@ -491,6 +491,42 @@ stages and a team's add to, each in namespaces of its own.
 | `relationshipID(_:from:to:)` | `static func relationshipID(_ kind: String, from: String, to: String) throws -> String` | A relationship's ID, as the stage contract writes it: `kind:from->to`. |
 | `reserved` | `let reserved: [String]` | The namespaces the built-in reserves, which `draw` refuses. |
 
+### `Guarantee`
+
+```swift
+struct Guarantee<Context>
+```
+
+What a stage promises the stages after it, which they may need (decision 0231): a value,
+`<extractor>/guarantee/<name>`, and optionally checks of the context that say whether the promise holds. A library
+exports its guarantees as static constants beside its stages' names, each documented with what holds once it's
+given, and names each for that state (`internal-stripped`, not `strip`). Its value never equals a stage's name.
+
+```swift
+public enum PublicAPI {
+    /// Leaves the internal declarations out.
+    public static let stageStrip = "typescript-public-api/strip"
+    /// The internal declarations are gone: no name starts with an underscore.
+    public static let internalStripped = Guarantee<[String]>("typescript-public-api", "internal-stripped")
+        .checked { names in !names.contains { $0.hasPrefix("_") } }
+
+    /// The strip stage (`stageStrip`), which gives `internalStripped`.
+    public static func strip() -> Stage<[String]> {
+        Stage(stageStrip) { names in names.removeAll { $0.hasPrefix("_") } }.gives(internalStripped)
+    }
+}
+
+// A team's stage that relies on the internal declarations being gone, wherever it's put.
+let report = Stage<[String]>("acme/report") { names in print(names) }.needs(PublicAPI.internalStripped)
+```
+
+| Member | Signature | Description |
+|---|---|---|
+| `checked(_:)` | `func checked(_ check: @escaping @Sendable (Context) -> Bool) -> Guarantee` | This guarantee, checked: once a stage that gives it has run, `check` says whether its promise holds of the context, and the run fails, naming the stage, when it doesn't. Give one where it's cheap and meaningful. Checked again, each check must hold. |
+| `init(_:_:)` | `init(_ extractor: String, _ name: String)` | The guarantee `name` of the extractor `extractor`, each lowercase words joined by hyphens and starting with a letter (`typescript-public-api`, `internal-stripped`), without a check, for a guarantee a library names once: a name that isn't valid is a bug in it, so it traps, saying why. `Guarantee(validating:_:)` throws instead. |
+| `init(validating:_:)` | `init(validating extractor: String, _ name: String) throws` | The guarantee `name` of the extractor `extractor`, as `Guarantee(_:_:)` makes it, for a name that may not be valid. |
+| `value` | `let value: String` | Its value: its extractor, `/guarantee/` and its name. |
+
 ### `JSONNumber`
 
 ```swift
@@ -686,17 +722,19 @@ struct Pipeline<Context>
 
 Stages run in order over one context, each named once. Composing one (`before`, `after`,
 `replacing`, `without`) returns a new pipeline, and one that names a stage it doesn't have, or
-would have two stages with one name, fails before any stage runs. A stage's error is a `StageError` naming it,
-which a failure's summary says.
+would have two stages with one name, fails before any stage runs. One in which a stage needs a guarantee no stage
+before it gives fails when it is checked (`check`) or run, before any stage runs, so a composition may add the
+stage that gives it later. A stage's error is a `StageError` naming it, which a failure's summary says.
 
 | Member | Signature | Description |
 |---|---|---|
 | `after(_:_:)` | `func after(_ name: String, _ added: Stage<Context>...) throws -> Pipeline func after(_ name: String, _ added: [Stage<Context>]) throws -> Pipeline` | This pipeline with `added` after the stage `name`. |
 | `before(_:_:)` | `func before(_ name: String, _ added: Stage<Context>...) throws -> Pipeline func before(_ name: String, _ added: [Stage<Context>]) throws -> Pipeline` | This pipeline with `added` before the stage `name`. |
+| `check()` | `func check() throws` | Checks that each stage's needs are met: an extraction checks it before it reads anything, so no other failure comes first. |
 | `init(_:)` | `init(_ stages: [Stage<Context>]) throws` | The pipeline of `stages`, in order. |
 | `names` | `var names: [String] { get }` | The stages' names, in order. |
-| `replacing(_:with:)` | `func replacing(_ name: String, with stage: Stage<Context>) throws -> Pipeline` | This pipeline with `stage` in place of the stage `name`. |
-| `run(_:)` | `func run(_ context: inout Context) throws` | Runs each stage on `context`, in order. |
+| `replacing(_:with:)` | `func replacing(_ name: String, with stage: Stage<Context>) throws -> Pipeline` | This pipeline with `stage` in place of the stage `name`. A guarantee `stage` gives without a check keeps every check the stage it replaces declares of it, each of which must hold. |
+| `run(_:)` | `func run(_ context: inout Context) throws` | Checks the composition (`check`), then runs each stage on `context`, in order, checking each guarantee a stage gives that has a check once it has run. |
 | `stages` | `let stages: [Stage<Context>]` | The stages, in the order they run. |
 | `without(_:)` | `func without(_ name: String) throws -> Pipeline` | This pipeline without the stage `name`. |
 
@@ -931,13 +969,19 @@ struct Stage<Context>
 ```
 
 A named step of an extractor, over a context of the extractor's own type: a built-in's default pipeline is its
-stages, which a team's extractor can add to, replace or remove by name.
+stages, which a team's extractor can add to, replace or remove by name. A stage may say what it requires of earlier
+stages and what it promises later ones as `Guarantee`s (decision 0231): it `needs` one an earlier stage
+`gives`, rather than relying on the order or names of the stages.
 
 | Member | Signature | Description |
 |---|---|---|
+| `given` | `var given: [String] { get }` | The values of the guarantees it gives, in the order it declares them. |
+| `gives(_:)` | `func gives(_ guarantees: Guarantee<Context>...) -> Stage` | This stage, giving `guarantees` to the stages after it. |
 | `init(_:_:)` | `init(_ name: String, _ body: @escaping (inout Context) throws -> Void)` | The stage `name`, which runs `body` on the context. |
 | `name` | `let name: String` | The stage's name, unique in its pipeline. |
-| `run(_:)` | `func run(_ context: inout Context) throws` | Runs the stage on `context`. |
+| `needed` | `var needed: [String] { get }` | The values of the guarantees it needs a stage before it to give, in the order it declares them. |
+| `needs(_:)` | `func needs(_ guarantees: Guarantee<Context>...) -> Stage` | This stage, needing a stage before it to give each of `guarantees`. |
+| `run(_:)` | `func run(_ context: inout Context) throws` | Runs the stage on `context`, then checks each guarantee it gives that has a check. A library that runs its stages itself, rather than through `Pipeline.run`, runs each with this, so their checks run. |
 
 ### `StageError`
 

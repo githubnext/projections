@@ -136,6 +136,98 @@ test('the Swift conformance test uses the composition in code a test case runs, 
   assert.ok(testable.some(problem => problem.includes("doesn't use the built-in's library as an extension would")))
 })
 
+test('a nested Swift type shadows the library only inside its enclosing scope', () => {
+  const fixture = 'struct Fixture { struct Shop {} }'
+  const checkBody = body => run({[declaration.conformance]: `import ProjectionsShop\nimport Testing\n${fixture}\n${body}`})
+  const unused = 'func items() throws { _ = try ProjectionsShop.Shop.defaults(0) }'
+  const problems = checkBody(`@Test func a() { _ = Shop.items() }\n${unused}`)
+  assert.ok(problems.some(problem => problem.includes('has no test case that uses')))
+  assert.deepEqual(checkBody('@Test func a() throws { _ = try Shop.defaults(0) }'), [])
+  const nested = 'struct T { struct Shop { static func defaults(_ n: Int) {} }\n@Test func a() { Shop.defaults(0) } }'
+  assert.ok(checkBody(nested).some(problem => problem.includes('has no test case that uses')))
+  const local =
+    'struct T { struct Shop { static func compose() throws { try ProjectionsShop.Shop.defaults(0) } }\n@Test func a() throws { try Shop.compose() } }'
+  assert.deepEqual(checkBody(local), [])
+  assert.deepEqual(checkBody('@Test func a() throws { func helper() throws { _ = try Shop.defaults(0) }\ntry helper() }'), [])
+})
+
+test('a Swift test can reach a composition through a member added in an extension', () => {
+  const source = `import ProjectionsShop
+import Testing
+extension Shop { static func compose() throws { _ = try Shop.defaults(0) } }
+@Test func a() throws { try Shop.compose() }`
+  assert.deepEqual(run({[declaration.conformance]: source}), [])
+  // Extending the library with one member doesn't make its other members local helpers.
+  const other = `${source.replace('try Shop.compose()', 'Shop.items()')}\nfunc items() throws { try Shop.defaults(0) }`
+  assert.ok(run({[declaration.conformance]: other}).some(problem => problem.includes('has no test case that uses')))
+})
+
+test('a call to a Swift extension method does not reach a free function of the same name', () => {
+  const source = `import ProjectionsShop
+import Testing
+extension Shop { static func compose() {} }
+func compose() throws { _ = try Shop.defaults(0) }
+@Test func a() { Shop.compose() }`
+  assert.ok(run({[declaration.conformance]: source}).some(problem => problem.includes('has no test case that uses')))
+})
+
+test('a Swift extension sees the nested types of the type it extends', () => {
+  const source = `import ProjectionsShop
+import Testing
+struct Fixture { struct Shop { static func defaults(_ n: Int) {} } }
+extension Fixture { @Test func a() { Shop.defaults(0) } }`
+  assert.ok(run({[declaration.conformance]: source}).some(problem => problem.includes('has no test case that uses')))
+})
+
+const checkSwift = body => run({[declaration.conformance]: `import ProjectionsShop\nimport Testing\n${body}`})
+
+test('a qualified Swift extension sees the nested type it shadows the library with', () => {
+  const problems = checkSwift(`struct Fixture { struct Helpers { enum Shop { static func defaults(_ n: Int) {} } } }
+extension Fixture.Helpers { @Test func a() { Shop.defaults(0) } }`)
+  assert.ok(problems.some(problem => problem.includes('has no test case that uses')))
+})
+
+test('a brace in a Swift regex literal does not close the enclosing type', () => {
+  const problems = checkSwift(`struct Fixture {
+    enum Shop { static func defaults(_ n: Int) {} }
+    func unused() { _ = #/[}]/# }
+    @Test func a() { Shop.defaults(0) }
+}`)
+  assert.ok(problems.some(problem => problem.includes('has no test case that uses')))
+})
+
+test('a Swift call does not reach an overload with a different argument count', () => {
+  const helpers = `extension Shop {
+    static func compose() {}
+    static func compose(_ n: Int) throws { _ = try Shop.defaults(n) }
+}`
+  const problems = checkSwift(`${helpers}\n@Test func a() { Shop.compose() }`)
+  assert.ok(problems.some(problem => problem.includes('has no test case that uses')))
+  assert.deepEqual(checkSwift(`${helpers}\n@Test func a() throws { try Shop.compose(max(0, 1)) }`), [])
+})
+
+test('a Swift class method belongs to its enclosing class', () => {
+  const source = `class Helpers { class func compose() throws { _ = try Shop.defaults(0) } }
+@Test func a() throws { try Helpers.compose() }`
+  assert.deepEqual(checkSwift(source), [])
+})
+
+test('a Swift test can reach a helper through a nested type', () => {
+  const source = `enum Fixture { enum Helpers { static func compose() throws { _ = try Shop.defaults(0) } } }
+@Test func a() throws { try Fixture.Helpers.compose() }`
+  assert.deepEqual(checkSwift(source), [])
+})
+
+test('a Swift test can reach a protocol extension through a conforming type', () => {
+  const source = `protocol Fixture {}
+extension Fixture { static func compose() throws { _ = try Shop.defaults(0) } }
+enum Helpers: Fixture {}
+@Test func a() throws { try Helpers.compose() }`
+  assert.deepEqual(checkSwift(source), [])
+  const unrelated = source.replace('Helpers: Fixture', 'Helpers')
+  assert.ok(checkSwift(unrelated).some(problem => problem.includes('has no test case that uses')))
+})
+
 test('a Swift library builds each stage it names with a factory, and reads the inputs only in its options', () => {
   const repo = repository({
     ...files,

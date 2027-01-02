@@ -22,12 +22,13 @@ function commentEnd(source, at) {
 }
 
 /**
- * The delimiter of the string literal at `at`, if one starts there: `"`, `"""`, or either after `#`s (a raw string,
- * which ends with as many). Its `hashes` count.
+ * The delimiter of the string or extended regex literal at `at`, if one starts there: `"`, `"""`, or a hash-delimited string or regex,
+ * which ends with as many hashes. Its `hashes` count.
  */
 function literalAt(source, at) {
   let hashes = 0
   while (source[at + hashes] === '#') hashes++
+  if (hashes && source[at + hashes] === '/') return {open: `${'#'.repeat(hashes)}/`, close: `/${'#'.repeat(hashes)}`, hashes}
   if (source[at + hashes] !== '"') return undefined
   const quotes = source.startsWith('"""', at + hashes) ? '"""' : '"'
   return {open: '#'.repeat(hashes) + quotes, close: quotes + '#'.repeat(hashes), hashes}
@@ -45,7 +46,7 @@ function literalEnd(source, at, literal) {
       index += escape.length
       index = source[index] === '(' ? interpolationEnd(source, index) : index + 1
     } else if (source.startsWith(literal.close, index)) return index + literal.close.length
-    else if (!literal.close.startsWith('"""') && source[index] === '\n') return index + 1
+    else if (literal.close.startsWith('"') && !literal.close.startsWith('"""') && source[index] === '\n') return index + 1
     else index++
   }
   return source.length
@@ -139,7 +140,7 @@ export const swiftImports = code =>
     ),
   ].map(([, prefix, module]) => ({module, testable: /@testable\b/u.test(prefix)}))
 
-/** The functions `code` declares: `{name, body, text, attributes}`, the attributes written before `func`. */
+/** The functions `code` declares: `{name, body, text, start, attributes}`, the attributes written before `func`. */
 export function swiftFunctions(code) {
   const disabled = disabledSuites(code)
   return [
@@ -151,6 +152,7 @@ export function swiftFunctions(code) {
     ),
   ].map(match => ({
     ...functionAt(code, match, match[2], match.index + match[0].length),
+    start: match.index,
     attributes: match[1],
     inDisabledSuite: disabled.some(([start, end]) => match.index > start && match.index < end),
   }))
@@ -195,9 +197,6 @@ function disabledSuites(code) {
 /** The test cases among `functions`: Swift Testing's `@Test`, run whatever the conditions: neither it nor a suite it's in may be disabled. */
 export const swiftTestCases = functions =>
   functions.filter(({attributes, inDisabledSuite}) => /@Test\b/u.test(attributes) && !disables(attributes, '@Test') && !inDisabledSuite)
-
-/** The types `code` declares, by name. */
-export const swiftTypes = code => [...code.matchAll(/\b(?:struct|class|enum|actor|protocol)\s+(\w+)/gu)].map(([, name]) => name)
 
 /** Whether `text`, a function's signature and body, declares `name` itself: a parameter or a local of that name. */
 export const swiftShadows = (text, name) => new RegExp(`\\b(?:let|var)\\s+${name}\\b|[(,]\\s*(?:\\w+\\s+)?${name}\\s*:`, 'u').test(text)

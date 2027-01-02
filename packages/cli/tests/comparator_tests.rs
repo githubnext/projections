@@ -549,6 +549,9 @@ fn test_runs_comparator_tests_in_a_repository_without_projections() {
         "format: projections.comparator-tests\nversion: 0\ncases:\n  - name: unchanged\n    before: fixtures/before.json\n    after: fixtures/before.json\n    expect: {count: {changes: 1}}\n",
     )
     .unwrap();
+    // Without commits too.
+    let (report, text, _) = test_command(root, &["comparators", "--json"], false);
+    assert_eq!(report["suites"][0]["status"], "fail", "{text}");
     git(root, &["add", "."]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
     // The suite runs, and fails, without a projection: no built-in one stands in.

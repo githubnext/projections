@@ -206,15 +206,15 @@ fn failed(id: &str, title: &str, error: &anyhow::Error) -> Value {
 pub async fn check(runner: &Runner, options: Options) -> Result<Value> {
     let root = runner.repository_root()?;
     // An invalid definition file fails its own projection's check; the others are checked.
-    let (definitions, invalid) = runner
-        .discover_all("working-tree")
-        .context("The working tree's projection definitions can't be read")?;
     let authored = crate::workspace::authored(&root);
-    // Comparator test files no projection uses run without a definition, so test runs them in a repository with none.
+    // Comparator test files no projection uses run without a definition, so test runs them in a repository with none,
+    // even one without commits.
     let suites_alone = matches!(options.mode, Mode::Test(_)) && options.runs(Kind::Comparators) && options.ids.is_empty();
     ensure!(authored || suites_alone, NOTHING_DEFINED);
     let (definitions, invalid) = if authored {
-        (definitions, invalid)
+        runner
+            .discover_all("working-tree")
+            .context("The working tree's projection definitions can't be read")?
     } else {
         (Vec::new(), Vec::new())
     };

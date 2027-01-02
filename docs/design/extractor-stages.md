@@ -86,8 +86,11 @@ a check of its own keeps the replaced stage's. Without a check, the stage's
 declaration is what the pipeline relies on. A stage that declares none is
 checked for none. Rust's `pipeline::Guarantee`
 (`Guarantee::new(extractor, name)`, `.checked(…)`, `Stage::gives` and
-`Stage::needs`) implements it, and the conformance suite's `guarantees` family
-holds each SDK that declares the tier to it.
+`Stage::needs`) and Elixir's `Projections.Guarantee`
+(`Guarantee.new(extractor, name)`, `Guarantee.checked/2`,
+`Stage.new(…, gives: […], needs: […])` and `Pipeline.check/1`) implement it, and
+the conformance suite's `guarantees` family holds each SDK that declares the
+tier to it.
 
 An **entry** is a named starting point and the steps it runs. A stage adds it
 before the stage that reaches it; a late addition is an error. A **graph**

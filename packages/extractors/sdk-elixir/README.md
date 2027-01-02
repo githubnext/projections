@@ -105,6 +105,22 @@ tar -xOf githubnext_projections-VERSION.tar contents.tar.gz | tar -xz -C deps-lo
   library's own type, each stage a function from the context to the next one,
   which a team extends by name (`insert_before/3`, `insert_after/3`,
   `replace/3`, `without/2`), and the items they draw, kept once by ID.
+- `Projections.Guarantee`: what a stage needs an earlier stage to have done, and
+  what it promises later ones
+  ([decision 0231](../../../.decisions/0231-stage-guarantees.md)), rather than
+  relying on the stages' order or names.
+  `Guarantee.new("prisma", "tables-read")` is `prisma/guarantee/tables-read`,
+  optionally `Guarantee.checked/2` with a check of the context, and a stage
+  declares it with
+  `Stage.new(name, run, gives: [guarantee], needs: [guarantee])`.
+  `Pipeline.check/1`, which `Pipeline.run/2` calls before any stage runs, raises
+  when a stage needs a guarantee no stage before it gives, and `replace/3` when
+  the replacement doesn't give each guarantee the stage it replaces gave; one it
+  gives without a check keeps every check the replaced stage declared of it.
+  Once a stage that gives a checked guarantee has run, a check that finds it
+  doesn't hold raises `Projections.GuaranteeBrokenError`, naming the stage; a
+  library that runs a stage itself calls `Stage.check_given/2` after it. Stages
+  that declare none are checked for none.
 - `Projections.CanonicalJSON`, `Projections.Basis` and
   `Projections.Generations`: canonical JSON and generated values.
 - `Projections.Tokens`: token estimates, a port of the reference estimator.

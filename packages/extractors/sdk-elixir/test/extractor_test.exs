@@ -3,7 +3,7 @@ defmodule Projections.ExtractorTest do
 
   import Projections.Test.Requests
 
-  alias Projections.{Extractor, JSON, Pipeline, Request, Stage}
+  alias Projections.{Extractor, Guarantee, GuaranteeBrokenError, JSON, Pipeline, Request, Stage}
 
   defmodule ThrowingMessage do
     defexception [:kind]
@@ -147,5 +147,49 @@ defmodule Projections.ExtractorTest do
     assert_raise ArgumentError,
                  ~r/before `gone`, which it doesn't have; its stages are a, b/,
                  fn -> Pipeline.insert_before(pipeline, "gone", []) end
+  end
+
+  test "a replacement keeps every check the stage it replaces declares of a guarantee it gives without one" do
+    stripped = Guarantee.new("typescript-public-api", "internal-stripped")
+
+    checks = [
+      Guarantee.checked(stripped, &("strip" in &1)),
+      Guarantee.checked(stripped, &("audit" in &1))
+    ]
+
+    wrapped =
+      Pipeline.new([Stage.new("strip", &(&1 ++ ["strip"]), gives: checks)])
+      |> Pipeline.replace("strip", Stage.new("wrapped", &(&1 ++ ["strip"]), gives: [stripped]))
+
+    assert_raise GuaranteeBrokenError,
+                 "`wrapped` gives `typescript-public-api/guarantee/internal-stripped`, which doesn't hold once it has run",
+                 fn -> Pipeline.run(wrapped, []) end
+
+    assert Pipeline.run(wrapped, ["audit"]) == ["audit", "strip"]
+  end
+
+  test "a library that runs a stage itself checks the guarantees it gives after it" do
+    tables = Guarantee.new("prisma", "tables-read") |> Guarantee.checked(&(&1 != []))
+    stage = Stage.new("prisma/tables", & &1, gives: [tables])
+
+    assert Stage.check_given(stage, ["users"]) == :ok
+
+    assert_raise GuaranteeBrokenError,
+                 ~r/`prisma\/tables` gives `prisma\/guarantee\/tables-read`/,
+                 fn ->
+                   Stage.check_given(stage, [])
+                 end
+  end
+
+  test "a stage declares a list of guarantees" do
+    tables = Guarantee.new("prisma", "tables-read")
+
+    assert_raise ArgumentError, ~r/A stage's needs is a list of guarantees/, fn ->
+      Stage.new("prisma/uses", & &1, needs: tables)
+    end
+
+    assert_raise ArgumentError, ~r/A stage's gives is a list of guarantees/, fn ->
+      Stage.new("prisma/uses", & &1, gives: [tables.value])
+    end
   end
 end

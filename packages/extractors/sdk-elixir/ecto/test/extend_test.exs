@@ -9,7 +9,7 @@ defmodule Projections.Ecto.ExtendTest do
 
   alias Projections.Ecto
   alias Projections.Ecto.{Dsl, Options, Reader, Schema}
-  alias Projections.{Pipeline, Request, Stage, Testing}
+  alias Projections.{Guarantee, GuaranteeBrokenError, Pipeline, Request, Stage, Testing}
   alias Projections.Elixir.Expr
 
   @moduletag :tmp_dir
@@ -151,6 +151,28 @@ defmodule Projections.Ecto.ExtendTest do
 
     assert Exception.message(error) =~
              "ecto-schema/files, ecto-schema/schemas, ecto-schema/migrations, ecto-schema/entities"
+  end
+
+  test "the built-in checks the guarantees its stages need and give", %{tmp_dir: root} do
+    audited = Guarantee.new("acme", "audited")
+    uses = Stage.new("acme/uses", & &1, needs: [audited])
+
+    after_it = fn stages ->
+      &Pipeline.insert_after(Ecto.defaults(&1), Ecto.stage_schemas(), stages)
+    end
+
+    assert_raise ArgumentError,
+                 "`acme/uses` needs `acme/guarantee/audited`, which no stage before it gives",
+                 fn -> extraction(root, @schema, after_it.([uses])) end
+
+    audit =
+      Stage.new("acme/audit", & &1,
+        gives: [Guarantee.checked(audited, fn _database -> false end)]
+      )
+
+    assert_raise GuaranteeBrokenError,
+                 "`acme/audit` gives `acme/guarantee/audited`, which doesn't hold once it has run",
+                 fn -> extraction(root, @schema, after_it.([audit, uses])) end
   end
 
   defp failure(root, stages) do

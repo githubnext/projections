@@ -5,7 +5,7 @@ defmodule Projections.Conformance.Driver do
   # SDK's public API alone: the SDK reads a request from any text, writes to any device, and returns its exit status
   # when asked to. Built only for the suite (MIX_ENV=conformance), never shipped.
 
-  alias Projections.{Extractor, JSON, Pipeline, Request, Stage, StageFailedError}
+  alias Projections.{Extractor, Guarantee, JSON, Pipeline, Request, Stage, StageFailedError}
 
   # How many characters of what a failed tool wrote a failures case's `quote` keeps.
   @quoted_characters 60
@@ -20,6 +20,7 @@ defmodule Projections.Conformance.Driver do
     "result" => :result,
     "tokens" => :tokens,
     "composition" => :composition,
+    "guarantees" => :guarantees,
     "preservation" => :preservation
   }
 
@@ -401,6 +402,66 @@ defmodule Projections.Conformance.Driver do
       end)
 
     if test_case["run"], do: Pipeline.run(pipeline, []), else: Pipeline.names(pipeline)
+  end
+
+  # A guarantees case (decision 0231): a guarantee's value, or a pipeline whose stages, each a name or `{name, gives,
+  # needs, checks}`, record their names as a composition case's do; a guarantee a stage `checks` holds once the stage
+  # it names has run.
+  def guarantees(%{"guarantee" => [extractor, name]}), do: Guarantee.new(extractor, name).value
+
+  def guarantees(test_case) do
+    pipeline =
+      Enum.reduce(
+        test_case["operations"],
+        Pipeline.new(Enum.map(test_case["stages"], &guaranteed_stage/1)),
+        fn
+          ["replace", name, replacement], pipeline ->
+            Pipeline.replace(pipeline, name, guaranteed_stage(replacement))
+
+          ["without", name], pipeline ->
+            Pipeline.without(pipeline, name)
+
+          ["before", name, stages], pipeline ->
+            Pipeline.insert_before(pipeline, name, Enum.map(stages, &guaranteed_stage/1))
+
+          ["after", name, stages], pipeline ->
+            Pipeline.insert_after(pipeline, name, Enum.map(stages, &guaranteed_stage/1))
+        end
+      )
+
+    Pipeline.check(pipeline)
+    if test_case["run"], do: Pipeline.run(pipeline, []), else: Pipeline.names(pipeline)
+  end
+
+  defp guaranteed_stage(name) when is_binary(name), do: guaranteed_stage(%{"name" => name})
+
+  defp guaranteed_stage(%{"name" => name} = spec) do
+    checks = Map.get(spec, "checks", %{})
+
+    gives =
+      Enum.map(Map.get(spec, "gives", []), fn value ->
+        given = guarantee_of(value)
+
+        case Map.fetch(checks, value) do
+          {:ok, ran} -> Guarantee.checked(given, &(ran in &1))
+          :error -> given
+        end
+      end)
+
+    needs = Enum.map(Map.get(spec, "needs", []), &guarantee_of/1)
+
+    Stage.new(
+      name,
+      fn ran -> if name == "fails", do: raise("the stage `fails` ran"), else: ran ++ [name] end,
+      gives: gives,
+      needs: needs
+    )
+  end
+
+  # The guarantee whose value is `value`, `<extractor>/guarantee/<name>`.
+  defp guarantee_of(value) do
+    [extractor, name] = String.split(value, "/guarantee/")
+    Guarantee.new(extractor, name)
   end
 
   # A preservation case: the harness over the built-in's extraction and the extension's (`again` the second time).

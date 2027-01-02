@@ -204,6 +204,14 @@ test('a label its own arrow carries as fast moves, though the rest of the pictur
   // Without its route, its two cards carry it.
   const byCards = xs.map((x, index) => frame(x, index, {a: [x, 0, 100, 40], b: [x, 200, 100, 40]}))
   assert.deepEqual(hoppingLabels(byCards), [])
+  // Its route drawn under another key in the frame before: its cards still carry it.
+  const rekeyed = xs.map((x, index) =>
+    frame(x, index, {[index < 7 ? 'route-before' : 'references:a:b']: [x, 80, 140, 40], a: [x, 0, 100, 40], b: [x, 200, 100, 40]}),
+  )
+  assert.deepEqual(hoppingLabels(rekeyed), [])
+  // A key that isn't percent-encoded names no cards: the leap is read as before, not thrown on.
+  const undecodable = xs.map((x, index) => ({...frame(x, index, {}), labels: {'edge:100%:target': [x + 40, 100, 60, 20]}}))
+  assert.deepEqual(hoppingLabels(undecodable), [{label: 'edge:100%:target', px: 100, ms: 7 * 16}])
   // The same leap while its arrow keeps the others' pace: it hops.
   const leapingAlone = xs.map((x, index) => frame(x, index, {'references:a:b': [index * 5, 80, 140, 40]}))
   assert.deepEqual(hoppingLabels(leapingAlone), [{label: 'references:a:b', px: 100, ms: 7 * 16}])

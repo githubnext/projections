@@ -134,17 +134,30 @@ function shift(
   return [bx - ax, by - ay]
 }
 
+/** `end` with its percent-encoding undone, or undefined where it isn't a valid encoding: a label's key need only be stable. */
+function decoded(end: string): string | undefined {
+  try {
+    return decodeURIComponent(end)
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * How far `label`'s arrow moves into frame `index`, as [x, y]: its route, the item whose key lists the label's
- * (`kind:from:to`, the routes of links drawn as one listed with spaces between), or else the middle of the two cards it
- * joins, named in the key by their encoded ids. Undefined where the recording draws neither.
+ * (`kind:from:to`, the routes of links drawn as one listed with spaces between), or else, where that isn't drawn in
+ * both frames, the middle of the two cards it joins, named in the key by their encoded ids. Undefined where the
+ * recording draws neither, or the key names no ends it can decode.
  */
 function arrowShift(frames: readonly MotionFrame[], label: string, index: number): [number, number] | undefined {
   const route = Object.keys(frames[index]?.items ?? {}).find(item => item.split(' ').includes(label))
-  if (route) return shift(frames, index, frame => frame.items[route])
+  const routed = route === undefined ? undefined : shift(frames, index, frame => frame.items[route])
+  if (routed) return routed
   const [, from, to] = label.split(':')
-  const endShift = (end: string | undefined) =>
-    end === undefined ? undefined : shift(frames, index, frame => frame.items[decodeURIComponent(end)])
+  const endShift = (end: string | undefined) => {
+    const id = end === undefined ? undefined : decoded(end)
+    return id === undefined ? undefined : shift(frames, index, frame => frame.items[id])
+  }
   const [a, b] = [endShift(from), endShift(to)]
   if (!a || !b) return undefined
   return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]

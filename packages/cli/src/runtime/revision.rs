@@ -11,12 +11,12 @@ use anyhow::{Context, Result, bail};
 use serde_json::Value;
 use tempfile::TempDir;
 
-use super::MAX_BYTES;
 pub use super::entries::read_regular;
 pub(super) use super::entries::{
     listed_entry, listed_path, mode, read_bounded, read_regular_beneath, safe_path, windows_symlink, working_entry, write_entry,
 };
 pub(super) use super::entries::{unsafe_reason, unwritable_reason};
+use super::{MAX_BYTES, scope::Entry};
 use crate::limitation::{self, Limitation};
 
 /// Where a revision's bytes are.
@@ -63,11 +63,11 @@ pub(super) fn named_paths(paths: &[String]) -> String {
 }
 
 /// Whether a projection reading `scope` (everything, when `None`) could read `skipped`.
-fn within(scope: Option<&[String]>, skipped: &str) -> bool {
+fn within(scope: Option<&[Entry]>, skipped: &str) -> bool {
     scope.is_none_or(|scope| {
         super::scope::within(scope, skipped)
             || scope.iter().any(|path| {
-                let path = path.trim_end_matches('/');
+                let path = path.as_str().trim_end_matches('/');
                 path.starts_with(&format!("{skipped}/"))
             })
     })
@@ -96,7 +96,15 @@ impl Revision {
     /// A definition's scope as this revision holds it: its globs resolved to the paths they match among the revision's
     /// files ([`super::scope::expand`]). `None` when it reads the whole revision.
     pub(super) fn scope(&self, definition: &Value) -> Option<Vec<String>> {
-        super::effective_scope(definition).map(|scope| super::scope::expand(&scope, &self.files))
+        self.scope_on(definition, self.directory())
+    }
+
+    /// [`Revision::scope`] as the revision stands at `root`, when it is on disk there: a file a built-in's input names
+    /// that is anything but a regular file there (a directory an ignored file is in, say) grants nothing
+    /// ([`super::scope::expand_on`]).
+    pub(super) fn scope_on(&self, definition: &Value, root: Option<&Path>) -> Option<Vec<String>> {
+        let directory = super::scope::irregular_at(root);
+        super::effective_scope(definition).map(|scope| super::scope::expand_on(&scope, &self.files, &directory))
     }
 
     pub(super) fn is_commit(&self) -> bool {
@@ -124,13 +132,13 @@ impl Revision {
 
     /// The skipped submodules and special entries a projection reading
     /// `scope` (everything, when `None`) could have read.
-    pub(super) fn skipped_within(&self, scope: Option<&[String]>) -> Vec<String> {
+    pub(super) fn skipped_within(&self, scope: Option<&[Entry]>) -> Vec<String> {
         self.skipped.iter().filter(|skipped| within(scope, skipped)).cloned().collect()
     }
 
     /// The paths this platform can't write that a projection reading `scope`
     /// (everything, when `None`) could have read, each with why.
-    pub(super) fn unwritable_within(&self, scope: Option<&[String]>) -> Vec<String> {
+    pub(super) fn unwritable_within(&self, scope: Option<&[Entry]>) -> Vec<String> {
         self.unwritable
             .iter()
             .filter(|(path, _)| within(scope, path))
@@ -139,7 +147,7 @@ impl Revision {
     }
 
     /// The limitations recorded when entries within `scope` were skipped.
-    pub(super) fn skipped_limitations(&self, scope: Option<&[String]>) -> Vec<Limitation> {
+    pub(super) fn skipped_limitations(&self, scope: Option<&[Entry]>) -> Vec<Limitation> {
         let skipped = self.skipped_within(scope);
         let unwritable = self.unwritable_within(scope);
         let mut limitations = Vec::new();

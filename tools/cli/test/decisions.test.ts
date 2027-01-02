@@ -284,12 +284,35 @@ test('a citation of a record that does not exist is a problem; a date and the ex
     execFileSync('git', ['add', '.'], {cwd: root})
     assert.deepEqual(
       decisionProblems(root, {}).problems.map(problem => `${problem.file}:${problem.line}: ${problem.message.slice(0, 20)}`),
-      [
-        'src/a.ts:2: cites decision 0100,',
-        'src/a.ts:2: cites decision 0100,',
-        'src/a.ts:4: cites decision 0099,',
-        'src/c.json:1: cites decision 0098,',
-      ],
+      ['src/a.ts:2: cites decision 0100,', 'src/a.ts:4: cites decision 0099,', 'src/c.json:1: cites decision 0098,'],
+    )
+  })
+})
+
+test('a bare ID of a record that does not exist is a citation; dates, versions, hex, quoted, coded and higher numbers are not', () => {
+  withRecords({'0201-a.md': valid('0201')}, root => {
+    mkdirSync(join(root, 'src'))
+    const cited = [
+      "// Follows (0048), as 0027 allows; 0100s aside, 0099's rule",
+      '// decisions 0201 and 0098.',
+      '// (decision',
+      '// 0072).',
+    ]
+    const not = [
+      '// 2026-12-08, v0.0048, 1.0049, 0x0050, #0051ff, item-0052, 0053_initial.py, 0054:00',
+      'const a = [\'0055\', "0056", `0057`], mode = 0644, zero = 0000, {0058}',
+      '// Load 0059/file.ts and 0061.py, 0062\\x, 0063-rc, const message = "error 0064 occurred"',
+      "// `value = 0065 + 1`, { 0066 }, 'item 0067 here', but it's (0068) and it's done",
+      'const weights = """{"classes":[["0069","009F"]]}"""',
+      'const message = "unexpected \\" token 0070 occurred"; const other = \'it\\\'s 0071 here\'',
+      '// { nested: {}, code: 0072 }, { a: { b: 0073 } }',
+    ]
+    writeFileSync(join(root, 'src/a.ts'), `${[...cited, ...not].join('\n')}\n`)
+    execFileSync('git', ['init', '-q'], {cwd: root})
+    execFileSync('git', ['add', '.'], {cwd: root})
+    assert.deepEqual(
+      decisionProblems(root, {}).problems.map(problem => `${problem.line}: ${/decision (\d{4})/u.exec(problem.message)?.[1] ?? ''}`),
+      ['1: 0048', '1: 0027', '1: 0099', '2: 0098', '4: 0072', '8: 0068'],
     )
   })
 })

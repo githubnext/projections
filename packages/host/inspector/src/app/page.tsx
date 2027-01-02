@@ -22,6 +22,7 @@ import {partPath} from './definitions.js'
 import {refName} from './revisions.js'
 import {noticeMemoryOf} from '../notices.js'
 import {useEmbedderAnnotations} from './use-embedder-annotations.js'
+import {useInspectorHost} from '../host.js'
 import {keyed, presenceLabel, type SubjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
 
 const pathStart = /(?:^|[\s("'\x60])(?:\/|~\/|\.{1,2}\/|[A-Za-z]:\\)/u
@@ -266,6 +267,8 @@ export function PresentedView({
 }) {
   const paneLabels = presentedPaneLabels(bare)
   const embedded = useEmbedderAnnotations()
+  // A shared page keeps the locale it was written in (`InspectorHost.locale`).
+  const {locale} = useInspectorHost()
   return (
     <div
       className={cn(
@@ -292,6 +295,7 @@ export function PresentedView({
         rendererDocuments={pair.rendererDocuments}
         presentation={pair.presentation}
         {...(pair.definitionCatalogs ? {definitionCatalogs: pair.definitionCatalogs} : {})}
+        {...(locale ? {locale} : {})}
         {...(subject.mode === 'comparison'
           ? {
               beforeLabel: pair.subjectLabels.before ?? 'A',

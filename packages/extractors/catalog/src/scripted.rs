@@ -125,6 +125,26 @@ const SCRIPTED: &[Scripted] = &[
         module: projections_extractor_xcode_modules::SCRIPT_MODULE,
         collect: projections_extractor_xcode_modules::collect_script,
     },
+    Scripted {
+        id: projections_extractor_scip_file_references::ID,
+        module: projections_extractor_scip_file_references::SCRIPT_MODULE,
+        collect: projections_extractor_scip_file_references::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_code_statistics::ID,
+        module: projections_extractor_code_statistics::SCRIPT_MODULE,
+        collect: projections_extractor_code_statistics::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_repository_map::ID,
+        module: projections_extractor_repository_map::SCRIPT_MODULE,
+        collect: projections_extractor_repository_map::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_command_output::ID,
+        module: projections_extractor_command_output::SCRIPT_MODULE,
+        collect: projections_extractor_command_output::collect_script,
+    },
 ];
 
 /// The IDs of the built-in extractors that offer scripts.

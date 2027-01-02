@@ -377,6 +377,24 @@ test("catalogs a host edits in place still change the frame's words when it upda
   assert.equal(snapshot().stage.environment.messages.definition.en['/title'], 'Pipelines')
 })
 
+test("a view its options give a locale words in it, not the browser's: its frames are told it and get its catalogs", () => {
+  const language = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', {value: {language: 'en-US'}, configurable: true})
+  try {
+    const definitionCatalogs = {de: {'/title': 'Dienste'}, fr: {'/title': 'Services'}}
+    const {snapshot} = started({locale: 'de-CH', definitionCatalogs})
+    const {environment, init} = snapshot().stage
+    assert.equal(environment.locale, 'de-CH')
+    assert.equal(init.locale, 'de-CH')
+    assert.deepEqual(Object.keys(environment.messages.definition), ['de'])
+    // Omitted, the browser's.
+    assert.equal(started({definitionCatalogs}).snapshot().stage.environment.locale, 'en-US')
+  } finally {
+    if (language) Object.defineProperty(globalThis, 'navigator', language)
+    else delete globalThis.navigator
+  }
+})
+
 test("the Changes scope's notices say the definition's nouns in the viewer's language, and English beside English", () => {
   const language = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
   Object.defineProperty(globalThis, 'navigator', {value: {language: 'pl'}, configurable: true})

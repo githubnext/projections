@@ -5,7 +5,9 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 
-use super::{Captured, Prepared, Runner, container::ContainerRun, document::Origin, placement::Placement, revision::Revision};
+use super::{
+    Captured, Prepared, Runner, container::ContainerRun, document::Origin, placement::Placement, revision::Revision, scope::Entry,
+};
 use crate::{artifact, extractors};
 
 impl Runner {
@@ -550,25 +552,31 @@ pub fn determinism(definition: &Value) -> projections_extractor_sdk::Determinism
 /// Loading a definition checks its paths ([`crate::project::check`]), so one
 /// still refused here ([`crate::project::implied_scope`]) reads nothing rather
 /// than everything: an empty scope, which each revision names by a path it
-/// doesn't hold ([`super::scope::expand`]).
-pub fn effective_scope(definition: &Value) -> Option<Vec<String>> {
-    let resolved: Result<Vec<String>> = match definition_scope(definition) {
-        Some(paths) => paths.iter().map(|path| crate::project::resolve(path)).collect(),
+/// doesn't hold ([`super::scope::expand`]). Only the paths `execution.scope` declares may be globs; the files a
+/// built-in's inputs name, and the project, are the paths they are ([`Entry`]).
+pub fn effective_scope(definition: &Value) -> Option<Vec<Entry>> {
+    let resolved: Result<Vec<Entry>> = match definition_scope(definition) {
+        Some(paths) => paths
+            .iter()
+            .map(|path| crate::project::resolve(path).map(Entry::Declared))
+            .collect(),
         None => match crate::project::implied_scope(definition) {
             Ok(_) if extractors::builtin(definition).is_some_and(|id| extractors::reads_beyond_project(id, &definition["inputs"])) => {
                 return None;
             }
             // Else the nested project itself, or at the repository's root the whole revision.
-            implied => implied.map(|implied| implied.unwrap_or_else(|| vec![crate::project::prefix().to_owned()])),
+            implied => implied.map(|implied| implied.unwrap_or_else(|| vec![Entry::Path(crate::project::prefix().to_owned())])),
         },
     };
     let Ok(mut resolved) = resolved else {
         return Some(Vec::new());
     };
-    if resolved.iter().any(String::is_empty) {
+    if resolved.iter().any(Entry::is_root) {
         return None;
     }
-    resolved.sort();
+    // A file input that names the project's root names no file: it adds nothing, so a scope of only those reads nothing.
+    resolved.retain(|entry| !entry.names_nothing());
+    resolved.sort_by(|left, right| left.as_str().cmp(right.as_str()));
     resolved.dedup();
     Some(resolved)
 }

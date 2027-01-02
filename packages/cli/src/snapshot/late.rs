@@ -37,14 +37,14 @@ pub(super) fn as_it_stands(browser: &mut Browser, session: &str, options: &mut C
     let shot = browser.call("Page.captureScreenshot", parameters, Some(session), deadline)?;
     let png = browser::base64_decode(shot["data"].as_str().context("No screenshot data")?)?;
     ensure!(png.starts_with(b"\x89PNG\r\n\x1a\n"), "The browser returned no PNG");
-    if let readiness::Readiness::Failed(message) = readiness::readiness(
+    if let readiness::Readiness::Failed(failed) = readiness::readiness(
         &page_state(browser, session, deadline)?,
         options.width,
         options.height,
         options.color_mode,
         options.step.as_ref(),
     ) {
-        return Err(readiness::PageFailed(message).into());
+        return Err(failed.into());
     }
     Ok(png)
 }
@@ -128,7 +128,7 @@ mod tests {
             "{warnings:?}"
         );
         assert!(narrower(resize_late(), true, "narrow", None).is_err());
-        let failed = readiness::PageFailed("The Graph renderer stopped".to_owned());
+        let failed = readiness::PageFailed::new("The Graph renderer stopped".to_owned());
         assert!(narrower(failed.into(), false, "narrow", None).is_err());
     }
 }

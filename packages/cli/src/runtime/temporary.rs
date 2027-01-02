@@ -95,11 +95,13 @@ pub(super) fn parent(environment: &BTreeMap<String, String>) -> PathBuf {
 /// free in `parent`, so a full disk isn't mistaken for a broken extractor. An
 /// extractor's failure keeps it in its own message, which reports show.
 pub(super) fn disk_advice(error: anyhow::Error, parent: &Path) -> anyhow::Error {
-    let full = |said: &str| {
-        let said = said.to_ascii_lowercase();
+    // An extractor's tool says so only in its stderr, in the operating system's words (Unix's ENOSPC, Windows'
+    // ERROR_DISK_FULL): a process offers no machine form of it, so those words are read there and nowhere else.
+    let said_full = |stderr: &str| {
+        let stderr = stderr.to_ascii_lowercase();
         ["no space left on device", "not enough space on the disk"]
             .iter()
-            .any(|words| said.contains(words))
+            .any(|words| stderr.contains(words))
     };
     let advice = || {
         let free = crate::workspaces::free_space(parent).map_or_else(|| "an unknown amount".to_owned(), crate::workspaces::gib);
@@ -110,14 +112,22 @@ pub(super) fn disk_advice(error: anyhow::Error, parent: &Path) -> anyhow::Error 
     };
     match error.downcast::<super::ProcessFailure>() {
         Ok(mut failure) => {
-            if full(&format!("{} {}", failure.message, failure.stderr())) {
+            if failure.cause == super::Cause::StorageFull || said_full(&failure.stderr()) {
                 failure.message.push_str(&format!(". {}", advice()));
             }
             failure.into()
         }
-        Err(error) if full(&format!("{error:#}")) => error.context(advice()),
+        Err(error) if storage_full(&error) => error.context(advice()),
         Err(error) => error,
     }
+}
+
+/// Whether `error` is the runner's own I/O failing because the disk is full.
+pub(in crate::runtime) fn storage_full(error: &anyhow::Error) -> bool {
+    error
+        .chain()
+        .filter_map(|cause| cause.downcast_ref::<std::io::Error>())
+        .any(|io| io.kind() == std::io::ErrorKind::StorageFull)
 }
 
 impl Drop for Temporary {

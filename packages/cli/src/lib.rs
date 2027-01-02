@@ -3,6 +3,7 @@ pub mod artifact;
 pub mod assets;
 pub mod browser;
 pub mod cache;
+pub mod capabilities;
 pub mod check;
 pub mod ci_artifacts;
 pub mod color;
@@ -76,7 +77,7 @@ pub const VERSION: &str = env!("PROJECTIONS_VERSION");
 pub const NEXT_RELEASE: &str = env!("PROJECTIONS_NEXT_RELEASE");
 pub mod workspaces;
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use serde_json::{Value, json};
 
 pub fn engine(operation: &str, fields: Value) -> Result<Value> {
@@ -88,7 +89,7 @@ pub fn engine(operation: &str, fields: Value) -> Result<Value> {
     request.insert("operation".into(), json!(operation));
     let mut response = projections_engine::handle(&serde_json::to_vec(&request)?);
     if response["ok"] != true {
-        bail!("Engine rejected input: {}", response["diagnostics"]);
+        return Err(projections_extractor_sdk::EngineRejected(response["diagnostics"].take()).into());
     }
     Ok(response["result"].take())
 }

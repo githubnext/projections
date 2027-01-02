@@ -50,19 +50,34 @@ function paneFailure(title: string, panes: Pane[]): string | undefined {
   return undefined
 }
 
+/**
+ * A snapshot that failed: why, and, for a failure a capture can act on, its `kind`, which the page marks beside the
+ * message (`markFailure`) so the CLI never reads the message's words: `mode-unavailable` when the renderer has no mode
+ * the snapshot asked for.
+ */
+export interface SnapshotFailure {
+  failure: string
+  kind?: 'mode-unavailable'
+}
+
 /** A requested mode or progress the renderer doesn't have. */
-function modeFailure(title: string, {projection, settings}: SnapshotState): string | undefined {
+function modeFailure(title: string, {projection, settings}: SnapshotState): SnapshotFailure | undefined {
   if (settings.mode && !projection.availableModes.includes(settings.mode)) {
-    return `The ${title} renderer has no ${settings.mode} mode; it offers ${projection.availableModes.join(', ')}`
+    return {
+      failure: `The ${title} renderer has no ${settings.mode} mode; it offers ${projection.availableModes.join(', ')}`,
+      kind: 'mode-unavailable',
+    }
   }
   if (settings.progress !== undefined && !projection.availableModes.includes('animated')) {
-    return `--progress applies to animated comparisons; the ${title} renderer offers ${projection.availableModes.join(', ')} (use --mode)`
+    return {
+      failure: `--progress applies to animated comparisons; the ${title} renderer offers ${projection.availableModes.join(', ')} (use --mode)`,
+    }
   }
   return undefined
 }
 
 /** Whether the snapshot failed (and why), is still waiting for its panes, or has painted what was asked. */
-export function snapshotReadiness(state: SnapshotState): {failure: string} | 'waiting' | 'painted' {
+export function snapshotReadiness(state: SnapshotState): SnapshotFailure | 'waiting' | 'painted' {
   const assessed = assess(state)
   return typeof assessed === 'object' && 'waiting' in assessed ? 'waiting' : assessed
 }
@@ -77,7 +92,7 @@ export function snapshotWaiting(state: SnapshotState): string | undefined {
 }
 
 /** Whether the snapshot failed, waits (and for what), or has painted what was asked: `snapshotReadiness`'s steps. */
-function assess(state: SnapshotState): {failure: string} | {waiting: string} | 'painted' {
+function assess(state: SnapshotState): SnapshotFailure | {waiting: string} | 'painted' {
   const {projection, comparing, panes} = state
   const unrendered = rendererFailure(state)
   if (unrendered) return {failure: unrendered}
@@ -88,7 +103,7 @@ function assess(state: SnapshotState): {failure: string} | {waiting: string} | '
   if (loading) return {waiting: loadingWaiting(loading, state)}
   if (panes.some(pane => !pane.capabilities)) return {waiting: "its renderer hasn't said what it can draw yet"}
   const unavailable = comparing ? modeFailure(title, state) : undefined
-  if (unavailable) return {failure: unavailable}
+  if (unavailable) return unavailable
   // The renderer's capabilities may still move the stage to its own default mode.
   if (comparing && !projection.availableModes.includes(projection.mode)) {
     return {waiting: `the stage is still in ${projection.mode} mode, which its renderer doesn't offer`}

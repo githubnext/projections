@@ -1,4 +1,5 @@
-use super::{OnDefaultBranch, Rejected, Unrecognized, candidate, file_revisions, signed_workflow};
+use super::http::{NOT_FOUND, response_body, response_status};
+use super::{OnDefaultBranch, Rejected, Unrecognized, candidate, file_revisions, signed_workflow, uses_action};
 use serde_json::json;
 
 fn run(event: &str, head: &str, path: &str) -> serde_json::Value {
@@ -116,4 +117,18 @@ fn a_workflow_file_is_read_at_each_commit_its_runs_ran_for() {
     ];
     let ids: Vec<_> = file_revisions(&rejected).iter().map(|run| run.id).collect();
     assert_eq!(ids, [3, 2, 0]);
+}
+
+#[test]
+fn a_contents_response_is_read_by_its_status_line_not_by_what_gh_says() {
+    let found = "HTTP/2.0 200 OK\r\nContent-Type: text/plain\r\n\r\njobs:\n  build:\n    steps:\n      - uses: githubnext/projections@v0\n";
+    assert_eq!(response_status(found), Some(200));
+    assert!(uses_action(response_body(found)));
+    assert_eq!(
+        response_status("HTTP/2.0 404 Not Found\r\n\r\n{\"message\":\"Not Found\"}"),
+        Some(NOT_FOUND)
+    );
+    // Without a status line, as gh prints without --include, the whole output is the body.
+    assert_eq!(response_status("jobs: {}\n"), None);
+    assert_eq!(response_body("jobs: {}\n"), "jobs: {}\n");
 }

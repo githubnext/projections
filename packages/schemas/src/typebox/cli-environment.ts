@@ -416,3 +416,89 @@ export const CliPrepareSchema = define(
     {description: "The environment's prepare steps, run in the working tree or a commit's workspace (`projections prepare --json`)."},
   ),
 )
+
+// Version, init and notes --------------------------------------------------------------------------------------------
+
+/** The JSON Schema of `projections.version`, what `projections --version --json` prints. */
+export const CliVersionSchema = define(
+  'cli/version',
+  undefined,
+  Document(
+    'projections.version',
+    {
+      cli: Type.String({description: "The CLI's version: the release, or `<next>-dev.<commit>` for a development build."}),
+      capabilities: Type.Array(Type.String(), {
+        description:
+          'What this CLI can do, each a stable name a script checks for before relying on it (decision 0234): `apng`, `apng-color-modes`, `color-mode`, `color-modes`, `image-themes`, `init-json`, `locale`, `max-width`, `not-comparable`, `notes-file`, `pr-artifact-art` and `renderer-bundle`. A later CLI may list more. A CLI from before this document lists none: compare its version instead.',
+      }),
+      helpers: Type.Array(Type.String(), {
+        description:
+          'The sets of extractor helpers this build embeds, by their directory under `helpers` (`dotnet-programs`, `java-sdk`, `node` …): none for a source build, and a build without a toolchain leaves its set out.',
+      }),
+    },
+    {
+      description:
+        'What the CLI can do (`projections --version --json`), so a script asks it rather than reading the words an option is refused in.',
+    },
+  ),
+)
+
+/** The JSON Schema of `projections.init`, what `projections init --json` prints. */
+export const CliInitSchema = define(
+  'cli/init',
+  undefined,
+  Document(
+    'projections.init',
+    {
+      created: Type.Array(Type.String(), {description: 'The files it created, relative to the repository.'}),
+      updated: Type.Array(Type.String(), {description: 'The files it changed.'}),
+      kept: Type.Array(Type.String(), {description: 'The files it left as they were.'}),
+      renderer: Type.Optional(Type.String({description: 'The custom renderer package directory, when it created one.'})),
+      skill: Type.Optional(
+        Closed(
+          {
+            directory: Type.String({description: 'The skills directory it chose, relative to the repository.'}),
+            placements: Type.Array(
+              Closed({
+                path: Type.String({description: 'Where the skill is, relative to the repository.'}),
+                action: Type.Enum(['created', 'updated', 'unchanged', 'kept', 'linked', 'removed'], {
+                  description: 'What it did there: `removed` is a copy it wrote before, removed so agents see one skill.',
+                }),
+                reason: Type.Optional(Type.String({description: 'Why it kept the file as it was, with `kept`.'})),
+                target: Type.Optional(Type.String({description: 'What the link points to, with `linked`.'})),
+                agents: Type.Array(Type.String(), {description: 'The agents that read it there.'}),
+              }),
+            ),
+            notes: Type.Array(Type.String(), {description: 'What it says about where the skill went.'}),
+          },
+          {description: 'Where it wrote, linked, kept or removed the agent skill. Absent with `--no-skill`.'},
+        ),
+      ),
+      prompt: Type.String({description: 'What to ask a coding agent to build the projection (or the parts it added) with.'}),
+      text: Type.String({description: 'What it prints without `--json`, for a person: what it wrote, the next steps and the prompt.'}),
+    },
+    {
+      description:
+        'What `projections init --json` wrote, and the prompt for a coding agent. A refusal is a `projections.error` with the code `PROJECTION_EXISTS` or `LANGUAGE_REQUIRED`.',
+    },
+  ),
+)
+
+/** The JSON Schema of `projections.notes`, what `--notes FILE` writes. */
+export const CliNotesSchema = define(
+  'cli/notes',
+  undefined,
+  Document(
+    'projections.notes',
+    {
+      notes: Type.Array(
+        Closed({
+          severity: Type.Enum(['note', 'warning']),
+          message: Type.String(),
+        }),
+        {description: 'In the order the CLI said them on stderr.'},
+      ),
+    },
+    {description: 'The notes and warnings drawing gave (`show` or `compare` with `--notes FILE`), which it also says on stderr.'},
+  ),
+)

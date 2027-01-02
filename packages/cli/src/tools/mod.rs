@@ -350,13 +350,15 @@ async fn api(service: &Service, method: Method, path: &str, body: Option<&Value>
     Ok((status, serde_json::from_slice(&bytes).unwrap_or(Value::Null)))
 }
 
-/// Why the service refused: its first diagnostic, with what trust would grant.
+/// Why the service refused: its first diagnostic, with what trust would grant when its code says trust would
+/// (`TRUST_REQUIRED`).
 fn refusal(status: u16, body: &Value) -> Failure {
-    let message = body["diagnostics"][0]["message"]
+    let diagnostic = &body["diagnostics"][0];
+    let message = diagnostic["message"]
         .as_str()
         .map(str::to_owned)
         .unwrap_or_else(|| body.to_string());
-    Failure(if status == 403 && message.contains("--trust") {
+    Failure(if status == 403 && diagnostic["code"] == "TRUST_REQUIRED" {
         format!("{message}. {TRUST_HINT}.")
     } else {
         message

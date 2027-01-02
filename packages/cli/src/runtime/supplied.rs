@@ -160,7 +160,7 @@ impl Runner {
             }
             Err(error) => error,
         };
-        let edited = format!("{error:#}").contains("Extraction digest mismatch");
+        let edited = error.chain().any(|cause| cause.is::<artifact::DigestMismatch>());
         match (edited, id, accepted.edited) {
             (true, Some(id), Edited::Remade) => {
                 same_projection(value, Some(id)).map_err(invalid)?;

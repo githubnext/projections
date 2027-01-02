@@ -176,7 +176,7 @@ fn capture_others(browser: &mut Browser, session: &str, options: &mut Capture, r
         // Ready again in the first, or the snapshot fails, never saving a capture as it stands (`late::instead`) that may
         // still show another color mode, nor measuring the page in it.
         ready_in(browser, session, options, deadline).map_err(|error| {
-            readiness::PageFailed(format!(
+            readiness::PageFailed::new(format!(
                 "The snapshot page was not drawn in the {} color mode again after its other color modes: {error:#}",
                 options.color_mode.name()
             ))

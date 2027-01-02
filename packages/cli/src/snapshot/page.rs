@@ -142,7 +142,7 @@ fn settle(
 /// with an error). Only the connection to the browser failing fails it.
 pub(super) fn probe(browser: &mut crate::browser::Browser, session: &str, expression: &str, deadline: Instant) -> Result<Option<String>> {
     reading(browser.call(
-        "Runtime.evaluate",
+        EVALUATE,
         json!({"expression": expression, "returnByValue": true}),
         Some(session),
         deadline,
@@ -161,8 +161,13 @@ fn reading(answer: Result<serde_json::Value>) -> Result<Option<String>> {
 /// Whether the browser answered an evaluation with an error, as it does while the page navigates (its execution context
 /// destroyed, or not found yet), rather than failing to answer.
 fn unanswered(error: &anyhow::Error) -> bool {
-    error.to_string().starts_with("Runtime.evaluate failed:")
+    error
+        .downcast_ref::<crate::browser::ProtocolError>()
+        .is_some_and(|answered| answered.method == EVALUATE)
 }
+
+/// The command a `probe` reads the page with.
+const EVALUATE: &str = "Runtime.evaluate";
 
 /// Why the viewer's page wasn't captured: still `mark` (`busy` or `painting`, by `renderer`) after `timeout`.
 fn unready(mark: &str, renderer: &str, timeout: Duration) -> String {
@@ -228,7 +233,13 @@ mod tests {
     /// nothing, read again; losing the browser, or being cancelled, still fails the capture.
     #[test]
     fn an_evaluation_the_browser_answers_with_an_error_is_read_again() {
-        let navigating = || Err(anyhow::anyhow!("Runtime.evaluate failed: Execution context was destroyed."));
+        let navigating = || {
+            Err(crate::browser::ProtocolError {
+                method: "Runtime.evaluate".to_owned(),
+                message: "Execution context was destroyed.".to_owned(),
+            }
+            .into())
+        };
         assert!(super::reading(navigating()).unwrap().is_none());
         // No value: the expression threw, with no document element to read.
         assert!(

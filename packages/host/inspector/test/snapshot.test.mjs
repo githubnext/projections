@@ -248,6 +248,13 @@ test('a snapshot waits for a paint at the size its frame has now, not one from b
     'its renderer last painted its frame at 1280x200 px, and the frame is 1280x4000 px',
   )
   assert.equal(sizeWaiting(state({width: 1280, height: 4000}).panes), undefined)
+  // A mode the renderer lacks fails with a kind the CLI reads, beside the message a person reads.
+  const asked = state({width: 1280, height: 4000})
+  asked.settings.mode = 'side-by-side'
+  assert.deepEqual(snapshotReadiness(asked), {
+    failure: 'The Graph renderer has no side-by-side mode; it offers diff',
+    kind: 'mode-unavailable',
+  })
 })
 
 test("a snapshot whose renderers couldn't load says so, not that the build lacks the renderer", async () => {

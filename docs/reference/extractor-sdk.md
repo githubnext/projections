@@ -2855,6 +2855,19 @@ project, `/`-separated), and line and column (from 1) in it, and the tool's code
 | `new` | `pub fn new(message: impl Into<String>) -> Self` | A message without a location. |
 | `path` | `pub path: Option<String>` |  |
 
+### `EngineRejected`
+
+```rust
+pub struct EngineRejected(pub Value)
+```
+
+The Engine refusing its input: its diagnostics (`{severity?, code, path, message}` each), which a report lists on
+their own. Said as `Engine rejected input: <the diagnostics as JSON>`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `0` | `0: Value` |  |
+
 ### `Failed`
 
 ```rust

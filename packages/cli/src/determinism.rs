@@ -96,9 +96,8 @@ pub fn variation(first: &Value, second: &Value) -> Result<Variation> {
         };
         let paths = varied.entry(item).or_default();
         let path = beyond["path"].as_str().unwrap_or_default();
-        // An item present in only one run has no differing path inside it.
-        let whole = beyond["reason"].as_str().is_some_and(|reason| reason.contains("one run"));
-        if !path.is_empty() && !whole && paths.len() < 5 && !paths.iter().any(|known| known == path) {
+        // An item present in only one run has no differing path inside it: the Engine gives it an empty one.
+        if !path.is_empty() && paths.len() < 5 && !paths.iter().any(|known| known == path) {
             paths.push(path.to_owned());
         }
     }

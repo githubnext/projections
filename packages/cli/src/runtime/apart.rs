@@ -80,6 +80,7 @@ mod tests {
                 stdout: stdout.to_string().into_bytes(),
                 stderr: Vec::new(),
                 timed_out: false,
+                cause: super::super::Cause::Exit,
                 overflow: None,
                 runner_git: false,
                 log: None,
@@ -108,6 +109,7 @@ mod tests {
             stderr: b"Reading apart: packages/a/tsconfig.json (1 of 3)\nwarning: slow\nReading apart: packages/b/tsconfig.json (2 of 3)\n"
                 .to_vec(),
             timed_out: true,
+            cause: super::super::Cause::Other,
             overflow: None,
             runner_git: false,
             log: None,
@@ -136,6 +138,7 @@ mod tests {
             stdout: Vec::new(),
             stderr: b"Reading apart: packages/a/tsconfig.json (1 of 3)\nError: Cannot find module 'typescript'\n".to_vec(),
             timed_out: false,
+            cause: super::super::Cause::Exit,
             overflow: None,
             runner_git: false,
             log: None,

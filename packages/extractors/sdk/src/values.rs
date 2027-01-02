@@ -1,14 +1,27 @@
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, ensure};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
+
+/// The Engine refusing its input: its diagnostics (`{severity?, code, path, message}` each), which a report lists on
+/// their own. Said as `Engine rejected input: <the diagnostics as JSON>`.
+#[derive(Debug)]
+pub struct EngineRejected(pub Value);
+
+impl std::fmt::Display for EngineRejected {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "Engine rejected input: {}", self.0)
+    }
+}
+
+impl std::error::Error for EngineRejected {}
 
 /// Parses JSON with the Engine, which sees the original text before a host parser
 /// could erase duplicate keys.
 pub fn parse_json(raw: &str) -> Result<Value> {
     let request = json!({"version":0,"operation":"parse-json","json":raw});
-    let response = projections_engine::handle(&serde_json::to_vec(&request)?);
+    let mut response = projections_engine::handle(&serde_json::to_vec(&request)?);
     if response["ok"] != true {
-        bail!("Engine rejected input: {}", response["diagnostics"]);
+        return Err(EngineRejected(response["diagnostics"].take()).into());
     }
     Ok(response["result"].clone())
 }

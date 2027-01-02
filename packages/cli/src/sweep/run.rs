@@ -585,7 +585,7 @@ pub(super) fn failure(error: &anyhow::Error) -> Value {
     let exited = error
         .chain()
         .find_map(|cause| cause.downcast_ref::<crate::runtime::ProcessFailure>())
-        .is_some_and(|failure| !failure.timed_out() && failure.message().contains(" exited with "));
+        .is_some_and(crate::runtime::ProcessFailure::nonzero_exit);
     // A sweep is read where it runs, so it says what the tool said, as the run's log does.
     let reason = if exited {
         Value::from(crate::runtime::detail(error))

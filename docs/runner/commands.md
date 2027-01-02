@@ -292,6 +292,22 @@ files exist, as in CI), `--workspace STRATEGY` (see
 `--regenerate` (recompute [generated values](caches.md#generation-store) instead
 of reusing stored ones). `serve --stdio` and `mcp` accept the same options.
 
+## What the CLI can do
+
+`projections --version --json` prints a `projections.version` document: the
+CLI's version, its `capabilities` (stable names such as `color-mode`, `locale`
+or `notes-file`, one for each option or output a script may need to detect) and
+the extractor `helpers` it embeds. A script that runs a CLI it didn't build
+checks for a capability before it passes an option, rather than trying it and
+reading the words it's refused in. A CLI from before this document prints only
+its version, which a script compares with the release each capability came in.
+
+With `notes-file`, `show` and `compare` take `--notes FILE`: they write the
+notes and warnings drawing gives about the pictures, which they also say on
+stderr, as a `projections.notes` document, so a script reads those rather than
+stderr. The warning that the browser's sandbox is off stays on stderr only: the
+caller turned it off.
+
 ## Errors
 
 When a command fails, it writes an error message and next steps to stderr and
@@ -322,13 +338,19 @@ stdout so scripts and agents can handle them programmatically:
 ```
 
 The `code` field is one of `TRUST_REQUIRED`, `INSTALL_NEEDS_NETWORK`,
-`EXTRACTOR_FAILED` (with `stderr`), `INVALID_EXTRACTION`, `INVALID_INPUT`,
-`INVALID_DEFINITION`, or `ERROR` (also a run the CLI stopped: Ctrl+C, SIGTERM or
-a bound it enforces). Failed processes are named by filename (or a built-in's
-extractor ID), never by absolute path. The Inspector and VS Code extension show
-the extractor's error once, as its key stderr line (an `Extractor <id>:`
-message, the first `Error:`-style line, a Python traceback's last line, or a
-Rust panic) without source excerpts, with the full stderr under **Raw output**.
+`EXTRACTOR_FAILED` (with `stderr`, and `failure`, the summary and first error
+the extractor reported, when it did), `INVALID_EXTRACTION`, `INVALID_INPUT`,
+`INVALID_DEFINITION`, `NOT_COMPARABLE` (`compare` of two extractions whose
+`part` differs: `definition`, `projection`, `schema` or `pairing`),
+`PROJECTION_EXISTS` and `LANGUAGE_REQUIRED` (`init`), or `ERROR` (also a run the
+CLI stopped: Ctrl+C, SIGTERM or a bound it enforces). A script branches on the
+code and its fields, never on the message's words, which are for people
+([0234](../../.decisions/0234-code-never-branches-on-words.md)). Failed
+processes are named by filename (or a built-in's extractor ID), never by
+absolute path. The Inspector and VS Code extension show the extractor's error
+once, as its key stderr line (an `Extractor <id>:` message, the first
+`Error:`-style line, a Python traceback's last line, or a Rust panic) without
+source excerpts, with the full stderr under **Raw output**.
 
 ## Output
 

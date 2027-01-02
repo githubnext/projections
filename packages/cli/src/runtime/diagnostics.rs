@@ -277,6 +277,7 @@ mod tests {
                 stdout: Vec::new(),
                 stderr: Vec::new(),
                 timed_out: true,
+                cause: super::super::Cause::Other,
                 overflow: None,
                 runner_git: false,
                 log: None,

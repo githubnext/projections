@@ -42,11 +42,20 @@ What failed (a stable code), where, the evidence and what to do next.
 
 | Property | Type | Required | Description |
 |---|---|---|---|
-| `code` | `"TRUST_REQUIRED"` or `"INSTALL_NEEDS_NETWORK"` or `"EXTRACTOR_FAILED"` or `"INVALID_EXTRACTION"` or `"INVALID_INPUT"` or `"INVALID_DEFINITION"` or `"ERROR"` | Yes |  |
+| `code` | `"TRUST_REQUIRED"` or `"INSTALL_NEEDS_NETWORK"` or `"EXTRACTOR_FAILED"` or `"INVALID_EXTRACTION"` or `"INVALID_INPUT"` or `"INVALID_DEFINITION"` or `"NOT_COMPARABLE"` or `"PROJECTION_EXISTS"` or `"LANGUAGE_REQUIRED"` or `"ERROR"` | Yes |  |
 | `message` | string | Yes |  |
+| `part` | `"definition"` or `"projection"` or `"schema"` or `"pairing"` |  | For `NOT_COMPARABLE`, what of the two extractions differs: `definition`, the projection's definition or its extractor's or comparator's sources; `projection`, the projection itself; `schema`, their domain schemas; or `pairing`, when the Engine couldn't pair them at all. |
 | `hint` | string |  | What to do next. |
 | `diagnostics` | array of [`diagnostic`](#diagnostic) | Yes |  |
 | `stderr` | string |  | A failed extractor's standard error, for `EXTRACTOR_FAILED`. |
+| `failure` | object |  | For `EXTRACTOR_FAILED`, the failure the extractor reported itself (the protocol's failure report), as fields: a script reads these rather than `message`, which words them for a person. Absent when it reported none. |
+| `failure.summary` | string | Yes | What went wrong, in the extractor's words. |
+| `failure.first` | object |  | The first error it found, located when it knows where. |
+| `failure.first.message` | string | Yes |  |
+| `failure.first.path` | string |  |  |
+| `failure.first.line` | integer |  | At least 0. At most 9007199254740991. |
+| `failure.first.column` | integer |  | At least 0. At most 9007199254740991. |
+| `failure.first.code` | string |  | The tool's own code for the error, such as `TS2304`. |
 | `words` | array of object |  | For `EXTRACTOR_FAILED`, the failure summary the extractor reported, as messages of the extractor SDKs' catalog (`packages/extractors/sdk/messages/en.json`), shown in order, when its SDK said it in its own words: a viewer words them in its language in place of the summary within `message`. Absent for a summary in the extractor's own words. At least 1 item. At most 4 items. |
 
 No other properties are allowed.

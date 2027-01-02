@@ -41,7 +41,7 @@ pub use connection::Commands;
 pub use locate::{examining, find};
 pub use page::Page;
 pub use pool::Pool;
-pub use session::Browser;
+pub use session::{Browser, ProtocolError};
 
 /// Whether this process runs as root on Linux, where Chrome refuses to start with its sandbox, which the CLI only turns
 /// off when asked to (see [`Sandbox`]).

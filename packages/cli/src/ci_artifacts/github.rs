@@ -16,12 +16,12 @@
 //! doesn't use the Action there, or the configuration doesn't name it.
 //! Discovery itself never trusts a branch's own copy of a workflow file.
 
+mod http;
+
 use super::Origin;
-use crate::{
-    artifact, network,
-    runtime::{ProcessFailure, Runner},
-};
+use crate::{artifact, network, runtime::Runner};
 use anyhow::{Context, Result, ensure};
+use http::{not_found, response_body};
 use serde_json::{Value, json};
 use std::{
     cell::RefCell,
@@ -241,15 +241,18 @@ impl<'a> GitHub<'a> {
         if let Some(reference) = reference {
             contents.push_str(&format!("?ref={reference}"));
         }
+        // With --include, gh prints the response's status line and headers before its body, so a 404 is read from
+        // the response rather than from what gh says about it.
         match self.gh(&[
             "api",
+            "--include",
             "--hostname",
             &self.host,
             "-H",
             "Accept: application/vnd.github.raw+json",
             &contents,
         ]) {
-            Ok(text) => Ok(Some(uses_action(&text))),
+            Ok(text) => Ok(Some(uses_action(response_body(&text)))),
             Err(error) if not_found(&error) => Ok(None),
             Err(error) => Err(error),
         }
@@ -566,15 +569,6 @@ fn absent(ran: bool, pending: &[String], unpublished: &[String]) -> String {
 fn uses_action(text: &str) -> bool {
     let action = regex::Regex::new(r#"(?m)^\s*(?:-\s+)?uses:\s*["']?githubnext/projections@"#).expect("pattern");
     action.is_match(text)
-}
-
-/// Whether a failed `gh api` call was GitHub's 404: what it answers for a file
-/// absent on the branch it reads.
-fn not_found(error: &anyhow::Error) -> bool {
-    error
-        .chain()
-        .find_map(|cause| cause.downcast_ref::<ProcessFailure>())
-        .is_some_and(|failure| !failure.timed_out() && failure.stderr().contains("(HTTP 404)"))
 }
 
 /// The commit a downloaded artifact's run projected, as its manifest names

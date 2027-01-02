@@ -121,6 +121,7 @@ projections init [OPTIONS] [ID]
 | `--skills-dir <DIR>` | The skills directory the agent skill goes in, relative to the repository root. Default: the one holding it, else whichever of .agents/skills, .claude/skills and .github/skills holds the repository's own skills, else .agents/skills. |
 | `--claude <HOW>` | Also put the skill where Claude Code reads it, .claude/skills: a symlink, or a copy on Windows (or with copy). One of: `auto` — A relative symlink to the skill, or a copy on Windows; `link` — A relative symlink to the skill; `copy` — A copy, which later runs of init keep in sync (for checkouts without symlinks). |
 | `--no-skill` | Don't write, update or move the agent skill; projections help authoring prints its guide. |
+| `--json` | Print the projections.init document: the files it wrote and the prompt for a coding agent. |
 
 ## `projections check`
 
@@ -319,6 +320,7 @@ projections show [OPTIONS] [REVISION]
 | `--png <FILE>` | Also draw it with its real renderer in a headless browser, to a new PNG FILE. |
 | `--html <FILE>` | Also write it to a new self-contained HTML FILE that presents it with its real renderer, interactively, from file:// with no server or network. --theme and --color-mode apply to it; the other image options don't. |
 | `--pr-artifact <FILE>` | Also write a self-contained HTML FILE to publish as a GitHub pull request artifact (embedded_html): the --html page in GitHub's theme, its engine in JavaScript, presenting the comparison as saved (it holds no comparator). It shows a loading indicator from its first paint until the view has drawn, and the text summary wherever its scripts can't run. It leaves custom renderers out. |
+| `--notes <FILE>` | Also write the notes and warnings drawing gives (which it says on stderr too) to a new JSON FILE, a projections.notes document, for a script that acts on them. |
 | `--no-pr-artifact-art` | Leave the Projections mark, drawn in text, out of the top of the --pr-artifact page's opening comment, which GitHub's Code view shows first; the comment still says what the file is. |
 | `--apng <FILE>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, to a new animated PNG FILE that loops forever and shows each frame for its duration; a hold is one frame. Browsers and GitHub play it; a viewer without animated PNG support shows its first frame. |
 | `--frames <DIR>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, as PNG frames in the new directory DIR with frames.json, which lists each frame's file, progress, direction and duration; a hold is one frame. --apng writes the same playback as one animated PNG. |
@@ -585,6 +587,7 @@ projections compare [OPTIONS] <BASE>[..<HEAD>]
 | `--png <FILE>` | Also draw it with its real renderer in a headless browser, to a new PNG FILE. |
 | `--html <FILE>` | Also write it to a new self-contained HTML FILE that presents it with its real renderer, interactively, from file:// with no server or network. --theme and --color-mode apply to it; the other image options don't. |
 | `--pr-artifact <FILE>` | Also write a self-contained HTML FILE to publish as a GitHub pull request artifact (embedded_html): the --html page in GitHub's theme, its engine in JavaScript, presenting the comparison as saved (it holds no comparator). It shows a loading indicator from its first paint until the view has drawn, and the text summary wherever its scripts can't run. It leaves custom renderers out. |
+| `--notes <FILE>` | Also write the notes and warnings drawing gives (which it says on stderr too) to a new JSON FILE, a projections.notes document, for a script that acts on them. |
 | `--no-pr-artifact-art` | Leave the Projections mark, drawn in text, out of the top of the --pr-artifact page's opening comment, which GitHub's Code view shows first; the comment still says what the file is. |
 | `--apng <FILE>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, to a new animated PNG FILE that loops forever and shows each frame for its duration; a hold is one frame. Browsers and GitHub play it; a viewer without animated PNG support shows its first frame. |
 | `--frames <DIR>` | Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, as PNG frames in the new directory DIR with frames.json, which lists each frame's file, progress, direction and duration; a hold is one frame. --apng writes the same playback as one animated PNG. |

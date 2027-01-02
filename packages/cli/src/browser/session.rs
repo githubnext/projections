@@ -336,7 +336,11 @@ impl Browser {
             match self.messages.recv_timeout((deadline - now).min(Duration::from_millis(100))) {
                 Ok(Ok(value)) if value["id"] == id => {
                     if let Some(error) = value.get("error") {
-                        bail!("{method} failed: {}", error["message"].as_str().unwrap_or("unknown error"));
+                        return Err(ProtocolError {
+                            method: method.to_owned(),
+                            message: error["message"].as_str().unwrap_or("unknown error").to_owned(),
+                        }
+                        .into());
                     }
                     return Ok(value["result"].clone());
                 }
@@ -433,3 +437,20 @@ fn remove_profile(path: &std::path::Path) {
         }
     }
 }
+
+/// The browser answering a command with an error (the DevTools protocol's `error`), rather than failing to answer it.
+#[derive(Debug)]
+pub struct ProtocolError {
+    /// The command it answered, such as `Runtime.evaluate`.
+    pub method: String,
+    /// What the browser said was wrong.
+    pub message: String,
+}
+
+impl std::fmt::Display for ProtocolError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "{} failed: {}", self.method, self.message)
+    }
+}
+
+impl std::error::Error for ProtocolError {}

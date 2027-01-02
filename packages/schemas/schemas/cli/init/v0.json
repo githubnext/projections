@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/cli/init/v0.json",
+  "title": "CLI init",
+  "description": "What `projections init --json` wrote, and the prompt for a coding agent. A refusal is a `projections.error` with the code `PROJECTION_EXISTS` or `LANGUAGE_REQUIRED`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "created", "updated", "kept", "prompt", "text"],
+  "properties": {
+    "format": {"type": "string", "const": "projections.init"},
+    "version": {"type": "number", "const": 0},
+    "created": {
+      "description": "The files it created, relative to the repository.",
+      "type": "array",
+      "items": {"type": "string"}
+    },
+    "updated": {"description": "The files it changed.", "type": "array", "items": {"type": "string"}},
+    "kept": {"description": "The files it left as they were.", "type": "array", "items": {"type": "string"}},
+    "renderer": {"description": "The custom renderer package directory, when it created one.", "type": "string"},
+    "skill": {
+      "description": "Where it wrote, linked, kept or removed the agent skill. Absent with `--no-skill`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["directory", "placements", "notes"],
+      "properties": {
+        "directory": {"description": "The skills directory it chose, relative to the repository.", "type": "string"},
+        "placements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "action", "agents"],
+            "properties": {
+              "path": {"description": "Where the skill is, relative to the repository.", "type": "string"},
+              "action": {
+                "description": "What it did there: `removed` is a copy it wrote before, removed so agents see one skill.",
+                "enum": ["created", "updated", "unchanged", "kept", "linked", "removed"]
+              },
+              "reason": {"description": "Why it kept the file as it was, with `kept`.", "type": "string"},
+              "target": {"description": "What the link points to, with `linked`.", "type": "string"},
+              "agents": {
+                "description": "The agents that read it there.",
+                "type": "array",
+                "items": {"type": "string"}
+              }
+            }
+          }
+        },
+        "notes": {
+          "description": "What it says about where the skill went.",
+          "type": "array",
+          "items": {"type": "string"}
+        }
+      }
+    },
+    "prompt": {
+      "description": "What to ask a coding agent to build the projection (or the parts it added) with.",
+      "type": "string"
+    },
+    "text": {
+      "description": "What it prints without `--json`, for a person: what it wrote, the next steps and the prompt.",
+      "type": "string"
+    }
+  }
+}

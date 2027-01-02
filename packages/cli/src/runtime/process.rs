@@ -23,8 +23,8 @@ mod failure;
 mod paths;
 mod permitted;
 mod pipes;
-pub use failure::ProcessFailure;
 pub(super) use failure::SHOWN_BYTES;
+pub use failure::{Cause, ProcessFailure};
 pub(super) use program::has_directory;
 pub(crate) use program::{
     Finding, admissible, batch_environment, is_bare, located, path_of, probe_directory, probe_path, runs_as_batch, spawned, trusted,
@@ -305,6 +305,7 @@ impl Runner {
         {
             failure.get_or_insert(anyhow!(error));
         }
+        let cause = failure::Cause::of(failure.as_ref(), status);
         if !status.success() {
             failure.get_or_insert(anyhow!("{shown} exited with {status}"));
         }
@@ -314,6 +315,7 @@ impl Runner {
                 stdout: output,
                 stderr: diagnostic,
                 timed_out,
+                cause,
                 overflow,
                 runner_git: false,
                 log: None,

@@ -76,10 +76,7 @@ pub(super) async fn custom(state: &Arc<ServiceState>, rest: &str) -> Result<Resp
     .await
     .map_err(|error| HttpError::new(StatusCode::NOT_FOUND, error.1))?
     .ok_or_else(|| {
-        HttpError::new(
-            StatusCode::FORBIDDEN,
-            "This custom renderer is repository code, so it runs only with --trust (in VS Code, a trusted workspace)",
-        )
+        HttpError::trust_required("This custom renderer is repository code, so it runs only with --trust (in VS Code, a trusted workspace)")
     })?;
     Ok(static_response(bytes, path, RENDERER_CSP))
 }

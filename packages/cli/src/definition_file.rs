@@ -81,11 +81,13 @@ pub fn save(root: &Path, id: &str, parts: &Value, expected: Option<&str>, dry_ru
     if dry_run || unchanged {
         return Ok(result);
     }
-    if let Some(expected) = expected {
-        ensure!(
-            expected == current,
+    if let Some(expected) = expected
+        && expected != current
+    {
+        return Err(PreviewChanged(format!(
             "{relative} changed since the preview; review the new difference before saving"
-        );
+        ))
+        .into());
     }
     let directory = path.parent().context("The definition file has no directory")?;
     let mut file = tempfile::NamedTempFile::new_in(directory)?;
@@ -95,9 +97,22 @@ pub fn save(root: &Path, id: &str, parts: &Value, expected: Option<&str>, dry_ru
     Ok(result)
 }
 
-/// The precondition failure `save` reports, for a `409` response.
+/// A write refused because what it would change changed since the preview it was confirmed on, which a `409`
+/// response reports.
+#[derive(Debug)]
+pub struct PreviewChanged(pub String);
+
+impl std::fmt::Display for PreviewChanged {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for PreviewChanged {}
+
+/// Whether `error` is the precondition failure a confirmed write reports ([`PreviewChanged`]), for a `409` response.
 pub fn is_conflict(error: &anyhow::Error) -> bool {
-    error.to_string().contains("changed since the preview")
+    error.chain().any(|cause| cause.is::<PreviewChanged>())
 }
 
 #[cfg(test)]

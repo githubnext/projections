@@ -5,10 +5,8 @@
 //! same diagnostics.
 
 use crate::runtime::{InstallNeedsNetwork, InvalidDefinition, InvalidInput, ProcessFailure, TrustRequired};
+use projections_extractor_sdk::EngineRejected;
 use serde_json::{Value, json};
-
-/// How an error carrying the Engine's diagnostics starts, the diagnostics as JSON after it.
-const ENGINE_REJECTED: &str = "Engine rejected input: ";
 
 /// The hint for a run a shutdown request (Ctrl+C, SIGTERM) stopped.
 const INTERRUPTED_HINT: &str = "A shutdown request (Ctrl+C or SIGTERM) stopped the command before it finished, so it concluded nothing. Nothing it ran failed; run it again to finish.";
@@ -17,16 +15,14 @@ const INTERRUPTED_HINT: &str = "A shutdown request (Ctrl+C or SIGTERM) stopped t
 const CANCELLED_HINT: &str =
     "Projections stopped the run before it finished, so it concluded nothing. Nothing it ran failed; the message says why it stopped.";
 
-/// Engine diagnostics carried by an error (`Engine rejected input: [...]`),
+/// Engine diagnostics carried by an error ([`EngineRejected`]),
 /// normalized to `{severity, code, path, message, entityId?}`.
 pub fn engine_diagnostics(error: &anyhow::Error) -> Option<Vec<Value>> {
     for cause in error.chain() {
-        let Some(raw) = cause.to_string().strip_prefix(ENGINE_REJECTED).map(str::to_owned) else {
+        let Some(EngineRejected(Value::Array(values))) = cause.downcast_ref::<EngineRejected>() else {
             continue;
         };
-        let Ok(values) = serde_json::from_str::<Vec<Value>>(&raw) else {
-            continue;
-        };
+        let values = values.clone();
         if values.is_empty()
             || !values
                 .iter()
@@ -88,6 +84,20 @@ pub fn report(error: &anyhow::Error) -> Value {
             "diagnostics": invalid.diagnostics(),
         });
     }
+    if let Some(apart) = error
+        .chain()
+        .find_map(|cause| cause.downcast_ref::<crate::artifact::NotComparable>())
+    {
+        return json!({
+            "code": "NOT_COMPARABLE",
+            "part": apart.part.name(),
+            "message": message,
+            "diagnostics": [],
+        });
+    }
+    if let Some(refused) = error.chain().find_map(|cause| cause.downcast_ref::<crate::scaffold::InitRefused>()) {
+        return json!({"code": refused.refusal.code(), "message": message, "diagnostics": []});
+    }
     if let Some(invalid) = error.chain().find_map(|cause| cause.downcast_ref::<InvalidInput>()) {
         let Some(diagnostics) = engine_diagnostics(error) else {
             return invalid_input(invalid, message, Vec::new());
@@ -95,8 +105,8 @@ pub fn report(error: &anyhow::Error) -> Value {
         // The Engine's diagnostics are listed on their own, not again as the JSON they came in.
         let said: Vec<String> = error
             .chain()
+            .filter(|cause| !cause.is::<EngineRejected>())
             .map(ToString::to_string)
-            .filter(|cause| !cause.starts_with(ENGINE_REJECTED))
             .collect();
         return invalid_input(invalid, said.join(": "), diagnostics);
     }
@@ -152,6 +162,13 @@ pub fn report(error: &anyhow::Error) -> Value {
         // Its summary as its SDK's messages, when the SDK said it in its own words.
         if let Some(words) = crate::runtime::reported_words(error) {
             report["words"] = words;
+        }
+        // What it reported, as fields, for a script that reads its summary or first error rather than `message`.
+        if let Some(failed) = crate::runtime::structured(failure) {
+            report["failure"] = json!({"summary": failed.summary});
+            if let Some(first) = &failed.first {
+                report["failure"]["first"] = first.json();
+            }
         }
         return report;
     }

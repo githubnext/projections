@@ -278,6 +278,31 @@ test('the viewer commands print their documents', async t => {
   }
 })
 
+test('the version, init and the notes drawing writes print their documents', async t => {
+  const version = conforms('cli/version', await ok(tmpdir(), ['--version', '--json']))
+  assert.ok(version.capabilities.includes('not-comparable') && version.capabilities.includes('notes-file'))
+  const {root, head} = await repository()
+  // A refusal is a projections.error with its code; what it wrote, a projections.init.
+  await writeFile(path.join(root, 'package.json'), '{}\n')
+  const refused = await run(root, ['init', 'files', '--no-skill', '--json'])
+  assert.equal(refused.failed, true)
+  assert.equal(conforms('cli/error', refused.stdout).error.code, 'PROJECTION_EXISTS')
+  const created = conforms('cli/init', await ok(root, ['init', 'notes-demo', '--json']))
+  assert.ok(created.created.includes('.github/projections/notes-demo/projection.json'), JSON.stringify(created))
+  assert.ok(
+    created.skill.placements.some(placement => placement.action === 'created'),
+    JSON.stringify(created.skill),
+  )
+  // --notes FILE, beside a page drawing writes without a browser.
+  const saved = path.join(root, 'shown.json')
+  await writeFile(saved, await ok(root, ['show', head, '-p', 'files', '--json']))
+  const page = path.join(root, 'shown.html')
+  const notes = path.join(root, 'notes.json')
+  t.after(() => Promise.all([page, notes].map(file => rm(file, {force: true}))))
+  await ok(root, ['show', '--from', saved, '--html', page, '--notes', notes])
+  conforms('cli/notes', await readFile(notes, 'utf8'))
+})
+
 test('every CLI schema was checked against the CLI', {skip: process.platform === 'win32' && 'pr is skipped'}, () => {
   assert.deepEqual(
     cliSchemas.filter(name => !checked.has(name)),

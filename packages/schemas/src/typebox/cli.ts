@@ -23,6 +23,9 @@ import {
   type CheckStepSchema,
   type RulesProblemSchema,
   CliCachePruneSchema,
+  CliInitSchema,
+  CliNotesSchema,
+  CliVersionSchema,
   CliCheckSchema,
   CliDoctorSchema,
   CliPrepareSchema,
@@ -357,7 +360,9 @@ export const cliSchemaDocuments = [
   {name: 'cli/explore', title: 'CLI explore candidates', schema: CliExploreSchema},
   {name: 'cli/extractor', title: 'CLI extractor', schema: CliExtractorSchema},
   {name: 'cli/extractors', title: 'CLI extractor list', schema: CliExtractorsSchema},
+  {name: 'cli/init', title: 'CLI init', schema: CliInitSchema},
   {name: 'cli/list', title: 'CLI list', schema: CliListSchema},
+  {name: 'cli/notes', title: 'CLI notes', schema: CliNotesSchema},
   {name: 'cli/prepare', title: 'CLI prepare', schema: CliPrepareSchema},
   {name: 'cli/pull-request', title: 'CLI pull request review', schema: CliPullRequestSchema},
   {name: 'cli/screenshot', title: 'CLI viewer screenshot', schema: CliScreenshotSchema},
@@ -365,6 +370,7 @@ export const cliSchemaDocuments = [
   {name: 'cli/sweep', title: 'CLI sweep', schema: CliSweepSchema},
   {name: 'cli/sweep-line', title: 'CLI sweep line', schema: CliSweepLineSchema},
   {name: 'cli/validation', title: 'CLI validation', schema: CliValidationSchema},
+  {name: 'cli/version', title: 'CLI version', schema: CliVersionSchema},
   {name: 'cli/view', title: 'CLI viewer', schema: CliViewSchema},
   {name: 'cli/workspace-clean', title: 'CLI workspace clean', schema: CliWorkspaceCleanSchema},
   {name: 'cli/workspaces', title: 'CLI workspace list', schema: CliWorkspacesSchema},
@@ -412,6 +418,12 @@ export type CliWorkspaces = Static<typeof CliWorkspacesSchema>
 export type CliWorkspaceClean = Static<typeof CliWorkspaceCleanSchema>
 /** The `projections.cache-prune` document `projections cache prune --json` prints. */
 export type CliCachePrune = Static<typeof CliCachePruneSchema>
+/** The `projections.version` document `projections --version --json` prints: the CLI's version and capabilities. */
+export type CliVersion = Static<typeof CliVersionSchema>
+/** The `projections.init` document `projections init --json` prints. */
+export type CliInit = Static<typeof CliInitSchema>
+/** The `projections.notes` document `--notes FILE` writes. */
+export type CliNotes = Static<typeof CliNotesSchema>
 /** The environment a `projections.doctor` document reports: declared, prepared and missing, and the workspace strategy. */
 export type EnvironmentReport = Static<typeof EnvironmentReportSchema>
 /** The `projections.doctor` document `projections doctor --json` prints. */

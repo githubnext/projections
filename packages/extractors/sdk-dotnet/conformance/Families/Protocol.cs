@@ -35,6 +35,7 @@ internal static class ProtocolFamily
                 "subjectExists" => JsonValue.Create(request.SubjectExists(argument)),
                 "subjectMatches" => JsonValue.Create(request.SubjectMatches(argument)),
                 "readText" => JsonValue.Create(request.ReadText(argument)),
+                "readDeclared" => JsonValue.Create(request.ReadText(request.DeclaredPath(argument))),
                 _ => throw new InvalidOperationException($"no check {name}"),
             });
         }

@@ -316,7 +316,11 @@ internal static class DotnetHelper
             var assembly = DotnetValues.Input(request, "assembly");
             if (project is not null)
             {
-                Checked(Assembly, null, () => RepositoryPaths.Normalize(assembly));
+                Checked(Assembly, null, () =>
+                {
+                    RepositoryPaths.CheckDeclared(assembly);
+                    return RepositoryPaths.Normalize(assembly);
+                });
             }
             else
             {

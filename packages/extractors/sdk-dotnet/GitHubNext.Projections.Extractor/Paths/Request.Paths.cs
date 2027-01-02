@@ -15,6 +15,23 @@ public sealed partial class Request
     public string RepositoryPath(string relative) => RepositoryPaths.Join(ProjectOfRevision(), relative);
 
     /// <summary>
+    /// <paramref name="declared" />, a path the definition declares (an input naming a file or folder to read), as a
+    /// path in the project to read it by (<see cref="ReadText" />, <see cref="ReadBytes" />), with its <c>.</c> and
+    /// <c>..</c> steps resolved by their text: it may leave the project, never the repository. Read a file the revision
+    /// lists (<see cref="Files" />) by its name as listed instead, which may hold a <c>\</c> where the system allows one.
+    /// </summary>
+    /// <exception cref="ExtractorInputException">
+    /// The path holds a <c>\</c> (<see cref="RepositoryPaths.CheckDeclared" />), is rooted, holds a NUL or climbs above
+    /// the repository.
+    /// </exception>
+    public string DeclaredPath(string declared)
+    {
+        RepositoryPaths.CheckDeclared(declared);
+        _ = RepositoryPath(declared);
+        return RepositoryPaths.Lexical(declared);
+    }
+
+    /// <summary>
     /// Where <paramref name="relative" />, a path in the project, is on disk: in the revision's directory, reached
     /// through directories alone, never a symlink, and existing unless <paramref name="allowMissing" />. Use it for a
     /// directory to run a tool in; read files with <see cref="ReadBytes" /> or <see cref="ReadText" />.

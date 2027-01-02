@@ -118,6 +118,17 @@ it before the release attaches it
   failure is a `StageFailedError`. `Context` holds a library's analysis and the
   `Graph` its stages draw items in, refusing a team's stage the namespaces the
   extractor reserves (`Graph#draw`); `Projections.stage_names` names the stages.
+  A stage says what it needs an earlier stage to have done, and what it promises
+  later ones, as guarantees
+  ([decision 0231](../../../.decisions/0231-stage-guarantees.md)):
+  `Projections.guarantees("turbo", tasks_drawn: "tasks-drawn")` (or
+  `Projections.guarantee(extractor, name)`) names them, to export beside the
+  stage names, and `Stage.new(name, gives: [...], needs: [...]) { … }` declares
+  them, with `Guarantee.new(value) { |context| … }` for one whose check runs
+  once the stage has run. `Pipeline#check`, which `run` calls before any stage
+  runs, fails when a stage needs a guarantee no stage before it gives, and
+  `replace` fails when the replacement drops one the replaced stage gave; one it
+  gives without a check keeps the replaced stage's checks.
 - Generated values (`Projections.basis`, `Projections.basis_digest`,
   `Generations.read(request).generate(path, basis) { … }`), canonical JSON
   (`Projections.canonical_json`) and token estimates

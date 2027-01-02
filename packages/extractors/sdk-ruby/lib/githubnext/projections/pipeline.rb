@@ -16,12 +16,23 @@ module GitHubNext
 
     # A named stage of a pipeline: an operation over the shared context, run in the pipeline's order. Its name is the
     # extractor's namespace and its own (`turbo/tasks`); what it does is a block, or anything that responds to `call`,
-    # given the context.
+    # given the context. It may say what it requires of earlier stages and what it promises later ones as guarantees
+    # (decision 0231): it `needs` one an earlier stage `gives`, rather than relying on the order or names of the stages:
+    # `Stage.new(NAMES.dependencies, needs: [GUARANTEES.tasks_drawn]) { |context| … }`, say.
     class Stage
       # Its name: the extractor's namespace and its own.
       attr_reader :name
+      # What it does over the context: anything that responds to `call`.
+      attr_reader :operation
+      # The guarantees it gives the stages after it, in the order it declares them: each a value, as
+      # `Projections.guarantee` makes it, or a `Guarantee`, whose check runs once it has run.
+      attr_reader :gives
+      # The values of the guarantees it needs a stage before it to give, in the order it declares them.
+      attr_reader :needs
 
-      def initialize(name, operation = nil, &block)
+      # The stage `name`, which runs `operation` or the block, giving `gives` (values or `Guarantee`s) to the stages
+      # after it and needing a stage before it to give each of `needs` (values, or `Guarantee`s, read as their values).
+      def initialize(name, operation = nil, gives: [], needs: [], &block)
         raise ArgumentError, "A stage needs a name" unless name.is_a?(String) && !name.empty?
         raise ArgumentError, "The stage `#{name}` needs an operation or a block, not both" if operation && block
 
@@ -29,11 +40,30 @@ module GitHubNext
         @name = name.dup.freeze
         @operation = operation || block
         raise ArgumentError, "The stage `#{name}` needs an operation that responds to call" unless @operation.respond_to?(:call)
+
+        @gives = Guarantees.declared(:gives, gives)
+        @needs = Guarantees.declared(:needs, needs)
       end
 
-      # Runs it over `context`.
+      # Runs it over `context`, then checks each guarantee it gives that has a check (`check`). A library that runs its
+      # stages itself, rather than through `Pipeline#run`, runs each with this, so their checks run.
       def call(context)
         @operation.call(context)
+        check(context)
+      end
+
+      # Checks each guarantee it gives that has a check, once it has run over `context`; raises
+      # `GuaranteeBrokenError`, with the SDK contract's words, naming the stage and the guarantee, when one doesn't hold.
+      def check(context)
+        broken = gives.find { |given| given.is_a?(Guarantee) && !given.holds?(context) }
+        raise GuaranteeBrokenError.new(name, broken.name) if broken
+
+        context
+      end
+
+      # Whether it gives the guarantee whose value is `value`.
+      def gives?(value)
+        gives.any? { |given| Guarantees.value(given) == value }
       end
 
       # Its class and name, as a line of text.
@@ -44,7 +74,9 @@ module GitHubNext
 
     # Immutable, ordered named stages over one shared context, which a team composes with stages of its own (`before`,
     # `after`, `replace`, `without`, each a new pipeline). The other SDKs have the same pipeline, with the same names and
-    # messages.
+    # messages. A composition that names a stage it doesn't have, or has two stages with one name, fails when it is
+    # composed; one in which a stage needs a guarantee no stage before it gives fails when it is checked or run, before
+    # any stage runs, so a composition may add the stage that gives it later.
     class Pipeline
       # Its stages, in the order they run.
       attr_reader :stages
@@ -76,10 +108,15 @@ module GitHubNext
         Pipeline.new([*stages[...index], *added, *stages[index..]])
       end
 
-      # A new pipeline with `stage` in place of the one named `name`; fails when it has no such stage.
+      # A new pipeline with `stage` in place of the one named `name`; fails when it has no such stage, or when `stage`
+      # doesn't give each guarantee the one it replaces gave. A guarantee `stage` gives without a check keeps every check
+      # the replaced stage declares of it, each of which must hold.
       def replace(name, stage)
         index = index(name, "in place of")
-        Pipeline.new([*stages[...index], stage, *stages[index + 1..]])
+        raise TypeError, "A pipeline's stages are Stages, not #{Messages.described(stage)}" unless stage.is_a?(Stage)
+
+        kept = Stage.new(stage.name, stage.operation, gives: Guarantees.kept(stages[index], stage), needs: stage.needs)
+        Pipeline.new([*stages[...index], kept, *stages[index + 1..]])
       end
 
       # A new pipeline without the stage named `name`; fails when it has no such stage.
@@ -88,17 +125,33 @@ module GitHubNext
         Pipeline.new([*stages[...index], *stages[index + 1..]])
       end
 
-      # Runs each stage over `context`, in order, and answers it; a `Context` is finished then, its entries drawn. A
-      # stage's failure raises `StageFailedError` (`Stage "<name>" failed`), its cause the stage's error.
+      # Fails, with the SDK contract's words, when a stage needs a guarantee no stage before it gives: the first such
+      # need, in the order the stages run, naming the first stage after it that gives it, if one does (decision 0231).
+      # An extraction checks it before it reads anything, so no other failure comes first.
+      def check
+        failure = Guarantees.unmet(stages)
+        raise ArgumentError, failure if failure
+
+        self
+      end
+
+      # Checks the pipeline's guarantees (`check`), then runs each stage over `context`, in order, and answers it; a
+      # `Context` is finished then, its entries drawn. A stage's failure raises `StageFailedError`
+      # (`Stage "<name>" failed`), its cause the stage's error; a guarantee it gives whose check then finds it doesn't
+      # hold raises `GuaranteeBrokenError`.
       def run(context)
+        check
         stages.each do |stage|
-          stage.call(context)
-        rescue StandardError, ScriptError
-          failure = StageFailedError.new(stage.name)
-          # The stage's name, quoted as its summary quotes it.
-          FailureSummary.stage_failed(failure, failure.message,
-                                      Words.message(Words::STAGE_FAILED, stage: Json.generate(stage.name)))
-          raise failure
+          begin
+            stage.operation.call(context)
+          rescue StandardError, ScriptError
+            failure = StageFailedError.new(stage.name)
+            # The stage's name, quoted as its summary quotes it.
+            FailureSummary.stage_failed(failure, failure.message,
+                                        Words.message(Words::STAGE_FAILED, stage: Json.generate(stage.name)))
+            raise failure
+          end
+          stage.check(context)
         end
         context.finish if context.is_a?(Context)
         context

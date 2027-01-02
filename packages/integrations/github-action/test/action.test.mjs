@@ -1968,7 +1968,11 @@ test('the CLI is asked what it can do, and a CLI from before that list has what 
   ])
   assert.ok(capabilitiesOfVersion('projections 0.16.0').includes('image-themes'))
   assert.ok(!capabilitiesOfVersion('projections 0.16.0').includes('locale'), 'newer than the list: never had')
+  // A development build has what the releases before its next one had, never more.
   assert.ok(capabilitiesOfVersion('projections 0.17.0-dev.abc1234').includes('color-mode'))
+  assert.ok(!capabilitiesOfVersion('projections 0.14.1-dev.abc1234').includes('color-mode'))
+  assert.ok(!capabilitiesOfVersion('projections 0.15.0-dev.abc1234').includes('image-themes'))
+  assert.deepEqual(capabilitiesOfVersion('a CLI'), [])
   const asked = []
   const run = (command, args) => {
     asked.push(args)

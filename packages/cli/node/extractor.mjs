@@ -5134,6 +5134,7 @@ export {
   MAX_WARNINGS,
   Namespace,
   PROTOCOL_VERSION,
+  PathOutsideRepositoryError,
   Pipeline,
   Request,
   TOKEN_ESTIMATORS,

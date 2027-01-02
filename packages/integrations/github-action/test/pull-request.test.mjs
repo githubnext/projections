@@ -2644,6 +2644,9 @@ test("a comparison is redefined when the CLI says NOT_COMPARABLE of the definiti
   // A CLI from before the code: the two documents' recorded definitions decide.
   assert.equal(redefined(undefined, [side('sha256:a'), side('sha256:b')], new Set()), true)
   assert.equal(redefined(undefined, same, new Set()), false)
+  // A side it couldn't read, or one without a digest, leaves the failure an error.
+  assert.equal(redefined(undefined, [side('sha256:a'), undefined], new Set()), false)
+  assert.equal(redefined(undefined, [side('sha256:a'), {provenance: {}}], new Set()), false)
 })
 
 test(

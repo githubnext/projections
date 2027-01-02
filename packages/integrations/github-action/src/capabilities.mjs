@@ -39,16 +39,16 @@ export function listedCapabilities(printed) {
 
 /**
  * The capabilities of a CLI from before `--version --json`, from the version its `--version` printed
- * (`projections 0.14.0`): each of `capabilitySince` its release has. A version that isn't a release (a development
- * build) has them all.
+ * (`projections 0.14.0`): each of `capabilitySince` its release has. A development build (`0.14.1-dev.<commit>`) is
+ * ordered as a prerelease of its next release, so it has those of the releases before that one; a newer one lists its
+ * own. A version it can't read has none.
  * @param {string | undefined} printed
  * @returns {string[]}
  */
 export function capabilitiesOfVersion(printed) {
   const [version] = /\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?/u.exec(printed ?? '') ?? []
-  const all = Object.keys(capabilitySince)
-  if (!version || version.includes('-dev')) return all
-  return all.filter(capability => compareTags(`v${version}`, capabilitySince[capability]) >= 0)
+  if (!version) return []
+  return Object.keys(capabilitySince).filter(capability => compareTags(`v${version}`, capabilitySince[capability]) >= 0)
 }
 
 /** What each CLI, by its path, can do, asked once a run. */

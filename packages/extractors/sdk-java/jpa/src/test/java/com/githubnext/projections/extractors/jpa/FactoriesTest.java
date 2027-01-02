@@ -130,6 +130,10 @@ public final class FactoriesTest {
             assertEqual(folder, run(root, "{\"sources\":[\"lib/../src/PetOwner.java\"]}", JpaSchema::defaults));
             assertEqual(folder, run(root, "{\"sources\":[\"src//\"]}", JpaSchema::defaults));
             assertEqual(glob, run(root, "{\"sources\":[\"src//*.java\"]}", JpaSchema::defaults));
+            JsonObject absent = (JsonObject) Json.parse(run(root, "{\"sources\":[\"lib/../missing\"]}", JpaSchema::defaults));
+            assertEqual(Json.parse("[\"missing\"]"), absent.get("missingInputs"));
+            JsonObject rooted = (JsonObject) Json.parse(run(root, "{\"sources\":[\"/\"]}", JpaSchema::defaults));
+            assertTrue(rooted.containsKey("failure"), rooted.toJson());
             if (Fixtures.readsRefused() == null) {
                 assertTrue(folder.contains("PetOwner"), folder);
             }

@@ -71,16 +71,18 @@ final class Sources {
     /**
      * The files one selection names: a glob's matches, a folder's sources, or a file. It is resolved as a declared path
      * first ({@link Subjects#resolved}), so the subject check and the files selected agree: {@code src/../src} and
-     * {@code src//} name {@code src}. One the revision lacks is a missing input as written.
+     * {@code src//} name {@code src}. One the revision lacks is a missing input by that name.
      */
     private static List<String> selected(Request request, List<String> files, String selection, List<String> missing) {
         String trimmed = trimEndSlashes(trimStart(selection, "./"));
-        String resolved = Subjects.resolved(request, trimmed);
+        // Resolved as written, so `/` is refused rather than trimmed away.
+        String resolved = Subjects.resolved(request, selection);
         List<String> chosen = new ArrayList<>();
         if (glob(trimmed)) {
             if (!Subjects.matches(request, resolved, files)) {
-                // A declared one the revision lacks is a missing input even when another is there.
-                missing.add(trimmed);
+                // A declared one the revision lacks is a missing input even when another is there, named as the
+                // subject check names it.
+                missing.add(resolved);
                 return chosen;
             }
             Glob pattern = Glob.of(resolved);
@@ -93,7 +95,7 @@ final class Sources {
         }
         // A revision without the file or folder (one before it was added) has no sources there.
         if (!Subjects.exists(request, resolved)) {
-            missing.add(trimmed);
+            missing.add(resolved);
             return chosen;
         }
         if (Subjects.isDirectory(request, resolved)) {

@@ -1097,6 +1097,40 @@ fn a_borrowed_lockfile_concerns_an_extraction_where_its_scopes_glob_matches_in_t
 }
 
 #[test]
+fn commits_whose_lockfiles_in_reach_differ_never_share_a_borrowed_extraction() {
+    let repository = Repository::new(INSTALL, false);
+    for (path, text) in [("packages/api/src/a.txt", "a"), ("packages/api/Cargo.lock", "one")] {
+        fs::create_dir_all(repository.path().join(path).parent().unwrap()).unwrap();
+        fs::write(repository.path().join(path), text).unwrap();
+    }
+    let definition = repository.path().join(".projections/probe/projection.json");
+    let mut probe: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();
+    probe["execution"]["scope"] = json!(["packages/*/src", ".projections"]);
+    crate::support::write(&definition, serde_json::to_vec(&probe).unwrap()).unwrap();
+    let older = commit(repository.path());
+    // The next commit changes only api's lockfile: outside the scope's paths, within its reach.
+    fs::write(repository.path().join("packages/api/Cargo.lock"), "two").unwrap();
+    let newer = commit(repository.path());
+    fs::write(repository.path().join("src.txt"), "second").unwrap();
+    commit(repository.path());
+    let cache = tempfile::tempdir().unwrap();
+    let runner = repository.runner(true).with_cache_in(cache.path()).unwrap();
+    // Verified, the scope keys extractions by its own paths, which the two commits hold alike.
+    let (_, variation, _) = runner.verify_scope("probe").unwrap().unwrap();
+    assert!(variation.identical());
+    let document = runner.show("probe", &newer, None).unwrap();
+    assert_eq!(document["provenance"]["execution"]["fidelity"], "exact", "{document}");
+    assert_eq!(runner.cache_hits(), 0);
+    // The older commit's lockfile differs from the working tree's: approximate, never the newer's cached exact.
+    let document = runner.show("probe", &older, None).unwrap();
+    assert_eq!(document["provenance"]["execution"]["fidelity"], "approximate", "{document}");
+    assert_eq!(runner.cache_hits(), 0);
+    // Each is still reused for itself.
+    runner.show("probe", &newer, None).unwrap();
+    assert_eq!(runner.cache_hits(), 1);
+}
+
+#[test]
 fn a_borrowed_lockfile_reached_through_a_link_keys_the_extraction_by_what_it_holds() {
     let repository = Repository::new(INSTALL, false);
     let path = repository.path();

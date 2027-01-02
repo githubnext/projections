@@ -58,6 +58,10 @@ reused when every part of its key matches:
 - the access mode and container isolation setting
 - for an `environmental` extraction, the hashed environment fingerprint (the
   Projections build's version, `PATH`, and the granted variables' values)
+- for one that borrows the working tree's installed packages, the working tree's
+  lockfiles and which of those that may pin what it reads differ from the
+  commit's, so a commit whose lockfile differs never reuses another's `exact`
+  extraction
 - each program a built-in extractor runs from an absolute path its inputs name
   (`goHelperPath`, `terraformPath`, a command's program), by the file a launch
   starts (on Windows, `helper.exe` for `helper`): its size, modification time,

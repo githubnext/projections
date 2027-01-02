@@ -248,9 +248,11 @@ pub fn pairing_mismatch(before: &Value, after: &Value) -> Option<String> {
         }
         Ok(Pairing::Components) => return differ("the declared sources of the definition's extractor or comparator differ".into()),
         Ok(Pairing::Epoch { before: old, after: new }) => {
+            let remedy = projections_engine::epochs::reextract(old, new)
+                .map(|side| format!(". Extract the {side} side again with the other's extractor"))
+                .unwrap_or_default();
             return Some(format!(
-                "Compared extractions were read by different epochs of their extractor ({old} and {new}), which read code too differently to compare. Extract the {} side again with the other's extractor",
-                projections_engine::epochs::reextract(old, new)
+                "Compared extractions were read by different epochs of their extractor ({old} and {new}), which read code too differently to compare{remedy}"
             ));
         }
     }

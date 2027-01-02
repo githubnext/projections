@@ -13,8 +13,9 @@ fn extraction(fields: Value) -> Result<Extraction, String> {
 
 #[test]
 fn the_side_to_extract_again_has_the_lower_epoch() {
-    assert_eq!(reextract(1, 2), "before");
-    assert_eq!(reextract(3, 2), "after");
+    assert_eq!(reextract(1, 2), Some("before"));
+    assert_eq!(reextract(3, 2), Some("after"));
+    assert_eq!(reextract(2, 2), None);
 }
 
 #[test]

@@ -37,24 +37,28 @@ pub(crate) fn of(extraction: &Value, path: &str) -> Result<u64, Failure> {
 }
 
 /// The side to extract again when two epochs differ: the one with the lower
-/// epoch, the older reading, since an extractor's epoch only increases.
-pub fn reextract(before: u64, after: u64) -> &'static str {
-    if before < after { "before" } else { "after" }
+/// epoch, the older reading, since an extractor's epoch only increases. `None`
+/// when they don't differ: the sides compare as they are.
+pub fn reextract(before: u64, after: u64) -> Option<&'static str> {
+    match before.cmp(&after) {
+        std::cmp::Ordering::Less => Some("before"),
+        std::cmp::Ordering::Greater => Some("after"),
+        std::cmp::Ordering::Equal => None,
+    }
 }
 
 /// Refuses to compare `before` and `after` when different epochs of their
 /// extractor read them.
 pub fn check(before: &Extraction, after: &Extraction) -> Result<(), Failure> {
     let (old, new) = (before.epoch(), after.epoch());
-    if old == new {
+    let Some(side) = reextract(old, new) else {
         return Ok(());
-    }
+    };
     Err(fail(
         "epoch-mismatch",
         "/after/epoch",
         &format!(
-            "Different epochs of the extractor read the sides ({old} and {new}), which can't be compared: extract the {} side again with the other's extractor",
-            reextract(old, new)
+            "Different epochs of the extractor read the sides ({old} and {new}), which can't be compared: extract the {side} side again with the other's extractor"
         ),
     ))
 }

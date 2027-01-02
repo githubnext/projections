@@ -374,6 +374,14 @@ fn comparison_is_recomputed_and_rejects_supplied_claim_tampering() {
     );
     redefined["provenance"]["definition"]["description"] = json!("Changed");
     error_contains(compare_extractions(&before, &redefined), "projection definition itself differs");
+    let mut reread = after.clone();
+    reread["extraction"]["epoch"] = json!(2);
+    refresh_digest(&mut reread);
+    error_contains(
+        compare_extractions(&before, &reread),
+        "different epochs of their extractor (1 and 2), which read code too differently to compare. Extract the before side again",
+    );
+    error_contains(compare_extractions(&reread, &before), "Extract the after side again");
     let mut custom = after.clone();
     let mut custom_before = before.clone();
     for document in [&mut custom, &mut custom_before] {

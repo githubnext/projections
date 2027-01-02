@@ -123,6 +123,13 @@ const allowed = [
     rules: ['revision'],
     reason: "`show --from` draws this run's own saved extraction document; it names a file, not a revision.",
   },
+  {
+    file: 'packages/integrations/github-action/src/words.generated.mjs',
+    line: 'switch (',
+    rules: ['checkout'],
+    commands: ['compare', 'comment', 'artifact', 'images-plan'],
+    reason: "JavaScript's switch statements in the bundled message formatter the comment is worded with, not `git switch`.",
+  },
 ]
 
 /**

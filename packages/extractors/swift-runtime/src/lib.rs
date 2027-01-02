@@ -16,13 +16,14 @@
 //! (`numbers::read_written`), so its numbers are what a Rust built-in writes.
 
 use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Context, Diagnostic, Failed, Scratch, exported, fail, numbers, take_warnings};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Failure, Scratch, exported, fail, numbers, redaction, take_warnings};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 
 mod builds;
+mod crash;
 
 pub use builds::{BUILDS, Pruned, prune};
 
@@ -375,7 +376,8 @@ fn builds(cx: &Context, version: &str, scratch: &Path) -> Result<(PathBuf, Optio
 }
 
 /// Why `id`'s program failed to `stage` (build or run): the failure it reported, else that it failed, its error the
-/// first one, whose whole text is in the run's log.
+/// first one, whose whole text is in the run's log. A tool Swift's backtracer reports crashing says what crashed and
+/// where (`crash::crash_report`) rather than the end of its output, which holds only its registers and images.
 fn program_failure(id: &str, stage: &str, error: anyhow::Error) -> anyhow::Error {
     if error.downcast_ref::<Failed>().is_some() || error.chain().any(|cause| cause.is::<Failed>()) {
         return error;
@@ -385,14 +387,58 @@ fn program_failure(id: &str, stage: &str, error: anyhow::Error) -> anyhow::Error
     } else {
         format!("The {id} program failed: the run's log says why")
     };
-    fail(summary, Some(Diagnostic::new(format!("{error:#}"))))
+    fail(summary, Some(Diagnostic::new(said(&error))))
+}
+
+/// `error`'s whole text, with a crashed tool's report in place of the end of its output.
+fn said(error: &anyhow::Error) -> String {
+    let text = format!("{error:#}");
+    let Some(failure) = error.chain().find_map(|cause| cause.downcast_ref::<Failure>()) else {
+        return text;
+    };
+    let stderr = String::from_utf8_lossy(&failure.stderr);
+    let Some(report) = crash::crash_report(&redaction::without_credentials(&stderr)) else {
+        return text;
+    };
+    let end = failure.said();
+    if text.contains(&end) {
+        text.replacen(&end, &report, 1)
+    } else {
+        format!("{text}\n{report}")
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{NO_CURRENT_DIRECTORY, Unusable, confined, find_swift, machine_sdk, version};
+    use super::{NO_CURRENT_DIRECTORY, Unusable, confined, find_swift, machine_sdk, said, version};
     use std::collections::BTreeMap;
     use std::path::{Path, PathBuf};
+
+    /// A build whose Swift crashed says what crashed and where, not the registers and images its output ends with.
+    #[test]
+    fn a_crashed_build_says_the_crash_not_the_end_of_its_output() {
+        let mut stderr = String::from(
+            "*** Program crashed: Bad pointer dereference at 0x0 ***\nThread 7 crashed:\n0 0x01 Workspace.load() in swift-package\n",
+        );
+        stderr.push_str(&"Registers:\nrax 0x0000000000000007\n".repeat(200));
+        let failure = projections_extractor_sdk::Failure {
+            message: "/usr/bin/swift was stopped by SIGSEGV".to_owned(),
+            stdout: Vec::new(),
+            stderr: stderr.into_bytes(),
+            words: Vec::new(),
+        };
+        let error = anyhow::Error::new(failure).context("Building the built-in's Swift program failed");
+        let text = said(&error);
+        assert!(
+            text.starts_with("Building the built-in's Swift program failed: /usr/bin/swift was stopped by SIGSEGV: "),
+            "{text}"
+        );
+        assert!(
+            text.contains("Program crashed: Bad pointer dereference") && text.contains("Workspace.load()"),
+            "{text}"
+        );
+        assert!(!text.contains("rax"), "{text}");
+    }
 
     /// A file at `path`, executable on Unix, as a program on PATH is.
     fn program(path: &Path) {

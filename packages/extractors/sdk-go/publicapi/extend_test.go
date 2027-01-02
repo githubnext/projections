@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
+	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor/pipeline"
 	"github.com/githubnext/projections/packages/extractors/sdk-go/publicapi"
 )
 
@@ -186,5 +187,25 @@ func TestRemovingADeclarationRemovesWhatItContains(t *testing.T) {
 	}
 	if got, want := len(extract(t, keepAll).Entities), len(extract(t, publicapi.Default).Entities); got != want {
 		t.Errorf("kept %d of %d declarations", got, want)
+	}
+}
+
+func TestABrokenGuaranteeFailsTheStageThatGivesItBeforeTheNextRuns(t *testing.T) {
+	analysis, err := publicapi.Analyze(filepath.Join("testdata", "ledger"), []string{"./..."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stripped := pipeline.MustGuarantee[publicapi.API]("acme", "internal-stripped").Checked(func(*publicapi.API) bool { return false })
+	next := false
+	stages := publicapi.Default(publicapi.Options{}).Before(publicapi.StagePackages,
+		publicapi.Stage{Name: "acme/strip", Run: func(*publicapi.API) error { return nil }, Gives: []pipeline.Guarantee[publicapi.API]{stripped}},
+		publicapi.Stage{Name: "acme/next", Run: func(*publicapi.API) error { next = true; return nil }})
+	_, err = publicapi.Build(analysis, filepath.Join("testdata", "ledger"), publicapi.Options{}, stages)
+	want := "`acme/strip` gives `acme/guarantee/internal-stripped`, which doesn't hold once it has run"
+	if err == nil || err.Error() != want {
+		t.Errorf("got %v, want %q", err, want)
+	}
+	if next {
+		t.Error("the stage after the one whose guarantee broke ran")
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
+	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor/pipeline"
 	"github.com/githubnext/projections/packages/extractors/sdk-go/requestflows"
 	"github.com/githubnext/projections/packages/extractors/sdk-go/requestflows/flowstest"
 )
@@ -422,5 +423,22 @@ func TestEmptyPatternsAreAConfigurationError(t *testing.T) {
 		failed.Summary != "inputs.patterns isn't a list of Go package patterns: set it to patterns relative to the module, such as ./..., not command flags" ||
 		failed.First == nil || !strings.Contains(failed.First.Message, "inputs.patterns must contain Go package patterns") {
 		t.Errorf("empty patterns: %v", err)
+	}
+}
+
+func TestABrokenGuaranteeFailsTheStageThatGivesItBeforeTheNextRuns(t *testing.T) {
+	stripped := pipeline.MustGuarantee[requestflows.Context]("acme", "internal-stripped").
+		Checked(func(*requestflows.Context) bool { return false })
+	next := false
+	stages := requestflows.Default(requestflows.Options{}).Before(requestflows.StageFlagChecks,
+		requestflows.Stage{Name: "acme/strip", Run: func(*requestflows.Context) error { return nil },
+			Gives: []pipeline.Guarantee[requestflows.Context]{stripped}},
+		requestflows.Stage{Name: "acme/next", Run: func(*requestflows.Context) error { next = true; return nil }})
+	want := "`acme/strip` gives `acme/guarantee/internal-stripped`, which doesn't hold once it has run"
+	if err := run(t, stages); err == nil || err.Error() != want {
+		t.Errorf("got %v, want %q", err, want)
+	}
+	if next {
+		t.Error("the stage after the one whose guarantee broke ran")
 	}
 }

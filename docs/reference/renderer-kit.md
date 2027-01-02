@@ -8045,9 +8045,8 @@ collapses white space and still ends the line where text keeps it.
 A `title` names what the text stands for when it shows less (a name without the prefix its list shows once): a long
 segment's title has it rather than the text, so hovering it says what hovering what holds it says. Inside a changed
 value the kit draws (`ValueChange`, `ValueText`, a changed `Chip`, a prose diff, an added or removed card), a long
-segment with punctuation in it (a regular expression's `www|mobile)\.)?(?:`) breaks there where its line is too
-narrow for it, rather than being cut, so no change in it is hidden; only a run of letters or
-digits longer than the line, which no line breaks inside, is still cut, and a hash keeps the hash rule.
+segment is never cut: it moves to a line of its own whole, and breaks anywhere inside only where no line holds it
+(`Anywhere`), so no change in it is hidden. A hash keeps the hash rule.
 
 ### `CameraOffset`
 
@@ -8647,7 +8646,9 @@ Facts({ children, labelFont, valueFont, label, className }: { children: ReactNod
 A key-value list: each row a label in the UI font, muted, and its value, the labels in one column so every value
 starts at the same place. Use it for an item's facts and settings, rather than pills; `labelFont="code"` is for
 labels that are data keys (`Fields` is that). `valueFont="code"` sets every value as code (paths, versions,
-expressions), and a row's own `font` sets one.
+expressions), and a row's own `font` sets one. Where a label doesn't fit its column on one line, or leaves its
+values too narrow a column to read beside it (a card a hundred pixels wide), the whole list stacks, each value on
+its own line under its label, whatever the value is (`useStacked`, as `Fields` does).
 
 ### `Field`
 
@@ -10559,8 +10560,8 @@ change's hue (modified when both sides have one), struck through nowhere. A text
 
 It is the kit's one way to show a changed attribute. Its values show whole, wrapping between their words onto as many
 lines as they take, as an unchanged field's value does (the wrap-before-truncating rule), and a word longer than its
-line breaks at its punctuation rather than being cut (a regular expression's `www|mobile)\.)?(?:`), so no change in it
-is hidden; only a run of letters or digits longer than the line, which no line breaks inside, is cut at its end. Where
+line breaks where its line ends rather than being cut (a regular expression's `www|mobile)\.)?(?:`), so no change in
+it is hidden. Where
 they first differ inside a word longer than `valueChangeLimit`, they show from just before it (`wholeChange`). Given
 a `limit`, a string
 longer than `limit` characters is cut at a word or identifier boundary with an ellipsis (`cutAtBreak`), from the word
@@ -10646,7 +10647,7 @@ A value that changed in place, as text: the old one struck through in the remove
 in the added hue, with no pills: a `Replacement` in text, on one line where both fit, else the new value on a line
 of its own under the old, after the arrow turned down (↳). `ValueChange variant="text"` is this. A held pane shows
 only its side's value, in its change's hue (modified when both sides have one), struck through nowhere. A text value
-wraps only between its words (`BreakableText`), and a word longer than its line breaks at its punctuation rather
+wraps only between its words (`BreakableText`), and a word longer than its line breaks where its line ends rather
 than being cut, so no change in it is hidden, even in values given as elements.
 
 ### `VariedMarker`

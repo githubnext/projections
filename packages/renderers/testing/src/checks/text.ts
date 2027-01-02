@@ -60,7 +60,7 @@ async function collect<T>(
 /** What a `wrap-before-cut` finding says: a changed value cut, or text cut on fewer lines than it could wrap onto. */
 function textCutLine(where: string, {element, text, lines, changed}: TextCut): string {
   if (changed) {
-    return `${where}: ${element} cuts "${text}", part of a changed value, hiding what may have changed: let it wrap, breaking a word longer than its line at its punctuation rather than cutting it (the kit's \`ValueChange\`), or mark a cut that keeps a dense row one line, with the whole value in its title (\`densityCut\`)`
+    return `${where}: ${element} cuts "${text}", part of a changed value, hiding what may have changed: let it wrap, breaking a word longer than its line anywhere rather than cutting it (the kit's \`ValueChange\`), or mark a cut that keeps a dense row one line, with the whole value in its title (\`densityCut\`)`
   }
   if (lines > 1) {
     return `${where}: ${element} cuts "${text}" on its ${lines} lines, though it could wrap onto ${titleLines}: wrap a title or value between its words onto up to ${titleLines} lines, growing its box, before cutting it (the kit's \`cardLabelLines\`, \`titleLines\`)`

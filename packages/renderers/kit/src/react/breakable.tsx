@@ -4,7 +4,6 @@ import {joinedRuns} from '../separator-runs.js'
 import {isOpaqueHash, textBreaks, textSegments} from '../wrap.js'
 import {hashLead} from '../hash.js'
 import {longSegment} from '../constants/react.js'
-import {runBreaks} from '../run-breaks.js'
 import {useTokenFit} from './token-fit.js'
 import {useInChangedValue} from './changed-text.js'
 
@@ -17,14 +16,16 @@ function Break() {
 }
 
 /**
- * A segment as it is, with each run of separators in it (`--`, `::`) set whole (`pk-joined`, `joinedRuns`): the
- * browser's own line breaking would otherwise break inside some, between the hyphens of `--body-file`.
+ * A segment as it is, with each run of separators in it that holds a hyphen (`--`) set whole (`pk-joined`,
+ * `joinedRuns`): the browser's own line breaking would otherwise break between the hyphens of `--body-file`. Other runs
+ * (`::`, `://`) it never breaks inside, so they stay plain text, which can still break as the last resort where a line
+ * is too narrow for the word they're in.
  */
 function Segment({segment}: {segment: string}) {
   const parts = joinedRuns(segment)
   if (!parts.some(part => part.joined)) return segment
   return keyed(parts, part => part.text).map(([key, part]) =>
-    part.joined ? (
+    part.joined && part.text.includes('-') ? (
       <span key={key} className="pk-joined">
         {part.text}
       </span>
@@ -74,43 +75,21 @@ function Unbreakable({
 }
 
 /**
- * A segment too long for a narrow line in a changed value (`useInChangedValue`) that has punctuation to
- * break at (`runBreaks`, `www|mobile)\.)?(?:`): set whole on its line where one holds it (`pk-token`, moving to the
- * next line whole, `useTokenFit`), and where none does, broken at its punctuation rather than cut (`pk-run`). Only a part
- * of it that is itself a long run of letters or digits, which no line may break inside, is still set whole and cut at a
- * line too narrow for it (`Unbreakable`). Its spaces and line breaks stay outside it, as `Unbreakable` keeps them.
+ * A segment too long for a narrow line in a changed value (`useInChangedValue`): set whole on its line where one holds
+ * it, moving to the next line whole, and where none does, broken anywhere inside rather than cut (`pk-anywhere`), so
+ * no change in it is hidden. It has no preferred place to break: a regular expression's `|` or `(` is no word
+ * boundary, so it breaks wherever its line ends. A suffix (a list's separator) stays after its last character, on its
+ * last line. Its spaces and line breaks stay outside it, as `Unbreakable` keeps them.
  */
-function Run({
-  segment,
-  title,
-  suffix,
-  suffixLength,
-}: {
-  segment: string
-  title: string
-  suffix?: ReactNode
-  suffixLength?: number | undefined
-}) {
+function Anywhere({segment, title, suffix}: {segment: string; title: string; suffix?: ReactNode}) {
   const word = segment.trim()
   const start = segment.indexOf(word)
-  const ends = [0, ...runBreaks(word), word.length]
-  const parts = ends.slice(1).map((end, index) => word.slice(ends[index], end))
-  // A suffix stays inside the last part, set whole whatever its length, as `BreakableText` keeps it in its last segment.
-  const draw = (part: string, last: boolean) => {
-    if (last && suffix !== undefined) return <Unbreakable segment={part} title={title} suffix={suffix} suffixLength={suffixLength} />
-    if (part.length >= longSegment) return <Unbreakable segment={part} title={title} />
-    return <Segment segment={part} />
-  }
   return (
     <>
       {segment.slice(0, start)}
-      <span className="pk-token pk-run">
-        {keyed(parts, part => part).map(([key, part], index) => (
-          <Fragment key={key}>
-            {index > 0 && <Break />}
-            {draw(part, index === parts.length - 1)}
-          </Fragment>
-        ))}
+      <span className="pk-anywhere" data-projections-breaks="anywhere" title={title}>
+        <span className="pk-anywhere-text">{word}</span>
+        {suffix}
       </span>
       {segment.slice(start + word.length)}
     </>
@@ -157,9 +136,8 @@ function breaksAfter(text: string, next: string | undefined): boolean {
  * A `title` names what the text stands for when it shows less (a name without the prefix its list shows once): a long
  * segment's title has it rather than the text, so hovering it says what hovering what holds it says. Inside a changed
  * value the kit draws (`ValueChange`, `ValueText`, a changed `Chip`, a prose diff, an added or removed card), a long
- * segment with punctuation in it (a regular expression's `www|mobile)\.)?(?:`) breaks there where its line is too
- * narrow for it, rather than being cut, so no change in it is hidden; only a run of letters or
- * digits longer than the line, which no line breaks inside, is still cut, and a hash keeps the hash rule.
+ * segment is never cut: it moves to a line of its own whole, and breaks anywhere inside only where no line holds it
+ * (`Anywhere`), so no change in it is hidden. A hash keeps the hash rule.
  */
 export function BreakableText({
   text,
@@ -176,7 +154,7 @@ export function BreakableText({
   /** The whole text a long segment's tooltip shows: `text` itself, or the value it was cut from. */
   title?: string | undefined
 }) {
-  // In a changed value, a long segment breaks at its punctuation rather than being cut (`Run`).
+  // In a changed value, a long segment breaks anywhere rather than being cut (`Anywhere`).
   const cut = !useInChangedValue()
   const segments = textSegments(text)
   const tokens = tokensOf(segments)
@@ -186,12 +164,11 @@ export function BreakableText({
   const last = segments.at(-1) ?? ''
   const inside = suffix !== undefined && last.trim() !== '' && last.trimEnd() === last
   const whole = (segment: string, index: number) => segment.trim().length >= longSegment || (inside && index === segments.length - 1)
-  // A long segment that breaks at its punctuation where its line is too narrow for it, rather than being cut (`Run`):
-  // one set whole only to keep a suffix stays as it is.
-  const runs = (segment: string) =>
-    !cut && segment.trim().length >= longSegment && !isOpaqueHash(segment) && runBreaks(segment.trim()).length > 0
-  // Its tokens and runs longer than their line are marked so, and break inside (`useTokenFit`).
-  const fit = useTokenFit(tokens.some(token => token.segments.length > 1) || segments.some(runs))
+  // A long segment in a changed value, which breaks anywhere where its line is too narrow for it, rather than being
+  // cut (`Anywhere`): one set whole only to keep a suffix stays as it is.
+  const anywhere = (segment: string) => !cut && segment.trim().length >= longSegment && !isOpaqueHash(segment)
+  // Its tokens longer than their line are marked so, and break inside (`useTokenFit`).
+  const fit = useTokenFit(tokens.some(token => token.segments.length > 1))
   const trailing = breaksAfter(text, next) && !endsInLineBreak(text) ? <Break /> : null
   if (!text) return suffix === undefined ? text : <span className="pk-breakable">{suffix}</span>
   if (segments.length <= 1 && !whole(text, 0)) {
@@ -206,7 +183,7 @@ export function BreakableText({
   }
   const draw = (segment: string, index: number) => {
     const suffixed = inside && index === segments.length - 1
-    if (runs(segment)) return <Run segment={segment} title={title} {...(suffixed ? {suffix, suffixLength} : {})} />
+    if (anywhere(segment)) return <Anywhere segment={segment} title={title} {...(suffixed ? {suffix} : {})} />
     if (whole(segment, index)) return <Unbreakable segment={segment} title={title} {...(suffixed ? {suffix, suffixLength} : {})} />
     return <Segment segment={segment} />
   }

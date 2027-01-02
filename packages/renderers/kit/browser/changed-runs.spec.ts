@@ -5,7 +5,7 @@ import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
 
 /**
  * Every kit part that marks a changed value (a changed chip, a `ValueList` chip's old and new values in words, a prose
- * diff's inline code, a passage's rewrite, an added card) breaks a run of code too long for its line at its punctuation
+ * diff's inline code, a passage's rewrite, an added card) breaks a run of code too long for its line where the line ends
  * rather than cutting it, so no change in it is hidden, and the `wrap-before-cut` measure finds nothing to report there
  * (forem trial F-4aa6cb580260).
  */
@@ -42,7 +42,7 @@ function changedRunPage() {
 }
 
 for (const kind of kinds) {
-  test(`a run of code in a changed value breaks at its punctuation, never cut: ${kind}`, async ({page: target}) => {
+  test(`a run of code in a changed value breaks where its line ends, never cut: ${kind}`, async ({page: target}) => {
     await target.setContent(await changedRunPage())
     for (const width of [100, 140]) {
       await target.evaluate(([given, shown]) => globalThis.showChangedRun(given, shown), [kind, width] as const)

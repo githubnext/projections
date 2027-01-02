@@ -53,8 +53,8 @@ function changeSides(
  *
  * It is the kit's one way to show a changed attribute. Its values show whole, wrapping between their words onto as many
  * lines as they take, as an unchanged field's value does (the wrap-before-truncating rule), and a word longer than its
- * line breaks at its punctuation rather than being cut (a regular expression's `www|mobile)\.)?(?:`), so no change in it
- * is hidden; only a run of letters or digits longer than the line, which no line breaks inside, is cut at its end. Where
+ * line breaks where its line ends rather than being cut (a regular expression's `www|mobile)\.)?(?:`), so no change in
+ * it is hidden. Where
  * they first differ inside a word longer than `valueChangeLimit`, they show from just before it (`wholeChange`). Given
  * a `limit`, a string
  * longer than `limit` characters is cut at a word or identifier boundary with an ellipsis (`cutAtBreak`), from the word

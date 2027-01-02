@@ -113,4 +113,3 @@ export function useStacked(list: RefObject<HTMLDListElement | null>): boolean {
   }, [list])
   return stacked
 }
-

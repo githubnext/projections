@@ -221,8 +221,10 @@ test('a change inside one long word shows where the two values differ, from just
 })
 
 // forem trial F-4aa6cb580260: `www|mobile)\.)?(?:` was set whole and cut at its line's end, hiding `.)?(?:`, which the
-// change added, and the wrap-before-cut check passed it as one long word.
-test('a value change shows every character of a run too long for its line, broken at its punctuation, never cut', async ({
+// change added, and the wrap-before-cut check passed it as one long word. A run of code has no preferred place to break
+// (its `|` is no word boundary): it moves to a line of its own whole, and breaks wherever that line ends
+// only where no line holds it.
+test('a value change shows every character of a run too long for its line, broken where its line ends, never cut', async ({
   page: target,
 }) => {
   await target.setContent(await textCutPage())
@@ -236,17 +238,14 @@ test('a value change shows every character of a run too long for its line, broke
         (await target.evaluate(() => globalThis.cuts())).map(found => found.text),
         `${change}, ${width}px`,
       ).toEqual([])
-      // Broken only where the text-breaks check allows: never between two letters or digits.
+      // Broken inside a word only as the last resort, where the run is wider than its whole line (the text-breaks check).
       expect(await target.evaluate(() => globalThis.changeBreaks()), `${change}, ${width}px`).toEqual([])
     }
   }
-  // A run of letters longer than the whole line has nowhere a line may break: it is still cut at its end (the
-  // text-breaks rule), which the wrap-before-cut check passes by.
+  // A run of letters longer than the whole line breaks where its line ends too: a changed value is never cut.
   for (const width of [1280, 320]) {
     await target.evaluate(shown => globalThis.showPatternChange(shown, 'letters'), width)
-    const cut = await target.evaluate(() => globalThis.cutWords())
-    expect(cut.length, `letters, ${width}px`).toBeGreaterThan(0)
-    for (const word of cut) expect(word, `letters, ${width}px`).toMatch(/^[\p{L}\p{N}]+$/u)
+    expect(await target.evaluate(() => globalThis.cutWords()), `letters, ${width}px`).toEqual([])
     expect(
       (await target.evaluate(() => globalThis.cuts())).map(found => found.text),
       `letters, ${width}px`,
@@ -255,9 +254,7 @@ test('a value change shows every character of a run too long for its line, broke
   }
 })
 
-test('the wrap-before-cut measure reports a changed value cut with CSS, though it is one word that breaks only at its punctuation', async ({
-  page: target,
-}) => {
+test('the wrap-before-cut measure reports a changed value cut with CSS, though it is one word', async ({page: target}) => {
   await target.setContent(await textCutPage())
   const cuts = await target.evaluate(() => {
     const box = (text: string) =>
@@ -279,14 +276,15 @@ test('the wrap-before-cut measure reports a changed value cut with CSS, though i
     )
     return globalThis.cuts()
   })
-  // A changed value's cut may hide what changed, so one word that could break at its punctuation is no excuse; an
-  // unchanged word, an excerpt, a density cut with its whole text in its title, a digest alone cut at its stable start
-  // and a run of letters with nowhere to break are passed by.
+  // A changed value's cut may hide what changed, and one word can always break where its line ends instead; an
+  // unchanged word, an excerpt, a density cut with its whole text in its title and a digest alone cut at its stable
+  // start are passed by.
   expect(cuts.map(found => [found.text, found.changed])).toEqual([
     [String.raw`www|mobile)\.)?(?:`, true],
     [String.raw`removedwww|mobile)\.)?(?:`, true],
     // A digest the line could have broken before (after its `/`).
     [`/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`, true],
+    ['documentationdocumentation', true],
   ])
 })
 

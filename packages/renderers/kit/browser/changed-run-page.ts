@@ -1,6 +1,6 @@
 // The changed-run page's script (changed-runs.spec.ts bundles it): kit parts that mark a changed value, each holding a
-// run of code too long for its line that a line may break only at its punctuation, so the `wrap-before-cut` measure
-// and the word-break measure run on them.
+// run of code too long for its line, which breaks where its line ends rather than being cut, so the `wrap-before-cut`
+// measure and the word-break measure run on them.
 import {createElement as h, type ReactNode} from 'react'
 import {flushSync} from 'react-dom'
 import {createRoot} from 'react-dom/client'

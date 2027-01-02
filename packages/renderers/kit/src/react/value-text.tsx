@@ -15,7 +15,7 @@ import {shownChange, type ValueNode} from './shown-value.js'
  * in the added hue, with no pills: a `Replacement` in text, on one line where both fit, else the new value on a line
  * of its own under the old, after the arrow turned down (↳). `ValueChange variant="text"` is this. A held pane shows
  * only its side's value, in its change's hue (modified when both sides have one), struck through nowhere. A text value
- * wraps only between its words (`BreakableText`), and a word longer than its line breaks at its punctuation rather
+ * wraps only between its words (`BreakableText`), and a word longer than its line breaks where its line ends rather
  * than being cut, so no change in it is hidden, even in values given as elements.
  */
 export function ValueText({

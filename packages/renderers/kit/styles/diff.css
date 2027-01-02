@@ -240,3 +240,22 @@
   font-family: var(--projections-font-family);
   fill: var(--muted);
 }
+
+/* A prose diff's words break inside only as the last resort, where a word is wider than its whole line. */
+.pk .pk-prose-diff {
+  overflow-wrap: anywhere;
+}
+/*
+ * In a line with no room beside the arrow for a character of the new value (a value list a few characters wide), the
+ * value goes under the arrow rather than being squeezed to nothing and drawn past its box. One line of them packs to
+ * its start, as a row that doesn't wrap does, so the arrow still centers on the value.
+ */
+.pk .pk-replacement[data-replacement='text'] > .pk-replacement-now {
+  flex-wrap: wrap;
+  align-content: flex-start;
+}
+.pk .pk-replacement[data-replacement='text'] > .pk-replacement-now > :not(.pk-change-arrow) {
+  /* Placed by a character's width, not its whole text, so only a line too narrow for one sends it under the arrow. */
+  flex: 1 1 1em;
+  min-width: 1em;
+}

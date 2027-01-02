@@ -27,7 +27,10 @@ const noop = () => undefined
 
 test('facts are human labels in the UI font, each with its value and an optional note beside it', () => {
   const markup = html(createElement(Facts, null, createElement(Fact, {label: 'Steps', meta: 'and 8 run steps'}, 'actions/checkout@v5')))
-  assert.match(markup, /^<dl class="pk-facts" data-label-font="text"><div class="pk-fact"><dt class="pk-type-label">Steps<\/dt><dd>/u)
+  assert.match(
+    markup,
+    /^<dl class="pk-facts" data-label-font="text" data-value-font="text"><div class="pk-fact"><dt class="pk-type-label">Steps<\/dt><dd>/u,
+  )
   assert.doesNotMatch(markup, /data-projections-identifier/u)
   assert.match(markup, /<span class="pk-fact-meta">and 8 run steps<\/span><\/dd>/u)
   assert.match(html(createElement(Fact, {label: 'Steps', meta: '1 run step'})), /<span class="pk-fact-meta" data-alone="">/u)

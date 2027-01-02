@@ -71,8 +71,27 @@
  * through text sets, as does any `del` or `s`).
  */
 .pk .pk-breakable {
-  overflow-wrap: normal;
+  /*
+   * A last resort, never a way to wrap: a word wider than its whole line (a short one in a box narrower than itself)
+   * breaks inside rather than running past the box's edge, so no text the kit draws leaves its box. A word that fits
+   * on a line of its own moves there whole; its breaks are still only the kit's (`pk-wbr`). `break-word`, not
+   * `anywhere`, so a word still sets its box's narrowest width (a table's column stays as wide as its longest word);
+   * a box that may be narrower than a word (a flex or grid item) sets `min-width: 0` or `max-width: 100%` itself.
+   */
+  overflow-wrap: break-word;
   word-break: normal;
+}
+/*
+ * A long segment of a changed value (`Anywhere`): an inline block, so it moves to a line of its own whole where one
+ * holds it, and where none does, it breaks wherever its line ends rather than being cut, so nothing that changed is
+ * hidden. As wide as its line at most, so it never runs past its box.
+ */
+.pk .pk-anywhere {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: break-word;
+  text-indent: 0;
+  text-decoration: var(--pk-text-decoration, none);
 }
 .pk .pk-wbr::before {
   content: '\200b';

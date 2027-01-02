@@ -5,8 +5,8 @@ import {changedValueAttribute} from '@githubnext/projections-renderer-sdk/presen
 const InChangedValue = createContext(false)
 
 /**
- * Whether the text being drawn is part of a changed value (`ChangedValueScope`): its long words then break at their
- * punctuation rather than being cut (`BreakableText`).
+ * Whether the text being drawn is part of a changed value (`ChangedValueScope`): its long words then break where their
+ * line ends rather than being cut (`BreakableText`).
  */
 export function useInChangedValue(): boolean {
   return use(InChangedValue)
@@ -14,7 +14,7 @@ export function useInChangedValue(): boolean {
 
 /**
  * What it holds is part of a changed value (`marked`, the default), as the element it draws in marks it
- * (`data-projections-changed-value`): `BreakableText` in it breaks a long word at its punctuation rather than cutting
+ * (`data-projections-changed-value`): `BreakableText` in it breaks a long word where its line ends rather than cutting
  * it, which the `wrap-before-cut` check holds a changed value to. Unmarked, it changes nothing.
  */
 export function ChangedValueScope({marked = true, children}: {marked?: boolean; children: ReactNode}) {

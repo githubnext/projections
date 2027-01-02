@@ -83,7 +83,7 @@ test('the text-breaks probe reads an identifier beside a list in a code value', 
   await target.setContent(await fieldPage())
   // A code value holding a name that breaks inside a word, then a list.
   await target.locator('body').evaluate(body => {
-    body.innerHTML = `<span data-projections-identifier="" style="font-family: monospace"><span data-projections-identifier="" style="display: inline-block; width: 8ch; overflow-wrap: anywhere">OrderFulfillmentService</span> <ul class="pk-value-list"><li class="pk-value-item">a</li></ul></span>`
+    body.innerHTML = `<span data-projections-identifier="" style="font-family: monospace"><span data-projections-identifier="" style="display: inline-block; width: 12ch; overflow-wrap: anywhere">OrderFulfillmentService</span> <ul class="pk-value-list"><li class="pk-value-item">a</li></ul></span>`
   })
   expect((await target.evaluate(() => globalThis.textBreaks())).length).toBeGreaterThan(0)
 })

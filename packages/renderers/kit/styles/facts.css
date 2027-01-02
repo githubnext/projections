@@ -31,6 +31,8 @@
 }
 .pk .pk-facts[data-stacked] > .pk-fact > dt {
   justify-self: start;
+  /* Its box hugs its text, but never wider than the list: a word wider than the list breaks inside instead. */
+  max-width: 100%;
 }
 .pk .pk-fields[data-stacked] > .pk-fact > dd {
   padding-inline-start: var(--projections-space-3);

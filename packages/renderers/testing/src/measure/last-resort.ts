@@ -1,0 +1,39 @@
+// Whether a line break inside a word was the last resort: the word is wider than its whole line, so it breaks rather
+// than running past its box (the text-breaks check passes such a break by).
+import {overflowSlack} from '../constants.js'
+
+const space = /\s/u
+
+/** The width lines are laid out in around an element: its nearest box that lays out lines, less its padding. */
+export function lineRoom(element: Element): number {
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    const style = getComputedStyle(node)
+    if (style.display === 'inline' || style.display === 'contents') continue
+    return node.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight)
+  }
+  return Number.POSITIVE_INFINITY
+}
+
+/**
+ * Whether a break inside a word at `index` was the last resort: the word it falls in (the characters either side up to
+ * where a line may break, `breaksWord`, or a space) is wider than the whole line it is laid out in, so no line could
+ * hold it and it breaks rather than running past its box. `inWord` says whether a break before an index falls inside a
+ * word (the text-breaks check's `breaksWord`). In text marked to break anywhere (`anywhere`), the word runs to the
+ * spaces either side.
+ */
+export function lastResort(
+  text: string,
+  boxes: readonly (DOMRect | undefined)[],
+  anywhere: readonly boolean[],
+  where: {index: number; room: number; inWord: (index: number) => boolean},
+): boolean {
+  const {index, room, inWord} = where
+  const unspaced = (at: number) => !space.test(text.charAt(at - 1)) && !space.test(text.charAt(at))
+  const joined = (at: number) => unspaced(at) && ((anywhere[at - 1] === true && anywhere[at] === true) || inWord(at))
+  let start = index
+  while (start > 0 && joined(start)) start--
+  let end = index
+  while (end < text.length && joined(end + 1)) end++
+  const width = boxes.slice(start, end + 1).reduce((sum, box) => sum + (box?.width ?? 0), 0)
+  return width > room + overflowSlack
+}

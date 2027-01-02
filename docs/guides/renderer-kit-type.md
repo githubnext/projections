@@ -81,17 +81,23 @@ A changed value is never cut where it could break. In every changed value the
 kit draws (`ValueChange`, `ValueText`, a changed `Chip` or `ValueList` item, a
 `ProseDiff` or `PassageDiff`, an added or removed card), and in your own
 `BreakableText` inside one, a word longer than its line, such as a run of a
-regular expression (`www|mobile)\.)?(?:`), breaks at its punctuation rather than
-being cut, so no change in it is hidden. Only a run of letters or digits longer
-than the whole line, which no line breaks inside, is still cut at its end, and a
-`limit` you pass cuts the values to it, for a dense row.
+regular expression (`www|mobile)\.)?(?:`), moves to a line of its own whole, and
+breaks where that line ends only where no line holds it, rather than being cut,
+so no change in it is hidden. It has no preferred place to break: a regular
+expression's `|` is no word boundary. A hash keeps the hash rule, and a `limit`
+you pass cuts the values to it, for a dense row.
+
+No text the kit draws runs past its box, at any width: a word wider than its
+whole line breaks inside as a last resort (`overflow-wrap: break-word`), and the
+`text-breaks` check passes such a break by. A key-value list (`Facts`, `Fields`)
+stacks each value under its key, the whole list at once, where its longest key
+or its values' column wouldn't fit side by side, whatever the values are.
 
 The `wrap-before-cut` check reports text cut with an ellipsis where it could
 have wrapped: HTML text cut on one line, with CSS or in script, and SVG text cut
 on fewer than three lines, unless it is a density cut with its title. In a
 changed value (`data-projections-changed-value`) it reports a CSS cut of any
-text that could break, even one word that could break only at its punctuation,
-since the cut part may be what changed
+text that could break, even one word, since the cut part may be what changed
 ([renderer checks](../../packages/renderers/testing/checks.md)).
 
 ## Subject icons

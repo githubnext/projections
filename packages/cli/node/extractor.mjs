@@ -590,20 +590,8 @@ function star(parser) {
 }
 // src/extractor/scope-glob-parse.ts
 /**
- * Closes `group` inside `parent`: one whose branches write something nests a level deeper than its deepest, and
- * past `MAX_ALTERNATES_DEPTH` the runner's matcher doesn't compile the glob.
- */
-function close(group, parent) {
-  if (!group.writes) return
-  if (group.inner >= 124) throw new Unparsed()
-  if (parent) {
-    parent.inner = Math.max(parent.inner, group.inner + 1)
-    parent.writes = true
-  }
-}
-/**
  * `glob`'s tokens, as globset parses them. Like the runner's matcher, it refuses a glob whose alternatives nest deeper
- * than `MAX_ALTERNATES_DEPTH`, or whose regular expression nests deeper than its parser takes.
+ * than `MAX_ALTERNATES_DEPTH`, every group counted, or whose regular expression nests deeper than its parser takes.
  */
 function parse(glob) {
   const characters = Array.from(glob)
@@ -612,7 +600,6 @@ function parse(glob) {
   let current
   const branches = [[]]
   const alternates = []
-  const groups = []
   const bump = () => {
     previous = current
     current = characters[index++]
@@ -628,24 +615,17 @@ function parse(glob) {
     branch,
     depth: () => branches.length,
   }
-  for (let character = bump(); character !== void 0; character = bump()) {
-    const group = groups.at(-1)
-    if (group && !'{},'.includes(character)) group.writes = true
+  for (let character = bump(); character !== void 0; character = bump())
     if (character === '?') push({kind: 'any'})
     else if (character === '*') star(parser)
     else if (character === '[') push(characterClass(bump, peek))
     else if (character === '{') {
+      if (alternates.length >= 100) throw new Unparsed()
       alternates.push(branches.length)
       branches.push([])
-      groups.push({
-        inner: 0,
-        writes: false,
-      })
     } else if (character === '}') {
       const start = alternates.pop()
-      const closed = groups.pop()
-      if (start === void 0 || closed === void 0) throw new Unparsed()
-      close(closed, groups.at(-1))
+      if (start === void 0) throw new Unparsed()
       const closedBranches = branches.splice(start)
       push({
         kind: 'alternates',
@@ -665,7 +645,6 @@ function parse(glob) {
         kind: 'literal',
         character,
       })
-  }
   if (branches.length > 1) throw new Unparsed()
   const tokens = last(branches)
   if (nestsTooDeep(tokens)) throw new Unparsed()

@@ -11,10 +11,15 @@ import java.util.List;
 
 /** A scope glob's tokens, as globset parses them (ScopeGlob). */
 final class ScopeGlobParser {
+    /**
+     * The deepest that alternatives may nest: the runner's matcher holds globset 0.4.22's limit, which refuses a glob
+     * whose groups nest 101 deep. Every group counts, even one whose branches write nothing ({@code {}}, {@code {,}}).
+     */
+    private static final int MAX_ALTERNATES_DEPTH = 100;
+
     private final List<String> characters = new ArrayList<>();
     private final List<List<Token>> branches = new ArrayList<>();
     private final Deque<Integer> alternates = new ArrayDeque<>();
-    private final ScopeGlobAlternates depth = new ScopeGlobAlternates();
     private int index;
     private String previous;
     private String current;
@@ -51,21 +56,21 @@ final class ScopeGlobParser {
 
     List<Token> parse() throws UnparsedException {
         for (String character = bump(); character != null; character = bump()) {
-            depth.read(character);
             switch (character) {
                 case "?" -> push(Token.of(Kind.ANY));
                 case "*" -> star();
                 case "[" -> klass();
                 case "{" -> {
+                    if (alternates.size() >= MAX_ALTERNATES_DEPTH) {
+                        throw new UnparsedException();
+                    }
                     alternates.push(branches.size());
                     branches.add(new ArrayList<>());
-                    depth.open();
                 }
                 case "}" -> {
                     if (alternates.isEmpty()) {
                         throw new UnparsedException();
                     }
-                    depth.close();
                     int start = alternates.pop();
                     List<List<Token>> taken = new ArrayList<>(branches.subList(start, branches.size()));
                     branches.subList(start, branches.size()).clear();

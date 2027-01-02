@@ -63,8 +63,8 @@ extension ScopeGlob.Token {
             return (1, 4)
         case .recursiveSuffix:
             return (2, 1)
-        case .alternates(_, let depth, let nesting):
-            return (depth == 0 ? 0 : 1, nesting)
+        case .alternates(_, let writes, let nesting):
+            return (writes ? 1 : 0, nesting)
         }
     }
 }

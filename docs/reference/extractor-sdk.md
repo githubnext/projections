@@ -620,13 +620,13 @@ the inherited `PATHEXT` doesn't change which file runs. Batch files (`.bat`, `.c
 ### `runner_globs::MAX_ALTERNATES_DEPTH`
 
 ```rust
-pub const MAX_ALTERNATES_DEPTH: usize = 124
+pub const MAX_ALTERNATES_DEPTH: usize = 100
 ```
 
-The deepest that alternatives (`{a,b}`) which write something may nest in a glob. globset writes each as two nested
-levels of a regular expression, whose parser takes 250 at most, so it compiles none nested 125 deep. A group whose
-branches write nothing (`{}`, `{,}`) is left out of the expression, so it doesn't count. Every extractor SDK's port of
-the runner's scope globs holds the same limit, and the `scope-globs` conformance cases check it.
+The deepest that alternatives (`{a,b}`) may nest in a glob: globset 0.4.22 refuses, as it parses, one whose groups
+nest 101 deep. Every group counts, as globset counts them, even one whose branches write nothing (`{}`, `{,}`); a `{`
+within a class or escaped is a literal. Every extractor SDK's port of the runner's scope globs holds the same limit,
+and the `scope-globs` conformance cases check it.
 
 ### `TOOLCHAIN_CACHES`
 
@@ -1666,8 +1666,8 @@ output, and you then keep them free of tool output and secrets.
 pub fn glob(glob: &str) -> Result<Glob>
 ```
 
-`glob` as the runner builds it, or why it can't: it doesn't parse, its alternatives nest deeper than
-`MAX_ALTERNATES_DEPTH`, or its regular expression nests deeper than globset's regex parser takes.
+`glob` as the runner builds it, or why it can't: its alternatives nest deeper than `MAX_ALTERNATES_DEPTH`, it
+doesn't parse, or its regular expression nests deeper than globset's regex parser takes.
 
 ### `runner_globs::matcher`
 
@@ -1684,7 +1684,7 @@ pub fn or_literal(glob: &str) -> Result<Glob>
 ```
 
 `glob` as `glob` builds it, else, when it nests too deep, the path it names, which only that path matches. A glob
-that doesn't parse is still an error.
+within the limits that doesn't parse is still an error.
 
 ### `schema::api::class`
 
@@ -2418,17 +2418,19 @@ The runner's globs built from what a repository writes (a definition's scope, bu
 hints and configuration globs, and the `repository.declaredScope` a request carries): the `globset` crate with
 `literal_separator`, `*` and `?` within a path segment and `**` across them.
 
-globset writes a glob as a regular expression, and when that expression nests deeper than its regex parser takes,
-it panics as it compiles a single glob's matcher, rather than failing (globset 0.4.21). So these check a glob before
-globset compiles it: `glob` and `matcher` refuse one that nests too deep, and `or_literal` takes it as the path
-it names, which only that path matches.
+globset 0.4.22 refuses, as it parses, a glob whose alternatives (`{a,b}`) nest 101 deep, past 100, empty groups
+included; and globset writes a glob as a regular expression, and when that expression nests deeper than its regex
+parser takes, globset 0.4.21 panics as it compiles a single glob's matcher, rather than failing. So these check a
+glob before globset parses it, and again before it compiles: `glob` and `matcher` refuse one that nests too
+deep, and `or_literal` takes it as the path it names, which only that path matches. The runner holds globset
+0.4.22's limit whichever version it builds with, so its answers don't change when it takes that version.
 
 | Member | Signature | Description |
 |---|---|---|
-| `glob` | `pub fn glob(glob: &str) -> Result<Glob>` | `glob` as the runner builds it, or why it can't: it doesn't parse, its alternatives nest deeper than `MAX_ALTERNATES_DEPTH`, or its regular expression nests deeper than globset's regex parser takes. |
+| `glob` | `pub fn glob(glob: &str) -> Result<Glob>` | `glob` as the runner builds it, or why it can't: its alternatives nest deeper than `MAX_ALTERNATES_DEPTH`, it doesn't parse, or its regular expression nests deeper than globset's regex parser takes. |
 | `matcher` | `pub fn matcher(glob: &str) -> Option<GlobMatcher>` | `glob` as a matcher, or `None` when `glob` can't build it. |
-| `MAX_ALTERNATES_DEPTH` | `pub const MAX_ALTERNATES_DEPTH: usize = 124` | The deepest that alternatives (`{a,b}`) which write something may nest in a glob. globset writes each as two nested levels of a regular expression, whose parser takes 250 at most, so it compiles none nested 125 deep. A group whose branches write nothing (`{}`, `{,}`) is left out of the expression, so it doesn't count. Every extractor SDK's port of the runner's scope globs holds the same limit, and the `scope-globs` conformance cases check it. |
-| `or_literal` | `pub fn or_literal(glob: &str) -> Result<Glob>` | `glob` as `glob` builds it, else, when it nests too deep, the path it names, which only that path matches. A glob that doesn't parse is still an error. |
+| `MAX_ALTERNATES_DEPTH` | `pub const MAX_ALTERNATES_DEPTH: usize = 100` | The deepest that alternatives (`{a,b}`) may nest in a glob: globset 0.4.22 refuses, as it parses, one whose groups nest 101 deep. Every group counts, as globset counts them, even one whose branches write nothing (`{}`, `{,}`); a `{` within a class or escaped is a literal. Every extractor SDK's port of the runner's scope globs holds the same limit, and the `scope-globs` conformance cases check it. |
+| `or_literal` | `pub fn or_literal(glob: &str) -> Result<Glob>` | `glob` as `glob` builds it, else, when it nests too deep, the path it names, which only that path matches. A glob within the limits that doesn't parse is still an error. |
 
 ### `schema`
 

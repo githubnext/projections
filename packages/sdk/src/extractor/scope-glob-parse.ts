@@ -5,28 +5,9 @@ import {alternatesWritten, nestsTooDeep} from './scope-glob-nesting.ts'
 import {characterClass, type Parser, star} from './scope-glob-parts.ts'
 import {last, type Token, Unparsed} from './scope-glob-token.ts'
 
-/** An open group of alternatives: the deepest group that writes something closed inside it, and whether anything does. */
-interface Group {
-  inner: number
-  writes: boolean
-}
-
-/**
- * Closes `group` inside `parent`: one whose branches write something nests a level deeper than its deepest, and
- * past `MAX_ALTERNATES_DEPTH` the runner's matcher doesn't compile the glob.
- */
-function close(group: Group, parent: Group | undefined): void {
-  if (!group.writes) return
-  if (group.inner >= MAX_ALTERNATES_DEPTH) throw new Unparsed()
-  if (parent) {
-    parent.inner = Math.max(parent.inner, group.inner + 1)
-    parent.writes = true
-  }
-}
-
 /**
  * `glob`'s tokens, as globset parses them. Like the runner's matcher, it refuses a glob whose alternatives nest deeper
- * than `MAX_ALTERNATES_DEPTH`, or whose regular expression nests deeper than its parser takes.
+ * than `MAX_ALTERNATES_DEPTH`, every group counted, or whose regular expression nests deeper than its parser takes.
  */
 export function parse(glob: string): Token[] {
   const characters = Array.from(glob)
@@ -35,7 +16,6 @@ export function parse(glob: string): Token[] {
   let current: string | undefined
   const branches: Token[][] = [[]]
   const alternates: number[] = []
-  const groups: Group[] = []
   const bump = () => {
     previous = current
     current = characters[index++]
@@ -46,20 +26,16 @@ export function parse(glob: string): Token[] {
   const push = (token: Token) => branch().push(token)
   const parser: Parser = {bump, peek, previous: () => previous, branch, depth: () => branches.length}
   for (let character = bump(); character !== undefined; character = bump()) {
-    const group = groups.at(-1)
-    if (group && !'{},'.includes(character)) group.writes = true
     if (character === '?') push({kind: 'any'})
     else if (character === '*') star(parser)
     else if (character === '[') push(characterClass(bump, peek))
     else if (character === '{') {
+      if (alternates.length >= MAX_ALTERNATES_DEPTH) throw new Unparsed()
       alternates.push(branches.length)
       branches.push([])
-      groups.push({inner: 0, writes: false})
     } else if (character === '}') {
       const start = alternates.pop()
-      const closed = groups.pop()
-      if (start === undefined || closed === undefined) throw new Unparsed()
-      close(closed, groups.at(-1))
+      if (start === undefined) throw new Unparsed()
       const closedBranches = branches.splice(start)
       push({kind: 'alternates', branches: closedBranches, written: alternatesWritten(closedBranches)})
     } else if (character === ',' && alternates.length > 0) branches.push([])

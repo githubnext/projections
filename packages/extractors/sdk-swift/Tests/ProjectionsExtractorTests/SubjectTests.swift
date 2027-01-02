@@ -91,25 +91,31 @@ import Testing
     }
 
     @Test func matchesDeeplyNestedAlternativesAsTheRunnersMatcherDoes() {
-        // Alternatives that write nothing, nested however deeply, are left out, without a deep tree or a deep stack.
-        let depth = 200_000
-        let empty = String(repeating: "{", count: depth) + String(repeating: "}", count: depth) + "x"
+        // Every group counts, even one that writes nothing: 100 deep compile, as the runner's do; one deeper matches
+        // only itself, as a path, however deep, without a deep tree or a deep stack.
+        let empty = { (depth: Int) in
+            String(repeating: "{", count: depth) + String(repeating: "}", count: depth) + "x"
+        }
+        #expect(ScopeGlob.withinDeclared([empty(100)], "x"))
+        #expect(!ScopeGlob.withinDeclared([empty(100)], "y"))
+        #expect(ScopeGlob.matcher(empty(101)) == nil)
+        #expect(!ScopeGlob.withinDeclared([empty(101)], "x"))
+        let deepest = empty(200_000)
         let elapsed = ContinuousClock().measure {
-            #expect(ScopeGlob.withinDeclared([empty], "x"))
-            #expect(!ScopeGlob.withinDeclared([empty], "y"))
+            #expect(!ScopeGlob.withinDeclared([deepest], "x"))
+            #expect(ScopeGlob.withinDeclared([deepest], deepest))
         }
         // Not a timing test: this takes well under a second in a debug build, but a shared runner's time varies. The
-        // bound only catches a blow-up: rescanning each group's emptiness, quadratic in the depth, would take minutes.
+        // bound only catches a blow-up, such as parsing past the limit.
         #expect(elapsed < .seconds(30))
-        // Ones that write something compile 124 deep, as the runner's do; one deeper matches only itself, as a path.
         let nested = { (depth: Int) in
             String(repeating: "{a,", count: depth) + "x" + String(repeating: "}", count: depth)
         }
-        #expect(ScopeGlob.withinDeclared([nested(124)], "a"))
-        #expect(ScopeGlob.withinDeclared([nested(124)], "x"))
-        #expect(ScopeGlob.matcher(nested(125)) == nil)
-        #expect(!ScopeGlob.withinDeclared([nested(125)], "a"))
-        #expect(ScopeGlob.withinDeclared([nested(125)], nested(125)))
+        #expect(ScopeGlob.withinDeclared([nested(100)], "a"))
+        #expect(ScopeGlob.withinDeclared([nested(100)], "x"))
+        #expect(ScopeGlob.matcher(nested(101)) == nil)
+        #expect(!ScopeGlob.withinDeclared([nested(101)], "a"))
+        #expect(ScopeGlob.withinDeclared([nested(101)], nested(101)))
     }
 
     @Test func takesTheRepositorysRootAsAScopeHoldingEveryPath() {

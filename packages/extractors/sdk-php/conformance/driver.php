@@ -62,6 +62,7 @@ function protocol(stdClass $case): mixed
             'subjectExists' => $request->subjectExists($argument),
             'subjectMatches' => $request->subjectMatches($argument),
             'readText' => $request->readText($argument),
+            'readDeclared' => $request->readText($request->declaredPath($argument)),
         };
     }
     foreach ($case->warnings ?? [] as $warning) {

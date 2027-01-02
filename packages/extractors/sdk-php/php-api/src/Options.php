@@ -6,6 +6,8 @@ namespace GitHubNext\Projections\PhpApi;
 
 use GitHubNext\Projections\Extractor\Extractor;
 use GitHubNext\Projections\Extractor\ExtractorFailedException;
+use GitHubNext\Projections\Extractor\ExtractorInputException;
+use GitHubNext\Projections\Extractor\RepositoryPaths;
 
 /**
  * The built-in's inputs, read once from the definition (`Options::read`) into what a composition is built from: the
@@ -113,7 +115,7 @@ final readonly class Options
      * The package's directory `root` as a repository path, as `inputs.root` gives it and the manifest stage reads it:
      * `/`-separated, without `.` or empty segments, empty for the repository's root.
      *
-     * @throws ExtractorFailedException it isn't a directory in the repository
+     * @throws ExtractorFailedException it isn't a directory in the repository, or holds a `\`
      */
     public static function packageRoot(string $root): string
     {
@@ -122,10 +124,15 @@ final readonly class Options
         } catch (InvalidInputException $error) {
             throw self::invalidRoot($error->getMessage());
         }
-        $separators = PHP_OS_FAMILY === 'Windows' ? '~[/\\\\]~' : '~/~';
-        $rooted = str_starts_with($root, '/') || (PHP_OS_FAMILY === 'Windows' && (str_starts_with($root, '\\') || ($root[1] ?? null) === ':'));
+        try {
+            // A declared path separates its folders with `/` alone, on every system.
+            RepositoryPaths::checkDeclared($root);
+        } catch (ExtractorInputException $error) {
+            throw self::invalidRoot("inputs.root must be a directory relative to the project: {$error->getMessage()}");
+        }
+        $rooted = str_starts_with($root, '/') || (PHP_OS_FAMILY === 'Windows' && ($root[1] ?? null) === ':');
         $parts = [];
-        foreach (preg_split($separators, $root) ?: [] as $part) {
+        foreach (explode('/', $root) as $part) {
             if ($part === '..' || $rooted) {
                 throw self::invalidRoot("inputs.root must be a directory relative to the project: Path must stay within the repository: {$root}");
             } elseif ($part !== '' && $part !== '.') {

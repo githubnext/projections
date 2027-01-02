@@ -620,7 +620,7 @@
         "java": {"gap":"not yet (#1787)"},
         "swift": {"gap":"not yet (#1787)"},
         "elixir": {"gap":"not yet (#1787)"},
-        "php": {"gap":"not yet (#1787)"},
+        "php": ["Request::declaredPath()"],
         "ruby": {"gap":"not yet (#1787)"}
       }
     },

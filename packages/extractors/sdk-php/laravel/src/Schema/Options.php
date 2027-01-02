@@ -6,6 +6,8 @@ namespace GitHubNext\Projections\Laravel\Schema;
 
 use GitHubNext\Projections\Extractor\Extractor;
 use GitHubNext\Projections\Extractor\ExtractorFailedException;
+use GitHubNext\Projections\Extractor\ExtractorInputException;
+use GitHubNext\Projections\Extractor\RepositoryPaths;
 use GitHubNext\Projections\Laravel\Unicode;
 
 /**
@@ -103,6 +105,12 @@ final readonly class Options
             throw self::invalid($label, "{$label} must be a nonempty string");
         } elseif (Unicode::trim($value) === '' || str_contains($value, "\0")) {
             throw self::invalid($label, "{$label} must be a nonempty string without NULs");
+        }
+        try {
+            // A declared path separates its folders with `/` alone, on every system.
+            RepositoryPaths::checkDeclared($value);
+        } catch (ExtractorInputException $error) {
+            throw self::invalid($label, $error->getMessage());
         }
 
         return $value;

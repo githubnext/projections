@@ -64,7 +64,8 @@ final class Subject
      * `anchor` as an anchor's name: without a leading `./` or a trailing `/`, and `''` for the project itself, which
      * only a path anchor may name.
      *
-     * @throws \InvalidArgumentException it is blank, or leaves the project
+     * @throws \InvalidArgumentException it is blank, holds a `\` (which no declared path may) or starts at the
+     *     repository's root
      */
     public static function anchorName(mixed $anchor, bool $glob): string
     {
@@ -72,7 +73,12 @@ final class Subject
         if (!is_string($anchor) || Text::blank($anchor)) {
             throw new \InvalidArgumentException($invalid);
         }
-        if (str_starts_with($anchor, '/') || in_array('..', explode('/', $anchor), true)) {
+        if (str_contains($anchor, '\\')) {
+            throw new \InvalidArgumentException(Words::say(Messages::PATH_BACKSLASH, ['path' => $anchor]));
+        }
+        // An anchor may leave the project (`..`), which the request checks against the repository, but never start at
+        // the repository's root.
+        if (str_starts_with($anchor, '/')) {
             throw new \InvalidArgumentException(Words::say(Messages::ANCHOR_OUTSIDE_PROJECT, ['anchor' => Words::quoted($anchor)]));
         }
         $name = $anchor;
@@ -104,7 +110,11 @@ final class Subject
         if ($name === '' || $scope === null || ($glob && strpbrk($name, '*?') !== false)) {
             return null;
         }
-        $path = $project === '' ? $name : "{$project}/{$name}";
+        try {
+            $path = RepositoryPaths::join($project, $name);
+        } catch (ExtractorInputException) {
+            throw new \InvalidArgumentException(Words::say(Messages::ANCHOR_OUTSIDE_PROJECT, ['anchor' => Words::quoted($name)]));
+        }
         if (self::inScope($scope, $path)) {
             return null;
         }

@@ -92,6 +92,43 @@ final class RepositoryPaths
     }
 
     /**
+     * Refuses `declared`, a path as a definition declares it (an input, a subject anchor or a scope), when it holds a
+     * `\`, saying to use `/`. A declared path has `/` as its only separator on every system, so a `\` is refused
+     * rather than read as a separator on Windows and a file-name character elsewhere. Only declared paths are held to
+     * it: a file the revision lists may hold a `\` in its name where the system allows one.
+     *
+     * @throws ExtractorInputException it holds a `\`
+     */
+    public static function checkDeclared(string $declared): void
+    {
+        if (str_contains($declared, '\\')) {
+            throw new ExtractorInputException(Words::say(Messages::PATH_BACKSLASH, ['path' => $declared]), $declared);
+        }
+    }
+
+    /**
+     * `path`, a `/`-separated path or glob in the project, with its `.` and empty steps dropped and each `..` resolved
+     * against the step before it, by their text alone; the `..` steps that climb out of the project stay at its start.
+     *
+     * @internal
+     */
+    public static function lexical(string $path): string
+    {
+        $steps = [];
+        foreach (explode('/', $path) as $step) {
+            if ($step === '' || $step === '.') {
+                continue;
+            } elseif ($step === '..' && $steps !== [] && end($steps) !== '..') {
+                array_pop($steps);
+            } else {
+                $steps[] = $step;
+            }
+        }
+
+        return implode('/', $steps);
+    }
+
+    /**
      * The file or directory `relative` (repository-relative) names under `root`, checked segment by segment: every
      * parent is a directory, none is a symbolic link (on Windows a junction too), and the path itself exists and isn't
      * one, unless `allowMissing`. An error's path is `given`, the path as the extractor gave it.

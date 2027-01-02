@@ -44,11 +44,15 @@ final class RoutesFactoriesTest
     public function testTheApplicationsStageRejectsWhatInputsApplicationRejects(): void
     {
         $empty = Requests::repository([]);
-        foreach (['', ' ', "a\0b"] as $application) {
+        foreach (['', ' ', "a\0b", 'apps\\web'] as $application) {
             $input = RouteRequests::failure($empty, ['application' => $application]);
             Assert::same($input, RouteRequests::failure($empty, [], self::byHand($application)), json_encode($application));
         }
         // It fails in the built-in's own words, the input's problem its first error.
+        Assert::same(
+            "inputs.application isn't a directory: set it to the Laravel application's directory, relative to the repository's root. First: Use / to separate the folders of a declared path, not \\: apps\\web",
+            RouteRequests::failure($empty, [], self::byHand('apps\\web')),
+        );
         Assert::same(
             "inputs.application isn't a directory: set it to the Laravel application's directory, relative to the repository's root. First: inputs.application must be a nonempty string without NULs",
             RouteRequests::failure($empty, [], self::byHand('')),

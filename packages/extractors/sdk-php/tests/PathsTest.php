@@ -86,6 +86,36 @@ final class PathsTest
         Assert::same(['composer.json', 'src/App.php'], array_values(array_diff(Fixtures::request("{$this->root}/app")->files(), ['linked', 'secret.txt'])));
     }
 
+    public function testAnAnchorBesideTheProjectIsCheckedInTheScopeAtItsResolvedPath(): void
+    {
+        Assert::same(true, $this->request()->subjectExists('../outside/secret.txt'));
+        Assert::same(true, $this->request(['app', 'outside'])->subjectExists('src/../../outside'));
+        Assert::throws(
+            \InvalidArgumentException::class,
+            'The anchor "outside/secret.txt" is outside the declared scope (app); declare it in the definition\'s scope',
+            fn () => $this->request(['app'])->subjectExists('../outside/secret.txt'),
+        );
+    }
+
+    public function testAGlobAnchorIsCheckedBeforeItsStepsAreResolved(): void
+    {
+        Assert::throws(
+            \InvalidArgumentException::class,
+            'The anchor "bad\u0000/../*.php" isn\'t within the repository; name it relative to the project',
+            fn () => $this->request()->subjectMatches("bad\0/../*.php"),
+        );
+    }
+
+    public function testADeclaredPathRefusesABackslashAndResolvesItsStepsByText(): void
+    {
+        Assert::throws(
+            ExtractorInputException::class,
+            'Use / to separate the folders of a declared path, not \\: src\\App.php',
+            fn () => $this->request()->declaredPath('src\\App.php'),
+        );
+        Assert::same('../outside/secret.txt', $this->request()->declaredPath('./src/../../outside/./secret.txt'));
+    }
+
     public function testTheRunnersCopyWithNoLinksInItIsReadOnEveryPlatform(): void
     {
         $copy = "{$this->root}/copy";

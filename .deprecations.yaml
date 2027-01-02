@@ -168,6 +168,31 @@ deprecations:
       - {path: packages/cli/src/commands/explore.rs, contains: 'deprecations: cli-trust-flag'}
       - {path: packages/cli/src/main.rs, contains: 'deprecations: cli-trust-flag'}
 
+  - id: check-runs-tests
+    kind: flag
+    what: A bare `projections check` running the steps that move to `projections test`, which each say so (comparator and rule tests, the working tree's extraction and its audits, the rules over it, the comparison with HEAD, `--parity`, a renderer package's build and the renderer checks), and `--png`.
+    replacement: '`projections check --static` to validate, and `projections test` to run tests and code (`projections show --png` for an image); `projections check --all` keeps the whole run until 0.19.0.'
+    deprecated: 0.17.0
+    remove: 0.18.0
+    decision: '0225'
+    note: No tracking issue yet. 0.18.0 makes a bare `check` of a projection with steps that moved fail, naming `--static`, `--all` and the `projections test` command, as does a flag only `test` takes without `--all`; a later release makes a bare `check` mean `--static` (docs/design/proposals/cli-verification.md, Migration).
+    locations:
+      - {path: packages/cli/src/check/mod.rs, contains: 'deprecations: check-runs-tests'}
+      - {path: packages/cli/src/check/validate.rs, contains: 'deprecations: check-runs-tests'}
+      - {path: packages/cli/src/check/text.rs, contains: 'deprecations: check-runs-tests'}
+
+  - id: check-all
+    kind: flag
+    what: '`projections check --all`, which runs every step as `check` did before 0.17.0, and the flags only `projections test` takes that `check` still accepts with it.'
+    replacement: '`projections check` (validation) and `projections test`.'
+    deprecated: 0.17.0
+    remove: 0.19.0
+    decision: '0225'
+    note: No tracking issue yet. Removed with the release that makes a bare `check` mean `--static`, which keeps `--static` as an alias.
+    locations:
+      - {path: packages/cli/src/check/mod.rs, contains: 'deprecations: check-all'}
+      - {path: packages/cli/src/commands/check.rs, contains: 'deprecations: check-all'}
+
   - id: list-requires-trust
     kind: schema
     what: "`requiresTrust` and `rendererRequiresTrust` in `projections list --json`, `requiresTrust` in explore candidates (`cli/explore`) and swept projections (`cli/sweep`, `cli/sweep-line`), and in the Inspector's definition policies, candidates and sweeps, always false."

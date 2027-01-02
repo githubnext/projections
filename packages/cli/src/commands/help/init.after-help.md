@@ -12,7 +12,8 @@ Examples:
   projections init service-map --no-skill                      the projection without the skill
 ```
 
-Then: projections check -p ID, and projections help authoring.
+Then: projections check -p ID --static, projections test -p ID, and projections
+help authoring.
 
 @githubnext/projections-sdk, the package custom renderers depend on, is not on
 npm yet: a custom renderer depends on the tarball attached to this CLI's GitHub

@@ -1,6 +1,6 @@
 //! The renderer step for a renderer named by its package (`{source}`): its `renderer.json` is valid, its output is
-//! there (built now, with trust, when its package builds it) with a valid manifest, and committed output is newer than
-//! its sources.
+//! there (built now, unless `projections check --static` asks for validation only, when its package builds it) with a
+//! valid manifest, and committed output is newer than its sources.
 
 use std::{
     fs,
@@ -25,8 +25,10 @@ fn fail(message: String) -> (Value, Option<PathBuf>) {
     (step("renderer", TITLE, "fail", message), None)
 }
 
-/// The renderer step for `definition`'s renderer package, and the bundle directory the renderer checks serve.
-pub(super) fn package_step(root: &Path, definition: &Value, trust: bool) -> (Value, Option<PathBuf>) {
+/// The renderer step for `definition`'s renderer package, and the bundle directory the renderer checks serve. With
+/// `build`, a package that builds its output is built first; without it (`projections check --static`), output it hasn't
+/// built yet is pending, and output older than its sources names the command that builds it.
+pub(super) fn package_step(root: &Path, definition: &Value, build: bool) -> (Value, Option<PathBuf>) {
     let named = renderer_source::named(definition);
     let Ok(Some(Location::Package(package))) = renderer_source::location(definition) else {
         return fail(format!("The renderer package {named} leaves the repository"));
@@ -45,26 +47,37 @@ pub(super) fn package_step(root: &Path, definition: &Value, trust: bool) -> (Val
     let name = source.manifest["name"].as_str().unwrap_or_default().to_owned();
     let output = renderer_source::join(&package, source.output_path());
     let label = format!("Custom renderer {name} ({package})");
-    if let Some(build) = &source.build {
-        if trust {
+    if let Some(command) = &source.build {
+        let built = format!("{label}, built by `{}`", command.display());
+        if build {
             if let Err(error) = crate::renderer_builds::build_once(root, definition) {
                 return fail(format!("The custom renderer {name} ({package}) didn't build: {error}"));
             }
-        } else if !root.join(&output).join("index.html").is_file() {
+            return directory_step(root, &output, built);
+        }
+        if !root.join(&output).join("index.html").is_file() {
             return (
                 step(
                     "renderer",
                     TITLE,
-                    "warn",
+                    "skip",
                     format!(
-                        "{label} isn't built: `{}` builds it into {output}, and runs only with --trust",
-                        build.display()
+                        "{label} isn't built yet: `{}` builds it into {output}, and projections test renderers builds and tests it",
+                        command.display()
                     ),
                 ),
                 None,
             );
         }
-        return directory_step(root, &output, format!("{label}, built by `{}`", build.display()));
+        let (value, bundle) = directory_step(root, &output, built);
+        if bundle.is_some() && stale(root, definition, &package, &output, &root.join(&output).join("index.html")) {
+            let message = format!(
+                "{label}. Its output {output} is older than its sources: `{}` builds it",
+                command.display()
+            );
+            return (step("renderer", TITLE, "warn", message), bundle);
+        }
+        return (value, bundle);
     }
     match &source.output {
         Output::Directory(_) => {
@@ -224,13 +237,20 @@ mod tests {
     }
 
     #[test]
-    fn a_build_runs_only_with_trust_and_a_failed_one_fails() {
+    fn a_build_runs_only_when_asked_and_a_failed_one_fails() {
         let root = tempfile::tempdir().unwrap();
         let definition = package(root.path(), json!({"build": {"command": ["node", "build.js"], "output": "out"}}));
         fs::write(root.path().join("r/build.js"), "process.exit(1)").unwrap();
+        // Validation alone never builds: output not built yet is pending, not a failure.
         let (value, bundle) = package_step(root.path(), &definition, false);
-        assert_eq!((value["status"].as_str(), bundle), (Some("warn"), None), "{value}");
-        assert!(value["message"].as_str().unwrap().contains("runs only with --trust"), "{value}");
+        assert_eq!((value["status"].as_str(), bundle), (Some("skip"), None), "{value}");
+        assert!(
+            value["message"]
+                .as_str()
+                .unwrap()
+                .contains("isn't built yet: `node build.js` builds it into r/out, and projections test renderers builds and tests it"),
+            "{value}"
+        );
         let (value, _) = package_step(root.path(), &definition, true);
         assert_eq!(value["status"], "fail", "{value}");
         assert!(value["message"].as_str().unwrap().contains("didn't build"), "{value}");
@@ -247,6 +267,14 @@ mod tests {
             "{value}"
         );
         assert!(value["message"].as_str().unwrap().contains("built by `node build.js`"), "{value}");
+        // Once built, validation checks the output, and names the build when a source is newer.
+        let (value, _) = package_step(root.path(), &definition, false);
+        assert_eq!(value["status"], "pass", "{value}");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        fs::write(root.path().join("r/src/view.ts"), "export const edited = 1").unwrap();
+        let (value, _) = package_step(root.path(), &definition, false);
+        assert_eq!(value["status"], "warn", "{value}");
+        assert!(value["message"].as_str().unwrap().contains("`node build.js` builds it"), "{value}");
     }
 
     #[test]

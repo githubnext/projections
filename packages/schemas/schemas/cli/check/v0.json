@@ -202,13 +202,17 @@
         "error": {"$ref": "https://schemas.projections.githubnext.com/cli/error/v0.json#/$defs/report"},
         "details": {"type": "array", "items": {"type": "string"}},
         "rerun": {"description": "The command that runs the failed renderer checks again.", "type": "string"},
+        "moving": {
+          "description": "On a `projections check` without `--static`, a step that moves to `projections test`: the command that runs it there once `check` only validates (decision 0225).",
+          "type": "string"
+        },
         "checks": {
           "description": "Every renderer check, on a renderer step.",
           "type": "array",
           "items": {"$ref": "#/$defs/rendererCheck"}
         },
         "file": {
-          "description": "The comparator test file, on a comparator tests step, whether or not it exists.",
+          "description": "The comparator test file, on a comparator tests step, whether or not it exists; the rules or comparator file, on `check --static`'s steps that validate one.",
           "type": "string"
         },
         "cases": {"type": "array", "items": {"$ref": "#/$defs/comparatorTestCase"}},

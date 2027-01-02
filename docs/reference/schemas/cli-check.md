@@ -97,8 +97,9 @@ No other properties are allowed.
 | `error` | [`report`](cli-error.md#report) |  |  |
 | `details` | array of string |  |  |
 | `rerun` | string |  | The command that runs the failed renderer checks again. |
+| `moving` | string |  | On a `projections check` without `--static`, a step that moves to `projections test`: the command that runs it there once `check` only validates (decision 0225). |
 | `checks` | array of [`rendererCheck`](#renderercheck) |  | Every renderer check, on a renderer step. |
-| `file` | string |  | The comparator test file, on a comparator tests step, whether or not it exists. |
+| `file` | string |  | The comparator test file, on a comparator tests step, whether or not it exists; the rules or comparator file, on `check --static`'s steps that validate one. |
 | `cases` | array of [`comparatorTestCase`](#comparatortestcase) |  |  |
 | `diagnostics` | array of [`comparatorTestDiagnostic`](#comparatortestdiagnostic) |  | Why the comparator test file is invalid. |
 | `written` | array of string |  | The snapshots `--update` wrote. |

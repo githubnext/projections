@@ -173,6 +173,8 @@ test('check, doctor, prepare, the workspaces and the caches print their document
   assert.deepEqual(comparators.kinds, ['comparators'])
   const ran = comparators.projections.flatMap(projection => projection.steps.map(step => step.id))
   assert.ok(ran.includes('comparator-tests') && !ran.includes('extract'), ran.join(', '))
+  const validated = conforms('cli/check', await ok(root, ['check', '--static', '--json', '-p', 'ordered']))
+  assert.ok(validated.projections[0].steps.some(step => step.id === 'comparator' && step.status === 'pass'))
   const all = conforms('cli/test', (await run(root, ['test', '--json', '--no-browser', '-p', 'ordered'])).stdout)
   assert.deepEqual(all.kinds, ['comparators', 'rules', 'extractors', 'renderers'])
   // An invalid definition file is its own entry.

@@ -1,5 +1,5 @@
-//! A projection's structural rules in its check: their tests, and enforcing
-//! them on the working tree's extraction.
+//! A projection's structural rules in its check: their tests, enforcing them on the working tree's extraction, and
+//! (`--static`) checking that its rules file loads.
 
 use super::{failed, step};
 use crate::runtime::{self, Runner, Verify};
@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 
 const TESTS: (&str, &str) = ("rule-tests", "Rule tests");
 const RULES: (&str, &str) = ("rules", "Structural rules");
+const FILE: (&str, &str) = ("rules-file", "Rules file");
 
 /// Which of a projection's rules steps run.
 pub(super) struct Parts {
@@ -51,6 +52,57 @@ pub(super) fn steps(runner: &Runner, id: &str, extraction: Option<&Value>, parts
         });
     }
     steps
+}
+
+/// `projections check --static`'s rules step for a projection with a rules file: enforcing the rules on a supplied
+/// extraction (`--from`), else checking that the rules file, and its tests file, load and type-check without running a
+/// case. None without a rules file.
+pub(super) fn static_steps(runner: &Runner, id: &str, extraction: Option<&Value>) -> Vec<Value> {
+    match extraction {
+        Some(_) => steps(
+            runner,
+            id,
+            extraction,
+            Parts {
+                tests: false,
+                enforce: true,
+            },
+            None,
+        ),
+        None => match runner.rules_source("working-tree", id) {
+            Ok(Some(source)) => vec![validated(&source)],
+            Ok(None) => Vec::new(),
+            Err(_) => steps(
+                runner,
+                id,
+                None,
+                Parts {
+                    tests: false,
+                    enforce: true,
+                },
+                None,
+            ),
+        },
+    }
+}
+
+/// Whether the rules file, and its tests file when it has one, load and type-check, running none of their cases.
+fn validated(source: &runtime::RulesSource) -> Value {
+    let Err(error) = source.check() else {
+        let message = match &source.tests {
+            Some((tests, _)) => format!("{} and {tests} are valid", source.path),
+            None => format!("{} is valid", source.path),
+        };
+        let mut value = step(FILE.0, FILE.1, "pass", message);
+        value["file"] = json!(source.path);
+        return value;
+    };
+    let mut value = failed(FILE.0, FILE.1, &error);
+    let mut texts = vec![(source.path.as_str(), source.text.as_str())];
+    texts.extend(source.tests.as_ref().map(|(path, text)| (path.as_str(), text.as_str())));
+    value["problems"] = json!(crate::rules_api::unenforceable(&error, &source.path, &texts));
+    value["file"] = json!(source.path);
+    value
 }
 
 fn tests(source: &runtime::RulesSource) -> Value {

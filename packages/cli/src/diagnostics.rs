@@ -82,7 +82,7 @@ pub fn report(error: &anyhow::Error) -> Value {
             "code": "INVALID_DEFINITION",
             "message": format!("The definition file of projection {}, {}, is invalid", invalid.id(), invalid.path()),
             "hint": format!(
-                "Fix the definition file: projections check -p {} checks the working tree's. No built-in or proposed definition stands in for a definition file that isn't valid.",
+                "Fix the definition file: projections check -p {} --static checks the working tree's. No built-in or proposed definition stands in for a definition file that isn't valid.",
                 invalid.id()
             ),
             "diagnostics": invalid.diagnostics(),

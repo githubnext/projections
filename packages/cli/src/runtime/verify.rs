@@ -13,6 +13,8 @@ use crate::{artifact, layout};
 
 /// Largest rules or rule tests file.
 const MAX_BYTES: usize = 1024 * 1024;
+/// A rule tests file without cases, for checking a rules file that has none of its own ([`check`]).
+const NO_TESTS: &str = "format: projections.rule-tests\nversion: 0\ncases: []\n";
 
 /// A projection's rules file, and its tests when it has them, as read from one revision.
 #[derive(Clone, Debug)]
@@ -342,6 +344,23 @@ pub fn record(source: &RulesSource, document: &Value, add: bool) -> Result<Value
     call(RULES_RECORD_EXPORT, &input, &source.path, None)?
         .remove("recording")
         .context("The rules interpreter returned no recording")
+}
+
+impl RulesSource {
+    /// Checks that the rules file, and its tests file when it has one, load and type-check, running none of their
+    /// cases: a file that doesn't is an [`InvalidRules`] naming it.
+    pub fn check(&self) -> Result<()> {
+        check(self)
+    }
+}
+
+fn check(source: &RulesSource) -> Result<()> {
+    let (path, tests) = match &source.tests {
+        Some((path, tests)) => (path.as_str(), tests.as_str()),
+        None => (source.path.as_str(), NO_TESTS),
+    };
+    let input = json!({"protocolVersion": 0, "rules": source.text, "tests": tests, "cases": []});
+    call(RULES_TEST_EXPORT, &input, &source.path, Some(path)).map(drop)
 }
 
 /// Runs a projection's rule tests: a `projections.rule-test-report`.

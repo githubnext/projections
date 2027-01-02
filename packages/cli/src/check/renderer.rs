@@ -1,5 +1,6 @@
 //! The renderer's static steps: its bundle is built, valid and current, and
-//! it has the diff mode comparisons open in.
+//! it has the diff mode comparisons open in; and (`--static`) that a custom
+//! comparator's file loads.
 
 use super::step;
 use crate::{dev_server, fixtures};
@@ -27,15 +28,15 @@ fn newest(path: &Path, depth: usize) -> Option<SystemTime> {
 }
 
 /// Whether a custom renderer's bundle exists, is valid and is newer than its sources; for a renderer package, see
-/// [`super::renderer_package::package_step`], which builds it first with `trust` when its package builds it.
-pub(super) fn renderer_step(root: &Path, definition: &Value, trust: bool) -> (Value, Option<PathBuf>) {
+/// [`super::renderer_package::package_step`], which builds it first, with `build`, when its package builds it.
+pub(super) fn renderer_step(root: &Path, definition: &Value, build: bool) -> (Value, Option<PathBuf>) {
     let title = "Renderer";
     let renderer = &definition["renderer"];
     if let Some(name) = renderer.as_str() {
         return (step("renderer", title, "pass", format!("Built-in renderer {name}")), None);
     }
     if renderer["source"].is_string() {
-        return super::renderer_package::package_step(root, definition, trust);
+        return super::renderer_package::package_step(root, definition, build);
     }
     let bundle = renderer["bundle"].as_str().unwrap_or_default();
     let directory = root.join(crate::project::renderer_bundle(definition).ok().flatten().unwrap_or_default());
@@ -145,5 +146,30 @@ pub(super) fn diff_step(definition: &Value, bundle: Option<&Path>) -> Option<Val
             "warn",
             "The renderer has no diff mode, the view comparisons open in: draw the union of both revisions with every change marked in place (projections help authoring, \"Diff mode\"), and declare 'diff' first in comparisonModes",
         )
+    })
+}
+
+/// `projections check --static`'s comparator step: a custom comparator's file loads and type-checks in the rules
+/// interpreter, running none of its tests. None for the default or a built-in comparator.
+pub(super) fn comparator_step(root: &Path, definition: &Value) -> Option<Value> {
+    const TITLE: &str = "Comparator file";
+    crate::artifact::custom_comparator(definition)?;
+    let Some(path) = crate::project::comparator_file(definition) else {
+        return Some(step("comparator", TITLE, "fail", "The comparator file is outside the repository"));
+    };
+    let loaded = fs::read(root.join(&path))
+        .map_err(|error| anyhow::anyhow!("Comparator file {path} can't be read: {error}"))
+        .and_then(|bytes| crate::artifact::load_comparator(&path, &bytes));
+    Some(match loaded {
+        Ok(_) => {
+            let mut value = step("comparator", TITLE, "pass", format!("{path} is valid"));
+            value["file"] = serde_json::json!(path);
+            value
+        }
+        Err(error) => {
+            let mut value = super::failed("comparator", TITLE, &error);
+            value["file"] = serde_json::json!(path);
+            value
+        }
     })
 }

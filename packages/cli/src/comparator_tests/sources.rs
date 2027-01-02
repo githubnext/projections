@@ -78,7 +78,7 @@ impl Run<'_> {
             Source::Revision(revision) => {
                 let (Some(definition), Some(runner)) = (self.context.projection, self.context.runner) else {
                     return Err(Skipped(
-                        "No projection uses this comparator here, so a revision can't be extracted; projections check -p <id> runs revision cases for a projection that uses them".into(),
+                        "No projection uses this comparator here, so a revision can't be extracted; projections test comparators -p <id> runs revision cases for a projection that uses them".into(),
                     )
                     .into());
                 };

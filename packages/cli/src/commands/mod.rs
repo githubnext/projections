@@ -5,6 +5,7 @@
 mod argv;
 mod authoring;
 mod canvas;
+mod check;
 mod enforce;
 mod environment;
 mod explore;
@@ -22,8 +23,9 @@ mod view_page;
 mod view_process;
 mod view_result;
 
-pub use authoring::{Check, Extractor, Init, Language, Validate, check, extractor, init, validate};
+pub use authoring::{Extractor, Init, Language, Validate, extractor, init, validate};
 pub use canvas::{Canvas, canvas};
+pub use check::{Check, check};
 pub use enforce::{Enforce, enforce};
 pub use environment::{Cache, Doctor, Prepare, Workspace, cache, doctor, prepare, workspace};
 pub use explore::{Adopt, Explore, adopt, explore};

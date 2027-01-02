@@ -23,9 +23,21 @@ pub fn text(report: &Value) -> String {
             step_text(&mut text, step);
         }
     }
+    let moving = report["projections"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|projection| projection["steps"].as_array().into_iter().flatten())
+        .any(|step| step.get("moving").is_some());
+    if moving {
+        text.push_str(MOVING);
+    }
     text.push_str(conclusion(report));
     text
 }
+
+/// What a `projections check` that runs every step says of the steps that move (deprecations: check-runs-tests).
+const MOVING: &str = "A later release narrows projections check to validation, as projections check --static runs now, and the steps marked \"Moves to\" run under projections test; projections check --all keeps this whole run until then.\n";
 
 /// The report's last line: whether everything passed, in the words of the command that made it.
 fn conclusion(report: &Value) -> &'static str {
@@ -51,6 +63,9 @@ fn step_text(text: &mut String, step: &Value) {
     }
     if let Some(rerun) = step["rerun"].as_str() {
         text.push_str(&format!("         Rerun just this: {rerun}\n"));
+    }
+    if let Some(moving) = step["moving"].as_str() {
+        text.push_str(&format!("         Moves to: {moving}\n"));
     }
     let Some(error) = step.get("error") else {
         return;

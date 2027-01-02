@@ -130,9 +130,13 @@ fn dropped(document: &str, fonts: &HashMap<usize, String>) -> String {
     out
 }
 
+/// The elements whose content HTML reads as text (raw text and escapable raw text), so a `<style>` in them is none.
+const TEXT_ELEMENTS: [&str; 8] = ["script", "textarea", "title", "xmp", "iframe", "noembed", "noframes", "noscript"];
+
 /// Where the text of each `<style>` element in `document` starts and ends, reading tags past their quoted attributes
-/// and skipping `<script>` elements and HTML comments, so a `<style>` in a script, a comment or an attribute isn't taken
-/// for one, nor a `>` in a `<style>` tag's attribute for its end.
+/// and skipping HTML comments and the content of elements HTML reads as text ([`TEXT_ELEMENTS`]), so a `<style>` in a
+/// script, a textarea, a comment or an attribute isn't taken for one, nor a `>` in a `<style>` tag's attribute for its
+/// end. A tag is named only when a delimiter follows its name: `</script-not-a-tag>` closes nothing.
 fn style_bodies(document: &str) -> Vec<(usize, usize)> {
     let lower = document.to_ascii_lowercase();
     let bytes = lower.as_bytes();
@@ -152,12 +156,23 @@ fn style_bodies(document: &str) -> Vec<(usize, usize)> {
         }
         (index + 1).min(bytes.len())
     };
-    // Whether the tag opening at `open` is named `name`.
-    let named = |open: usize, name: &str| {
-        lower[open + 1..].starts_with(name)
+    // Whether the name starting at `start` is `name`, a delimiter after it.
+    let named = |start: usize, name: &str| {
+        lower[start.min(lower.len())..].starts_with(name)
             && bytes
-                .get(open + 1 + name.len())
+                .get(start + name.len())
                 .is_none_or(|byte| byte.is_ascii_whitespace() || matches!(byte, b'>' | b'/'))
+    };
+    // Where the closing tag of `name` next starts from `from`, or the document's end.
+    let closing = |mut from: usize, name: &str| {
+        let needle = format!("</{name}");
+        loop {
+            let at = next(from, &needle);
+            if at >= bytes.len() || named(at + 2, name) {
+                return at;
+            }
+            from = at + needle.len();
+        }
     };
     let mut bodies = Vec::new();
     let mut index = 0;
@@ -167,11 +182,11 @@ fn style_bodies(document: &str) -> Vec<(usize, usize)> {
             break;
         } else if lower[open..].starts_with("<!--") {
             index = next(open + 4, "-->") + 3;
-        } else if named(open, "script") {
-            index = tag_end(next(tag_end(open), "</script"));
-        } else if named(open, "style") {
+        } else if let Some(name) = TEXT_ELEMENTS.into_iter().find(|name| named(open + 1, name)) {
+            index = tag_end(closing(tag_end(open), name));
+        } else if named(open + 1, "style") {
             let body = tag_end(open);
-            let close = next(body, "</style");
+            let close = closing(body, "style");
             if body < close {
                 bodies.push((body, close));
             }
@@ -330,6 +345,9 @@ mod tests {
             dropped(&document, &fonts),
             "<div title=\"<script>\"></div><style media=\"(width > 0px)\">p{}</style>"
         );
+        // A `<style>` in a textarea is its text, and a closing tag is named only when a delimiter ends the name.
+        let document = format!("<textarea><style>{rule}</style></textarea><script>\"</script-not-a-tag><style>{rule}</style>\"</script>");
+        assert_eq!(dropped(&document, &fonts), document);
     }
 
     #[test]

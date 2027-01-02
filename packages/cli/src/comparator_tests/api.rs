@@ -12,19 +12,21 @@ use serde_json::{Value, json};
 use std::{collections::BTreeMap, path::Path};
 
 /// The comparator files with a test file beside them, and the projections using
-/// each: every comparator file in the working tree, and every one a definition names.
-fn test_files(runner: &Runner, root: &Path) -> Result<Vec<(String, String, Vec<Value>)>> {
+/// each: every comparator file in the working tree (the Inspector's first 200 unless `every`), and every one a definition
+/// names.
+fn test_files(runner: &Runner, root: &Path, every: bool) -> Result<Vec<(String, String, Vec<Value>)>> {
     // A repository without commits has no definitions to read yet; failing to read them otherwise is reported.
     let definitions = if runner.resolve(root, "HEAD").is_err() {
         Vec::new()
     } else {
         runner.discover("working-tree")?
     };
-    let mut rules: BTreeMap<String, Vec<Value>> = runner
-        .rules_files("working-tree")?
-        .into_iter()
-        .map(|path| (path, Vec::new()))
-        .collect();
+    let listed = if every {
+        runner.every_rules_file("working-tree")?
+    } else {
+        runner.rules_files("working-tree")?
+    };
+    let mut rules: BTreeMap<String, Vec<Value>> = listed.into_iter().map(|path| (path, Vec::new())).collect();
     for definition in definitions {
         if let Some(path) = crate::project::comparator_file(&definition) {
             rules.entry(path).or_default().push(definition);
@@ -47,7 +49,7 @@ fn ids(definitions: &[Value]) -> Vec<Value> {
 /// not run.
 pub fn list(runner: &Runner) -> Result<Value> {
     let root = runner.repository_root()?;
-    let files: Vec<Value> = test_files(runner, &root)?
+    let files: Vec<Value> = test_files(runner, &root, false)?
         .into_iter()
         .map(|(tests, rules, definitions)| {
             let (cases, diagnostics) = match read_suite(&root, &root.join(&tests)) {
@@ -134,7 +136,7 @@ impl RunRequest {
 /// default), once per projection using each, or once alone when none does.
 pub fn run(runner: &Runner, request: &RunRequest) -> Result<Value> {
     let root = runner.repository_root()?;
-    let mut files = test_files(runner, &root)?;
+    let mut files = test_files(runner, &root, false)?;
     if let Some(path) = &request.path {
         files.retain(|(tests, _, _)| tests == path);
         ensure!(
@@ -181,7 +183,7 @@ pub fn run(runner: &Runner, request: &RunRequest) -> Result<Value> {
 /// runs them beside the projections' own.
 pub fn standalone(runner: &Runner, update: bool, coverage: bool) -> Result<Vec<super::Report>> {
     let root = runner.repository_root()?;
-    Ok(test_files(runner, &root)?
+    Ok(test_files(runner, &root, true)?
         .into_iter()
         .filter(|(_, _, definitions)| definitions.is_empty())
         .map(|(tests, _, _)| {

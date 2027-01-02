@@ -187,6 +187,9 @@ pub(crate) fn not_in_place(document: &Value) -> Option<String> {
     })
 }
 
+/// Why a repository without definitions has nothing to check.
+const NOTHING_DEFINED: &str = "This repository defines no projections yet. Create one with projections init <id>";
+
 /// One check's outcome: `pass`, `fail`, `warn` or `skip`.
 fn step(id: &str, title: &str, status: &str, message: impl Into<String>) -> Value {
     json!({"id": id, "title": title, "status": status, "message": message.into()})
@@ -207,10 +210,14 @@ pub async fn check(runner: &Runner, options: Options) -> Result<Value> {
         .discover_all("working-tree")
         .context("The working tree's projection definitions can't be read")?;
     let authored = crate::workspace::authored(&root);
-    ensure!(
-        authored,
-        "This repository defines no projections yet. Create one with projections init <id>"
-    );
+    // Comparator test files no projection uses run without a definition, so test runs them in a repository with none.
+    let suites_alone = matches!(options.mode, Mode::Test(_)) && options.runs(Kind::Comparators) && options.ids.is_empty();
+    ensure!(authored || suites_alone, NOTHING_DEFINED);
+    let (definitions, invalid) = if authored {
+        (definitions, invalid)
+    } else {
+        (Vec::new(), Vec::new())
+    };
     let mut broken: Vec<&Value> = invalid
         .iter()
         .filter(|failure| options.ids.is_empty() || options.ids.iter().any(|id| failure["id"] == id.as_str()))
@@ -273,6 +280,7 @@ pub async fn check(runner: &Runner, options: Options) -> Result<Value> {
                         step
                     })
                     .collect();
+                ensure!(authored || !suites.is_empty(), NOTHING_DEFINED);
                 if !suites.is_empty() {
                     report["ok"] = json!(ok && suites.iter().all(|step| step["status"] != "fail"));
                     report["suites"] = json!(suites);

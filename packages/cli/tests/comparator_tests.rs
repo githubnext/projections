@@ -532,6 +532,35 @@ fn test_runs_only_the_kinds_it_names() {
     );
 }
 
+#[test]
+fn test_runs_comparator_tests_in_a_repository_without_projections() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    git(root, &["init", "--template=", "--quiet"]);
+    fs::create_dir_all(root.join("tools/fixtures")).unwrap();
+    fs::copy(
+        format!("{EXAMPLE}/priority-order.comparator.yaml"),
+        root.join("tools/priority.comparator.yaml"),
+    )
+    .unwrap();
+    fs::copy(format!("{EXAMPLE}/fixtures/before.json"), root.join("tools/fixtures/before.json")).unwrap();
+    fs::write(
+        root.join("tools/priority.comparator.test.yaml"),
+        "format: projections.comparator-tests\nversion: 0\ncases:\n  - name: unchanged\n    before: fixtures/before.json\n    after: fixtures/before.json\n    expect: {count: {changes: 1}}\n",
+    )
+    .unwrap();
+    git(root, &["add", "."]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    // The suite runs, and fails, without a projection: no built-in one stands in.
+    let (report, text, ok) = test_command(root, &["comparators", "--json"], false);
+    assert!(!ok, "{text}");
+    assert_eq!(report["projections"], json!([]), "{text}");
+    assert_eq!(report["suites"][0]["status"], "fail", "{text}");
+    // Other kinds still need a projection.
+    let (_, text, ok) = test_command(root, &["rules"], false);
+    assert!(!ok && text.contains("This repository defines no projections yet"), "{text}");
+}
+
 #[cfg(unix)]
 #[test]
 fn in_ci_test_examines_only_the_commit_checked_out() {

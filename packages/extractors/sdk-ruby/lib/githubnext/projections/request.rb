@@ -279,7 +279,7 @@ module GitHubNext
       # out, and it is an error only when every one is.
       def subject_matches_any?(patterns)
         alternatives = patterns.map do |pattern|
-          pattern.is_a?(String) ? pattern.sub(%r{\A(?:\./)+}, "").sub(%r{/+\z}, "") : pattern
+          pattern.is_a?(String) ? Paths.without_trailing_slashes(pattern.sub(%r{\A(?:\./)+}, "")) : pattern
         end
         reachable = alternatives.select do |pattern|
           @subject.outside_scope(pattern, @subject.glob_anchor(pattern), glob: true).nil?

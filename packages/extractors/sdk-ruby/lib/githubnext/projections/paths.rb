@@ -65,6 +65,14 @@ module GitHubNext
         end.join("/")
       end
 
+      # `path` without its trailing `/`s, found by a scan rather than a pattern, which would retry each run of them from
+      # every position.
+      def without_trailing_slashes(path)
+        ending = path.length
+        ending -= 1 while ending.positive? && path[ending - 1] == "/"
+        path[0, ending]
+      end
+
       # Whether `pattern`, a `/`-separated glob, has a `.` or `..` step, which a glob anchor resolves by its text.
       def dot_steps?(pattern)
         pattern.split("/").any? { |step| [".", ".."].include?(step) }
@@ -73,10 +81,7 @@ module GitHubNext
       # `pattern`, a glob, as a glob anchor names it: without a trailing `/`, and with its `.` and `..` steps resolved by
       # their text (`lexical`), as a declared path's are, so it matches what it names. A rooted one stays as it is.
       def glob_pattern(pattern)
-        # Its trailing `/`s, by a scan rather than a pattern, which would retry each run of them from every position.
-        ending = pattern.length
-        ending -= 1 while ending.positive? && pattern[ending - 1] == "/"
-        trimmed = pattern[0, ending]
+        trimmed = without_trailing_slashes(pattern)
         dot_steps?(trimmed) && !leaves_at_once?(trimmed) ? lexical(trimmed) : trimmed
       end
 

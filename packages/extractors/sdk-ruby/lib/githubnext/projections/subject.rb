@@ -27,7 +27,7 @@ module GitHubNext
 
         name = anchor.dup
         name = name.delete_prefix("./") while name.start_with?("./")
-        name = name.sub(%r{/+\z}, "")
+        name = Paths.without_trailing_slashes(name)
         return name unless ["", "."].include?(name)
         raise TypeError, invalid if glob
 

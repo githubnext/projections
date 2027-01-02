@@ -39,7 +39,20 @@ function run(args, cwd, timeout = 300_000) {
 }
 
 /** The release that named the color mode `--color-mode`, for a CLI from before `--version --json` lists what it can do. */
-const colorModeRelease = [0, 15]
+const colorModeRelease = [0, 15, 0]
+
+/**
+ * Whether the version `--version` printed in `text` (`projections 0.14.0`, or `0.15.0-dev.<commit>`) is
+ * `colorModeRelease` or later, ordered as semantic versions are: a prerelease, a development build included, comes
+ * before its release. Undefined when `text` holds no version.
+ */
+function atColorModeRelease(text) {
+  const [, major, minor, patch, prerelease] = /(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?/u.exec(text) ?? []
+  if (major === undefined) return undefined
+  const difference = [major, minor, patch].map((part, index) => Number(part) - colorModeRelease[index]).find(part => part !== 0)
+  if (difference !== undefined) return difference > 0
+  else return prerelease === undefined
+}
 
 /** The capabilities a `projections.version` document printed in `text` lists, or undefined when it isn't one. */
 function listedCapabilities(text) {
@@ -61,10 +74,7 @@ async function takesColorMode(cwd) {
   const {stdout} = await run(['--version', '--json'], cwd)
   const listed = listedCapabilities(stdout)
   if (listed) return listed.includes('color-mode')
-  const [, major, minor] = /(\d+)\.(\d+)\.\d+/u.exec(stdout) ?? []
-  if (major === undefined) return true
-  else if (Number(major) !== colorModeRelease[0]) return Number(major) > colorModeRelease[0]
-  else return Number(minor) >= colorModeRelease[1]
+  return atColorModeRelease(stdout) ?? true
 }
 
 /**

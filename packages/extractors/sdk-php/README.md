@@ -126,6 +126,32 @@ repository: install Git") and never runs one by name. You don't set it.
 "extractor": {"command": ["php", "extract.php"], "access": "files", "linkFree": ["macos", "windows"]}
 ```
 
+## Stages and guarantees
+
+A `Pipeline` runs named `Stage`s over one shared context, in order, and a team
+composes its own around a library's (`before`, `after`, `replace`, `without`). A
+stage says what it needs an earlier stage to have done, and what it promises
+later ones, as guarantees
+([decision 0231](../../../.decisions/0231-stage-guarantees.md)), rather than
+relying on the stages' order or names. Export them beside your stage names, each
+named for the state it promises and documented with what holds once it's given:
+
+```php
+$tablesRead = new Guarantee('prisma', 'tables-read');
+$tables = new Stage('prisma/tables', $read, gives: [$tablesRead->checked(static fn (Schema $schema): bool => $schema->tables !== [])]);
+$uses = new Stage('prisma/uses', $draw, needs: [$tablesRead]);
+```
+
+A guarantee's value is `prisma/guarantee/tables-read`. One with a check runs it
+once a stage that gives it has run, and the run fails, naming the stage, when
+the promise doesn't hold. `$pipeline->check()`, which `run` calls before any
+stage runs, fails when a stage needs a guarantee no stage before it gives, and
+`replace` fails when the replacement doesn't give each guarantee the stage it
+replaces gave; one it gives without a check keeps every check the replaced stage
+declared of it. A library that runs a stage itself, rather than through
+`Pipeline::run`, calls `$stage->checkGiven($context)` after it. Stages that
+declare none are checked for none.
+
 ## Generated values and tokens
 
 `Basis::of(['source' => $text, 'model' => $model])` records what a value was

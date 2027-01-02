@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace GitHubNext\Projections\Laravel\Tests;
 
+use GitHubNext\Projections\Extractor\Guarantee;
 use GitHubNext\Projections\Extractor\Pipeline;
 use GitHubNext\Projections\Extractor\Stage;
 use GitHubNext\Projections\Extractor\Tests\Assert;
@@ -217,6 +218,24 @@ final class ExtendTest
         Assert::same(true, str_contains($error->getMessage(), 'a stage after `migrations`') && str_contains($error->getMessage(), $stages), $error->getMessage());
         $error = Assert::throws(\InvalidArgumentException::class, '…', static fn () => LaravelSchema::defaults(new Options())->replace('nope', new Stage('mine', static fn () => null)));
         Assert::same(true, str_contains($error->getMessage(), "a stage in place of `nope`, which it doesn't have"), $error->getMessage());
+    }
+
+    /** The built-in runs its composition through `Pipeline::run`, so a stage's guarantees are checked as it runs. */
+    public function testTheBuiltInChecksTheGuaranteesItsStagesGiveAndNeed(): void
+    {
+        $audited = new Guarantee('acme', 'tables-audited');
+        $uses = new Stage('uses', static fn () => null, needs: [$audited]);
+        Assert::throws(
+            \InvalidArgumentException::class,
+            '`uses` needs `acme/guarantee/tables-audited`, which no stage before it gives',
+            static fn () => Requests::extract(Requests::fixtures('squashed'), [], static fn (Options $options): Pipeline => LaravelSchema::defaults($options)->after(LaravelSchema::STAGE_APPLY, $uses)),
+        );
+        $audit = new Stage('audit', static fn () => null, [$audited->checked(static fn (Schema $schema): bool => $schema->states === [])]);
+        Assert::throws(
+            \UnexpectedValueException::class,
+            "`audit` gives `acme/guarantee/tables-audited`, which doesn't hold once it has run",
+            static fn () => Requests::extract(Requests::fixtures('squashed'), [], static fn (Options $options): Pipeline => LaravelSchema::defaults($options)->after(LaravelSchema::STAGE_APPLY, $audit, $uses)),
+        );
     }
 
     /** What the apply stage makes of an application is its own: an `Applied` with its root, dump and migrations read. */

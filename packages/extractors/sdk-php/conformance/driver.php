@@ -13,6 +13,7 @@ use GitHubNext\Projections\Extractor\Contract;
 use GitHubNext\Projections\Extractor\ExactNumber;
 use GitHubNext\Projections\Extractor\Extractor;
 use GitHubNext\Projections\Extractor\Generations;
+use GitHubNext\Projections\Extractor\Guarantee;
 use GitHubNext\Projections\Extractor\Json;
 use GitHubNext\Projections\Extractor\Pipeline;
 use GitHubNext\Projections\Extractor\Request;
@@ -319,6 +320,58 @@ function composition(stdClass $case): mixed
     return $ran->getArrayCopy();
 }
 
+/**
+ * A guarantees case (decision 0231): a guarantee's value, or a pipeline whose stages, each a name or `{name, gives,
+ * needs, checks}`, record their names as a composition case's do; a guarantee a stage `checks` holds once the stage it
+ * names has run. Without `run`, the pipeline is checked, and its stages' names are the answer.
+ */
+function guarantees(stdClass $case): mixed
+{
+    if (isset($case->guarantee)) {
+        return (new Guarantee(...$case->guarantee))->value;
+    }
+    $guarantee = static function (string $value): Guarantee {
+        [$extractor, , $name] = explode('/', $value, 3);
+
+        return new Guarantee($extractor, $name);
+    };
+    $stage = static function (string|stdClass $spec) use ($guarantee): Stage {
+        $spec = is_string($spec) ? (object) ['name' => $spec] : $spec;
+        $name = $spec->name;
+        $gives = array_map(static function (string $value) use ($spec, $guarantee): Guarantee {
+            $checked = $spec->checks->{$value} ?? null;
+            $given = $guarantee($value);
+
+            return $checked === null ? $given : $given->checked(static fn (ArrayObject $ran): bool => in_array($checked, $ran->getArrayCopy(), true));
+        }, $spec->gives ?? []);
+
+        return new Stage($name, static function (ArrayObject $ran) use ($name): void {
+            if ($name === 'fails') {
+                throw new RuntimeException('the stage `fails` ran');
+            }
+            $ran[] = $name;
+        }, $gives, array_map($guarantee, $spec->needs ?? []));
+    };
+    $pipeline = new Pipeline(...array_map($stage, $case->stages));
+    foreach ($case->operations as $operation) {
+        [$verb, $name] = $operation;
+        $pipeline = match ($verb) {
+            'replace' => $pipeline->replace($name, $stage($operation[2])),
+            'without' => $pipeline->without($name),
+            default => $pipeline->{$verb}($name, ...array_map($stage, $operation[2])),
+        };
+    }
+    if (!($case->run ?? false)) {
+        $pipeline->check();
+
+        return array_map(static fn (Stage $each): string => $each->name, $pipeline->stages);
+    }
+    $ran = new ArrayObject();
+    $pipeline->run($ran);
+
+    return $ran->getArrayCopy();
+}
+
 /** A preservation case: the harness over the built-in's extraction and the extension's (`again` the second time). */
 function preservation(stdClass $case): mixed
 {
@@ -399,6 +452,7 @@ $families = [
     'result' => result(...),
     'tokens' => tokens(...),
     'composition' => composition(...),
+    'guarantees' => guarantees(...),
     'preservation' => preservation(...),
 ];
 $run = $families[$given->family] ?? null;

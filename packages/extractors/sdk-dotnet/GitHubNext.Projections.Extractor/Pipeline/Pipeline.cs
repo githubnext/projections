@@ -33,15 +33,7 @@ public sealed class Pipeline<TContext> : IReadOnlyList<Stage<TContext>>
         }
 
         Names = [.. _stages.Select(stage => stage.Name)];
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var name in Names)
-        {
-            if (!seen.Add(name))
-            {
-                throw new InvalidOperationException(
-                    Messages.Say(Messages.StageDuplicate, ("name", name), ("stages", string.Join(Separator, Names))));
-            }
-        }
+        ThrowIfDuplicate(Names);
     }
 
     /// <summary>The stages' names, in the order they run.</summary>
@@ -86,13 +78,15 @@ public sealed class Pipeline<TContext> : IReadOnlyList<Stage<TContext>>
     /// <param name="name">The stage to replace.</param>
     /// <param name="stage">The stage to run instead, which gives each guarantee the replaced stage gave.</param>
     /// <exception cref="InvalidOperationException">
-    /// The composition has no stage named <paramref name="name"/>, <paramref name="stage"/> doesn't give a guarantee the
-    /// stage it replaces gave, or the composition would have two stages with one name.
+    /// The composition has no stage named <paramref name="name"/>, would have two stages with one name, or
+    /// <paramref name="stage"/> doesn't give a guarantee the stage it replaces gave, checked in that order.
     /// </exception>
     public Pipeline<TContext> Replace(string name, Stage<TContext> stage)
     {
         var at = IndexOf(name, "in place of");
         ArgumentNullException.ThrowIfNull(stage);
+        // A name failure comes before a guarantee the replacement drops.
+        ThrowIfDuplicate([.. _stages.SetItem(at, stage).Select(each => each.Name)]);
         return new Pipeline<TContext>(_stages.SetItem(at, stage.Keeping(_stages[at])));
     }
 
@@ -211,6 +205,20 @@ public sealed class Pipeline<TContext> : IReadOnlyList<Stage<TContext>>
         }
 
         return Messages.Say(Messages.GuaranteeGivenLater, ("stage", stage.Name), ("guarantee", need), ("giver", giver.Name));
+    }
+
+    /// <summary>Throws, with the SDK contract's words, when two of <paramref name="names"/> are one name.</summary>
+    private static void ThrowIfDuplicate(IReadOnlyList<string> names)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var name in names)
+        {
+            if (!seen.Add(name))
+            {
+                throw new InvalidOperationException(
+                    Messages.Say(Messages.StageDuplicate, ("name", name), ("stages", string.Join(Separator, names))));
+            }
+        }
     }
 
     private int IndexOf(string name, string place)

@@ -774,6 +774,17 @@ is refused rather than read as a separator on Windows and a file-name character 
 held to it: a file the revision lists may hold a `\` in its name where the system allows one, and a path a tool
 recorded in a file it exported keeps either separator (`exported_path`).
 
+### `declared_glob`
+
+```rust
+pub fn declared_glob(pattern: &str, label: &str) -> Result<()>
+```
+
+Fails when `pattern`, a glob of paths the definition declares as its input `label`, isn't one: one that holds a
+`\` is an error saying to use `/`, as it is for every declared path (`declared`), and one that is rooted (at `/`,
+or on Windows at a drive) an error saying it leaves the repository. Check each glob a built-in reads from its
+definition with it before compiling it (`glob`).
+
 ### `exported`
 
 ```rust
@@ -838,8 +849,7 @@ pub fn globs(value: Option<&Value>, label: &str) -> Result<Vec<Regex>>
 ```
 
 The globs `value`, a list of strings the definition declares as its input `label` (paths to read or leave out),
-each compiled by `glob`; none when it is absent. One that holds a `\` is an error saying to use `/`, as it is
-for every declared path (`declared`).
+each checked (`declared_glob`) and compiled by `glob`; none when it is absent.
 
 ### `input`
 

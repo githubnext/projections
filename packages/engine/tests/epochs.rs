@@ -23,6 +23,14 @@ fn an_epoch_is_at_most_the_largest_safe_integer() {
     assert_eq!(extraction(json!({"epoch": 9_007_199_254_740_991u64})).unwrap().epoch(), MAX_EPOCH);
     assert_eq!(extraction(json!({"epoch": 9_007_199_254_740_992u64})).unwrap_err(), "invalid-epoch");
     assert_eq!(extraction(json!({})).unwrap().epoch(), 1);
+    for written in ["2.0", "2e0", "0.2e1"] {
+        let epoch: Value = serde_json::from_str(written).unwrap();
+        assert_eq!(extraction(json!({"epoch": epoch})).unwrap().epoch(), 2, "{written}");
+    }
+    for written in ["2.5", "0.0", "-1", "9007199254740992.0"] {
+        let epoch: Value = serde_json::from_str(written).unwrap();
+        assert_eq!(extraction(json!({"epoch": epoch})).unwrap_err(), "invalid-epoch", "{written}");
+    }
 }
 
 #[test]

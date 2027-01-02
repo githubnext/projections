@@ -158,18 +158,19 @@ async function verifyComparison(
   comparisons: ArtifactComparisons,
 ): Promise<ComparisonDocument> {
   // One definition, with one version of its component code, explains both revisions (the engine decides).
-  const {pairing} = await engine.pair(value.before, value.after)
-  if (pairing === 'projection') {
+  const pairing = await engine.pair(value.before, value.after)
+  if (pairing.pairing === 'projection') {
     throw new ArtifactError('ARTIFACT_PROJECTION', '/after/projection/id', 'A comparison must describe the same projection')
   }
-  if (pairing === 'epoch') {
+  if (pairing.pairing === 'epoch') {
+    const reextract = pairing.before < pairing.after ? 'before' : 'after'
     throw new ArtifactError(
       'ARTIFACT_EPOCH',
       '/after/extraction/epoch',
-      'Compared extractions must come from one epoch of their extractor: different epochs read code too differently to compare',
+      `Different epochs of the extractor read the compared extractions (${pairing.before} and ${pairing.after}), which read code too differently to compare: extract the ${reextract} side again with the other's extractor`,
     )
   }
-  if (pairing !== 'same') {
+  if (pairing.pairing !== 'same') {
     throw new ArtifactError(
       'ARTIFACT_DEFINITION',
       '/after/provenance/definitionDigest',

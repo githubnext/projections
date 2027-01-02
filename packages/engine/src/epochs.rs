@@ -12,10 +12,19 @@ use serde_json::Value;
 /// The largest epoch: JavaScript's largest safe integer, so every host reads it exactly.
 pub const MAX_EPOCH: u64 = (1 << 53) - 1;
 
-/// An extraction's `epoch` field, at `path`: a positive integer, at most [`MAX_EPOCH`].
+/// An extraction's `epoch` field, at `path`: a positive integer, at most [`MAX_EPOCH`], however the JSON writes it
+/// (`2`, `2.0` or `2e0`, as JSON Schema's `integer` allows).
 pub(crate) fn read(value: &Value, path: &str) -> Result<u64, Failure> {
+    // Through its decimal form rather than `as u64`: wasm2js can't compile the JavaScript Engine's float-to-integer
+    // conversion. A whole number in range prints without a fraction or exponent.
+    let whole = |number: f64| {
+        (number.fract() == 0.0 && (1.0..=MAX_EPOCH as f64).contains(&number))
+            .then(|| number.to_string().parse().ok())
+            .flatten()
+    };
     value
         .as_u64()
+        .or_else(|| value.as_f64().and_then(whole))
         .filter(|epoch| (1..=MAX_EPOCH).contains(epoch))
         .ok_or_else(|| fail("invalid-epoch", path, "Expected an epoch: a positive integer"))
 }

@@ -471,13 +471,8 @@ final class Request
      */
     public function subjectMatchesAny(array $patterns): bool
     {
-        $alternatives = [];
-        foreach ($patterns as $pattern) {
-            while (is_string($pattern) && str_starts_with($pattern, './')) {
-                $pattern = substr($pattern, 2);
-            }
-            $alternatives[] = is_string($pattern) ? rtrim($pattern, '/') : $pattern;
-        }
+        // Each as written: `globAnchor` names it, resolving its `.` and `..` steps, as `subjectMatches` does.
+        $alternatives = array_values($patterns);
         $reachable = array_values(array_filter(
             $alternatives,
             fn (mixed $pattern): bool => Subject::outsideScope(

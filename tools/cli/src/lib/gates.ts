@@ -3,6 +3,7 @@ import type {Affected} from './affected.ts'
 import {TOOLS} from './invocation.ts'
 import {cliBinary, unmet} from './needs.ts'
 import {linkProblems} from './links.ts'
+import {messageCatalogsGate} from './message-catalogs-gate.ts'
 import {decisionProblems} from './decisions.ts'
 import {ecosystemGates} from './ecosystem-gates.ts'
 import {affectedCrates, serdeJsonGate} from './rust-gates.ts'
@@ -161,7 +162,7 @@ export const gates: Gate[] = [
     name: 'workflow-caches',
     fast: true,
     description:
-      'No job that holds credentials restores a cache, and its setup actions set their caching off (npm run check:workflow-caches)',
+      "No job that holds credentials restores a cache, and its setup actions set their caching off; the cache families pull-request-caches.yml keeps the newest of group main's caches as their tests say (npm run check:workflow-caches)",
     plan: () => ({commands: [npm('run', '--silent', 'check:workflow-caches')]}),
   },
   {
@@ -301,6 +302,7 @@ export const gates: Gate[] = [
         : {commands: [npm('run', '--silent', 'check:notices')]},
   },
   serdeJsonGate,
+  messageCatalogsGate,
   {
     name: 'comparators',
     description: 'Comparator files and docs examples against the schema and the rules interpreter (npm run check:comparators)',

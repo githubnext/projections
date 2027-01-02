@@ -298,6 +298,19 @@ defmodule Projections.Request do
   def repository_path(request, relative), do: Projections.Paths.join(project(request), relative)
 
   @doc """
+  `declared`, a path the definition declares (an input naming a file or folder to read), as a path
+  in the project to read it by, with its `.` and `..` steps resolved by their text: it may leave the
+  project, never the repository.
+
+  One that holds a `\\` raises `ArgumentError` saying to use `/`, on every system; one that is
+  absolute or climbs above the repository raises `Projections.ExtractorInputError`. Read a file the
+  revision lists by its path as listed instead, which may hold a `\\` where the system allows one.
+  """
+  @spec declared_path(t(), String.t()) :: String.t()
+  def declared_path(request, declared),
+    do: Projections.Paths.declared_path(project(request), declared)
+
+  @doc """
   Where `relative`, a path in the project, is on disk: in the revision's directory, reached through
   directories alone, never a symlink, and existing unless `allow_missing: true`; else
   `Projections.ExtractorInputError` says why. Use it for a directory to run a tool in; read files
@@ -380,15 +393,12 @@ defmodule Projections.Request do
   @spec files(t()) :: [String.t()]
   def files(request) do
     cached(request, :files, fn ->
-      repository = repository(request)
-      scope = repository["scope"]
-      scope = if is_list(scope), do: MapSet.new(scope), else: nil
       project = project(request)
       prefix = if project == "", do: "", else: project <> "/"
 
       request
-      |> revision_names()
-      |> Enum.filter(&(String.starts_with?(&1, prefix) and in_scope?(&1, scope)))
+      |> scoped_files()
+      |> Enum.filter(&String.starts_with?(&1, prefix))
       |> Enum.map(&binary_part(&1, byte_size(prefix), byte_size(&1) - byte_size(prefix)))
       |> Enum.uniq()
       |> Enum.sort()
@@ -409,44 +419,31 @@ defmodule Projections.Request do
   @spec revision_set(t()) :: MapSet.t(String.t())
   def revision_set(request) do
     cached(request, :revision_set, fn ->
-      MapSet.new(revision_names(request), &Projections.Paths.normalize/1)
+      MapSet.new(RevisionFiles.of(request), &Projections.Paths.normalize/1)
     end)
   end
 
-  defp in_scope?(_path, nil), do: true
-
-  defp in_scope?(path, scope) do
-    MapSet.member?(scope, path) or
-      Enum.any?(:binary.matches(path, "/"), fn {index, _} ->
-        MapSet.member?(scope, binary_part(path, 0, index))
-      end)
-  end
-
-  # The revision's own files, repository-relative, with the build outputs the definition declares: what `files/1` lists,
-  # before it narrows them to the project and the scope. Listed from the repository's root, so a revision from before a
-  # nested project existed has no files in it.
-  defp revision_names(request) do
-    repository = repository(request)
-    outputs = repository["buildOutputs"]
-    listing = get_in(repository, ["files", "file"])
-
-    names =
-      if repository["mode"] == "git-objects" and not (is_binary(listing) and listing != ""),
-        do: Projections.GitObjects.files(Projections.GitObjects.of(request)),
-        else: RevisionFiles.names(repository)
-
-    names ++ if(is_list(outputs), do: outputs, else: [])
+  @doc false
+  # The revision's own files in the declared scope, repository-relative: what `files/1` lists before it narrows them to
+  # the project, for a subject anchor that may leave the project.
+  @spec scoped_files(t()) :: [String.t()]
+  def scoped_files(request) do
+    cached(request, :scoped_files, fn ->
+      request |> RevisionFiles.of() |> RevisionFiles.in_scope(repository(request)["scope"])
+    end)
   end
 
   @doc """
   Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest,
-  a schema file), is one of the project's `files/1` or a folder holding some.
+  a schema file), is one of the revision's files or a folder holding some.
 
   `finish/2` reports the subject's `presence`: `absent` when no anchor checked exists (the
   extraction must then have no items, and names those anchors in `missingInputs`), else `present`,
   when anchors checked beside one that exists, such as a fallback location, aren't missing. Don't
-  check inputs whose absence leaves the subject in place this way. An anchor that isn't a
-  project-relative path, or that is outside a declared scope, raises `ArgumentError`.
+  check inputs whose absence leaves the subject in place this way. Its `.` and `..` steps are
+  resolved by their text: it may leave the project, never the repository. An anchor that leaves the
+  repository, holds a `\\` (on every system, as no declared path may: `declared_path/2`), or is
+  outside a declared scope, raises `ArgumentError`.
   """
   @spec subject_exists?(t(), String.t()) :: boolean()
   def subject_exists?(request, path), do: Subject.exists?(request, path)
@@ -455,7 +452,9 @@ defmodule Projections.Request do
   `subject_exists?/2` for a glob anchor: whether `pattern` (`*` within a folder, `**` across
   folders, `?` one character) matches one of the project's `files/1`. One that matches none is a
   missing input when no anchor exists. Like a path anchor, a pattern without a wildcard outside a
-  declared scope is an error; one with a wildcard is matched within the scope.
+  declared scope is an error; one with a wildcard is matched within the scope. Its `.` and `..`
+  steps are resolved by their text, as a path anchor's are (`lib/../*.ex` is `*.ex`), and one that
+  climbs above the repository, or holds a `\\`, is an error.
   """
   @spec subject_matches?(t(), String.t()) :: boolean()
   def subject_matches?(request, pattern), do: Subject.matches?(request, pattern)

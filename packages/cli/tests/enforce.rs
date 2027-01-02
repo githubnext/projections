@@ -3,6 +3,11 @@
 //! file; `projections check` runs the rule tests and the rules; `show --all`,
 //! the projection step, carries each verification document.
 
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; the CLI starts its own through runtime::launch"
+)]
+
 mod support;
 
 use serde_json::{Value, json};

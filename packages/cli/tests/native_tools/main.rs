@@ -12,6 +12,11 @@
 //! `PROJECTIONS_NATIVE_SWIFT=1` selects the Swift suite (a Swift toolchain, `PROJECTIONS_SWIFT`),
 //! and `PROJECTIONS_NATIVE_XCODE=1` the Xcode suite (macOS with Xcode, `PROJECTIONS_XCODEBUILD`).
 
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; the CLI starts its own through runtime::launch"
+)]
+
 #[path = "../support/mod.rs"]
 mod support;
 

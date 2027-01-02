@@ -3,18 +3,24 @@ defmodule Projections.Subject do
   # The extractor's subject: the anchors it checks (Projections.Request.subject_exists?/2, subject_matches?/2) and what
   # an extraction reports of them, `presence` and `missingInputs`, as every SDK reports them.
 
-  alias Projections.{Request, ScopeGlob, Words}
+  alias Projections.{Anchors, Request, Words}
 
   @doc false
   # Projections.Request.subject_exists?/2.
   @spec exists?(Request.t(), String.t()) :: boolean()
   def exists?(request, path) do
-    name = anchor_name(path, false)
-    require_in_scope!(name, Request.project(request), Request.repository(request), false)
+    name = Anchors.anchor_name(path, false)
+    project = Request.project(request)
+    # An anchor may leave the project (`..`) but not the repository.
+    target = Anchors.anchor_path(path, name, project)
+    Anchors.require_in_scope!(path, name, project, Request.repository(request), false)
 
     exists =
-      name == "" or
-        Enum.any?(Request.files(request), &(&1 == name or String.starts_with?(&1, name <> "/")))
+      name == "" or target == "" or target == project or
+        Enum.any?(
+          Request.scoped_files(request),
+          &(&1 == target or String.starts_with?(&1, target <> "/"))
+        )
 
     anchor(request, name, exists)
   end
@@ -23,8 +29,9 @@ defmodule Projections.Subject do
   # Projections.Request.subject_matches?/2 and /3.
   @spec matches?(Request.t(), String.t(), [String.t()] | nil) :: boolean()
   def matches?(request, pattern, files \\ nil) do
-    name = anchor_name(pattern, true)
-    require_in_scope!(name, Request.project(request), Request.repository(request), true)
+    project = Request.project(request)
+    name = Anchors.glob_anchor(pattern, project)
+    Anchors.require_in_scope!(pattern, name, project, Request.repository(request), true)
     expression = glob(name)
 
     anchor(
@@ -35,25 +42,22 @@ defmodule Projections.Subject do
   end
 
   @doc false
-  # Projections.Request.subject_matches_any?/2: the alternatives normalized as matches?/2 normalizes them, those outside
+  # Projections.Request.subject_matches_any?/2: the alternatives resolved as matches?/2 resolves them, those outside
   # the scope left out unless every one is (one that isn't a valid anchor is still an error), and those that match,
   # else every one, checked as anchors.
   @spec matches_any?(Request.t(), [String.t()]) :: boolean()
   def matches_any?(request, patterns) do
-    alternatives =
-      Enum.map(patterns, fn
-        pattern when is_binary(pattern) ->
-          pattern |> strip_dot_slashes() |> String.trim_trailing("/")
+    # Each as written: matches?/2 resolves it, as the glob a built-in selects with.
+    alternatives = patterns
 
-        pattern ->
-          pattern
-      end)
+    project = Request.project(request)
 
     reachable =
       Enum.filter(alternatives, fn pattern ->
-        outside_scope(
-          anchor_name(pattern, true),
-          Request.project(request),
+        Anchors.outside_scope(
+          pattern,
+          Anchors.glob_anchor(pattern, project),
+          project,
           Request.repository(request),
           true
         ) == nil
@@ -64,7 +68,8 @@ defmodule Projections.Subject do
 
     matching =
       Enum.filter(alternatives, fn pattern ->
-        Enum.any?(files, &Regex.match?(glob(pattern), &1))
+        expression = glob(Anchors.glob_anchor(pattern, project))
+        Enum.any?(files, &Regex.match?(expression, &1))
       end)
 
     Enum.each(if(matching == [], do: alternatives, else: matching), &matches?(request, &1))
@@ -91,76 +96,6 @@ defmodule Projections.Subject do
       found: :ets.member(state, :subject_found),
       missing: state |> :ets.match({{:missing, :"$1"}, :_}) |> List.flatten() |> Enum.sort()
     }
-  end
-
-  @doc false
-  # The anchor `anchor` names, without a leading `./` or a trailing `/`; "" for the project itself, which only a path
-  # anchor may name.
-  @spec anchor_name(term(), boolean()) :: String.t()
-  def anchor_name(anchor, glob?) do
-    invalid = fn ->
-      raise ArgumentError, Words.say(:anchor_invalid, anchor: Words.quoted(anchor))
-    end
-
-    unless is_binary(anchor) and String.trim(anchor) != "", do: invalid.()
-
-    if String.starts_with?(anchor, "/") or ".." in String.split(anchor, "/") do
-      raise ArgumentError, Words.say(:anchor_outside_project, anchor: Words.quoted(anchor))
-    end
-
-    name = anchor |> strip_dot_slashes() |> String.trim_trailing("/")
-
-    cond do
-      name not in ["", "."] -> name
-      glob? -> invalid.()
-      true -> ""
-    end
-  end
-
-  defp strip_dot_slashes("./" <> rest), do: strip_dot_slashes(rest)
-  defp strip_dot_slashes(name), do: name
-
-  @doc false
-  # Why the anchor `name` is outside a declared scope, or nil when it isn't. It is in the scope when `scope` or
-  # `declaredScope` holds it, the latter matched as the runner matches its globs, so an anchor a glob declares is absent
-  # at a revision that lacks it. A pattern with a wildcard is matched within the listed scope instead: the scope can't
-  # tell a pattern whose files the revision lacks from one outside it.
-  @spec outside_scope(String.t(), String.t(), map(), boolean()) :: String.t() | nil
-  def outside_scope(name, project, repository, glob?) do
-    scope = repository["scope"]
-
-    cond do
-      name == "" or not is_list(scope) or (glob? and String.contains?(name, ["*", "?"])) ->
-        nil
-
-      true ->
-        path = if project == "", do: name, else: "#{project}/#{name}"
-        declared = repository["declaredScope"]
-
-        cond do
-          Enum.any?(scope, &(path == &1 or String.starts_with?(path, &1 <> "/"))) ->
-            nil
-
-          is_list(declared) and ScopeGlob.within_declared?(declared, path) ->
-            nil
-
-          true ->
-            Words.say(:anchor_outside_scope,
-              anchor: Words.quoted(path),
-              scope: Enum.join(declared || scope, ", ")
-            )
-        end
-    end
-  end
-
-  @doc false
-  # An anchor outside a declared scope is an error, not absence: the revision's files there aren't listed.
-  @spec require_in_scope!(String.t(), String.t(), map(), boolean()) :: :ok
-  def require_in_scope!(name, project, repository, glob?) do
-    case outside_scope(name, project, repository, glob?) do
-      nil -> :ok
-      outside -> raise ArgumentError, outside
-    end
   end
 
   @doc false

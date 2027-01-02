@@ -1,6 +1,11 @@
 //! The authoring loop: `projections init` scaffolds a projection, or parts of
 //! one, and the skill an agent follows to build it.
 
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; the CLI starts its own through runtime::launch"
+)]
+
 mod support;
 
 use serde_json::{Value, json};

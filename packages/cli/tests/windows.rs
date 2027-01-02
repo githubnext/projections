@@ -1,6 +1,10 @@
 //! Windows equivalents of the POSIX supervision and native workflow tests: extractor
 //! process trees run in a Job Object that is terminated on timeout, cancellation,
 //! output overflow and abnormal CLI exit, and no-follow artifact reads work.
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; the CLI starts its own through runtime::launch"
+)]
 #![cfg(windows)]
 
 mod support;

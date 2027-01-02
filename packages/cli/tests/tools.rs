@@ -1,6 +1,11 @@
 //! The agent tools (`projections_cli::tools`) against fixture repositories,
 //! through the Inspector service as `serve --stdio` and `mcp` call them.
 
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; the CLI starts its own through runtime::launch"
+)]
+
 mod support;
 
 use std::{fs, path::Path, process::Command};

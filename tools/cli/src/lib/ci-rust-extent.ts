@@ -2,7 +2,8 @@
 // from the tokens of ci-rust-tokens.ts and without a parser. Measured against tree-sitter over this repository's 418 OS
 // cfg attributes (2026-12-21), it ends none early; where they differ, tree-sitter can't see the code (attributes inside
 // a macro's tokens, Rust 2024's `unsafe extern`).
-import {bracket, itemLine} from './ci-rust-brackets.ts'
+import {bracket} from './ci-rust-brackets.ts'
+import {itemBoundary, itemLine} from './ci-rust-items.ts'
 import {afterAttributes, type Place, type Token} from './ci-rust-tokens.ts'
 import {attributeLookahead} from '../constants.ts'
 
@@ -80,11 +81,8 @@ function elementLine(stream: Iterable<Token>, from: number, {statement, generics
   return block ?? last
 }
 
-/**
- * The line the item, statement or element an attribute applies to ends on, from just after the attribute (ci-guards.ts).
- * An over-run only runs macOS and Windows more than needed, so where it can't tell it reads on.
- */
-export function itemEnd(lines: readonly string[], after: Place): number {
+/** What an attribute applies to, read from just after it: its first tokens, all of them from there, and its kind. */
+function target(lines: readonly string[], after: Place) {
   const stream = afterAttributes(lines, after)
   // Read with next(): leaving a for…of would close the stream.
   const first: Token[] = []
@@ -97,6 +95,25 @@ export function itemEnd(lines: readonly string[], after: Place): number {
     yield* first
     yield* stream
   })()
-  const found = kind(first)
+  return {all, found: kind(first)}
+}
+
+/**
+ * The line the item, statement or element an attribute applies to ends on, from just after the attribute (ci-guards.ts).
+ * An over-run only runs macOS and Windows more than needed, so where it can't tell it reads on.
+ */
+export function itemEnd(lines: readonly string[], after: Place): number {
+  const {all, found} = target(lines, after)
   return found.item ? itemLine(lines, all) : elementLine(all, after.line, found)
+}
+
+/**
+ * Where the item an attribute applies to ends, from just after the attribute: the place of its `;` or its block's `}`.
+ * `undefined` when that can't be told ([`itemBoundary`]), or when the attribute applies to a statement, match arm, field
+ * or other element, where an expression's end can't always be told without a parser (tools/scripts/check-processes.mjs,
+ * which never leaves those out).
+ */
+export function itemOnlyEnd(lines: readonly string[], after: Place): Place | undefined {
+  const {all, found} = target(lines, after)
+  return found.item ? itemBoundary(all) : undefined
 }

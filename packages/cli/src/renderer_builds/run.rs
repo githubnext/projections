@@ -3,8 +3,11 @@
 use std::{
     collections::BTreeMap,
     io::{BufRead, BufReader, Read},
-    process::{Command, Stdio},
-    sync::Arc,
+    process::Stdio,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 
 use serde_json::Value;
@@ -12,7 +15,7 @@ use serde_json::Value;
 use super::process::{kill, kill_forcefully, program};
 use super::{
     Build, BuildState, MAX_LINE, MAX_LINES, Phase, Plan, RendererBuilds, build_script,
-    constants::{COMMAND_TIMEOUT, KILL_GRACE},
+    constants::{BUILD, KILL_GRACE},
     plan_sources, read_build_line,
 };
 use crate::supervision::Group;
@@ -119,7 +122,7 @@ impl RendererBuilds {
                 }
             };
             let batch = crate::runtime::batch_environment(&found, &environment, &[]);
-            let mut command = Command::new(&found);
+            let mut command = crate::runtime::launch(&found, BUILD);
             command.args(&argv[1..]).env_clear().envs(environment).envs(batch);
             command
         } else {
@@ -143,7 +146,7 @@ impl RendererBuilds {
                     return;
                 }
             };
-            let mut command = Command::new(&npm);
+            let mut command = crate::runtime::launch(&npm, BUILD);
             command
                 .args(["run", script])
                 .env("FORCE_COLOR", "0")
@@ -169,7 +172,7 @@ impl RendererBuilds {
                 return;
             }
         };
-        group.prepare(&mut command);
+        group.prepare(command.command());
         // The bundle it writes is no longer the one the record says was built, and while it runs, it's writing it.
         let prepared = {
             let _transition = self.transitions.lock().unwrap_or_else(|e| e.into_inner());
@@ -188,11 +191,11 @@ impl RendererBuilds {
         if let Some(descriptor) = writer.as_ref().and_then(super::record::Writer::descriptor) {
             use std::os::unix::process::CommandExt;
             unsafe {
-                command.pre_exec(move || super::record::name_group(descriptor));
+                command.command().pre_exec(move || super::record::name_group(descriptor));
             }
         }
-        let mut child = match command.spawn() {
-            Ok(child) => child,
+        let (mut child, recorded) = match command.spawn() {
+            Ok(started) => started,
             Err(error) => {
                 self.set(projection, failed(format!("{shown} didn't start: {error}")));
                 return;
@@ -211,8 +214,10 @@ impl RendererBuilds {
             }
         }
         self.line(projection, id, &format!("> {shown}"));
+        // Set once the build runs past its time and is stopped for it, which its record then says.
+        let stopped = Arc::new(AtomicBool::new(false));
         if plan.command.is_some() {
-            self.time_out(projection, id, child.id());
+            self.time_out(projection, id, child.id(), stopped.clone());
         }
         let readers: Vec<Box<dyn Read + Send>> = [
             child.stdout.take().map(|out| Box::new(out) as Box<dyn Read + Send>),
@@ -235,7 +240,11 @@ impl RendererBuilds {
         let (builds, projection, definition, plan) = (self.clone(), projection.to_owned(), definition.clone(), plan.clone());
         let leader = child.id();
         std::thread::spawn(move || {
-            let code = child.wait().ok().and_then(|status| status.code());
+            let status = child.wait().ok();
+            if let Some(status) = status {
+                recorded.settled(status, stopped.load(Ordering::SeqCst));
+            }
+            let code = status.and_then(|status| status.code());
             // On Windows its job ends what it left running, before its output is drained, so nothing it left holds the
             // output open. On Unix a group is only its leader's id: dropping it ends nothing.
             #[allow(clippy::drop_non_drop)]
@@ -298,11 +307,12 @@ impl RendererBuilds {
         }
     }
 
-    /// Stops a run of a `build.command` still running after [`COMMAND_TIMEOUT`], and says so.
-    fn time_out(self: &Arc<Self>, projection: &str, id: u64, pid: u32) {
-        let (builds, projection) = (self.clone(), projection.to_owned());
+    /// Stops a run of a `build.command` still running after its time ([`RendererBuilds::command_timeout`]), and says so,
+    /// setting `stopped` first.
+    fn time_out(self: &Arc<Self>, projection: &str, id: u64, pid: u32, stopped: Arc<AtomicBool>) {
+        let (builds, projection, timeout) = (self.clone(), projection.to_owned(), self.command_timeout);
         std::thread::spawn(move || {
-            std::thread::sleep(COMMAND_TIMEOUT);
+            std::thread::sleep(timeout);
             let running = {
                 let builds = builds.builds.lock().unwrap_or_else(|e| e.into_inner());
                 builds
@@ -312,10 +322,12 @@ impl RendererBuilds {
             if !running {
                 return;
             }
+            // Set before anything else, so the waiter, whenever it sees the build end, records it as stopped for its time.
+            stopped.store(true, Ordering::SeqCst);
             builds.note(
                 &projection,
                 id,
-                &format!("The build was stopped after {} seconds.", COMMAND_TIMEOUT.as_secs()),
+                &format!("The build was stopped after {} seconds.", timeout.as_secs()),
             );
             kill(pid);
             // Whatever ignores being asked to stop is stopped.

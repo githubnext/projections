@@ -98,7 +98,8 @@ public sealed class Pipeline<TContext> : IReadOnlyList<Stage<TContext>>
     }
 
     /// <summary>
-    /// Runs each stage over <paramref name="context"/>, in order, waiting for each, and stops at the first that fails.
+    /// Runs each stage over <paramref name="context"/>, in order, waiting for each, and stops at the first that fails. On
+    /// a context that is an <see cref="IRecordsFacts"/>, it records each stage's facts once the stage has run.
     /// </summary>
     /// <param name="context">The context the stages share.</param>
     /// <exception cref="StageFailedException">A stage failed; its exception is the inner exception.</exception>
@@ -118,11 +119,14 @@ public sealed class Pipeline<TContext> : IReadOnlyList<Stage<TContext>>
             {
                 throw new StageFailedException(stage.Name, failure);
             }
+
+            Record(context, stage);
         }
     }
 
     /// <summary>
-    /// Runs each stage over <paramref name="context"/>, in order, awaiting each, and stops at the first that fails.
+    /// Runs each stage over <paramref name="context"/>, in order, awaiting each, and stops at the first that fails. On
+    /// a context that is an <see cref="IRecordsFacts"/>, it records each stage's facts once the stage has run.
     /// </summary>
     /// <param name="context">The context the stages share.</param>
     /// <param name="cancellationToken">Cancels the run; each stage that takes a token is given it.</param>
@@ -140,6 +144,8 @@ public sealed class Pipeline<TContext> : IReadOnlyList<Stage<TContext>>
             {
                 throw new StageFailedException(stage.Name, failure);
             }
+
+            Record(context, stage);
         }
     }
 
@@ -150,6 +156,17 @@ public sealed class Pipeline<TContext> : IReadOnlyList<Stage<TContext>>
 
     /// <inheritdoc/>
     public override string ToString() => string.Join(Separator, Names);
+
+    private static void Record(TContext context, Stage<TContext> stage)
+    {
+        if (context is IRecordsFacts recording)
+        {
+            foreach (var fact in stage.Facts)
+            {
+                recording.Recorded.Add([.. fact]);
+            }
+        }
+    }
 
     private int IndexOf(string name, string place)
     {

@@ -1,5 +1,5 @@
-// The Go SDK's generated files (packages/extractors/sdk-go/extractor): the contract's constants and shared messages,
-// and the token estimator's weight tables. The messages about pipelines and extensions go to the package that says them,
+// The Go SDK's generated files (packages/extractors/sdk-go/extractor): the contract's constants, shared messages and
+// facts, and the token estimator's weight tables. The messages about pipelines and extensions go to the package that says them,
 // extractor/pipeline. Written as gofmt writes them, which CI's gofmt check holds them to.
 import {constantName, header, literal, pascal, weightsHeader} from '../contract.mjs'
 
@@ -33,6 +33,21 @@ export function go(contract, weights) {
         return [is(name, constant.description), `const ${name} = ${literal(constant)}`, '']
       }),
       ...messageConstants(contract.messages.filter(message => !pipelineMessage.test(message.name))),
+      '// fact is one fact of a domain schema or vocabulary: its owner, the fluency level that added it and its path under',
+      '// data.',
+      'type fact struct {',
+      '\towner string',
+      '\tsince int',
+      '\tpath  []string',
+      '}',
+      '',
+      '// facts is each fact of the domain schemas and vocabularies (docs/contracts/fluency.md), by owner and then path.',
+      'var facts = []fact{',
+      ...contract.facts.map(
+        fact => `\t{${JSON.stringify(fact.owner)}, ${fact.since}, []string{${fact.path.map(key => JSON.stringify(key)).join(', ')}}},`,
+      ),
+      '}',
+      '',
     ],
     [`${directory}/pipeline/contract.go`]: [
       `// ${header}`,

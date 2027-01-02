@@ -9,7 +9,7 @@ defmodule Projections.Testing.Extraction do
   @max_depth 50
   # The largest number JSON may hold in an extraction: JavaScript's safe integers, as the schema's `$defs/number` bounds.
   @max_safe 9_007_199_254_740_991
-  @document_fields ~w(protocolVersion schema vocabularies entities relationships volatile presentation missingInputs presence metadata)
+  @document_fields ~w(protocolVersion schema vocabularies entities relationships volatile presentation missingInputs presence metadata fluency unrecorded)
 
   @doc false
   @spec malformed(String.t()) :: no_return()

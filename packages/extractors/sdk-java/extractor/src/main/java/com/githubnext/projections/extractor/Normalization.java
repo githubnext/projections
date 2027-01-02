@@ -21,8 +21,8 @@ import java.util.Map;
  */
 final class Normalization {
     /** An extraction's optional fields, besides its entities and relationships, as its message lists them. */
-    private static final List<String> OPTIONAL =
-            List.of("metadata", "missingInputs", "presence", "presentation", "vocabularies", "volatile");
+    private static final List<String> OPTIONAL = List.of(
+            "fluency", "metadata", "missingInputs", "presence", "presentation", "unrecorded", "vocabularies", "volatile");
 
     private Normalization() {}
 

@@ -1,6 +1,7 @@
 // The pipeline an extractor library runs: named stages over one shared context, which a team composes with its own
 // (`before`, `after`, `replace`, `without`), and the graph the stages add items to.
 import type {Entity} from '@githubnext/projections-schemas'
+import type {FactPath} from './fluency.ts'
 import {checkedJson, compareText, type Data} from './json.ts'
 import {say} from './messages.ts'
 import {Namespace, type StageName} from './names.ts'
@@ -173,6 +174,7 @@ export class Context<Analysis, Step = never> {
   readonly metadata: Data = {}
   private readonly startingPoints = new Map<string, Entry<Step>>()
   private entriesSealed = false
+  private readonly recordedFacts: FactPath[] = []
 
   /** A context for one run over `analysis`, with a graph whose `reserved` namespaces are the extractor's own. */
   constructor(analysis: Analysis, reserved: readonly string[]) {
@@ -214,6 +216,19 @@ export class Context<Analysis, Step = never> {
     return entry
   }
 
+  /**
+   * The facts the stages that ran record (`Stage.facts`), in the order they ran: what `fluency()` takes to state the
+   * extraction's `fluency` and `unrecorded`.
+   */
+  get recorded(): readonly FactPath[] {
+    return [...this.recordedFacts]
+  }
+
+  /** Records that a stage that ran writes `facts`: what `Pipeline.run` does for each. @internal */
+  record(facts: readonly FactPath[]): void {
+    for (const fact of facts) this.recordedFacts.push([...fact])
+  }
+
   /** The entries added so far. */
   entries(): readonly Entry<Step>[] {
     return [...this.startingPoints.values()]
@@ -237,6 +252,11 @@ export interface Stage<Analysis, Step = never> {
   readonly name: StageName
   /** What it does over the shared context; what it throws fails the run, naming the stage. */
   readonly run: (context: Context<Analysis, Step>) => void | Promise<void>
+  /**
+   * The facts it writes (docs/contracts/fluency.md), each its path under `data`, such as `["contract", "sealed"]`:
+   * once it runs, the extraction knows them. A fact no stage that ran records is stated `unrecorded`.
+   */
+  readonly facts?: readonly FactPath[]
 }
 
 /** Immutable, ordered named stages. */
@@ -258,8 +278,11 @@ export class Pipeline<Analysis, Step = never> {
     }
     this.stages = Object.freeze(
       stages.map(stage => {
-        const {name, run} = stage
-        return Object.freeze({name, run: (context: Context<Analysis, Step>) => run.call(stage, context)})
+        const {name, run, facts} = stage
+        const bound = (context: Context<Analysis, Step>) => run.call(stage, context)
+        return Object.freeze(
+          facts ? {name, run: bound, facts: Object.freeze(facts.map(fact => Object.freeze([...fact])))} : {name, run: bound},
+        )
       }),
     )
   }
@@ -308,6 +331,7 @@ export class Pipeline<Analysis, Step = never> {
       } catch (error) {
         throw stageFailure(stage.name, error)
       }
+      if (stage.facts) context.record(stage.facts)
     }
     context.finish()
   }

@@ -15,6 +15,7 @@ import {
 } from './constants.js'
 import {sdkConcepts} from './sdk-concepts.js'
 import {sdkFamilies, sdkTiers} from './sdk-conformance.js'
+import {domainFacts} from './domains.js'
 
 /** A language an SDK of this repository is written in, as `.sdks/` and the emitters name it. */
 export type SdkLanguage = 'typescript' | 'python' | 'rust' | 'go' | 'dotnet' | 'java' | 'swift' | 'elixir' | 'php' | 'ruby'
@@ -337,6 +338,12 @@ export const sdkMessages: readonly SdkMessage[] = [
     },
   },
   {
+    name: 'factUnknown',
+    when: "a stage records a path that names no fact of the extraction's schema or the vocabularies it follows",
+    template: '{fact} names no fact of {schema} or the vocabularies the extraction follows',
+    placeholders: {fact: 'the path, quoted as JSON, such as `["contract", "sealed"]`', schema: "the extraction's schema"},
+  },
+  {
     name: 'stageDuplicate',
     when: 'a pipeline has two stages with one name',
     template: 'the pipeline has two stages named `{name}`; its stages are {stages}',
@@ -448,6 +455,13 @@ export {sdkConcepts} from './sdk-concepts.js'
 export type {SdkFamily, SdkTier} from './sdk-conformance.js'
 export {sdkFamilies, sdkTiers} from './sdk-conformance.js'
 
+/**
+ * Each fact of the domain schemas and vocabularies (docs/contracts/fluency.md): the schema or vocabulary that declares
+ * it, the fluency level that added it and its path under `data`. An SDK states an extraction's fluency, and the facts
+ * of it no stage recorded, from this table.
+ */
+export const sdkFacts = domainFacts
+
 /** The contract as `fixtures/sdk/contract.json` holds it. */
 export const sdkContract = {
   version: 0,
@@ -460,4 +474,5 @@ export const sdkContract = {
   concepts: sdkConcepts,
   tiers: sdkTiers,
   families: sdkFamilies,
+  facts: sdkFacts,
 }

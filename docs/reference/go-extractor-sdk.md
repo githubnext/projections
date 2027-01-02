@@ -257,6 +257,24 @@ func FailureReport(failed *Failed, request *Request) []byte
 
 FailureReport is the failure report for failed, with the warnings request reported (request may be nil).
 
+### `Fluency`
+
+```go
+func Fluency(schema string, vocabularies []string, recorded [][]string) (levels map[string]int, unrecorded [][]string, err error)
+```
+
+Fluency is the Fluency and Unrecorded an extraction of schema (empty: DefaultSchema), following vocabularies, states
+when its stages recorded the facts at recorded (the pipeline's Recorded, the facts of the stages that ran), from the
+fact table every SDK shares (docs/contracts/fluency.md): the current level of the schema and each vocabulary with
+facts, and every fact of them not recorded, sorted key by key in UTF-16 order. Each is nil when it has none, so
+both are when none has facts. Set them on the extraction:
+
+```go
+e.Fluency, e.Unrecorded, err = extractor.Fluency(e.Schema, e.Vocabularies, state.Recorded())
+```
+
+It fails when a recorded path names no fact of them, which a typo would.
+
 ### `Generate`
 
 ```go
@@ -528,6 +546,7 @@ write it with `Result` or `Write`, which check it and sort its items in the Engi
 | Member | Signature | Description |
 |---|---|---|
 | `Entities` | `Entities []Entity` | Entities are the extraction's entities, in any order. |
+| `Fluency` | `Fluency map[string]int` | Fluency is the fluency level the extraction writes for each schema and vocabulary it follows that has facts (docs/contracts/fluency.md). `Fluency` states it, with Unrecorded. |
 | `MarshalJSON` | `func (Extraction) MarshalJSON() ([]byte, error)` | MarshalJSON writes the extraction as the protocol has it: protocolVersion and schema filled in, and entities and relationships as lists even when there are none. It neither checks nor sorts them; `Normalize` does. |
 | `Metadata` | `Metadata map[string]any` | Metadata is data about the extraction as a whole. |
 | `MissingInputs` | `MissingInputs []string` | MissingInputs are declared inputs (files, folders or globs) the examined revision doesn't have. |
@@ -536,6 +555,7 @@ write it with `Result` or `Write`, which check it and sort its items in the Engi
 | `Relationships` | `Relationships []Relationship` | Relationships are the extraction's relationships, in any order. |
 | `Schema` | `Schema string` | Schema is the domain schema, such as graph/v0 or architecture/v0; empty means DefaultSchema. |
 | `UnmarshalJSON` | `func (*Extraction) UnmarshalJSON(text []byte) error` | UnmarshalJSON reads an extraction, ignoring its protocolVersion. Numbers in its data and metadata are json.Number, so an integer beyond float64's precision is kept as written. |
+| `Unrecorded` | `Unrecorded [][]string` | Unrecorded are facts of its fluency the extraction doesn't record for any item, such as those of a stage a pipeline leaves out, each a path under data. |
 | `Vocabularies` | `Vocabularies []string` | Vocabularies are typed conventions the extraction follows over its schema, such as dependency-injection/v0. |
 | `Volatile` | `Volatile []Volatile` | Volatile declares data that may vary between runs at the same revision, and how much. |
 | `Warnings` | `Warnings []Diagnostic` | Warnings are what the extractor reported about the revision without failing (`Request.Warn`), written beside the extraction; the runner takes them off before it reads it. `Request.Finish` fills them in. |

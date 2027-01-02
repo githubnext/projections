@@ -34,4 +34,36 @@ public static class Contract
 
     /// <summary>The most of an extractor's error its entry point writes to stderr, well inside the runner's 64 KiB bound.</summary>
     public const int MaxErrorBytes = 16 * 1024;
+
+    /// <summary>Each fact of the domain schemas and vocabularies (docs/contracts/fluency.md), which <c>Fluency.State</c> reads: its owner, the fluency level that added it and its path under <c>data</c>, by owner and then path.</summary>
+    internal static readonly (string Owner, int Since, string[] Path)[] Facts =
+    [
+        ("api/v0", 1, ["contract"]),
+        ("api/v0", 1, ["contract", "abstract"]),
+        ("api/v0", 1, ["contract", "access"]),
+        ("api/v0", 1, ["contract", "attributes"]),
+        ("api/v0", 1, ["contract", "constraints"]),
+        ("api/v0", 1, ["contract", "declaration"]),
+        ("api/v0", 1, ["contract", "hiddenMembers"]),
+        ("api/v0", 1, ["contract", "native"]),
+        ("api/v0", 1, ["contract", "nonExhaustive"]),
+        ("api/v0", 1, ["contract", "optional"]),
+        ("api/v0", 3, ["contract", "printed"]),
+        ("api/v0", 1, ["contract", "readonly"]),
+        ("api/v0", 1, ["contract", "required"]),
+        ("api/v0", 1, ["contract", "sealed"]),
+        ("api/v0", 1, ["contract", "signatures"]),
+        ("api/v0", 3, ["contract", "signatures", "parameters", "type", "union", "array"]),
+        ("api/v0", 3, ["contract", "signatures", "returns", "union", "array"]),
+        ("api/v0", 1, ["contract", "source"]),
+        ("api/v0", 1, ["contract", "static"]),
+        ("api/v0", 1, ["contract", "supertypes"]),
+        ("api/v0", 1, ["contract", "term"]),
+        ("api/v0", 1, ["contract", "type"]),
+        ("api/v0", 3, ["contract", "type", "union", "array"]),
+        ("api/v0", 3, ["contract", "typeParameters"]),
+        ("api/v0", 1, ["contract", "underlying"]),
+        ("api/v0", 2, ["contract", "value"]),
+        ("api/v0", 1, ["contract", "visibility"]),
+    ];
 }

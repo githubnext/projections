@@ -1,7 +1,7 @@
 // The Java SDK's generated contract files (packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/
 // projections/extractor): the contract's constants, as a public `Contract` class's `static final` fields, its shared
-// messages, as package-private ones the SDK's `Words.say` fills, and the token estimator's weight tables. Java 17, as
-// the SDK targets.
+// messages, as package-private ones the SDK's `Words.say` fills, the facts `Fluency` reads and the token estimator's
+// weight tables. Java 17, as the SDK targets.
 import {header, literal, screaming, weightsHeader} from '../contract.mjs'
 import {javadoc} from './java-docs.mjs'
 
@@ -79,15 +79,29 @@ export function java(contract, weights) {
   return {
     [`${javaRoot}/Contract.java`]: file(
       javaPackage,
-      javadoc("The extractor SDK contract's constants and limits, which every SDK shares.", ''),
+      javadoc("The extractor SDK contract's constants and limits, and the facts `Fluency` reads, which every SDK shares.", ''),
       'public final class Contract',
-      members(
-        'Contract',
-        contract.constants.map(constant => [
+      members('Contract', [
+        ...contract.constants.map(constant => [
           ...javadoc(constant.description, '    '),
           `    public static final ${javaType(constant)} ${screaming(constant.name)} = ${literal(constant)};`,
         ]),
-      ),
+        [
+          ...javadoc(
+            'One fact of a domain schema or vocabulary: its owner, the fluency level that added it and its keys under `data`, passing through lists of values.',
+            '    ',
+          ),
+          '    record Fact(String owner, int since, java.util.List<String> path) {}',
+        ],
+        [
+          ...javadoc('Each fact of the domain schemas and vocabularies (docs/contracts/fluency.md), by owner and then path.', '    '),
+          '    static final java.util.List<Fact> FACTS = java.util.List.of(',
+          ...contract.facts.map((fact, index, all) => {
+            const path = fact.path.map(key => JSON.stringify(key)).join(', ')
+            return `            new Fact(${JSON.stringify(fact.owner)}, ${fact.since}, java.util.List.of(${path}))${index < all.length - 1 ? ',' : ');'}`
+          }),
+        ],
+      ]),
     ),
     [`${javaRoot}/Messages.java`]: file(
       javaPackage,

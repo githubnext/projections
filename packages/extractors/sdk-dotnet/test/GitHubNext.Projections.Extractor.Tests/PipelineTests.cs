@@ -128,4 +128,48 @@ public class PipelineTests
         Assert.Throws<InvalidOperationException>(() =>
             graph.Connect(new Relationship { Id = "a", Kind = "calls", From = "a", To = "a" }));
     }
+
+    [Fact]
+    public void AFactOfAStageTheCompositionLeavesOutIsStatedUnrecorded()
+    {
+        var stages = new Pipeline<Recorder>(
+            new Stage<Recorder>("declarations", _ => { }) { Facts = [["contract"], ["contract", "printed"]] },
+            new Stage<Recorder>("values", _ => { }) { Facts = [["contract", "value"]] });
+        var context = new Recorder();
+
+        stages.Without("values").Run(context);
+        var extraction = Fluency.State("api/v0", recorded: context.Recorded).WriteTo(new Graph().ToExtraction("api/v0"));
+
+        Assert.Equal(2, context.Recorded.Count);
+        Assert.Equal(["contract", "printed"], context.Recorded[1]);
+        Assert.NotNull(extraction.Fluency);
+        Assert.Equal("api/v0", Assert.Single(extraction.Fluency).Key);
+        Assert.Equal(3L, extraction.Fluency["api/v0"]);
+        Assert.NotNull(extraction.Unrecorded);
+        Assert.Equal(["contract", "abstract"], extraction.Unrecorded[0]);
+        Assert.Contains(extraction.Unrecorded, path => path.SequenceEqual(["contract", "value"]));
+        Assert.DoesNotContain(extraction.Unrecorded, path => path.SequenceEqual(["contract", "printed"]));
+    }
+
+    [Fact]
+    public void ASchemaWithoutFactsStatesNoFluency()
+    {
+        var extraction = Fluency.State("graph/v0").WriteTo(new Graph().ToExtraction("graph/v0"));
+
+        Assert.Null(extraction.Fluency);
+        Assert.Null(extraction.Unrecorded);
+    }
+
+    [Fact]
+    public void ARecordedPathThatNamesNoFactFailsWithTheSharedMessage()
+    {
+        var error = Assert.Throws<ArgumentException>(() => Fluency.State("api/v0", [], [["contract"], ["contract", "nonsense"]]));
+
+        Assert.Equal("[\"contract\",\"nonsense\"] names no fact of api/v0 or the vocabularies the extraction follows", error.Message);
+    }
+
+    private sealed class Recorder : IRecordsFacts
+    {
+        public IList<IReadOnlyList<string>> Recorded { get; } = [];
+    }
 }

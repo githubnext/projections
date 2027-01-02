@@ -144,9 +144,12 @@ public final class Pipeline<C> implements Iterable<Stage<C>> {
      * Runs each stage over {@code context}, in order, and stops at the first that fails.
      *
      * @param context the context the stages share
+     * @return the facts the stages record ({@link Stage#facts}), in the order they ran: what {@link Fluency#state}
+     *     takes to state the extraction's {@code fluency} and {@code unrecorded}
      * @throws StageFailedException a stage failed; its exception is the cause
      */
-    public void run(C context) {
+    public List<List<String>> run(C context) {
+        List<List<String>> recorded = new ArrayList<>();
         for (Stage<C> stage : stages) {
             try {
                 stage.run(context);
@@ -156,7 +159,9 @@ public final class Pipeline<C> implements Iterable<Stage<C>> {
             } catch (Exception failure) {
                 throw new StageFailedException(stage.name(), failure);
             }
+            recorded.addAll(stage.facts());
         }
+        return List.copyOf(recorded);
     }
 
     @Override

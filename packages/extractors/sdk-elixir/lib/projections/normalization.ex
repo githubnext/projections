@@ -7,7 +7,7 @@ defmodule Projections.Normalization do
   alias Projections.{Contract, Words}
 
   # An extraction's optional fields, besides its entities and relationships.
-  @optional ~w(metadata missingInputs presence presentation vocabularies volatile)
+  @optional ~w(fluency metadata missingInputs presence presentation unrecorded vocabularies volatile)
   # The extraction's fields as an Elixir map or keyword list may name them, in snake_case.
   @snake %{"missing_inputs" => "missingInputs", "protocol_version" => "protocolVersion"}
   @required %{

@@ -1,10 +1,12 @@
 package com.githubnext.projections.extractor.conformance;
 
+import com.githubnext.projections.extractor.Fluency;
 import com.githubnext.projections.extractor.Pipeline;
 import com.githubnext.projections.extractor.Stage;
 import com.githubnext.projections.extractor.json.Json;
 import com.githubnext.projections.extractor.json.JsonArray;
 import com.githubnext.projections.extractor.json.JsonBoolean;
+import com.githubnext.projections.extractor.json.JsonNumber;
 import com.githubnext.projections.extractor.json.JsonObject;
 import com.githubnext.projections.extractor.json.JsonString;
 import com.githubnext.projections.extractor.json.JsonValue;
@@ -14,7 +16,7 @@ import com.githubnext.projections.extractor.testing.Preservation;
 import java.util.ArrayList;
 import java.util.List;
 
-/** The pipeline tier's families: composition and preservation. */
+/** The pipeline tier's families, composition and preservation, and the fluency tier's. */
 final class PipelineFamilies {
     private PipelineFamilies() {}
 
@@ -75,6 +77,60 @@ final class PipelineFamilies {
             strings.add(((JsonString) name).value());
         }
         return strings;
+    }
+
+    /**
+     * A fluency case: its stages, each recording its facts, composed by its operations as a composition case's are (each
+     * stage an object) and run; what the extraction states of its fluency, each field left out when it states none.
+     */
+    static JsonValue fluency(JsonObject testCase) {
+        List<Stage<Object>> stages = new ArrayList<>();
+        testCase.array("stages").forEach(stage -> stages.add(factual((JsonObject) stage)));
+        Pipeline<Object> pipeline = new Pipeline<>(stages);
+        JsonArray operations = testCase.array("operations");
+        for (JsonValue each : operations == null ? new JsonArray() : operations) {
+            JsonArray operation = (JsonArray) each;
+            String name = ((JsonString) operation.get(1)).value();
+            String kind = ((JsonString) operation.get(0)).value();
+            pipeline = switch (kind) {
+                case "before" -> pipeline.before(name, factual((JsonArray) operation.get(2)));
+                case "after" -> pipeline.after(name, factual((JsonArray) operation.get(2)));
+                case "replace" -> pipeline.replace(name, factual((JsonObject) operation.get(2)));
+                case "without" -> pipeline.without(name);
+                default -> throw new IllegalStateException("No composition operation " + kind);
+            };
+        }
+        List<List<String>> recorded = pipeline.run(new Object());
+        Fluency stated = Fluency.state(testCase.string("schema"), strings(testCase.array("vocabularies")), recorded);
+        JsonObject answer = new JsonObject();
+        if (!stated.levels().isEmpty()) {
+            JsonObject levels = new JsonObject();
+            stated.levels().forEach((owner, level) -> levels.put(owner, JsonNumber.of(level)));
+            answer.put("fluency", levels);
+        }
+        if (!stated.unrecorded().isEmpty()) {
+            JsonArray unrecorded = new JsonArray();
+            stated.unrecorded().forEach(path -> unrecorded.add(JsonArray.ofStrings(path)));
+            answer.put("unrecorded", unrecorded);
+        }
+        return answer;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Stage<Object>[] factual(JsonArray stages) {
+        List<Stage<Object>> factual = new ArrayList<>();
+        stages.forEach(stage -> factual.add(factual((JsonObject) stage)));
+        return factual.toArray(Stage[]::new);
+    }
+
+    /** A stage that does nothing and writes the facts {@code stage} lists. */
+    private static Stage<Object> factual(JsonObject stage) {
+        List<List<String>> facts = new ArrayList<>();
+        JsonArray listed = stage.array("facts");
+        for (JsonValue fact : listed == null ? new JsonArray() : listed) {
+            facts.add(strings((JsonArray) fact));
+        }
+        return new Stage<>(stage.string("name"), facts, context -> {});
     }
 
     /**

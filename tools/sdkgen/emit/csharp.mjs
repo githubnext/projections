@@ -1,6 +1,7 @@
 // The .NET SDK's generated files (packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Contract): the
-// contract's constants, as public `const`s, its shared messages, as internal ones that `Messages.Say` fills, and the
-// token estimator's weight tables. Written as `dotnet format` writes them, which CI's .NET job holds them to.
+// contract's constants, as public `const`s, and the facts `Fluency.State` reads, its shared messages, as internal ones
+// that `Messages.Say` fills, and the token estimator's weight tables. Written as `dotnet format` writes them, which
+// CI's .NET job holds them to.
 import {header, literal, pascal, weightsHeader} from '../contract.mjs'
 
 const directory = 'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Contract'
@@ -42,11 +43,23 @@ export function csharp(contract, weights) {
     [`${directory}/Contract.cs`]: file(
       summary("The extractor SDK contract's constants and limits, which every SDK shares.", ''),
       'public static class Contract',
-      contract.constants.flatMap(constant => [
-        ...summary(constant.description, '    '),
-        `    public const ${csharpType(constant)} ${pascal(constant.name)} = ${literal(constant)};`,
-        '',
-      ]),
+      [
+        ...contract.constants.flatMap(constant => [
+          ...summary(constant.description, '    '),
+          `    public const ${csharpType(constant)} ${pascal(constant.name)} = ${literal(constant)};`,
+          '',
+        ]),
+        ...summary(
+          'Each fact of the domain schemas and vocabularies (docs/contracts/fluency.md), which `Fluency.State` reads: its owner, the fluency level that added it and its path under `data`, by owner and then path.',
+          '    ',
+        ),
+        '    internal static readonly (string Owner, int Since, string[] Path)[] Facts =',
+        '    [',
+        ...contract.facts.map(
+          ({owner, since, path}) => `        (${JSON.stringify(owner)}, ${since}, [${path.map(key => JSON.stringify(key)).join(', ')}]),`,
+        ),
+        '    ];',
+      ],
     ),
     [`${directory}/Messages.cs`]: file(
       summary('The shared protocol messages, each with `{placeholder}`s that `Say` fills.', ''),

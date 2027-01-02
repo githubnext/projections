@@ -101,6 +101,9 @@ internal static partial class Messages
     /// <summary>Said when a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't have.</summary>
     internal const string StageMissing = "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}";
 
+    /// <summary>Said when a stage records a path that names no fact of the extraction's schema or the vocabularies it follows.</summary>
+    internal const string FactUnknown = "{fact} names no fact of {schema} or the vocabularies the extraction follows";
+
     /// <summary>Said when a pipeline has two stages with one name.</summary>
     internal const string StageDuplicate = "the pipeline has two stages named `{name}`; its stages are {stages}";
 

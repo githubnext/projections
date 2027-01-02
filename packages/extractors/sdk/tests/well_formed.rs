@@ -31,7 +31,7 @@ const DATA_DEPTH: usize = 3;
 const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
 
 /// An extraction's optional fields, as the shared message for a field it doesn't have lists them.
-const OPTIONAL_FIELDS: &str = "metadata, missingInputs, presence, presentation, vocabularies, volatile";
+const OPTIONAL_FIELDS: &str = "fluency, metadata, missingInputs, presence, presentation, unrecorded, vocabularies, volatile";
 
 /// A well-formed extraction each case changes.
 fn base() -> Value {
@@ -115,6 +115,13 @@ fn cases() -> Vec<(&'static str, Value)> {
                     "presence": "present",
                     "metadata": {"tool": "conformance"}
                 }),
+            ),
+        ),
+        (
+            "fluency-and-unrecorded-facts",
+            with_entity(
+                json!({"unrecorded": [["contract", "sealed"]]}),
+                json!({"schema": "api/v0", "fluency": {"api/v0": 3}, "unrecorded": [["contract", "printed"]]}),
             ),
         ),
         (

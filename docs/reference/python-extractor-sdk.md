@@ -61,6 +61,7 @@ data being processed, never settings: a stage's options are captured by the fact
 | `finish` | `def finish(self) -> None` | Draws the entries, even when the pipeline has no reach stage. |
 | `graph` | `graph` | The items the stages add: the extraction's entities and relationships. |
 | `metadata` | `metadata: dict[str, Any]` | The extraction's metadata, which stages may add to. |
+| `recorded` | `recorded: list[tuple[str, ...]]` | The facts the stages that ran record (`Stage.facts`), in the order they ran: what `fluency()` takes to state the extraction's `fluency` and `unrecorded`. |
 | `seal_entries` | `def seal_entries(self) -> None` | Called by a reach stage before it consumes the entries. |
 
 ### `DEFAULT_SCHEMA`
@@ -111,7 +112,8 @@ them keyed by ID. Every entity needs `kind` and `label`; every relationship
 `kind`, `from` and `to`. `schema` is the domain schema (default `graph/v0`).
 `fields` adds the extraction's optional `metadata`, `volatile`,
 `presentation`, `vocabularies`, `presence` and `missingInputs` (or
-`missing_inputs`).
+`missing_inputs`), and the `fluency` and `unrecorded` that `fluency()`
+returns.
 When the extractor checked its subject (`request.subject_exists()`,
 `request.subject_matches()`), `presence` is filled in unless given:
 `absent` when none of the anchors exists, which fails if there are items,
@@ -144,6 +146,18 @@ def fail(summary, first=None)
 Ends the extractor because it failed for `summary`, the first error it found being `first` (a message, or a dict
 as `warn()` takes): writes the failure report to stdout, with the warnings reported so far, and the failure to
 stderr, and exits with status 1. Projections then names that error as the reason.
+
+### `fluency`
+
+```python
+def fluency(schema: str, vocabularies: Iterable[str] = (), recorded: Iterable[Sequence[str]] = ()) -> dict[str, Any]
+```
+
+The `fluency` and `unrecorded` an extraction of `schema`, following `vocabularies`, states when its stages
+recorded the facts at `recorded` (`Context.recorded`, the facts of the stages that ran): the current level of the
+schema and each vocabulary with facts, and every fact of them not recorded, in order of path. Pass it to
+`result(**fluency(...))`. An empty dict when none has facts. Raises `ValueError` when a recorded path names no fact
+of them, which a typo would.
 
 ### `generations`
 
@@ -262,7 +276,7 @@ Immutable, ordered named stages.
 | `after` | `def after(self, name: str, *add: Stage[Analysis, Step]) -> Pipeline[Analysis, Step]` | A new pipeline with `add` after the stage named `name`; fails when it has no such stage, or a name twice. |
 | `before` | `def before(self, name: str, *add: Stage[Analysis, Step]) -> Pipeline[Analysis, Step]` | A new pipeline with `add` before the stage named `name`; fails when it has no such stage, or a name twice. |
 | `replace` | `def replace(self, name: str, stage: Stage[Analysis, Step]) -> Pipeline[Analysis, Step]` | A new pipeline with `stage` in place of the one named `name`; fails when it has no such stage. |
-| `run` | `def run(self, context: Context[Analysis, Step]) -> None` | Runs each stage over `context`, in order, then draws the context's entries. A stage's failure raises `StageFailedError` (`Stage "<name>" failed`) from the stage's error. |
+| `run` | `def run(self, context: Context[Analysis, Step]) -> None` | Runs each stage over `context`, in order, recording the facts of each that succeeds (`Context.recorded`), then draws the context's entries. A stage's failure raises `StageFailedError` (`Stage "<name>" failed`) from the stage's error. |
 | `stages` | `stages: tuple[Stage[Analysis, Step], ...]` | Its stages, in the order they run. |
 | `without` | `def without(self, name: str) -> Pipeline[Analysis, Step]` | A new pipeline without the stage named `name`; fails when it has no such stage. |
 
@@ -371,7 +385,9 @@ A named stage of a pipeline: an operation over the shared context, run in the pi
 
 | Member | Signature | Description |
 |---|---|---|
-| `__init__` | `def __init__(self, name: str, run: Callable[[Context[Analysis, Step]], None]) -> None` |  |
+| `__init__` | `def __init__(self, name: str, run: Callable[[Context[Analysis, Step]], None], facts: Sequence[Sequence[str]] = ()) -> None` |  |
+| `__post_init__` | `def __post_init__(self) -> None` |  |
+| `facts` | `facts: Sequence[Sequence[str]] = ()` | The facts it writes (docs/contracts/fluency.md), each its path under `data`, such as `("contract", "sealed")`: once it runs, the extraction knows them. A fact no stage that ran records is stated `unrecorded`. |
 | `name` | `name: str` | Its name: the extractor's namespace and its own (`turbo/tasks`), as `stage_names` makes it. |
 | `run` | `run: Callable[[Context[Analysis, Step]], None]` | What it does over the shared context; what it raises fails the run, naming the stage. |
 

@@ -6,7 +6,9 @@
 // generated from, `basisDigest()` names it, and `generations()` reuses a value the runner's generation store already
 // holds for the same declared path and basis, so equal inputs give byte-identical text. An extractor library is a
 // pipeline of named stages sharing a context (`Pipeline`, `Stage`, `Context`), which a team composes with stages of
-// its own; `/extractor/testing` checks such a composition. An api/v0 extractor writes a declaration's `signature` and
+// its own; `/extractor/testing` checks such a composition. Each stage records the facts it writes, and `fluency()`
+// states the extraction's `fluency` and `unrecorded` from those of the stages that ran (docs/contracts/fluency.md).
+// An api/v0 extractor writes a declaration's `signature` and
 // `written` form together with `Written`. Node only.
 //
 // The runner gives a custom extractor run with `node` this module under `@githubnext/projections-sdk/extractor`, so it
@@ -32,6 +34,8 @@ export type {TokenEstimate, TokenSettings} from './extractor/tokens.ts'
 export type {Extraction, ExtractorRequest} from '@githubnext/projections-schemas'
 export type {Data} from './extractor/json.ts'
 export {Context, Graph, Namespace, Pipeline, relationshipId, stageNames} from './extractor/pipeline.ts'
+export {fluency} from './extractor/fluency.ts'
+export type {FactPath, Fluency} from './extractor/fluency.ts'
 export type {Edge, Entry, Node, Relationship, Stage, StageName, StageNames} from './extractor/pipeline.ts'
 export {Written, writtenText} from './extractor/written.ts'
 export type {WrittenFragment, WrittenKind} from './extractor/written.ts'

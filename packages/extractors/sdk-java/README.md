@@ -198,6 +198,13 @@ A team extends it by name: `pipeline.after("acme/read", new Stage<>(…))`,
 a stage the pipeline doesn't have, or would leave it two stages with one name,
 fails before any stage runs.
 
+A stage can name the facts it writes,
+`new Stage<>("acme/sealed", List.of(List.of("contract", "sealed")), step)`, and
+`pipeline.run` returns the facts of the stages that ran.
+`Fluency.state(schema, vocabularies, recorded).stateOn(extraction)` writes the
+extraction's `fluency` and `unrecorded` from them, so a fact of a stage a team
+removes is stated unknown ([fluency](../../../docs/contracts/fluency.md)).
+
 ## Reading on Windows and macOS with Java 17 to 21
 
 Those JDKs have no directory walk that refuses links, so the SDK refuses to read

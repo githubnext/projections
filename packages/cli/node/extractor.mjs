@@ -114,6 +114,8 @@ const messages$1 = {
   extractorFailed: 'The extractor failed',
   /** Said when a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't have. */
   stageMissing: "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}",
+  /** Said when a stage records a path that names no fact of the extraction's schema or the vocabularies it follows. */
+  factUnknown: '{fact} names no fact of {schema} or the vocabularies the extraction follows',
   /** Said when a pipeline has two stages with one name. */
   stageDuplicate: 'the pipeline has two stages named `{name}`; its stages are {stages}',
   /** Said when an extension's extraction lacks an item the built-in's has. */
@@ -150,6 +152,144 @@ const messages$1 = {
   /** Said when a basis part kept verbatim is not a nonempty string of at most the limit. */
   basisVerbatimPart: 'Basis part {name} is kept verbatim, so it must be a nonempty string of at most {maxBasisPartBytes} bytes',
 }
+/** Each fact of the domain schemas and vocabularies (docs/contracts/fluency.md), by owner and then path. */
+const facts = [
+  {
+    owner: 'api/v0',
+    since: 1,
+    path: ['contract'],
+  },
+  {
+    owner: 'api/v0',
+    since: 1,
+    path: ['contract', 'abstract'],
+  },
+  {
+    owner: 'api/v0',
+    since: 1,
+    path: ['contract', 'access'],
+  },
+  {
+    owner: 'api/v0',
+    since: 1,
+    path: ['contract', 'attributes'],
+  },
+  {
+    owner: 'api/v0',
+    since: 1,
+    path: ['contract', 'constraints'],
+  },
+  {
+    owner: 'api/v0',
+    since: 1,
+    path: ['contract', 'declaration'],
+  },
+  {
+    owner: 'api/v0',
+    since: 1,
+    path: ['contract', 'hiddenMembers'],
+  },
+  {
+    owner: 'api/v0',
+    since: 1,
+    path: ['contract', 'native'],
+  },
+  {
+    owner: 'api/v0',
+    since: 1,
+    path: ['contract', 'nonExhaustive'],
+  },
+  {
+    owner: 'api/v0',
+    since: 1,
+    path: ['contract', 'optional'],
+  },
+  {
+    owner: 'api/v0',
+    since: 3,
+    path: ['contract', 'printed'],
+  },
+  {
+    owner: 'api/v0',
+    since: 1,
+    path: ['contract', 'readonly'],
+  },
+  {
+    owner: 'api/v0',
+    since: 1,
+    path: ['contract', 'required'],
+  },
+  {
+    owner: 'api/v0',
+    since: 1,
+    path: ['contract', 'sealed'],
+  },
+  {
+    owner: 'api/v0',
+    since: 1,
+    path: ['contract', 'signatures'],
+  },
+  {
+    owner: 'api/v0',
+    since: 3,
+    path: ['contract', 'signatures', 'parameters', 'type', 'union', 'array'],
+  },
+  {
+    owner: 'api/v0',
+    since: 3,
+    path: ['contract', 'signatures', 'returns', 'union', 'array'],
+  },
+  {
+    owner: 'api/v0',
+    since: 1,
+    path: ['contract', 'source'],
+  },
+  {
+    owner: 'api/v0',
+    since: 1,
+    path: ['contract', 'static'],
+  },
+  {
+    owner: 'api/v0',
+    since: 1,
+    path: ['contract', 'supertypes'],
+  },
+  {
+    owner: 'api/v0',
+    since: 1,
+    path: ['contract', 'term'],
+  },
+  {
+    owner: 'api/v0',
+    since: 1,
+    path: ['contract', 'type'],
+  },
+  {
+    owner: 'api/v0',
+    since: 3,
+    path: ['contract', 'type', 'union', 'array'],
+  },
+  {
+    owner: 'api/v0',
+    since: 3,
+    path: ['contract', 'typeParameters'],
+  },
+  {
+    owner: 'api/v0',
+    since: 1,
+    path: ['contract', 'underlying'],
+  },
+  {
+    owner: 'api/v0',
+    since: 2,
+    path: ['contract', 'value'],
+  },
+  {
+    owner: 'api/v0',
+    since: 1,
+    path: ['contract', 'visibility'],
+  },
+]
 // src/extractor/messages.ts
 /** `value` as JSON, for messages. */
 const quoted = value => JSON.stringify(value) ?? String(value)
@@ -1893,7 +2033,16 @@ function reportFailures() {
   process.on('unhandledRejection', end)
 }
 // src/extractor/result.ts
-const optionalFields = /* @__PURE__ */ new Set(['metadata', 'missingInputs', 'presence', 'presentation', 'vocabularies', 'volatile'])
+const optionalFields = /* @__PURE__ */ new Set([
+  'fluency',
+  'metadata',
+  'missingInputs',
+  'presence',
+  'presentation',
+  'unrecorded',
+  'vocabularies',
+  'volatile',
+])
 const requiredFields = {
   entities: ['kind', 'label'],
   relationships: ['kind', 'from', 'to'],
@@ -4820,6 +4969,7 @@ var Context = class {
   metadata = {}
   startingPoints = /* @__PURE__ */ new Map()
   entriesSealed = false
+  recordedFacts = []
   /** A context for one run over `analysis`, with a graph whose `reserved` namespaces are the extractor's own. */
   constructor(analysis, reserved) {
     this.analysis = analysis
@@ -4865,6 +5015,17 @@ var Context = class {
     this.startingPoints.set(node.id, entry)
     return entry
   }
+  /**
+   * The facts the stages that ran record (`Stage.facts`), in the order they ran: what `fluency()` takes to state the
+   * extraction's `fluency` and `unrecorded`.
+   */
+  get recorded() {
+    return [...this.recordedFacts]
+  }
+  /** Records that a stage that ran writes `facts`: what `Pipeline.run` does for each. @internal */
+  record(facts) {
+    for (const fact of facts) this.recordedFacts.push([...fact])
+  }
   /** The entries added so far. */
   entries() {
     return [...this.startingPoints.values()]
@@ -4900,11 +5061,20 @@ var Pipeline = class Pipeline {
     }
     this.stages = Object.freeze(
       stages.map(stage => {
-        const {name, run} = stage
-        return Object.freeze({
-          name,
-          run: context => run.call(stage, context),
-        })
+        const {name, run, facts} = stage
+        const bound = context => run.call(stage, context)
+        return Object.freeze(
+          facts
+            ? {
+                name,
+                run: bound,
+                facts: Object.freeze(facts.map(fact => Object.freeze([...fact]))),
+              }
+            : {
+                name,
+                run: bound,
+              },
+        )
       }),
     )
   }
@@ -4946,13 +5116,59 @@ var Pipeline = class Pipeline {
    * rejects with `Stage "<name>" failed`, the stage's error as its `cause`.
    */
   async run(context) {
-    for (const stage of this.stages)
+    for (const stage of this.stages) {
       try {
         await stage.run(context)
       } catch (error) {
         throw stageFailure(stage.name, error)
       }
+      if (stage.facts) context.record(stage.facts)
+    }
     context.finish()
+  }
+}
+// src/extractor/fluency.ts
+/** Whether two paths are the same. */
+const same = (a, b) => a.length === b.length && a.every((key, index) => key === b[index])
+/** Orders paths key by key, by UTF-16 code units, as the Engine does: a path before the longer ones it begins. */
+function byPath(a, b) {
+  for (const [index, key] of a.entries()) {
+    const other = b[index]
+    if (other === void 0) return 1
+    else if (key < other) return -1
+    else if (key > other) return 1
+  }
+  return a.length - b.length
+}
+/**
+ * The `fluency` and `unrecorded` an extraction of `schema`, following `vocabularies`, states when its stages recorded
+ * the facts at `recorded` (`Context.recorded`, the facts of the stages that ran): the current level of the schema and
+ * each vocabulary with facts, and every fact of them not recorded. Spread it into `result()`. Nothing when none has
+ * facts. Throws when a recorded path names no fact of them, which a typo would.
+ */
+function fluency(schema, vocabularies = [], recorded = []) {
+  const owners = /* @__PURE__ */ new Set([schema, ...vocabularies])
+  const known = facts.filter(fact => owners.has(fact.owner))
+  for (const path of recorded)
+    if (!known.some(fact => same(fact.path, path)))
+      throw new RangeError(
+        say('factUnknown', {
+          fact: JSON.stringify(path),
+          schema,
+        }),
+      )
+  const levels = {}
+  for (const fact of known) levels[fact.owner] = Math.max(levels[fact.owner] ?? 0, fact.since)
+  if (!Object.keys(levels).length) return {}
+  const unrecorded = []
+  for (const fact of known.toSorted((a, b) => byPath(a.path, b.path))) {
+    const last = unrecorded.at(-1)
+    if (!recorded.some(path => same(fact.path, path)) && !(last && same(last, fact.path))) unrecorded.push([...fact.path])
+  }
+  if (!unrecorded.length) return {fluency: levels}
+  return {
+    fluency: levels,
+    unrecorded,
   }
 }
 // src/extractor/written.ts
@@ -5106,6 +5322,7 @@ export {
   estimateTokens,
   extraction,
   fail,
+  fluency,
   generations,
   log,
   readRequest,

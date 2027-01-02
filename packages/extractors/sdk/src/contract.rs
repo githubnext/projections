@@ -93,6 +93,8 @@ pub mod messages {
     pub const EXTRACTOR_FAILED: &str = "The extractor failed";
     /// Said when a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't have.
     pub const STAGE_MISSING: &str = "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}";
+    /// Said when a stage records a path that names no fact of the extraction's schema or the vocabularies it follows.
+    pub const FACT_UNKNOWN: &str = "{fact} names no fact of {schema} or the vocabularies the extraction follows";
     /// Said when a pipeline has two stages with one name.
     pub const STAGE_DUPLICATE: &str = "the pipeline has two stages named `{name}`; its stages are {stages}";
     /// Said when an extension's extraction lacks an item the built-in's has.
@@ -130,3 +132,153 @@ pub mod messages {
     pub const BASIS_VERBATIM_PART: &str =
         "Basis part {name} is kept verbatim, so it must be a nonempty string of at most {maxBasisPartBytes} bytes";
 }
+
+/// One fact of a domain schema or vocabulary: its owner, the fluency level that added it and its path under `data`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Fact {
+    /// The schema or vocabulary that declares it.
+    pub owner: &'static str,
+    /// The fluency level that added it.
+    pub since: u32,
+    /// Its keys under `data`, passing through lists of values.
+    pub path: &'static [&'static str],
+}
+
+/// Each fact of the domain schemas and vocabularies (docs/contracts/fluency.md), by owner and then path.
+pub const FACTS: &[Fact] = &[
+    Fact {
+        owner: "api/v0",
+        since: 1,
+        path: &["contract"],
+    },
+    Fact {
+        owner: "api/v0",
+        since: 1,
+        path: &["contract", "abstract"],
+    },
+    Fact {
+        owner: "api/v0",
+        since: 1,
+        path: &["contract", "access"],
+    },
+    Fact {
+        owner: "api/v0",
+        since: 1,
+        path: &["contract", "attributes"],
+    },
+    Fact {
+        owner: "api/v0",
+        since: 1,
+        path: &["contract", "constraints"],
+    },
+    Fact {
+        owner: "api/v0",
+        since: 1,
+        path: &["contract", "declaration"],
+    },
+    Fact {
+        owner: "api/v0",
+        since: 1,
+        path: &["contract", "hiddenMembers"],
+    },
+    Fact {
+        owner: "api/v0",
+        since: 1,
+        path: &["contract", "native"],
+    },
+    Fact {
+        owner: "api/v0",
+        since: 1,
+        path: &["contract", "nonExhaustive"],
+    },
+    Fact {
+        owner: "api/v0",
+        since: 1,
+        path: &["contract", "optional"],
+    },
+    Fact {
+        owner: "api/v0",
+        since: 3,
+        path: &["contract", "printed"],
+    },
+    Fact {
+        owner: "api/v0",
+        since: 1,
+        path: &["contract", "readonly"],
+    },
+    Fact {
+        owner: "api/v0",
+        since: 1,
+        path: &["contract", "required"],
+    },
+    Fact {
+        owner: "api/v0",
+        since: 1,
+        path: &["contract", "sealed"],
+    },
+    Fact {
+        owner: "api/v0",
+        since: 1,
+        path: &["contract", "signatures"],
+    },
+    Fact {
+        owner: "api/v0",
+        since: 3,
+        path: &["contract", "signatures", "parameters", "type", "union", "array"],
+    },
+    Fact {
+        owner: "api/v0",
+        since: 3,
+        path: &["contract", "signatures", "returns", "union", "array"],
+    },
+    Fact {
+        owner: "api/v0",
+        since: 1,
+        path: &["contract", "source"],
+    },
+    Fact {
+        owner: "api/v0",
+        since: 1,
+        path: &["contract", "static"],
+    },
+    Fact {
+        owner: "api/v0",
+        since: 1,
+        path: &["contract", "supertypes"],
+    },
+    Fact {
+        owner: "api/v0",
+        since: 1,
+        path: &["contract", "term"],
+    },
+    Fact {
+        owner: "api/v0",
+        since: 1,
+        path: &["contract", "type"],
+    },
+    Fact {
+        owner: "api/v0",
+        since: 3,
+        path: &["contract", "type", "union", "array"],
+    },
+    Fact {
+        owner: "api/v0",
+        since: 3,
+        path: &["contract", "typeParameters"],
+    },
+    Fact {
+        owner: "api/v0",
+        since: 1,
+        path: &["contract", "underlying"],
+    },
+    Fact {
+        owner: "api/v0",
+        since: 2,
+        path: &["contract", "value"],
+    },
+    Fact {
+        owner: "api/v0",
+        since: 1,
+        path: &["contract", "visibility"],
+    },
+];

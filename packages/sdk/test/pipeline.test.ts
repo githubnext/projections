@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {fluency} from '../src/extractor/fluency.ts'
 import {checkedJson} from '../src/extractor/json.ts'
 import {
   Context,
@@ -344,4 +345,21 @@ test('conformance does not add process-wide subject state to callback results', 
   const result = await compose({builtIn: () => document, extend: () => document})
   assert.equal(result.extraction.missingInputs, undefined)
   assert.equal(result.extraction.presence, undefined)
+})
+
+test('a stage left out leaves its facts unrecorded, and a fact the schema lacks fails', async () => {
+  const printed = ['contract', 'printed']
+  const declarations: Stage<object> = {name: 'x/declarations', facts: [['contract', 'sealed']], run: () => undefined}
+  const emit: Stage<object> = {name: 'x/printed', facts: [printed], run: () => undefined}
+  const context = new Context({}, [])
+  await new Pipeline([declarations, emit]).without('x/printed').run(context)
+  assert.deepEqual(context.recorded, [['contract', 'sealed']])
+  const stated = fluency('api/v0', [], context.recorded)
+  assert.deepEqual(stated.fluency, {'api/v0': 3})
+  assert.ok(stated.unrecorded?.some(path => path.join('.') === printed.join('.')))
+  assert.ok(!stated.unrecorded?.some(path => path.join('.') === 'contract.sealed'))
+  assert.deepEqual(fluency('graph/v0', [], []), {})
+  assert.throws(() => fluency('api/v0', [], [['contract', 'nonsense']]), {
+    message: '["contract","nonsense"] names no fact of api/v0 or the vocabularies the extraction follows',
+  })
 })

@@ -143,6 +143,27 @@ def _composition(case):
     return {"value": context.analysis}
 
 
+def _fluency(case):
+    """A fluency case: its stages, each recording its facts, composed and run; what the extraction states of its
+    fluency."""
+    from projections import Context, Pipeline, Stage, fluency
+
+    def stage(given):
+        return Stage(given["name"], lambda _context: None, given.get("facts", ()))
+
+    pipeline = Pipeline(stage(each) for each in case["stages"])
+    for operation, name, *argument in case["operations"]:
+        if operation == "replace":
+            pipeline = pipeline.replace(name, stage(argument[0]))
+        elif operation == "without":
+            pipeline = pipeline.without(name)
+        else:
+            pipeline = getattr(pipeline, operation)(name, *(stage(each) for each in argument[0]))
+    context = Context([])
+    pipeline.run(context)
+    return {"value": fluency(case["schema"], case.get("vocabularies") or [], context.recorded)}
+
+
 def _preservation(case):
     """A preservation case: the harness over the built-in's extraction and the extension's (`again` the second time)."""
     from projections.testing import compose
@@ -309,6 +330,7 @@ FAMILIES = {
     "contract": _contract,
     "tokens": _tokens,
     "composition": _composition,
+    "fluency": _fluency,
     "preservation": _preservation,
     "well-formed": _well_formed,
 }

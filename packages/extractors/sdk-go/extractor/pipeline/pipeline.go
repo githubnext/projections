@@ -22,12 +22,43 @@ import (
 type Stage[State any] struct {
 	Name string
 	Run  func(*State) error
+	// Facts are the facts it writes (docs/contracts/fluency.md), each its path under data, such as
+	// []string{"contract", "sealed"}: once it runs, the extraction knows them, and a state that embeds [Facts] records
+	// them. A fact no stage that ran records is stated unrecorded.
+	Facts [][]string
 	// failure is what's wrong with the composition, for the stage that reports it, which no name finds.
 	failure error
 }
 
 // Pipeline is an ordered list of stages that share a context.
 type Pipeline[State any] []Stage[State]
+
+// Facts records the facts of the stages that ran (Stage.Facts): a library's context embeds it, and Run records each
+// stage's facts on it once the stage runs without failing.
+type Facts struct {
+	recorded [][]string
+}
+
+// Recorded are the facts the stages that ran record, in the order they ran, a fact as often as a stage records it: what
+// extractor.Fluency takes to state the extraction's Fluency and Unrecorded.
+func (f *Facts) Recorded() [][]string {
+	out := make([][]string, 0, len(f.recorded))
+	for _, path := range f.recorded {
+		out = append(out, slices.Clone(path))
+	}
+	return out
+}
+
+func (f *Facts) record(facts [][]string) {
+	for _, path := range facts {
+		f.recorded = append(f.recorded, slices.Clone(path))
+	}
+}
+
+// recorder is a state that embeds Facts.
+type recorder interface {
+	record(facts [][]string)
+}
 
 // say is a shared message (contract.go's) with each {placeholder} filled: pairs holds each placeholder's name and then
 // its value.
@@ -107,14 +138,19 @@ func (p Pipeline[State]) Check() error {
 	return p.duplicate()
 }
 
-// Run checks the composition (Check), then runs each stage over state, in order.
+// Run checks the composition (Check), then runs each stage over state, in order, recording each stage's facts on a state
+// that embeds [Facts] once it runs.
 func (p Pipeline[State]) Run(state *State) error {
 	if err := p.Check(); err != nil {
 		return err
 	}
+	recording, records := any(state).(recorder)
 	for _, stage := range p {
 		if err := stage.Run(state); err != nil {
 			return err
+		}
+		if records {
+			recording.record(stage.Facts)
 		}
 	}
 	return nil

@@ -37,8 +37,13 @@
 //!
 //! A composition that names a stage it doesn't have, or has two stages with one name, fails when it is checked or run,
 //! before any stage runs, with the first such failure: so an earlier stage's error can't hide it.
+//!
+//! A stage names the facts it writes ([`Stage::with_facts`]); [`Pipeline::run`] returns those of the stages that ran,
+//! which [`fluency::state`](crate::fluency::state) turns into the extraction's `fluency` and `unrecorded`
+//! ([fluency](https://github.com/githubnext/projections/blob/main/docs/contracts/fluency.md)).
 
 use crate::contract::messages;
+use crate::fluency::FactPath;
 use crate::say::say;
 use anyhow::{Result, bail};
 use std::marker::PhantomData;
@@ -63,6 +68,9 @@ type Run<S> = dyn for<'c> Fn(&mut <S as State>::At<'c>) -> Result<()>;
 /// One named step of a pipeline.
 pub struct Stage<S: State> {
     pub name: String,
+    /// The facts it writes, each its path under `data`, such as `["contract", "sealed"]`: once it runs, the extraction
+    /// knows them. A fact no stage that ran records is stated `unrecorded`.
+    pub facts: Vec<FactPath>,
     run: Box<Run<S>>,
     /// What's wrong with the composition, for the stage that reports it, which no name finds.
     failure: Option<String>,
@@ -74,9 +82,19 @@ impl<S: State> Stage<S> {
     pub fn new(name: &str, run: impl for<'c> Fn(&mut S::At<'c>) -> Result<()> + 'static) -> Self {
         Stage {
             name: name.to_owned(),
+            facts: Vec::new(),
             run: Box::new(run),
             failure: None,
         }
+    }
+
+    /// This stage, recording that it writes `facts` when it runs: `.with_facts(&[&["contract"], &["contract", "sealed"]])`.
+    pub fn with_facts(mut self, facts: &[&[&str]]) -> Self {
+        self.facts = facts
+            .iter()
+            .map(|path| path.iter().map(|key| (*key).to_owned()).collect())
+            .collect();
+        self
     }
 
     /// Runs it over `state`. Its failure is the extraction's, as it is: an option that isn't valid says so.
@@ -170,10 +188,16 @@ impl<S: State> Pipeline<S> {
         }
     }
 
-    /// Checks the composition ([`Pipeline::check`]), then runs each stage over `state`, in order.
-    pub fn run(&self, state: &mut S::At<'_>) -> Result<()> {
+    /// Checks the composition ([`Pipeline::check`]), then runs each stage over `state`, in order. Returns the facts the
+    /// stages recorded ([`Stage::facts`]), in the order they ran: what [`fluency::state`](crate::fluency::state) takes.
+    pub fn run(&self, state: &mut S::At<'_>) -> Result<Vec<FactPath>> {
         self.check()?;
-        self.0.iter().try_for_each(|stage| stage.run(state))
+        let mut recorded = Vec::new();
+        for stage in &self.0 {
+            stage.run(state)?;
+            recorded.extend(stage.facts.iter().cloned());
+        }
+        Ok(recorded)
     }
 
     /// These stages with `add` inserted before the one named `name`. Without one, the composition fails when it runs,

@@ -308,6 +308,15 @@
       }
     },
     {
+      "name": "factUnknown",
+      "when": "a stage records a path that names no fact of the extraction's schema or the vocabularies it follows",
+      "template": "{fact} names no fact of {schema} or the vocabularies the extraction follows",
+      "placeholders": {
+        "fact": "the path, quoted as JSON, such as `[\"contract\", \"sealed\"]`",
+        "schema": "the extraction's schema"
+      }
+    },
+    {
       "name": "stageDuplicate",
       "when": "a pipeline has two stages with one name",
       "template": "the pipeline has two stages named `{name}`; its stages are {stages}",
@@ -823,6 +832,51 @@
       }
     },
     {
+      "concept": "A stage's facts",
+      "cells": {
+        "typescript": ["Stage.facts"],
+        "python": ["Stage.facts"],
+        "rust": ["Stage::with_facts"],
+        "go": ["pipeline.Stage.Facts"],
+        "dotnet": ["Stage.Facts"],
+        "java": ["Stage.facts()"],
+        "swift": {"gap":"not yet: its extractions state no fluency"},
+        "elixir": {"gap":"not yet: its extractions state no fluency"},
+        "php": {"gap":"not yet: its extractions state no fluency"},
+        "ruby": {"gap":"not yet: its extractions state no fluency"}
+      }
+    },
+    {
+      "concept": "The facts the stages that ran record",
+      "cells": {
+        "typescript": ["Context.recorded"],
+        "python": ["Context.recorded"],
+        "rust": ["Pipeline::run"],
+        "go": ["pipeline.Facts.Recorded()"],
+        "dotnet": ["IRecordsFacts.Recorded"],
+        "java": ["Pipeline.run()"],
+        "swift": {"gap":"not yet: its extractions state no fluency"},
+        "elixir": {"gap":"not yet: its extractions state no fluency"},
+        "php": {"gap":"not yet: its extractions state no fluency"},
+        "ruby": {"gap":"not yet: its extractions state no fluency"}
+      }
+    },
+    {
+      "concept": "State the extraction's fluency",
+      "cells": {
+        "typescript": ["fluency()"],
+        "python": ["fluency()"],
+        "rust": ["fluency::state"],
+        "go": ["Fluency()"],
+        "dotnet": ["Fluency.State()"],
+        "java": ["Fluency.state()"],
+        "swift": {"gap":"not yet: its extractions state no fluency"},
+        "elixir": {"gap":"not yet: its extractions state no fluency"},
+        "php": {"gap":"not yet: its extractions state no fluency"},
+        "ruby": {"gap":"not yet: its extractions state no fluency"}
+      }
+    },
+    {
       "concept": "Check an extension preserves the built-in's items",
       "cells": {
         "typescript": ["compose()"],
@@ -990,7 +1044,12 @@
       "required": false,
       "description": "The extension test harness: what an extension preserves of a built-in's items, and the extractions it reads."
     },
-    {"name":"redaction","required":false,"description":"#1179's shared Redaction utility."}
+    {"name":"redaction","required":false,"description":"#1179's shared Redaction utility."},
+    {
+      "name": "fluency",
+      "required": false,
+      "description": "Fluency (docs/contracts/fluency.md): the facts each stage records, and the extraction's `fluency` and `unrecorded` from them."
+    }
   ],
   "families": [
     {
@@ -1047,6 +1106,12 @@
       "description": "Pipelines of stages and operations on them (before, after, in place of, without); the order the stages run in, or the shared message for a stage the pipeline lacks or has twice."
     },
     {
+      "name": "fluency",
+      "tier": "fluency",
+      "cases": "sdk/fluency.json",
+      "description": "A schema, vocabularies and a pipeline of stages, each recording facts, composed as `composition`'s are and run; the `fluency` and `unrecorded` the extraction states from the facts of the stages that ran, or the shared message for a fact the schema and vocabularies don't declare."
+    },
+    {
       "name": "preservation",
       "tier": "extension-harness",
       "cases": "sdk/preservation.json",
@@ -1058,5 +1123,38 @@
       "cases": "sdk/well-formed.json",
       "description": "An extraction the harness reads, checked against the structure every harness promises: closed fields, number and nesting bounds, missingInputs, and the shape of volatile and presentation declarations; that it is well formed, or the shared message for the first problem, as the Engine finds it first. Generated from the Engine's reading."
     }
+  ],
+  "facts": [
+    {"owner":"api/v0","since":1,"path":["contract"]},
+    {"owner":"api/v0","since":1,"path":["contract","abstract"]},
+    {"owner":"api/v0","since":1,"path":["contract","access"]},
+    {"owner":"api/v0","since":1,"path":["contract","attributes"]},
+    {"owner":"api/v0","since":1,"path":["contract","constraints"]},
+    {"owner":"api/v0","since":1,"path":["contract","declaration"]},
+    {"owner":"api/v0","since":1,"path":["contract","hiddenMembers"]},
+    {"owner":"api/v0","since":1,"path":["contract","native"]},
+    {"owner":"api/v0","since":1,"path":["contract","nonExhaustive"]},
+    {"owner":"api/v0","since":1,"path":["contract","optional"]},
+    {"owner":"api/v0","since":3,"path":["contract","printed"]},
+    {"owner":"api/v0","since":1,"path":["contract","readonly"]},
+    {"owner":"api/v0","since":1,"path":["contract","required"]},
+    {"owner":"api/v0","since":1,"path":["contract","sealed"]},
+    {"owner":"api/v0","since":1,"path":["contract","signatures"]},
+    {
+      "owner": "api/v0",
+      "since": 3,
+      "path": ["contract","signatures","parameters","type","union","array"]
+    },
+    {"owner":"api/v0","since":3,"path":["contract","signatures","returns","union","array"]},
+    {"owner":"api/v0","since":1,"path":["contract","source"]},
+    {"owner":"api/v0","since":1,"path":["contract","static"]},
+    {"owner":"api/v0","since":1,"path":["contract","supertypes"]},
+    {"owner":"api/v0","since":1,"path":["contract","term"]},
+    {"owner":"api/v0","since":1,"path":["contract","type"]},
+    {"owner":"api/v0","since":3,"path":["contract","type","union","array"]},
+    {"owner":"api/v0","since":3,"path":["contract","typeParameters"]},
+    {"owner":"api/v0","since":1,"path":["contract","underlying"]},
+    {"owner":"api/v0","since":2,"path":["contract","value"]},
+    {"owner":"api/v0","since":1,"path":["contract","visibility"]}
   ]
 }

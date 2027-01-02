@@ -87,6 +87,8 @@ export const messages = {
   extractorFailed: "The extractor failed",
   /** Said when a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't have. */
   stageMissing: "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}",
+  /** Said when a stage records a path that names no fact of the extraction's schema or the vocabularies it follows. */
+  factUnknown: "{fact} names no fact of {schema} or the vocabularies the extraction follows",
   /** Said when a pipeline has two stages with one name. */
   stageDuplicate: "the pipeline has two stages named `{name}`; its stages are {stages}",
   /** Said when an extension's extraction lacks an item the built-in's has. */
@@ -122,3 +124,44 @@ export const messages = {
   /** Said when a basis part kept verbatim is not a nonempty string of at most the limit. */
   basisVerbatimPart: "Basis part {name} is kept verbatim, so it must be a nonempty string of at most {maxBasisPartBytes} bytes",
 } as const
+
+/** One fact of a domain schema or vocabulary: its owner, the fluency level that added it and its path under `data`. */
+export interface Fact {
+  /** The schema or vocabulary that declares it. */
+  readonly owner: string
+  /** The fluency level that added it. */
+  readonly since: number
+  /** Its keys under `data`, passing through lists of values. */
+  readonly path: readonly string[]
+}
+
+/** Each fact of the domain schemas and vocabularies (docs/contracts/fluency.md), by owner and then path. */
+export const facts: readonly Fact[] = [
+  {owner: "api/v0", since: 1, path: ["contract"]},
+  {owner: "api/v0", since: 1, path: ["contract","abstract"]},
+  {owner: "api/v0", since: 1, path: ["contract","access"]},
+  {owner: "api/v0", since: 1, path: ["contract","attributes"]},
+  {owner: "api/v0", since: 1, path: ["contract","constraints"]},
+  {owner: "api/v0", since: 1, path: ["contract","declaration"]},
+  {owner: "api/v0", since: 1, path: ["contract","hiddenMembers"]},
+  {owner: "api/v0", since: 1, path: ["contract","native"]},
+  {owner: "api/v0", since: 1, path: ["contract","nonExhaustive"]},
+  {owner: "api/v0", since: 1, path: ["contract","optional"]},
+  {owner: "api/v0", since: 3, path: ["contract","printed"]},
+  {owner: "api/v0", since: 1, path: ["contract","readonly"]},
+  {owner: "api/v0", since: 1, path: ["contract","required"]},
+  {owner: "api/v0", since: 1, path: ["contract","sealed"]},
+  {owner: "api/v0", since: 1, path: ["contract","signatures"]},
+  {owner: "api/v0", since: 3, path: ["contract","signatures","parameters","type","union","array"]},
+  {owner: "api/v0", since: 3, path: ["contract","signatures","returns","union","array"]},
+  {owner: "api/v0", since: 1, path: ["contract","source"]},
+  {owner: "api/v0", since: 1, path: ["contract","static"]},
+  {owner: "api/v0", since: 1, path: ["contract","supertypes"]},
+  {owner: "api/v0", since: 1, path: ["contract","term"]},
+  {owner: "api/v0", since: 1, path: ["contract","type"]},
+  {owner: "api/v0", since: 3, path: ["contract","type","union","array"]},
+  {owner: "api/v0", since: 3, path: ["contract","typeParameters"]},
+  {owner: "api/v0", since: 1, path: ["contract","underlying"]},
+  {owner: "api/v0", since: 2, path: ["contract","value"]},
+  {owner: "api/v0", since: 1, path: ["contract","visibility"]},
+]

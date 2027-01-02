@@ -56,7 +56,16 @@ export interface ExtractionFields extends Partial<
     | undefined
 }
 
-const optionalFields = new Set(['metadata', 'missingInputs', 'presence', 'presentation', 'vocabularies', 'volatile'])
+const optionalFields = new Set([
+  'fluency',
+  'metadata',
+  'missingInputs',
+  'presence',
+  'presentation',
+  'unrecorded',
+  'vocabularies',
+  'volatile',
+])
 const requiredFields = {entities: ['kind', 'label'], relationships: ['kind', 'from', 'to']} as const
 const singular = {entities: 'entity', relationships: 'relationship'} as const
 

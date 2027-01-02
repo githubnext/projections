@@ -160,6 +160,43 @@ final class ExtractorTest {
     }
 
     @Test
+    void statesTheFactsOfADroppedStageUnrecorded() {
+        Stage<Object> sealed = new Stage<>("sealed", List.of(List.of("contract", "sealed")), context -> {});
+        Stage<Object> printed = new Stage<>("printed", List.of(List.of("contract", "printed")), context -> {});
+        List<List<String>> recorded = new Pipeline<>(sealed, printed).without("printed").run(new Object());
+        assertEqual(List.of(List.of("contract", "sealed")), recorded);
+        Fluency stated = Fluency.state("api/v0", List.of(), recorded);
+        assertEqual(java.util.Map.of("api/v0", 3), stated.levels());
+        assertTrue(stated.unrecorded().contains(List.of("contract", "printed")), "the dropped stage's fact");
+        assertTrue(!stated.unrecorded().contains(List.of("contract", "sealed")), "the recorded fact");
+        assertEqual(List.of("contract"), stated.unrecorded().get(0));
+        Extraction extraction = stated.stateOn(new Extraction().schema("api/v0"));
+        assertEqual(JsonNumber.of(3), extraction.fluency().get("api/v0"));
+        assertEqual(stated.unrecorded(), extraction.unrecorded());
+        Fluency none = Fluency.state("graph/v0", List.of(), List.of());
+        assertTrue(none.levels().isEmpty() && none.unrecorded().isEmpty(), "a schema without facts states nothing");
+        Fluency all = Fluency.state("api/v0", List.of(), recordedAll());
+        all.stateOn(extraction);
+        assertEqual(JsonNumber.of(3), extraction.fluency().get("api/v0"));
+        assertTrue(extraction.unrecorded() == null, "stating every fact removes the unrecorded it replaces");
+        none.stateOn(extraction);
+        assertTrue(extraction.fluency() == null, "stating nothing removes the fluency it replaces");
+    }
+
+    /** Every fact of api/v0, as a stage that records them all would. */
+    private static List<List<String>> recordedAll() {
+        return new java.util.ArrayList<>(Fluency.state("api/v0", List.of(), List.of()).unrecorded());
+    }
+
+    @Test
+    void refusesARecordedPathThatNamesNoFact() {
+        IllegalArgumentException unknown = assertThrows(IllegalArgumentException.class,
+                () -> Fluency.state("api/v0", List.of(), List.of(List.of("contract"), List.of("contract", "nonsense"))));
+        assertEqual("[\"contract\",\"nonsense\"] names no fact of api/v0 or the vocabularies the extraction follows",
+                unknown.getMessage());
+    }
+
+    @Test
     void matchesScopeGlobsInLinearTime() {
         String glob = "*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b";
         long start = System.nanoTime();

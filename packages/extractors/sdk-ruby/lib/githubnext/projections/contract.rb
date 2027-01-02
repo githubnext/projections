@@ -106,6 +106,8 @@ module GitHubNext
         # Said when a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't
         # have.
         stage_missing: "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}",
+        # Said when a stage records a path that names no fact of the extraction's schema or the vocabularies it follows.
+        fact_unknown: "{fact} names no fact of {schema} or the vocabularies the extraction follows",
         # Said when a pipeline has two stages with one name.
         stage_duplicate: "the pipeline has two stages named `{name}`; its stages are {stages}",
         # Said when an extension's extraction lacks an item the built-in's has.

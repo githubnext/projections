@@ -7,7 +7,7 @@ from ._messages import _article, _described, _quoted, _say
 from ._subject import _with_subject
 
 # An extraction's optional fields, besides its entities and relationships.
-_OPTIONAL = ("metadata", "missingInputs", "presence", "presentation", "vocabularies", "volatile")
+_OPTIONAL = ("fluency", "metadata", "missingInputs", "presence", "presentation", "unrecorded", "vocabularies", "volatile")
 _PYTHONIC = {"missing_inputs": "missingInputs"}
 _REQUIRED = {
     "entities": (("kind", "label"), "entity"),
@@ -76,7 +76,8 @@ def extraction(entities=(), relationships=(), *, schema=None, **fields):
     `kind`, `from` and `to`. `schema` is the domain schema (default `graph/v0`).
     `fields` adds the extraction's optional `metadata`, `volatile`,
     `presentation`, `vocabularies`, `presence` and `missingInputs` (or
-    `missing_inputs`).
+    `missing_inputs`), and the `fluency` and `unrecorded` that `fluency()`
+    returns.
     When the extractor checked its subject (`request.subject_exists()`,
     `request.subject_matches()`), `presence` is filled in unless given:
     `absent` when none of the anchors exists, which fails if there are items,

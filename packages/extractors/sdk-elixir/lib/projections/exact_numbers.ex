@@ -23,9 +23,21 @@ defmodule Projections.ExactNumbers do
   @spec written(map()) :: map()
   def written(document) do
     document
-    |> update("entities", &items/1)
-    |> update("relationships", &items/1)
+    |> update("entities", fn listed -> items(listed, &fields/1) end)
+    |> update("relationships", fn listed -> items(listed, &fields/1) end)
     |> update("metadata", &fields/1)
+  end
+
+  @doc """
+  `document`, an extraction a writer wrote, as its extractor held it: in its items' `data` and its `metadata`, each
+  value `decoded/1`, never the data or the metadata itself, which isn't a form.
+  """
+  @spec read(map()) :: map()
+  def read(document) do
+    document
+    |> update("entities", fn listed -> items(listed, &decoded_fields/1) end)
+    |> update("relationships", fn listed -> items(listed, &decoded_fields/1) end)
+    |> update("metadata", &decoded_fields/1)
   end
 
   defp update(document, key, write) do
@@ -35,17 +47,22 @@ defmodule Projections.ExactNumbers do
     end
   end
 
-  defp items(listed) when is_list(listed) do
+  defp items(listed, each) when is_list(listed) do
     Enum.map(listed, fn
       %{"data" => data} = item when is_map(data) and not is_struct(data) ->
-        Map.put(item, "data", fields(data))
+        Map.put(item, "data", each.(data))
 
       item ->
         item
     end)
   end
 
-  defp items(other), do: other
+  defp items(other, _each), do: other
+
+  defp decoded_fields(fields) when is_map(fields) and not is_struct(fields),
+    do: Map.new(fields, fn {key, value} -> {key, decoded(value)} end)
+
+  defp decoded_fields(other), do: other
 
   @doc """
   An item's `data` or the `metadata`, `fields`, as `written/1` writes it: each of its values, never `fields` itself,

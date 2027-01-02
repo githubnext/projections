@@ -11,7 +11,7 @@ import * as contract from '../src/extractor/constants/contract.generated.ts'
 import {Context, Pipeline} from '../src/extractor/pipeline.ts'
 import {compose} from '../src/extractor/testing.ts'
 import {estimateTokens, tokenPieces} from '../src/extractor/tokens.ts'
-import {fail, generations, readRequest, request, result, setSummaries, warn} from '../src/extractor.ts'
+import {fail, generations, readRequest, readWritten, request, result, setSummaries, warn} from '../src/extractor.ts'
 import {native} from './native.mjs'
 
 /** How many characters of what a failed tool wrote a failures case's `quote` keeps. */
@@ -44,7 +44,8 @@ async function extract(testCase) {
   for (const warning of testCase.warnings ?? []) warn(warning)
   if (testCase.fail) fail(...testCase.fail)
   const store = testCase.generations ? await generations(request) : undefined
-  if (testCase.result) result(native(testCase.result, store))
+  if (testCase.readWritten) result(readWritten(testCase.readWritten))
+  else if (testCase.result) result(native(testCase.result, store))
   else process.stdout.write(JSON.stringify(checked))
 }
 
@@ -92,13 +93,6 @@ async function preservation(testCase) {
   const extend = () => (++runs > 1 && testCase.again ? testCase.again : testCase.extended)
   const {added} = await compose({builtIn: () => structuredClone(testCase.builtIn), extend: () => structuredClone(extend())})
   return {value: {added}}
-}
-
-/** A well-formed case: the harness over one extraction, as the built-in's and the extension's alike. */
-async function wellFormed(testCase) {
-  const extraction = () => structuredClone(testCase.extraction)
-  await compose({builtIn: extraction, extend: extraction})
-  return {value: {wellFormed: true}}
 }
 
 /** A failures case, run as an extractor runs: its failure report, exit status and stderr. */
@@ -211,7 +205,6 @@ const families = {
       : {value: structuredClone(testCase.value)},
   composition,
   preservation,
-  'well-formed': wellFormed,
   failures,
   result: published,
   contract: testCase => ({value: contract[screaming(testCase.name)] ?? null}),

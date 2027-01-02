@@ -68,7 +68,6 @@ fn answer(input: &str) -> Result<Value> {
         "result" => result::answer(case, CASE),
         "composition" => composition(case),
         "preservation" => harness::preservation(case),
-        "well-formed" => harness::well_formed(case),
         "contract" => contract_value(case["name"].as_str().unwrap_or_default()),
         "tokens" => tokens(case),
         family => bail!("this driver has no family {family}"),
@@ -139,6 +138,11 @@ fn extract(cx: &Context, case: &Value) -> Result<Value> {
     if let Some(failure) = case["fail"].as_array() {
         let summary = failure[0].as_str().unwrap_or_default();
         return Err(fail(summary, failure.get(1).map(diagnostic).transpose()?));
+    }
+    if let Some(written) = case.get("readWritten") {
+        let mut extraction = written.clone();
+        projections_extractor_sdk::numbers::read_written(&mut extraction);
+        return Ok(extraction);
     }
     match case.get("result") {
         Some(result) => extraction(cx, result),

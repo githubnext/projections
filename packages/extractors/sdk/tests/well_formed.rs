@@ -1,9 +1,11 @@
-//! The extractor SDKs' `well-formed` conformance cases (`packages/schemas/fixtures/sdk/well-formed.json`), generated
-//! from the Engine: each case's extraction is read as the Engine reads one (strict JSON, then the extraction), and its
-//! first diagnostic, kind and path, is recorded beside the shared message a harness says for it. The cases cover only
-//! the structure every harness promises: closed fields, number and nesting bounds, `missingInputs`, and the shape of
-//! `volatile` and `presentation`. Schema names, vocabularies, bases, tolerances and what volatile declarations mean are
-//! the Engine's to check, so no case is about them, and a case whose first diagnostic is one fails here.
+//! The well-formed cases (`packages/schemas/fixtures/sdk/well-formed.json`), a test of the Engine's own reading. They
+//! were a family of the extractor SDK conformance suite until the extractor testing proposal took it out
+//! (docs/design/proposals/extractor-testing.md). Each case's extraction is read as the Engine reads one (strict JSON,
+//! then the extraction), and its first diagnostic, kind and path, is recorded beside the shared message for it. The
+//! cases cover only the structure every harness promises: closed fields, number and nesting bounds, `missingInputs`,
+//! and the shape of `volatile` and `presentation`. Schema names, vocabularies, bases, tolerances and what volatile
+//! declarations mean are the Engine's to check, so no case is about them, and a case whose first diagnostic is one
+//! fails here.
 //!
 //! `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-sdk --test well_formed` rewrites the file. Without
 //! it, the test fails when the Engine's first diagnostic for any case is no longer the one the file records.
@@ -451,8 +453,8 @@ fn fixture() -> String {
             format!("    {}", line.replacen(&extraction.to_string(), &text(id, &extraction), 1))
         })
         .collect();
-    let description = "The well-formed family of the extractor SDK conformance suite: an extraction (`extraction`) read as the \
-        SDK's harness reads one, checked against the structure every harness promises: its fields and its items' fields, \
+    let description = "The Engine's reading of an extraction (`extraction`), no longer a family of the extractor SDK \
+        conformance suite (docs/design/proposals/extractor-testing.md), checked against the structure every harness promises: its fields and its items' fields, \
         closed; numbers within the safe integers outside data and metadata (which write any other exactly), and nesting \
         within 50 levels; missingInputs, at most 256 of them, then \
         each in input order a nonblank path of at most 1024 Unicode scalar values without NUL, then no two the same; and \
@@ -467,7 +469,7 @@ fn fixture() -> String {
 }
 
 #[test]
-fn the_sdks_well_formed_cases_are_the_engines_first_diagnostics() {
+fn the_well_formed_cases_are_the_engines_first_diagnostics() {
     let path = ["..", "..", "schemas", "fixtures", "sdk", "well-formed.json"]
         .iter()
         .fold(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")), |path, part| path.join(part));

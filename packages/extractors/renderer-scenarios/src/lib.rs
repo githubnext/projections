@@ -51,3 +51,11 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults)
 }
+
+/// The module a Starlark script loads to compose the built-in (experimental).
+pub use projections_extractor_scenario_catalog::script::SCRIPT_MODULE;
+
+/// The pipeline `script` composes from the `scenario-catalog` library's stages, and its own (experimental).
+pub fn collect_script(cx: &Context, script: &projections_extractor_scenario_catalog::script::Script) -> Result<Value> {
+    projections_extractor_scenario_catalog::script::collect_script(cx, script)
+}

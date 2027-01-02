@@ -12,7 +12,10 @@ export type {StageName, StageNames} from './names.ts'
 export type {Data} from './json.ts'
 
 /** A typed entity drawn by an extractor stage. */
-export interface Node<T extends object = Data> extends Pick<Entity, 'evidence' | 'confidence' | 'previousIds'> {
+export interface Node<T extends object = Data> extends Pick<
+  Entity,
+  'labelFormat' | 'labelParts' | 'evidence' | 'confidence' | 'previousIds'
+> {
   /** Its ID, `<namespace>:<key>`: stable across revisions, since a comparison matches items by ID. */
   readonly id: string
   /** What sort of item it is (`task`, `table`). */
@@ -24,7 +27,10 @@ export interface Node<T extends object = Data> extends Pick<Entity, 'evidence' |
 }
 
 /** A typed relationship before its deterministic ID is assigned. */
-export interface Edge<T extends object = Data> extends Pick<Entity, 'evidence' | 'confidence' | 'previousIds'> {
+export interface Edge<T extends object = Data> extends Pick<
+  Entity,
+  'labelFormat' | 'labelParts' | 'evidence' | 'confidence' | 'previousIds'
+> {
   /** Its ID; `kind:from->to` unless given, which two relationships of one kind between the same items need. */
   readonly id?: string
   /** What sort of relationship it is (`depends-on`). */
@@ -82,29 +88,17 @@ export class Graph {
     if ([edge.kind, edge.from, edge.to].some(value => typeof value !== 'string' || !value.trim())) {
       throw new TypeError('An edge needs a kind and both endpoints')
     }
-    const {id = relationshipId(edge.kind, edge.from, edge.to), kind, from, to, label, data, evidence, confidence, previousIds} = edge
+    const {id = relationshipId(edge.kind, edge.from, edge.to), kind, from, to, label} = edge
+    const fields = givenFields(edge)
     if (typeof id !== 'string' || !id.trim()) throw new TypeError('A relationship needs a nonempty ID')
-    if (data !== undefined) checkData(data)
+    if (fields.data !== undefined) checkData(fields.data)
     if (this.nodes.has(id)) throw new Error(`Entity and relationship share ID ${JSON.stringify(id)}`)
     const existing = this.edges.get(id)
     if (existing && (existing.kind !== kind || existing.from !== from || existing.to !== to)) {
       throw new Error(`Relationship ID ${JSON.stringify(id)} identifies different endpoints or kinds`)
     }
     if (!existing) {
-      this.edges.set(
-        id,
-        structuredClone({
-          id,
-          kind,
-          from,
-          to,
-          ...(label === undefined ? {} : {label}),
-          ...(data === undefined ? {} : {data}),
-          ...(evidence === undefined ? {} : {evidence}),
-          ...(confidence === undefined ? {} : {confidence}),
-          ...(previousIds === undefined ? {} : {previousIds}),
-        }),
-      )
+      this.edges.set(id, structuredClone({id, kind, from, to, ...(label === undefined ? {} : {label}), ...fields}))
     }
   }
 
@@ -138,17 +132,24 @@ function checkNode(node: Node<object>): void {
 }
 
 function copyNode(node: Node<object>): Node {
-  const {id, kind, label, data, evidence, confidence, previousIds} = node
-  if (data !== undefined) checkData(data)
-  return structuredClone({
-    id,
-    kind,
-    label,
-    ...(data === undefined ? {} : {data}),
-    ...(evidence === undefined ? {} : {evidence}),
-    ...(confidence === undefined ? {} : {confidence}),
-    ...(previousIds === undefined ? {} : {previousIds}),
-  })
+  const {id, kind, label} = node
+  const fields = givenFields(node)
+  if (fields.data !== undefined) checkData(fields.data)
+  return structuredClone({id, kind, label, ...fields})
+}
+
+/** The fields an item may leave out that the graph keeps, in the order it writes them after the label. */
+const optionalFields = ['labelFormat', 'labelParts', 'data', 'evidence', 'confidence', 'previousIds'] as const
+type OptionalFields<T extends object = Data> = Pick<Node<T>, (typeof optionalFields)[number]>
+
+/** The optional fields `item` gives, read once each (a getter may back one) and left out when undefined. */
+function givenFields(item: OptionalFields<object>): OptionalFields {
+  const given: Record<string, unknown> = {}
+  for (const name of optionalFields) {
+    const value = item[name]
+    if (value !== undefined) given[name] = value
+  }
+  return given
 }
 
 function compareId(left: {id: string}, right: {id: string}): number {

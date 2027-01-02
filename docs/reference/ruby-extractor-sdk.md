@@ -139,7 +139,7 @@ holds for the same declared path and basis, so equal inputs give byte-identical 
 | Member | Signature | Description |
 |---|---|---|
 | `.new` | `def self.new(values = {})` |  |
-| `.read` | `def self.read(request)` | The generation store's snapshot the request names (`generations.file`, JSON Lines of `{path, basis, value}`), or an empty one: the first run, `--regenerate`, or a runner that keeps no store. Never fails a run over the store: an unreadable snapshot is empty, and a damaged line is skipped, its value generated again. |
+| `.read` | `def self.read(request)` | The generation store's snapshot the request names (`generations.file`, JSON Lines of `{path, basis, value}`), or an empty one: the first run, `--regenerate`, or a runner that keeps no store. Never fails a run over the store: an unreadable snapshot is empty, and a damaged line is skipped, its value generated again. Each value is as its extractor held it, read back from what its writer wrote: an exact number is the number it is. |
 | `#[]` | `def [](path, basis)` | The stored value for a declaration's `path` (its pattern, `*` segments and all) and a basis, or nil. |
 | `#generate` | `def generate(path, basis)` | The stored value for `path` and `basis` when there is one; otherwise the block's, generated now. |
 | `#size` | `def size` | How many values the snapshot holds. |
@@ -165,6 +165,27 @@ optionally an `id` (else `kind:from->to`) and the rest.
 | `#relationships` | `def relationships` | Its relationships, in ID order. |
 | `#reserved` | `attr_reader :reserved` | The namespaces only the extractor's own stages add items in: `draw` refuses them. |
 
+### `HeldNumber`
+
+```ruby
+class HeldNumber
+```
+
+A double's text an exact number held that no `Float` writes (`1e+400`, or more digits than a double has), as
+`Projections.read_written` and a replayed generated value give it: `to_f` is the nearest `Float`, and the
+extraction's writer writes its text back unchanged.
+
+| Member | Signature | Description |
+|---|---|---|
+| `.new` | `def self.new(text)` | The number `text` holds, a double's text in exponent form as an exact number writes it (`1e+400`); any other text raises an `ArgumentError`, since JSON writes it as it is. |
+| `#==` | `def ==(other)` | Whether `other` is a held number with the same text. |
+| `#eql?` | `def ==(other)` | Whether `other` is a held number with the same text. |
+| `#hash` | `def hash` | A hash of the number's text, so held numbers with the same text are one hash key. |
+| `#text` | `attr_reader :text` | The number's text, as the exact number held it. |
+| `#to_f` | `def to_f` | The nearest `Float`, infinite past a double's range. |
+| `#to_json` | `def to_json(*)` | The number, as JSON writes it: its text. |
+| `#to_s` | `def to_s` | The number's text. |
+
 ### `Json`
 
 ```ruby
@@ -179,7 +200,7 @@ array or an object of them; a record as its JSON; a symbol as its name).
 |---|---|---|
 | `.finite` | `def finite(value)` | `value`, failing on a number that isn't finite in it, or a string or member name that isn't Unicode: an escaped lone surrogate (`"\uDC00"`), which Ruby's parser decodes to bytes that aren't UTF-8. |
 | `.generate` | `def generate(value)` | `value` as compact JSON, as the other SDKs write it. |
-| `.jsonable` | `def jsonable(value)` | `value` as plain JSON values: hashes with string keys, arrays, strings, finite numbers, booleans and nil, a record as its JSON and a symbol as its name. A value JSON can't hold raises a `TypeError`, a number it can't a `RangeError`. |
+| `.jsonable` | `def jsonable(value)` | `value` as plain JSON values: hashes with string keys, arrays, strings, finite numbers (a `HeldNumber` included), booleans and nil, a record as its JSON and a symbol as its name. A value JSON can't hold raises a `TypeError`, a number it can't a `RangeError`. |
 | `.member` | `def member(key)` | An object's member name: a string, or a symbol's name. |
 | `.parse` | `def parse(text)` | The value the JSON `text` holds, its objects as hashes with string keys; a `ParseError` says why it isn't one, such as a number too large for a double, which JSON's numbers, finite, never are. |
 | `.plain` | `def plain(value)` | `value` with every object a plain `Hash`: what `parse` gives. |
@@ -352,6 +373,20 @@ def self.normalize(extraction)
 checked and in order of ID, `protocolVersion` and its `schema` filled in, and the optional fields that are nil
 left out. Without a request's subject: `Request#finish` adds that.
 
+### `Projections.read_written`
+
+```ruby
+def self.read_written(written)
+```
+
+The extraction `written` holds, which `Request#write` or another SDK's writer wrote, as its extractor held it: in
+its items' `data` and its `metadata`, each exact number is the number it is (an integer an `Integer`, a double a
+`Float`, or a `HeldNumber` when no `Float` writes its text), and each object escaped with `~` loses one. An
+extractor that replays an extraction reads it with this, so that `Request#write` writes it again as it was. Pass
+the extraction's JSON as `Json.parse` gives it: of a saved document, its `extraction`; of an extractor's output,
+all but its `warnings`. Its `correspondence`, which the runner writes and extractors don't, is left out. A new
+hash: `written` is unchanged.
+
 ### `Projections.relationship_id`
 
 ```ruby
@@ -485,7 +520,7 @@ read, the subject's anchors it checks, the warnings it reports, and the extracti
 | `#trusted?` | `def trusted?` | Whether the run is trusted (`--trust`). |
 | `#warn` | `def warn(warning)` | Reports `warning` about the examined revision without failing: a message, or a hash or `Diagnostic` with a `message` and, where known, its `path` (relative to the project), `line`, `column` and `code`. The extraction is written with it among its `warnings`, which Projections records with the saved extraction's limitations; it also goes to stderr. At most `MAX_WARNINGS` are kept. |
 | `#warnings` | `attr_reader :warnings` | The warnings `warn` reported, at most `MAX_WARNINGS` of them, as `Diagnostic`s. |
-| `#write` | `def write(extraction, io = $stdout)` | Publishes `extraction`, finished, once: to the file the request names in `result` (and only there, so stdout is free for any output), else to `io`, stdout unless given, with the warnings `warn` reported beside it; answers it. More than the runner reads fails with `ExtractorFailedError` instead. |
+| `#write` | `def write(extraction, io = $stdout)` | Publishes `extraction`, finished, once: to the file the request names in `result` (and only there, so stdout is free for any output), else to `io`, stdout unless given, with the warnings `warn` reported beside it; answers it. More than the runner reads fails with `ExtractorFailedError` instead. It is the extraction's writer: in its items' `data` and its `metadata`, a number past JavaScript's safe-integer range (an `Integer`, an integer-valued `Float` or a `HeldNumber`) is an exact number, `{"exactNumber": "<text>"}`, and a real object that looks like one is escaped with `~` ("Exact numbers" in the extractions contract). |
 | `#written?` | `def written?` | Whether `write` published the extraction, or began writing it to stdout. |
 
 ### `RequestError`

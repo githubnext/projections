@@ -2,11 +2,13 @@ package extractor
 
 import (
 	"encoding/json"
+	"reflect"
 	"strconv"
 	"strings"
 )
 
-// The reader for what the exact-number writer (exact.go) wrote: a generated value the generation store replays.
+// The reader for what the exact-number writer (exact.go) wrote: a generated value the generation store replays, and a
+// written extraction ([ReadWritten]).
 
 // heldNumber is a double's text an exact number held that no float64 writes (1e+400, or more digits than a double
 // has), as the reader gives it: encoding/json writes it as that number, and Write writes its text back unchanged.
@@ -67,4 +69,39 @@ func decoded(value any) any {
 		return plain
 	}
 	return value
+}
+
+// ReadWritten reads the extraction text holds, which [Write] or another SDK's writer wrote, as its extractor held it:
+// in its items' Data and its Metadata, each exact number is the number it is, and each object escaped with ~ loses one.
+// Numbers are as [Generate] gives them in an untyped value: a float64 within JavaScript's safe-integer range, and past
+// it a json.Number of its text, or a value that writes its text back when it is a double's text no float64 writes. An
+// extractor that replays an extraction reads it with this, so that [Write] writes it again as it was. text is the
+// extraction's JSON: of a saved document, its extraction; of an extractor's output, all but its warnings.
+func ReadWritten(text []byte) (Extraction, error) {
+	var e Extraction
+	if err := json.Unmarshal(text, &e); err != nil {
+		return Extraction{}, err
+	}
+	for index := range e.Entities {
+		e.Entities[index].Data = decodedFields(e.Entities[index].Data)
+	}
+	for index := range e.Relationships {
+		e.Relationships[index].Data = decodedFields(e.Relationships[index].Data)
+	}
+	e.Metadata = decodedFields(e.Metadata)
+	return e, nil
+}
+
+// decodedFields is each value of fields decoded ([decoded]) with its numbers as Generate gives them ([plainNumbers]),
+// never fields itself: an item's data and the metadata aren't forms.
+func decodedFields(fields map[string]any) map[string]any {
+	if fields == nil {
+		return nil
+	}
+	plain := make(map[string]any, len(fields))
+	for key, value := range fields {
+		plain[key] = decoded(value)
+	}
+	plainNumbers(reflect.ValueOf(plain))
+	return plain
 }

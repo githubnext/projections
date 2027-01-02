@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace GitHubNext.Projections.Extractor;
 
@@ -458,6 +460,25 @@ public static class Extractor
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The extraction <paramref name="written"/> holds, which <see cref="Request.Write"/> or another SDK's writer wrote,
+    /// as its extractor held it: in its items' data and its metadata, each exact number is the number it is (a JSON
+    /// number of its text), and each object escaped with <c>~</c> loses one. An extractor that replays an extraction
+    /// reads it with this, so that it writes it again as it was.
+    /// </summary>
+    /// <param name="written">
+    /// The extraction's JSON: of a saved document, its <c>extraction</c>; of an extractor's output, all but its
+    /// <c>warnings</c>.
+    /// </param>
+    /// <returns>The extraction, a new one: <paramref name="written"/> is unchanged.</returns>
+    public static Extraction ReadWritten(JsonObject written)
+    {
+        ArgumentNullException.ThrowIfNull(written);
+        var extraction = written.Deserialize<Extraction>() ?? throw new JsonException("The written extraction is null");
+        ExactNumbers.Read(extraction);
+        return extraction;
     }
 
     /// <summary>

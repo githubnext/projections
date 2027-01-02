@@ -120,3 +120,31 @@ def _decoded(value):
         if isinstance(key, str) and key.startswith("~") and key.lstrip("~") == _EXACT_NUMBER:
             return {key[1:]: _decoded(inner)}
     return {key: _decoded(item) for key, item in value.items()}
+
+
+def _decoded_fields(fields):
+    """Each value of `fields`, decoded, never `fields` itself: an item's `data` and the `metadata` aren't forms."""
+    return {key: _decoded(value) for key, value in fields.items()} if isinstance(fields, dict) else fields
+
+
+def read_written(written):
+    """The extraction `written` holds, which `result()` or another SDK's writer wrote, as its extractor held it, in the
+    fields `result()` takes: in its items' `data` and its `metadata`, each exact number is the number it is (an integer
+    an `int`, a double a `float`), and each object escaped with `~` loses one. An extractor that replays an extraction
+    reads it with this, so that `result(**read_written(written))` writes it again as it was. Pass the extraction's JSON
+    as a dict: of a saved document, its `extraction`; of an extractor's output, all but its `warnings`. Its
+    `protocolVersion` is left out, as `result()` fills it in. A new dict: `written` is unchanged."""
+
+    def items(listed):
+        if not isinstance(listed, list):
+            return listed
+        return [
+            dict(item, data=_decoded_fields(item["data"])) if isinstance(item, dict) and isinstance(item.get("data"), dict) else item
+            for item in listed
+        ]
+
+    fields = {name: value for name, value in written.items() if name != "protocolVersion"}
+    fields.update(entities=items(written.get("entities", [])), relationships=items(written.get("relationships", [])))
+    if "metadata" in written:
+        fields["metadata"] = _decoded_fields(written["metadata"])
+    return fields

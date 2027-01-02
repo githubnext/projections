@@ -1,6 +1,8 @@
-// The reader for what the exact-number writer (exact-numbers.ts) wrote: a generated value the generation store replays
-// ("Exact numbers" and "Reserved forms" in the extractions contract).
+// The reader for what the exact-number writer (exact-numbers.ts) wrote: a generated value the generation store replays,
+// and a written extraction ("Exact numbers" and "Reserved forms" in the extractions contract).
+import type {Extraction} from '@githubnext/projections-schemas'
 import {exactNumber, HeldNumber, isFields, type Fields} from './exact-numbers.ts'
+import type {BuiltExtraction} from './result.ts'
 
 /** An integer's text as an exact number writes it. */
 const integerText = /^-?(?:0|[1-9]\d*)$/u
@@ -46,4 +48,24 @@ function decodedValue(value: unknown): unknown {
 export function decoded<Value>(value: Value): Value {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- The same value as an extractor holds it: an exact number is a bigint, which JSON's types leave out.
   return decodedValue(value) as Value
+}
+
+/** Each value of `fields`, decoded, never `fields` itself: an item's `data` and the `metadata` aren't forms. */
+const decodedFields = (fields: unknown): unknown =>
+  isFields(fields) ? Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, decodedValue(value)])) : fields
+
+/**
+ * The extraction `written` holds, which `result()` or another SDK's writer wrote, as its extractor held it: in its
+ * items' `data` and its `metadata`, each exact number is the number it is (an integer a `bigint`, a double a `number`),
+ * and each object escaped with `~` loses one. An extractor that replays an extraction reads it with this, so that
+ * `result()` writes it again as it was. Pass the extraction's JSON: of a saved document, its `extraction`; of an
+ * extractor's output, all but its `warnings`. A new extraction: `written` is unchanged.
+ */
+export function readWritten(written: Extraction): BuiltExtraction {
+  const item = <Item extends {readonly data?: unknown}>(given: Item): Item =>
+    isFields(given.data) ? {...given, data: decodedFields(given.data)} : given
+  const output: Fields = {...written, entities: written.entities.map(item), relationships: written.relationships.map(item)}
+  if (isFields(written.metadata)) output.metadata = decodedFields(written.metadata)
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- The same extraction as its extractor held it: an exact number is a bigint, which JSON's types leave out.
+  return output as unknown as BuiltExtraction
 }

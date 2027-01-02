@@ -282,6 +282,19 @@ def read_request(stream=None)
 
 Reads the extractor request from `stream` (default: stdin) and returns it as a `Request`.
 
+### `read_written`
+
+```python
+def read_written(written)
+```
+
+The extraction `written` holds, which `result()` or another SDK's writer wrote, as its extractor held it, in the
+fields `result()` takes: in its items' `data` and its `metadata`, each exact number is the number it is (an integer
+an `int`, a double a `float`), and each object escaped with `~` loses one. An extractor that replays an extraction
+reads it with this, so that `result(**read_written(written))` writes it again as it was. Pass the extraction's JSON
+as a dict: of a saved document, its `extraction`; of an extractor's output, all but its `warnings`. Its
+`protocolVersion` is left out, as `result()` fills it in. A new dict: `written` is unchanged.
+
 ### `relationship_id`
 
 ```python

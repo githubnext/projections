@@ -432,6 +432,18 @@ readRequest(fd?: number): Request
 Reads the extractor request from the file descriptor `fd` (default: stdin) and returns it as a `Request`, failing
 with a clear message when there is none, it isn't JSON or it speaks another protocol version.
 
+### `readWritten`
+
+```ts
+readWritten(written: Extraction): BuiltExtraction
+```
+
+The extraction `written` holds, which `result()` or another SDK's writer wrote, as its extractor held it: in its
+items' `data` and its `metadata`, each exact number is the number it is (an integer a `bigint`, a double a `number`),
+and each object escaped with `~` loses one. An extractor that replays an extraction reads it with this, so that
+`result()` writes it again as it was. Pass the extraction's JSON: of a saved document, its `extraction`; of an
+extractor's output, all but its `warnings`. A new extraction: `written` is unchanged.
+
 ### `Relationship`
 
 ```ts
@@ -865,7 +877,7 @@ One thing wrong with the inputs: where (`inputs.tasks[0]`) and what.
 ### `parseOptions`
 
 ```ts
-parseOptions<Schema extends TSchema>(schema: Schema, inputs: unknown): Static<Schema>
+parseOptions<Schema extends TSchema>(schema: Schema, inputs: unknown): StaticType<[], "Encode", {}, {}, Schema>
 ```
 
 The definition's `inputs` (`request.inputs`) as `schema`'s typed value: each property's `default` filled in, then

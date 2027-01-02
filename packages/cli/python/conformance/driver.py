@@ -143,6 +143,49 @@ def _composition(case):
     return {"value": context.analysis}
 
 
+def _guarantees(case):
+    """A guarantees case (decision 0231): a guarantee's value, or a pipeline whose stages, each a name or `{name, gives,
+    needs, checks}`, record their names as a composition case's do; a guarantee a stage `checks` holds once the stage it
+    names has run."""
+    from projections import Context, Guarantee, Pipeline, Stage, guarantee
+
+    if "guarantee" in case:
+        return {"value": guarantee(*case["guarantee"])}
+
+    def given(spec, value):
+        checked = spec.get("checks", {}).get(value)
+        if checked is None:
+            return value
+        return Guarantee(value, lambda context: checked in context.analysis)
+
+    def stage(spec):
+        spec = {"name": spec} if isinstance(spec, str) else spec
+        name = spec["name"]
+
+        def run(context):
+            if name == "fails":
+                raise RuntimeError("the stage `fails` ran")
+            context.analysis.append(name)
+
+        gives = [given(spec, value) for value in spec.get("gives", [])]
+        return Stage(name, run, gives, spec.get("needs", []))
+
+    pipeline = Pipeline(stage(spec) for spec in case["stages"])
+    for operation, name, *argument in case["operations"]:
+        if operation == "replace":
+            pipeline = pipeline.replace(name, stage(argument[0]))
+        elif operation == "without":
+            pipeline = pipeline.without(name)
+        else:
+            pipeline = getattr(pipeline, operation)(name, *(stage(each) for each in argument[0]))
+    if not case.get("run"):
+        pipeline.check()
+        return {"value": [each.name for each in pipeline.stages]}
+    context = Context([])
+    pipeline.run(context)
+    return {"value": context.analysis}
+
+
 def _preservation(case):
     """A preservation case: the harness over the built-in's extraction and the extension's (`again` the second time)."""
     from projections.testing import compose
@@ -298,6 +341,7 @@ FAMILIES = {
     "contract": _contract,
     "tokens": _tokens,
     "composition": _composition,
+    "guarantees": _guarantees,
     "preservation": _preservation,
 }
 

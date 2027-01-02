@@ -192,6 +192,44 @@ stable across revisions), `kind`, `label` and optionally `data` (a JSON object o
 | `relationships` | `def relationships(self) -> list[dict[str, Any]]` | Its relationships, in ID order. |
 | `reserved` | `reserved: tuple[str, ...]` | The namespaces only the extractor's own stages add items in: `draw` rejects them. |
 
+### `guarantee`
+
+```python
+def guarantee(extractor: str, name: str) -> str
+```
+
+The guarantee `name` of `extractor` (decision 0231): `<extractor>/guarantee/<name>`, so
+`guarantee("typescript-public-api", "internal-stripped")` is `"typescript-public-api/guarantee/internal-stripped"`,
+which never equals a stage's name. Fails, with the SDK contract's words, when either isn't lowercase words joined by
+hyphens, starting with a letter.
+
+### `Guarantee`
+
+```python
+class Guarantee(Generic[Analysis, Step])
+```
+
+A guarantee with a check: once a stage that gives it has run, `check` says whether its promise holds of the
+context, and the run fails, naming the stage, when it doesn't. Give one where the check is cheap and meaningful; a
+stage gives a guarantee without one as its value alone.
+
+| Member | Signature | Description |
+|---|---|---|
+| `__init__` | `def __init__(self, name: str, check: Callable[[Context[Analysis, Step]], bool]) -> None` |  |
+| `check` | `check: Callable[[Context[Analysis, Step]], bool]` | Whether its promise holds of the context, once a stage that gives it has run. |
+| `name` | `name: str` | Its value: its extractor, `/guarantee/` and its name, as `guarantee` makes it. |
+
+### `guarantees`
+
+```python
+def guarantees(extractor: str, **keys: str) -> Any
+```
+
+An extractor's guarantees, to export as constants beside its stage names: each of `keys` under `extractor`, so
+`guarantees("prisma", TABLES_READ="tables-read").TABLES_READ` is `"prisma/guarantee/tables-read"`. Name each for the
+state it promises (`tables-read`, not `tables`), and document what holds once it's given. Fails, with the SDK
+contract's words, on an extractor or name that isn't lowercase words joined by hyphens.
+
 ### `log`
 
 ```python
@@ -254,15 +292,18 @@ An extractor's prefix for the IDs it adds; built-ins reserve their own prefixes.
 class Pipeline(Generic[Analysis, Step])
 ```
 
-Immutable, ordered named stages.
+Immutable, ordered named stages. A composition that names a stage it doesn't have, or has two stages with one
+name, fails when it is composed; one in which a stage needs a guarantee no stage before it gives fails when it is
+checked or run, before any stage runs.
 
 | Member | Signature | Description |
 |---|---|---|
 | `__init__` | `def __init__(self, stages: Iterable[Stage[Analysis, Step]] = ()) -> None` | A pipeline of `stages`, in order; fails when two have one name, before any runs. |
 | `after` | `def after(self, name: str, *add: Stage[Analysis, Step]) -> Pipeline[Analysis, Step]` | A new pipeline with `add` after the stage named `name`; fails when it has no such stage, or a name twice. |
 | `before` | `def before(self, name: str, *add: Stage[Analysis, Step]) -> Pipeline[Analysis, Step]` | A new pipeline with `add` before the stage named `name`; fails when it has no such stage, or a name twice. |
-| `replace` | `def replace(self, name: str, stage: Stage[Analysis, Step]) -> Pipeline[Analysis, Step]` | A new pipeline with `stage` in place of the one named `name`; fails when it has no such stage. |
-| `run` | `def run(self, context: Context[Analysis, Step]) -> None` | Runs each stage over `context`, in order, then draws the context's entries. A stage's failure raises `StageFailedError` (`Stage "<name>" failed`) from the stage's error. |
+| `check` | `def check(self) -> None` | Fails, with the SDK contract's words, when a stage needs a guarantee no stage before it gives: the first such need, in the order the stages run, naming the stage after it that gives it, if one does (decision 0231). An extraction checks it before it reads anything, so no other failure comes first. |
+| `replace` | `def replace(self, name: str, stage: Stage[Analysis, Step]) -> Pipeline[Analysis, Step]` | A new pipeline with `stage` in place of the one named `name`; fails when it has no such stage, or when `stage` doesn't give each guarantee the one it replaces gave. A guarantee `stage` gives without a check keeps every check the replaced stage declares of it, each of which must hold. |
+| `run` | `def run(self, context: Context[Analysis, Step]) -> None` | Checks the pipeline's guarantees (`check`), then runs each stage over `context`, in order, then draws the context's entries. A stage's failure raises `StageFailedError` (`Stage "<name>" failed`) from the stage's error; a guarantee it gives whose check then finds it doesn't hold raises, with the SDK contract's words. |
 | `stages` | `stages: tuple[Stage[Analysis, Step], ...]` | Its stages, in the order they run. |
 | `without` | `def without(self, name: str) -> Pipeline[Analysis, Step]` | A new pipeline without the stage named `name`; fails when it has no such stage. |
 
@@ -367,12 +408,17 @@ def sha256(text: str) -> str
 class Stage(Generic[Analysis, Step])
 ```
 
-A named stage of a pipeline: an operation over the shared context, run in the pipeline's order.
+A named stage of a pipeline: an operation over the shared context, run in the pipeline's order. It may say what
+it requires of earlier stages and what it promises later ones as guarantees (decision 0231): it `needs` one an
+earlier stage `gives`, rather than relying on the order or names of the stages.
 
 | Member | Signature | Description |
 |---|---|---|
-| `__init__` | `def __init__(self, name: str, run: Callable[[Context[Analysis, Step]], None]) -> None` |  |
+| `__init__` | `def __init__(self, name: str, run: Callable[[Context[Analysis, Step]], None], gives: tuple[str \| Guarantee[Analysis, Step], ...] = (), needs: tuple[str, ...] = ()) -> None` |  |
+| `__post_init__` | `def __post_init__(self) -> None` | Keeps what it gives and needs as tuples; fails on a lone guarantee where a list of them belongs. |
+| `gives` | `gives: tuple[str \| Guarantee[Analysis, Step], ...] = ()` | The guarantees it gives the stages after it: each a value, as `guarantee` makes it, or a `Guarantee`, whose check runs once it has run. |
 | `name` | `name: str` | Its name: the extractor's namespace and its own (`turbo/tasks`), as `stage_names` makes it. |
+| `needs` | `needs: tuple[str, ...] = ()` | The values of the guarantees it needs a stage before it to give. |
 | `run` | `run: Callable[[Context[Analysis, Step]], None]` | What it does over the shared context; what it raises fails the run, naming the stage. |
 
 ### `stage_names`

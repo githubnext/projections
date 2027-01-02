@@ -134,6 +134,16 @@ fn init_with_json_prints_what_it_wrote_and_refuses_with_a_code() {
         "{document}"
     );
     assert!(document["prompt"].as_str().unwrap().contains("\"flags\""), "{document}");
+    assert!(document.get("skill").is_none(), "{document}");
+    // With the skill, where it went is a field too.
+    let skilled: Value = serde_json::from_str(&succeed(cli(root, &["init", "--json"]))).unwrap();
+    let placements = skilled["skill"]["placements"].as_array().unwrap();
+    assert!(
+        placements
+            .iter()
+            .any(|placement| placement["path"] == ".agents/skills/projections/SKILL.md" && placement["action"] == "created"),
+        "{skilled}"
+    );
     let again = cli(root, &["init", "flags", "--no-skill", "--json"]);
     let report: Value = serde_json::from_slice(&again.stdout).unwrap();
     assert_eq!(report["error"]["code"], "PROJECTION_EXISTS", "{report}");

@@ -302,6 +302,12 @@ checks for a capability before it passes an option, rather than trying it and
 reading the words it's refused in. A CLI from before this document prints only
 its version, which a script compares with the release each capability came in.
 
+With `notes-file`, `show` and `compare` take `--notes FILE`: they write the
+notes and warnings drawing gives about the pictures, which they also say on
+stderr, as a `projections.notes` document, so a script reads those rather than
+stderr. The warning that the browser's sandbox is off stays on stderr only: the
+caller turned it off.
+
 ## Errors
 
 When a command fails, it writes an error message and next steps to stderr and

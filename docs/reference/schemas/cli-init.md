@@ -15,6 +15,10 @@ definitions into [`packages/schemas/schemas/cli/init/v0.json`](../../../packages
 | `updated` | array of string | Yes | The files it changed. |
 | `kept` | array of string | Yes | The files it left as they were. |
 | `renderer` | string |  | The custom renderer package directory, when it created one. |
+| `skill` | object |  | Where it wrote, linked, kept or removed the agent skill. Absent with `--no-skill`. |
+| `skill.directory` | string | Yes | The skills directory it chose, relative to the repository. |
+| `skill.placements` | array of object | Yes |  |
+| `skill.notes` | array of string | Yes | What it says about where the skill went. |
 | `prompt` | string | Yes | What to ask a coding agent to build the projection (or the parts it added) with. |
 | `text` | string | Yes | What it prints without `--json`, for a person: what it wrote, the next steps and the prompt. |
 

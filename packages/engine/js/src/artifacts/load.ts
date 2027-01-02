@@ -45,7 +45,7 @@ export class ArtifactError extends Error {
 
 /** The error code a comparator runtime's failure carries (`ComparatorRuntimeError.code`), when it has one. */
 const runtimeCode = (error: unknown): string | undefined => {
-  const code = isObject(error) ? error['code'] : undefined
+  const code = isObject(error) ? error.code : undefined
   return typeof code === 'string' ? code : undefined
 }
 

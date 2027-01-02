@@ -454,6 +454,26 @@ export const CliInitSchema = define(
       updated: Type.Array(Type.String(), {description: 'The files it changed.'}),
       kept: Type.Array(Type.String(), {description: 'The files it left as they were.'}),
       renderer: Type.Optional(Type.String({description: 'The custom renderer package directory, when it created one.'})),
+      skill: Type.Optional(
+        Closed(
+          {
+            directory: Type.String({description: 'The skills directory it chose, relative to the repository.'}),
+            placements: Type.Array(
+              Closed({
+                path: Type.String({description: 'Where the skill is, relative to the repository.'}),
+                action: Type.Enum(['created', 'updated', 'unchanged', 'kept', 'linked', 'removed'], {
+                  description: 'What it did there: `removed` is a copy it wrote before, removed so agents see one skill.',
+                }),
+                reason: Type.Optional(Type.String({description: 'Why it kept the file as it was, with `kept`.'})),
+                target: Type.Optional(Type.String({description: 'What the link points to, with `linked`.'})),
+                agents: Type.Array(Type.String(), {description: 'The agents that read it there.'}),
+              }),
+            ),
+            notes: Type.Array(Type.String(), {description: 'What it says about where the skill went.'}),
+          },
+          {description: 'Where it wrote, linked, kept or removed the agent skill. Absent with `--no-skill`.'},
+        ),
+      ),
       prompt: Type.String({description: 'What to ask a coding agent to build the projection (or the parts it added) with.'}),
       text: Type.String({description: 'What it prints without `--json`, for a person: what it wrote, the next steps and the prompt.'}),
     },

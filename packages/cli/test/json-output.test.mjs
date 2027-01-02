@@ -287,8 +287,9 @@ test('the version, init and the notes drawing writes print their documents', asy
   const refused = await run(root, ['init', 'files', '--no-skill', '--json'])
   assert.equal(refused.failed, true)
   assert.equal(conforms('cli/error', refused.stdout).error.code, 'PROJECTION_EXISTS')
-  const created = conforms('cli/init', await ok(root, ['init', 'notes-demo', '--no-skill', '--json']))
+  const created = conforms('cli/init', await ok(root, ['init', 'notes-demo', '--json']))
   assert.ok(created.created.includes('.github/projections/notes-demo/projection.json'), JSON.stringify(created))
+  assert.ok(created.skill.placements.some(placement => placement.action === 'created'), JSON.stringify(created.skill))
   // --notes FILE, beside a page drawing writes without a browser.
   const saved = path.join(root, 'shown.json')
   await writeFile(saved, await ok(root, ['show', head, '-p', 'files', '--json']))

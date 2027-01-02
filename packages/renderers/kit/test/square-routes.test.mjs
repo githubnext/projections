@@ -13,6 +13,7 @@ import {
 } from '../dist/index.js'
 
 const {cornerMorphs} = await import('../dist/graph-transition/corner-morph.js')
+const {squareSpline} = await import('../dist/routes/square-drawing.js')
 
 const down = {x: 0, y: 1}
 const course = (...points) =>
@@ -165,6 +166,36 @@ test('a moving frame copied (as a view change shifts the drawing) reads back wit
   const [drawn, read] = [squareRoute(frame), squareRoute(copy)]
   assert.ok(drawn && read, splinePath(copy))
   assert.equal(read.lead, drawn.lead, 'its lead-in')
+  assert.ok(apart(read.draw(read.corners), copy) < 0.5, `drawn again, it is ${apart(read.draw(read.corners), copy).toFixed(2)} apart`)
+})
+
+test('a jog widening past the narrowest a frame draws as a wave never moves the turn before it in one step', () => {
+  const frame = shift =>
+    squareSpline(
+      [
+        {x: 0, y: 0},
+        {x: 0, y: 100},
+        {x: 100, y: 100},
+        {x: 100, y: 120},
+        {x: 100 + shift, y: 120},
+        {x: 100 + shift, y: 200},
+      ],
+      7,
+      true,
+    )
+  let most = 0
+  for (let shift = 0.5; shift < 3; shift += 0.001) most = Math.max(most, apart(frame(shift), frame(shift + 0.001)))
+  assert.ok(most < 0.1, `a thousandth of a unit wider, the route moves ${most.toFixed(3)}`)
+})
+
+test('a moving frame of a route with two waves, copied, reads back and draws as it did', () => {
+  const [move] = cornerMorphs(
+    course([0, 0], [0, 100], [8, 100], [8, 132], [108, 132], [108, 300]),
+    course([0, 0], [0, 110], [8, 110], [8, 140], [108, 140], [108, 300]),
+  )
+  const copy = move.at(0.5).map(point => ({...point}))
+  const read = squareRoute(copy)
+  assert.ok(read, `read back: ${splinePath(copy)}`)
   assert.ok(apart(read.draw(read.corners), copy) < 0.5, `drawn again, it is ${apart(read.draw(read.corners), copy).toFixed(2)} apart`)
 })
 

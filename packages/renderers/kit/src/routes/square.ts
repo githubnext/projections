@@ -51,6 +51,9 @@ const drawings: Record<string, (corners: readonly Point[]) => Spline | undefined
   // A frame of a move, drawn the standard way, and copied (moved with the view, say).
   standard: corners => squareSpline(corners, arrowHeadReach),
   'standard-unled': corners => squareSpline(corners, 0),
+  // A frame of a move of a route drawn with gentle waves at rest, which draws its narrow jogs as waves, copied.
+  'standard-waves': corners => squareSpline(corners, arrowHeadReach, true),
+  'standard-waves-unled': corners => squareSpline(corners, 0, true),
 }
 
 export {isDrawnSquare} from './drawn-square.js'
@@ -88,8 +91,11 @@ function readSquare(route: Spline): SquareRoute | undefined {
   return undefined
 }
 
-/** The drawings that draw a narrow jog as one gentle wave (`smoothRoute`), whose moving frames draw it so too. */
-const waving = new Set(['smooth', 'smooth-unled'])
+/**
+ * The drawings that draw a narrow jog as one gentle wave (`smoothRoute`, and a frame of its move), whose moving frames
+ * draw it so too.
+ */
+const waving = new Set(['smooth', 'smooth-unled', 'standard-waves', 'standard-waves-unled'])
 
 /**
  * A frame of a route drawn as `drawing` at rest: its corners drawn the kit's standard way (`squareSpline`), its jogs

@@ -7,8 +7,8 @@ defmodule Projections.ScopeGlob.Parser do
   alias Projections.ScopeGlob.Nesting
 
   # The deepest that alternatives may nest: the runner's matcher holds globset 0.4.22's limit, which refuses a glob
-  # whose groups nest 100 deep. Every group counts, even one whose branches write nothing (`{}`, `{,}`).
-  @max_alternates_depth 99
+  # whose groups nest 101 deep. Every group counts, even one whose branches write nothing (`{}`, `{,}`).
+  @max_alternates_depth 100
 
   @doc false
   @spec parse(String.t()) :: [term()] | :unparsed

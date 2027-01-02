@@ -20,6 +20,6 @@ extension ScopeGlob {
     }
 
     /// The deepest that alternatives may nest: the runner's matcher holds globset 0.4.22's limit, which refuses a glob
-    /// whose groups nest 100 deep. Every group counts, even one whose branches write nothing (`{}`, `{,}`).
-    static let maxAlternatesDepth = 99
+    /// whose groups nest 101 deep. Every group counts, even one whose branches write nothing (`{}`, `{,}`).
+    static let maxAlternatesDepth = 100
 }

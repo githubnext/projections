@@ -2,21 +2,21 @@
 //! hints and configuration globs, and the `repository.declaredScope` a request carries): the `globset` crate with
 //! `literal_separator`, `*` and `?` within a path segment and `**` across them.
 //!
-//! globset 0.4.22 refuses, as it parses, a glob whose alternatives (`{a,b}`) nest 100 deep, empty groups included; and
-//! globset writes a glob as a regular expression, and when that expression nests deeper than its regex parser takes,
-//! globset 0.4.21 panics as it compiles a single glob's matcher, rather than failing. So these check a glob before
-//! globset parses it, and again before it compiles: [`glob`] and [`matcher`] refuse one that nests too deep, and
-//! [`or_literal`] takes it as the path it names, which only that path matches. The runner holds globset 0.4.22's limit
-//! whichever version it builds with, so its answers don't change when it takes that version.
+//! globset 0.4.22 refuses, as it parses, a glob whose alternatives (`{a,b}`) nest 101 deep, past 100, empty groups
+//! included; and globset writes a glob as a regular expression, and when that expression nests deeper than its regex
+//! parser takes, globset 0.4.21 panics as it compiles a single glob's matcher, rather than failing. So these check a
+//! glob before globset parses it, and again before it compiles: [`glob`] and [`matcher`] refuse one that nests too
+//! deep, and [`or_literal`] takes it as the path it names, which only that path matches. The runner holds globset
+//! 0.4.22's limit whichever version it builds with, so its answers don't change when it takes that version.
 
 use anyhow::{Result, bail};
 use globset::{Glob, GlobBuilder, GlobMatcher};
 
 /// The deepest that alternatives (`{a,b}`) may nest in a glob: globset 0.4.22 refuses, as it parses, one whose groups
-/// nest 100 deep. Every group counts, as globset counts them, even one whose branches write nothing (`{}`, `{,}`); a `{`
+/// nest 101 deep. Every group counts, as globset counts them, even one whose branches write nothing (`{}`, `{,}`); a `{`
 /// within a class or escaped is a literal. Every extractor SDK's port of the runner's scope globs holds the same limit,
 /// and the `scope-globs` conformance cases check it.
-pub const MAX_ALTERNATES_DEPTH: usize = 99;
+pub const MAX_ALTERNATES_DEPTH: usize = 100;
 
 /// The deepest a glob's regular expression may nest: regex-syntax's limit, which globset's regex compiler keeps. A class,
 /// a repetition or a sequence inside alternatives nests a level more, so a glob within [`MAX_ALTERNATES_DEPTH`] can still
@@ -217,7 +217,7 @@ mod tests {
         let error = super::glob(&glob).unwrap_err().to_string();
         assert!(error.contains("past 250 levels"), "{error}");
         let error = super::glob(&nested(MAX_ALTERNATES_DEPTH + 1)).unwrap_err().to_string();
-        assert!(error.contains("nest 100 deep, and may nest 99 deep at most"), "{error}");
+        assert!(error.contains("nest 101 deep, and may nest 100 deep at most"), "{error}");
         assert!(super::matcher(&format!("{}x{}", "{a".repeat(83), ",b}".repeat(83))).is_some());
     }
 }

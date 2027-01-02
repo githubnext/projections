@@ -14,9 +14,9 @@ final class ScopeGlobParser
 {
     /**
      * The deepest that alternatives may nest: the runner's matcher holds globset 0.4.22's limit, which refuses a glob
-     * whose groups nest 100 deep. Every group counts, even one whose branches write nothing (`{}`, `{,}`).
+     * whose groups nest 101 deep. Every group counts, even one whose branches write nothing (`{}`, `{,}`).
      */
-    private const MAX_ALTERNATES_DEPTH = 99;
+    private const MAX_ALTERNATES_DEPTH = 100;
 
     /** The glob's tokens as globset parses them, each a list of a kind and its parts. */
     private array $branches = [[]];

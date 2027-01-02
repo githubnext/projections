@@ -150,10 +150,10 @@ internal static partial class ScopeGlob
     {
         /// <summary>
         /// The deepest that alternatives may nest: the runner's matcher holds globset 0.4.22's limit, which refuses a
-        /// glob whose groups nest 100 deep. Every group counts, even one whose branches write nothing (<c>{}</c>,
+        /// glob whose groups nest 101 deep. Every group counts, even one whose branches write nothing (<c>{}</c>,
         /// <c>{,}</c>).
         /// </summary>
-        private const int MaxAlternatesDepth = 99;
+        private const int MaxAlternatesDepth = 100;
 
         private readonly List<string> _characters = Characters(glob);
         private readonly List<List<Token>> _branches = [[]];

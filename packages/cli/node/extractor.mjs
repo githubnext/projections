@@ -592,7 +592,7 @@ function parse(glob) {
     else if (character === '*') star(parser)
     else if (character === '[') push(characterClass(bump, peek))
     else if (character === '{') {
-      if (alternates.length >= 99) throw new Unparsed()
+      if (alternates.length >= 100) throw new Unparsed()
       alternates.push(branches.length)
       branches.push([])
     } else if (character === '}') {

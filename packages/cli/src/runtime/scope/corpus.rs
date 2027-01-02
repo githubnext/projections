@@ -319,8 +319,8 @@ fn at_the_limit(sequences: usize) -> (usize, usize) {
 fn fixture() -> String {
     let deepest = projections_extractor_sdk::runner_globs::MAX_ALTERNATES_DEPTH;
     // The expression `(?-u)^…$` is a sequence, a level, around what the groups write: 3 levels for each sequence group
-    // and 2 for each `{a,` group, around the innermost branch's. So with 99 groups, s sequence groups and an innermost
-    // branch that nests n deep compile while 1 + 3s + 2(99 - s) + n, or 199 + s + n, is 250 at most.
+    // and 2 for each `{a,` group, around the innermost branch's. So with 100 groups, s sequence groups and an innermost
+    // branch that nests n deep compile while 1 + 3s + 2(100 - s) + n, or 201 + s + n, is 250 at most.
     let generated = [
         deeply_nested(),
         nested_alternatives("alternatives-nested-as-deep-as-they-compile", "{a,", deepest),
@@ -338,96 +338,96 @@ fn fixture() -> String {
         // `{a{a…x,b}…,b}`: sequence groups alone, three levels a group around `ax`'s one, so 83 compile and 84 don't.
         nested_expression("sequences-in-groups-nested-as-deep-as-they-compile", "x", (83, 0)),
         nested_expression("sequences-in-groups-nested-too-deep-name-only-themselves", "x", (84, 0)),
-        // `[!a]*`: a class then a star, a sequence of two items nesting three levels, so 48 sequence groups compile and
-        // 49 don't.
+        // `[!a]*`: a class then a star, a sequence of two items nesting three levels, so 46 sequence groups compile and
+        // 47 don't.
         nested_expression(
             "a-class-and-a-star-in-groups-nested-as-deep-as-they-compile",
             "[!a]*",
-            at_the_limit(48),
+            at_the_limit(46),
         ),
         nested_expression(
             "a-class-and-a-star-in-groups-nested-too-deep-name-only-themselves",
             "[!a]*",
-            at_the_limit(49),
+            at_the_limit(47),
         ),
-        // A class of one byte nests a level, so 50 sequence groups compile; one of a character past ASCII is a class of
-        // its bytes, which nests two, so 50 don't.
+        // A class of one byte nests a level, so 48 sequence groups compile; one of a character past ASCII is a class of
+        // its bytes, which nests two, so 48 don't.
         nested_expression(
             "a-class-of-a-byte-in-groups-nested-as-deep-as-they-compile",
             "[b]",
-            at_the_limit(50),
+            at_the_limit(48),
         ),
         nested_expression(
             "a-class-of-a-wide-character-in-groups-nested-too-deep-names-only-itself",
             "[é]",
-            at_the_limit(50),
+            at_the_limit(48),
         ),
         // `**/x`: a leading `**/` is a group of an alternation of a sequence holding a star, four levels, in a sequence
-        // with `x`, so 46 sequence groups compile and 47 don't.
+        // with `x`, so 44 sequence groups compile and 45 don't.
         nested_expression(
             "a-recursive-prefix-in-groups-nested-as-deep-as-it-compiles",
             "**/x",
-            at_the_limit(46),
+            at_the_limit(44),
         ),
         nested_expression(
             "a-recursive-prefix-in-groups-nested-too-deep-names-only-itself",
             "**/x",
-            at_the_limit(47),
+            at_the_limit(45),
         ),
-        // `b/**`: a trailing `/**` is a slash then a star, in a sequence with `b`, so 49 sequence groups compile and 50
+        // `b/**`: a trailing `/**` is a slash then a star, in a sequence with `b`, so 47 sequence groups compile and 48
         // don't.
         nested_expression(
             "a-recursive-suffix-in-groups-nested-as-deep-as-it-compiles",
             "b/**",
-            at_the_limit(49),
+            at_the_limit(47),
         ),
         nested_expression(
             "a-recursive-suffix-in-groups-nested-too-deep-names-only-itself",
             "b/**",
-            at_the_limit(50),
+            at_the_limit(48),
         ),
-        // `/**`: a trailing `/**` alone is still two items, a slash then a star, so 49 sequence groups compile and 50
+        // `/**`: a trailing `/**` alone is still two items, a slash then a star, so 47 sequence groups compile and 48
         // don't.
         nested_expression(
             "a-recursive-suffix-alone-in-groups-nested-as-deep-as-it-compiles",
             "/**",
-            at_the_limit(49),
+            at_the_limit(47),
         ),
         nested_expression(
             "a-recursive-suffix-alone-in-groups-nested-too-deep-names-only-itself",
             "/**",
-            at_the_limit(50),
+            at_the_limit(48),
         ),
         // `b/**/x`: a middle `/**/` is a group of an alternation of a sequence holding a star, four levels, in a
-        // sequence with `b` and `x`, so 46 sequence groups compile and 47 don't. Inside a single-branch group,
-        // `{b/**/x}`, which nests a level more in place of one `{a,` group's two, 47 compile and 48 don't.
+        // sequence with `b` and `x`, so 44 sequence groups compile and 45 don't. Inside a single-branch group,
+        // `{b/**/x}`, which nests a level more in place of one `{a,` group's two, 45 compile and 46 don't.
         nested_expression(
             "a-recursive-separator-in-groups-nested-as-deep-as-it-compiles",
             "b/**/x",
-            at_the_limit(46),
+            at_the_limit(44),
         ),
         nested_expression(
             "a-recursive-separator-in-groups-nested-too-deep-names-only-itself",
             "b/**/x",
-            at_the_limit(47),
+            at_the_limit(45),
         ),
         nested_expression(
             "a-recursive-separator-in-a-group-nested-as-deep-as-it-compiles",
             "{b/**/x}",
-            (47, deepest - 48),
+            (45, deepest - 46),
         ),
         nested_expression(
             "a-recursive-separator-in-a-group-nested-too-deep-names-only-itself",
             "{b/**/x}",
-            (48, deepest - 49),
+            (46, deepest - 47),
         ),
-        // `{b/**,{}}`: the empty branch writes nothing, so the innermost group holds no alternation and 52 sequence
-        // groups around 45 `{a,` groups compile, at both limits; charging it an alternation level would put them past
+        // `{b/**,{}}`: the empty branch writes nothing, so the innermost group holds no alternation and 50 sequence
+        // groups around 48 `{a,` groups compile, at both limits; charging it an alternation level would put them past
         // the expression's, and its empty group still counts toward the alternatives'.
         nested_expression(
             "a-group-with-an-empty-branch-in-groups-nested-as-deep-as-it-compiles",
             "{b/**,{}}",
-            (52, deepest - 54),
+            (50, deepest - 52),
         ),
     ];
     let lines: Vec<String> = CORPUS

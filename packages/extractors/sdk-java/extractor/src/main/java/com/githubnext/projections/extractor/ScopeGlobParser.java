@@ -13,9 +13,9 @@ import java.util.List;
 final class ScopeGlobParser {
     /**
      * The deepest that alternatives may nest: the runner's matcher holds globset 0.4.22's limit, which refuses a glob
-     * whose groups nest 100 deep. Every group counts, even one whose branches write nothing ({@code {}}, {@code {,}}).
+     * whose groups nest 101 deep. Every group counts, even one whose branches write nothing ({@code {}}, {@code {,}}).
      */
-    private static final int MAX_ALTERNATES_DEPTH = 99;
+    private static final int MAX_ALTERNATES_DEPTH = 100;
 
     private final List<String> characters = new ArrayList<>();
     private final List<List<Token>> branches = new ArrayList<>();

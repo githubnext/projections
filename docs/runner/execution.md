@@ -459,7 +459,7 @@ matching file or directory added later is in scope, and everything below names
 those paths (`repository.scope`, a sparse workspace, `check`'s copy and the
 cache key), whichever SDK an extractor bundles. A directory a glob matches holds
 everything in it, as `packages/features/**/tasker/trigger` does. A glob that
-matches nothing reads nothing. Alternatives (`{a,b}`, `{}`) nest 99 deep at
+matches nothing reads nothing. Alternatives (`{a,b}`, `{}`) nest 100 deep at
 most, and a glob's regex 250 levels: the runner refuses a deeper one in a
 definition, and SDKs match one in `repository.declaredScope` as its path alone.
 

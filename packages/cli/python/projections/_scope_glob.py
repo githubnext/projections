@@ -11,8 +11,8 @@ _GLOB_CHARACTERS = frozenset("*?[{")
 _COVERING_ENDINGS = ("/**/*", "/**", "/*")
 
 # The deepest that alternatives may nest: the runner's matcher holds globset 0.4.22's limit, which refuses a glob whose
-# groups nest 100 deep. Every group counts, even one whose branches write nothing (`{}`, `{,}`).
-_MAX_ALTERNATES_DEPTH = 99
+# groups nest 101 deep. Every group counts, even one whose branches write nothing (`{}`, `{,}`).
+_MAX_ALTERNATES_DEPTH = 100
 
 # The deepest a glob's regular expression may nest: regex-syntax's limit, which the runner's matcher keeps. It counts a
 # level for each group, alternation, sequence of more than one item, repetition and bracketed class, and for a class's

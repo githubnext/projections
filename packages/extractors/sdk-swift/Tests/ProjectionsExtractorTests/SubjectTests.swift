@@ -91,15 +91,15 @@ import Testing
     }
 
     @Test func matchesDeeplyNestedAlternativesAsTheRunnersMatcherDoes() {
-        // Every group counts, even one that writes nothing: 99 deep compile, as the runner's do; one deeper matches
+        // Every group counts, even one that writes nothing: 100 deep compile, as the runner's do; one deeper matches
         // only itself, as a path, however deep, without a deep tree or a deep stack.
         let empty = { (depth: Int) in
             String(repeating: "{", count: depth) + String(repeating: "}", count: depth) + "x"
         }
-        #expect(ScopeGlob.withinDeclared([empty(99)], "x"))
-        #expect(!ScopeGlob.withinDeclared([empty(99)], "y"))
-        #expect(ScopeGlob.matcher(empty(100)) == nil)
-        #expect(!ScopeGlob.withinDeclared([empty(100)], "x"))
+        #expect(ScopeGlob.withinDeclared([empty(100)], "x"))
+        #expect(!ScopeGlob.withinDeclared([empty(100)], "y"))
+        #expect(ScopeGlob.matcher(empty(101)) == nil)
+        #expect(!ScopeGlob.withinDeclared([empty(101)], "x"))
         let deepest = empty(200_000)
         let elapsed = ContinuousClock().measure {
             #expect(!ScopeGlob.withinDeclared([deepest], "x"))
@@ -111,11 +111,11 @@ import Testing
         let nested = { (depth: Int) in
             String(repeating: "{a,", count: depth) + "x" + String(repeating: "}", count: depth)
         }
-        #expect(ScopeGlob.withinDeclared([nested(99)], "a"))
-        #expect(ScopeGlob.withinDeclared([nested(99)], "x"))
-        #expect(ScopeGlob.matcher(nested(100)) == nil)
-        #expect(!ScopeGlob.withinDeclared([nested(100)], "a"))
-        #expect(ScopeGlob.withinDeclared([nested(100)], nested(100)))
+        #expect(ScopeGlob.withinDeclared([nested(100)], "a"))
+        #expect(ScopeGlob.withinDeclared([nested(100)], "x"))
+        #expect(ScopeGlob.matcher(nested(101)) == nil)
+        #expect(!ScopeGlob.withinDeclared([nested(101)], "a"))
+        #expect(ScopeGlob.withinDeclared([nested(101)], nested(101)))
     }
 
     @Test func takesTheRepositorysRootAsAScopeHoldingEveryPath() {

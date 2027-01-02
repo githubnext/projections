@@ -3,7 +3,8 @@
 An extraction is the snapshot an extractor produces for a single revision. Every
 extraction includes `protocolVersion: 0`, a domain `schema`, `entities`, and
 `relationships`, along with optional `volatile`, `presentation`,
-`missingInputs`, `presence`, and `metadata` fields; `failure` and `warnings` are
+`missingInputs`, `presence`, `metadata`, `fluency` and `unrecorded` (which facts
+it knows; see [fluency](fluency.md)) fields; `failure` and `warnings` are
 reserved for what the extractor protocol carries beside an extraction (see
 [failures and warnings](extractors.md#failures-and-warnings)) and are never its
 fields. The seven domain schemas are `graph/v0`, `dag/v0`, `treemap/v0`,
@@ -33,12 +34,6 @@ normalized extraction. If an extraction declares no vocabularies, it remains
 valid and its `data` stays open. Domain schemas and vocabularies only type the
 `data` fields that built-in renderers and comparators inspect; see the
 [schema reference](../reference/schemas/README.md) for the full list.
-
-An extraction can also state its `fluency`, the level of each schema and
-vocabulary it follows that it understands, and list the facts it didn't record
-in `unrecorded`, for the whole run or, on an entity or relationship, for one
-item. Together they say which facts each side of a comparison knows, so a fact
-missing on one side is never ambiguous; see [fluency](fluency.md).
 
 Every entity carries `id`, `kind`, and `label`, plus optional `labelFormat` or
 `labelParts` (see [Label formats](#label-formats)), `data`, `previousIds`,

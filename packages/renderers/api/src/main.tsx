@@ -1,5 +1,6 @@
 import '@githubnext/projections-renderer-kit/react.css'
 import './styles.css'
+import './compatibility.css'
 import {mountRenderer} from '@githubnext/projections-renderer-kit/react'
 import {ApiView} from './view.js'
 import {apiFacts, apiNouns} from './summary.js'

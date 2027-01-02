@@ -506,6 +506,157 @@ test('a long list draws each nested row on one line, closer together', async ({p
   expect(long).toBeLessThan(short * 0.75)
 })
 
+test('a list is as dense, and its name column as wide, in the Changes scope as in All, so a switch resizes no row', async ({page}) => {
+  // Forty unchanged declarations, one with a long name, and one that changes: All draws them all, Changes only the last.
+  const unchanged = [
+    ...Array.from({length: 40}, (_, index) => declaration(`same${index}`, `same${index}(): void`)),
+    declaration('aLongDeclarationNameThatSetsTheNameColumn', 'aLongDeclarationNameThatSetsTheNameColumn(): void'),
+  ]
+  const was = extraction('api/v0', [...unchanged, declaration('hello', 'hello(): string')])
+  const now = extraction('api/v0', [...unchanged, declaration('hello', 'hello(name: string): string')])
+  const drawn = async (changesOnly: boolean) => {
+    const renderer = await openRenderer(page, {
+      renderer: 'api',
+      before: was,
+      after: now,
+      filter: {query: '', changesOnly, ids: null, scope: null},
+    })
+    const name = renderer.frame.locator('[data-entity-id="hello"] .api-declaration-name')
+    await expect(name).toBeVisible()
+    const list = renderer.frame.locator('.api-declarations').filter({has: name})
+    const fontOf = (scope: string) =>
+      list.evaluate((element, inside) => {
+        const found = element.querySelector(
+          `:scope > ${inside} .api-declaration-head :is([data-projections-identifier], .api-compact-name)`,
+        )
+        return found ? getComputedStyle(found).fontSize : undefined
+      }, scope)
+    return {
+      density: await list.getAttribute('data-density'),
+      nameWidth: (await name.boundingBox())?.width,
+      sizers: await renderer.frame.locator('.api-name-sizer').count(),
+      rowFont: await fontOf('.api-declaration'),
+      sizerFont: await fontOf('.api-name-sizers > .api-name-sizer'),
+      lastIsSizer: await list.evaluate(element => element.lastElementChild?.classList.contains('api-name-sizers') ?? false),
+    }
+  }
+  const all = await drawn(false)
+  const changes = await drawn(true)
+  expect(all.density, 'All lists 42 rows: compact').toBe('compact')
+  expect(changes.density, 'compact in the Changes scope too').toBe('compact')
+  expect(Math.abs((changes.nameWidth ?? 0) - (all.nameWidth ?? Number.NaN)), 'the name column as wide').toBeLessThan(0.5)
+  expect(all.sizers, 'All draws every name itself').toBe(0)
+  expect(changes.sizerFont, 'a hidden name is set as the compact rows set theirs').toBe(changes.rowFont)
+  expect(changes.lastIsSizer, 'the last of its list is what it draws (`:last-child`), never a hidden name').toBe(false)
+})
+
+test("past the list's limit, a section All doesn't draw at all sizes its name column by its own rows in Changes", async ({page}) => {
+  // 500 routes, the last of them changed, then one unchanged function: All's limit leaves the whole function section out.
+  const routes = Array.from({length: 500}, (_, index) => declaration(`GET /r${String(index).padStart(3, '0')}`, 'handler', 'route'))
+  const lone = declaration('aFunctionNameLongEnoughToRead', 'aFunctionNameLongEnoughToRead(): void')
+  const was = extraction('api/v0', [...routes, lone])
+  const now = extraction('api/v0', [...routes.slice(0, -1), declaration('GET /r499', 'changedHandler', 'route'), lone])
+  const renderer = await openRenderer(page, {
+    renderer: 'api',
+    before: was,
+    after: now,
+    filter: {query: '', changesOnly: true, ids: null, scope: null},
+  })
+  const name = renderer.frame.locator(`[data-entity-id="${lone.id}"] .api-declaration-name`)
+  await expect(name).toBeVisible()
+  // Its own column, as wide as its name, not collapsed to nothing.
+  expect((await name.boundingBox())?.width ?? 0, 'its name column holds its name').toBeGreaterThan(100)
+})
+
+test("switching from Changes to All, the hidden names that size the column take none of the leaving folds' fades", async ({page}) => {
+  // 450 unchanged declarations before one that changes: Changes folds them into one fold and draws 450 hidden names.
+  const unchanged = Array.from({length: 450}, (_, index) => declaration(`a${String(index).padStart(3, '0')}`, 'a(): void'))
+  const was = extraction('api/v0', [...unchanged, declaration('zz', 'zz(): void')])
+  const now = extraction('api/v0', [...unchanged, declaration('zz', 'zz(x: number): void')])
+  const renderer = await openRenderer(page, {
+    renderer: 'api',
+    before: was,
+    after: now,
+    filter: {query: '', changesOnly: true, ids: null, scope: null},
+  })
+  await expect(renderer.frame.locator('.pk-fold')).toBeVisible()
+  // Watch for the fold drawn leaving, which fades out where it was, from the moment the switch starts.
+  await renderer.frame.locator('body').evaluate(body => {
+    new MutationObserver(() => {
+      // Drawn leaving, not a hidden stand-in for its old place (which the layer holds for every block it held).
+      const fold = [...body.querySelectorAll('[data-projections-glide-ghosts] .pk-fold')].some(
+        ghost => getComputedStyle(ghost).display !== 'none',
+      )
+      if (fold) body.dataset.foldLeaving = ''
+    }).observe(body, {childList: true, subtree: true})
+  })
+  await renderer.filter({query: '', changesOnly: false, ids: null, scope: null})
+  await expect(renderer.frame.locator('body'), 'the fold fades out where it was').toHaveAttribute('data-fold-leaving', '')
+})
+
+test("past the list's limit, a route All draws for its changed part sizes the name column itself", async ({page}) => {
+  // 501 unchanged operations, the last with a parameter that changes: All's limit keeps that operation for its part.
+  const operations = Array.from({length: 501}, (_, index) => ({
+    ...declaration(`operation:${String(index).padStart(3, '0')}`, 'handler()', 'operation'),
+    label: `GET /r${String(index).padStart(3, '0')}`,
+  }))
+  const document = (type: string) =>
+    extraction(
+      'api/v0',
+      [...operations, {...declaration('parameter:filter', `query filter?: ${type}`, 'parameter'), label: 'filter'}],
+      [{id: 'contains:filter', kind: 'contains', from: 'operation:500', to: 'parameter:filter'}],
+    )
+  const renderer = await openRenderer(page, {
+    renderer: 'api',
+    before: document('string'),
+    after: document('number'),
+    comparisonMode: 'diff',
+    filter: {query: '', changesOnly: false, ids: null, scope: null},
+  })
+  await expect(renderer.frame.locator('[data-entity-id="operation:500"]')).toBeVisible()
+  // All draws every name it sizes by itself: no hidden copies, and none of its rows left out of the column.
+  expect(await renderer.frame.locator('.api-name-sizer').count(), 'All draws no hidden names').toBe(0)
+  expect(await renderer.frame.locator('[data-entity-id="operation:500"][data-unsized]').count(), 'its name sizes the column').toBe(0)
+})
+
+test("past the list's limit, a name the Changes scope keeps but All doesn't draw leaves the name column as it is", async ({page}) => {
+  // 500 unchanged rows first, then a change, a long unchanged name and a change: All draws both changes and 498 of the
+  // rest, so not the long name; the Changes scope keeps it, alone between the two changes.
+  const long = 'bLongUnchangedNameThatAllLeavesOutPastItsLimit'
+  const leading = Array.from({length: 500}, (_, index) => declaration(`a${String(index).padStart(3, '0')}`, 'a(): void'))
+  const was = extraction('api/v0', [
+    ...leading,
+    declaration('b0', 'b0(): void'),
+    declaration(long, `${long}(): void`),
+    declaration('c0', 'c0(): void'),
+  ])
+  const now = extraction('api/v0', [
+    ...leading,
+    declaration('b0', 'b0(x: number): void'),
+    declaration(long, `${long}(): void`),
+    declaration('c0', 'c0(x: number): void'),
+  ])
+  const width = async (changesOnly: boolean) => {
+    const renderer = await openRenderer(page, {
+      renderer: 'api',
+      before: was,
+      after: now,
+      filter: {query: '', changesOnly, ids: null, scope: null},
+    })
+    const name = renderer.frame.locator('[data-entity-id="b0"] .api-declaration-name')
+    await expect(name).toBeVisible()
+    return {
+      width: (await name.boundingBox())?.width,
+      kept: await renderer.frame.locator(`[data-entity-id="${long}"]`).count(),
+    }
+  }
+  const all = await width(false)
+  const changes = await width(true)
+  expect(all.kept, 'All leaves the long name out, past its limit').toBe(0)
+  expect(changes.kept, 'the Changes scope keeps it').toBe(1)
+  expect(Math.abs((changes.width ?? 0) - (all.width ?? Number.NaN)), 'the name column as wide').toBeLessThan(0.5)
+})
+
 test('a compact name wraps where its row has room, and is a density cut only where wrapping would grow a one-line row', async ({page}) => {
   const prefix = 'Aspire.Hosting.Redis.RedisBuilderExtensions'
   const long = (name: string) => `${prefix}.${name}(IResourceBuilder<RedisCommanderResource>, Int32?, CancellationToken)`
@@ -574,6 +725,83 @@ test('a compact name wraps where its row has room, and is a density cut only whe
   await page.setViewportSize({width: 1240, height: 900})
   await expect(name('tall')).not.toHaveAttribute('data-projections-cut')
   await expect(name('flat')).toHaveAttribute('data-projections-cut', 'density')
+})
+
+test("a compact name sets the declaration's own name apart after what contains it; cut to one line, what contains it gives way first", async ({
+  page,
+}) => {
+  const container = 'anUnreasonablyLongContainerNameThatTakesMoreThanTheWholeNameColumnOnItsOwnAndThenSomeMore'
+  const surface = extraction(
+    'api/v0',
+    [
+      {...declaration(container, 'object', 'schema'), label: container},
+      ...Array.from({length: 35}, (_, index) => ({
+        ...declaration(`${container} field${index}`, `field${index}: string`, 'property'),
+        label: `field${index}`,
+      })),
+      // A name of its own wider than a phone's cell, in one unbreakable segment.
+      {...declaration(`${container} ${'x'.repeat(80)}`, 'long: string', 'property'), label: 'x'.repeat(80)},
+    ],
+    [
+      ...Array.from({length: 35}, (_, index) => ({
+        id: `c${index}`,
+        kind: 'contains',
+        from: container,
+        to: `${container} field${index}`,
+        confidence: 'authoritative' as const,
+      })),
+      {id: 'long', kind: 'contains', from: container, to: `${container} ${'x'.repeat(80)}`, confidence: 'authoritative' as const},
+    ],
+  )
+  await page.setViewportSize({width: 1280, height: 900})
+  const renderer = await openRenderer(page, {renderer: 'api', extraction: surface})
+  const button = renderer.frame.locator(`[data-entity-id="${container} field3"] .api-leaf-name`)
+  await expect(button).toBeVisible()
+  const parts = () =>
+    button.evaluate(element => {
+      const box = (selector: string) => element.querySelector(selector)?.getBoundingClientRect()
+      const [leaf, held] = [element.querySelector<HTMLElement>('.api-leaf'), element.querySelector<HTMLElement>('.api-container')]
+      const cell = element.closest('.api-declaration-name')?.getBoundingClientRect()
+      return {
+        text: element.textContent,
+        leafWhole: leaf ? leaf.scrollWidth <= leaf.clientWidth : false,
+        containerCut: held ? held.scrollWidth > held.clientWidth : false,
+        containerFirst: (box('.api-container')?.left ?? Number.NaN) < (box('.api-leaf')?.left ?? Number.NaN),
+        nameMuted: held ? getComputedStyle(held).color !== getComputedStyle(leaf ?? held).color : false,
+        inCell: cell ? element.getBoundingClientRect().right <= cell.right + 1 : false,
+        lines: Math.round(element.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(element).lineHeight)),
+      }
+    })
+  // One line beside a one-line signature: what contains it first, muted and cut, then its own name whole, inside its cell.
+  await expect(button).toHaveAttribute('data-projections-cut', 'density')
+  expect(await parts()).toEqual({
+    text: `${container}.field3`,
+    leafWhole: true,
+    containerCut: true,
+    containerFirst: true,
+    nameMuted: true,
+    inCell: true,
+    lines: 1,
+  })
+  // Cut at its start inside its own box, what contains it is never drawn before the button's start either.
+  expect(await renderer.measure('clipping')).toEqual([])
+  // Stacked under its name in a narrow frame, the row has room: it wraps, nothing cut.
+  await page.setViewportSize({width: 390, height: 900})
+  await expect(button).not.toHaveAttribute('data-projections-cut')
+  const narrow = await parts()
+  expect(narrow).toMatchObject({containerCut: false, inCell: true})
+  expect(narrow.lines).toBeGreaterThan(1)
+  // Its own name and what contains it are two values: the line between them breaks no word.
+  expect(await renderer.measure('textBreaks')).toEqual([])
+  // A name of its own wider than the cell stays inside it (its segment ends in an ellipsis, whole in its title).
+  const long = renderer.frame.locator(`[data-entity-id="${container} ${'x'.repeat(80)}"] .api-leaf-name`)
+  expect(
+    await long.evaluate(element => {
+      const cell = element.closest('.api-declaration-name')?.getBoundingClientRect()
+      const drawn = [element, ...element.querySelectorAll('.api-leaf, .api-leaf .pk-breakable')]
+      return cell ? drawn.every(part => part.getBoundingClientRect().right <= cell.right + 1) : false
+    }),
+  ).toBe(true)
 })
 
 test("a focus on a declaration past the list's limit opens on the declaration that contains it", async ({page}) => {

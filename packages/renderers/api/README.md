@@ -25,7 +25,9 @@ noun for them when it has one. It counts the rows it is drawn from (the kit's
 `Group` `count`); past the 500-row limit it reads how many it draws of how many
 the section holds (`500 of 600`). A section exists only when it has
 declarations. The Changes scope folds within a section, never across two, and
-the 500-row limit and the compact density apply to the whole list.
+the 500-row limit and the compact density apply to the whole list: the Changes
+scope is as dense as All, with name and status columns as wide, so a switch
+between them never resizes a row.
 
 An MCP server's surface (`metadata.ecosystem: "mcp"`, from `mcp-server`, or
 declarations that are all `tool`, `prompt`, `resource` and `resource-template`
@@ -55,14 +57,19 @@ it differs from the label; in a list of more than 30 rows, rows are compact and
 a nested declaration is named by its qualified name alone, from its package down
 (a package or module, by `contract.declaration`, written by its own name, the
 last segment of its import path before any `/vN`, or as many last segments as
-tell apart packages of the same own name: `client/dynamic`, `server/dynamic`).
-It wraps (`BreakableText`) where its row is taller than a line anyway, its
-signature wrapping or stacked under it; only a row that would otherwise be one
-line keeps it to one line, cut at its start by CSS (the button runs right to
-left around its left-to-right text, so its ellipsis is at its left) and marked
-as a density cut (`name-fit.ts`: the list measures all its rows at once and
-marks the cuts in place, so a long list isn't redrawn). Its whole name is its
-tooltip. A path prefix every route shares on whole segments
+tell apart packages of the same own name: `client/dynamic`, `server/dynamic`). A
+name in code that ends in its label sets the label apart (`leaf-name.ts`): what
+contains the declaration, muted, then its own name in the foreground
+(`ledgerkit.Entry.` then `memo`), so a row reads as its qualified name while the
+names that tell rows apart stand out, and no row repeats its container in full
+color. It wraps (`BreakableText`) where its row is taller than a line anyway,
+its signature wrapping or stacked under it; only a row that would otherwise be
+one line keeps it to one line, cut at its start by CSS (the button, or each part
+of a split name, runs right to left around its left-to-right text, so its
+ellipsis is at its left; what contains the name gives way before the name) and
+marked as a density cut (`name-fit.ts`: the list measures all its rows at once
+and marks the cuts in place, so a long list isn't redrawn). Its whole name is
+its tooltip. A path prefix every route shares on whole segments
 (`sharedRoutePrefix`) is shown once on the Routes section and left out of each
 compact route's name; a required prefix that is a route's whole path isn't
 shared. The prefix is the revision shown's (After in the diff), so an unchanged

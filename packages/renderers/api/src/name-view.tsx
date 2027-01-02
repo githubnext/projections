@@ -4,18 +4,22 @@ import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, labelRuns, runsFormat, type LabelRun} from '@githubnext/projections-renderer-sdk/presentation'
 import {BreakableText, HttpMethod, LabelText} from '@githubnext/projections-renderer-kit/react'
 import {alignedRuns, runsFrom} from './label-slices.js'
+import {leafName} from './leaf-name.js'
 
 /**
  * A declaration's name, the button that selects it: its compact row's `qualified` name, else its `label`, cut at its end
  * where its column is too narrow; either keeps its label's declared runs (`rowNames`, `alignedRuns`), so a label in words is set in
  * words in a list of any length. A compact row shows `shown` of its name (from its package down, without its section's
- * route prefix: `rowNames`), which wraps onto as many lines as it needs, broken where the kit's
+ * route prefix: `rowNames`). A name in code that ends in its label sets that label apart: what contains the declaration,
+ * muted, then its own name in the foreground (`ledgerkit.Entry.` then **`memo`**, `leafName`), so a row reads as its
+ * qualified name while the names that tell rows apart stand out. It wraps onto as many lines as it needs, broken where the kit's
  * `BreakableText` breaks data text (after `.` and `, `, before a camelCase word or an argument list's `(`), unless its
  * row would otherwise be one line: there `useNameCuts` marks it a density cut, which the stylesheet draws on one line,
- * cut at its start so its end, where names differ, stays. Its markup is the same either way, so which one a row draws,
+ * cut at its start so its end, where names differ, stays (a split name gives up what contains it first, and its own
+ * name only once that is gone). Its markup is the same either way, so which one a row draws,
  * which follows its layout (the width a comparison's status column leaves it), never changes its text or paint, and
  * an unchanged row reads the same in every comparison. Its text is its accessible name, so what it shows is what a
- * voice command says to select it; its whole name is its tooltip, a long segment's too (`BreakableText`'s `title`).
+ * voice command says to select it (a split name's is its qualified name, `ledgerkit.Entry.memo`); its whole name is its tooltip, a long segment's too (`BreakableText`'s `title`).
  *
  * A route's name (`method`, `routeMethod`) leads with its method in the kit's pill (`HttpMethod`), beside the button
  * rather than in it, so a name cut at its start never cuts the method; the button shows its path, and is named by the
@@ -107,6 +111,21 @@ function NameButton({
   const naming = labelledBy === undefined ? {} : {id: pathId, 'aria-labelledby': labelledBy}
   const inCode = runsFormat(runs) === 'code'
   const text = runs.map(run => run.text).join('')
+  // A compact name in code, other than a route's path, sets the declaration's own name apart from what contains it.
+  const split = qualified !== undefined && inCode && labelledBy === undefined ? leafName(text, entity.label) : undefined
+  if (qualified !== undefined && split) {
+    return (
+      <button type="button" className="entity-link api-compact-name api-leaf-name" title={qualified} {...select} onClick={onClick}>
+        {/* Two values, each code of its own: a line may break between them, never inside either but where code breaks. */}
+        <span className="api-container" {...identifier}>
+          <BreakableText text={`${split.container}${split.separator}`} title={qualified} />
+        </span>
+        <span className="api-leaf" {...identifier}>
+          <BreakableText text={split.leaf} title={qualified} />
+        </span>
+      </button>
+    )
+  }
   if (qualified !== undefined) {
     return (
       <button

@@ -8,6 +8,25 @@ its box: the item jumps when its box crosses to its new place in one frame, both
 its sides along the way it moves, so an arrow whose end sweeps past its start
 (which stops its box's near side there in a frame) still moves.
 
+## One motion
+
+A switch between All and Changes is one change of view, so what moves, resizes,
+arrives and leaves does it as one choreographed motion, never as several played
+one after another (a glide that finishes before a separate resize or reflow
+begins). Separate motions read as several changes, take longer, and often move
+an item one way and then back. Staggering inside the one motion is fine where it
+helps the change read, such as waiting for room to open between cards before
+additions fade in; parts may start, end and ease differently. Nothing moves or
+resizes by a jump in one frame, which breaks the viewer's sense of which item is
+which.
+
+- Prefer layouts whose sizes don't depend on the scope. The API list takes its
+  density and column widths from the whole list, so a switch resizes no row.
+- A size that must change across a switch changes on the switch's own clock,
+  within the one motion, not as a phase after it.
+- Review a switch by recording it at real speed and looking for both failures: a
+  one-frame jump, and a second motion that starts after the first has settled.
+
 ## The page glides by default
 
 The kit's shell measures the page as the host's new scope arrives and, once the

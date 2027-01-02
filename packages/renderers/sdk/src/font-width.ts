@@ -20,11 +20,15 @@ export interface BundledTextStyle {
 
 const graphemes = new Intl.Segmenter(undefined, {granularity: 'grapheme'})
 /**
- * A grapheme drawn wide: East Asian Wide or Fullwidth, or an emoji (a pictograph, a flag's regional indicators, or one
- * presented as emoji: a keycap).
+ * A grapheme drawn wide: an emoji (a pictograph, a flag's regional indicators, or one presented as emoji: a keycap), or a
+ * character Unicode's East Asian Width (UAX #11) gives as Wide or Fullwidth. By block: Hangul Jamo and its extension A;
+ * the angle brackets; CJK radicals and symbols, kana, bopomofo, enclosed CJK and the CJK ideographs through Yi; Hangul
+ * syllables; compatibility ideographs; vertical, compatibility and small forms; fullwidth forms; ideographic symbols;
+ * Tangut and Khitan; the kana supplements and Nushu; Tai Xuan Jing; the enclosed ideographic supplement; and the
+ * supplementary ideographic planes.
  */
 const wide =
-  /[\p{Extended_Pictographic}\p{Regional_Indicator}\uFE0F\u20E3\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6\u{20000}-\u{3FFFD}]/u
+  /[\p{Extended_Pictographic}\p{Regional_Indicator}\uFE0F\u20E3\u1100-\u115F\uA960-\uA97F\u2329\u232A\u2E80-\u303E\u3041-\u3247\u3250-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE10-\uFE19\uFE30-\uFE6B\uFF01-\uFF60\uFFE0-\uFFE6\u{16FE0}-\u{16FFF}\u{17000}-\u{18DFF}\u{1AFF0}-\u{1B2FF}\u{1D300}-\u{1D356}\u{1F200}-\u{1F248}\u{20000}-\u{3FFFD}]/u
 const decoded = new Map<string, Int8Array>()
 const digit = /^\d$/u
 

@@ -3,6 +3,7 @@ import type {Affected} from './affected.ts'
 import {TOOLS} from './invocation.ts'
 import {cliBinary, unmet} from './needs.ts'
 import {linkProblems} from './links.ts'
+import {messageCatalogsGate} from './message-catalogs-gate.ts'
 import {decisionProblems} from './decisions.ts'
 import {ecosystemGates} from './ecosystem-gates.ts'
 import {affectedCrates, serdeJsonGate} from './rust-gates.ts'
@@ -133,14 +134,8 @@ export const gates: Gate[] = [
   {
     name: 'font-metrics',
     fast: true,
-    description:
-      "The bundled faces' generated metrics are current, and the renderer SDK measures with them as the fonts shape text (npm run check:font-metrics)",
-    plan: context => {
-      if (!existsSync(join(context.root, 'packages/renderers/sdk/dist/presentation.js'))) {
-        return {skip: 'needs the built renderer SDK: npm run tools -- build packages/renderers/sdk'}
-      }
-      return {commands: [npm('run', '--silent', 'check:font-metrics')]}
-    },
+    description: "The bundled faces' generated metrics are current with the fonts and the generator (npm run check:font-metrics)",
+    plan: () => ({commands: [npm('run', '--silent', 'check:font-metrics')]}),
     fix: 'npm run font-metrics',
   },
   {
@@ -313,7 +308,21 @@ export const gates: Gate[] = [
         ? {skip: 'no crate, notices or release target changed'}
         : {commands: [npm('run', '--silent', 'check:notices')]},
   },
+  {
+    name: 'font-shaping',
+    description:
+      'The renderer SDK measures text with the bundled metrics within half a pixel of the fonts as fontkit shapes it (npm run check:font-shaping)',
+    // It measures with the built renderer SDK.
+    after: ['build'],
+    plan: context => {
+      if (!existsSync(join(context.root, 'packages/renderers/sdk/dist/presentation.js'))) {
+        return {skip: 'needs the built renderer SDK: npm run tools -- build packages/renderers/sdk'}
+      }
+      return {commands: [npm('run', '--silent', 'check:font-shaping')]}
+    },
+  },
   serdeJsonGate,
+  messageCatalogsGate,
   {
     name: 'comparators',
     description: 'Comparator files and docs examples against the schema and the rules interpreter (npm run check:comparators)',

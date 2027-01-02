@@ -6,6 +6,10 @@ test('a character the faces lack takes a fallback width: wide for an emoji or CJ
   const style = {face: 'sans', size: 10}
   assert.equal(bundledTextWidth('🚀', style), 12.5)
   assert.equal(bundledTextWidth('漢', style), 12.5)
+  // Wide beyond the common CJK blocks too: Tangut, archaic kana, Hangul Jamo extension A, a small form, a fullwidth letter.
+  for (const character of ['\u{17000}', '\u{1B000}', '\uA960', '\uFE50', '\uFF21']) {
+    assert.equal(bundledTextWidth(character, {face: 'mono', size: 10}), 12.5, character.codePointAt(0)?.toString(16))
+  }
   // A keycap is one grapheme, measured once.
   assert.equal(bundledTextWidth('1️⃣', style), 12.5)
   assert.ok(bundledTextWidth('ก', style) > bundledTextWidth('i', style))

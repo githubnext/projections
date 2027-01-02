@@ -1,5 +1,5 @@
 // The generated font metrics against the fonts themselves: `bundledTextWidth`, which sums them, measures labels as
-// fontkit shapes them (npm run check:font-metrics runs it, on the built renderer SDK).
+// fontkit shapes them (npm run check:font-shaping runs it, on the built renderer SDK).
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import test from 'node:test'

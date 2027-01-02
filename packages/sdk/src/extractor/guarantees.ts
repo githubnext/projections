@@ -58,9 +58,10 @@ function unmetNeed<Analysis, Step>(stage: Stage<Analysis, Step>, need: string, g
 }
 
 /**
- * `stage`, in place of `replaced`: each guarantee it gives without a check keeps `replaced`'s, so a wrapper that skips
- * the stage it wraps is still found out. Throws, with the SDK contract's words, when it doesn't give each guarantee
- * `replaced` gave.
+ * `stage`, in place of `replaced`: each guarantee it gives without a check keeps each check `replaced` declares of it,
+ * all of which must hold, so a wrapper that skips the stage it wraps is still found out. Throws, with the SDK contract's
+ * words, when it doesn't give each guarantee `replaced` gave. The stage's own fields are kept, and `run` is called on it,
+ * so a stage that's an instance of a class keeps its methods and its `this`.
  */
 export function kept<Analysis, Step>(replaced: Stage<Analysis, Step>, stage: Stage<Analysis, Step>): Stage<Analysis, Step> {
   const gives = new Set((stage.gives ?? []).map(valueOf))
@@ -68,8 +69,25 @@ export function kept<Analysis, Step>(replaced: Stage<Analysis, Step>, stage: Sta
   if (dropped !== undefined) {
     throw new Error(say('guaranteeDropped', {stage: stage.name, replaced: replaced.name, guarantee: dropped}))
   }
-  const checks = new Map((replaced.gives ?? []).flatMap(given => (typeof given === 'string' ? [] : [[given.name, given] as const])))
-  return {...stage, gives: (stage.gives ?? []).map(given => (typeof given === 'string' ? (checks.get(given) ?? given) : given))}
+  const checks = (name: GuaranteeName): Guarantee<Analysis, Step>[] =>
+    (replaced.gives ?? []).flatMap(given => (typeof given !== 'string' && given.name === name ? [given] : []))
+  const keep = (given: GuaranteeName | Guarantee<Analysis, Step>): GuaranteeName | Guarantee<Analysis, Step> => {
+    if (typeof given !== 'string') {
+      return given
+    }
+    const held = checks(given)
+    if (held.length === 0) {
+      return given
+    } else {
+      return checked(given, (context: Context<Analysis, Step>) => held.every(each => each.check(context)))
+    }
+  }
+  return {
+    name: stage.name,
+    run: context => stage.run(context),
+    gives: (stage.gives ?? []).map(keep),
+    ...(stage.needs === undefined ? {} : {needs: stage.needs}),
+  }
 }
 
 /**

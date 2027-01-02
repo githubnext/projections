@@ -329,6 +329,13 @@ test('under stripInternal, what only an @internal export statement exports is no
   assert.deepEqual([...stripped].toSorted(), ['Inner', 'both', 'kept'])
   const kept = ids(await extract(t, files(false), {printed: false}))
   assert.deepEqual([...kept].toSorted(), ['Inner', 'aliased', 'both', 'kept', 'local', 'named', 'space', 'starred'])
+  // A stage in place of strip-internal that skips it breaks the guarantee it keeps, as the @internal export statement
+  // still exports what the compiler leaves out.
+  const skipping = {name: 'acme/strip', gives: [TYPESCRIPT_PUBLIC_API_GUARANTEES.INTERNAL_STRIPPED], run: () => undefined} as const
+  await assert.rejects(
+    extract(t, files(true), {printed: false, compose: pipeline => pipeline.replace(TYPESCRIPT_PUBLIC_API.STRIP_INTERNAL, skipping)}),
+    (error: Error) => error.message.endsWith("which doesn't hold once it has run"),
+  )
 })
 
 /** `files` written to a scratch checkout and extracted as the built-in reads the definition's `inputs`. */

@@ -124,6 +124,20 @@ test('a reach stage that declares it reaches the entries seals them for the stag
   assert.ok(context.has(ENTRIES_REACHED))
 })
 
+test('a stage that is an instance of a class keeps its methods and its this in place of another', async () => {
+  class Marking {
+    readonly name = 'shop/marking' as const
+    readonly mark = 'marked'
+    run(context: Context<string[]>): void {
+      context.analysis.push(this.mark)
+    }
+  }
+  const pipeline = new Pipeline<string[]>([{name: 'shop/plain', run: () => undefined}]).replace('shop/plain', new Marking())
+  const context = new Context<string[]>([], [])
+  await pipeline.run(context)
+  assert.deepEqual(context.analysis, ['marked'])
+})
+
 test("an extractor's guarantees are its name, /guarantee/ and theirs, and a name that isn't words fails", () => {
   assert.deepEqual(guarantees('prisma', {TABLES_READ: 'tables-read'}), {TABLES_READ: 'prisma/guarantee/tables-read'})
   assert.throws(

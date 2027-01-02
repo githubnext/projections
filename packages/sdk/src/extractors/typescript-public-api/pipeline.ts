@@ -268,13 +268,15 @@ export function drawMembers(api: Api, parent: string): void {
 }
 
 /**
- * {@link TYPESCRIPT_PUBLIC_API_GUARANTEES.INTERNAL_STRIPPED}, checked: no drawn declaration or member is one the
- * compiler leaves out of its declaration files.
+ * {@link TYPESCRIPT_PUBLIC_API_GUARANTEES.INTERNAL_STRIPPED}, checked: no listed export, drawn declaration or member
+ * is one the compiler leaves out of its declaration files, whether marked `@internal` itself or exported only by an
+ * `@internal` export statement.
  */
 const internalStripped = checked(TYPESCRIPT_PUBLIC_API_GUARANTEES.INTERNAL_STRIPPED, (context: ApiContext) => {
   const api = context.analysis
+  const listed = api.exports.some(item => strippedInternal(api, item.checker, item.symbol) || strippedExport(api, item))
   const declared = api.declarations().some(({exported}) => strippedInternal(api, exported.checker, exported.symbol))
-  return !declared && !api.members().some(member => strippedMember(api, member))
+  return !listed && !declared && !api.members().some(member => strippedMember(api, member))
 })
 
 /**
@@ -298,7 +300,8 @@ export function stripInternal(): ApiStage {
         if (strippedMember(api, member)) api.remove(member.entity.id)
       }
     },
-    {needs: [TYPESCRIPT_PUBLIC_API_GUARANTEES.DECLARATIONS_DRAWN], gives: [internalStripped]},
+    // After the members are drawn, so an @internal one the compiler strips is never reported.
+    {needs: [TYPESCRIPT_PUBLIC_API_GUARANTEES.MEMBERS_DRAWN], gives: [internalStripped]},
   )
 }
 

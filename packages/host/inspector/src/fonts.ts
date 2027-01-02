@@ -3,8 +3,11 @@ import sans from '@githubnext/projections-renderer-sdk/fonts/projector-sans.woff
 import mono from '@githubnext/projections-renderer-sdk/fonts/projector-mono.woff2?inline'
 import {bytesFromBase64} from './base64.js'
 
-/** The bundled fonts as `data:` URLs, which an exported page's renderer documents name by placeholder (`export/fonts.ts`). */
-export const bundledFontUrls: readonly string[] = [sans, mono]
+/**
+ * The bundled fonts as `data:` URLs, which an exported page's renderer documents name by placeholder (`export/fonts.ts`).
+ * A pull request artifact page holds none: the CLI writes its page script with each as an empty string (decision 0233).
+ */
+export const bundledFontUrls: readonly string[] = [sans, mono].filter(url => url !== '')
 
 /**
  * Adds Projector Sans and Projector Mono to `document` from their bytes, rather than by the SDK's `fonts.css`: on a
@@ -17,6 +20,8 @@ export function addBundledFonts(document: Document): void {
     ['Projector Sans', sans],
     ['Projector Mono', mono],
   ] as const) {
+    // A pull request artifact page holds no fonts and draws in the viewer's.
+    if (url === '') continue
     const bytes = bytesFromBase64(url.slice(url.indexOf(',') + 1))
     document.fonts.add(new FontFace(family, bytes, {weight: '400 700', display: 'block'}))
   }

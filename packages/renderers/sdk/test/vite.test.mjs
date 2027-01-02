@@ -187,6 +187,51 @@ test('a view builds into the bundle with renderer.json from the same config', as
   }
 })
 
+test("a bundle holds the SDK's font faces in one marked element before any script, and its author's faces with the rest", async () => {
+  const face = family => `@font-face { font-family: '${family}'; src: url(data:font/woff2;base64,AAAA) format('woff2') }\n`
+  const sdk = `${face('Projector Sans')}${face('Projector Mono')}`
+  const root = stubRenderer({'src/view.js': 'export default function View() { return "view" }\n'})
+  const kit = join(root, 'kit').replaceAll('\\', '/')
+  const built = async (css, buildOptions = {}) => {
+    writeFileSync(join(root, 'kit/react.css'), `${css}.pk { display: block }\n`)
+    const config = rendererConfig({view: 'src/view.js', name: 'fonts', title: 'Fonts', kit})
+    await build({...config, build: {...config.build, ...buildOptions}, root, configFile: false, logLevel: 'silent'})
+    return readFileSync(join(root, 'dist/index.html'), 'utf8')
+  }
+  try {
+    // Minified or not, and beside an author's face of another family, even one whose name starts with theirs.
+    for (const [css, options] of [
+      [`${sdk}${face('Brand')}${face('Projector Sans Display')}`, {}],
+      [sdk, {cssMinify: false}],
+    ]) {
+      const html = await built(css, options)
+      const start = html.indexOf('<style data-projections-fonts>')
+      assert.ok(start !== -1 && start < html.indexOf('<script'), 'the fonts element comes before any script')
+      assert.equal(html.indexOf('<style data-projections-fonts>', start + 1), -1, 'one fonts element')
+      const element = html.slice(start, html.indexOf('</style>', start))
+      assert.match(element, /Projector Sans['"]?\s*;/u)
+      assert.match(element, /Projector Mono/u)
+      assert.doesNotMatch(element, /Brand|Display|\.pk/u)
+      assert.doesNotMatch(html.slice(html.indexOf('</style>', start)), /Projector (?:Sans|Mono)['"]?\s*;/u)
+    }
+    assert.match(await built(`${sdk}${face('Brand')}`), /@font-face\s*\{\s*font-family:\s*["']?Brand/u)
+    // A face of their families under a condition, beside the SDK's or as the only one, keeps the stylesheet whole: no
+    // fonts element, and no failure.
+    for (const css of [
+      `${sdk}@media print { ${face('Projector Sans')} }`,
+      `@media print { ${sdk} }`,
+      `${face('Projector Sans')}@media print { ${face('Projector Mono')} }`,
+    ]) {
+      const conditional = await built(css)
+      assert.ok(!conditional.includes('data-projections-fonts'), css)
+      assert.match(conditional, /@media print\s*\{\s*@font-face/u)
+    }
+  } finally {
+    delete globalThis.mounted
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
 test("a renderer's declared nouns go into renderer.json and, unless its view words kinds itself, to the kit", async () => {
   const nouns = JSON.parse(
     '{"service": {"singular": "service", "plural": "services"}, "relationships:contains": false, "__proto__": false}',

@@ -14,6 +14,7 @@ import {
   type RendererManifest,
 } from './protocol.js'
 import {nestedNames} from './protocol/manifest.js'
+import {bundledFaces, fontsElement} from './font-faces.js'
 import {esbuildJsx, rendererBuildOptions, type RendererSourceBuildOptions} from './source-build.js'
 import {lintRendererStyles} from './style-lint.js'
 import {defaultKit, devEntryUrl, rendererEntryId, rendererEntryPlugin} from './vite-entry.js'
@@ -138,6 +139,11 @@ function rendererManifestOf(options: Omit<RendererBuildOptions, 'entry' | 'outDi
   }
 }
 
+/** A `<style>` element that opens with `open` and holds `css`, or nothing when there is no `css`. */
+function styleElement(open: string, css: string): string {
+  return css ? `${open}${inline(css, 'style')}</style>\n` : ''
+}
+
 /**
  * Replaces the bundled `renderer.js` and `renderer.css` with one
  * self-contained `index.html` (inline script and style, renderer content
@@ -170,6 +176,7 @@ export function rendererBundlePlugin(options: Omit<RendererBuildOptions, 'entry'
           ...bundledFontFiles(css),
         ])
         for (const name of Object.keys(bundle)) Reflect.deleteProperty(bundle, name)
+        const {faces, rest} = bundledFaces(css)
         const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -178,9 +185,9 @@ export function rendererBundlePlugin(options: Omit<RendererBuildOptions, 'entry'
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 ${sdkMeta()}<title>${escape(options.title)}</title>
-<style>${preInitStyle}</style>
+${styleElement(fontsElement, faces)}<style>${preInitStyle}</style>
 <script>${preInitScript}</script>
-${css ? `<style>\n${inline(css, 'style')}</style>\n` : ''}</head>
+${styleElement('<style>\n', rest)}</head>
 <body>
 <div id="root"></div>
 <script>

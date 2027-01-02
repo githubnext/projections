@@ -74,7 +74,8 @@
   "dependencies": {
     "@githubnext/projections-schemas": "0.16.0",
     "lucide": "^1.64.0",
-    "messageformat": "^4.1.0"
+    "messageformat": "^4.1.0",
+    "postcss": "^8.5.35"
   },
   "peerDependencies": {
     "react": "^19.1.0",

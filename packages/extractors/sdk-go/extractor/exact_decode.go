@@ -2,6 +2,7 @@ package extractor
 
 import (
 	"encoding/json"
+	"math"
 	"reflect"
 	"strconv"
 	"strings"
@@ -32,14 +33,29 @@ func exactValue(text string) (any, bool) {
 	return nil, false
 }
 
-// heldOrNumber is number as Generate gives it in an untyped value: a heldNumber when it is a double's text no float64 writes,
-// which only an exact number a writer wrote holds; number itself otherwise.
+// heldOrNumber is number as Generate gives it in an untyped value: a heldNumber when it is a double's text no float64
+// writes (1e+400, 1e-400, or more digits than a double has), which only an exact number a writer wrote holds; number
+// itself otherwise, a plain 1e-7 or 1.5e+0 included.
 func heldOrNumber(number json.Number) any {
 	text := string(number)
-	if float, err := strconv.ParseFloat(text, 64); exponentPattern.MatchString(text) && (err != nil || exactFloat(float) != text) {
+	if !exponentPattern.MatchString(text) {
+		return number
+	}
+	if float, err := strconv.ParseFloat(text, 64); err != nil || math.IsInf(float, 0) || exponentText(float) != text {
 		return heldNumber(text)
 	}
 	return number
+}
+
+// exponentText is float in exponent form as ECMAScript's toExponential() writes it, whatever its magnitude: its
+// shortest round-trip digits and an exponent without leading zeros (1e-7, 1.5e+0, 1e+308).
+func exponentText(float float64) string {
+	mantissa, exponent, _ := strings.Cut(strconv.FormatFloat(float, 'e', -1, 64), "e")
+	digits := strings.TrimLeft(exponent[1:], "0")
+	if digits == "" {
+		digits = "0"
+	}
+	return mantissa + "e" + exponent[:1] + digits
 }
 
 // decoded is value as an extractor holds it, read back from what a writer wrote: each exact number as a json.Number of

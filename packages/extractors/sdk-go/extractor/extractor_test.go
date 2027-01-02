@@ -137,7 +137,7 @@ func TestGenerationsReuseAStoredValueByDeclaredPathAndBasis(t *testing.T) {
 
 func TestAStoredNumberIsAFloat64UnlessItWasAnExactNumber(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "generations.jsonl")
-	line := `{"path":"/data/n","basis":"` + cartDigest + `","value":{"plain":[1.5,9007199254740991],` +
+	line := `{"path":"/data/n","basis":"` + cartDigest + `","value":{"plain":[1.5,9007199254740991,1e-7,-2.5e+0],` +
 		`"exact":{"exactNumber":"9223372036854775807"},"huge":{"exactNumber":"1e+400"},"tiny":{"exactNumber":"1e-400"},` +
 		`"precise":{"exactNumber":"1.00000000000000000001e+0"}}}`
 	if err := os.WriteFile(file, []byte(line+"\n"), 0o600); err != nil {
@@ -150,7 +150,7 @@ func TestAStoredNumberIsAFloat64UnlessItWasAnExactNumber(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]any{
-		"plain":   []any{1.5, float64(9007199254740991)},
+		"plain":   []any{1.5, float64(9007199254740991), 1e-7, -2.5},
 		"exact":   json.Number("9223372036854775807"),
 		"huge":    heldNumber("1e+400"),
 		"tiny":    heldNumber("1e-400"),
@@ -172,7 +172,7 @@ func TestAStoredNumberIsAFloat64UnlessItWasAnExactNumber(t *testing.T) {
 	if _, err := Write(&out, Extraction{Entities: []Entity{{ID: "a", Kind: "k", Label: "A", Data: value}}}); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), `"exact":{"exactNumber":"9223372036854775807"},"huge":{"exactNumber":"1e+400"},"plain":[1.5,9007199254740991],`+
+	if !strings.Contains(out.String(), `"exact":{"exactNumber":"9223372036854775807"},"huge":{"exactNumber":"1e+400"},"plain":[1.5,9007199254740991,1e-7,-2.5],`+
 		`"precise":{"exactNumber":"1.00000000000000000001e+0"},"tiny":{"exactNumber":"1e-400"}`) {
 		t.Fatalf("wrote %s", out.String())
 	}

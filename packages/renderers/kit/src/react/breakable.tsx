@@ -88,8 +88,10 @@ function Anywhere({segment, title, suffix}: {segment: string; title: string; suf
     <>
       {segment.slice(0, start)}
       <span className="pk-anywhere" data-projections-breaks="anywhere" title={title}>
-        <span className="pk-anywhere-text">{word}</span>
-        {suffix}
+        <span className="pk-anywhere-text">
+          {word}
+          {suffix}
+        </span>
       </span>
       {segment.slice(start + word.length)}
     </>
@@ -164,9 +166,10 @@ export function BreakableText({
   const last = segments.at(-1) ?? ''
   const inside = suffix !== undefined && last.trim() !== '' && last.trimEnd() === last
   const whole = (segment: string, index: number) => segment.trim().length >= longSegment || (inside && index === segments.length - 1)
-  // A long segment in a changed value, which breaks anywhere where its line is too narrow for it, rather than being
-  // cut (`Anywhere`): one set whole only to keep a suffix stays as it is.
-  const anywhere = (segment: string) => !cut && segment.trim().length >= longSegment && !isOpaqueHash(segment)
+  // A long segment in a changed value, or its last one holding a suffix (a list's separator), which breaks where its
+  // line ends where the line is too narrow for it, rather than being cut (`Anywhere`).
+  const anywhere = (segment: string, index: number) =>
+    !cut && !isOpaqueHash(segment) && (segment.trim().length >= longSegment || (inside && index === segments.length - 1))
   // Its tokens longer than their line are marked so, and break inside (`useTokenFit`).
   const fit = useTokenFit(tokens.some(token => token.segments.length > 1))
   const trailing = breaksAfter(text, next) && !endsInLineBreak(text) ? <Break /> : null
@@ -183,7 +186,7 @@ export function BreakableText({
   }
   const draw = (segment: string, index: number) => {
     const suffixed = inside && index === segments.length - 1
-    if (anywhere(segment)) return <Anywhere segment={segment} title={title} {...(suffixed ? {suffix} : {})} />
+    if (anywhere(segment, index)) return <Anywhere segment={segment} title={title} {...(suffixed ? {suffix} : {})} />
     if (whole(segment, index)) return <Unbreakable segment={segment} title={title} {...(suffixed ? {suffix, suffixLength} : {})} />
     return <Segment segment={segment} />
   }

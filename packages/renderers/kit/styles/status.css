@@ -100,12 +100,13 @@
 }
 /*
  * So does a token kept whole (`pk-token`) in code on a label's lines: an inline block, whose lines are its own. One
- * longer than its line (`data-pk-long`) is an inline box on the label's lines, as the code around it is.
+ * longer than its line (`data-pk-long`) is an inline box on the label's lines, as the code around it is. A changed
+ * value's long run (`pk-anywhere`) is a box of its own too, whose lines are its own.
  */
 .pk
   :is(.pk-label, .pk-fold-label, .graph-notice, .pk-matrix-content:not(:has(.pk-label)))
   :where(code, kbd, samp, [data-projections-identifier])
-  .pk-token:not([data-pk-long]) {
+  :is(.pk-token:not([data-pk-long]), .pk-anywhere) {
   line-height: var(--projections-line-height);
 }
 /*

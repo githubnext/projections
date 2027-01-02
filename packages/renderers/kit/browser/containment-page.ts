@@ -105,6 +105,16 @@ const parts: Record<string, (sample: Sample) => ReactNode> = {
       code: true,
       items: [{key: sample.key, label: sample.after, was: sample.before, change: 'modified', paint: false}],
     }),
+  'inline list': sample =>
+    h(ValueList, {
+      label: 'values',
+      code: true,
+      items: [
+        {key: 'kept', label: 'www'},
+        {key: sample.key, label: sample.after, was: sample.before, change: 'modified'},
+        {key: 'added', label: 'mobile', change: 'added'},
+      ],
+    }),
   'prose diff': sample => h(ProseDiff, {before: `Matches \`${sample.before}\` here.`, after: `Matches \`${sample.after}\` here.`}),
 }
 

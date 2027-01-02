@@ -547,8 +547,8 @@ test('a value change sets a long run whole to break where its line ends, never t
   // In a changed value, a suffix stays after the run's last character, long or short (Copilot review of #1741).
   const {ChangedValueScope} = await import('../dist/react/changed-text.js')
   for (const [text, last] of [
-    ['a|internationalization', '<span class="pk-anywhere-text">a|internationalization</span>,</span>'],
-    ['internationalization ab', '<span class="pk-unbreakable-text">ab</span>,</span>'],
+    ['a|internationalization', '<span class="pk-anywhere-text">a|internationalization,</span>'],
+    ['internationalization ab', '<span class="pk-anywhere-text">ab,</span>'],
   ]) {
     const suffixed = html(createElement(ChangedValueScope, null, createElement(BreakableText, {text, suffix: ',', suffixLength: 1})))
     assert.ok(suffixed.includes(last), suffixed)

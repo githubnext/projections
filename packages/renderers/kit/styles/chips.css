@@ -121,8 +121,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* An unchanged chip cuts such a word rather than breaking it (text.css's last resort); a changed one never hides it. */
-.pk .pk-chip:not([data-projections-changed-value]) .pk-chip-label > .pk-breakable {
+/*
+ * An unchanged chip cuts such a word rather than breaking it (text.css's last resort); a changed one, or one in a changed
+ * value (an added card), never hides it.
+ */
+.pk .pk-chip:not([data-projections-changed-value], [data-projections-changed-value] *) .pk-chip-label > .pk-breakable {
   overflow-wrap: normal;
 }
 /* A chip whose label is a value change (`ValueChange`) is framed by its two pills: it draws no frame of its own. */

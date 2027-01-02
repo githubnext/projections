@@ -4,12 +4,17 @@ import {overflowSlack} from '../constants.js'
 
 const space = /\s/u
 
-/** The width lines are laid out in around an element: its nearest box that lays out lines, less its padding. */
+/**
+ * The width lines are laid out in around an element, as drawn: its nearest box that lays out lines, less its padding,
+ * scaled as the box is drawn (a stage fitted or zoomed), so it compares with characters' drawn boxes.
+ */
 export function lineRoom(element: Element): number {
   for (let node: Element | null = element; node; node = node.parentElement) {
     const style = getComputedStyle(node)
     if (style.display === 'inline' || style.display === 'contents') continue
-    return node.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight)
+    const layout = node instanceof HTMLElement ? node.offsetWidth : 0
+    const scale = layout > 0 ? node.getBoundingClientRect().width / layout : 1
+    return (node.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight)) * scale
   }
   return Number.POSITIVE_INFINITY
 }

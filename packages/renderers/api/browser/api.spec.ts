@@ -1073,8 +1073,9 @@ test("a union's added members are marked whole, and its members wrap between the
     const inside = await row('schema:Harness profile').evaluate(pre => {
       const found = new Set<string>()
       const word = /[\p{L}\p{N}]/u
-      for (let room = pre.clientWidth; room >= pre.clientWidth / 4; room -= 8) {
-        pre.style.maxWidth = `${room}px`
+      const separator = /[_./\-,:]/u
+      for (let narrowed = pre.clientWidth; narrowed >= pre.clientWidth / 4; narrowed -= 8) {
+        pre.style.maxWidth = `${narrowed}px`
         const walker = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT)
         const drawn: ({text: string; top: number; height: number; width: number} | undefined)[] = []
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -1089,15 +1090,22 @@ test("a union's added members are marked whole, and its members wrap between the
           }
         }
         const inWord = (index: number) => word.test(drawn[index]?.text ?? '')
+        // Where a line may break between two drawn characters without breaking a word: after a separator.
+        const joined = (index: number) =>
+          drawn[index - 1] !== undefined && drawn[index] !== undefined && !separator.test(drawn[index - 1]?.text ?? '')
         drawn.forEach((character, index) => {
           const last = drawn[index - 1]
           if (!character || !last || !(character.top > last.top + last.height / 2) || !inWord(index - 1) || !inWord(index)) return
+          // The unit the break falls in: the characters either side up to a space or a separator, which no line holds
+          // whole only where it is wider than the row.
           let start = index - 1
-          while (inWord(start - 1)) start--
+          while (joined(start)) start--
           let end = index
-          while (inWord(end + 1)) end++
-          const width = drawn.slice(start, end + 1).reduce((sum, part) => sum + (part?.width ?? 0), 0)
-          if (width <= pre.clientWidth) found.add(`${last.text}|${character.text}`)
+          while (joined(end + 1)) end++
+          const runWidth = drawn.slice(start, end + 1).reduce((sum, part) => sum + (part?.width ?? 0), 0)
+          const style = getComputedStyle(pre)
+          const room = pre.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight)
+          if (runWidth <= room) found.add(`${last.text}|${character.text}`)
         })
       }
       return [...found]

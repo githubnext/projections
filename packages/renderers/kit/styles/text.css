@@ -87,10 +87,18 @@
  * hidden. As wide as its line at most, so it never runs past its box.
  */
 .pk .pk-anywhere {
-  display: inline-block;
+  /*
+   * An inline flex box around one box of text (`pk-anywhere-text`), so its baseline is its first line's: a key beside
+   * it lines up with where it starts, not with its last line, as an inline block's would.
+   */
+  display: inline-flex;
   max-width: 100%;
-  overflow-wrap: break-word;
+  vertical-align: baseline;
   text-indent: 0;
+}
+.pk .pk-anywhere-text {
+  min-width: 0;
+  overflow-wrap: break-word;
   text-decoration: var(--pk-text-decoration, none);
 }
 .pk .pk-wbr::before {

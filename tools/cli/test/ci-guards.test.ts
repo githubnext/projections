@@ -124,6 +124,30 @@ test('a module an OS guard declares out of line is guarded whole, from the file 
   assert.deepEqual(guardedModules('tests/windows.rs', '#![cfg(windows)]\nmod support;\n'), [])
 })
 
+test("a guarded match arm's if/else body is covered to its end, and a block body ends the arm", () => {
+  const rust = [
+    'fn f() {', // 1
+    '    match pair {', // 2
+    '        #[cfg(windows)]', // 3
+    '        true => if flag {', // 4
+    '            a()', // 5
+    '        } else {', // 6
+    '            b()', // 7
+    '        }', // 8
+    '        #[cfg(unix)]', // 9
+    '        false => unsafe {', // 10
+    '            c()', // 11
+    '        }', // 12
+    '        &&None => d(),', // 13
+    '    }', // 14
+    '}', // 15
+  ].join('\n')
+  assert.deepEqual(guardedLines(rust), [
+    {from: 3, to: 8},
+    {from: 9, to: 12},
+  ])
+})
+
 test("an inner OS guard covers the block it's in, not the whole file", () => {
   const rust = [
     'fn before() {}', // 1

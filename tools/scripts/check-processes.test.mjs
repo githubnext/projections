@@ -148,6 +148,23 @@ test('the arm or statement after a test-only block is read, whatever it starts w
     const text = ['fn f() {', '    #[cfg(test)]', '    {', '        fake();', '    }', `    ${statement}`, '}'].join('\n')
     assert.deepEqual(findings(text, rust), [6], statement)
   }
+  // A test-only arm whose body is an if/else reads on through its else, and ends there.
+  const ifElse = [
+    'fn f() {',
+    '    match pair {',
+    '        #[cfg(test)]',
+    '        true => if flag {',
+    '            fake()',
+    '        } else {',
+    '            Command::new("t");',
+    '        }',
+    '        false => unsafe {',
+    '            Command::new("x");',
+    '        }',
+    '    }',
+    '}',
+  ].join('\n')
+  assert.deepEqual(findings(ifElse, rust), [10])
   // A test-only block an expression carries on stays test-only to its end.
   const carried = ['fn f() {', '    #[cfg(test)]', '    let _ = if a { 1 } else { 2 } && { Command::new("t"); true };', '}'].join('\n')
   assert.deepEqual(findings(carried, rust), [])

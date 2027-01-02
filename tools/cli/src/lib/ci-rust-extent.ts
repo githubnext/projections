@@ -26,6 +26,9 @@ const itemKeywords = new Set([
   'unsafe',
 ])
 
+/** What may come before a match arm's block body: `unsafe { … }`, `async { … }`, `async move { … }`. */
+const blockPrefixes = new Set(['unsafe', 'async', 'move'])
+
 /** What ends an element outside brackets; a `let` statement, whose patterns hold no bare comma, ends at its `;` alone. */
 const ends = {element: new Set([';', ',']), statement: new Set([';'])}
 /**
@@ -80,8 +83,10 @@ function elementLine(stream: Iterable<Token>, from: number, {statement, generics
   let block: number | undefined
   // A token after a block that carries the expression on only with the one that follows it.
   let pending: string | undefined
-  // Whether it's a match arm (`pattern => …`), whose block body ends it: whatever follows is the next arm.
-  let arm = false
+  // A match arm's body (`pattern => …`) once its `=>` is read: `expected` until its first token says whether it's a block
+  // (`{ … }`, `unsafe { … }`), which ends the arm whatever follows, or an expression (`if … { … } else { … }`), which
+  // reads on as any other.
+  let arm: 'none' | 'expected' | 'block' | 'expression' = 'none'
   for (const token of stream) {
     const {text, line} = token
     if (pending !== undefined) {
@@ -99,8 +104,9 @@ function elementLine(stream: Iterable<Token>, from: number, {statement, generics
       block = undefined
     }
     if (!bracket(open, text, before, generics)) return last
-    if (!open.length && text === '>' && before[0] === '=') arm = true
-    if (!open.length && text === '}' && !statement && arm) return line
+    if (arm === 'expected' && !blockPrefixes.has(text)) arm = text === '{' ? 'block' : 'expression'
+    if (!open.length && text === '>' && before[0] === '=') arm = 'expected'
+    if (!open.length && text === '}' && !statement && arm === 'block') return line
     if (!open.length && text === '}' && !statement) block = line
     else if (!open.length && end.has(text)) return line
     before.unshift(text)

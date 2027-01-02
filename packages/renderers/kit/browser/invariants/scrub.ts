@@ -1,8 +1,14 @@
 import type {EdgeMeasurement} from './edges.js'
 import type {FrameMeasurement} from './frame.js'
+import {stackingFailures} from './stacking.js'
+
+export {stackingFailures, type StackedCard, type StackedFrame} from './stacking.js'
 
 /** An edge drawn at least this opaque is drawn in full. */
 const fullyDrawn = 0.999
+
+/** How near a step, in progress, a frame is the frame held there. */
+const heldWithin = 1e-6
 
 /**
  * Relationships a scenario is known to drop mid-move, by scenario name then edge key, each with its reason
@@ -57,9 +63,12 @@ export function droppedEdges(frames: readonly EdgeFrame[], known: KnownFades = {
 /**
  * Checks a dense scrub (forward then backward over the same values): no
  * per-frame issues, the same framing throughout, neutral endpoints, the
- * same frame at a progress whichever way it was reached.
+ * same frame at a progress whichever way it was reached, and cards that keep
+ * apart at rest and pass over others only on top while they move
+ * (`stackingFailures`). The frames at progress 0 and 1 are at rest, and so are
+ * those at any of `steps`, where a host may hold.
  */
-export function scrubFailures(frames: readonly FrameMeasurement[]): string[] {
+export function scrubFailures(frames: readonly FrameMeasurement[], steps: readonly number[] = []): string[] {
   const failures: string[] = []
   const framing = frames.find(frame => frame.viewBox !== undefined)?.viewBox
   const seen = new Map<number, string>()
@@ -71,12 +80,21 @@ export function scrubFailures(frames: readonly FrameMeasurement[]): string[] {
     }
     const geometry = JSON.stringify(
       frame.cards
-        .map(card => JSON.stringify([card.id, card.opacity.toFixed(3), ...Object.values(card.box).map(value => value.toFixed(1))]))
+        .map(card =>
+          JSON.stringify([card.id, card.order, card.opacity.toFixed(3), ...Object.values(card.box).map(value => value.toFixed(1))]),
+        )
         .toSorted(),
     )
     const previous = seen.get(frame.progress)
     if (previous !== undefined && previous !== geometry) failures.push(`${frame.progress}: frame differs between directions`)
     seen.set(frame.progress, geometry)
   }
+  // A progress draws the same frame from either direction (above), so the scrub's frames in progress order are one
+  // pass through the comparison.
+  const pass = [...new Map(frames.filter(frame => !frame.nests).map(frame => [frame.progress, frame])).values()].toSorted(
+    (a, b) => a.progress - b.progress,
+  )
+  const held = (progress: number) => progress === 0 || progress === 1 || steps.some(step => Math.abs(step - progress) < heldWithin)
+  failures.push(...stackingFailures(pass, frame => held(frame.progress)))
   return failures
 }

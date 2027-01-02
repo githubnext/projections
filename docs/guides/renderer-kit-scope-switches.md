@@ -111,3 +111,45 @@ comes back a frame later.
 Keep the view where it was while the picture moves. A stage that refits or
 scrolls to the new layout's opening view in one frame jumps every card with it,
 however smoothly the cards move within the stage.
+
+### A card and its links share one depth
+
+While a move carries cards, in a scope switch or a comparison, they may pass
+over each other. What may not happen is a card and its own links ending up at
+different depths: a link showing through a card drawn over its own card, or a
+link whose visible end isn't on its card's edge. At rest (either end of a
+comparison, every scope's layout and every held step) no two cards overlap.
+
+`GraphCanvas` does this for you, with nothing to configure or call:
+
+- Cards keep the order the canvas draws them in, for the whole move. No card is
+  raised over the others.
+- Each arrowhead and origin dot is drawn right after the card it touches, so a
+  card drawn over that card covers them.
+- A line is drawn under every card, and under the boundaries' headings, as at
+  rest, until a card its higher card is drawn over (not one of its own) covers
+  it. Then it is drawn with the higher of its two cards, so it passes over
+  whatever that card passes over (`linkDepths`, in
+  `graph-canvas/link-depth.ts`). Where it leaves its lower card under a card
+  drawn between the two, it is masked out inside that card, as if that stretch
+  were drawn at the lower card's depth. The link names those cards
+  (`data-projections-tucked-under`).
+- A route whose end changes what it ends on during the move (a fold's card, then
+  the card that opens out of it; a block's tray, then the card that leaves it)
+  is drawn again, out on its old course and in on its new one, each carried with
+  its own card, rather than morphed between the two.
+- It's one keyed list (`stackedLayers`), so a card or line keeps its element as
+  a move starts and ends.
+
+A picture you lay out yourself keeps to the same rule. The kit's
+`browser/invariants/` checks it from what a renderer marks: cards
+(`data-projections-surface="card"`) and routed links (`data-projections-route`
+with `data-from` and `data-to`). `readDepth(root)` reads a frame in the page,
+and `measureDepth(frame)` reports a stretch of a link visible over a card drawn
+over its own card, inside the overlap of the two or where that card is drawn
+over all of the link's own cards, and a visible end more than 3 CSS px off its
+card's edge: `measureDepth(await root.evaluate(readDepth))`. `scrubSuite` runs
+it on every frame of a comparison and, through `scopeSwitchSuite`, of each
+switch between Changes and All, stepped frame by frame. The harness's
+`depth.spec.ts` runs it on every built-in scenario at 1280 and 390 px.
+`stackingFailures(frames, rest)` checks that no two cards overlap at rest.

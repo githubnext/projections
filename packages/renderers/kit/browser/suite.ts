@@ -1,11 +1,14 @@
-import {expect, test} from '@playwright/test'
-import {openRenderer, samples} from '@githubnext/projections-renderer-harness/playwright'
+import {expect, test, type Locator} from '@playwright/test'
+import {controlFrames, frameMs, openRenderer, samples, viewChangeSteps} from '@githubnext/projections-renderer-harness/playwright'
+import type {FilterPayload} from '@githubnext/projections-renderer-sdk/protocol'
 import type {FixturePair} from './fixtures.js'
 import {arrowContacts, contactIssues} from './invariants/contacts.js'
 import {measureEdges} from './invariants/edges.js'
 import {measureFrame, type FrameMeasurement} from './invariants/frame.js'
+import {depthLine, measureDepth} from './invariants/depth.js'
+import {readDepth} from './invariants/depth-read.js'
 import {knownFades, viewportOf} from './invariants/known-fades.js'
-import {droppedEdges, scrubFailures, type EdgeFrame} from './invariants/scrub.js'
+import {droppedEdges, scrubFailures, stackingFailures, type EdgeFrame, type StackedFrame} from './invariants/scrub.js'
 
 /**
  * The items a frame draws in full: its cards and groups, and the items a card presents (`data-entity-aliases`) among
@@ -39,12 +42,14 @@ export const scenarioOf = (pair: FixturePair) =>
 /**
  * Dense-scrub suite for staged graph-family renderers in the real host frame:
  * 1% steps from Before to After and back, plus 0.25% steps through the first
- * step window. Every painted frame must keep cards apart, arrows attached (each
+ * step window. Every painted frame must keep arrows attached (each
  * head's painted tip touching its card's painted border) and framing fixed; endpoints show exactly their revision with no change
  * decoration; each progress renders the same frame from either direction; and,
  * for a pair that draws no scenario of its package's, a relationship drawn in
  * full at both ends is drawn in full throughout, but for its known fades
- * (`known-fades.json`).
+ * (`known-fades.json`). Cards keep apart at rest (either end and every held
+ * step), and each card is drawn at one depth with its links in every frame (`measureDepth`), across the comparison and
+ * across scope switches (`scopeSwitchSuite`).
  */
 export function scrubSuite(pairs: readonly FixturePair[]) {
   for (const pair of pairs) {
@@ -64,18 +69,22 @@ export function scrubSuite(pairs: readonly FixturePair[]) {
       await renderer.scrub(samples(100, {roundTrip: true}), async () => {
         const frame = await root.evaluate(measureFrame)
         frame.issues.push(...contactIssues(await root.evaluate(arrowContacts)))
+        frame.issues.push(...measureDepth(await root.evaluate(readDepth)).map(issue => `depth: ${depthLine(issue)}`))
         frames.push({...frame, edges: await root.evaluate(measureEdges)})
       })
       const first = state.steps[0]!
       const fine = Array.from({length: 41}, (_, index) => Math.round((Math.max(0, first - 0.2) + index * 0.005) * 1e6) / 1e6).filter(
         value => value <= 1,
       )
-      await renderer.scrub([...fine, ...fine.toReversed()], async () => {
+      // Where a host may hold, as well as dense samples: cards rest there, apart.
+      const held = state.steps.filter(step => step > 0 && step < 1)
+      await renderer.scrub([...fine, ...held, ...fine.toReversed()], async () => {
         const frame = await root.evaluate(measureFrame)
         frame.issues.push(...contactIssues(await root.evaluate(arrowContacts)))
+        frame.issues.push(...measureDepth(await root.evaluate(readDepth)).map(issue => `depth: ${depthLine(issue)}`))
         frames.push({...frame, edges: await root.evaluate(measureEdges)})
       })
-      expect(scrubFailures(frames)).toEqual([])
+      expect(scrubFailures(frames, state.steps)).toEqual([])
       // A pair that draws a scenario is checked for dropped relationships with every scenario (`fades.spec.ts` in the
       // harness), against the same list; one of its own is checked here.
       if (!pair.scenario) expect(droppedEdges(frames, knownFades(scenarioOf(pair), viewportOf(test.info().project.name)))).toEqual([])
@@ -96,6 +105,106 @@ export function scrubSuite(pairs: readonly FixturePair[]) {
         frames.some(frame => frame.decorated.length > 0),
         'changes are emphasized mid-transition',
       ).toBe(true)
+    })
+  }
+  // File packing nests by design and lays out no scope of its own.
+  scopeSwitchSuite(pairs.filter(pair => graphRenderers.has(pair.renderer)))
+}
+
+const changesScope: FilterPayload = {query: '', changesOnly: true, ids: null, scope: null}
+const allScope: FilterPayload = {query: '', changesOnly: false, ids: null, scope: null}
+
+/** Resolves once the renderer draws `payload`'s scope laid out: until a new scope's layout arrives, it is busy. */
+async function scopeDrawn(root: Locator, payload: FilterPayload): Promise<void> {
+  if (payload.changesOnly) await expect(root, 'the Changes scope is drawn').toHaveAttribute('data-scope', 'changes')
+  else await expect(root, 'the All scope is drawn').not.toHaveAttribute('data-scope', 'changes')
+  await expect(root.locator('.graph-scroll'), 'the scope is laid out').not.toHaveAttribute('aria-busy', 'true')
+}
+
+/** Resolves after two of the renderer frame's animation frames: whatever the last drawing scheduled has run. */
+const settle = (root: Locator) =>
+  root.evaluate(
+    () =>
+      new Promise<void>(resolve => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve()
+          })
+        })
+      }),
+  )
+
+/** Where a frame draws its cards on screen, to the pixel, and in what order: equal for two frames that look the same. */
+const drawnAs = (frame: StackedFrame | undefined) => {
+  const {left, top} = frame?.offset ?? {left: 0, top: 0}
+  return JSON.stringify(
+    frame?.cards.map(card => [
+      card.key ?? card.id,
+      card.order,
+      Math.round(card.box.left + left),
+      Math.round(card.box.top + top),
+      Math.round(card.box.right + left),
+      Math.round(card.box.bottom + top),
+    ]),
+  )
+}
+
+/** The comparison modes a scope switch is checked in: the animation, and the diff's union of both revisions. */
+const comparisonModes = ['animated', 'diff'] as const
+
+/**
+ * Switching scope, Changes to All and back, at either end of the animated comparison and in the diff: every frame of the view change, stepped
+ * by hand from the frame at rest before it to the one at rest after, keeps cards apart at rest and draws each card at
+ * one depth with its links (`measureDepth`). Run on Chromium: the frames are stepped one at a time.
+ */
+export function scopeSwitchSuite(pairs: readonly FixturePair[]) {
+  for (const [pair, mode] of pairs.flatMap(each => comparisonModes.map(comparison => [each, comparison] as const))) {
+    test(`${pair.name}: a scope switch keeps cards apart at rest and each card at one depth with its links (${mode})`, async ({
+      page,
+    }, info) => {
+      test.skip(!info.project.name.startsWith('chromium'), 'Steps the animation clock frame by frame: one engine is enough.')
+      test.setTimeout(180_000)
+      await controlFrames(page)
+      const renderer = await openRenderer(page, {
+        renderer: pair.renderer,
+        before: pair.before,
+        after: pair.after,
+        progress: 0,
+        comparisonMode: mode,
+      })
+      const root = renderer.frame.locator('.pk')
+      const failures: string[] = []
+      // The diff draws one frame, the union of both revisions, whatever the progress.
+      for (const progress of mode === 'diff' ? [1] : [0, 1]) {
+        await renderer.seek(progress)
+        await renderer.filter(changesScope)
+        await scopeDrawn(root, changesScope)
+        for (const [name, payload] of [
+          ['Changes to All', allScope],
+          ['All to Changes', changesScope],
+        ] as const) {
+          await settle(root)
+          const label = (step: number) => `${name} at ${progress}, step ${step}`
+          const frames: StackedFrame[] = [{...(await root.evaluate(measureFrame)), label: label(0)}]
+          await root.evaluate(() => globalThis.frameClock?.manual(true))
+          // Not awaited: the stage resolves once the renderer paints, which these steps drive.
+          const sent = renderer.filter(payload)
+          await scopeDrawn(root, payload)
+          for (let step = 1; step <= viewChangeSteps; step += 1) {
+            frames.push({...(await root.evaluate(measureFrame)), label: label(step)})
+            failures.push(...measureDepth(await root.evaluate(readDepth)).map(issue => `${label(step)}: depth: ${depthLine(issue)}`))
+            await root.evaluate((_, ms) => globalThis.frameClock?.step(ms), frameMs)
+          }
+          await root.evaluate(() => globalThis.frameClock?.manual(false))
+          await sent
+          await settle(root)
+          frames.push({...(await root.evaluate(measureFrame)), label: label(viewChangeSteps + 1)})
+          // At rest: the frame before the switch, and every frame once the drawing has landed where it settles.
+          const settled = drawnAs(frames.at(-1))
+          failures.push(...stackingFailures(frames, (frame, index) => index === 0 || drawnAs(frame) === settled))
+        }
+      }
+      expect(failures).toEqual([])
     })
   }
 }

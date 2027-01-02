@@ -129,8 +129,10 @@ export function followRoute(points: Spline, was: {from: Box; to: Box}, now: {fro
  * - A card that a fold stands for (`folds`, a card's ID to its fold card's, in either view) opens out of the fold's card
  *   when only `to` draws it and `from` draws the fold, moving and growing from the fold's place to its own as it fades
  *   in; when only `from` draws it and `to` draws the fold it folds back into the fold's card, the same frames backwards.
- * - A relationship both draw morphs its route with its cards; a square one moves corner by corner, or, where it can't,
- *   is drawn again (out on its old course, in on its new one; see `routesMorph`). One only one view draws keeps its route, carried with its
+ * - A relationship both draw between the same two cards, each drawn by both, morphs its route with its cards; a square
+ *   one moves corner by corner, or, where it can't, is drawn again (out on its old course, in on its new one; see
+ *   `routesMorph`). One whose end changes what it ends on (a fold's card, then the card that opens out of it; a block's
+ *   tray, then the card that leaves it) is drawn again too, so its ends stay on their cards. One only one view draws keeps its route, carried with its
  *   cards wherever they are now (see `followRoute`), and fades with the card that brings or takes it, or, between two
  *   cards both views draw, at the end it arrives or the start it leaves.
  */
@@ -232,11 +234,18 @@ export function morphFrames(from: GraphFrame, to: GraphFrame, mix: number, folds
       if (was === undefined || was.points.length === 0 || edge.points.length === 0) {
         return follow(edge, after, trayAfter, within(mix, viewChangeRewired, 1))
       }
-      if (routesMorph(was.points, edge.points)) {
+      // A route joins the same two cards at both ends of the move, each drawn by both views and in the same block's tray
+      // or none: one that changes what it ends on (a fold's card for the card that opens out of it, a block's tray for
+      // the card that leaves it) would leave that end's edge on its way.
+      const anchored =
+        was.fromId === edge.fromId &&
+        was.toId === edge.toId &&
+        [was.fromId, was.toId].every(id => persists(id) && trayBefore.get(id)?.key === trayAfter.get(id)?.key)
+      if (anchored && routesMorph(was.points, edge.points)) {
         return {...edge, points: morphRoute(was.points, edge.points, mix), opacity: interpolate(was.opacity, edge.opacity, mix)}
       }
-      // A square route no corner-by-corner morph carries is drawn again: out on its old course, then in on its new one,
-      // each carried with its cards.
+      // A square route no corner-by-corner morph carries, or one that changes a card it ends on, is drawn again: out on
+      // its old course, then in on its new one, each carried with its cards.
       return showsAfter(mix) ? follow(edge, after, trayAfter, redrawPresence(mix)) : follow(was, before, trayBefore, redrawPresence(mix))
     }),
     ...from.edges

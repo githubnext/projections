@@ -1,7 +1,7 @@
 // The graph drawn for one laid-out transition.
 import {opensFocusAttribute} from '../../focus.js'
 import {useMemo, useRef, useState, type CSSProperties} from 'react'
-import {entityLabels, keyed, ownViewChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {entityLabels, ownViewChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererFocus} from '@githubnext/projections-renderer-sdk/protocol'
 import {emphasisInset} from '../../border.js'
 import {Notice, StatusNotice} from '../components.js'
@@ -11,14 +11,13 @@ import {playbackFooters} from './card-growth.js'
 import {useFraming, useGraphZoom} from './framing.js'
 import {focusArea, type FocusArea} from '../../graph-canvas/focus.js'
 import {boundariesHoldingChanges} from '../../graph-canvas/holds-changes.js'
-import {EntityCard} from './entity-card.js'
 import {GraphFooter, noStrip, useFocusBackOnClose, type StripRoom} from './graph-footer.js'
-import {EdgeOrigins} from './edge-origins.js'
-import {Arrowheads, drawnLinks, GraphLink, linkRecedes, RaisedLink, raisedLinks} from './graph-link.js'
-import {GroupLabels, GroupNode} from './group-node.js'
+import {drawnLinks, GraphLink, linkRecedes} from './graph-link.js'
+import {GroupNode} from './group-node.js'
 import {BlockTray} from './block-tray.js'
-import type {TransitionEdge} from '../../graph-transition.js'
+import type {TransitionEdge, TransitionNode} from '../../graph-transition.js'
 import {foldsOf, provisional, useViewChange, type Drawn} from './moving-view.js'
+import {StackedDrawing} from './stacked-drawing.js'
 import {useAnchoredScroll} from './anchored-scroll.js'
 import {shownIn, useOpenedView} from './opened-view.js'
 import {useSelectable} from '../shell/frame.js'
@@ -177,6 +176,24 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
     })
   // Whether a boundary holds changes is the landing's while the view moves: a card or route crossing its edge mid-move
   // doesn't flip how it is drawn.
+  const cards = inView.nodes.filter(node => !node.group)
+  // Keyed apart from the cards, marks and line ends drawn in the same list (`StackedDrawing`).
+  const drawLink = (link: (typeof links)[number], tucked: readonly TransitionNode[]) => {
+    const synthetic = draw.props.synthetic?.(link.edge.id) ?? false
+    return (
+      <GraphLink
+        key={`link ${link.edge.key}`}
+        link={link}
+        tucked={tucked}
+        drawing={draw}
+        sharedOpen={link.members ? picking === link.edge.key : sharedOpen}
+        inspect={inspectEdge}
+        pill={pills.get(link.edge.key)}
+        hot={hot.has(link.edge.key)}
+        {...(synthetic ? {onPointer: track(setPointed, link.edge.key), onFocusChange: track(setFocused, link.edge.key)} : {})}
+      />
+    )
+  }
   const holding = leaving
     ? boundariesHoldingChanges(target.nodes, target.edges, props.emphasis)
     : boundariesHoldingChanges(nodes, edges, props.emphasis)
@@ -234,47 +251,18 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
               {frame.blocks.map(block => (
                 <BlockTray key={block.key} block={block} nodes={drawnById} drawing={draw} />
               ))}
-              {links.map(link => {
-                const synthetic = draw.props.synthetic?.(link.edge.id) ?? false
-                return (
-                  <GraphLink
-                    key={link.edge.key}
-                    link={link}
-                    drawing={draw}
-                    sharedOpen={link.members ? picking === link.edge.key : sharedOpen}
-                    inspect={inspectEdge}
-                    pill={pills.get(link.edge.key)}
-                    hot={hot.has(link.edge.key)}
-                    {...(synthetic ? {onPointer: track(setPointed, link.edge.key), onFocusChange: track(setFocused, link.edge.key)} : {})}
-                  />
-                )
-              })}
-              <g className="graph-links-raised" aria-hidden="true">
-                {raisedLinks(links, draw, hot).map(link => (
-                  <RaisedLink key={link.edge.key} link={link} drawing={draw} hot={hot.has(link.edge.key)} />
-                ))}
-              </g>
-              {keyed(inView.junctions, point => `${point.x},${point.y}`).map(([key, point]) => (
-                <circle key={key} className="graph-junction" cx={point.x} cy={point.y} r="2.5" aria-hidden="true" />
-              ))}
-              {/* Boundaries' headings over the relationships that cross them, whose outlines are under them. */}
-              <GroupLabels groups={inView.nodes.filter(node => node.group)} drawing={draw} holding={holding} />
-              {inView.nodes
-                .filter(node => !node.group)
-                .map(node => (
-                  <EntityCard key={node.id} node={node} drawing={draw} />
-                ))}
-              <Arrowheads links={links} drawing={draw} junctions={frame.junctions} hot={hot} />
-              <EdgeOrigins
-                edges={links.map(link => ({
-                  key: link.edge.key,
-                  id: draw.props.synthetic?.(link.edge.id) ? undefined : link.edge.id,
-                  start: link.arrow.start,
-                  opacity: link.edge.opacity,
-                  stroke: link.paint.stroke,
-                  hot: hot.has(link.edge.key),
-                  receded: linkRecedes(link, draw),
-                }))}
+              {/* One keyed list, so a card or line keeps its element as a move starts or ends: each card at one depth with its
+                  links (see `stackedLayers`). */}
+              <StackedDrawing
+                cards={cards}
+                links={links}
+                drawing={draw}
+                hot={hot}
+                junctions={frame.junctions}
+                shownJunctions={inView.junctions}
+                groups={inView.nodes.filter(node => node.group)}
+                holding={holding}
+                drawLink={drawLink}
               />
               <EdgeLabelLayer
                 placed={labels.placed}

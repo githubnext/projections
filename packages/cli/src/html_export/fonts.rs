@@ -14,6 +14,8 @@
 
 use std::collections::HashMap;
 
+mod css;
+
 /// What starts a bundled font's `data:` URL.
 const FONT_URL: &str = "data:font/woff2;base64,";
 /// What names a font in place of its `data:` URL.
@@ -111,149 +113,27 @@ fn emptied(script: &str, fonts: &HashMap<usize, String>) -> String {
     out
 }
 
-/// `document` without the `@font-face` rules of its `<style>` elements that hold one of `fonts`, whole: its text is drawn
-/// in the fonts that follow those in its font stacks. A rule of its own, or a font it holds anywhere else (a script's
-/// string, say), stays.
+/// `document` without the page script's `fonts` in the `@font-face` rules of its `<style>` elements: each `src` entry that
+/// loads one goes, and a rule left with no source of its own goes whole, so its text is drawn in the fonts that follow in
+/// its font stack. A source of its own stays, as does a font it holds anywhere else (a script's string, a comment).
 fn dropped(document: &str, fonts: &HashMap<usize, String>) -> String {
-    let ours = |rule: &str| urls(rule).any(|(_, url)| fonts.get(&url.len()).is_some_and(|font| font == url));
+    let ours = |url: &str| fonts.get(&url.len()).is_some_and(|font| font == url);
     let mut out = String::with_capacity(document.len());
     let mut copied = 0;
-    for (style, end) in style_bodies(document) {
-        for (start, stop) in font_face_rules(&document[style..end]) {
-            if ours(&document[style + start..style + stop]) {
-                out.push_str(&document[copied..style + start]);
-                copied = style + stop;
+    for (style, end) in css::style_bodies(document) {
+        for (start, stop) in css::font_face_rules(&document[style..end]) {
+            let rule = &document[style + start..style + stop];
+            let kept = css::without_sources(rule, ours);
+            if kept.as_deref() == Some(rule) {
+                continue;
             }
+            out.push_str(&document[copied..style + start]);
+            out.push_str(kept.as_deref().unwrap_or_default());
+            copied = style + stop;
         }
     }
     out.push_str(&document[copied..]);
     out
-}
-
-/// The elements whose content HTML reads as text (raw text and escapable raw text), so a `<style>` in them is none.
-const TEXT_ELEMENTS: [&str; 8] = ["script", "textarea", "title", "xmp", "iframe", "noembed", "noframes", "noscript"];
-
-/// Where the text of each `<style>` element in `document` starts and ends, reading tags past their quoted attributes
-/// and skipping HTML comments and the content of elements HTML reads as text ([`TEXT_ELEMENTS`]), so a `<style>` in a
-/// script, a textarea, a comment or an attribute isn't taken for one, nor a `>` in a `<style>` tag's attribute for its
-/// end. A tag is named only when a delimiter follows its name: `</script-not-a-tag>` closes nothing.
-fn style_bodies(document: &str) -> Vec<(usize, usize)> {
-    let lower = document.to_ascii_lowercase();
-    let bytes = lower.as_bytes();
-    // Where `needle` next occurs from `from`, or the document's end.
-    let next = |from: usize, needle: &str| lower[from.min(lower.len())..].find(needle).map_or(lower.len(), |at| from + at);
-    // Just past the `>` that ends the tag opening at `open`, read past its quoted attribute values.
-    let tag_end = |open: usize| {
-        let mut index = open + 1;
-        while index < bytes.len() && bytes[index] != b'>' {
-            if let quote @ (b'"' | b'\'') = bytes[index] {
-                index = bytes[index + 1..]
-                    .iter()
-                    .position(|&byte| byte == quote)
-                    .map_or(bytes.len(), |at| index + 1 + at);
-            }
-            index += 1;
-        }
-        (index + 1).min(bytes.len())
-    };
-    // Whether the name starting at `start` is `name`, a delimiter after it.
-    let named = |start: usize, name: &str| {
-        lower[start.min(lower.len())..].starts_with(name)
-            && bytes
-                .get(start + name.len())
-                .is_none_or(|byte| byte.is_ascii_whitespace() || matches!(byte, b'>' | b'/'))
-    };
-    // Where the closing tag of `name` next starts from `from`, or the document's end.
-    let closing = |mut from: usize, name: &str| {
-        let needle = format!("</{name}");
-        loop {
-            let at = next(from, &needle);
-            if at >= bytes.len() || named(at + 2, name) {
-                return at;
-            }
-            from = at + needle.len();
-        }
-    };
-    let mut bodies = Vec::new();
-    let mut index = 0;
-    while index < bytes.len() {
-        let open = next(index, "<");
-        if open >= bytes.len() {
-            break;
-        } else if lower[open..].starts_with("<!--") {
-            index = next(open + 4, "-->") + 3;
-        } else if let Some(name) = TEXT_ELEMENTS.into_iter().find(|name| named(open + 1, name)) {
-            index = tag_end(closing(tag_end(open), name));
-        } else if named(open + 1, "style") {
-            let body = tag_end(open);
-            let close = closing(body, "style");
-            if body < close {
-                bodies.push((body, close));
-            }
-            index = tag_end(close);
-        } else {
-            index = tag_end(open);
-        }
-    }
-    bodies
-}
-
-/// Where each `@font-face` rule in the stylesheet `css` starts and ends, its `}` included, reading past comments and
-/// strings, so neither a comment that names the at-rule nor a brace inside one is taken for the rule's.
-fn font_face_rules(css: &str) -> Vec<(usize, usize)> {
-    const RULE: &[u8] = b"@font-face";
-    let bytes = css.as_bytes();
-    // Where the comment or string starting at `at` ends, if one starts there.
-    let skipped = |at: usize| -> Option<usize> {
-        match bytes[at] {
-            b'/' if bytes.get(at + 1) == Some(&b'*') => Some(css[at + 2..].find("*/").map_or(bytes.len(), |end| at + 2 + end + 2)),
-            quote @ (b'"' | b'\'') => {
-                let mut index = at + 1;
-                while index < bytes.len() && bytes[index] != quote && bytes[index] != b'\n' {
-                    index += if bytes[index] == b'\\' { 2 } else { 1 };
-                }
-                Some((index + 1).min(bytes.len()))
-            }
-            _ => None,
-        }
-    };
-    let mut rules = Vec::new();
-    let mut index = 0;
-    while index < bytes.len() {
-        if let Some(next) = skipped(index) {
-            index = next;
-        } else if bytes[index..].len() >= RULE.len() && bytes[index..index + RULE.len()].eq_ignore_ascii_case(RULE) {
-            let start = index;
-            let mut depth = 0usize;
-            index += RULE.len();
-            while index < bytes.len() {
-                if let Some(next) = skipped(index) {
-                    index = next;
-                    continue;
-                }
-                match bytes[index] {
-                    b'{' => depth += 1,
-                    b'}' if depth <= 1 => {
-                        if depth == 1 {
-                            rules.push((start, index + 1));
-                        }
-                        index += 1;
-                        break;
-                    }
-                    b'}' => depth -= 1,
-                    b';' if depth == 0 => {
-                        index += 1;
-                        break;
-                    }
-                    _ => {}
-                }
-                index += 1;
-            }
-        } else {
-            index += 1;
-        }
-    }
-    rules
 }
 
 /// Every font `data:` URL in `text`, whole, with where it starts, in order.
@@ -348,6 +228,22 @@ mod tests {
         // A `<style>` in a textarea is its text, and a closing tag is named only when a delimiter ends the name.
         let document = format!("<textarea><style>{rule}</style></textarea><script>\"</script-not-a-tag><style>{rule}</style>\"</script>");
         assert_eq!(dropped(&document, &fonts), document);
+    }
+
+    #[test]
+    fn a_rule_keeps_its_own_sources_and_loses_only_ours() {
+        let fonts = of_script(&format!(r#"const a="{FONT_URL}AAAA";"#));
+        // Ours as a fallback after a source of its own: only ours goes.
+        let mixed = format!(
+            "<style>@font-face{{font-family:X;src:url(custom.woff2) format(\"woff2\"),url(\"{FONT_URL}AAAA\") format(\"woff2\")}}</style>"
+        );
+        assert_eq!(
+            dropped(&mixed, &fonts),
+            "<style>@font-face{font-family:X;src:url(custom.woff2) format(\"woff2\")}</style>"
+        );
+        // Ours only in a comment beside a source of its own is no source: the rule stays as it is.
+        let mentioned = format!("<style>@font-face{{font-family:X;src:url(custom.woff2)/* url({FONT_URL}AAAA) */}}</style>");
+        assert_eq!(dropped(&mentioned, &fonts), mentioned);
     }
 
     #[test]

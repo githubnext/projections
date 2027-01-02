@@ -372,6 +372,22 @@ def _stage_words(error: object) -> str | None:
     return None if said is None else said[0]
 
 
+def _named(stages: Iterable[Any]) -> tuple[Any, ...]:
+    """`stages`, as a tuple, each with a name and a `run`; fails, with the SDK contract's words, when two have one name."""
+    stages = tuple(stages)
+    names: set[str] = set()
+    for stage in stages:
+        name = getattr(stage, "name", None)
+        if not isinstance(name, str) or not name:
+            raise ValueError("A stage needs a name")
+        if not callable(getattr(stage, "run", None)):
+            raise TypeError(f"The stage `{name}` needs a run(context)")
+        if name in names:
+            raise ValueError(_say("stage_duplicate", name=name, stages=", ".join(each.name for each in stages)))
+        names.add(name)
+    return stages
+
+
 class Pipeline(Generic[Analysis, Step]):
     """Immutable, ordered named stages. A composition that names a stage it doesn't have, or has two stages with one
     name, fails when it is composed; one in which a stage needs a guarantee no stage before it gives fails when it is
@@ -379,19 +395,8 @@ class Pipeline(Generic[Analysis, Step]):
 
     def __init__(self, stages: Iterable[Stage[Analysis, Step]] = ()) -> None:
         """A pipeline of `stages`, in order; fails when two have one name, before any runs."""
-        stages = tuple(stages)
-        names: set[str] = set()
-        for stage in stages:
-            name = getattr(stage, "name", None)
-            if not isinstance(name, str) or not name:
-                raise ValueError("A stage needs a name")
-            if not callable(getattr(stage, "run", None)):
-                raise TypeError(f"The stage `{name}` needs a run(context)")
-            if name in names:
-                raise ValueError(_say("stage_duplicate", name=name, stages=", ".join(each.name for each in stages)))
-            names.add(name)
         #: Its stages, in the order they run.
-        self.stages: tuple[Stage[Analysis, Step], ...] = stages
+        self.stages: tuple[Stage[Analysis, Step], ...] = _named(stages)
 
     def _index(self, name: str, place: str) -> int:
         for index, stage in enumerate(self.stages):
@@ -411,11 +416,14 @@ class Pipeline(Generic[Analysis, Step]):
         return Pipeline((*self.stages[:index], *add, *self.stages[index:]))
 
     def replace(self, name: str, stage: Stage[Analysis, Step]) -> Pipeline[Analysis, Step]:
-        """A new pipeline with `stage` in place of the one named `name`; fails when it has no such stage, or when `stage`
-        doesn't give each guarantee the one it replaces gave. A guarantee `stage` gives without a check keeps every check
-        the replaced stage declares of it, each of which must hold."""
+        """A new pipeline with `stage` in place of the one named `name`; fails when it has no such stage, then when it
+        has a name twice, then when `stage` doesn't give each guarantee the one it replaces gave. A guarantee `stage`
+        gives without a check keeps every check the replaced stage declares of it, each of which must hold."""
         index = self._index(name, "in place of")
-        return Pipeline((*self.stages[:index], _kept(self.stages[index], stage), *self.stages[index + 1 :]))
+        before, after = self.stages[:index], self.stages[index + 1 :]
+        # A name twice fails before a guarantee the replacement drops: a composition's names are checked first.
+        _named((*before, stage, *after))
+        return Pipeline((*before, _kept(self.stages[index], stage), *after))
 
     def without(self, name: str) -> Pipeline[Analysis, Step]:
         """A new pipeline without the stage named `name`; fails when it has no such stage."""

@@ -527,6 +527,27 @@ func TestAGlobAnchorIsCheckedBeforeItsDotStepsAreDropped(t *testing.T) {
 	}
 }
 
+func TestAnAnchorIsCheckedAmongTheRepositorysFilesWithinTheScope(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "models"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "models", "a.go"), []byte("package models\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// The repository's root exists, whatever the revision holds.
+	empty := &Request{Repository: Repository{Mode: "materialized", Root: t.TempDir(), Project: "packages/app"}}
+	if found, err := empty.SubjectExists("../.."); err != nil || !found {
+		t.Errorf("the repository's root: got %v (%v), want it found", found, err)
+	}
+	// An anchor only the declared scope's globs hold is absent when the scope holds none of its files.
+	scoped := &Request{Repository: Repository{Mode: "materialized", Root: root, Scope: []string{"other"},
+		DeclaredScope: []string{"models/**"}}}
+	if found, err := scoped.SubjectExists("models"); err != nil || found {
+		t.Errorf("a folder outside the scope: got %v (%v), want it absent", found, err)
+	}
+}
+
 func TestCanonicalJSONIsWhatEncodingJSONWrites(t *testing.T) {
 	for _, check := range []struct {
 		value any

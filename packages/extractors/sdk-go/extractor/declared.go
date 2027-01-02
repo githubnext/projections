@@ -93,27 +93,27 @@ func (r *Request) globAnchor(pattern string) (string, error) {
 	return resolved, nil
 }
 
-// holds is whether path (repository-relative, in the scope or one its globs hold) is the project, one of the
-// revision's own files or a folder holding some.
+// holds is whether path (repository-relative, in the scope or one its globs hold) is the repository, the project, or one
+// of the revision's own files within the scope or a folder holding some, as the Rust SDK's repository files are.
 func (r *Request) holds(path string) (bool, error) {
-	if path == r.Project() {
+	if path == "" || path == r.Project() {
 		return true, nil
 	}
 	files, err := r.revisionFiles()
 	if err != nil {
 		return false, err
 	}
-	if files[path] {
-		return true, nil
-	}
+	scope := r.Repository.Scope
 	inside := path + "/"
-	if path == "" {
-		inside = ""
-	}
 	for file := range files {
-		if strings.HasPrefix(file, inside) {
+		if (file == path || strings.HasPrefix(file, inside)) && (scope == nil || withinScope(scope, file)) {
 			return true, nil
 		}
 	}
 	return false, nil
+}
+
+// withinScope is whether path (repository-relative) is one of scope's entries or inside one.
+func withinScope(scope []string, path string) bool {
+	return slices.ContainsFunc(scope, func(entry string) bool { return path == entry || strings.HasPrefix(path, entry+"/") })
 }

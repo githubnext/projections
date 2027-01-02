@@ -79,13 +79,6 @@ func applicationSource(path string) bool {
 	return true
 }
 
-// under is whether path is directory, or inside it. The directory's `.` and `..` steps are resolved by their text, as
-// [extractor.Request.SubjectExists] resolves the anchor it names, so `src/../models` selects what it found.
-func under(path, directory string) bool {
-	directory = pathpkg.Clean(directory)
-	return directory == "." || path == directory || strings.HasPrefix(path, directory+"/")
-}
-
 // modulePath is the module path a go.mod declares (`module example.com/forge`, quoted or not).
 func modulePath(text string) (string, bool) {
 	for _, line := range strings.Split(text, "\n") {
@@ -116,6 +109,14 @@ func (d *Database) ReadFiles(paths, exclude []string) error {
 	if err := checkExclude(exclude); err != nil {
 		return err
 	}
+	selected, err := inRepository(d.Request, "paths", paths)
+	if err != nil {
+		return err
+	}
+	excluded, err := inRepository(d.Request, "exclude", exclude)
+	if err != nil {
+		return err
+	}
 	files, err := d.Request.Files()
 	if err != nil {
 		return err
@@ -124,10 +125,11 @@ func (d *Database) ReadFiles(paths, exclude []string) error {
 		if !applicationSource(file) {
 			return false
 		}
-		if paths != nil && !slices.ContainsFunc(paths, func(path string) bool { return under(file, path) }) {
+		file = pathpkg.Join(d.Request.Project(), file)
+		if selected != nil && !slices.ContainsFunc(selected, func(path string) bool { return under(file, path) }) {
 			return false
 		}
-		return !slices.ContainsFunc(exclude, func(path string) bool { return under(file, path) })
+		return !slices.ContainsFunc(excluded, func(path string) bool { return under(file, path) })
 	}
 	for _, path := range files {
 		if !chosen(path) {

@@ -12,7 +12,9 @@ import java.util.Set;
  * ({@link #before}, {@link #after}, {@link #replace}, {@link #without}) returns a new composition and leaves this one
  * as it is. A composition is checked as it is composed: an operation that names a stage the composition doesn't have,
  * or that leaves it two stages with one name, throws an {@link IllegalStateException} saying so, so no stage runs in a
- * composition that isn't what its author meant.
+ * composition that isn't what its author meant. Its stages may need and give {@link Guarantee}s (decision 0231): a
+ * replacement that drops one the stage it replaces gave throws as it is composed, and {@link #check}, which a run calls
+ * before any stage runs, throws when a stage needs one no stage before it gives.
  *
  * <pre>{@code
  * Pipeline<Model> pipeline = Library.defaults().after("acme/read", new Stage<>("team/owners", Owners::add));
@@ -47,13 +49,7 @@ public final class Pipeline<C> implements Iterable<Stage<C>> {
      */
     public Pipeline(List<Stage<C>> stages) {
         this.stages = List.copyOf(stages);
-        Set<String> seen = new HashSet<>();
-        for (Stage<C> stage : this.stages) {
-            if (!seen.add(stage.name())) {
-                throw new IllegalStateException(
-                        Words.say(Messages.STAGE_DUPLICATE, "name", stage.name(), "stages", String.join(SEPARATOR, names())));
-            }
-        }
+        unique(this.stages);
     }
 
     /**
@@ -111,18 +107,22 @@ public final class Pipeline<C> implements Iterable<Stage<C>> {
     }
 
     /**
-     * This composition with {@code stage} in place of the stage named {@code name}.
+     * This composition with {@code stage} in place of the stage named {@code name}. A guarantee {@code stage} gives
+     * without a check keeps every check the replaced stage declared of it, each of which must hold.
      *
      * @param name the stage to replace
-     * @param stage the stage to run instead
+     * @param stage the stage to run instead, which gives each guarantee the replaced stage gave
      * @return the new composition
-     * @throws IllegalStateException the composition has no stage named {@code name}, or would have two stages with one
-     *     name
+     * @throws IllegalStateException the composition has no stage named {@code name}, would have two stages with one
+     *     name, or {@code stage} doesn't give a guarantee the stage it replaces gave
      */
     public Pipeline<C> replace(String name, Stage<C> stage) {
         int at = indexOf(name, "in place of");
         List<Stage<C>> composed = new ArrayList<>(stages);
         composed.set(at, Objects.requireNonNull(stage, "stage"));
+        // A name the replacement repeats is the composition's failure before any guarantee it drops.
+        unique(composed);
+        composed.set(at, stage.keeping(stages.get(at)));
         return new Pipeline<>(composed);
     }
 
@@ -141,12 +141,39 @@ public final class Pipeline<C> implements Iterable<Stage<C>> {
     }
 
     /**
-     * Runs each stage over {@code context}, in order, and stops at the first that fails.
+     * Throws, with the SDK contract's words, when a stage needs a guarantee no stage before it gives: the first such
+     * need, in the order the stages run, naming the first stage after it that gives it, if one does. A run checks it
+     * before any stage runs.
+     *
+     * @throws IllegalStateException a stage needs a guarantee no stage before it gives
+     */
+    public void check() {
+        for (int at = 0; at < stages.size(); at++) {
+            Stage<C> stage = stages.get(at);
+            for (String need : stage.needed()) {
+                if (stages.subList(0, at).stream().noneMatch(earlier -> earlier.givesValue(need))) {
+                    Stage<C> giver = stages.subList(at + 1, stages.size()).stream()
+                            .filter(later -> later.givesValue(need))
+                            .findFirst()
+                            .orElse(null);
+                    throw new IllegalStateException(unmet(stage, need, giver));
+                }
+            }
+        }
+    }
+
+    /**
+     * Checks the composition ({@link #check}), then runs each stage over {@code context}, in order, and stops at the
+     * first that fails. Once a stage has run, the check of each guarantee it gives that carries one runs
+     * ({@link Stage#gave}).
      *
      * @param context the context the stages share
+     * @throws IllegalStateException a stage needs a guarantee no stage before it gives, or a guarantee a stage gives
+     *     doesn't hold once it has run
      * @throws StageFailedException a stage failed; its exception is the cause
      */
     public void run(C context) {
+        check();
         for (Stage<C> stage : stages) {
             try {
                 stage.run(context);
@@ -156,6 +183,7 @@ public final class Pipeline<C> implements Iterable<Stage<C>> {
             } catch (Exception failure) {
                 throw new StageFailedException(stage.name(), failure);
             }
+            stage.gave(context);
         }
     }
 
@@ -177,6 +205,28 @@ public final class Pipeline<C> implements Iterable<Stage<C>> {
             copy.add(Objects.requireNonNull(stage, "stage"));
         }
         return copy;
+    }
+
+    /** Throws, with the SDK contract's words, when two of {@code stages} have one name: the first a later one repeats. */
+    private static <C> void unique(List<Stage<C>> stages) {
+        Set<String> seen = new HashSet<>();
+        for (Stage<C> stage : stages) {
+            if (!seen.add(stage.name())) {
+                String names = String.join(SEPARATOR, stages.stream().map(Stage::name).toList());
+                throw new IllegalStateException(Words.say(Messages.STAGE_DUPLICATE, "name", stage.name(), "stages", names));
+            }
+        }
+    }
+
+    /**
+     * The SDK contract's words for {@code stage}'s {@code need}, which no stage before it gives, and {@code giver}, the
+     * first after it that does, or null when none does.
+     */
+    private static <C> String unmet(Stage<C> stage, String need, Stage<C> giver) {
+        if (giver == null) {
+            return Words.say(Messages.GUARANTEE_NOT_GIVEN, "stage", stage.name(), "guarantee", need);
+        }
+        return Words.say(Messages.GUARANTEE_GIVEN_LATER, "stage", stage.name(), "guarantee", need, "giver", giver.name());
     }
 
     private int indexOf(String name, String place) {

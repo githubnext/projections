@@ -223,6 +223,8 @@ public final class SpringDi {
         SpringDiOptions.requireTrust(request);
         SpringDiOptions options = SpringDiOptions.read(request);
         Pipeline<Container> pipeline = compose.apply(options);
+        // Checked before the application runs or a snapshot is read, so no other failure comes first.
+        pipeline.check();
         Extraction extraction = extraction(request, options, pipeline, source);
         extraction.vocabularies(List.of(VOCABULARY));
         return extraction;

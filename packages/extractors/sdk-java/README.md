@@ -127,9 +127,10 @@ attaches it (`scripts/check-maven.mjs`).
   ([0218](../../../.decisions/0218-declared-paths-stay-in-the-repository.md)).
   From Java 22 the JDK warns once that the SDK calls the operating system:
   `--enable-native-access=ALL-UNNAMED` quiets it; pipelines of named stages and
-  the items they draw (`Pipeline`, `Stage`, `Graph`, `ExtensionNamespace`);
-  canonical JSON and generated values (`CanonicalJson`, `Basis`, `Generations`);
-  an `api/v0` declaration's signature and written form, written together
+  the items they draw (`Pipeline`, `Stage`, `Graph`, `ExtensionNamespace`), and
+  the guarantees stages need and give (`Guarantee`, decision 0231); canonical
+  JSON and generated values (`CanonicalJson`, `Basis`, `Generations`); an
+  `api/v0` declaration's signature and written form, written together
   (`Written`); token estimates (`Tokens.estimate`, `Request.estimateTokens`);
   normalizing an extraction as the runner reads it (`Extractor.normalize`); and
   the contract's constants (`Contract`). A commit the runner gives as Git
@@ -197,6 +198,30 @@ A team extends it by name: `pipeline.after("acme/read", new Stage<>(…))`,
 `before`, `replace` and `without` each return a new pipeline, and one that names
 a stage the pipeline doesn't have, or would leave it two stages with one name,
 fails before any stage runs.
+
+A stage says what it promises the stages after it, and what it requires of those
+before it, as guarantees
+([decision 0231](../../../.decisions/0231-stage-guarantees.md)): public
+constants named for the state they promise, optionally with a check of the
+context.
+
+```java
+/** Holds once no service is internal. */
+public static final Guarantee<Model> INTERNAL_STRIPPED =
+        new Guarantee<Model>("acme", "internal-stripped")
+                .checked(model -> model.services().stream().noneMatch(service -> service.startsWith("_")));
+
+Stage<Model> strip = new Stage<Model>("acme/strip", model -> model.services().removeIf(s -> s.startsWith("_")))
+        .gives(INTERNAL_STRIPPED);
+Stage<Model> report = new Stage<Model>("acme/report", MyReport::write).needs(INTERNAL_STRIPPED);
+```
+
+`pipeline.check()`, which `run` calls before any stage runs, fails when a stage
+needs a guarantee no stage before it gives; `replace` fails as it is composed
+when the replacement drops a guarantee the stage it replaces gave; and once a
+stage has run, the check of each guarantee it gives runs (`Stage.gave`), failing
+the run when the promise doesn't hold. A replacement that gives a guarantee
+without a check keeps every check the replaced stage declared of it.
 
 ## Reading on Windows and macOS with Java 17 to 21
 

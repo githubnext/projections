@@ -102,8 +102,9 @@ for a definition without inputs.
 The SDK's `Pipeline` has `before`, `after`, `replace` and `without`; naming a
 stage the composition lacks, or two stages with one name, fails as it's
 composed, naming the stages it has, before any stage runs or a snapshot is read.
-Make the schema stage with a naming of your own; change the tables mapped after
-it, or the entities after `entities`.
+A stage that needs a guarantee no stage before it gives (`Stage.needs`,
+decision 0231) fails then too. Make the schema stage with a naming of your own;
+change the tables mapped after it, or the entities after `entities`.
 
 ## Extending
 

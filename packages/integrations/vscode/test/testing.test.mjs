@@ -449,6 +449,9 @@ test('a projection runs check --static and test without a browser, and a failing
     ],
   }
   const runner = {
+    async tools() {
+      return [{name: 'check'}, {name: 'test'}]
+    },
     async callTool(tool, input) {
       calls.push([tool, input])
       return {content: [], structuredContent: {projections: [{steps: reports[tool]}]}}
@@ -475,4 +478,24 @@ test('a projection runs check --static and test without a browser, and a failing
   )
   const found = checkOutcomes(steps, ['extract', 'comparator-tests', 'rule-tests', 'rules', 'renderer'])
   for (const [item, outcome] of found) assert.equal(outcome.state, 'failed', item)
+})
+
+test('a CLI from before check --static and test checks a projection as it did', async () => {
+  const {checkSteps} = await import('../src/testing/check-steps.ts')
+  const calls = []
+  const runner = {
+    async tools() {
+      return [{name: 'check'}]
+    },
+    async callTool(tool, input) {
+      calls.push([tool, input])
+      return {content: [], structuredContent: {projections: [{steps: [{id: 'extract', title: 'Extraction', status: 'fail'}]}]}}
+    },
+  }
+  const steps = await checkSteps({lease: {current: async () => runner}}, 'deps', new AbortController().signal)
+  assert.deepEqual(calls, [['check', {projections: ['deps']}]])
+  assert.deepEqual(
+    steps.map(step => step.status),
+    ['fail'],
+  )
 })

@@ -17,8 +17,11 @@ pub(super) fn revision(description: &str) -> Value {
     json!({"type": "string", "minLength": 1, "maxLength": 1024, "description": description})
 }
 
+/// The most projections a tool's `projections` names.
+pub(super) const MAX_PROJECTIONS: usize = 50;
+
 fn projection_ids(description: &str) -> Value {
-    json!({"type": "array", "items": projection_id("A projection ID"), "minItems": 1, "maxItems": 50, "description": description})
+    json!({"type": "array", "items": projection_id("A projection ID"), "minItems": 1, "maxItems": MAX_PROJECTIONS, "description": description})
 }
 
 pub(super) fn confirm() -> Value {
@@ -126,7 +129,7 @@ pub fn catalog() -> Vec<Tool> {
             description: "Run projections' tests, as `projections test` does, by kind: comparators (each comparator.test.yaml's cases, sandboxed), rules (each rules.test.yaml's cases, and that every rule fires and has a conforming witness), extractors (the working tree extracts and reruns the same, the structural rules over it, and HEAD compares with it) and renderers (a custom renderer's build, then the renderer checks in a headless browser). Omit kinds for all of them. Reports each step as pass, fail, warn or skip, with why. Run it after check with scope static, before saying a projection works; kinds [\"comparators\", \"rules\"] is the fast loop. The renderers kind builds a custom renderer that declares a build; it never updates snapshots (update_snapshots does). Omitted projections default to the one the current view shows (current_view); projections [] tests every projection, and with comparators, also the comparator test files no projection uses.",
             input_schema: object(
                 json!({
-                    "projections": {"type": "array", "items": projection_id("A projection ID"), "maxItems": 50, "description": "The projections to test; default the current view's (current_view), else every one the working tree defines; [] for every one, and with comparators, the comparator test files no projection uses"},
+                    "projections": {"type": "array", "items": projection_id("A projection ID"), "maxItems": MAX_PROJECTIONS, "description": "The projections to test; default the current view's (current_view), else every one the working tree defines; [] for every one, and with comparators, the comparator test files no projection uses"},
                     "kinds": {"type": "array", "items": {"type": "string", "enum": ["comparators", "rules", "extractors", "renderers"]}, "maxItems": 4, "uniqueItems": true, "description": "The kinds of test to run; default every one"},
                     "browser": {"type": "boolean", "description": "Run the renderer checks in a headless browser (default true); false only builds a custom renderer"},
                     "coverage": {"type": "boolean", "description": "Also report comparator tests' rule coverage"},

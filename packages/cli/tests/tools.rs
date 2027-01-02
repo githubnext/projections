@@ -312,6 +312,8 @@ async fn read_only_tools_answer_from_the_repository() {
     .await;
     let step = &covered.structured["projections"][0]["steps"][1];
     assert!(step["coverage"].is_object(), "{step}");
+    assert_eq!(step["file"], "tools/priority.comparator.test.yaml");
+    assert_eq!(step["cases"][0]["status"], "fail", "{step}");
     // projections [] tests every projection.
     let every = call(&service, "test", json!({"projections": [], "kinds": ["comparators"]})).await;
     let tested: Vec<&Value> = every.structured["projections"]

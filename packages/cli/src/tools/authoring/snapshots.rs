@@ -123,7 +123,8 @@ fn rerun(written: &Value) -> String {
     projections.sort_unstable();
     projections.dedup();
     let standalone = results.iter().any(|result| result["projection"].is_null());
-    let named = if standalone || projections.is_empty() {
+    // More than the test tool takes at once are every projection.
+    let named = if standalone || projections.is_empty() || projections.len() > crate::tools::catalog::MAX_PROJECTIONS {
         "[]".to_owned()
     } else {
         serde_json::to_string(&projections).unwrap_or_else(|_| "[]".to_owned())

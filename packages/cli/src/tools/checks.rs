@@ -103,14 +103,21 @@ pub(super) async fn run(runner: &crate::runtime::Runner, options: crate::check::
 }
 
 /// A step as the tools report it: its status and message, a failed scenario's rerun, the test command a moving step
-/// runs under, a rules step's findings at their places (for an editor's problems), and a comparator tests step's
-/// coverage.
+/// runs under, a rules step's findings at their places (for an editor's problems), and a comparator tests step's file,
+/// diagnostics, cases and coverage.
 fn summarized(step: &Value) -> Value {
     let mut value = json!({"id": step["id"], "title": step["title"], "status": step["status"], "message": step["message"]});
-    for key in ["rerun", "moving", "problems", "coverage"] {
+    for key in ["rerun", "moving", "problems", "coverage", "file", "diagnostics"] {
         if let Some(field) = step.get(key) {
             value[key] = field.clone();
         }
+    }
+    // A comparator tests step's cases, each its name, status and why it failed or was skipped.
+    if let Some(cases) = step["cases"].as_array() {
+        value["cases"] = cases
+            .iter()
+            .map(|case| json!({"name": case["name"], "status": case["status"], "message": case["message"]}))
+            .collect();
     }
     value
 }

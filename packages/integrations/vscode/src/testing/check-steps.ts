@@ -33,6 +33,12 @@ async function reportedSteps(
  * (decision 0225). A step both report (the definition, the renderer) is the test's, which also builds the renderer.
  */
 export async function checkSteps(watched: Pick<Watched, 'lease'>, projection: string, signal: AbortSignal): Promise<ReportedStep[]> {
+  // A CLI from before the split (a same-minor build from projections.cliPath, say) has no test tool, and its check tool
+  // takes no scope: it checks as it always did.
+  const runner = await watched.lease.current()
+  if (!(await runner.tools(signal)).some(tool => tool.name === 'test')) {
+    return reportedSteps(watched, 'check', {projections: [projection]}, signal)
+  }
   const validated = await reportedSteps(watched, 'check', {projections: [projection], scope: 'static'}, signal)
   const tested = await reportedSteps(watched, 'test', {projections: [projection], browser: false}, signal)
   const ids = new Set(tested.map(step => step.id))

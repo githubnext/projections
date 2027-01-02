@@ -277,6 +277,15 @@ defmodule Projections.Phoenix.RoutesTest do
 
     assert failure.first.message ==
              "inputs.router must stay inside the project, and `../web/lib/web_web/router.ex` leaves it"
+
+    # A declared path separates its folders with `/` alone, on every system.
+    failure =
+      assert_raise Projections.ExtractorFailedError, fn ->
+        Phoenix.Options.read(%{"router" => "lib\\web_web\\router.ex"})
+      end
+
+    assert failure.first.message ==
+             "Use / to separate the folders of a declared path, not \\: lib\\web_web\\router.ex"
   end
 
   test "computed plugs, resource scopes, forward options and shared applications", %{

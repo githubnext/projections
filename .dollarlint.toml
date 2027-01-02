@@ -573,6 +573,10 @@ file = "packages/schemas/fixtures/sdk/composition.json"
 schema = "./packages/schemas/internal/sdk-cases.json"
 
 [[schemas.associations]]
+file = "packages/schemas/fixtures/sdk/guarantees.json"
+schema = "./packages/schemas/internal/sdk-cases.json"
+
+[[schemas.associations]]
 file = "packages/schemas/fixtures/sdk/preservation.json"
 schema = "./packages/schemas/internal/sdk-cases.json"
 

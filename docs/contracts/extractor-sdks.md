@@ -120,6 +120,7 @@ lists both):
 | `pipeline` | `composition` |
 | `extension-harness` | `preservation` |
 | `redaction` | — none yet |
+| `guarantees` | `guarantees` |
 
 <!-- end generated: sdk-tiers -->
 
@@ -143,6 +144,14 @@ lists both):
   value it uses.
 - **`tokens`**: the token estimator's cases
   ([`token-estimates.json`](../../packages/schemas/fixtures/token-estimates.json)).
+- **`guarantees`**: what stages need and give
+  ([decision 0231](../../.decisions/0231-stage-guarantees.md)). A case makes a
+  guarantee's value from an extractor and a name, or the shared message for one
+  that isn't lowercase words joined by hyphens; or composes a pipeline whose
+  stages need and give guarantees, some checked, and expects the stages' names,
+  the names of the stages as they run, or the shared message for the first
+  guarantee a stage needs before one gives it, a replacement drops or a check
+  finds broken once the stage that gives it has run.
 
 Each SDK declares itself in `.sdks/<language>.yaml`: its packages, its
 conformance driver, and the tiers it implements. `core` is always required, and

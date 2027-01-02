@@ -1,0 +1,481 @@
+{
+  "version": 0,
+  "description": "The guarantees family of the extractor SDK conformance suite (decision 0231). A case with a `guarantee`, `[extractor, name]`, makes its value; the value, or the shared message for one that isn't valid. Any other case is a pipeline, as the composition family's are, whose `stages` (in it and its operations) are each a name, or `{name, gives, needs, checks}`, with lists of guarantees' values, and for each guarantee it gives with a check, the stage whose having run makes it hold. A replacement that gives a guarantee without a check of its own keeps the check of the stage it replaces. It expects the stages' names in order, or with `run`, the names of the stages as they run (each records its name, and a stage named `fails` fails), or the shared message for the first thing wrong: the composition's own failure (a name it lacks or repeats, even in a replacement that also drops a guarantee), a stage that needs a guarantee no earlier stage gives, a replacement that drops one the replaced stage gave, or a guarantee whose check finds it broken once the stage that gives it has run. The guarantees are checked when the pipeline is checked or run, before any stage runs; a guarantee's check, after the stage that gives it.",
+  "cases": [
+    {
+      "id": "a-guarantee-is-its-extractor-then-guarantee-then-its-name",
+      "guarantee": [
+        "typescript-public-api",
+        "internal-stripped"
+      ],
+      "expected": "typescript-public-api/guarantee/internal-stripped"
+    },
+    {
+      "id": "a-guarantee-of-one-word-is-valid",
+      "guarantee": [
+        "prisma",
+        "tables"
+      ],
+      "expected": "prisma/guarantee/tables"
+    },
+    {
+      "id": "a-name-in-capitals-is-not-valid",
+      "guarantee": [
+        "typescript-public-api",
+        "InternalStripped"
+      ],
+      "error": "a guarantee is named by lowercase words joined by hyphens, as `typescript-public-api` and `internal-stripped` are, not `typescript-public-api` and `InternalStripped`"
+    },
+    {
+      "id": "an-extractor-with-a-slash-is-not-valid",
+      "guarantee": [
+        "acme/typescript",
+        "internal-stripped"
+      ],
+      "error": "a guarantee is named by lowercase words joined by hyphens, as `typescript-public-api` and `internal-stripped` are, not `acme/typescript` and `internal-stripped`"
+    },
+    {
+      "id": "an-empty-name-is-not-valid",
+      "guarantee": [
+        "prisma",
+        ""
+      ],
+      "error": "a guarantee is named by lowercase words joined by hyphens, as `typescript-public-api` and `internal-stripped` are, not `prisma` and ``"
+    },
+    {
+      "id": "a-name-with-an-empty-word-is-not-valid",
+      "guarantee": [
+        "prisma",
+        "tables--read"
+      ],
+      "error": "a guarantee is named by lowercase words joined by hyphens, as `typescript-public-api` and `internal-stripped` are, not `prisma` and `tables--read`"
+    },
+    {
+      "id": "a-name-that-starts-with-a-digit-is-not-valid",
+      "guarantee": [
+        "prisma",
+        "2-tables"
+      ],
+      "error": "a guarantee is named by lowercase words joined by hyphens, as `typescript-public-api` and `internal-stripped` are, not `prisma` and `2-tables`"
+    },
+    {
+      "id": "stages-that-declare-nothing-compose-as-they-always-have",
+      "stages": [
+        "tables",
+        "uses"
+      ],
+      "operations": [
+        [
+          "after",
+          "tables",
+          [
+            "mine"
+          ]
+        ]
+      ],
+      "expected": [
+        "tables",
+        "mine",
+        "uses"
+      ]
+    },
+    {
+      "id": "a-need-an-earlier-stage-gives-composes",
+      "stages": [
+        {
+          "name": "tables",
+          "gives": [
+            "prisma/guarantee/tables-read"
+          ]
+        },
+        {
+          "name": "uses",
+          "needs": [
+            "prisma/guarantee/tables-read"
+          ]
+        }
+      ],
+      "operations": [],
+      "expected": [
+        "tables",
+        "uses"
+      ]
+    },
+    {
+      "id": "a-need-two-stages-give-composes",
+      "stages": [
+        {
+          "name": "tables",
+          "gives": [
+            "prisma/guarantee/tables-read"
+          ]
+        },
+        {
+          "name": "views",
+          "gives": [
+            "prisma/guarantee/tables-read"
+          ]
+        },
+        {
+          "name": "uses",
+          "needs": [
+            "prisma/guarantee/tables-read"
+          ]
+        }
+      ],
+      "operations": [],
+      "run": true,
+      "expected": [
+        "tables",
+        "views",
+        "uses"
+      ]
+    },
+    {
+      "id": "a-need-no-stage-gives-fails-before-any-stage-runs",
+      "stages": [
+        "fails",
+        {
+          "name": "uses",
+          "needs": [
+            "prisma/guarantee/tables-read"
+          ]
+        }
+      ],
+      "operations": [],
+      "run": true,
+      "error": "`uses` needs `prisma/guarantee/tables-read`, which no stage before it gives"
+    },
+    {
+      "id": "a-need-only-a-later-stage-gives-fails",
+      "stages": [
+        {
+          "name": "uses",
+          "needs": [
+            "prisma/guarantee/tables-read"
+          ]
+        },
+        {
+          "name": "tables",
+          "gives": [
+            "prisma/guarantee/tables-read"
+          ]
+        }
+      ],
+      "operations": [],
+      "error": "`uses` needs `prisma/guarantee/tables-read`, which `tables` gives only after it runs: put `uses` after `tables`"
+    },
+    {
+      "id": "a-stage-added-before-the-stage-that-gives-its-need-fails",
+      "stages": [
+        {
+          "name": "tables",
+          "gives": [
+            "prisma/guarantee/tables-read"
+          ]
+        },
+        "dependencies"
+      ],
+      "operations": [
+        [
+          "before",
+          "tables",
+          [
+            {
+              "name": "mine",
+              "needs": [
+                "prisma/guarantee/tables-read"
+              ]
+            }
+          ]
+        ]
+      ],
+      "error": "`mine` needs `prisma/guarantee/tables-read`, which `tables` gives only after it runs: put `mine` after `tables`"
+    },
+    {
+      "id": "a-stage-added-after-the-stage-that-gives-its-need-composes",
+      "stages": [
+        {
+          "name": "tables",
+          "gives": [
+            "prisma/guarantee/tables-read"
+          ]
+        },
+        "dependencies"
+      ],
+      "operations": [
+        [
+          "after",
+          "tables",
+          [
+            {
+              "name": "mine",
+              "needs": [
+                "prisma/guarantee/tables-read"
+              ]
+            }
+          ]
+        ]
+      ],
+      "expected": [
+        "tables",
+        "mine",
+        "dependencies"
+      ]
+    },
+    {
+      "id": "the-first-unmet-need-in-the-order-the-stages-run-is-the-failure",
+      "stages": [
+        {
+          "name": "uses",
+          "needs": [
+            "prisma/guarantee/tables-read"
+          ]
+        },
+        {
+          "name": "dependencies",
+          "needs": [
+            "prisma/guarantee/uses-drawn"
+          ]
+        }
+      ],
+      "operations": [],
+      "error": "`uses` needs `prisma/guarantee/tables-read`, which no stage before it gives"
+    },
+    {
+      "id": "a-replacement-that-gives-what-it-replaces-composes",
+      "stages": [
+        {
+          "name": "strip",
+          "gives": [
+            "typescript-public-api/guarantee/internal-stripped"
+          ]
+        },
+        {
+          "name": "report",
+          "needs": [
+            "typescript-public-api/guarantee/internal-stripped"
+          ]
+        }
+      ],
+      "operations": [
+        [
+          "replace",
+          "strip",
+          {
+            "name": "mine",
+            "gives": [
+              "typescript-public-api/guarantee/internal-stripped"
+            ]
+          }
+        ]
+      ],
+      "expected": [
+        "mine",
+        "report"
+      ]
+    },
+    {
+      "id": "a-replacement-that-drops-a-guarantee-fails",
+      "stages": [
+        {
+          "name": "strip",
+          "gives": [
+            "typescript-public-api/guarantee/internal-stripped"
+          ]
+        },
+        "report"
+      ],
+      "operations": [
+        [
+          "replace",
+          "strip",
+          "mine"
+        ]
+      ],
+      "error": "`mine` replaces `strip` without giving `typescript-public-api/guarantee/internal-stripped`, which `strip` gives: give it, or compose the stage another way"
+    },
+    {
+      "id": "a-replacement-with-another-stage-s-name-fails-on-the-name-before-a-guarantee-it-drops",
+      "stages": [
+        {
+          "name": "strip",
+          "gives": [
+            "typescript-public-api/guarantee/internal-stripped"
+          ]
+        },
+        "report"
+      ],
+      "operations": [
+        [
+          "replace",
+          "strip",
+          "report"
+        ]
+      ],
+      "error": "the pipeline has two stages named `report`; its stages are report, report"
+    },
+    {
+      "id": "removing-the-stage-that-gives-a-need-fails-the-stage-that-needs-it",
+      "stages": [
+        {
+          "name": "strip",
+          "gives": [
+            "typescript-public-api/guarantee/internal-stripped"
+          ]
+        },
+        {
+          "name": "report",
+          "needs": [
+            "typescript-public-api/guarantee/internal-stripped"
+          ]
+        }
+      ],
+      "operations": [
+        [
+          "without",
+          "strip"
+        ]
+      ],
+      "error": "`report` needs `typescript-public-api/guarantee/internal-stripped`, which no stage before it gives"
+    },
+    {
+      "id": "the-composition-s-own-failure-comes-before-an-unmet-need",
+      "stages": [
+        {
+          "name": "uses",
+          "needs": [
+            "prisma/guarantee/tables-read"
+          ]
+        }
+      ],
+      "operations": [
+        [
+          "after",
+          "flags",
+          [
+            "mine"
+          ]
+        ]
+      ],
+      "error": "the pipeline was to run a stage after `flags`, which it doesn't have; its stages are uses"
+    },
+    {
+      "id": "a-checked-guarantee-that-holds-lets-the-stages-after-it-run",
+      "stages": [
+        {
+          "name": "strip",
+          "gives": [
+            "typescript-public-api/guarantee/internal-stripped"
+          ],
+          "checks": {
+            "typescript-public-api/guarantee/internal-stripped": "strip"
+          }
+        },
+        {
+          "name": "report",
+          "needs": [
+            "typescript-public-api/guarantee/internal-stripped"
+          ]
+        }
+      ],
+      "operations": [],
+      "run": true,
+      "expected": [
+        "strip",
+        "report"
+      ]
+    },
+    {
+      "id": "a-wrapper-that-skips-the-stage-it-wraps-breaks-the-guarantee-it-keeps",
+      "stages": [
+        {
+          "name": "strip",
+          "gives": [
+            "typescript-public-api/guarantee/internal-stripped"
+          ],
+          "checks": {
+            "typescript-public-api/guarantee/internal-stripped": "strip"
+          }
+        },
+        {
+          "name": "report",
+          "needs": [
+            "typescript-public-api/guarantee/internal-stripped"
+          ]
+        }
+      ],
+      "operations": [
+        [
+          "replace",
+          "strip",
+          {
+            "name": "wrapped",
+            "gives": [
+              "typescript-public-api/guarantee/internal-stripped"
+            ]
+          }
+        ]
+      ],
+      "run": true,
+      "error": "`wrapped` gives `typescript-public-api/guarantee/internal-stripped`, which doesn't hold once it has run"
+    },
+    {
+      "id": "a-broken-guarantee-is-found-only-when-the-stage-runs",
+      "stages": [
+        {
+          "name": "strip",
+          "gives": [
+            "typescript-public-api/guarantee/internal-stripped"
+          ],
+          "checks": {
+            "typescript-public-api/guarantee/internal-stripped": "elsewhere"
+          }
+        }
+      ],
+      "operations": [],
+      "expected": [
+        "strip"
+      ]
+    },
+    {
+      "id": "a-guarantee-without-a-check-holds-once-the-stage-that-declares-it-runs",
+      "stages": [
+        {
+          "name": "wrapped",
+          "gives": [
+            "typescript-public-api/guarantee/internal-stripped"
+          ]
+        },
+        {
+          "name": "report",
+          "needs": [
+            "typescript-public-api/guarantee/internal-stripped"
+          ]
+        }
+      ],
+      "operations": [],
+      "run": true,
+      "expected": [
+        "wrapped",
+        "report"
+      ]
+    },
+    {
+      "id": "a-stage-that-needs-what-it-gives-itself-fails",
+      "stages": [
+        {
+          "name": "uses",
+          "needs": [
+            "prisma/guarantee/tables-read"
+          ],
+          "gives": [
+            "prisma/guarantee/tables-read"
+          ]
+        }
+      ],
+      "operations": [],
+      "error": "`uses` needs `prisma/guarantee/tables-read`, which no stage before it gives"
+    }
+  ]
+}

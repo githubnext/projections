@@ -343,6 +343,46 @@ export const sdkMessages: readonly SdkMessage[] = [
     placeholders: {name: "the stages' name", stages: "the pipeline's stages, in order, separated by `, `"},
   },
   {
+    name: 'guaranteeNotGiven',
+    when: 'a stage needs a guarantee no stage before it gives, and none after it either',
+    template: '`{stage}` needs `{guarantee}`, which no stage before it gives',
+    placeholders: {stage: "the stage's name", guarantee: "the guarantee's value"},
+  },
+  {
+    name: 'guaranteeGivenLater',
+    when: 'a stage needs a guarantee only a stage after it gives',
+    template: '`{stage}` needs `{guarantee}`, which `{giver}` gives only after it runs: put `{stage}` after `{giver}`',
+    placeholders: {
+      stage: "the stage's name",
+      guarantee: "the guarantee's value",
+      giver: 'the first stage after it that gives the guarantee',
+    },
+  },
+  {
+    name: 'guaranteeDropped',
+    when: 'a stage replaces one that gives a guarantee and gives none of that name',
+    template:
+      '`{stage}` replaces `{replaced}` without giving `{guarantee}`, which `{replaced}` gives: give it, or compose the stage another way',
+    placeholders: {
+      stage: "the replacing stage's name",
+      replaced: "the replaced stage's name",
+      guarantee: "the guarantee's value",
+    },
+  },
+  {
+    name: 'guaranteeBroken',
+    when: "a stage that gives a guarantee has run and the guarantee's check finds it doesn't hold",
+    template: "`{stage}` gives `{guarantee}`, which doesn't hold once it has run",
+    placeholders: {stage: "the stage's name", guarantee: "the guarantee's value"},
+  },
+  {
+    name: 'guaranteeName',
+    when: "a guarantee's extractor or name isn't lowercase words joined by hyphens",
+    template:
+      'a guarantee is named by lowercase words joined by hyphens, as `typescript-public-api` and `internal-stripped` are, not `{extractor}` and `{name}`',
+    placeholders: {extractor: "the extractor's part, quoted as given", name: "the guarantee's own name, quoted as given"},
+  },
+  {
     name: 'extensionLostItem',
     when: "an extension's extraction lacks an item the built-in's has",
     template: 'The extension lost built-in item {id}',

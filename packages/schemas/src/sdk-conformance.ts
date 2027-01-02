@@ -34,6 +34,11 @@ export const sdkTiers: readonly SdkTier[] = [
     description: "The extension test harness: what an extension preserves of a built-in's items.",
   },
   {name: 'redaction', required: false, description: "#1179's shared Redaction utility."},
+  {
+    name: 'guarantees',
+    required: false,
+    description: 'What stages need and give: guarantees, checked when a pipeline is composed and after each stage runs (decision 0231).',
+  },
 ]
 
 /** The conformance suite's families. */
@@ -96,6 +101,13 @@ export const sdkFamilies: readonly SdkFamily[] = [
     cases: 'sdk/composition.json',
     description:
       'Pipelines of stages and operations on them (before, after, in place of, without); the order the stages run in, or the shared message for a stage the pipeline lacks or has twice.',
+  },
+  {
+    name: 'guarantees',
+    tier: 'guarantees',
+    cases: 'sdk/guarantees.json',
+    description:
+      "A guarantee's value made from an extractor and a name, or the shared message for one that isn't valid; or a pipeline of stages that need and give guarantees, some checked, and operations on it; the stages' names, or the names of the stages as they run, or the shared message for the first guarantee a stage needs before one gives it, a replacement drops or a check finds broken.",
   },
   {
     name: 'preservation',

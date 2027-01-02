@@ -2,7 +2,7 @@
 // from the tokens of ci-rust-tokens.ts and without a parser. Measured against tree-sitter over this repository's 418 OS
 // cfg attributes (2026-12-21), it ends none early; where they differ, tree-sitter can't see the code (attributes inside
 // a macro's tokens, Rust 2024's `unsafe extern`).
-import {elementLine} from './ci-rust-elements.ts'
+import {bracket} from './ci-rust-brackets.ts'
 import {itemLine} from './ci-rust-items.ts'
 import {afterAttributes, type Place, type Token} from './ci-rust-tokens.ts'
 import {attributeLookahead} from '../constants.ts'
@@ -25,6 +25,11 @@ const itemKeywords = new Set([
   'async',
   'unsafe',
 ])
+
+/** What ends an element outside brackets; a `let` statement, whose patterns hold no bare comma, ends at its `;` alone. */
+const ends = {element: new Set([';', ',']), statement: new Set([';'])}
+/** What, after a block, carries an expression on: `else`, a method call, `?`, an operator, another block, an index. */
+const continues = new Set(['else', 'as', '.', '?', '=', '!', '<', '>', '&', '|', '+', '-', '*', '/', '%', '^', '{', '[', '('])
 
 /**
  * What an attribute applies to, from its first tokens: an item (ended by its `;` or its block), a `let` statement (ended
@@ -50,10 +55,34 @@ function headIndex(first: readonly Token[]): number {
 }
 
 /**
- * The line the item, statement or element an attribute applies to ends on, from just after the attribute (ci-guards.ts).
- * An over-run only runs macOS and Windows more than needed, so where it can't tell it reads on.
+ * Where a statement or element ends, from its first token: its `;`, an element's `,`, the bracket that closes around
+ * it, or (an element) a block that nothing carries on (`else`, `.method()`, `?`, an operator, another block).
  */
-export function itemEnd(lines: readonly string[], after: Place): number {
+function elementLine(stream: Iterable<Token>, from: number, {statement, generics}: {statement: boolean; generics: boolean}): number {
+  const end = statement ? ends.statement : ends.element
+  const open: string[] = []
+  const before = ['', '']
+  let last = from
+  let block: number | undefined
+  for (const token of stream) {
+    const {text, line} = token
+    if (block !== undefined) {
+      if (ends.element.has(text)) return line
+      if (!continues.has(text)) return block
+      block = undefined
+    }
+    if (!bracket(open, text, before, generics)) return last
+    if (!open.length && text === '}' && !statement) block = line
+    else if (!open.length && end.has(text)) return line
+    before.unshift(text)
+    before.length = 2
+    last = token.end
+  }
+  return block ?? last
+}
+
+/** What an attribute applies to, read from just after it: its first tokens, all of them from there, and its kind. */
+function target(lines: readonly string[], after: Place) {
   const stream = afterAttributes(lines, after)
   // Read with next(): leaving a for…of would close the stream.
   const first: Token[] = []
@@ -66,6 +95,24 @@ export function itemEnd(lines: readonly string[], after: Place): number {
     yield* first
     yield* stream
   })()
-  const found = kind(first)
+  return {all, found: kind(first)}
+}
+
+/**
+ * The line the item, statement or element an attribute applies to ends on, from just after the attribute (ci-guards.ts).
+ * An over-run only runs macOS and Windows more than needed, so where it can't tell it reads on.
+ */
+export function itemEnd(lines: readonly string[], after: Place): number {
+  const {all, found} = target(lines, after)
   return found.item ? itemLine(lines, all) : elementLine(all, after.line, found)
+}
+
+/**
+ * The line the item an attribute applies to ends on, from just after the attribute: its `;` or its block's `}`; and
+ * `undefined` when the attribute applies to a statement, match arm, field or other element, where an expression's end
+ * can't always be told without a parser (tools/scripts/check-processes.mjs, which never leaves those out).
+ */
+export function itemOnlyEnd(lines: readonly string[], after: Place): number | undefined {
+  const {all, found} = target(lines, after)
+  return found.item ? itemLine(lines, all) : undefined
 }

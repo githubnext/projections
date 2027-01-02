@@ -122,80 +122,38 @@ test('an attribute in a comment or a string compiles nothing out', () => {
   assert.deepEqual(findings(['#![cfg(test)]', after].join('\n'), rust), [])
 })
 
-test('the arm or statement after a test-only block is read, whatever it starts with', () => {
-  for (const pattern of ['(_, _)', '&None', '&&None', '[..]', '-1', '| 1 | 2', '..=5', '*x', '!x']) {
-    const text = [
+test('a test-only statement, match arm or field is kept and checked, and never hides the code after it', () => {
+  const arm = pattern =>
+    [
       'fn f() {',
       '    match pair {',
       '        #[cfg(test)]',
-      '        (0, _) => {',
-      '            fake()',
-      '        }',
+      '        (0, _) => if flag { fake() } else { Command::new("t"); }',
       `        ${pattern} => {`,
       '            Command::new("x");',
       '        }',
       '    }',
       '}',
     ].join('\n')
-    assert.deepEqual(findings(text, rust), [8], pattern)
+  for (const pattern of ['(_, _)', '&None', '&&None', '[..]', '-1', '| 1 | 2', '..=5', '*x', '!x']) {
+    assert.deepEqual(findings(arm(pattern), rust), [4, 6], pattern)
   }
   for (const statement of [
     '(Command::new("x")).spawn();',
     '*slot = Command::new("x");',
     '[Command::new("x")];',
     '!Command::new("x").status().is_ok();',
+    '&&Command::new("x");',
   ]) {
-    const text = ['fn f() {', '    #[cfg(test)]', '    {', '        fake();', '    }', `    ${statement}`, '}'].join('\n')
-    assert.deepEqual(findings(text, rust), [6], statement)
+    const text = ['fn f() {', '    #[cfg(test)]', '    if true { () }', `    ${statement}`, '}'].join('\n')
+    assert.deepEqual(findings(text, rust), [4], statement)
   }
-  // A test-only arm whose body is an if/else reads on through its else, and ends there.
-  const ifElse = [
-    'fn f() {',
-    '    match pair {',
-    '        #[cfg(test)]',
-    '        true => if flag {',
-    '            fake()',
-    '        } else {',
-    '            Command::new("t");',
-    '        }',
-    '        false => unsafe {',
-    '            Command::new("x");',
-    '        }',
-    '    }',
-    '}',
-  ].join('\n')
-  assert.deepEqual(findings(ifElse, rust), [10])
-  // A test-only arm whose block body a postfix carries on reads on through it, and then ends.
-  const postfixed = [
-    'fn f() {',
-    '    match pair {',
-    '        #[cfg(test)]',
-    '        0 => { 0u8 }',
-    '            .wrapping_add(Command::new("t").status().is_ok() as u8),',
-    '        1 => {',
-    '            Command::new("x");',
-    '            0',
-    '        }',
-    '    }',
-    '}',
-  ].join('\n')
-  assert.deepEqual(findings(postfixed, rust), [7])
-  // After a test-only arm whose body is an if/else, a next arm that starts with && is its own.
-  const referenced = [
-    'fn f() {',
-    '    match pair {',
-    '        #[cfg(test)]',
-    '        &&Some(_) => if flag { () } else { () }',
-    '        &&None => {',
-    '            Command::new("git");',
-    '        }',
-    '    }',
-    '}',
-  ].join('\n')
-  assert.deepEqual(findings(referenced, rust), [6])
-  // A test-only block an expression carries on stays test-only to its end.
-  const carried = ['fn f() {', '    #[cfg(test)]', '    let _ = if a { 1 } else { 2 } && { Command::new("t"); true };', '}'].join('\n')
-  assert.deepEqual(findings(carried, rust), [])
+  // A comparison with a constant isn't a type's arguments: the statement after it is read.
+  const compared = ['fn f() {', '    #[cfg(test)]', '    let small = LIMIT < 20;', '    Command::new("git");', '}'].join('\n')
+  assert.deepEqual(findings(compared, rust), [4])
+  // A test-only statement's own start is flagged too: it belongs in a test item.
+  const own = ['fn f() {', '    #[cfg(test)]', '    let _ = Command::new("t");', '}'].join('\n')
+  assert.deepEqual(findings(own, rust), [3])
 })
 
 test("an inner attribute compiles only the block it's in for tests, or at the file's level the file", () => {

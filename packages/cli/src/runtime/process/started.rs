@@ -138,9 +138,16 @@ impl Started {
             || "an unknown directory".to_owned(),
             |directory| shown(directory, REPOSITORY.get().map(PathBuf::as_path)),
         );
+        // Each is shown as a terminal would show it, never acted on: a program or directory named with a newline or an
+        // escape sequence can't write a line of its own or restyle the ones around it ([`crate::render::printable`]).
+        let shown = crate::render::printable;
         format!(
-            "process {}: {} ({}) in {directory}: {outcome}",
-            self.number, self.program, self.purpose
+            "process {}: {} ({}) in {}: {}",
+            self.number,
+            shown(&self.program),
+            shown(&self.purpose),
+            shown(&directory),
+            shown(&outcome)
         )
     }
 }
@@ -314,6 +321,25 @@ mod tests {
         for purpose in [status, output] {
             assert!(line_for(purpose).unwrap().ends_with(": exited with 0"));
         }
+    }
+
+    // A program or directory named with a newline or an escape sequence is shown escaped, on its one line.
+    #[test]
+    fn a_start_is_said_on_one_line_whatever_its_names_hold() {
+        static HISTORY: History = History::new(2);
+        let start = record_in(
+            &HISTORY,
+            OsStr::new("/bin/tool\nprocess 9: forged\u{1b}[2J"),
+            "probe\u{202e}",
+            Some(PathBuf::from("/tmp/a\rb")),
+            Outcome::Running,
+        );
+        let line = update(&start, Outcome::DidNotStart("no such file\n".into()));
+        assert!(!line.contains(['\n', '\r', '\u{1b}', '\u{202e}']), "{line}");
+        assert!(
+            line.ends_with(r"/bin/tool\nprocess 9: forged\x1b[2J (probe\u{202e}) in /tmp/a\rb: didn't start: no such file\n"),
+            "{line}"
+        );
     }
 
     // A long-lived program's end is said however many starts came after it, past the history's bound.

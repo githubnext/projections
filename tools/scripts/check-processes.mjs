@@ -9,7 +9,7 @@ import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {closing} from '../cli/src/lib/ci-rust-brackets.ts'
-import {itemEnd} from '../cli/src/lib/ci-rust-extent.ts'
+import {itemOnlyEnd} from '../cli/src/lib/ci-rust-extent.ts'
 import {cfgAttributes} from '../cli/src/lib/ci-rust-attributes.ts'
 import {codeOnly} from './check-network.mjs'
 
@@ -130,10 +130,10 @@ function between(lines, open, close) {
 }
 
 /**
- * `text` with every Rust item, statement or element compiled only for tests (`#[cfg(test)]` or `#[cfg(all(test, …))]`
- * before it) blanked, line for line, so findings keep their line numbers. Where each ends is the CI guards' own reading
- * of Rust (tools/cli/src/lib/ci-rust-extent.ts), which knows attributes, generics, blocks an expression carries on and
- * initializers.
+ * `text` with every Rust item compiled only for tests (`#[cfg(test)]` or `#[cfg(all(test, …))]` before it, or an inner
+ * `#![cfg(test)]` in it) blanked, line for line, so findings keep their line numbers. Where each item ends, its `;` or
+ * its block, is the CI guards' reading of Rust (tools/cli/src/lib/ci-rust-extent.ts). A test-only statement, match arm
+ * or field is kept and checked.
  */
 export function rustWithoutTests(text) {
   const lines = text.split('\n')
@@ -146,8 +146,13 @@ export function rustWithoutTests(text) {
     if (!testCondition.test(between(lines, open, close))) continue
     // An inner attribute (`#![cfg(test)]`) compiles the block it's in only for tests, or at the file's level, the file.
     if (inner && !scope) return lines.map(() => '').join('\n')
+    // An outer attribute leaves out only the item it applies to: on a statement, match arm or field, where an
+    // expression's end can't always be told without a parser, the code stays and is checked, so a misread end can never
+    // hide production code. Such a start in test-only code belongs in a test item.
+    const end = scope?.to ?? itemOnlyEnd(lines, {line: close.line, column: close.column + 1})
+    if (end === undefined) continue
     const from = scope?.from ?? line
-    covered = scope?.to ?? itemEnd(lines, {line: close.line, column: close.column + 1})
+    covered = end
     for (let blank = from; blank <= Math.min(covered, lines.length - 1); blank++) kept[blank] = ''
   }
   return kept.join('\n')

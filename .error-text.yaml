@@ -210,6 +210,11 @@ allow:
     kind: third-party
     reason: >-
       The starlark crate's evaluator gives its step and heap limits no error kind, only a message.
+  - path: packages/extractors/swift-runtime/src/crash.rs
+    match: 'stderr.find(CRASHED)'
+    kind: third-party
+    reason: >-
+      Swift's backtracer reports a crash only in the tool's stderr, with no machine form; the failure shows that part of it.
   - path: packages/extractors/typescript-public-api/src/typescript.ts
     match: "error.message === 'Maximum call stack size exceeded'"
     kind: third-party

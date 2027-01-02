@@ -63,9 +63,9 @@ function protocol(testCase) {
     })
     // fail() writes its report on stdout and exits with status 1; anything else that writes exits with 0.
     if (run.status === (testCase.fail ? 1 : 0) && run.stdout) return {value: JSON.parse(run.stdout)}
-    // An error is its message only from an extractor that failed and wrote nothing: one that also wrote, or exited 0,
-    // broke the protocol, and the case says so.
-    if (run.status !== 0 && !run.stdout && existsSync(thrown)) return {error: readFileSync(thrown, 'utf8')}
+    // An error is its message only from an extractor that threw (and so exited 1) and wrote nothing: one that also
+    // wrote, or exited 0, broke the protocol, and the case says so.
+    if (!run.stdout && existsSync(thrown)) return {error: readFileSync(thrown, 'utf8')}
     else return {error: `the extractor exited with ${run.status}, stdout ${JSON.stringify(run.stdout)}: ${run.stderr}`}
   } finally {
     rmSync(directory, {recursive: true, force: true})

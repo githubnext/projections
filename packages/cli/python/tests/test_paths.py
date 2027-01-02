@@ -112,6 +112,19 @@ class PathsTest(unittest.TestCase):
             with self.assertRaisesRegex(ExtractorInputError, "Path must stay within the repository"):
                 request_for(self.root).resolve_path(outside)
 
+    def test_an_anchor_is_checked_among_the_repositorys_files_within_the_scope(self):
+        from projections.testing import isolated
+
+        # The repository's root exists, whatever the revision holds.
+        empty = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, empty)
+        self.assertTrue(isolated(lambda: request_for(empty, "packages/app").subject_exists("../..")))
+        # An anchor only the declared scope's globs hold is absent when the scope holds none of its files.
+        scoped = request_for(self.root, scope=["web"])
+        scoped.repository["declaredScope"] = ["api/**"]
+        self.assertFalse(isolated(lambda: scoped.subject_exists("api")))
+        self.assertTrue(isolated(lambda: request_for(self.root, "api").subject_exists("../web")))
+
     @unittest.skipUnless(can_link(), "this platform can't make symlinks here")
     def test_a_symlink_is_never_followed(self):
         outside = tempfile.mkdtemp()
@@ -168,6 +181,18 @@ class SubjectMatchesAnyTest(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "is outside the declared scope"):
             self.matched(request_for(self.root, scope=["web"]), alternatives)
+
+    def test_a_glob_anchor_is_checked_before_its_dot_steps_are_dropped(self):
+        request = request_for(self.root)
+        self.assertEqual(self.matched(request, ["src/x/../shop/*.py"]), (True, None, "present"))
+        self.assertEqual(self.matched(request, ["./src//shop/*.py"]), (True, None, "present"))
+        if os.name == "nt":
+            with self.assertRaisesRegex(ValueError, "isn't within the repository"):
+                self.matched(request, ["C:/../src/shop/*.py"])
+        with self.assertRaisesRegex(ValueError, "isn't within the repository"):
+            self.matched(request, ["bad\0/../src/shop/*.py"])
+        with self.assertRaisesRegex(ValueError, "Use / to separate the folders of a declared path"):
+            self.matched(request, ["bad\\x/../src/shop/*.py"])
 
 
 if __name__ == "__main__":

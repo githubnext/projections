@@ -7,6 +7,8 @@ from __future__ import annotations
 import os
 import stat
 
+from ._messages import _say
+
 #: The most `Request.read_bytes` reads unless told otherwise: 32 MiB, as the Rust and C# SDKs read.
 MAX_READ_BYTES = 32 * 1024 * 1024
 # How much of a file one read takes.
@@ -89,6 +91,34 @@ def join(project: str, relative: str) -> str:
         else:
             parts.append(part)
     return "/".join(parts)
+
+
+def declared(path: str) -> None:
+    """Fails, with the shared words saying to use `/`, when `path`, a path as a definition declares it (an input, a
+    subject anchor or a glob anchor), holds a `\\`. A declared path has `/` as its only separator on every system, so a
+    `\\` is refused rather than read as a separator on Windows and a file-name character elsewhere. A file the revision
+    lists may still hold one in its name where the system allows it, as the Rust SDK's `declared` has it."""
+    if "\\" in path:
+        raise ValueError(_say("path_backslash", path=path))
+
+
+def has_dot_steps(pattern: str) -> bool:
+    """Whether `pattern` has a `.` or `..` step, which a declared path and a glob anchor resolve by their text."""
+    return any(step in (".", "..") for step in pattern.split("/"))
+
+
+def lexical(pattern: str) -> str:
+    """`pattern`, a path or glob in the project, with its `.` and empty steps dropped and each `..` resolved against the
+    step before it, by their text alone; the `..` steps that climb out of the project stay at its start."""
+    steps: list[str] = []
+    for step in pattern.split("/"):
+        if step in ("", "."):
+            continue
+        if step == ".." and steps and steps[-1] != "..":
+            steps.pop()
+        else:
+            steps.append(step)
+    return "/".join(steps)
 
 
 def _entry(path: str, relative: str, given: str, allow_missing: bool) -> os.stat_result | None:

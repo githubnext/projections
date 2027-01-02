@@ -613,7 +613,7 @@
       "concept": "A path the definition declares",
       "cells": {
         "typescript": {"gap":"not yet (#1787)"},
-        "python": {"gap":"not yet (#1787)"},
+        "python": ["Request.declared_path()"],
         "rust": ["Context::declared_path"],
         "go": {"gap":"not yet (#1787)"},
         "dotnet": {"gap":"not yet (#1787)"},

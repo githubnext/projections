@@ -7,6 +7,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
+from projections import declared
+
 from .._failure import Failure, failing
 from .._values import InputError, text
 from . import _fields
@@ -245,11 +247,13 @@ def _field_of(class_: str, django: str) -> str:
 
 
 def globs(written: list[str], label: str) -> Globs:
-    """The globs `written` names, as the input `label`'s are read: each a nonempty string without NULs."""
+    """The globs `written` names, as the input `label`'s are read: each a nonempty string without NULs, whose folders
+    are separated with `/` alone, as every declared path's are (`projections.declared`)."""
     try:
         for pattern in written:
             text(pattern, label)
-    except InputError as error:
+            declared(pattern)
+    except (InputError, ValueError) as error:
         raise _invalid_globs(label, error) from error
     return Globs(written)
 

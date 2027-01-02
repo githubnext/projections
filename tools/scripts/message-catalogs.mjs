@@ -69,7 +69,7 @@ function location(catalog, id) {
  * `messages` a catalog's values by ID and `lines` the line that says each ID. Returns the errors, each
  * `{file, line?, message}`, and the report: for each locale, the IDs that fall back to English and the share translated.
  */
-export function checkCatalogs({owner, english, catalogs}) {
+export function checkCatalogs({owner, english, catalogs, blankable = []}) {
   const errors = []
   const fail = (catalog, id, message) => errors.push({...location(catalog, id), message: `${owner}: ${message}`})
   const readings = new Map()
@@ -79,23 +79,46 @@ export function checkCatalogs({owner, english, catalogs}) {
     else readings.set(id, read)
   }
   const ids = Object.keys(english.messages)
-  const locales = Object.entries(catalogs)
-    .toSorted(([left], [right]) => left.localeCompare(right, 'en'))
-    .map(([locale, catalog]) => {
-      const wrong = new Set()
+  const sorted = Object.entries(catalogs).toSorted(([left], [right]) => left.localeCompare(right, 'en'))
+  // What each catalog words as a view takes it: a translation with an error, or blank where blank means nothing
+  // (`blankable` lists the IDs where it means something), falls back, as it does when a view resolves it.
+  const worded = new Map(
+    sorted.map(([locale, catalog]) => {
+      const taken = new Set()
       for (const [id, value] of Object.entries(catalog.messages)) {
         const problem = translationProblem(english, readings, locale, id, value)
-        if (problem) {
-          fail(catalog, id, problem)
-          wrong.add(id)
-        }
+        if (problem) fail(catalog, id, problem)
+        else if (!blank(value) || blankable.includes(id)) taken.add(id)
       }
-      // A translation with an error falls back to English, as it does when a view resolves it.
-      const fallbacks = ids.filter(id => !Object.hasOwn(catalog.messages, id) || wrong.has(id))
-      const translated = ids.length - fallbacks.length
-      return {locale, file: catalog.file, translated, share: ids.length ? translated / ids.length : 1, fallbacks}
-    })
+      return [locale, taken]
+    }),
+  )
+  const locales = sorted.map(([locale, catalog]) => {
+    // A view in `locale` reads its own catalog, then each shorter locale's (`fr` under `fr-CA`), before English.
+    const chain = [...worded.keys()].filter(other => shorterOrSame(other, locale)).map(other => worded.get(other))
+    const fallbacks = ids.filter(id => !chain.some(taken => taken.has(id)))
+    const translated = ids.length - fallbacks.length
+    return {locale, file: catalog.file, translated, share: ids.length ? translated / ids.length : 1, fallbacks}
+  })
   return {errors, report: {owner, messages: ids.length, locales}}
+}
+
+/** Whether a translation is blank text, which a view takes as no translation. */
+function blank(value) {
+  return typeof value === 'string' && value.trim() === ''
+}
+
+/** A locale tag's subtags up to its first singleton (an extension or private use), lowercase. */
+const baseSubtags = tag => {
+  const subtags = tag.toLowerCase().split('-')
+  const end = subtags.findIndex(subtag => subtag.length === 1)
+  return end === -1 ? subtags : subtags.slice(0, end)
+}
+
+/** Whether `other` is `locale` or a shorter form of it on its chain (`fr` for `fr-CA`). */
+function shorterOrSame(other, locale) {
+  const [short, long] = [baseSubtags(other), baseSubtags(locale)]
+  return short.length <= long.length && short.every((subtag, index) => subtag === long[index])
 }
 
 /** The line each key of a catalog's source starts on (`'status.added': …` or `"cli.limit": …`), by key. */

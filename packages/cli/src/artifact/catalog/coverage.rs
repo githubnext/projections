@@ -35,9 +35,33 @@ pub fn definition_texts(definition: &Value) -> Vec<String> {
     texts
 }
 
+/// A locale tag's subtags up to its first singleton (an extension or private use), lowercase: what its chain is made of.
+fn base_subtags(tag: &str) -> Vec<String> {
+    tag.split('-')
+        .take_while(|subtag| subtag.len() != 1)
+        .map(str::to_ascii_lowercase)
+        .collect()
+}
+
+/// The catalogs a view in `locale` reads before English, as its chain walks them: `locale`'s own, then each of
+/// `catalogs` whose tag is a shorter form of it (`fr` for `fr-CA`).
+fn chain<'a>(locale: &str, catalogs: &'a Map<String, Value>) -> Vec<&'a Value> {
+    let subtags = base_subtags(locale);
+    let mut found: Vec<(usize, &Value)> = catalogs
+        .iter()
+        .filter_map(|(tag, catalog)| {
+            let other = base_subtags(tag);
+            subtags.starts_with(&other).then_some((other.len(), catalog))
+        })
+        .collect();
+    found.sort_by_key(|(length, _)| std::cmp::Reverse(*length));
+    found.into_iter().map(|(_, catalog)| catalog).collect()
+}
+
 /// For each of `catalogs` (by locale, as `provenance.definitionCatalogs` records them), how many of `definition`'s
-/// texts it words and which it leaves to English (`untranslated`), by locale in order. Another owner's IDs a catalog
-/// rewords aren't the definition's text, so they don't count.
+/// texts a view in that locale words (from its catalog or a shorter locale's, `fr` under `fr-CA`) and which it leaves to
+/// English (`untranslated`), by locale in order. Another owner's IDs a catalog rewords aren't the definition's text, so
+/// they don't count.
 pub fn catalog_coverage(definition: &Value, catalogs: &Map<String, Value>) -> Vec<Value> {
     let texts = definition_texts(definition);
     let mut locales: Vec<&String> = catalogs.keys().collect();
@@ -45,8 +69,11 @@ pub fn catalog_coverage(definition: &Value, catalogs: &Map<String, Value>) -> Ve
     locales
         .into_iter()
         .map(|locale| {
-            let catalog = &catalogs[locale];
-            let untranslated: Vec<&String> = texts.iter().filter(|pointer| catalog.get(pointer.as_str()).is_none()).collect();
+            let read = chain(locale, catalogs);
+            let untranslated: Vec<&String> = texts
+                .iter()
+                .filter(|pointer| !read.iter().any(|catalog| catalog.get(pointer.as_str()).is_some()))
+                .collect();
             json!({"locale": locale, "translated": texts.len() - untranslated.len(), "total": texts.len(), "untranslated": untranslated})
         })
         .collect()
@@ -85,6 +112,14 @@ mod tests {
             coverage[1],
             json!({"locale": "fr", "translated": 2, "total": 4,
                 "untranslated": ["/presentation/kinds/job~1step/noun", "/presentation/kinds/job~1step/fields/runs-on/phrase"]})
+        );
+        // A regional catalog's gaps that its language's catalog words aren't English: `fr` words `fr-CA`'s title.
+        let regional = json!({"fr": {"/title": "Flux"}, "fr-CA": {"/presentation/noun": {"forms": {"one": "flux", "other": "flux"}}}});
+        let coverage = catalog_coverage(&definition, regional.as_object().unwrap());
+        assert_eq!(
+            (coverage[1]["locale"].as_str(), coverage[1]["translated"].as_u64()),
+            (Some("fr-CA"), Some(2)),
+            "{coverage:?}"
         );
     }
 }

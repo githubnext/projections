@@ -90,3 +90,22 @@ test("an English message that is not MessageFormat 2 is an error at the English'
   assert.equal(errors.length, 1)
   assert.match(errors[0]?.message ?? '', /^cli: the English of cli\.broken isn't MessageFormat 2/u)
 })
+
+test('a blank translation falls back to English, as a view takes it, unless blank means something for that ID', () => {
+  const blanks = {fr: catalog({'status.added': '  '})}
+  assert.deepEqual(checked(blanks).errors, [])
+  assert.ok(checked(blanks).report.locales[0].fallbacks.includes('status.added'))
+  const allowed = checkCatalogs({owner: 'kit', english, catalogs: blanks, blankable: ['status.added']})
+  assert.ok(!allowed.report.locales[0].fallbacks.includes('status.added'))
+})
+
+test("a regional catalog's gaps its language's catalog words don't fall back to English", () => {
+  const {report} = checked({
+    fr: catalog({'status.added': 'Ajouté'}),
+    'fr-CA': {file: 'fr-CA.json', messages: {'/presentation/noun': {forms: {one: 'flux', other: 'flux'}}}},
+  })
+  const canadian = report.locales.find(locale => locale.locale === 'fr-CA')
+  assert.deepEqual(canadian.fallbacks, ['fold.closed', 'path.reach'])
+  // The shorter locale reads only its own chain: `fr` doesn't borrow `fr-CA`'s noun.
+  assert.ok(report.locales.find(locale => locale.locale === 'fr').fallbacks.includes('/presentation/noun'))
+})

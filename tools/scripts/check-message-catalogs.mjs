@@ -1,6 +1,6 @@
 // Checks every owner's message catalogs in this repository (message-catalogs.mjs): errors as `path:line: message`,
 // then the report, each language's messages that fall back to English. Exits 1 on an error.
-// Usage: node tools/scripts/check-message-catalogs.mjs
+// Usage: node tools/scripts/check-message-catalogs.mjs [--json]
 import {execFileSync} from 'node:child_process'
 import {existsSync, readdirSync, readFileSync} from 'node:fs'
 import {basename, dirname, join} from 'node:path'
@@ -17,7 +17,8 @@ const {isLocaleTag} = await import(new URL('../../packages/renderers/sdk/dist/pr
  * (its `src` built to `dist`). `directory`: JSON catalogs, one per locale (`en.json`, `fr.json`), English `en.json`.
  */
 const owners = [
-  {owner: 'kit', module: 'packages/renderers/kit/src/messages.ts', english: 'kitMessages'},
+  // The kit takes a blank translation only where blank means something (its `blankable`, in its messages.ts).
+  {owner: 'kit', module: 'packages/renderers/kit/src/messages.ts', english: 'kitMessages', blankable: ['legend.entity-kinds']},
   {owner: 'host', module: 'packages/host/core/src/messages.ts', english: 'hostMessages'},
   {owner: 'cli', directory: 'packages/cli/messages'},
   {owner: 'rules', directory: 'packages/comparators/rules/messages'},
@@ -47,7 +48,7 @@ async function imported(source) {
 function onlyExport(source, exports) {
   const values = Object.values(exports)
   const [catalog] = values
-  if (values.length === 1 && typeof catalog === 'object' && catalog !== null) return catalog
+  if (values.length === 1 && typeof catalog === 'object' && catalog !== null && !Array.isArray(catalog)) return catalog
   readErrors.push({file: source, message: 'a translation module exports one catalog, and only that'})
   return undefined
 }
@@ -128,12 +129,17 @@ const errors = [...unregistered()]
 const reports = []
 for (const owner of owners) {
   const read = owner.module ? await moduleCatalogs(owner) : directoryCatalogs(owner)
-  const {errors: found, report} = checkCatalogs({owner: owner.owner, ...read})
+  const {errors: found, report} = checkCatalogs({owner: owner.owner, ...read, blankable: owner.blankable})
   errors.push(...found)
   reports.push(report)
 }
-for (const {file, line, message} of [...readErrors, ...errors]) {
-  console.log(line === undefined ? `${file}: ${message}` : `${file}:${line}: ${message}`)
+if (process.argv.includes('--json')) {
+  // For tools check: the errors and the report as data, which it shows as problems and warnings.
+  console.log(JSON.stringify({errors: [...readErrors, ...errors], reports}))
+} else {
+  for (const {file, line, message} of [...readErrors, ...errors]) {
+    console.log(line === undefined ? `${file}: ${message}` : `${file}:${line}: ${message}`)
+  }
+  for (const report of reports) console.log(reportLines(report).join('\n'))
 }
-for (const report of reports) console.log(reportLines(report).join('\n'))
 if (readErrors.length || errors.length) process.exitCode = 1

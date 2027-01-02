@@ -13,7 +13,10 @@ pub(super) fn languages_step(runner: &Runner, definition: &Value) -> Option<Valu
         Ok(None) => return None,
         Err(error) => return Some(step("languages", "Languages", "fail", format!("{error:#}"))),
     };
-    let coverage = crate::artifact::catalog_coverage(definition, catalogs.as_object()?);
+    // As the catalogs are checked and viewers word them: against the definition as recorded, with its built-in
+    // extractor's default nouns and phrases.
+    let recorded = crate::artifact::recorded_definition(definition);
+    let coverage = crate::artifact::catalog_coverage(&recorded, catalogs.as_object()?);
     let mut languages = step("languages", "Languages", "pass", summary(&coverage));
     languages["languages"] = json!(coverage);
     Some(languages)
@@ -51,6 +54,23 @@ fn locale_words(coverage: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_built_in_extractor_s_default_noun_is_the_definition_s_text_too() {
+        // Catalogs are checked, and viewers word them, against the recorded definition, with its built-in defaults.
+        let definition = json!({"id": "flows", "title": "Flows", "extractor": "go-request-flows", "renderer": "graph"});
+        let recorded = crate::artifact::recorded_definition(&definition);
+        let texts = crate::artifact::catalog_coverage(&recorded, json!({"fr": {"/title": "Flux"}}).as_object().unwrap());
+        assert!(texts[0]["total"].as_u64().unwrap() > 1, "{texts:?}");
+        assert!(
+            texts[0]["untranslated"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|pointer| pointer == "/presentation/noun"),
+            "{texts:?}"
+        );
+    }
 
     #[test]
     fn the_line_names_each_locale_s_share_up_to_a_few() {

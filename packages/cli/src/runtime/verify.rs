@@ -13,6 +13,8 @@ use crate::{artifact, layout};
 
 /// Largest rules or rule tests file.
 const MAX_BYTES: usize = 1024 * 1024;
+/// A rule tests file without cases, for checking a rules file that has none of its own ([`check`]).
+const NO_TESTS: &str = "format: projections.rule-tests\nversion: 0\ncases: []\n";
 
 /// A projection's rules file, and its tests when it has them, as read from one revision.
 #[derive(Clone, Debug)]
@@ -342,6 +344,65 @@ pub fn record(source: &RulesSource, document: &Value, add: bool) -> Result<Value
     call(RULES_RECORD_EXPORT, &input, &source.path, None)?
         .remove("recording")
         .context("The rules interpreter returned no recording")
+}
+
+impl RulesSource {
+    /// Checks that the rules file, and its tests file when it has one, load and type-check, running none of their
+    /// cases: a file that doesn't is an [`InvalidRules`] naming it.
+    pub fn check(&self) -> Result<()> {
+        check(self)
+    }
+}
+
+fn check(source: &RulesSource) -> Result<()> {
+    let (path, tests) = match &source.tests {
+        Some((path, tests)) => (path.as_str(), tests.as_str()),
+        None => (source.path.as_str(), NO_TESTS),
+    };
+    let input = json!({"protocolVersion": 0, "rules": source.text, "tests": tests, "cases": []});
+    call(RULES_TEST_EXPORT, &input, &source.path, Some(path))?;
+    check_extractions(path, tests)
+}
+
+/// Whether each case of a rule tests file (`text`, at `path`) gives a valid extraction and, for each rule it expects
+/// something of, a `selected` count that is a whole number, as running it would check: a run of no cases skips them, so
+/// [`check`] validates them here, evaluating no rule.
+fn check_extractions(path: &str, text: &str) -> Result<()> {
+    let Ok(document) = projections_rules_yaml::parse(text) else {
+        return Ok(());
+    };
+    let mut diagnostics = Vec::new();
+    let place = |pointer: &str| {
+        document.positions.get(pointer).map_or_else(String::new, |position| {
+            format!("Line {}, column {}: ", position.line, position.column)
+        })
+    };
+    for (index, case) in document.value["cases"].as_array().into_iter().flatten().enumerate() {
+        for (rule, expected) in case["expect"].as_object().into_iter().flatten() {
+            let at = format!("/cases/{index}/expect/{rule}/selected");
+            if expected.get("selected").is_some_and(|selected| selected.as_u64().is_none()) {
+                diagnostics.push((format!("{}selected must be a whole number of items", place(&at)), at));
+            }
+        }
+        let at = format!("/cases/{index}/extraction");
+        let Err(failure) = projections_engine::Extraction::from_json(&case["extraction"], &at) else {
+            continue;
+        };
+        // A case's place: its name's, as the extraction is a mapping, not a scalar with a place of its own.
+        let named = place(&format!("/cases/{index}/name"));
+        diagnostics.extend(
+            failure
+                .iter()
+                .map(|diagnostic| (format!("{named}The extraction is invalid: {diagnostic}"), at.clone())),
+        );
+    }
+    if diagnostics.is_empty() {
+        return Ok(());
+    }
+    Err(anyhow::Error::new(InvalidRules {
+        path: path.to_owned(),
+        diagnostics,
+    }))
 }
 
 /// Runs a projection's rule tests: a `projections.rule-test-report`.

@@ -47,6 +47,10 @@ impl Checker<'_> {
         let id = definition["id"].as_str().unwrap_or_default().to_owned();
         let options = self.options;
         let mut steps = vec![step("definition", "Definition", "pass", "Valid")];
+        if matches!(options.mode, super::Mode::Static) {
+            self.validate(&id, definition, &mut steps)?;
+            return Ok(entry(&id, definition, steps));
+        }
         // Only renderer scenarios are checked: nothing is extracted for the renderer tests. `check` then tests nothing
         // else either; `test` still runs the other kinds it was asked for.
         let narrowed = options.renderer_only();
@@ -120,10 +124,22 @@ impl Checker<'_> {
             self.renderer(&id, definition, extraction.as_ref(), comparison.as_ref(), narrowed, &mut steps)
                 .await?;
         }
-        let ok = steps.iter().all(|step| step["status"] != "fail");
-        Ok(json!({
-            "id": id, "title": definition["title"].as_str().unwrap_or(&id), "ok": ok, "steps": steps,
-        }))
+        if options.moving() {
+            for step in &mut steps {
+                super::validate::note_moving(
+                    step,
+                    &super::validate::Moving {
+                        root: &self.root,
+                        id: &id,
+                        definition,
+                        supplied: options.from.is_some(),
+                        parity: options.parity.as_deref(),
+                        execution: &options.execution,
+                    },
+                );
+            }
+        }
+        Ok(entry(&id, definition, steps))
     }
 
     /// The renderer's steps: its bundle (a custom renderer's build), its package, its diff mode, then the renderer
@@ -196,7 +212,7 @@ impl Checker<'_> {
 
     /// The extraction step: the working tree's extraction, or the supplied one. A supplied file the check can't use
     /// fails the command, as an input error, rather than the step.
-    fn extract(&self, id: &str, steps: &mut Vec<Value>) -> Result<Option<Value>> {
+    pub(super) fn extract(&self, id: &str, steps: &mut Vec<Value>) -> Result<Option<Value>> {
         let source = self.source();
         let extracted = match &self.options.from {
             Some(file) => self.runner.extraction_input(file, Some(id), crate::runtime::Accepted::EXTRACTION),
@@ -263,6 +279,12 @@ impl Checker<'_> {
             }
         }
     }
+}
+
+/// A checked projection's report entry: its steps, and whether none failed.
+fn entry(id: &str, definition: &Value, steps: Vec<Value>) -> Value {
+    let ok = steps.iter().all(|step| step["status"] != "fail");
+    json!({"id": id, "title": definition["title"].as_str().unwrap_or(id), "ok": ok, "steps": steps})
 }
 
 fn compared_step(document: &Value) -> Value {

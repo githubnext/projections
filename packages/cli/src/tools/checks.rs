@@ -101,6 +101,7 @@ pub(super) async fn check(service: &Service, input: &Value) -> Answer {
         parity: None,
         strict_determinism: false,
         mode: crate::check::Mode::Check,
+        execution: Vec::new(),
     };
     let report = crate::check::check(&runner, options).await?;
     let projections: Vec<Value> = report["projections"]

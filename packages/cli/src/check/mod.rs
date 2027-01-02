@@ -18,6 +18,7 @@ mod rules;
 mod scenarios;
 mod stage;
 mod text;
+mod validate;
 
 pub use text::text;
 
@@ -64,14 +65,23 @@ pub struct Options {
     pub strict_determinism: bool,
     /// Which command runs: `check`, or `test` of some kinds.
     pub mode: Mode,
+    /// The execution options the command was given, as words (`--artifact DIR`, `--remote=on`, …), which the command a
+    /// moving step names keeps, so following it examines what this run did.
+    pub execution: Vec<String>,
 }
 
-/// The command a run is: `projections check`, which runs every step, or `projections test`, which runs the steps of the
-/// kinds it names.
+/// The command a run is: `projections check`, which runs every step, or only validates (`--static`), or
+/// `projections test`, which runs the steps of the kinds it names.
 #[derive(Clone, Debug, Default)]
 pub enum Mode {
+    /// A bare `projections check`: every step, each one moving to `projections test` saying so. A later release makes it
+    /// fail, asking for `--static` or `--all` (deprecations: check-runs-tests).
     #[default]
     Check,
+    /// `projections check --all`: every step, as a bare `check` runs them (deprecations: check-all).
+    All,
+    /// `projections check --static`: validation only, running no test case, extractor, build or browser.
+    Static,
     Test(Test),
 }
 
@@ -117,7 +127,8 @@ impl Options {
     /// names none).
     fn runs(&self, kind: Kind) -> bool {
         match &self.mode {
-            Mode::Check => true,
+            Mode::Check | Mode::All => true,
+            Mode::Static => false,
             Mode::Test(test) => test.kinds.is_empty() || test.kinds.contains(&kind),
         }
     }
@@ -125,7 +136,8 @@ impl Options {
     /// The command, as a rerun of part of this run starts.
     fn command(&self) -> &'static str {
         match self.mode {
-            Mode::Check => "projections check",
+            Mode::Check | Mode::Static => "projections check",
+            Mode::All => "projections check --all",
             Mode::Test(_) => "projections test renderers",
         }
     }
@@ -133,9 +145,15 @@ impl Options {
     /// The flag that runs without a browser.
     fn no_browser(&self) -> &'static str {
         match self.mode {
-            Mode::Check => "--no-render",
+            Mode::Check | Mode::All | Mode::Static => "--no-render",
             Mode::Test(_) => "--no-browser",
         }
+    }
+
+    /// Whether it's `projections check` running the steps that move to `projections test` (decision 0225), so each says
+    /// so.
+    fn moving(&self) -> bool {
+        matches!(self.mode, Mode::Check | Mode::All)
     }
 
     /// In CI under `projections test`: only the commit checked out is examined.
@@ -262,7 +280,9 @@ pub async fn check(runner: &Runner, options: Options) -> Result<Value> {
     checked?;
     let ok = projections.iter().all(|projection| projection["ok"] == true);
     Ok(match &options.mode {
-        Mode::Check => json!({"format": "projections.check", "version": 0, "ok": ok, "projections": projections}),
+        Mode::Check | Mode::All | Mode::Static => {
+            json!({"format": "projections.check", "version": 0, "ok": ok, "projections": projections})
+        }
         Mode::Test(test) => {
             let kinds: Vec<&str> = Kind::ALL
                 .into_iter()

@@ -11,5 +11,17 @@ Verifies projections end to end, running each one the way viewers will, and repo
                    (neutral endpoints, still step holds, status in words, selection, phone width, ...)
 ```
 
-Exits nonzero when any check fails. Use it after every change to a projection:
-it is what an agent should run before saying a projection works.
+Exits nonzero when any check fails.
+
+With --static, it only validates, running no test case, extractor, build or
+browser, so it's safe on every save and on a fork's pull request: each
+definition is valid, rules and comparator files load, and a custom renderer's
+bundle is there, valid and no older than its sources (one a declared build
+hasn't produced yet is pending); with --from, the supplied extraction and the
+rules over it. projections test runs the rest.
+
+Without --static it still runs every step, and each step that moves to
+projections test names the command that will run it: a later release narrows a
+bare check to --static. --all keeps the whole run until then. Use projections
+check --static and projections test after every change to a projection: they are
+what an agent should run before saying a projection works.

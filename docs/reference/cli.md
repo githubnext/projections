@@ -132,6 +132,8 @@ projections check [OPTIONS]
 | Argument | Description |
 |---|---|
 | `-p, --projection <ID>` | The projections to check. Default: every one the working tree defines. Repeatable. |
+| `--static` | Only validate, running no test case, extractor, build or browser: definitions, that rules and comparator files load, renderer bundles, and with --from, a supplied extraction and its rules. projections test runs the rest. |
+| `--all` | Run every step, the test cases, extractions, builds and renderer checks that move to projections test included, as a bare check does until a later release narrows it to --static (deprecations: check-all). |
 | `--png <FILE>` | Also write a PNG of the (one) projection's working tree, drawn by its renderer. |
 | `--from <FILE>` | Check this saved extraction (a projections.extraction document, as show --output writes it) or extractor output (what the extractor writes to stdout) for the one projection instead of extracting the working tree; nothing runs, so hand-made extractions can be drawn and checked. A file that is neither, or another projection's, is an input error (exit status 2). |
 | `--no-render` | Skip the renderer checks, which need Chrome, Chromium or Edge. |

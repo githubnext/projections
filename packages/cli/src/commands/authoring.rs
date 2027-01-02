@@ -1,17 +1,16 @@
-//! `init`, `check`, `validate` and `extractor`: building and verifying projections.
+//! `init`, `validate` and `extractor`: building and verifying projections.
 
 use std::{
     io::{self, Read, Write},
     path::{Path, PathBuf},
-    time::Duration,
 };
 
 use anyhow::{Context, Result, bail, ensure};
 use clap::{Args, Subcommand, ValueEnum};
 use serde_json::{Value, json};
 
-use super::{Execution, argv::command_argv, install_cancellation, output, reported};
-use crate::{artifact, browser, check, engine, fixtures, help_text, runtime::Runner, scaffold};
+use super::{argv::command_argv, output};
+use crate::{artifact, engine, fixtures, help_text, runtime::Runner, scaffold};
 
 #[derive(Clone, Copy, ValueEnum)]
 pub enum Language {
@@ -79,65 +78,6 @@ pub struct Init {
     /// Don't write, update or move the agent skill; projections help authoring prints its guide
     #[arg(long, requires = "id", conflicts_with_all = ["skills_dir", "claude"])]
     pub no_skill: bool,
-}
-
-#[derive(Args)]
-#[command(
-    long_about = help_text::from_markdown(include_str!("help/check.long-about.md")),
-    after_help = help_text::from_markdown(include_str!("help/check.after-help.md"))
-)]
-pub struct Check {
-    /// The projections to check [default: every one the working tree defines]
-    #[arg(short = 'p', long = "projection", value_name = "ID")]
-    pub projections: Vec<String>,
-    /// Also write a PNG of the (one) projection's working tree, drawn by its renderer
-    #[arg(long, value_name = "FILE")]
-    pub png: Option<PathBuf>,
-    /// Check this saved extraction (a projections.extraction document, as show --output writes it) or extractor output (what the extractor writes to stdout) for the one projection instead of extracting the working tree; nothing runs, so hand-made extractions can be drawn and checked. A file that is neither, or another projection's, is an input error (exit status 2)
-    #[arg(long, value_name = "FILE")]
-    pub from: Option<PathBuf>,
-    /// Skip the renderer checks, which need Chrome, Chromium or Edge
-    #[arg(long, conflicts_with = "png")]
-    pub no_render: bool,
-    /// Run the renderer checks on this scenario only, for the one projection: `working-tree`, `head` (HEAD → working
-    /// tree) or a scenario of its renderer package's scenarios.json. Naming only scenarios.json ones skips extracting
-    /// and comparing, for a fast loop on renderer changes. Repeat it for several [default: every scenario]
-    #[arg(long = "scenario", value_name = "ID", conflicts_with_all = ["no_render", "png", "from"])]
-    pub scenarios: Vec<String>,
-    /// Run only this renderer check, by ID (`opens-fitted`, `neutral-endpoints`, …). Repeat it for several [default:
-    /// every check]
-    #[arg(long = "only", value_name = "CHECK", conflicts_with = "no_render")]
-    pub only: Vec<String>,
-    /// Chrome, Chromium or Edge executable. Default: PROJECTIONS_BROWSER, else found on PATH or in its usual install location
-    #[arg(long, value_name = "PATH")]
-    pub browser: Option<PathBuf>,
-    /// Run the browser without its sandbox, which Chrome needs to start as root (in a container, say). Custom renderers
-    /// from the repository then run without the browser's process isolation. Default: off, unless
-    /// PROJECTIONS_BROWSER_NO_SANDBOX is 1
-    #[arg(long)]
-    pub browser_no_sandbox: bool,
-    /// Seconds the renderer checks may take on each scenario. Default: for each check the scenario runs, 3 seconds and 3
-    /// times its first render, at least 120 and at most 900. When it runs out, the checks that finished keep their results
-    /// and the running one fails
-    #[arg(long, value_name = "SECONDS")]
-    pub timeout: Option<u64>,
-    /// Write or rewrite the snapshots of comparator tests (never their expectations)
-    #[arg(long)]
-    pub update: bool,
-    /// Also report comparator tests' rule coverage: which of the comparator file's functions, expressions and branches the cases run, and where the rest are
-    #[arg(long)]
-    pub coverage: bool,
-    /// Also extract this commit here and compare it with CI's artifact for it (with --remote or --artifact), to find environment drift
-    #[arg(long, value_name = "REVISION")]
-    pub parity: Option<String>,
-    /// Fail, rather than warn, when a rerun of the working tree gives a different extraction (CI uses it for built-in extractors)
-    #[arg(long)]
-    pub strict_determinism: bool,
-    /// Print the projections.check document
-    #[arg(long)]
-    pub json: bool,
-    #[command(flatten)]
-    pub execution: Execution,
 }
 
 #[derive(Subcommand)]
@@ -269,14 +209,18 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
         }
         steps.push(("Extract the working tree and print it", format!("projections show -p {id}")));
         steps.push((
-            "Check without opening a browser while editing",
-            format!("projections check -p {id} --no-render"),
+            "Validate it on every save, running nothing",
+            format!("projections check -p {id} --static"),
         ));
         steps.push((
-            "Check the working-tree renderer scenario while iterating on the renderer",
-            format!("projections check -p {id} --scenario working-tree"),
+            "Run its tests without opening a browser while editing",
+            format!("projections test -p {id} --no-browser"),
         ));
-        steps.push(("Run the full check before committing", format!("projections check -p {id}")));
+        steps.push((
+            "Test the working-tree renderer scenario while iterating on the renderer",
+            format!("projections test renderers -p {id} --scenario working-tree"),
+        ));
+        steps.push(("Run every test before committing", format!("projections test -p {id}")));
         steps.push((
             "Open it in the Projections viewer (in your agent's browser, or a standalone browser with --open)",
             format!("projections view show -p {id} --open"),
@@ -522,38 +466,3 @@ pub fn validate(args: Validate) -> Result<()> {
 const VALIDATION_BYTES: usize = 1024 + artifact::MAX_NOTICES * artifact::MAX_NOTICE_CHARS * JSON_ESCAPE_BYTES;
 /// The most bytes JSON writes for one character: a control character's `\u0000` escape.
 const JSON_ESCAPE_BYTES: usize = 6;
-
-/// `check`: verifies projections end to end.
-pub async fn check(directory: &Path, args: Check) -> Result<()> {
-    let runner = args.execution.runner(directory)?;
-    install_cancellation(&runner)?;
-    let report = check::check(
-        &runner,
-        check::Options {
-            ids: args.projections,
-            render: !args.no_render,
-            scenarios: args.scenarios,
-            only: args.only,
-            browser: args.browser,
-            sandbox: browser::Sandbox::chosen(args.browser_no_sandbox),
-            png: args.png,
-            from: args.from,
-            timeout: args.timeout.map(Duration::from_secs),
-            cancel: runner.cancel.clone(),
-            update: args.update,
-            coverage: args.coverage,
-            parity: args.parity,
-            strict_determinism: args.strict_determinism,
-            mode: check::Mode::Check,
-        },
-    )
-    .await?;
-    if args.json {
-        output(&report, None, 32 * 1024 * 1024)?;
-    } else {
-        io::stdout().lock().write_all(check::text(&report).as_bytes())?;
-    }
-    // The report ends by saying so.
-    reported(report["ok"] == true, String::new)?;
-    Ok(())
-}

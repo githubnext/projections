@@ -157,9 +157,39 @@ fn naming_only_renderer_scenarios_skips_extracting() {
         parity: None,
         strict_determinism: false,
         mode: super::Mode::Check,
+        execution: Vec::new(),
     };
     assert!(!options(&[]).renderer_only());
     assert!(options(&["core-edit"]).renderer_only());
     assert!(!options(&["core-edit", "head"]).renderer_only());
     assert!(!options(&["working-tree"]).renderer_only());
+}
+
+#[test]
+fn a_moving_parity_step_keeps_its_revision() {
+    let root = tempfile::tempdir().unwrap();
+    let definition = json!({"id": "deps", "renderer": "graph"});
+    let moving = |supplied: bool, parity: Option<&str>, execution: &[String], id: &str| {
+        let mut step = json!({"id": id});
+        super::validate::note_moving(
+            &mut step,
+            &super::validate::Moving {
+                root: root.path(),
+                id: "deps",
+                definition: &definition,
+                supplied,
+                parity,
+                execution,
+            },
+        );
+        step["moving"].clone()
+    };
+    // The execution options the check was given stay, so parity compares with the same artifact.
+    let artifact = ["--artifact".to_owned(), "ci output".to_owned()];
+    assert_eq!(
+        moving(false, Some("v1.2"), &artifact, "parity"),
+        "projections test extractors -p deps --parity v1.2 --artifact 'ci output'"
+    );
+    assert_eq!(moving(true, None, &[], "render"), "projections test renderers -p deps --from FILE");
+    assert_eq!(moving(true, None, &[], "png"), "projections show -p deps --from FILE --png FILE");
 }

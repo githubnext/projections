@@ -433,6 +433,113 @@ fn enforcing_alone_never_reads_the_rule_tests() {
     let tested = steps(&["test", "rules", "-p", "deps", "--json"]);
     let rules = tested.iter().find(|step| step["id"] == "rules").unwrap();
     assert!(rules["message"].as_str().unwrap().contains("is not UTF-8"), "{tested:#?}");
+    assert_eq!(rules["problems"][0]["location"]["path"], ".github/projections/deps/rules.test.yaml");
+}
+
+#[test]
+fn check_static_loads_the_rules_without_running_a_case_and_check_notes_what_moves_to_test() {
+    let directory = repository(&[("ui", "db")]);
+    let root = directory.path();
+    let steps = |args: &[&str]| -> (Vec<Value>, bool) {
+        let output = cli(root, args);
+        let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+        (
+            report["projections"][0]["steps"].as_array().unwrap().clone(),
+            output.status.success(),
+        )
+    };
+    // Validation alone: the rules file and its tests load, none of their cases runs and nothing is extracted, so the
+    // violation the rules would find doesn't fail it.
+    let (validated, ok) = steps(&["check", "-p", "deps", "--static", "--json"]);
+    let ids: Vec<&str> = validated.iter().filter_map(|step| step["id"].as_str()).collect();
+    assert_eq!(ids[..3], ["definition", "rules-file", "renderer"], "{validated:#?}");
+    assert!(
+        !ids.iter().any(|id| ["extract", "rule-tests", "rules", "render"].contains(id)),
+        "{ids:?}"
+    );
+    assert!(ok);
+    assert_eq!(
+        validated[1]["message"],
+        ".github/projections/deps/rules.yaml and .github/projections/deps/rules.test.yaml are valid"
+    );
+    // A supplied extraction is judged by the rules, as the extraction step of check does.
+    crate::support::write(root.join("saved.json"), serde_json::to_vec(&extraction(&[("ui", "db")])).unwrap()).unwrap();
+    let (supplied, ok) = steps(&["check", "-p", "deps", "--static", "--from", "saved.json", "--json"]);
+    let rules = supplied.iter().find(|step| step["id"] == "rules").unwrap();
+    assert_eq!(rules["status"], "fail", "{supplied:#?}");
+    assert!(!ok);
+    // A rules file that doesn't load fails, at its place.
+    crate::support::write(
+        root.join(".github/projections/deps/rules.yaml"),
+        "format: projections.rules\nversion: 0\nrules: 3\n",
+    )
+    .unwrap();
+    let (broken, ok) = steps(&["check", "-p", "deps", "--static", "--json"]);
+    assert_eq!(broken[1]["status"], "fail", "{broken:#?}");
+    assert_eq!(broken[1]["problems"][0]["location"]["path"], ".github/projections/deps/rules.yaml");
+    assert!(!ok);
+    // A case whose extraction isn't one fails validation, with or without a supplied extraction, though no case runs.
+    git(root, &["checkout", "--quiet", "--", "."]);
+    crate::support::write(
+        root.join(".github/projections/deps/rules.test.yaml"),
+        "format: projections.rule-tests\nversion: 0\ncases:\n  - name: broken\n    extraction: 3\n    expect:\n      ui-never-uses-db: {outcome: pass, selected: -1}\n",
+    )
+    .unwrap();
+    for args in [&["--static"][..], &["--static", "--from", "saved.json"][..]] {
+        let mut all = vec!["check", "-p", "deps", "--json"];
+        all.extend(args);
+        let (steps, ok) = steps(&all);
+        let file = steps.iter().find(|step| step["id"] == "rules-file").unwrap();
+        assert!(!ok && file["status"] == "fail", "{steps:#?}");
+        assert!(file["message"].as_str().unwrap().contains("The extraction is invalid"), "{file}");
+        assert!(
+            file["message"].as_str().unwrap().contains("selected must be a whole number"),
+            "{file}"
+        );
+    }
+    // A tests file that can't be read fails validation too, rather than being passed over.
+    fs::write(root.join(".github/projections/deps/rules.test.yaml"), [0xff, 0xfe]).unwrap();
+    for args in [&["--static"][..], &["--static", "--from", "saved.json"][..]] {
+        let mut all = vec!["check", "-p", "deps", "--json"];
+        all.extend(args);
+        let (steps, ok) = steps(&all);
+        let file = steps.iter().find(|step| step["id"] == "rules-file").unwrap();
+        assert!(!ok && file["message"].as_str().unwrap().contains("is not UTF-8"), "{steps:#?}");
+        assert_eq!(file["problems"][0]["location"]["path"], ".github/projections/deps/rules.test.yaml");
+        assert!(!steps.iter().any(|step| step["id"] == "rules"), "{steps:#?}");
+    }
+    // A tests file with the other extension than the rules file's is the one named.
+    fs::rename(
+        root.join(".github/projections/deps/rules.test.yaml"),
+        root.join(".github/projections/deps/rules.test.yml"),
+    )
+    .unwrap();
+    let (renamed, _) = steps(&["check", "-p", "deps", "--static", "--json"]);
+    let file = renamed.iter().find(|step| step["id"] == "rules-file").unwrap();
+    assert_eq!(file["file"], ".github/projections/deps/rules.test.yml", "{renamed:#?}");
+    fs::remove_file(root.join(".github/projections/deps/rules.test.yml")).unwrap();
+    git(root, &["checkout", "--quiet", "--", "."]);
+    // A flag only projections test takes says which command takes it.
+    let output = cli(root, &["check", "-p", "deps", "--static", "--update"]);
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr)
+            .contains("--update runs tests, code or a browser, which projections check --static doesn't: projections test comparators --update takes it"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    // Without --static, check still runs every step, and each that moves names the command that runs it.
+    git(root, &["checkout", "--quiet", "--", "."]);
+    let (all, _) = steps(&["check", "-p", "deps", "--no-render", "--json"]);
+    let moving = |id: &str| all.iter().find(|step| step["id"] == id).unwrap()["moving"].clone();
+    assert_eq!(moving("rule-tests"), "projections test rules -p deps");
+    assert_eq!(moving("rules"), "projections test extractors -p deps");
+    assert_eq!(moving("extract"), "projections test extractors -p deps");
+    assert_eq!(moving("render"), "projections test renderers -p deps");
+    assert!(moving("definition").is_null() && moving("renderer").is_null());
+    let text = String::from_utf8(cli(root, &["check", "-p", "deps", "--no-render"]).stdout).unwrap();
+    assert!(text.contains("         Moves to: projections test rules -p deps\n"), "{text}");
+    assert!(text.contains("projections check --all keeps this whole run until then."), "{text}");
 }
 
 /// An extraction whose `ui -> db` relationship cites `source` at `line`.

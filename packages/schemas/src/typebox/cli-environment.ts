@@ -121,8 +121,19 @@ export const CheckStepSchema = define(
     error: Type.Optional(CliErrorReportSchema),
     details: Type.Optional(Type.Array(Type.String())),
     rerun: Type.Optional(Type.String({description: 'The command that runs the failed renderer checks again.'})),
+    moving: Type.Optional(
+      Type.String({
+        description:
+          'On a `projections check` without `--static`, a step that moves to `projections test`: the command that runs it there once `check` only validates (decision 0225).',
+      }),
+    ),
     checks: Type.Optional(Type.Array(RendererCheckSchema, {description: 'Every renderer check, on a renderer step.'})),
-    file: Type.Optional(Type.String({description: 'The comparator test file, on a comparator tests step, whether or not it exists.'})),
+    file: Type.Optional(
+      Type.String({
+        description:
+          "The comparator test file, on a comparator tests step, whether or not it exists; the rules or comparator file, on `check --static`'s steps that validate one.",
+      }),
+    ),
     cases: Type.Optional(Type.Array(ComparatorTestCaseSchema)),
     diagnostics: Type.Optional(Type.Array(ComparatorTestDiagnosticSchema, {description: 'Why the comparator test file is invalid.'})),
     written: Type.Optional(Type.Array(Type.String(), {description: 'The snapshots `--update` wrote.'})),

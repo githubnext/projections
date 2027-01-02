@@ -130,9 +130,10 @@ fn init_scaffolds_an_extractor_with_a_built_in_renderer_that_runs_from_a_subdire
         "{report}"
     );
     assert!(report.contains("projections show -p service-map\n"), "{report}");
-    assert!(report.contains("projections check -p service-map --no-render"));
-    assert!(report.contains("projections check -p service-map --scenario working-tree"));
-    assert!(report.contains("Run the full check before committing:\n    projections check -p service-map\n"));
+    assert!(report.contains("projections check -p service-map --static\n"), "{report}");
+    assert!(report.contains("projections test -p service-map --no-browser\n"), "{report}");
+    assert!(report.contains("projections test renderers -p service-map --scenario working-tree"));
+    assert!(report.contains("Run every test before committing:\n    projections test -p service-map\n"));
     assert!(!report.contains("--trust"), "{report}");
     // The scope hint shows execution as a top-level field, beside extractor.
     assert!(

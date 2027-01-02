@@ -590,6 +590,43 @@ fn test_runs_comparator_tests_in_a_repository_without_projections() {
     assert!(!ok && text.contains("This repository defines no projections yet"), "{text}");
 }
 
+#[test]
+fn check_static_loads_the_comparator_file_without_running_its_tests() {
+    let directory = repository();
+    let root = directory.path();
+    fs::write(root.join("tools/priority.comparator.test.yaml"), TESTS).unwrap();
+    let static_steps = || {
+        let output = cli(root, &["check", "-p", "deps", "--static", "--json"]);
+        let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+        (
+            report["projections"][0]["steps"].as_array().unwrap().clone(),
+            output.status.success(),
+        )
+    };
+    // The snapshot the tests need is missing, and the extractor can't run, yet validation passes: it runs neither.
+    let (steps, ok) = static_steps();
+    assert!(ok, "{steps:#?}");
+    let comparator = steps.iter().find(|step| step["id"] == "comparator").unwrap();
+    assert_eq!(comparator["message"], "tools/priority.comparator.yaml is valid");
+    assert!(!steps.iter().any(|step| step["id"] == "comparator-tests" || step["id"] == "extract"));
+    fs::write(
+        root.join("tools/priority.comparator.yaml"),
+        "format: projections.comparator\nversion: 0\nrules: 3\n",
+    )
+    .unwrap();
+    let (steps, ok) = static_steps();
+    assert!(!ok);
+    let comparator = steps.iter().find(|step| step["id"] == "comparator").unwrap();
+    assert_eq!(comparator["status"], "fail", "{comparator}");
+    assert!(
+        comparator["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("Comparator file tools/priority.comparator.yaml is invalid"),
+        "{comparator}"
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn in_ci_test_examines_only_the_commit_checked_out() {

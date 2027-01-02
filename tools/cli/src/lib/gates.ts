@@ -92,6 +92,13 @@ export const gates: Gate[] = [
     plan: () => ({commands: [npm('run', '--silent', 'check:portability')]}),
   },
   {
+    name: 'error-text',
+    fast: true,
+    description:
+      'No code reads message text to decide anything beyond what .error-text.yaml allows with why: decision 0234 (npm run check:error-text)',
+    plan: () => ({commands: [npm('run', '--silent', 'check:error-text')]}),
+  },
+  {
     name: 'silent-failures',
     fast: true,
     description: 'No caught failure reads as absence beyond the probes in .silent-failures.yaml (npm run check:silent-failures)',

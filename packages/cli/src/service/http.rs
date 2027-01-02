@@ -80,7 +80,7 @@ pub(super) async fn request_body(request: Request) -> Result<Value, HttpError> {
     let bytes = to_bytes(request.into_body(), MAX_REQUEST_BYTES).await.map_err(|error| {
         let mut cause: &dyn std::error::Error = &error;
         loop {
-            if cause.to_string() == "length limit exceeded" {
+            if cause.is::<http_body_util::LengthLimitError>() {
                 return HttpError::new(StatusCode::PAYLOAD_TOO_LARGE, "Inspector request exceeds 4096 bytes");
             }
             match cause.source() {

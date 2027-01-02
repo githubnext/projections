@@ -13,6 +13,7 @@ export interface RepositorySchema {
 
 export const repositorySchemas: RepositorySchema[] = [
   {name: 'portability', title: 'Portability exceptions', files: '.portability.yaml', schema: tooling.PortabilitySchema},
+  {name: 'error-text', title: 'Reads of message text', files: '.error-text.yaml', schema: tooling.ErrorTextSchema},
   {
     name: 'privileged-triggers',
     title: 'Privileged workflow triggers',

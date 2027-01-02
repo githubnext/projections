@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Reads of message text (internal)",
+  "description": "Generated from packages/schemas/src/repository; internal and unversioned, never published. Validates .error-text.yaml (see .dollarlint.toml).",
+  "type": "object",
+  "required": ["allow"],
+  "properties": {
+    "allow": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "match", "kind", "reason"],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^/\\\\][^\\\\]*$",
+            "description": "A repository-relative path."
+          },
+          "match": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Text at or beside the read of words, which no longer matching fails the check."
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 2,
+            "description": "How many reads it allows, when more than one: another copy of the read fails, and so does one fewer."
+          },
+          "kind": {
+            "enum": ["third-party", "display", "not-a-message", "marker", "version", "test", "wording-under-test", "follow-up"],
+            "description": "Why it may: a tool's words with no machine form (`third-party`), what a person reads (`display`), not a message's words at all (`not-a-message`, `marker`, `version`, `test`, `wording-under-test`), or our own words still read until their producer gives a field (`follow-up`)."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Why it reads words, or what it waits for."
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

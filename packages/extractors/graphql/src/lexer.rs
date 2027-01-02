@@ -1,7 +1,8 @@
 //! GraphQL's lexical grammar (the October 2021 specification, section 2.1): punctuators, names, numbers and strings,
 //! each with the line it starts on. Whitespace, line terminators, commas and comments are ignored, as the grammar says.
 
-use anyhow::{Result, bail};
+use crate::failure::at_line;
+use anyhow::Result;
 
 /// One lexical token.
 #[derive(Clone, Debug, PartialEq)]
@@ -88,7 +89,7 @@ impl Lexer {
             Token::Punctuator(c)
         } else if c == '.' {
             if self.peek(1) != Some('.') || self.peek(2) != Some('.') {
-                bail!("line {line}: unexpected `.`");
+                return Err(at_line(line, "unexpected `.`"));
             }
             self.at += 3;
             Token::Spread
@@ -107,7 +108,7 @@ impl Lexer {
                 self.string(line)?
             }
         } else {
-            bail!("line {line}: unexpected character {c:?}");
+            return Err(at_line(line, format!("unexpected character {c:?}")));
         };
         Ok(Some(Lexed { token, line }))
     }
@@ -126,14 +127,14 @@ impl Lexer {
             self.bump();
         }
         if self.digits() == 0 {
-            bail!("line {line}: a number needs digits");
+            return Err(at_line(line, "a number needs digits"));
         }
         let mut float = false;
         if self.peek(0) == Some('.') {
             self.bump();
             float = true;
             if self.digits() == 0 {
-                bail!("line {line}: a number's fraction needs digits");
+                return Err(at_line(line, "a number's fraction needs digits"));
             }
         }
         if matches!(self.peek(0), Some('e' | 'E')) {
@@ -143,7 +144,7 @@ impl Lexer {
                 self.bump();
             }
             if self.digits() == 0 {
-                bail!("line {line}: a number's exponent needs digits");
+                return Err(at_line(line, "a number's exponent needs digits"));
             }
         }
         let text: String = self.chars[start..self.at].iter().collect();
@@ -155,7 +156,7 @@ impl Lexer {
         let mut value = String::new();
         loop {
             match self.bump() {
-                None | Some('\n' | '\r') => bail!("line {line}: a string isn't closed"),
+                None | Some('\n' | '\r') => return Err(at_line(line, "a string isn't closed")),
                 Some('"') => return Ok(Token::String(value)),
                 Some('\\') => value.push(self.escape(line)?),
                 Some(c) => value.push(c),
@@ -174,7 +175,7 @@ impl Lexer {
             Some('r') => '\r',
             Some('t') => '\t',
             Some('u') => return self.unicode(line),
-            other => bail!("line {line}: unknown escape \\{}", other.unwrap_or(' ')),
+            other => return Err(at_line(line, format!("unknown escape \\{}", other.unwrap_or(' ')))),
         })
     }
 
@@ -202,8 +203,7 @@ impl Lexer {
                 other => other,
             }
         };
-        code.and_then(char::from_u32)
-            .ok_or_else(|| anyhow::anyhow!("line {line}: invalid unicode escape"))
+        code.and_then(char::from_u32).ok_or_else(|| at_line(line, "invalid unicode escape"))
     }
 
     fn hex4(&mut self) -> Option<u32> {
@@ -225,7 +225,7 @@ impl Lexer {
                 continue;
             }
             match self.bump() {
-                None => bail!("line {line}: a block string isn't closed"),
+                None => return Err(at_line(line, "a block string isn't closed")),
                 Some(c) => raw.push(c),
             }
         }

@@ -290,6 +290,22 @@ Left out:
   `expect(…).toPass()` (until readings settle, say), `waitForFunction` with a
   function (a renderer frame's content security policy forbids a string), or an
   event such as painted frames.
+- `npm run check:error-text` (`tools/scripts/check-error-text.mjs`): code never
+  branches on words
+  ([0234](../../.decisions/0234-code-never-branches-on-words.md)). It finds code
+  that searches or compares the words of a message, of stderr or stdout, or of
+  an error's Display, in TypeScript, JavaScript, Rust, shell and workflows'
+  `run:` commands, however its lines break, in code rather than a comment or
+  string (tests and a Rust file's test-only items aside), and fails for any read
+  that `.error-text.yaml` doesn't allow with its kind and reason: a tool with no
+  machine form, words only shown to a person, or our own words still read until
+  their producer gives a field (`follow-up`). An entry allows the one read it is
+  on or nearest to (or its `count` of them), so another read beside it or copy
+  of it fails, and an entry that no longer matches fails too, so the list only
+  shrinks. Read a code, a typed error, a JSON field or an exit status instead;
+  for a CLI you didn't build, ask `projections --version --json` what it can do.
+  It reads code lexically, not as a parser does, so it backs review up rather
+  than replacing it.
 
 ## eslint-plugin-unicorn
 

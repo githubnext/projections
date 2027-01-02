@@ -17,3 +17,28 @@ pub(crate) fn failing(summary: &str, path: Option<&str>, error: anyhow::Error) -
     }
     fail(summary, Some(first))
 }
+
+/// A syntax error at a line, counted from 1, which the file's diagnostic is placed at by that field, never by reading
+/// its message (decision 0234). It says `line 3: expected …`.
+#[derive(Debug)]
+pub(crate) struct SyntaxError {
+    pub(crate) line: usize,
+    pub(crate) message: String,
+}
+
+impl std::fmt::Display for SyntaxError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "line {}: {}", self.line, self.message)
+    }
+}
+
+impl std::error::Error for SyntaxError {}
+
+/// A [`SyntaxError`] at `line`.
+pub(crate) fn at_line(line: usize, message: impl Into<String>) -> anyhow::Error {
+    SyntaxError {
+        line,
+        message: message.into(),
+    }
+    .into()
+}

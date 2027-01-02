@@ -240,9 +240,11 @@ names another language, a BCP 47 locale tag such as `de` or `pt-BR`, as
 `--locale` takes it: renderers are told it, and each definition's
 [catalogs](../contracts/definitions.md#catalogs-a-definition-in-other-languages)
 say their words in it, falling back to English for any they don't have. The
-pages keep it for every reader. The comment's own words stay English for now. A
-CLI release from before `--locale` draws them as if it were empty, and the log
-says so.
+pages keep it for every reader. The comment's own words are worded in it too,
+from the Action's catalogs; English is the only one so far, so they stay English
+until a catalog in that language is added. Why a comparison waits for its base
+is still said in English. A CLI release from before `--locale` draws them as if
+it were empty, and the log says so.
 
 **Image width.** Each image hugs what it draws, up to the CLI's limit of 4000
 CSS pixels. `max-width` (an input of the workflow and of the compare command)

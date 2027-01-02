@@ -345,6 +345,8 @@ export const ExtractorHelpersSchema = Closed({
         Type.Union([
           Type.Object({accessors: Type.Array(Type.String({pattern: '^[a-zA-Z][a-zA-Z0-9]*$'}), {minItems: 1})}),
           Type.Object({result: Type.Unknown()}, {required: ['result']}),
+          // An extraction as a writer wrote it, which the driver reads back with its SDK's public reader and returns.
+          Type.Object({readWritten: Type.Object({})}, {required: ['readWritten']}),
           Type.Object({fail: Type.Array(Type.Unknown(), {minItems: 1, maxItems: 2})}, {required: ['fail']}),
           Type.Object(
             {

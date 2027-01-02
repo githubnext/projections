@@ -245,11 +245,6 @@ allow:
     kind: not-a-message
     reason: >-
       `said` is each pane's boolean answer, not words.
-  - path: packages/integrations/copilot-canvas/extension.mjs
-    match: '/(\d+)\.(\d+)\.\d+/u.exec(stdout)'
-    kind: version
-    reason: >-
-      Reads the release a CLI from before `--version --json` prints, the fallback decision 0234 allows for capabilities.
   - path: packages/integrations/github-action/src/shortened.mjs
     match: 'message.lastIndexOf(start)'
     kind: display

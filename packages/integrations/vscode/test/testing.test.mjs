@@ -499,3 +499,23 @@ test('a CLI from before check --static and test checks a projection as it did', 
     ['fail'],
   )
 })
+
+test('in Restricted Mode a projection is only validated', async () => {
+  const {checkSteps} = await import('../src/testing/check-steps.ts')
+  const calls = []
+  const runner = tools => ({
+    async tools() {
+      return tools.map(name => ({name}))
+    },
+    async callTool(tool, input) {
+      calls.push([tool, input])
+      return {content: [], structuredContent: {projections: [{steps: [{id: 'definition', title: 'Definition', status: 'pass'}]}]}}
+    },
+  })
+  const signal = new AbortController().signal
+  await checkSteps({lease: {current: async () => runner(['check', 'test'])}}, 'deps', signal, false)
+  assert.deepEqual(calls, [['check', {projections: ['deps'], scope: 'static'}]])
+  // A CLI that can't only validate runs nothing.
+  await assert.rejects(checkSteps({lease: {current: async () => runner(['check'])}}, 'deps', signal, false), /Restricted Mode/u)
+  assert.equal(calls.length, 1)
+})

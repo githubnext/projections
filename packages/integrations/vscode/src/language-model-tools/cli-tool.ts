@@ -51,6 +51,16 @@ const unconfirmedNote = () =>
     ? 'Ask again to write it: Projections asks the person to approve the preview first.\n'
     : 'Writing needs a trusted workspace: the person can trust it (Workspaces: Manage Workspace Trust), then ask again.\n'
 
+/** What a `test` call, or a `check` with `scope`, answers on a CLI from before `check --static` and `test`. */
+const preSplitNote =
+  "This folder's projections CLI predates check's scope and the test tool: call check without scope, which runs every step, or update the CLI."
+
+/** Whether `runner`'s CLI predates the test tool (a same-minor build chosen with projections.cliPath, say) and `name`, with `args`, needs it. */
+async function predatesTest(runner: {tools: () => Promise<{name: string}[]>}, name: string, args: Record<string, unknown>) {
+  if (name !== 'test' && !(name === 'check' && args.scope !== undefined)) return false
+  return !(await runner.tools()).some(tool => tool.name === 'test')
+}
+
 /**
  * A CLI tool called through the folder's shared backend. A write previews in `prepare`, which asks the person with the
  * preview; once they approve, `invoke` writes with that preview's confirm token, so it writes what they saw.
@@ -82,7 +92,10 @@ export function cliTool(services: Services, tool: Contributed, name: string, ask
     const args = cliArguments(input)
     const confirm = write ? asked.get(name, folder, args) : undefined
     asked.delete(name, folder, args)
-    const result = await withBackend(folder, runner => runner.callTool(name, confirm ? {...args, confirm} : args, abortOn(token)))
+    const result = await withBackend(folder, async runner =>
+      (await predatesTest(runner, name, args)) ? undefined : runner.callTool(name, confirm ? {...args, confirm} : args, abortOn(token)),
+    )
+    if (!result) return preSplitNote
     if (result.structuredContent?.written === true) {
       void sidebar.refresh()
       InspectorPanel.refreshExplore(folder)

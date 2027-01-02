@@ -33,7 +33,7 @@ export async function runChecks(
   if (!watched) return
   let steps: CheckStepSummary[]
   try {
-    steps = await checkSteps(watched, entry.projection, signal)
+    steps = await checkSteps(watched, entry.projection, signal, vscode.workspace.isTrusted)
   } catch (error) {
     if (!signal.aborted) state.errored(run, entry.items, error instanceof Error ? error.message : String(error))
     return

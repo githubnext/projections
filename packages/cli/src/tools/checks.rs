@@ -155,7 +155,8 @@ pub(super) async fn check(service: &Service, input: &Value) -> Answer {
     let runner = service.runner().without_trials();
     let narrows = !(strings(input, "scenarios").is_empty() && strings(input, "checks").is_empty());
     if input["scope"] == "static" {
-        if input["render"] == true || narrows {
+        // Any of them given, even as false or empty, is a renderer option static scope doesn't take.
+        if ["render", "scenarios", "checks"].iter().any(|key| input.get(key).is_some()) {
             return Err(Failure::from(
                 "scope static runs no browser: call test with kinds [\"renderers\"] to run the renderer checks, with its scenarios and checks",
             ));

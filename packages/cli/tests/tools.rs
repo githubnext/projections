@@ -291,7 +291,7 @@ async fn read_only_tools_answer_from_the_repository() {
         !steps.iter().any(|step| step["id"] == "comparator-tests" || step["id"] == "extract"),
         "{steps:?}"
     );
-    let refused = call(&service, "check", json!({"scope": "static", "render": true})).await;
+    let refused = call(&service, "check", json!({"scope": "static", "render": false})).await;
     assert!(
         refused.error && refused.text.starts_with("scope static runs no browser"),
         "{}",

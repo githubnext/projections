@@ -11,18 +11,38 @@ import {strippedDeclaration, stripsInternal} from './internal.ts'
  * its type's entries for them dropped. Any other export, or a program without the option, is left as it is.
  */
 export function withoutInternalEnumMembers(api: Api, declaration: Declaration): void {
+  const stripped = strippedEnum(api, declaration)
+  if (stripped) declaration.entity.data = {...declaration.entity.data, ...stripped}
+}
+
+/**
+ * Whether the drawn enum still shows a member a program with `stripInternal` leaves out: its signature or type is not
+ * yet as {@link withoutInternalEnumMembers} writes it.
+ */
+export function showsInternalEnumMembers(api: Api, declaration: Declaration): boolean {
+  const stripped = strippedEnum(api, declaration)
+  if (!stripped) return false
+  const data = declaration.entity.data ?? {}
+  return stripped.signature !== data.signature || JSON.stringify(stripped.contract) !== JSON.stringify(data.contract)
+}
+
+/**
+ * The drawn enum's signature and type without the members a program with `stripInternal` leaves out, or nothing when it
+ * has none or isn't an enum such a program strips. Writing it again changes nothing.
+ */
+function strippedEnum(api: Api, declaration: Declaration): {signature: string; contract: Json} | undefined {
   const {checker, symbol, name} = declaration.exported
   const ts = api.analysis.compiler
   const enums = (symbol.declarations ?? []).filter(ts.isEnumDeclaration)
-  if (!enums.length || enums.length !== symbol.declarations?.length || !stripsInternal(api, checker)) return
+  if (!enums.length || enums.length !== symbol.declarations?.length || !stripsInternal(api, checker)) return undefined
   const internal = enums.flatMap(item => item.members).filter(member => strippedDeclaration(api, checker, member))
-  if (!internal.length) return
+  if (!internal.length) return undefined
   const {entity} = declaration
   const keep = (member: TypeScript.EnumMember) => !internal.includes(member)
   const signature = typeof entity.data?.signature === 'string' ? entity.data.signature : ''
   const written = signature.replace(enumDeclaration(checker, symbol, name), enumDeclaration(checker, symbol, name, keep))
   const keys = new Set(internal.flatMap(member => keysOf(ts, member)))
-  entity.data = {...entity.data, signature: written, contract: withoutEntries(entity.data?.contract, keys)}
+  return {signature: written, contract: withoutEntries(entity.data?.contract, keys)}
 }
 
 /** How a member's key may be written in its enum's type: as its name, and quoted. */

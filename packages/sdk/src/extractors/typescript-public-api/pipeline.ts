@@ -34,7 +34,7 @@ import {
   type Json,
   type Warned,
 } from '@githubnext/projections-typescript-support/api'
-import {Context, Pipeline, type Stage, type StageName, stageNames} from '../../extractor/pipeline.ts'
+import {checked, Context, gave, guarantees, Pipeline, type Stage, type StageName, stageNames} from '../../extractor/pipeline.ts'
 import {inTurn} from '../turns.ts'
 import {analyzeNow, type Analysis} from './analysis.ts'
 import {options, type Options} from './options.ts'
@@ -42,7 +42,9 @@ import {Api, ENTITY, NAMESPACE, RESERVED, type ApiContext, type Export} from './
 import {strippedInternal, strippedMember} from './internal.ts'
 import {withoutInternal} from './internal-facts.ts'
 import {newReporters, strippedExport} from './internal-exports.ts'
+import {CompositionFailure, composing} from './composition-failure.ts'
 import {withoutInternalEnumMembers} from './internal-enums.ts'
+import {showsInternal} from './internal-shown.ts'
 
 /** A named step of typescript-public-api's composition. */
 export type ApiStage = Stage<Api>
@@ -69,6 +71,27 @@ export const TYPESCRIPT_PUBLIC_API = stageNames('typescript-public-api', {
   PRINTED: 'printed',
 })
 
+/**
+ * typescript-public-api's guarantees (decision 0231): what its stages promise the stages after them, which a team's
+ * stage `needs` rather than relying on the stages' order or names, each `typescript-public-api/guarantee/` and its name.
+ */
+export const TYPESCRIPT_PUBLIC_API_GUARANTEES = guarantees('typescript-public-api', {
+  /** Each package's entry points are found (`context.analysis.entries`). */
+  ENTRIES_FOUND: 'entries-found',
+  /** What each entry point exports is listed (`context.analysis.exports`), resolved through re-exports. */
+  EXPORTS_LISTED: 'exports-listed',
+  /** Each listed export's declaration is drawn, with its signature and contract facts. */
+  DECLARATIONS_DRAWN: 'declarations-drawn',
+  /** The public members of each drawn class and interface are drawn. */
+  MEMBERS_DRAWN: 'members-drawn',
+  /**
+   * Under a tsconfig that sets `stripInternal`, no listed export or drawn member is one the compiler leaves out of its
+   * declaration files. Checked once the stage that gives it has run, so a stage in place of strip-internal that skips it
+   * fails rather than reporting `@internal` declarations as the API.
+   */
+  INTERNAL_STRIPPED: 'internal-stripped',
+})
+
 /** The extraction's schema. */
 export const SCHEMA = 'api/v0'
 /** The ecosystem the extraction declares in its metadata. */
@@ -87,9 +110,10 @@ const ownFailures = new WeakSet<object>()
  * while a stage that replaces it under its name fails as an extension's, unless what fails is the built-in's own stage
  * it runs.
  */
-function own(name: StageName, body: (context: ApiContext) => void): ApiStage {
+function own(name: StageName, body: (context: ApiContext) => void, declared: Pick<ApiStage, 'gives' | 'needs'> = {}): ApiStage {
   return {
     name,
+    ...declared,
     run(context: ApiContext) {
       try {
         body(context)
@@ -103,9 +127,13 @@ function own(name: StageName, body: (context: ApiContext) => void): ApiStage {
 
 /** The entries stage (`TYPESCRIPT_PUBLIC_API.ENTRIES`): each package's entry points, or `inputs.entrypoints`. */
 export function entries(): ApiStage {
-  return own(TYPESCRIPT_PUBLIC_API.ENTRIES, context => {
-    context.analysis.entries = apiEntries(context.analysis.analysis.project)
-  })
+  return own(
+    TYPESCRIPT_PUBLIC_API.ENTRIES,
+    context => {
+      context.analysis.entries = apiEntries(context.analysis.analysis.project)
+    },
+    {gives: [TYPESCRIPT_PUBLIC_API_GUARANTEES.ENTRIES_FOUND]},
+  )
 }
 
 /**
@@ -113,9 +141,13 @@ export function entries(): ApiStage {
  * which CommonJS reserves.
  */
 export function exportsStage(): ApiStage {
-  return own(TYPESCRIPT_PUBLIC_API.EXPORTS, context => {
-    context.analysis.exports = exportsOf(context.analysis)
-  })
+  return own(
+    TYPESCRIPT_PUBLIC_API.EXPORTS,
+    context => {
+      context.analysis.exports = exportsOf(context.analysis)
+    },
+    {needs: [TYPESCRIPT_PUBLIC_API_GUARANTEES.ENTRIES_FOUND], gives: [TYPESCRIPT_PUBLIC_API_GUARANTEES.EXPORTS_LISTED]},
+  )
 }
 
 /**
@@ -163,14 +195,18 @@ function reporting(found: readonly Omit<Export, 'reported'>[]): Export[] {
 
 /** The declarations stage (`TYPESCRIPT_PUBLIC_API.DECLARATIONS`): each export's declaration, drawn (`declare`). */
 export function declarations(): ApiStage {
-  return own(TYPESCRIPT_PUBLIC_API.DECLARATIONS, context => {
-    // Which entry reports each declaration is decided again among the exports the stages kept.
-    context.analysis.exports = reporting(context.analysis.exports)
-    // Every surface a subpath reaches is compared, including one another subpath reports, so a wildcard subpath's
-    // conflicting conditions still fail.
-    const surfaces = new Map<string, string>()
-    for (const item of context.analysis.exports) declare(context.analysis, item, surfaces)
-  })
+  return own(
+    TYPESCRIPT_PUBLIC_API.DECLARATIONS,
+    context => {
+      // Which entry reports each declaration is decided again among the exports the stages kept.
+      context.analysis.exports = reporting(context.analysis.exports)
+      // Every surface a subpath reaches is compared, including one another subpath reports, so a wildcard subpath's
+      // conflicting conditions still fail.
+      const surfaces = new Map<string, string>()
+      for (const item of context.analysis.exports) declare(context.analysis, item, surfaces)
+    },
+    {needs: [TYPESCRIPT_PUBLIC_API_GUARANTEES.EXPORTS_LISTED], gives: [TYPESCRIPT_PUBLIC_API_GUARANTEES.DECLARATIONS_DRAWN]},
+  )
 }
 
 /**
@@ -210,11 +246,15 @@ export function declare(api: Api, item: Export, surfaces: Map<string, string>): 
 
 /** The members stage (`TYPESCRIPT_PUBLIC_API.MEMBERS`): the public members of each drawn class and interface. */
 export function members(): ApiStage {
-  return own(TYPESCRIPT_PUBLIC_API.MEMBERS, context => {
-    for (const declaration of context.analysis.declarations()) {
-      if (declaration.description.structured) drawMembers(context.analysis, declaration.entity.id)
-    }
-  })
+  return own(
+    TYPESCRIPT_PUBLIC_API.MEMBERS,
+    context => {
+      for (const declaration of context.analysis.declarations()) {
+        if (declaration.description.structured) drawMembers(context.analysis, declaration.entity.id)
+      }
+    },
+    {needs: [TYPESCRIPT_PUBLIC_API_GUARANTEES.DECLARATIONS_DRAWN], gives: [TYPESCRIPT_PUBLIC_API_GUARANTEES.MEMBERS_DRAWN]},
+  )
 }
 
 /** Draw the public members of a drawn class or interface: its properties and methods, constructor, indexes and calls. */
@@ -230,6 +270,15 @@ export function drawMembers(api: Api, parent: string): void {
 }
 
 /**
+ * {@link TYPESCRIPT_PUBLIC_API_GUARANTEES.INTERNAL_STRIPPED}, checked: the API shows nothing the compiler leaves out of
+ * its declaration files (`showsInternal`).
+ */
+const internalStripped = checked(
+  TYPESCRIPT_PUBLIC_API_GUARANTEES.INTERNAL_STRIPPED,
+  (context: ApiContext) => !showsInternal(context.analysis),
+)
+
+/**
  * The strip-internal stage (`TYPESCRIPT_PUBLIC_API.STRIP_INTERNAL`): under a tsconfig that sets `stripInternal`, each
  * export and drawn member the compiler leaves out of its declaration files is left out (`strippedInternal`,
  * `strippedExport`, `strippedMember`), an export with its members, and a kept export's facts are those its declaration
@@ -237,17 +286,22 @@ export function drawMembers(api: Api, parent: string): void {
  * an enum's members.
  */
 export function stripInternal(): ApiStage {
-  return own(TYPESCRIPT_PUBLIC_API.STRIP_INTERNAL, context => {
-    const api = context.analysis
-    withoutStrippedExports(api)
-    for (const declaration of api.declarations()) {
-      withoutInternal(api, declaration)
-      withoutInternalEnumMembers(api, declaration)
-    }
-    for (const member of api.members()) {
-      if (strippedMember(api, member)) api.remove(member.entity.id)
-    }
-  })
+  return own(
+    TYPESCRIPT_PUBLIC_API.STRIP_INTERNAL,
+    context => {
+      const api = context.analysis
+      withoutStrippedExports(api)
+      for (const declaration of api.declarations()) {
+        withoutInternal(api, declaration)
+        withoutInternalEnumMembers(api, declaration)
+      }
+      for (const member of api.members()) {
+        if (strippedMember(api, member)) api.remove(member.entity.id)
+      }
+    },
+    // After the members are drawn, so an @internal one the compiler strips is never reported.
+    {needs: [TYPESCRIPT_PUBLIC_API_GUARANTEES.MEMBERS_DRAWN], gives: [internalStripped]},
+  )
 }
 
 /**
@@ -291,6 +345,7 @@ class StageFailure extends Error {
  * even one named as the built-in's it replaces, names the stage.
  */
 async function runStages(context: ApiContext, pipeline: Pipeline<Api>): Promise<void> {
+  composing(() => pipeline.check())
   for (const stage of pipeline.stages) {
     try {
       await stage.run(context)
@@ -298,6 +353,7 @@ async function runStages(context: ApiContext, pipeline: Pipeline<Api>): Promise<
       if (typeof error === 'object' && error !== null && ownFailures.has(error)) throw error
       throw new StageFailure(stage.name, error)
     }
+    composing(() => gave(stage, context))
   }
   context.finish()
 }
@@ -305,11 +361,13 @@ async function runStages(context: ApiContext, pipeline: Pipeline<Api>): Promise<
 /**
  * What the compiler reported explains most failures of the built-in's stages to find the API: such a failure is
  * reported as the analysis failure it is, with why the API couldn't be found ahead of its explanation. An extension's
- * stage fails as it threw.
+ * stage fails as it threw, and a composition, or a guarantee a stage broke, in the SDK contract's words.
  */
 function failed(analysis: Analysis, error: unknown): unknown {
   const {project, scoped} = analysis
-  if (!project.errors.length || !(error instanceof Error) || error instanceof StageFailure) return error
+  if (!project.errors.length || !(error instanceof Error) || error instanceof StageFailure || error instanceof CompositionFailure) {
+    return error
+  }
   const failure = analysisFailure(project, project.errors, scoped)
   return new ExtractorError(failure.summary, failure.first, `${error.message}\n${failure.message}`, {cause: error})
 }

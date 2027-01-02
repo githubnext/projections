@@ -32,8 +32,31 @@ export {TOKEN_ESTIMATORS, estimateTokens} from './extractor/tokens.ts'
 export type {TokenEstimate, TokenSettings} from './extractor/tokens.ts'
 export type {Extraction, ExtractorRequest} from '@githubnext/projections-schemas'
 export type {Data} from './extractor/json.ts'
-export {Context, Graph, Namespace, Pipeline, relationshipId, stageNames} from './extractor/pipeline.ts'
-export type {Edge, Entry, Node, Relationship, Stage, StageName, StageNames} from './extractor/pipeline.ts'
+export {
+  checked,
+  Context,
+  ENTRIES_REACHED,
+  gave,
+  Graph,
+  guarantee,
+  guarantees,
+  Namespace,
+  Pipeline,
+  relationshipId,
+  stageNames,
+} from './extractor/pipeline.ts'
+export type {
+  Edge,
+  Entry,
+  Guarantee,
+  GuaranteeName,
+  Guarantees,
+  Node,
+  Relationship,
+  Stage,
+  StageName,
+  StageNames,
+} from './extractor/pipeline.ts'
 export {Written, writtenText} from './extractor/written.ts'
 export type {WrittenFragment, WrittenKind} from './extractor/written.ts'
 

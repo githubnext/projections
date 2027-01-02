@@ -148,11 +148,22 @@ const extended = defaults.before(LIBRARY.REACH, classifyWidgets)
 A stage's name is its extractor's namespace, a slash and its own name
 (`shop/classify-widgets`), and the type checks it. An extractor exports its
 names as constants: `stageNames('library', {REACH: 'reach'})` makes
-`{REACH: 'library/reach'}`. `Pipeline` operations return new pipelines and
-reject missing or duplicate names. `run` awaits each stage, reports failures
-with their name, and draws entries at the end. Use `Graph.draw` for IDs in your
-own namespace, and `Graph.connect` for relationships. `Graph.entity` is the
-lower-level built-in escape hatch; it does not enforce namespace ownership.
+`{REACH: 'library/reach'}`. It exports what its stages promise as guarantees
+beside them ([decision 0231](../../.decisions/0231-stage-guarantees.md)):
+`guarantees('library', {WIDGETS_READ: 'widgets-read'})`, each
+`library/guarantee/<name>`. A stage `gives` some and `needs` some, and a
+guarantee in `gives` may be `checked(name, context => …)`. `Pipeline` operations
+return new pipelines and reject missing or duplicate names, and a replacement
+that doesn't give what the stage it replaces gave; `check()`, which `run` calls
+first, rejects a stage that needs a guarantee no stage before it gives, and
+`run` fails a stage whose checked guarantee doesn't hold once it has run. A
+reach stage gives the SDK's own `ENTRIES_REACHED`
+(`pipeline/guarantee/entries-reached`, exported from `/extractor`, as
+`sealEntries()` does), after which no entry can be added; a guarantee of the
+library's own of that name doesn't seal them. `run` awaits each stage, reports
+failures with their name, and draws entries at the end. Use `Graph.draw` for IDs
+in your own namespace, and `Graph.connect` for relationships. `Graph.entity` is
+the lower-level built-in escape hatch; it does not enforce namespace ownership.
 `Context.entry` likewise lets a built-in add an entry in its reserved namespace;
 `addEntry` checks the namespace for extensions. Repeated entries keep their
 first data and add new steps. Each graph keeps the first item of a given ID

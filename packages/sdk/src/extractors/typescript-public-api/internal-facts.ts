@@ -18,11 +18,29 @@ import {allInternal, strippedInternal, stripsInternal} from './internal.ts'
  * exports it keeps. A program without the option leaves it as it is.
  */
 export function withoutInternal(api: Api, declaration: Declaration): void {
+  const branded = brandFacts(api, declaration, declaration.entity.data)
+  if (branded) declaration.entity.data = branded
+  const typed = namespaceFacts(api, declaration, declaration.entity.data)
+  if (typed) declaration.entity.data = typed
+}
+
+/** Whether a drawn export still shows facts {@link withoutInternal} leaves out: a brand or a namespace's member. */
+export function showsInternalFacts(api: Api, declaration: Declaration): boolean {
+  const data = declaration.entity.data
+  return brandFacts(api, declaration, data) !== undefined || namespaceFacts(api, declaration, data) !== undefined
+}
+
+/** A drawn export's data. */
+type Data = Declaration['entity']['data']
+
+/**
+ * `data` with a class's brands and their lists as its declaration file keeps them, or nothing when they already are,
+ * or it isn't a class a program with `stripInternal` strips.
+ */
+function brandFacts(api: Api, declaration: Declaration, data: Data): Data | undefined {
   const {checker, symbol, declaration: node} = declaration.exported
-  if (!stripsInternal(api, checker)) return
-  const ts = api.analysis.compiler
-  const {entity} = declaration
-  const contract = objectOf(entity.data?.contract)
+  if (!stripsInternal(api, checker)) return undefined
+  const contract = objectOf(data?.contract)
   const native = objectOf(contract.native)
   const kept = (property: TypeScript.Symbol) => keptPrivate(api, checker, property)
   // The private members its declaration file keeps; a brand and its list are left out when none are, as the extractor
@@ -47,22 +65,34 @@ export function withoutInternal(api: Api, declaration: Declaration): void {
       lost.add(list)
     }
   }
-  if (lost.size || Object.keys(privates).length) {
-    const {native: _, ...rest} = contract
-    const left = Object.fromEntries(Object.entries({...native, ...privates}).filter(([name]) => !lost.has(name)))
-    entity.data = {...entity.data, contract: Object.keys(left).length ? {...rest, native: left} : rest}
-  }
-  if (!typesOnlyNamespace(symbol)) return
+  const listed = Object.entries(privates).every(([list, names]) => JSON.stringify(native[list]) === JSON.stringify(names))
+  if (!lost.size && listed) return undefined
+  const {native: _, ...rest} = contract
+  const left = Object.fromEntries(Object.entries({...native, ...privates}).filter(([name]) => !lost.has(name)))
+  return {...data, contract: Object.keys(left).length ? {...rest, native: left} : rest}
+}
+
+/**
+ * `data` with a namespace of types described by the exports its declaration file keeps, or nothing when it already is,
+ * or it isn't a namespace of types with an export a program with `stripInternal` strips.
+ */
+function namespaceFacts(api: Api, declaration: Declaration, data: Data): Data | undefined {
+  const {checker, symbol, declaration: node} = declaration.exported
+  if (!stripsInternal(api, checker) || !typesOnlyNamespace(symbol)) return undefined
+  const ts = api.analysis.compiler
   const internal = (member: TypeScript.Symbol) => allInternal(api, checker, member.declarations ?? [])
   const members = checker
     .getExportsOfModule(symbol)
     .map(member => (member.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(member) : member))
-  if (!members.some(internal)) return
+  if (!members.some(internal)) return undefined
   const render = api.renderer(declaration.exported.entry)
   const described = render.within(node, () =>
     describeNamespace(checker, render, symbol, declaration.exported.name, ownSources(api), member => !internal(member)),
   )
-  entity.data = {...entity.data, signature: described.signature, contract: described.contract}
+  const current = data ?? {}
+  const same = described.signature === current.signature && JSON.stringify(described.contract) === JSON.stringify(current.contract)
+  if (same) return undefined
+  return {...data, signature: described.signature, contract: described.contract}
 }
 
 /** Whether a class's property makes it nominal in its declaration file: private, and kept there (`#private` always is). */

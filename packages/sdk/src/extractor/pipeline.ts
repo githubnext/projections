@@ -3,11 +3,14 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import {checkedJson, compareText, type Data} from './json.ts'
 import {say} from './messages.ts'
-import {Namespace, type StageName} from './names.ts'
+import {ENTRIES_REACHED, gave, kept, snapshot, unmet, type Guarantee} from './guarantees.ts'
+import {Namespace, type GuaranteeName, type StageName} from './names.ts'
 import {stageFailure} from './stage-failure.ts'
 
-export {Namespace, stageNames} from './names.ts'
-export type {StageName, StageNames} from './names.ts'
+export {checked, ENTRIES_REACHED, gave} from './guarantees.ts'
+export type {Guarantee} from './guarantees.ts'
+export {guarantee, guarantees, Namespace, stageNames} from './names.ts'
+export type {GuaranteeName, Guarantees, StageName, StageNames} from './names.ts'
 
 export type {Data} from './json.ts'
 
@@ -173,7 +176,8 @@ export class Context<Analysis, Step = never> {
   /** The extraction's metadata, which stages may add to. */
   readonly metadata: Data = {}
   private readonly startingPoints = new Map<string, Entry<Step>>()
-  private entriesSealed = false
+  /** The guarantees the stages that have run gave. */
+  private readonly given = new Set<string>()
 
   /** A context for one run over `analysis`, with a graph whose `reserved` namespaces are the extractor's own. */
   constructor(analysis: Analysis, reserved: readonly string[]) {
@@ -192,7 +196,7 @@ export class Context<Analysis, Step = never> {
 
   /** Adds an entry point in any namespace, reserved ones included: what the extractor's own stages use. */
   entry<T extends object>(node: Node<T>, steps: readonly Step[]): Entry<Step> {
-    if (this.entriesSealed) throw new Error('Entries cannot be added after reach; put the stage before reach')
+    if (this.given.has(ENTRIES_REACHED)) throw new Error('Entries cannot be added after reach; put the stage before reach')
     checkNode(node)
     const existing = this.startingPoints.get(node.id)
     if (existing) {
@@ -206,7 +210,7 @@ export class Context<Analysis, Step = never> {
         return [...entrySteps]
       },
       run: step => {
-        if (this.entriesSealed) throw new Error('Entry steps cannot be added after reach')
+        if (this.given.has(ENTRIES_REACHED)) throw new Error('Entry steps cannot be added after reach')
         if (!entrySteps.includes(step)) entrySteps.push(step)
       },
     }
@@ -220,9 +224,19 @@ export class Context<Analysis, Step = never> {
     return [...this.startingPoints.values()]
   }
 
-  /** Called by a reach stage before consuming entries. */
+  /** Called by a reach stage before consuming entries: it gives {@link ENTRIES_REACHED}, as declaring it does. */
   sealEntries(): void {
-    this.entriesSealed = true
+    this.gave([ENTRIES_REACHED])
+  }
+
+  /** Whether a stage that has run gave the guarantee `name`. */
+  has(name: GuaranteeName): boolean {
+    return this.given.has(name)
+  }
+
+  /** That a stage that has run gave `names`: what the pipeline records as each stage finishes. */
+  gave(names: readonly GuaranteeName[]): void {
+    for (const name of names) this.given.add(name)
   }
 
   /** Draw entries even when the pipeline has no reach stage. */
@@ -238,6 +252,24 @@ export interface Stage<Analysis, Step = never> {
   readonly name: StageName
   /** What it does over the shared context; what it throws fails the run, naming the stage. */
   readonly run: (context: Context<Analysis, Step>) => void | Promise<void>
+  /** The guarantees it gives the stages after it, each checked after it runs when it carries a check. */
+  readonly gives?: readonly (GuaranteeName | Guarantee<Analysis, Step>)[]
+  /** The guarantees it needs a stage before it to give. */
+  readonly needs?: readonly GuaranteeName[]
+}
+
+/** Throws when a stage of `stages` has no name, or two have one name. */
+function named(stages: readonly {readonly name: string}[]): void {
+  const names = new Set<string>()
+  for (const stage of stages) {
+    // A JavaScript caller's stage may have no name, which the type rules out.
+    const name: unknown = stage.name
+    if (typeof name !== 'string' || !name) throw new Error('A stage needs a name')
+    if (names.has(stage.name)) {
+      throw new Error(say('stageDuplicate', {name: stage.name, stages: stages.map(each => each.name).join(', ')}))
+    }
+    names.add(stage.name)
+  }
 }
 
 /** Immutable, ordered named stages. */
@@ -247,20 +279,16 @@ export class Pipeline<Analysis, Step = never> {
 
   /** A pipeline of `stages`, in order; throws when two have one name. */
   constructor(stages: readonly Stage<Analysis, Step>[] = []) {
-    const names = new Set<string>()
-    for (const stage of stages) {
-      // A JavaScript caller's stage may have no name, which the type rules out.
-      const name: unknown = stage.name
-      if (typeof name !== 'string' || !name) throw new Error('A stage needs a name')
-      if (names.has(stage.name)) {
-        throw new Error(say('stageDuplicate', {name: stage.name, stages: stages.map(each => each.name).join(', ')}))
-      }
-      names.add(stage.name)
-    }
+    named(stages)
     this.stages = Object.freeze(
       stages.map(stage => {
-        const {name, run} = stage
-        return Object.freeze({name, run: (context: Context<Analysis, Step>) => run.call(stage, context)})
+        const {name, run, gives = [], needs = []} = stage
+        return Object.freeze({
+          name,
+          run: (context: Context<Analysis, Step>) => run.call(stage, context),
+          gives: Object.freeze(gives.map(snapshot)),
+          needs: Object.freeze([...needs]),
+        })
       }),
     )
   }
@@ -286,10 +314,17 @@ export class Pipeline<Analysis, Step = never> {
     return new Pipeline([...this.stages.slice(0, index), ...add, ...this.stages.slice(index)])
   }
 
-  /** A new pipeline with `stage` in place of the one named `name`; throws when it has no such stage. */
+  /**
+   * A new pipeline with `stage` in place of the one named `name`; throws when it has no such stage, when `stage` has
+   * another stage's name, or else when it doesn't give each guarantee the one it replaces gave. A guarantee `stage` gives without a check keeps the replaced
+   * stage's.
+   */
   replace(name: StageName, stage: Stage<Analysis, Step>): Pipeline<Analysis, Step> {
     const index = this.index(name, 'in place of')
-    return new Pipeline([...this.stages.slice(0, index), stage, ...this.stages.slice(index + 1)])
+    // A name the replacement repeats is the composition's failure before any guarantee it drops.
+    named([...this.stages.slice(0, index), stage, ...this.stages.slice(index + 1)])
+    const replacement = this.stages[index] ? kept(this.stages[index], stage) : stage
+    return new Pipeline([...this.stages.slice(0, index), replacement, ...this.stages.slice(index + 1)])
   }
 
   /** A new pipeline without the stage named `name`; throws when it has no such stage. */
@@ -299,16 +334,28 @@ export class Pipeline<Analysis, Step = never> {
   }
 
   /**
-   * Runs each stage over `context`, in order, awaiting each, then draws the context's entries. A stage's failure
-   * rejects with `Stage "<name>" failed`, the stage's error as its `cause`.
+   * Throws, with the SDK contract's words, when a stage needs a guarantee no stage before it gives: the first such need,
+   * in the order the stages run (decision 0231).
+   */
+  check(): void {
+    const failure = unmet(this.stages)
+    if (failure !== undefined) throw new Error(failure)
+  }
+
+  /**
+   * Checks the pipeline's guarantees ({@link Pipeline.check}), then runs each stage over `context`, in order, awaiting
+   * each, then draws the context's entries. A stage's failure rejects with `Stage "<name>" failed`, the stage's error as
+   * its `cause`; a guarantee it gives whose check then finds it doesn't hold rejects with the SDK contract's words.
    */
   async run(context: Context<Analysis, Step>): Promise<void> {
+    this.check()
     for (const stage of this.stages) {
       try {
         await stage.run(context)
       } catch (error) {
         throw stageFailure(stage.name, error)
       }
+      gave(stage, context)
     }
     context.finish()
   }

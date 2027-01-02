@@ -56,6 +56,14 @@ canonicalJson(value: Json): string
 RFC 8785 canonical JSON: object keys in UTF-16 code-unit order (JavaScript's default string order), numbers and
 strings as `JSON.stringify` writes them, no whitespace. The bytes the Engine hashes.
 
+### `checked`
+
+```ts
+checked<Analysis, Step = never>(name: `${string}/guarantee/${string}`, check: (context: Context<Analysis, Step>) => boolean): Guarantee<Analysis, Step>
+```
+
+`name`, checked by `check` once a stage that gives it has run (see {@link Guarantee}).
+
 ### `Context`
 
 ```ts
@@ -72,9 +80,11 @@ The state the stages of one run share: the library's analysis, the graph and the
 | `entries` | `entries(): ReadonlyArray<Entry<Step>>` | The entries added so far. |
 | `entry` | `entry<T extends object>(node: Node<T>, steps: ReadonlyArray<Step>): Entry<Step>` | Adds an entry point in any namespace, reserved ones included: what the extractor's own stages use. |
 | `finish` | `finish(): void` | Draw entries even when the pipeline has no reach stage. |
+| `gave` | `` gave(names: ReadonlyArray<`${string}/guarantee/${string}`>): void `` | That a stage that has run gave `names`: what the pipeline records as each stage finishes. |
 | `graph` | `readonly graph: Graph` | The items the stages add: the extraction's entities and relationships. |
+| `has` | `` has(name: `${string}/guarantee/${string}`): boolean `` | Whether a stage that has run gave the guarantee `name`. |
 | `metadata` | `readonly metadata: Data` | The extraction's metadata, which stages may add to. |
-| `sealEntries` | `sealEntries(): void` | Called by a reach stage before consuming entries. |
+| `sealEntries` | `sealEntries(): void` | Called by a reach stage before consuming entries: it gives {@link ENTRIES_REACHED}, as declaring it does. |
 
 ### `Data`
 
@@ -130,6 +140,15 @@ A typed relationship before its deterministic ID is assigned.
 | `labelParts` | `labelParts?: Array<{ format: "code" \| "text"; text: string; }>` |  |
 | `previousIds` | `previousIds?: Array<string>` |  |
 | `to` | `readonly to: string` | The ID of the item it ends at. |
+
+### `ENTRIES_REACHED`
+
+```ts
+ENTRIES_REACHED: `${string}/guarantee/${string}`
+```
+
+What a reach stage gives once it has run: the entries are final, so a stage after it can't add one or a step. A
+reach stage declares it in its `gives`, as `sealEntries()` does for one that calls it.
 
 ### `Entry`
 
@@ -250,6 +269,16 @@ Ends the extractor because it failed for `summary`, the first error it found bei
 a location): writes the failure report to stdout, with the warnings reported so far, and the failure to stderr, and
 exits with status 1. The runner then names that error as the reason, rather than a line of stderr.
 
+### `gave`
+
+```ts
+gave<Analysis, Step>(stage: Stage<Analysis, Step>, context: Context<Analysis, Step>): void
+```
+
+What a pipeline does once `stage` has run over `context`: runs the check of each guarantee it gives that has one,
+throwing with the SDK contract's words when one doesn't hold, then records the guarantees it gave. A library that
+runs its stages itself, rather than through `Pipeline.run`, calls it after each.
+
 ### `generations`
 
 ```ts
@@ -291,6 +320,56 @@ An extraction's items, kept once by ID and returned in ID order.
 | `entity` | `entity<T extends object>(node: Node<T>): void` | Adds an entity in any namespace, reserved ones included: what the extractor's own stages use. |
 | `relationships` | `relationships(): Array<Relationship>` | Its relationships, sorted by ID. |
 | `reserved` | `readonly reserved: ReadonlyArray<string>` | The namespaces only the extractor's own stages add items in: `draw` rejects them. |
+
+### `guarantee`
+
+```ts
+guarantee(extractor: string, name: string): `${string}/guarantee/${string}`
+```
+
+The guarantee `name` of `extractor`; throws, with the SDK contract's words, when either isn't a valid name.
+
+### `Guarantee`
+
+```ts
+interface Guarantee<Analysis, Step = never>
+```
+
+A guarantee with a check: once a stage that gives it has run, `check` says whether its promise holds of the context,
+and the run fails when it doesn't. Make one with {@link checked}, where it's cheap and meaningful.
+
+| Member | Signature | Description |
+|---|---|---|
+| `check` | `readonly check: (context: Context<Analysis, Step>) => boolean` | Whether its promise holds of the context, once a stage that gives it has run. |
+| `name` | `` readonly name: `${string}/guarantee/${string}` `` | Its value: its extractor, `/guarantee/` and its name. |
+
+### `GuaranteeName`
+
+```ts
+type GuaranteeName = `${string}/guarantee/${string}`
+```
+
+A guarantee's value: its extractor's name, `/guarantee/` and its own name
+(`typescript-public-api/guarantee/internal-stripped`), so it never equals a stage's name (decision 0231).
+
+### `guarantees`
+
+```ts
+guarantees<Prefix extends string, Keys extends Readonly<Record<string, string>>>(extractor: Prefix, keys: Keys): Guarantees<Prefix, Keys>
+```
+
+An extractor's guarantees, to export as constants beside its stage names (decision 0231): each of `keys` under
+`extractor`, so `guarantees('prisma', {TABLES_READ: 'tables-read'})` is `{TABLES_READ: 'prisma/guarantee/tables-read'}`,
+typed as written. Name each for the state it promises, and document what holds once it's given. Fails, with the SDK
+contract's words, on an extractor or name that isn't lowercase words joined by hyphens.
+
+### `Guarantees`
+
+```ts
+type Guarantees<Prefix extends string, Keys extends Readonly<Record<string, string>>> = { readonly [Key in keyof Keys]: `${Prefix}/guarantee/${Keys[Key]}`; }
+```
+
+Guarantees, each its extractor and name as written: `guarantees('shop', {AUDITED: 'audited'}).AUDITED`.
 
 ### `Items`
 
@@ -405,9 +484,10 @@ Immutable, ordered named stages.
 |---|---|---|
 | `after` | `` after(name: `${string}/${string}`, ...add: Array<Stage<Analysis, Step>>): Pipeline<Analysis, Step> `` | A new pipeline with `add` after the stage named `name`; throws when it has no such stage, or a name twice. |
 | `before` | `` before(name: `${string}/${string}`, ...add: Array<Stage<Analysis, Step>>): Pipeline<Analysis, Step> `` | A new pipeline with `add` before the stage named `name`; throws when it has no such stage, or a name twice. |
+| `check` | `check(): void` | Throws, with the SDK contract's words, when a stage needs a guarantee no stage before it gives: the first such need, in the order the stages run (decision 0231). |
 | `constructor` | `new (stages?: ReadonlyArray<Stage<Analysis, Step>>): Pipeline<Analysis, Step>` |  |
-| `replace` | `` replace(name: `${string}/${string}`, stage: Stage<Analysis, Step>): Pipeline<Analysis, Step> `` | A new pipeline with `stage` in place of the one named `name`; throws when it has no such stage. |
-| `run` | `run(context: Context<Analysis, Step>): Promise<void>` | Runs each stage over `context`, in order, awaiting each, then draws the context's entries. A stage's failure rejects with `Stage "<name>" failed`, the stage's error as its `cause`. |
+| `replace` | `` replace(name: `${string}/${string}`, stage: Stage<Analysis, Step>): Pipeline<Analysis, Step> `` | A new pipeline with `stage` in place of the one named `name`; throws when it has no such stage, or when `stage` doesn't give each guarantee the one it replaces gave. A guarantee `stage` gives without a check keeps the replaced stage's. |
+| `run` | `run(context: Context<Analysis, Step>): Promise<void>` | Checks the pipeline's guarantees ({@link Pipeline.check}), then runs each stage over `context`, in order, awaiting each, then draws the context's entries. A stage's failure rejects with `Stage "<name>" failed`, the stage's error as its `cause`; a guarantee it gives whose check then finds it doesn't hold rejects with the SDK contract's words. |
 | `stages` | `readonly stages: ReadonlyArray<Stage<Analysis, Step>>` | Its stages, in the order they run. |
 | `without` | `` without(name: `${string}/${string}`): Pipeline<Analysis, Step> `` | A new pipeline without the stage named `name`; throws when it has no such stage. |
 
@@ -574,7 +654,9 @@ A named stage of a pipeline: an operation over the shared context, run in the pi
 
 | Member | Signature | Description |
 |---|---|---|
+| `gives` | `` readonly gives?: ReadonlyArray<Guarantee<Analysis, Step> \| `${string}/guarantee/${string}`> `` | The guarantees it gives the stages after it, each checked after it runs when it carries a check. |
 | `name` | `` readonly name: `${string}/${string}` `` | Its name: the extractor's namespace and its own (`turbo/tasks`). |
+| `needs` | `` readonly needs?: ReadonlyArray<`${string}/guarantee/${string}`> `` | The guarantees it needs a stage before it to give. |
 | `run` | `readonly run: (context: Context<Analysis, Step>) => Promise<void> \| void` | What it does over the shared context; what it throws fails the run, naming the stage. |
 
 ### `StageName`

@@ -19,8 +19,10 @@ import {
   failureOf,
   type Pipeline,
   TYPESCRIPT_PUBLIC_API,
+  TYPESCRIPT_PUBLIC_API_GUARANTEES,
   type Warned,
 } from '@githubnext/projections-sdk/extractors/typescript-public-api'
+import {checked, guarantee} from '@githubnext/projections-sdk/extractor'
 import {BETA, withConventions} from './typescript-public-api/conventions.ts'
 import {extractAt, scratch, writePackage} from './typescript-public-api/package.ts'
 
@@ -168,6 +170,8 @@ test("a stage replacing a built-in stage under its name fails as an extension's,
   const root = await brokenClient(t)
   const replaced = withConventions({}).replace(TYPESCRIPT_PUBLIC_API.MEMBERS, {
     name: TYPESCRIPT_PUBLIC_API.MEMBERS,
+    // A replacement gives what the stage it replaces gave.
+    gives: [TYPESCRIPT_PUBLIC_API_GUARANTEES.MEMBERS_DRAWN],
     run() {
       throw new Error('No members for Ledger')
     },
@@ -176,6 +180,25 @@ test("a stage replacing a built-in stage under its name fails as an extension's,
     assert.ok(error instanceof Error && error.message === `Stage "${TYPESCRIPT_PUBLIC_API.MEMBERS}" failed`)
     assert.equal(failureOf(error).summary, 'No members for Ledger')
     return true
+  })
+})
+
+test('a broken guarantee or an unmet need fails in its own words, though the project has tolerated errors', async t => {
+  const root = await brokenClient(t)
+  const ownersSet = guarantee('shop', 'owners-set')
+  // A stage that promises owners it never sets.
+  const broken = withConventions({}).after(TYPESCRIPT_PUBLIC_API.MEMBERS, {
+    name: 'shop/owners',
+    gives: [checked(ownersSet, () => false)],
+    run: () => undefined,
+  })
+  await assert.rejects(extractWith(broken, root), {
+    message: `\x60shop/owners\x60 gives \x60${ownersSet}\x60, which doesn't hold once it has run`,
+  })
+  // A stage that needs them, with no stage before it that gives them.
+  const unmet = withConventions({}).after(TYPESCRIPT_PUBLIC_API.MEMBERS, {name: 'shop/report', needs: [ownersSet], run: () => undefined})
+  await assert.rejects(extractWith(unmet, root), {
+    message: `\x60shop/report\x60 needs \x60${ownersSet}\x60, which no stage before it gives`,
   })
 })
 

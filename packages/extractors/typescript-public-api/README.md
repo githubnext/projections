@@ -313,6 +313,16 @@ top in a custom extractor, without forking or patching the built-in.
   `stripInternal()`. Put a stage of your own before or after one of them, or
   replace or remove one, with `before`, `after`, `replace` and `without`. A
   stage that sets `context.metadata.limitations` adds to the built-in's.
+- **Guarantees.** What the stages promise the stages after them
+  ([decision 0231](../../../.decisions/0231-stage-guarantees.md)),
+  `TYPESCRIPT_PUBLIC_API_GUARANTEES`: `ENTRIES_FOUND`, `EXPORTS_LISTED`,
+  `DECLARATIONS_DRAWN`, `MEMBERS_DRAWN` and `INTERNAL_STRIPPED`, each
+  `typescript-public-api/guarantee/` and its name. A stage of your own `needs`
+  the one it relies on, and fails before anything runs if it's put before the
+  stage that gives it. A stage in place of one of the built-in's gives what that
+  stage gave, or the composition fails. `INTERNAL_STRIPPED` is checked: a stage
+  in place of `strip-internal` that doesn't leave out what the compiler strips
+  fails, rather than reporting `@internal` declarations as the API.
 - **The printed declaration.** `printed(options)`, after `strip-internal`
   (`defaults(options).after(TYPESCRIPT_PUBLIC_API.STRIP_INTERNAL, printed())`),
   records each entity's declaration as TypeScript's declaration emit prints it,

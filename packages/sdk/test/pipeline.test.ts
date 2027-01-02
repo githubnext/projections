@@ -3,11 +3,14 @@ import test from 'node:test'
 import {checkedJson} from '../src/extractor/json.ts'
 import {
   Context,
+  ENTRIES_REACHED,
   Graph,
+  guarantees,
   Namespace,
   Pipeline,
   stageNames,
   type Data,
+  type GuaranteeName,
   type Node,
   type Stage,
   type StageName,
@@ -109,6 +112,57 @@ test('graph and entries enforce namespaces, object data and stable identity', ()
   )
   assert.throws(() => context.addEntry('widget', 'b', 'B', {}, []), /before reach/u)
   assert.throws(() => entry.run('late'), /after reach/u)
+})
+
+test('a reach stage that declares it reaches the entries seals them for the stages after it', async () => {
+  const pipeline = new Pipeline<null, string>([
+    {name: 'shop/entries', run: context => void context.addEntry('widget', 'a', 'A', {}, ['a'])},
+    {name: 'library/reach', gives: [ENTRIES_REACHED], run: () => undefined},
+    {name: 'shop/late', run: context => void context.addEntry('widget', 'b', 'B', {}, [])},
+  ])
+  const context = new Context<null, string>(null, [])
+  await assert.rejects(pipeline.run(context), (error: Error) => String(error.cause).includes('before reach'))
+  assert.ok(context.has(ENTRIES_REACHED))
+})
+
+test('a stage that is an instance of a class keeps its methods and its this in place of another', async () => {
+  class Marking {
+    readonly name = 'shop/marking' as const
+    readonly mark = 'marked'
+    run(context: Context<string[]>): void {
+      context.analysis.push(this.mark)
+    }
+  }
+  const pipeline = new Pipeline<string[]>([{name: 'shop/plain', run: () => undefined}]).replace('shop/plain', new Marking())
+  const context = new Context<string[]>([], [])
+  await pipeline.run(context)
+  assert.deepEqual(context.analysis, ['marked'])
+})
+
+test("a pipeline keeps a guarantee's check as it was when the pipeline was made", async () => {
+  const guarantee: {name: GuaranteeName; check: () => boolean} = {name: 'x/guarantee/held', check: () => false}
+  const pipeline = new Pipeline([{name: 'x/holds', gives: [guarantee], run: () => undefined}])
+  guarantee.check = () => true
+  await assert.rejects(pipeline.run(new Context({}, [])), {
+    message: "\x60x/holds\x60 gives \x60x/guarantee/held\x60, which doesn't hold once it has run",
+  })
+})
+
+test('a stage in place of another snapshots its callback, as a stage a pipeline is made with does', async () => {
+  const seen: string[] = []
+  const replacement: {name: StageName; run: () => void} = {name: 'x/replacement', run: () => void seen.push('original')}
+  const pipeline = new Pipeline([{name: 'x/plain', run: () => undefined}]).replace('x/plain', replacement)
+  replacement.run = () => void seen.push('changed')
+  await pipeline.run(new Context({}, []))
+  assert.deepEqual(seen, ['original'])
+})
+
+test("an extractor's guarantees are its name, /guarantee/ and theirs, and a name that isn't words fails", () => {
+  assert.deepEqual(guarantees('prisma', {TABLES_READ: 'tables-read'}), {TABLES_READ: 'prisma/guarantee/tables-read'})
+  assert.throws(
+    () => guarantees('prisma', {TABLES: 'Tables'}),
+    (error: Error) => error.message.endsWith('not \x60prisma\x60 and \x60Tables\x60'),
+  )
 })
 
 test('graph preserves getter-backed fields and rejects ambiguous identities', () => {

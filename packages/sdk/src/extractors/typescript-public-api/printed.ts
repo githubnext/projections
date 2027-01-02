@@ -6,7 +6,7 @@ import type * as TypeScript from 'typescript'
 import {native, type Entity, type Json} from '@githubnext/projections-typescript-support/api'
 import type {Api, Declaration, Export, Member} from './api.ts'
 import {PRINTED_FACT} from './constants.ts'
-import {TYPESCRIPT_PUBLIC_API, type ApiStage} from './pipeline.ts'
+import {TYPESCRIPT_PUBLIC_API, TYPESCRIPT_PUBLIC_API_GUARANTEES, type ApiStage} from './pipeline.ts'
 import {Emitter} from './printed-emit.ts'
 import {normalize, type Normalization, type PrintedOptions} from './printed-order.ts'
 import {Routes} from './printed-routes.ts'
@@ -39,6 +39,7 @@ export function printed(options: PrintedOptions = {}): ApiStage {
   const normalization = {unions: options.unions ?? true, members: options.members ?? true}
   return {
     name: TYPESCRIPT_PUBLIC_API.PRINTED,
+    needs: [TYPESCRIPT_PUBLIC_API_GUARANTEES.DECLARATIONS_DRAWN],
     run(context) {
       const printer = new Printer(context.analysis, normalization)
       const unprinted = [

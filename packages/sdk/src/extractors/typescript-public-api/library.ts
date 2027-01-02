@@ -57,5 +57,6 @@ export {
   SCHEMA,
   stripInternal,
   TYPESCRIPT_PUBLIC_API,
+  TYPESCRIPT_PUBLIC_API_GUARANTEES,
 } from './pipeline.ts'
 export type {ApiStage} from './pipeline.ts'

@@ -82,12 +82,14 @@ test(
     try {
       const cli = join(workspace, 'projections')
       const log = join(workspace, 'calls.log')
-      // A stand-in CLI: it logs each screenshot's arguments, writes its image, and, as one from before --color-mode,
-      // refuses it before doing anything.
+      // A stand-in CLI: it logs each screenshot's arguments and writes its image. Its --version --json lists
+      // color-mode; as one from before --color-mode (STAND_IN_OLD, its version), it prints only its version and refuses
+      // --color-mode before doing anything.
       await writeFile(
         cli,
         `#!/bin/sh
 if [ "$1" = mcp ] || [ "$3" = mcp ]; then { [ -z "$STAND_IN_OUTSIDE" ] || [ "$1" = --root ]; } && echo '{"jsonrpc":"2.0","id":1,"result":{"_meta":{"builtInThemes":["projector","github"]}}}'; echo '{"jsonrpc":"2.0","id":2,"result":{"tools":[]}}'; cat >/dev/null; exit 0; fi
+if [ "$1" = --version ]; then if [ -n "$STAND_IN_OLD" ]; then echo "projections $STAND_IN_OLD"; else echo '{"format":"projections.version","version":0,"cli":"0.17.0","capabilities":["color-mode"],"helpers":[]}'; fi; exit 0; fi
 echo "$*" >> "$STAND_IN_LOG"
 case " $* " in *" --color-mode "*) if [ -n "$STAND_IN_OLD" ]; then echo "error: unexpected argument '--color-mode' found" >&2; exit 2; fi;; esac
 previous=""
@@ -124,17 +126,21 @@ echo Rendered
       await assert.rejects(() => take({theme: 'light'}))
       assert.equal((await calls()).length, before)
 
-      await rm(log)
-      process.env.STAND_IN_OLD = '1'
-      assert.equal((await shoot()).resultType, 'success')
-      assert.deepEqual(
-        (await calls()).map(call => call.replace(/--out \S+ /u, '')),
-        ['view screenshot --viewer v --color-mode dark', 'view screenshot --viewer v --theme dark'],
-      )
-      // A theme such a CLI can't draw in fails, rather than drawing without it.
+      // A CLI from before --version --json: its version decides, a development build of 0.15.0 coming before it.
+      for (const version of ['0.14.0', '0.15.0-dev.abc1234']) {
+        await rm(log)
+        process.env.STAND_IN_OLD = version
+        assert.equal((await shoot()).resultType, 'success')
+        assert.deepEqual(
+          (await calls()).map(call => call.replace(/--out \S+ /u, '')),
+          ['view screenshot --viewer v --theme dark'],
+          version,
+        )
+      }
+      // A theme such a CLI can't draw in fails before it runs, rather than drawing without it.
       const tried = (await calls()).length
       await assert.rejects(() => take({colorMode: 'dark', theme: 'github'}))
-      assert.equal((await calls()).length, tried + 1)
+      assert.equal((await calls()).length, tried)
 
       // Started outside any repository, the canvas asks the CLI for the themes' names in the project it draws.
       delete process.env.STAND_IN_OLD

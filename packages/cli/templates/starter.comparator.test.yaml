@@ -1,6 +1,6 @@
 # Tests for comparator.yaml: each case gives two extractions and what the
 # comparator must make of them. `projections test comparators -p {{id}}` runs
-# them, extracting nothing. Replace these cases with your domain's:
+# them; only a {revision: ...} case extracts. Replace these cases with your domain's:
 #
 #   before, after   fixture files (relative to this file), {extraction: ...}
 #                   written here, or {revision: HEAD} to extract a revision

@@ -338,7 +338,7 @@ renderers are static bundles — so neither needs Node at runtime.
 | Command | Meaning |
 |---|---|
 | `projections init [id]` | Scaffold a projection (or add parts to one) and write the agent skill. |
-| `projections check [-p id]` | Validate a projection, running nothing (`--static`): definition, rules and comparator files, renderer bundle. |
+| `projections check --static [-p id]` | Validate a projection, running nothing: definition, rules and comparator files, renderer bundle. |
 | `projections test [kind] [-p id]` | Run a projection's tests and code: comparator and rule tests, extraction and its audits, comparison with `HEAD`, renderer build and renderer checks. |
 | `projections show [revision] -p <projection>` | Run the extractor and present the extraction. Without a revision, use the working tree. `--json` prints the extraction; `--png FILE` draws it. |
 | `projections compare <base>[..<head>] -p <projection>` | Run the extractor on both revisions, run the comparator and present the comparison. With one revision, compare it with the working tree. |

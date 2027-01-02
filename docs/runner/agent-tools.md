@@ -51,7 +51,9 @@ KB, never raw documents—alongside the same facts in `structuredContent`.
   drawing anything, `coverage` adds comparator tests' rule coverage, and
   `scenarios` and `checks` pick the renderer checks to run. Call `check` with
   `scope: "static"`, then `test`, before saying a projection works;
-  `kinds: ["comparators", "rules"]` is the fast loop.
+  `kinds: ["comparators", "rules"]` is the fast loop. `projections: []` tests
+  every projection and, with `comparators`, the comparator test files no
+  projection uses. It builds a custom renderer, so it isn't read-only.
 - `prepare` runs the environment's prepare steps (`projections prepare`) in the
   working tree—or in a commit's workspace when `revision` is set—returning each
   step's outcome or the failing step with the tail of its log. Requires trust.

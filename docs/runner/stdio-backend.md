@@ -464,8 +464,8 @@ Tests for a custom comparator live right beside it—`comparator.test.yaml` for
 [comparator test format](../contracts/comparisons.md#comparator-tests)).
 `projections test comparators` runs them as its `comparator-tests` step for
 every projection using a custom comparator, even when the working tree fails to
-extract (fixture-based cases don't require it); `projections check --static`
-only loads them.
+extract, and without `-p` also those of comparator files no projection uses.
+`projections check --static` only checks that the comparator file loads.
 
 The step passes with "N cases pass", fails listing the failing cases, warns if a
 comparator has no test file (`No tests beside <file>: add <path>`), and is
@@ -486,11 +486,11 @@ step includes
 text report prints each uncovered item as
 `uncovered <file>:<line>:<column> <message>`.
 
-Use `projections test comparators -p <id>` as your fast inner loop: nothing is
-extracted and no browser starts. Its results are structured in `--json` (the
-`projections.test` document), and editors integrate through the API below. In
-`--json`, the step includes a repository-relative `file` and `cases`, each
-shaped as
+Use `projections test comparators -p <id>` as your fast inner loop: no browser
+starts, and only a `{revision}` case extracts. Its results are structured in
+`--json` (the `projections.test` document), and editors integrate through the
+API below. In `--json`, the step includes a repository-relative `file` and
+`cases`, each shaped as
 `{"id", "name", "status": "pass"|"fail"|"skip", "location": {"path", "line", "column"}, "durationMs", "failures": [{"expectation", "message", "location", "expected"?, "actual"?, "diff"?}], "message"?}`.
 If a test file fails to parse, the step fails with `diagnostics`
 (`{"pointer", "message", "location"}`). Text output prints each failing case's

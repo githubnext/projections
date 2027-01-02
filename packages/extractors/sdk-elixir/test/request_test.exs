@@ -82,6 +82,13 @@ defmodule Projections.RequestTest do
     assert error.message ==
              "The anchor \"shared/config/routes.ex\" is outside the declared scope (web); declare it in the definition's scope"
 
+    # One rooted once its leading `./` is dropped is refused.
+    assert_raise ArgumentError, fn -> Request.subject_exists?(scoped, ".//lib/a.ex") end
+    # So is one with a NUL, even in a step a `..` drops.
+    assert_raise ArgumentError, fn -> Request.subject_exists?(scoped, "bad\0/../lib/a.ex") end
+    # Alternatives are resolved as a single glob anchor is.
+    assert Request.subject_matches_any?(scoped, [".//lib/*.ex"])
+
     # A glob anchor is checked as written before its `.` and `..` steps resolve.
     assert Request.subject_matches?(scoped, "x/../lib/*.ex")
 

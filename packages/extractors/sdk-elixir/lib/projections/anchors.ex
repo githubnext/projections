@@ -71,8 +71,11 @@ defmodule Projections.Anchors do
   def anchor_path(anchor, name, project) do
     path = Paths.lexical(project <> "/" <> name)
 
-    if path == ".." or String.starts_with?(path, "../"),
-      do: raise(ArgumentError, outside_project(anchor))
+    # One rooted once its leading `./` is dropped (`.//a`), or holding a NUL (even in a step a `..` drops), is refused
+    # too.
+    if String.starts_with?(name, "/") or String.contains?(name, <<0>>) or path == ".." or
+         String.starts_with?(path, "../"),
+       do: raise(ArgumentError, outside_project(anchor))
 
     path
   end

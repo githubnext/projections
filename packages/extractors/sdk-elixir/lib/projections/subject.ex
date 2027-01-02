@@ -42,19 +42,13 @@ defmodule Projections.Subject do
   end
 
   @doc false
-  # Projections.Request.subject_matches_any?/2: the alternatives normalized as matches?/2 normalizes them, those outside
+  # Projections.Request.subject_matches_any?/2: the alternatives resolved as matches?/2 resolves them, those outside
   # the scope left out unless every one is (one that isn't a valid anchor is still an error), and those that match,
   # else every one, checked as anchors.
   @spec matches_any?(Request.t(), [String.t()]) :: boolean()
   def matches_any?(request, patterns) do
-    alternatives =
-      Enum.map(patterns, fn
-        pattern when is_binary(pattern) ->
-          pattern |> Anchors.strip_dot_slashes() |> String.trim_trailing("/")
-
-        pattern ->
-          pattern
-      end)
+    # Each as written: matches?/2 resolves it, as the glob a built-in selects with.
+    alternatives = patterns
 
     project = Request.project(request)
 

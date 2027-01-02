@@ -1,17 +1,24 @@
 // Where a clip an animation moves lets a block show (for the motion recorder, measure/motion.ts): what the kit's page
 // glide draws growing into a list's gap, or shrinking out of it, comes or goes as a fading item does.
-import {motionClipSlackPx} from '../constants.js'
+import {motionClipSlackPx, percentWhole} from '../constants.js'
 
-/** Whether an animation of `element`'s own, still under way, moves its `clip-path`. */
+/**
+ * Whether an animation of `element`'s own draws its `clip-path` now: under way, or finished and holding its last frame
+ * (`fill: forwards`).
+ */
 const movesClip = (element: Element) =>
   element
     .getAnimations()
     .some(
       animation =>
-        animation.playState !== 'finished' &&
         animation.effect instanceof KeyframeEffect &&
+        animation.effect.getComputedTiming().progress !== null &&
         animation.effect.getKeyframes().some(keyframe => typeof keyframe.clipPath === 'string'),
     )
+
+/** An `inset()` length in px: a percentage of `size`, the clip's reference box along its side, else px. */
+const insetPx = (value: string, size: number) =>
+  value.endsWith('%') ? (Number.parseFloat(value) / percentWhole) * size : Number.parseFloat(value)
 
 /** Where a clip lets a block show on screen, CSS px. */
 export interface ClipWindow {
@@ -25,13 +32,19 @@ export interface ClipWindow {
 function clipWindow(element: Element): ClipWindow | undefined {
   if (!movesClip(element)) return undefined
   const box = element.getBoundingClientRect()
-  const values = /^inset\(([^)]*)\)/u.exec(getComputedStyle(element).clipPath)?.[1]?.split(' ').map(Number.parseFloat)
-  if (values === undefined || values.length === 0) return box
-  const [top = 0, right = top, bottom = top, left = right] = values
-  // Its clip is in its own px: as much larger on screen as it is drawn.
-  const across = element instanceof HTMLElement && element.offsetWidth ? box.width / element.offsetWidth : 1
-  const down = element instanceof HTMLElement && element.offsetHeight ? box.height / element.offsetHeight : 1
-  return {left: box.left + left * across, top: box.top + top * down, right: box.right - right * across, bottom: box.bottom - bottom * down}
+  const sides = /^inset\(([^)]*)\)/u.exec(getComputedStyle(element).clipPath)?.[1]?.split(' round ')[0]?.trim().split(/\s+/u)
+  if (sides === undefined || sides.length === 0) return box
+  // Its clip is in its own px, against its own border box: as much larger on screen as it is drawn.
+  const [width, height] = element instanceof HTMLElement ? [element.offsetWidth, element.offsetHeight] : [box.width, box.height]
+  const across = width ? box.width / width : 1
+  const down = height ? box.height / height : 1
+  const [top = '0', right = top, bottom = top, left = right] = sides
+  return {
+    left: box.left + insetPx(left, width) * across,
+    top: box.top + insetPx(top, height) * down,
+    right: box.right - insetPx(right, width) * across,
+    bottom: box.bottom - insetPx(bottom, height) * down,
+  }
 }
 
 /**

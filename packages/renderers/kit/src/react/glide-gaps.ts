@@ -6,7 +6,8 @@ import type {GlideBox, GlideItem} from '../scope-glide.js'
 import {drawnScale} from './layout-size.js'
 import {becameHidden, visibleHolder} from './glide-blocks.js'
 import {gapClip, shownOf, type GlideCut} from './glide-cuts.js'
-import {withLeaving, withReturning, type StillLeaving} from './glide-returning.js'
+import {withLeaving, type StillLeaving} from './glide-leaving-again.js'
+import {withReturning} from './glide-returning.js'
 
 /** What the old view's capture measured that a list's gaps need (`GlideCapture`). */
 export interface GapCapture {

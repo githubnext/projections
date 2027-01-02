@@ -172,3 +172,9 @@ test('a row caught halfway into its gap by a reversed switch leaves from what sh
     assert.ok(end <= 60 - 20 * mix + 1e-9, 'never over the row below as it closes in')
   }
 })
+
+test('a row arriving in a list with no neighbors and no box of its own starts where the list starts, not at the top of the screen', () => {
+  // The glide's root is the list: nothing gives its old box, and nothing was in it.
+  const place = glideGaps([], [{key: 'only', now: row(300)}]).get('only')
+  assert.equal(middle(row(300)) + place.offset.y, 300, 'its middle starts at the list’s start, 300, rather than 0')
+})

@@ -33,6 +33,18 @@ export interface Ghost {
   frames: GhostFrame[]
 }
 
+/**
+ * The block each ghost's original sat in (or the page's root): a ghost still leaving when the next glide starts leaves
+ * again with that block's list (`leaveAgain`).
+ */
+export const copyHolders = new WeakMap<Element, Element>()
+
+/**
+ * The block that clipped each ghost's original (`clipOf`), where one did: a ghost that leaves again keeps its mask with
+ * that block as the next glide moves it (`leaveAgain`).
+ */
+export const copyClips = new WeakMap<Element, Element>()
+
 /** Attributes a ghost doesn't copy: an element's `id` is its own, and a copy isn't focused, announced or selected. */
 const uncopied = new Set(['id', 'tabindex', 'role', 'aria-label', 'aria-labelledby', 'aria-describedby', 'data-entity-aliases'])
 
@@ -256,17 +268,12 @@ function copyBlock(
   place(ghost, was, ground)
   const clip = clipOf(element, captured)
   if (!clip) return [ghost, undefined]
+  copyClips.set(ghost, clip.holder)
   // How far what made the clip has moved, as the page now draws it: the clip moves with it.
   const [then, now] = [captured.boxes.get(clip.holder), clip.holder.isConnected ? clip.holder.getBoundingClientRect() : undefined]
   const moved = moves && then && now ? {x: now.x - then.x, y: now.y - then.y} : undefined
   return [ghost, clipTo(ghost, was, clip.box, ground.scale, moves ? (moved ?? {x: 0, y: 0}) : undefined)]
 }
-
-/**
- * The block each ghost's original sat in (or the page's root): a ghost still leaving when the next glide starts leaves
- * again with that block's list (`leaveAgain`).
- */
-export const copyHolders = new WeakMap<Element, Element>()
 
 /** `element`'s own transform, about its origin, in its own px: identity when it has none. */
 function ownTransform(element: Element): DOMMatrix {

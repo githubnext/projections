@@ -15,16 +15,8 @@ import {drawnScale} from './layout-size.js'
 import {tableClipAnimations, tableClips, tableReveals} from './table-glide.js'
 import {gapWindow, placeInGaps} from './glide-gaps.js'
 import {cutsUnder, type GlideCut} from './glide-cuts.js'
-import {
-  drawnAgain,
-  keepCut,
-  leaveAllAgain,
-  leavingCopies,
-  openingAnimations,
-  returningFrom,
-  stillLeaving,
-  type LeavingCopy,
-} from './glide-returning.js'
+import {drawnAgain, keepCut, leavingCopies, openingAnimations, returningFrom, type LeavingCopy} from './glide-returning.js'
+import {clipMovesIn, leaveAllAgain, stillLeaving} from './glide-leaving-again.js'
 
 export {stopGlide} from './glide-stop.js'
 
@@ -259,7 +251,7 @@ export function playGlide(root: Element, captured: GlideCapture): void {
   }
   // What a returning block hid opens as it goes, to nothing once it lands; what is still leaving leaves again.
   animations.push(...openingAnimations(cuts, duration))
-  animations.push(...leaveAllAgain(leavers, gaps, duration, drawnScale(root)))
+  animations.push(...leaveAllAgain(leavers, gaps, duration, drawnScale(root), clipMovesIn(drawn)))
   animations.push(...tableClipAnimations(tables, items, duration))
   if (!animations.length) return
   // Until every animation it started, what it draws leaving included, has finished or been cancelled (stopped,

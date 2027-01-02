@@ -591,6 +591,8 @@ export const motionFadingOpacity = 0.99
  * page glide growing a row into its gap): rounding.
  */
 export const motionClipSlackPx = 0.5
+/** What a CSS percentage is out of: `inset(50%)` hides half of its reference box. */
+export const percentWhole = 100
 /**
  * How long a scope switch's view must draw nothing new, after it lands or last moved, ms, for its move to be over: the
  * view change itself is read as it goes, so this is only room for a renderer to start its move after the new scope

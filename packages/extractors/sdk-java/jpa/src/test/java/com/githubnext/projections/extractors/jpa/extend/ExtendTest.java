@@ -4,6 +4,7 @@ import static com.githubnext.projections.extractor.TestRunner.assertEqual;
 import static com.githubnext.projections.extractor.TestRunner.assertThrows;
 import static com.githubnext.projections.extractor.TestRunner.assertTrue;
 
+import com.githubnext.projections.extractor.Guarantee;
 import com.githubnext.projections.extractor.Pipeline;
 import com.githubnext.projections.extractor.Request;
 import com.githubnext.projections.extractor.Stage;
@@ -206,6 +207,29 @@ public final class ExtendTest {
         String message = error.getMessage();
         assertTrue(message.contains("a stage in place of `nope`, which it doesn't have"), message);
         assertTrue(!error.getMessage().contains("missing nope"), error.getMessage());
+    }
+
+    @Test
+    void theBuiltInChecksAGuaranteeOnceTheStageThatGivesItHasRun() {
+        Request request = Request.read(Fixtures.request("empty", Json.parse("{}")));
+        Guarantee<JpaDatabase> never = new Guarantee<JpaDatabase>("acme", "never").checked(database -> false);
+        IllegalStateException error = assertThrows(IllegalStateException.class, () -> JpaSchema.extract(
+                request, options -> JpaSchema.defaults(options).before(JpaSchema.STAGE_FILES, mine().gives(never))));
+        assertEqual("`mine` gives `acme/guarantee/never`, which doesn't hold once it has run", error.getMessage());
+    }
+
+    @Test
+    void anUnmetNeedFailsBeforeASnapshotIsRead() {
+        Path root = Fixtures.revision(Map.of("snapshot.json", "not json"));
+        try {
+            Request request = Request.read(Fixtures.request(root, Json.parse("{\"snapshot\":\"snapshot.json\"}")));
+            Guarantee<JpaDatabase> read = new Guarantee<>("acme", "read");
+            IllegalStateException error = assertThrows(IllegalStateException.class, () -> JpaSchema.extract(
+                    request, options -> JpaSchema.defaults(options).after(JpaSchema.STAGE_ENTITIES, mine().needs(read))));
+            assertEqual("`mine` needs `acme/guarantee/read`, which no stage before it gives", error.getMessage());
+        } finally {
+            Fixtures.delete(root);
+        }
     }
 
     @Test

@@ -10,7 +10,11 @@ import java.util.regex.Pattern;
  * built-in's: a lowercase name of letters and digits in hyphen-separated words, not one the built-in reserves.
  */
 public final class ExtensionNamespace {
-    private static final Pattern NAME = Pattern.compile("^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$");
+    /**
+     * Lowercase letters and digits in hyphen-separated words, starting with a letter: a namespace, or a guarantee's
+     * extractor or name.
+     */
+    static final Pattern NAME = Pattern.compile("^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$");
 
     private final String name;
 

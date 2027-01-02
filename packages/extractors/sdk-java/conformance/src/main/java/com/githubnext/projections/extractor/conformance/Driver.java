@@ -51,6 +51,7 @@ public final class Driver {
             Map.entry("failures", Driver::failures),
             Map.entry("result", ResultFamily::answer),
             Map.entry("composition", PipelineFamilies::composition),
+            Map.entry("guarantees", GuaranteesFamily::answer),
             Map.entry("preservation", PipelineFamilies::preservation),
             Map.entry("tokens", TokensFamily::answer));
 

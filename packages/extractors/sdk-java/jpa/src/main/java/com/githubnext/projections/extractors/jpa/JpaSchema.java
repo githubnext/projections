@@ -281,11 +281,14 @@ public final class JpaSchema {
      * @throws ExtractorFailedException an input is invalid, a source or the snapshot can't be read, or a source doesn't
      *     parse
      * @throws StageFailedException a stage failed; its exception is the cause
-     * @throws IllegalStateException the composition names a stage it lacks
+     * @throws IllegalStateException the composition names a stage it lacks, a stage needs a guarantee no stage before
+     *     it gives, or a guarantee a stage gives doesn't hold once it has run
      */
     public static Extraction extract(Request request, Function<JpaSchemaOptions, Pipeline<JpaDatabase>> compose) {
         JpaSchemaOptions options = JpaSchemaOptions.read(request);
         Pipeline<JpaDatabase> pipeline = compose.apply(options);
+        // Checked before anything is read, so no other failure comes first.
+        pipeline.check();
         if (options.snapshot() != null) {
             return Snapshots.read(request, options.snapshot());
         }

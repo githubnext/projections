@@ -160,6 +160,45 @@ final class ExtractorTest {
     }
 
     @Test
+    void aReplacementKeepsEveryCheckTheStageItReplacesDeclares() {
+        Guarantee<List<String>> stripped = new Guarantee<>("typescript-public-api", "internal-stripped");
+        Stage<List<String>> strip = new Stage<List<String>>("strip", names -> names.add("strip"))
+                .gives(stripped.checked(names -> true), stripped.checked(names -> false));
+        Pipeline<List<String>> pipeline = new Pipeline<>(strip)
+                .replace("strip", new Stage<List<String>>("wrapped", names -> names.add("wrapped")).gives(stripped));
+        IllegalStateException broken =
+                assertThrows(IllegalStateException.class, () -> pipeline.run(new java.util.ArrayList<>()));
+        assertEqual(
+                "`wrapped` gives `typescript-public-api/guarantee/internal-stripped`, which doesn't hold once it has run",
+                broken.getMessage());
+    }
+
+    @Test
+    void aReplacementKeepsACheckTheStageItReplacesDeclaresAfterAnUncheckedOne() {
+        Guarantee<List<String>> stripped = new Guarantee<>("typescript-public-api", "internal-stripped");
+        Stage<List<String>> strip = new Stage<List<String>>("strip", names -> names.add("strip"))
+                .gives(stripped)
+                .gives(stripped.checked(names -> false));
+        Pipeline<List<String>> pipeline = new Pipeline<>(strip)
+                .replace("strip", new Stage<List<String>>("wrapped", names -> names.add("wrapped")).gives(stripped));
+        assertThrows(IllegalStateException.class, () -> pipeline.run(new java.util.ArrayList<>()));
+    }
+
+    @Test
+    void aPipelineKeepsTheStagesAndGuaranteesItWasMadeWith() {
+        Guarantee<List<String>> stripped = new Guarantee<>("typescript-public-api", "internal-stripped");
+        Stage<List<String>> strip = new Stage<List<String>>("strip", names -> names.add("strip")).gives(stripped);
+        Pipeline<List<String>> pipeline = new Pipeline<>(strip);
+        // Each returns a new guarantee or stage: the pipeline's are as they were when it was made.
+        stripped.checked(names -> false);
+        strip.gives(stripped.checked(names -> false));
+        List<String> ran = new java.util.ArrayList<>();
+        pipeline.run(ran);
+        assertEqual(List.of("strip"), ran);
+        assertEqual(List.of("typescript-public-api/guarantee/internal-stripped"), pipeline.stages().get(0).given());
+    }
+
+    @Test
     void matchesScopeGlobsInLinearTime() {
         String glob = "*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b";
         long start = System.nanoTime();

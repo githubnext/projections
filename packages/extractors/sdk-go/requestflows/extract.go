@@ -61,7 +61,7 @@ func Build(analysis *Analysis, root string, options Options, stages Pipeline) (e
 	return cx.extraction(), nil
 }
 
-// run runs stage, its failure (or panic) an error naming it.
+// run runs stage, its failure (or panic) an error naming it, then checks the guarantees it gives (Stage.Gave).
 func (cx *Context) run(stage Stage) (err error) {
 	if stage.Run == nil {
 		return fmt.Errorf("stage %q has no Run function", stage.Name)
@@ -74,7 +74,7 @@ func (cx *Context) run(stage Stage) (err error) {
 	if err := stage.Run(cx); err != nil {
 		return fmt.Errorf("stage %q: %w", stage.Name, err)
 	}
-	return nil
+	return stage.Gave(cx)
 }
 
 // extraction is what the stages drew, as an extraction, its evidence relative to the project root.

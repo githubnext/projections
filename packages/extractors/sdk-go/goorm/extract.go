@@ -86,6 +86,9 @@ func Extract(request *extractor.Request, compose func(Options) Pipeline) (extrac
 		if err := stage.Run(database); err != nil {
 			return extractor.Extraction{}, err
 		}
+		if err := stage.Gave(database); err != nil {
+			return extractor.Extraction{}, err
+		}
 	}
 	return database.extraction(), nil
 }

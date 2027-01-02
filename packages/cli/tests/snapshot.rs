@@ -2511,7 +2511,7 @@ fn a_pr_artifact_of_a_custom_renderer_opens_on_its_loading_indicator_without_a_b
     git(path, &["commit", "--quiet", "-m", "a file"]);
     let output = tempfile::tempdir().unwrap();
     let browser = output.path().join("no-browser");
-    for (name, trust) in [("untrusted.html", &[][..]), ("trusted.html", &["--trust"][..])] {
+    for (name, trust) in [("plain.html", &[][..]), ("flagged.html", &["--trust"][..])] {
         let page = output.path().join(name);
         let result = cli(
             path,
@@ -2531,11 +2531,7 @@ fn a_pr_artifact_of_a_custom_renderer_opens_on_its_loading_indicator_without_a_b
         }
         assert_eq!(stderr.contains(oversize), html.len() > 1_048_576, "{stderr}");
         let (custom, _) = exported(&page);
-        assert_eq!(
-            custom.is_some(),
-            !trust.is_empty(),
-            "{name} holds its custom renderer only with --trust"
-        );
+        assert!(custom.is_some(), "{name} holds its custom renderer, with --trust or without");
         assert_eq!(html.matches("data:image/png;base64,").count(), 0, "{name} holds no still");
         assert!(html.contains("Loading projection…"), "{name} opens on its loading indicator");
     }

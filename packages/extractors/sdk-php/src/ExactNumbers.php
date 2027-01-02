@@ -28,40 +28,55 @@ final class ExactNumbers
      */
     public static function written(\stdClass $document): \stdClass
     {
-        $written = clone $document;
+        return self::freeForm($document, self::value(...));
+    }
+
+    /**
+     * `document`, an extraction a writer wrote, as its extractor held it: in its items' `data` and its `metadata`, each
+     * value `decoded`. A new document: `document` is unchanged.
+     */
+    public static function read(\stdClass $document): \stdClass
+    {
+        return self::freeForm($document, self::decoded(...));
+    }
+
+    /** `document` with `each` done to each value of its items' `data` and its `metadata`. */
+    private static function freeForm(\stdClass $document, \Closure $each): \stdClass
+    {
+        $output = clone $document;
         foreach (['entities', 'relationships'] as $listed) {
             if (is_array($document->{$listed} ?? null)) {
-                $written->{$listed} = array_map(self::item(...), $document->{$listed});
+                $output->{$listed} = array_map(static fn (mixed $item): mixed => self::item($item, $each), $document->{$listed});
             }
         }
         if (($document->metadata ?? null) instanceof \stdClass) {
-            $written->metadata = self::fields($document->metadata);
+            $output->metadata = self::fields($document->metadata, $each);
         }
 
-        return $written;
+        return $output;
     }
 
-    /** An entity or relationship with its `data` written; anything else as it is. */
-    private static function item(mixed $item): mixed
+    /** An entity or relationship with `each` done to its `data`; anything else as it is. */
+    private static function item(mixed $item, \Closure $each): mixed
     {
         if (!$item instanceof \stdClass || !($item->data ?? null) instanceof \stdClass) {
             return $item;
         }
-        $written = clone $item;
-        $written->data = self::fields($item->data);
+        $output = clone $item;
+        $output->data = self::fields($item->data, $each);
 
-        return $written;
+        return $output;
     }
 
-    /** Each value of `fields`, never `fields` itself: an item's data and the metadata aren't forms. */
-    private static function fields(\stdClass $fields): \stdClass
+    /** `each` of the values of `fields`, never `fields` itself: an item's data and the metadata aren't forms. */
+    private static function fields(\stdClass $fields, \Closure $each): \stdClass
     {
-        $written = new \stdClass();
+        $output = new \stdClass();
         foreach (get_object_vars($fields) as $name => $value) {
-            $written->{$name} = self::value($value);
+            $output->{$name} = $each($value);
         }
 
-        return $written;
+        return $output;
     }
 
     private static function value(mixed $value): mixed
@@ -76,7 +91,7 @@ final class ExactNumbers
 
             return (object) [self::ESCAPE . $name => self::value($value->{$name})];
         } elseif ($value instanceof \stdClass) {
-            return self::fields($value);
+            return self::fields($value, self::value(...));
         } else {
             return $value;
         }

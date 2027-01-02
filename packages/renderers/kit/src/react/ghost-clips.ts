@@ -33,33 +33,42 @@ export function clipOf(
 export type MaskAt = (x: number, y: number, mix: number) => string
 
 /**
- * Clips `ghost`, drawn at `was`, to `clip`, on screen, in its own units (`scale`). A ghost that `moves` (into the fold
- * that now presents it) is masked instead, and its mask's place as it moves is returned: the clip moves as what made
- * it does (`moved`, from where it was to where it is), not as the ghost does.
+ * Clips `ghost` to `clip`, on screen, read into its own px through `local` (from a point on screen to one from its
+ * border box's corner, through its own transform): once it is drawn at its size. A ghost that `moves` (with its
+ * neighbors, or into the fold that now presents it) is masked instead, and its mask's place as it moves is returned:
+ * the clip moves as what made it does (`moved`, from where it was to where it is), not as the ghost does.
  */
 export function clipTo(
   ghost: HTMLElement | SVGElement,
-  was: GlideBox,
   clip: GlideBox,
-  scale: {x: number; y: number},
+  local: (x: number, y: number) => {x: number; y: number},
   moved?: {x: number; y: number},
 ): MaskAt | undefined {
-  const top = Math.max(0, clip.y - was.y) / scale.y
-  const right = Math.max(0, was.x + was.width - (clip.x + clip.width)) / scale.x
-  const bottom = Math.max(0, was.y + was.height - (clip.y + clip.height)) / scale.y
-  const left = Math.max(0, clip.x - was.x) / scale.x
+  // The clip in the ghost's own px, through its own transform, from its border box's corner.
+  const [start, end] = [local(clip.x, clip.y), local(clip.x + clip.width, clip.y + clip.height)]
+  const rect = {
+    left: Math.min(start.x, end.x),
+    top: Math.min(start.y, end.y),
+    width: Math.abs(end.x - start.x),
+    height: Math.abs(end.y - start.y),
+  }
+  const [width, height] = [Number.parseFloat(ghost.style.width) || 0, Number.parseFloat(ghost.style.height) || 0]
   const own = getComputedStyle(ghost)
   if (own.clipPath === 'none' && !moved) {
+    const [top, left] = [Math.max(0, rect.top), Math.max(0, rect.left)]
+    const [right, bottom] = [Math.max(0, width - rect.left - rect.width), Math.max(0, height - rect.top - rect.height)]
     ghost.style.clipPath = `inset(${top}px ${right}px ${bottom}px ${left}px)`
     return undefined
   }
   // Clipped already by its own clip, or moving: clipped to what held it by a mask, so both apply, and it can stay put.
   // The mask is the whole clip, past the ghost's own box, so a ghost that travels farther than its own size (with its
   // neighbors, in a list) is still inside it.
-  const [maskLeft, maskTop] = [(clip.x - was.x) / scale.x, (clip.y - was.y) / scale.y]
-  const theirs = maskTo(ghost, {left: maskLeft, top: maskTop, width: clip.width / scale.x, height: clip.height / scale.y})
+  const theirs = maskTo(ghost, rect)
+  // How many of its own px a px on screen is, across and down.
+  const origin = local(0, 0)
+  const [across, down] = [local(1, 0).x - origin.x, local(0, 1).y - origin.y]
   const [hx, hy] = [moved?.x ?? 0, moved?.y ?? 0]
-  return (x, y, mix) => `${maskLeft - (x - hx * mix) / scale.x}px ${maskTop - (y - hy * mix) / scale.y}px${theirs ? `, ${theirs}` : ''}`
+  return (x, y, mix) => `${rect.left - (x - hx * mix) * across}px ${rect.top - (y - hy * mix) * down}px${theirs ? `, ${theirs}` : ''}`
 }
 
 /** A comma-separated CSS list's items, split only at the commas outside parentheses. */

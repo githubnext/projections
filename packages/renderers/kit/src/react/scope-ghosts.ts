@@ -7,7 +7,7 @@
 /* eslint-disable logical/inline-styles -- layout coordinates: each ghost is placed at the pixel position the old view measured. */
 import type {GlideBox} from '../scope-glide.js'
 import type {GlideGapPlace} from '../glide-gaps.js'
-import {clipOf, clipTo, type MaskAt} from './ghost-clips.js'
+import {clipOf, clipTo} from './ghost-clips.js'
 import {ghostFrames, leavesGap, leavesInto, type GhostFrame} from './ghost-frames.js'
 import {drawnScale} from './layout-size.js'
 import {becameHidden, visibleHolder} from './glide-blocks.js'
@@ -255,7 +255,7 @@ function copyBlock(
   captured: GhostCapture,
   ground: Ground,
   moves: boolean,
-): [HTMLElement | SVGElement, MaskAt | undefined] | undefined {
+): [HTMLElement | SVGElement, ClipLater | undefined] | undefined {
   const holder = frames.holder(element)
   if (!holder) return undefined
   const ghost = element.cloneNode(true)
@@ -272,7 +272,27 @@ function copyBlock(
   // How far what made the clip has moved, as the page now draws it: the clip moves with it.
   const [then, now] = [captured.boxes.get(clip.holder), clip.holder.isConnected ? clip.holder.getBoundingClientRect() : undefined]
   const moved = moves && then && now ? {x: now.x - then.x, y: now.y - then.y} : undefined
-  return [ghost, clipTo(ghost, was, clip.box, ground.scale, moves ? (moved ?? {x: 0, y: 0}) : undefined)]
+  return [ghost, {box: clip.box, ...(moves ? {moved: moved ?? {x: 0, y: 0}} : {})}]
+}
+
+/** The clip of what held a ghost's original (`clipOf`), to draw once the ghost is at its size (`clipTo`). */
+interface ClipLater {
+  /** The clip, on screen. */
+  box: GlideBox
+  /** How far what made it moves, where the ghost moves too. */
+  moved?: {x: number; y: number}
+}
+
+/** From a point on screen to one in `ghost`'s own px, from its border box's corner, through its own transform. */
+function localOf(ghost: HTMLElement | SVGElement, ground: Ground): (x: number, y: number) => {x: number; y: number} {
+  const inverse = ownTransform(ghost).inverse()
+  const [left, top] = [Number.parseFloat(ghost.style.left), Number.parseFloat(ghost.style.top)]
+  return (x, y) => {
+    const point = inverse.transformPoint(
+      new DOMPoint((x - ground.origin.x) / ground.scale.x - left, (y - ground.origin.y) / ground.scale.y - top),
+    )
+    return {x: point.x, y: point.y}
+  }
 }
 
 /** `element`'s own transform, about its origin, in its own px: identity when it has none. */
@@ -348,7 +368,7 @@ export function drawGhosts(
     const listed = gaps.get(element)
     const into = leavesInto(id, listed, folds)
     const moves = [into, listed].some(goes => goes !== undefined)
-    const [ghost, maskAt] = copyBlock(element, was, holders, captured, ground, moves) ?? []
+    const [ghost, clip] = copyBlock(element, was, holders, captured, ground, moves) ?? []
     if (!ghost) return []
     const gap = leavesGap(ghost, listed)
     copyHolders.set(ghost, boxedHolder(captured, element) ?? root)
@@ -357,10 +377,14 @@ export function drawGhosts(
     const presence = captured.opacities.get(element) ?? 1
     // Its frames once it is drawn at its size: its window is in its own px, through its own transform.
     const frames: GhostFrame[] = []
-    return [{element: ghost, frames, leaves: {was, into, gap, duration, presence, maskAt}}]
+    return [{element: ghost, frames, clip, leaves: {was, into, gap, duration, presence}}]
   })
   untransform(placed)
-  for (const ghost of ghosts) ghost.frames = ghostFrames({...ghost.leaves, scale: drawnScale(ghost.element)})
+  // Clipped, and its frames, once it is drawn at its size: in its own px, through its own transform.
+  for (const ghost of ghosts) {
+    const maskAt = ghost.clip && clipTo(ghost.element, ghost.clip.box, localOf(ghost.element, ground), ghost.clip.moved)
+    ghost.frames = ghostFrames({...ghost.leaves, maskAt, scale: drawnScale(ghost.element)})
+  }
   // Then each ghost's own blocks, read through its transform as now drawn, and then theirs.
   const children = copies.flatMap(([ghost, element]) => (holdsText(element) ? [] : placeChildren(ghost, element, captured, ground)))
   untransform(children)

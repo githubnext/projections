@@ -115,7 +115,7 @@ export function leaveAgain(
     // The mask moves against the copy, as far as the copy moves past what clips it, so the clip stays with that block.
     const masking = frames.map(({offset, x, y, mix}) => ({
       offset,
-      maskPosition: `${mask.x - (x - clipMoves.x * mix) / scale.x}px ${mask.y - (y - clipMoves.y * mix) / scale.y}px${mask.rest}`,
+      maskPosition: `${mask.x - (x - clipMoves.x * mix) / own.x}px ${mask.y - (y - clipMoves.y * mix) / own.y}px${mask.rest}`,
     }))
     started.push(copy.animate(masking, timing))
   }

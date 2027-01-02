@@ -194,6 +194,18 @@ function View({scoped, reducedMotion, pending, many = false, crowded = false, op
             {'data-entity-id': 'halved', style: {width: 200, transform: 'scale(0.5)', transformOrigin: '0 0'}},
             h('div', {'data-entity-id': 'halved-part', style: {width: 200, height: 20}}),
           ),
+      // A block drawn at half its height by its own transform, 20 px down a box that clips it.
+      h(
+        'div',
+        {style: {overflow: 'hidden', width: 100, height: 100, paddingTop: 20, boxSizing: 'border-box'}},
+        scoped
+          ? null
+          : h(
+              'div',
+              {'data-entity-id': 'squashed', style: {width: 100, height: 40, transform: 'scaleY(0.5)', transformOrigin: '0 0'}},
+              'Squashed',
+            ),
+      ),
       ...(crowded
         ? Array.from({length: 100}, (_, card) =>
             h(

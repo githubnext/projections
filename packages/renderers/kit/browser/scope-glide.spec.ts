@@ -306,6 +306,26 @@ test('what leaves is drawn as it was: through a wrapper, at its scale, in its pl
   expect(ghosts.ownMask?.[3], 'its own mask where it was').toBe('0px 0px, 5px 0px')
 })
 
+test('a block drawn at its own scale leaving a box that clips it is clipped in its own px', async ({page}) => {
+  await switchToChanges(page)
+  const mask = await page.evaluate(() => {
+    globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}})
+    const ghost = document.querySelector('[data-projections-glide-ghosts] [data-entity-id="squashed"]')
+    if (!ghost) return undefined
+    const style = getComputedStyle(ghost)
+    return {size: style.maskSize, position: style.maskPosition}
+  })
+  // The box clips 100 px down from 20 px above the block; the block's own px are half a screen px down, so its mask is
+  // 200 of its px tall, from 40 of them above it.
+  expect(mask, 'drawn leaving').toBeDefined()
+  const [width = Number.NaN, height = Number.NaN] = (mask?.size ?? '').split(' ').map(Number.parseFloat)
+  const [x = Number.NaN, y = Number.NaN] = (mask?.position ?? '').split(' ').map(Number.parseFloat)
+  expect(width, 'as wide as the box').toBeCloseTo(100, 1)
+  expect(height, 'as tall as the box, in its own px').toBeCloseTo(200, 1)
+  expect(x, 'from the box’s side').toBeCloseTo(0, 1)
+  expect(y, 'from the box’s top, in its own px').toBeCloseTo(-40, 1)
+})
+
 test('what leaves keeps what it refers to inside it, and a block inside a scaled one keeps its size', async ({page}) => {
   const part = () => page.evaluate(() => document.querySelector('[data-entity-id="halved-part"]')?.getBoundingClientRect().width)
   const was = await part()

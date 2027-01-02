@@ -32,7 +32,9 @@ def _extract(case):
         projections.warn(warning)
     if "fail" in case:
         projections.fail(*case["fail"])
-    if "result" in case:
+    if "readWritten" in case:
+        projections.result(**projections.read_written(case["readWritten"]))
+    elif "result" in case:
         store = projections.generations(projections.request) if "generations" in case else None
         projections.result(**_native(case["result"], store, projections.request))
     else:

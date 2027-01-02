@@ -22,18 +22,33 @@ export interface ErrorReport {
 
 /** The failure report a CLI run with `--json` printed (`projections.error`), or undefined when it printed none. */
 export function errorReport(stdout: string): ErrorReport | undefined {
-  const document = parsed(stdout) as {format?: unknown; error?: {code?: unknown; message?: unknown}} | undefined
-  const error = document?.format === 'projections.error' ? document.error : undefined
-  return typeof error?.code === 'string' && typeof error.message === 'string' ? {code: error.code, message: error.message} : undefined
+  const document = parsed(stdout)
+  if (field(document, 'format') !== 'projections.error') return undefined
+  const error = field(document, 'error')
+  const code = field(error, 'code')
+  const message = field(error, 'message')
+  if (typeof code !== 'string' || typeof message !== 'string') return undefined
+  return {code, message}
 }
 
 /** What `projections init --json` printed: the `projections.init` document's text for a person and agent prompt. */
 export function initDocument(stdout: string): {text: string; prompt: string} {
-  const document = parsed(stdout) as {format?: unknown; text?: unknown; prompt?: unknown} | undefined
-  if (document?.format !== 'projections.init' || typeof document.text !== 'string' || typeof document.prompt !== 'string') {
+  const document = parsed(stdout)
+  const text = field(document, 'text')
+  const prompt = field(document, 'prompt')
+  if (field(document, 'format') !== 'projections.init' || typeof text !== 'string' || typeof prompt !== 'string') {
     throw new TypeError('projections init --json printed no projections.init document')
   }
-  return {text: document.text, prompt: document.prompt}
+  return {text, prompt}
+}
+
+/** `value`'s `key`, when `value` is an object. */
+function field(value: unknown, key: string): unknown {
+  return isRecord(value) ? value[key] : undefined
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /** `text` as JSON, or undefined when it isn't JSON. */

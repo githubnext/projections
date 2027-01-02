@@ -235,7 +235,13 @@ fn an_absent_revision_needs_no_python() {
 #[test]
 fn an_app_glob_with_a_backslash_is_refused() {
     let root = fixtures().join("bookshop").canonicalize().unwrap();
-    for inputs in [json!({"apps": "shop\\*"}), json!({"exclude": ["shop\\*"]})] {
+    // With `inputs.fields` too, which the program alone reads: the globs are checked before it runs.
+    for inputs in [
+        json!({"apps": "shop\\*"}),
+        json!({"exclude": ["shop\\*"]}),
+        json!({"fields": {}, "apps": "shop\\*"}),
+        json!({"fields": {}, "exclude": ["shop\\*"]}),
+    ] {
         let definition = json!({"id": "database", "extractor": ID, "inputs": inputs});
         let cx = Context::new(ID, testing::request(&root, definition, false))
             .unwrap()

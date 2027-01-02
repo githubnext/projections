@@ -10,7 +10,7 @@
 
 use anyhow::Result;
 use projections_extractor_python_support::{DEFAULT_LAUNCHERS, Program};
-use projections_extractor_sdk::{Context, Descriptor, Trust, database_extraction, glob, text};
+use projections_extractor_sdk::{Context, Descriptor, Trust, database_extraction, declared_glob, glob, text};
 use regex::Regex;
 use serde_json::{Value, json};
 
@@ -114,10 +114,22 @@ pub fn programs(_inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
 /// The default composition of the `projections_django.migrations` library's stages, run by its program; a revision
 /// without migrations is absent here, as the library finds it, so it needs no Python.
 pub fn collect(cx: &Context) -> Result<Value> {
+    declared_globs(&cx.definition()["inputs"])?;
     if let Some(absent) = without_migrations(cx)? {
         return Ok(absent);
     }
     projections_extractor_python_support::run(cx, &PROGRAM)
+}
+
+/// Fails when a glob `inputs.apps` or `inputs.exclude` names holds a `\` or is rooted ([`declared_glob`]), whatever the
+/// other inputs are, before the program reads any: the library's own checks let a `\` through, selecting no app.
+fn declared_globs(inputs: &Value) -> Result<()> {
+    for name in ["apps", "exclude"] {
+        for pattern in inputs.get(name).map(patterns).unwrap_or_default() {
+            declared_glob(&pattern, &format!("inputs.{name}"))?;
+        }
+    }
+    Ok(())
 }
 
 /// The extraction of a revision without a migration of the apps read, as the library writes it, when every input is one it reads
@@ -160,11 +172,6 @@ fn without_migrations(cx: &Context) -> Result<Option<Value>> {
         return Ok(None);
     }
     let selected = |name: &str| given.get(name).map(patterns);
-    for name in ["apps", "exclude"] {
-        for pattern in selected(name).unwrap_or_default() {
-            projections_extractor_sdk::declared_glob(&pattern, &format!("inputs.{name}"))?;
-        }
-    }
     if has_migrations(cx.files()?, selected("apps").as_deref(), selected("exclude").as_deref())? {
         return Ok(None);
     }

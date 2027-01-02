@@ -108,6 +108,11 @@ allow:
     reason: >-
       The .NET helper's own failure is told by its `error: ` prefix on stderr; the helper should report it as a failure report on stdout, as the SDKs do.
   - path: packages/extractors/dotnet-support/src/lib.rs
+    match: 'stderr.contains("The framework ''Microsoft.NETCore'
+    kind: third-party
+    reason: >-
+      The dotnet host says a program's framework is missing only in its stderr; its exit status is that of any failure.
+  - path: packages/extractors/dotnet-support/src/lib.rs
     match: 'You must install or update .NET'
     kind: third-party
     reason: >-
@@ -188,6 +193,11 @@ allow:
     reason: >-
       Leaves out a cause's message that an error repeats at its end, so a summary says each once: it composes words and decides nothing.
   - path: packages/extractors/starlark/src/failure.rs
+    match: 'Heap memory limit'
+    kind: third-party
+    reason: >-
+      The starlark crate's evaluator gives its step and heap limits no error kind, only a message.
+  - path: packages/extractors/starlark/src/failure.rs
     match: 'ticks has been exceeded'
     kind: third-party
     reason: >-
@@ -197,6 +207,11 @@ allow:
     kind: third-party
     reason: >-
       V8 says the stack ran out only in a RangeError's message, with no code; the extractor then says how to shorten the chains.
+  - path: packages/extractors/typescript-support/src/lib.rs
+    match: 'stderr.contains("Reached heap limit")'
+    kind: third-party
+    reason: >-
+      Node says a helper ran out of heap only in its stderr, exiting as any crash does; the error then says how to give it more.
   - path: packages/extractors/typescript-support/src/lib.rs
     match: 'stderr.contains("JavaScript heap out of memory")'
     kind: third-party
@@ -282,6 +297,11 @@ allow:
     kind: display
     reason: >-
       Leaves out a cause's message that an error repeats at its end, so a summary says each once: it composes words and decides nothing.
+  - path: packages/sdk/src/extractor/own-words.ts
+    match: 'message.indexOf(whole, at + 1)'
+    kind: display
+    reason: >-
+      Leaves out a cause's message that an error repeats, so a summary says each once: it composes words and decides nothing.
   - path: packages/sdk/src/extractor/own-words.ts
     match: 'message.indexOf(whole)'
     kind: display

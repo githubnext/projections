@@ -1,14 +1,16 @@
 // Code never branches on words (.decisions/0234-code-never-branches-on-words.md): a failure or outcome from Projections'
 // own CLI, Engine, SDKs or hosts is read from a code, a typed error, a JSON field or an exit status, never from a
-// message's wording. This finds code that matches message text (stderr, stdout, an error's message) and fails for any
-// match .error-text.yaml doesn't allow with its reason, as `path:line: message` problems. An entry that no longer
-// matches fails too, so the list only shrinks.
+// message's wording. This finds code that searches or compares message text (stderr, stdout, an error's message),
+// anywhere in a file and however its lines break, and fails for any read .error-text.yaml doesn't allow with its reason,
+// as `path:line: message` problems. An entry allows the one read it is on or nearest to, so a second read beside an
+// allowed one still fails; an entry that allows nothing fails too, so the list only shrinks.
 // Usage: node tools/scripts/check-error-text.mjs
 import {execFileSync} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {parse} from 'yaml'
+import {withoutTests} from './error-text-rust.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const allowlistFile = '.error-text.yaml'
@@ -23,110 +25,81 @@ const rustFinds = String.raw`(?:contains|starts_with|ends_with|strip_prefix|stri
  * codes, whose comparison with a literal is what decision 0234 asks for.
  */
 const shown = String.raw`(?:stderr|stdout|message)`
-/** A string literal with words in it (not `''`, which only asks whether there are any), and the trimming a comparison may apply first. */
-const jsLiteral = String.raw`(?:'[^']+'|"[^"]+"|\x60[^\x60$]+\x60)`
+/** A string literal on one line with words in it (not `''`, which only asks whether there are any). */
+const jsLiteral = String.raw`(?:'[^'\n]+'|"[^"\n]+"|\x60[^\x60$\n]+\x60)`
+const rustLiteral = String.raw`"[^"\n]*[^"\\\n]"`
 /** Not the operand of `typeof`, whose comparison is with a type's name. */
 const notTypeof = String.raw`(?<!typeof\s+[\w.?]*)`
+/** The trimming a comparison may apply to the words first. */
 const jsTrimmed = String.raw`(?:\s*(?:\?\.|\.)\s*trim(?:Start|End)?\(\))?`
 const rustTrimmed = String.raw`(?:\s*\.\s*trim(?:_start|_end)?\(\))?`
+/** The end of an operand: no field, index or call follows (`message.type` is a field of a message, not its words). */
+const operandEnds = String.raw`(?!\s*(?:\?\.|\.|\[|\())`
+
+const scripts = /\.[cm]?[jt]sx?$/u
+const rust = /\.rs$/u
+const shell = /(?:\.ya?ml|\.sh)$/u
 
 /** The patterns that read words, by the files they apply to, each with what it finds. */
 export const rules = [
   {
-    files: /\.[cm]?[jt]sx?$/u,
-    pattern: new RegExp(String.raw`\b${said}\s*(?:\?\.|\.)\s*${jsFinds}\s*\(`, 'u'),
+    files: scripts,
+    pattern: String.raw`\b${said}\s*(?:\?\.|\.)\s*${jsFinds}\s*\(`,
     what: 'matches the words of a message or of what a process printed',
   },
   {
-    files: /\.[cm]?[jt]sx?$/u,
-    pattern: new RegExp(String.raw`\.(?:test|exec)\s*\(\s*(?:String\()?[\w.?]*\b${said}\b`, 'u'),
+    files: scripts,
+    pattern: String.raw`\.(?:test|exec)\s*\(\s*(?:String\()?[\w.?]*\b${said}\b`,
     what: 'tests a regular expression against a message or what a process printed',
   },
   {
-    files: /\.rs$/u,
-    pattern: new RegExp(String.raw`\b${said}(?:\(\))?\s*\.\s*${rustFinds}\s*\(`, 'u'),
-    what: 'matches the words of a message or of what a process printed',
-  },
-  {
-    files: /\.rs$/u,
-    pattern: new RegExp(String.raw`(?:\.to_string\(\)|format!\(\s*"\{[a-z_]*(?::#)?\}"\s*\))\s*\.\s*${rustFinds}\s*\(`, 'u'),
-    what: "matches the words of an error's Display",
-  },
-  {
-    files: /\.[cm]?[jt]sx?$/u,
-    pattern: new RegExp(
-      String.raw`${notTypeof}\b${shown}${jsTrimmed}\s*[!=]==?\s*${jsLiteral}|${jsLiteral}\s*[!=]==?\s*[\w.?]*\b${shown}\b`,
-      'u',
-    ),
+    files: scripts,
+    pattern: String.raw`${notTypeof}\b${shown}${jsTrimmed}\s*[!=]==?\s*${jsLiteral}|${jsLiteral}\s*[!=]==?\s*[\w.?]*\b${shown}\b${jsTrimmed}${operandEnds}`,
     what: 'compares a message or what a process printed with words',
   },
   {
-    files: /\.rs$/u,
-    pattern: new RegExp(
-      String.raw`(?:\b${shown}|\.to_string\(\))${rustTrimmed}\s*[!=]=\s*"[^"]|"[^"]*[^"\\]"\s*[!=]=\s*[\w.]*(?:\b${shown}\b|\.to_string\(\))`,
-      'u',
-    ),
+    files: rust,
+    pattern: String.raw`\b${said}(?:\(\))?\s*\.\s*${rustFinds}\s*\(`,
+    what: 'matches the words of a message or of what a process printed',
+  },
+  {
+    files: rust,
+    pattern: String.raw`(?:\.to_string\(\)|format!\(\s*"\{[a-z_]*(?::#)?\}"\s*\))\s*\.\s*${rustFinds}\s*\(`,
+    what: "matches the words of an error's Display",
+  },
+  {
+    files: rust,
+    pattern: String.raw`(?:\b${shown}|\.to_string\(\))${rustTrimmed}\s*[!=]=\s*"[^"]|${rustLiteral}\s*[!=]=\s*[\w.]*(?:\b${shown}\b${rustTrimmed}|\.to_string\(\))${operandEnds}`,
     what: "compares a message, what a process printed or an error's Display with words",
   },
   {
-    files: /(?:\.ya?ml|\.sh)$/u,
-    pattern: /==\s*\*"[^"]*"\*/u,
+    files: shell,
+    pattern: String.raw`[!=]=\s*\*"[^"\n]*"\*`,
     what: "matches a command's output by a substring",
   },
-]
+].map(rule => ({...rule, pattern: new RegExp(rule.pattern, 'gu')}))
 
 /** Paths never checked: tests (which may assert a message's wording), generated and vendored code, fixtures. */
 const skipped =
-  /(?:^|\/)(?:node_modules|dist|target|vendor|fixtures|goldens|tests?|__tests__)\/|\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|[/_])tests\.rs$|^packages\/cli\/node\/extractor\.mjs$|^tools\/scripts\/check-error-text\.mjs$/u
+  /(?:^|\/)(?:node_modules|dist|target|vendor|fixtures|goldens|tests?|__tests__)\/|\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|[/_])tests\.rs$|^packages\/cli\/node\/extractor\.mjs$|^tools\/scripts\/(?:check-error-text|error-text-rust)\.mjs$/u
 
-/** An attribute line, such as `#[cfg(test)]` or `#[allow(…)]`. */
-const attribute = /^\s*#\[/u
-/** How much deeper in braces `line` leaves its code (strings and comments aren't told apart). */
-const depth = line => (line.match(/\{/gu)?.length ?? 0) - (line.match(/\}/gu)?.length ?? 0)
-
-/**
- * The index after the item `#[cfg(test)]` at `start` marks in `lines`: past its other attributes, then one line (`mod
- * tests;`) or, when that line opens a brace, through the line that closes it.
- */
-const afterTestItem = (lines, start) => {
-  let index = start + 1
-  while (index < lines.length && attribute.test(lines[index])) index += 1
-  let open = 0
-  for (; index < lines.length; index += 1) {
-    open += depth(lines[index])
-    if (open <= 0) break
-  }
-  return index + 1
-}
-
-/** A Rust file's lines with each test-only item (`#[cfg(test)]`, a test module included) blanked, so lines keep their numbers. */
-const withoutTests = lines => {
-  const kept = [...lines]
-  for (let index = 0; index < kept.length; index += 1) {
-    if (!/^\s*#\[cfg\(test\)\]/u.test(kept[index])) continue
-    const end = afterTestItem(kept, index)
-    kept.fill('', index, end)
-    index = end - 1
+/** Each match in `source` of the rules that apply, by where it starts; of two that overlap, the earlier is kept. */
+function matches(source, applying) {
+  const all = applying.flatMap(rule =>
+    [...source.matchAll(rule.pattern)].map(match => ({start: match.index, end: match.index + match[0].length, what: rule.what})),
+  )
+  all.sort((left, right) => left.start - right.start)
+  const kept = []
+  for (const match of all) {
+    if (!kept.length || match.start >= kept.at(-1).end) kept.push(match)
   }
   return kept
 }
 
 /**
- * `lines` as statements a chain may span: a line that continues a method chain (`.includes(…)`, `?.startsWith(…)`) is
- * joined to the one before, at that one's line number.
- */
-const statements = lines => {
-  const joined = []
-  for (const [index, text] of lines.entries()) {
-    const previous = joined.at(-1)
-    if (previous && /^\s*\??\./u.test(text)) previous.text += text.trim()
-    else joined.push({line: index + 1, text})
-  }
-  return joined
-}
-
-/**
- * Every line of `files` (repository-relative paths, read from `read`) a rule matches: `{path, line, text, what}`.
+ * Every read of words in `files` (repository-relative paths, read from `read`): `{path, line, start, end, context,
+ * text, what}`, where `start` and `end` are its offsets in the file, `context` the whole lines it is on (`{start, text}`)
+ * and `text` those lines as one, for a person.
  * @param {string[]} files
  * @param {(path: string) => string} read
  */
@@ -136,34 +109,69 @@ export function findings(files, read) {
     if (skipped.test(path)) continue
     const applying = rules.filter(rule => rule.files.test(path))
     if (!applying.length) continue
-    const all = read(path).split('\n')
-    const lines = path.endsWith('.rs') ? withoutTests(all) : all
-    for (const {line, text} of statements(lines)) {
-      const rule = applying.find(candidate => candidate.pattern.test(text))
-      if (rule) found.push({path, line, text: text.trim(), what: rule.what})
+    const original = read(path)
+    const source = rust.test(path) ? withoutTests(original) : original
+    for (const {start, end, what} of matches(source, applying)) {
+      const from = source.lastIndexOf('\n', start - 1) + 1
+      const to = source.indexOf('\n', end)
+      const text = source.slice(from, to < 0 ? source.length : to)
+      const line = source.slice(0, start).split('\n').length
+      const oneLine = text
+        .split('\n')
+        .map(part => part.trim())
+        .join(' ')
+      found.push({path, line, start, end, context: {start: from, text}, text: oneLine, what})
     }
   }
   return found
 }
 
+/** How far `finding` is from the text at `[start, end)` in its file: 0 when they overlap. */
+const distance = (finding, start, end) => Math.max(0, start - finding.end, finding.start - end)
+
 /**
- * The problems of `found` against `allowed` (`.error-text.yaml`'s entries, `{path, match, kind, reason}`): a finding
- * no entry allows (one for its path whose `match` is in its line), and an entry that allows nothing.
+ * The findings each of `allowed`'s entries allows: at each place its `match` is in a finding's lines, the finding on
+ * those lines nearest to it.
+ */
+function allowances(found, allowed) {
+  const allows = new Map()
+  for (const entry of allowed) {
+    const places = new Set()
+    for (const finding of found.filter(candidate => candidate.path === entry.path)) {
+      for (let at = finding.context.text.indexOf(entry.match); at >= 0; at = finding.context.text.indexOf(entry.match, at + 1)) {
+        places.add(finding.context.start + at)
+      }
+    }
+    const allowing = new Set()
+    for (const place of places) {
+      const end = place + entry.match.length
+      const near = found.filter(
+        finding =>
+          finding.path === entry.path && place >= finding.context.start && end <= finding.context.start + finding.context.text.length,
+      )
+      near.sort((left, right) => distance(left, place, end) - distance(right, place, end))
+      if (near.length) allowing.add(near[0])
+    }
+    allows.set(entry, allowing)
+  }
+  return allows
+}
+
+/**
+ * The problems of `found` against `allowed` (`.error-text.yaml`'s entries, `{path, match, kind, reason}`): a read no
+ * entry allows, and an entry that allows none.
  */
 export function problems(found, allowed) {
-  const used = new Set()
+  const allows = allowances(found, allowed)
+  const allowedReads = new Set([...allows.values()].flatMap(set => [...set]))
   const result = []
-  for (const finding of found) {
-    const entry = allowed.find(candidate => candidate.path === finding.path && finding.text.includes(candidate.match))
-    if (entry) used.add(entry)
-    else {
-      result.push(
-        `${finding.path}:${finding.line}: ${finding.what}; read a code, a typed error, a JSON field or an exit status instead (decision 0234), or allow it in ${allowlistFile} with why: ${finding.text}`,
-      )
-    }
+  for (const finding of found.filter(candidate => !allowedReads.has(candidate))) {
+    result.push(
+      `${finding.path}:${finding.line}: ${finding.what}; read a code, a typed error, a JSON field or an exit status instead (decision 0234), or allow it in ${allowlistFile} with why: ${finding.text}`,
+    )
   }
-  for (const entry of allowed.filter(candidate => !used.has(candidate))) {
-    result.push(`${allowlistFile}: ${entry.path} no longer reads ${JSON.stringify(entry.match)}; remove the entry`)
+  for (const [entry, allowing] of allows) {
+    if (!allowing.size) result.push(`${allowlistFile}: ${entry.path} no longer reads ${JSON.stringify(entry.match)}; remove the entry`)
   }
   return result
 }

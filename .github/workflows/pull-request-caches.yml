@@ -109,11 +109,12 @@ jobs:
             --jq '.actions_caches[] | select(.ref | test("^refs/pull/[0-9]+/(merge|head)$")) | .id')
           deleted=0
           for id in $ids; do
-            # One evicted since it was listed is gone already; any other failure stops the step.
-            if output=$(gh cache delete "$id" 2>&1); then
+            # One evicted since it was listed is gone already (HTTP 404); any other failure stops the step. --include
+            # prints the response's status line first, which says so: never gh's own words about it.
+            if response=$(gh api --include -X DELETE "repos/$GH_REPO/actions/caches/$id" 2>"$RUNNER_TEMP/cache-delete-error"); then
               deleted=$((deleted + 1))
-            elif [[ "$output" != *"Could not find a cache matching"* ]]; then
-              echo "$output" >&2
+            elif [ "$(printf '%s\n' "$response" | head -n 1 | cut -d ' ' -f 2)" != "404" ]; then
+              cat "$RUNNER_TEMP/cache-delete-error" >&2
               exit 1
             fi
           done
@@ -140,11 +141,12 @@ jobs:
             replacement="${BASH_REMATCH[2]}"
             grep -qx "$id" <<< "$main" || continue
             grep -qx "$replacement" <<< "$main" || continue
-            # One evicted since it was listed is gone already; any other failure stops the step.
-            if output=$(gh cache delete "$id" 2>&1); then
+            # One evicted since it was listed is gone already (HTTP 404); any other failure stops the step. --include
+            # prints the response's status line first, which says so: never gh's own words about it.
+            if response=$(gh api --include -X DELETE "repos/$GH_REPO/actions/caches/$id" 2>"$RUNNER_TEMP/cache-delete-error"); then
               deleted=$((deleted + 1))
-            elif [[ "$output" != *"Could not find a cache matching"* ]]; then
-              echo "$output" >&2
+            elif [ "$(printf '%s\n' "$response" | head -n 1 | cut -d ' ' -f 2)" != "404" ]; then
+              cat "$RUNNER_TEMP/cache-delete-error" >&2
               exit 1
             fi
           done

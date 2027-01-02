@@ -1,6 +1,6 @@
 // The TypeScript files an extraction reads: those `inputs.sources` selects (files, folders or globs), or every TypeScript
 // file outside tests, dependencies and build output.
-import {PathOutsideRepositoryError} from '../../extractor/paths.ts'
+import {PathOutsideRepositoryError} from '@githubnext/projections-sdk/extractor'
 import {MPEG_TS_PACKET_BYTES, MPEG_TS_PACKETS_CHECKED, MPEG_TS_SYNC_BYTE} from './constants.ts'
 import {failing, RoutesFailure} from './failure.ts'
 import {checkSources} from './options.ts'

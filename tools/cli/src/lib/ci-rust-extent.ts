@@ -3,7 +3,7 @@
 // cfg attributes (2026-12-21), it ends none early; where they differ, tree-sitter can't see the code (attributes inside
 // a macro's tokens, Rust 2024's `unsafe extern`).
 import {bracket} from './ci-rust-brackets.ts'
-import {itemLine} from './ci-rust-items.ts'
+import {itemBoundary, itemLine} from './ci-rust-items.ts'
 import {afterAttributes, type Place, type Token} from './ci-rust-tokens.ts'
 import {attributeLookahead} from '../constants.ts'
 
@@ -108,11 +108,12 @@ export function itemEnd(lines: readonly string[], after: Place): number {
 }
 
 /**
- * The line the item an attribute applies to ends on, from just after the attribute: its `;` or its block's `}`; and
- * `undefined` when the attribute applies to a statement, match arm, field or other element, where an expression's end
- * can't always be told without a parser (tools/scripts/check-processes.mjs, which never leaves those out).
+ * Where the item an attribute applies to ends, from just after the attribute: the place of its `;` or its block's `}`.
+ * `undefined` when that can't be told ([`itemBoundary`]), or when the attribute applies to a statement, match arm, field
+ * or other element, where an expression's end can't always be told without a parser (tools/scripts/check-processes.mjs,
+ * which never leaves those out).
  */
-export function itemOnlyEnd(lines: readonly string[], after: Place): number | undefined {
+export function itemOnlyEnd(lines: readonly string[], after: Place): Place | undefined {
   const {all, found} = target(lines, after)
-  return found.item ? itemLine(lines, all) : undefined
+  return found.item ? itemBoundary(all) : undefined
 }

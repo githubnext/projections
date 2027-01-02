@@ -10,11 +10,11 @@ export interface CfgAttribute {
   open: Place
   inner: boolean
   /**
-   * For an inner attribute, the lines (from 0) of the item it applies to, from the item's start (its attributes and
-   * signature) to its block's `}`: an inline module or a function. `undefined` for one at the file's level, which
+   * For an inner attribute, the item it applies to, from its start (its attributes and signature) to its block's `}`:
+   * the lines (from 0) and the places of its first token and that brace. An inline module or a function. `undefined` for one at the file's level, which
    * applies to the whole file, and for an outer one.
    */
-  scope?: {from: number; to: number}
+  scope?: {from: number; to: number; start: Place; end: Place}
 }
 
 /** The tokens that start an outer (`#[cfg(`) or inner (`#![cfg(`) `cfg` attribute, after its `#`. */
@@ -32,11 +32,11 @@ export function cfgAttributes(lines: readonly string[]): CfgAttribute[] {
   // before it, a `;` in a signature's brackets, `[u8; 7]`, aside): the innermost is the block an inner attribute there
   // applies to.
   // Each brace starts its own count of the parentheses and square brackets open inside it, and keeps the count around it.
-  const braces: {brace: Place; start: number; bracketed: number}[] = []
-  let start: number | undefined
+  const braces: {brace: Place; start: Place; bracketed: number}[] = []
+  let start: Place | undefined
   let bracketed = 0
   for (const [index, token] of all.entries()) {
-    start ??= token.line
+    start ??= {line: token.line, column: token.column}
     const boundary = bracketed === 0
     if (token.text === '(' || token.text === '[') bracketed++
     else if ((token.text === ')' || token.text === ']') && bracketed > 0) bracketed--
@@ -53,7 +53,8 @@ export function cfgAttributes(lines: readonly string[]): CfgAttribute[] {
     const open = all[index + (inner ? innerCfg.length : outerCfg.length)]
     if (!open) continue
     const block = inner ? braces.at(-1) : undefined
-    const scope = block && {from: block.start, to: closing(lines, block.brace, '{', '}').line}
+    const end = block && closing(lines, block.brace, '{', '}')
+    const scope = block && end && {from: block.start.line, to: end.line, start: block.start, end}
     found.push({line: token.line, open: {line: open.line, column: open.column}, inner, ...(scope && {scope})})
   }
   return found

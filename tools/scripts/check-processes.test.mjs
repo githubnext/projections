@@ -177,6 +177,23 @@ test("an inner attribute compiles only the block it's in for tests, or at the fi
   assert.deepEqual(findings(text, rust), [1, 6, 8, 13, 15])
 })
 
+test("a test item's const expressions, the rest of its closing line and wide characters before it are read right", () => {
+  // `<` and `<<` in a const expression are operators: the test item still ends where it does.
+  const shifted = [
+    '#[cfg(test)]',
+    'fn fixture() -> [u8; 1 << 3] { Command::new("t"); [0; 8] }',
+    '#[cfg(test)]',
+    'struct Fixture<const B: bool = { 1 < 2 }>;',
+    'fn production() { Command::new("git"); }',
+  ].join('\n')
+  assert.deepEqual(findings(shifted, rust), [5])
+  // Code after a test item on its closing line is production code.
+  assert.deepEqual(findings(['#[cfg(test)]', 'fn fixture() {} fn production() { Command::new("git"); }'].join('\n'), rust), [2])
+  // A character outside the Basic Multilingual Plane in a comment moves nothing.
+  assert.deepEqual(findings('// 🦀🚀\nCommand::new("git");', rust), [2])
+  assert.deepEqual(findings('let crab = "🦀"; /* 🚀 */ Command::new("git");', rust), [1])
+})
+
 test("the CLI's Rust sources are read, and code outside it is not", () => {
   assert.equal(rust.read('packages/cli/src/doctor/go.rs'), true)
   assert.equal(rust.read('packages/cli/src/runtime/process.rs'), true)

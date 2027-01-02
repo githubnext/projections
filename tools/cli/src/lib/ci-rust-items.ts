@@ -1,6 +1,6 @@
 // Where a Rust item ends, from its tokens (ci-rust-tokens.ts), for ci-rust-extent.ts: its `;`, or its block's closing
-// brace, reading a `const` or `static`'s value to its `;`.
-import {arrows, closes, closing, opens} from './ci-rust-brackets.ts'
+// brace, reading a `const` or `static`'s value to its `;`, and whether that can be told at all.
+import {arrows, closes, opens} from './ci-rust-brackets.ts'
 import type {Place, Token} from './ci-rust-tokens.ts'
 
 /**
@@ -10,25 +10,41 @@ import type {Place, Token} from './ci-rust-tokens.ts'
 const compared = new Set(['=', '!', '<', '>'])
 
 /**
- * Where an item ends, from its first token: its `;` outside brackets, or its block's closing brace. Past a `=` outside
+ * Where an item ends, from its first token: the place of its `;` outside brackets, or of its block's closing brace; or
+ * `undefined` when its brackets don't balance before the file ends, so where it ends can't be told. Past a `=` outside
  * brackets (a `const` or `static`'s value, a `type`'s alias), only its `;` ends it: a block there is part of the value
- * (`if … { … } else { … }`), and `<` and `>` are operators.
+ * (`if … { … } else { … }`), and `<` and `>` are operators. `<` opens a generic's brackets only outside parentheses,
+ * square brackets and braces, where a const expression's `<` and `<<` are operators (`[u8; 1 << 3]`, `{ 1 < 2 }`).
  */
-export function itemLine(lines: readonly string[], stream: Iterable<Token>): number {
-  let depth = 0
+export function itemBoundary(stream: Iterable<Token>): Place | undefined {
+  const open: string[] = []
   let previous = ''
   // Where the token before ends, so an operator's `=` is told by being right after it.
   let after: Place = {line: -1, column: -1}
   let valued = false
+  let body = false
   for (const {text, line, column} of stream) {
-    if (depth === 0 && text === '{' && !valued) return closing(lines, {line, column}, '{', '}').line
-    if (depth === 0 && text === ';') return line
+    const top = open.length === 0
     const attached = after.line === line && after.column === column
-    if (depth === 0 && text === '=' && !(attached && compared.has(previous))) valued = true
-    if (opens.has(text) || (text === '<' && !valued)) depth++
-    else if (closes.has(text) || (text === '>' && !valued && !arrows.has(previous))) depth = Math.max(0, depth - 1)
+    if (top && text === ';') return {line, column}
+    if (top && text === '=' && !(attached && compared.has(previous))) valued = true
+    if (opens.has(text)) {
+      body ||= top && text === '{' && !valued
+      open.push(text)
+    } else if (text === '<' && !valued && open.every(bracket => bracket === '<')) open.push(text)
+    else if (text === '>' && open.at(-1) === '<' && !arrows.has(previous)) open.pop()
+    else if (closes.has(text)) {
+      while (open.at(-1) === '<') open.pop()
+      if (open.pop() !== closes.get(text)) return undefined
+      if (body && open.length === 0) return {line, column}
+    }
     previous = text
     after = {line, column: column + text.length}
   }
-  return lines.length - 1
+  return undefined
+}
+
+/** The line an item ends on ([`itemBoundary`]), or the file's last when that can't be told: the CI guards read on. */
+export function itemLine(lines: readonly string[], stream: Iterable<Token>): number {
+  return itemBoundary(stream)?.line ?? lines.length - 1
 }

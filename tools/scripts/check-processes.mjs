@@ -145,17 +145,27 @@ export function rustWithoutTests(text) {
     const close = closing(lines, open, '(', ')')
     if (!testCondition.test(between(lines, open, close))) continue
     // An inner attribute (`#![cfg(test)]`) compiles the block it's in only for tests, or at the file's level, the file.
-    if (inner && !scope) return lines.map(() => '').join('\n')
+    if (inner && !scope) return lines.map(whole => ' '.repeat(whole.length)).join('\n')
     // An outer attribute leaves out only the item it applies to: on a statement, match arm or field, where an
     // expression's end can't always be told without a parser, the code stays and is checked, so a misread end can never
-    // hide production code. Such a start in test-only code belongs in a test item.
-    const end = scope?.to ?? itemOnlyEnd(lines, {line: close.line, column: close.column + 1})
+    // hide production code; so does an item whose end can't be told. Such a start in test-only code belongs in a test
+    // item.
+    const end = scope?.end ?? itemOnlyEnd(lines, {line: close.line, column: close.column + 1})
     if (end === undefined) continue
-    const from = scope?.from ?? line
-    covered = end
-    for (let blank = from; blank <= Math.min(covered, lines.length - 1); blank++) kept[blank] = ''
+    blank(kept, scope?.start ?? {line, column: lines[line].search(/\S/u)}, end)
+    covered = end.line
   }
   return kept.join('\n')
+}
+
+/** Blanks `kept` from `from` to `to`, both included, keeping every other character: code after the item on its last line stays. */
+function blank(kept, from, to) {
+  for (let line = from.line; line <= to.line; line++) {
+    const text = kept[line]
+    const start = line === from.line ? from.column : 0
+    const stop = line === to.line ? to.column + 1 : text.length
+    kept[line] = text.slice(0, start) + ' '.repeat(Math.max(0, stop - start)) + text.slice(stop)
+  }
 }
 
 /** The TOML `text` with its comments removed: from a `#` outside a string to the end of its line. */

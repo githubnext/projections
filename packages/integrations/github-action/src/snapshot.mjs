@@ -9,9 +9,9 @@ import {spawnSync} from 'node:child_process'
 import {appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
 import {cliCapabilities} from './capabilities.mjs'
+import {cliFailure} from './cli-failure.mjs'
 import {drawColorModes, sha256, snapshotIds, snapshotIndex, snapshotName, snapshotPlan} from './lib.mjs'
 import {maxWidthInput} from './max-width.mjs'
-import {cliFailure} from './pull-request/run-cli.mjs'
 
 const environment = process.env
 const output = (name, value) => {

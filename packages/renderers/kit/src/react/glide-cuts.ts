@@ -73,3 +73,14 @@ export function gapClip(axis: GlideAxis, inset: GlideGapInset, unit: number): st
   const across = `${-gapCrossOverflowPx}px`
   return axis === 'y' ? `inset(${start} ${across} ${end} ${across})` : `inset(${across} ${end} ${across} ${start})`
 }
+
+/**
+ * Whether `element` is turned or slanted by its own transform (a rotation or skew): a window along its own axes isn't
+ * one along its list's, so such a block keeps the fade rather than growing into its gap.
+ */
+export function turned(element: Element): boolean {
+  const {transform} = getComputedStyle(element)
+  if (transform === 'none' || transform === '') return false
+  const matrix = new DOMMatrix(transform)
+  return !matrix.is2D || matrix.b !== 0 || matrix.c !== 0
+}

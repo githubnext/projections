@@ -5,7 +5,7 @@ import {glideGaps, type GlideGapBlock, type GlideGapInset, type GlideGapPlace} f
 import type {GlideBox, GlideItem} from '../scope-glide.js'
 import {drawnScale} from './layout-size.js'
 import {becameHidden, visibleHolder} from './glide-blocks.js'
-import {gapClip, shownOf, type GlideCut} from './glide-cuts.js'
+import {gapClip, shownOf, turned, type GlideCut} from './glide-cuts.js'
 import {withLeaving, type StillLeaving} from './glide-leaving-again.js'
 import {withReturning} from './glide-returning.js'
 
@@ -104,7 +104,7 @@ export function gapPlaces(
 
 /**
  * Puts each block only one view draws in a list (`items`) in its gap (`gapPlaces`, `GlideItem.gap`), but for one with a
- * clip of its own, which keeps it and fades in where it goes instead. Returns every block's place, what leaves included.
+ * clip of its own, which keeps it, or one turned by its own transform (`turned`), which fade in where they go instead. Returns every block's place, what leaves included.
  */
 export function placeInGaps(
   root: Element,
@@ -116,7 +116,7 @@ export function placeInGaps(
   const gaps = gapPlaces(root, captured, items, returning, leavers)
   for (const item of items) {
     const gap = item.was ? undefined : gaps.get(item.key)
-    if (gap && getComputedStyle(item.key).clipPath === 'none') item.gap = gap
+    if (gap && getComputedStyle(item.key).clipPath === 'none' && !turned(item.key)) item.gap = gap
   }
   return gaps
 }

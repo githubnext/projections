@@ -326,13 +326,18 @@ test('a block drawn at its own scale leaving a box that clips it is clipped in i
   expect(y, 'from the box’s top, in its own px').toBeCloseTo(-40, 1)
 })
 
-test('a block turned by its own transform leaving a box that clips it still shows through its clip', async ({page}) => {
+test('a block turned by its own transform leaving a box that clips it fades, still showing through its clip', async ({page}) => {
   await switchToChanges(page)
-  const size = await page.evaluate(() => {
+  const {size, windowed} = await page.evaluate(() => {
     globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}})
     const ghost = document.querySelector('[data-projections-glide-ghosts] [data-entity-id="turned"]')
-    return ghost ? getComputedStyle(ghost).maskSize : undefined
+    const frames = ghost
+      ?.getAnimations()
+      .flatMap(animation => (animation.effect instanceof KeyframeEffect ? animation.effect.getKeyframes() : []))
+    return {size: ghost ? getComputedStyle(ghost).maskSize : undefined, windowed: frames?.some(frame => typeof frame.clipPath === 'string')}
   })
+  // A window along its own axes isn't one along its list's: it fades where it was instead.
+  expect(windowed, 'no window of its own axes').toBe(false)
   // Its clip, read through its turn, is the bounds of the box's corners: never a line that hides it all.
   const [width = 0, height = 0] = (size ?? '').split(' ').map(Number.parseFloat)
   expect(width, 'its mask has width').toBeGreaterThan(40)

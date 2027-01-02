@@ -180,3 +180,15 @@ test('the token rule: a line breaks between tokens where one fits, inside a toke
   // A token longer than a whole line still breaks inside, at its separators.
   assert.deepEqual(wrapText('data aws_iam_policy_document.assume', 24), ['data ', 'aws_iam_policy_document.', 'assume'])
 })
+
+test('a long run breaks at its punctuation, a grapheme at a time, never inside a letter or an emoji', async () => {
+  const {runBreaks} = await import('../dist/run-breaks.js')
+  // forem trial F-4aa6cb580260: before and after punctuation, never before a separator or just inside a bracket.
+  assert.deepEqual(runBreaks(String.raw`www|mobile)\.)?(?:`), [3, 4, 11, 14, 15])
+  // An emoji is one grapheme, broken around, never inside (Copilot review of #1741).
+  assert.deepEqual(runBreaks('qqqqqq😀rrrrrr'), [6, 8])
+  assert.deepEqual(runBreaks('👩‍💻x'), [5])
+  // A letter and its combining mark, and a letter outside the Basic Multilingual Plane, are letters.
+  assert.deepEqual(runBreaks('cafe\u0301ria'), [])
+  assert.deepEqual(runBreaks('𝐀𝐁𝐂𝐃𝐄𝐅'), [])
+})

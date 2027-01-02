@@ -14,6 +14,7 @@ import {breakable} from './breakable.js'
 import {useValueWords} from './messages.js'
 import {memberCuts} from './member-cuts.js'
 import {cut, type Cut} from './value-cuts.js'
+import {ChangedValueScope} from './changed-text.js'
 
 /**
  * The mark of a side that is an excerpt (`cutBoth`): its ellipsis stands for the start both sides share, left out to
@@ -111,7 +112,7 @@ export function ListChangeMark({
           <ChangeSign change={change} className="pk-value-sign" />
         </>
       )}
-      {children}
+      <ChangedValueScope>{children}</ChangedValueScope>
       {end && words[change][1] && <span className="sr-only">{words[change][1]}</span>}
     </Tag>
   )

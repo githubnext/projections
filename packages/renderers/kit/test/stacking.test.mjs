@@ -37,24 +37,34 @@ const low = face('low', 0, 0, 100, 40)
 const high = face('high', 300, 0, 400, 40)
 const covering = face('between', 80, -10, 160, 50)
 const apart = face('between', 200, -10, 240, 50)
+const passed = face('passed', 200, -10, 240, 50)
 const lowToHigh = {fromId: 'low', toId: 'high', shaft: line({x: 100, y: 20}, {x: 300, y: 20})}
 
-test("a line is drawn with its higher card, tucked under a card between its two where that card covers the lower's end", () => {
-  assert.deepEqual(linkDepths([low, covering, high], [lowToHigh]), [{with: 'high', tucked: ['between']}])
+test("a line no other card covers is drawn under every card, as at rest, under the boundaries' headings", () => {
+  assert.deepEqual(linkDepths([low, high], [lowToHigh]), [{with: undefined, tucked: []}])
+  // Covered only where it leaves its lower card, by a card between its two: under every card, it is under that one too.
+  assert.deepEqual(linkDepths([low, covering, high], [lowToHigh]), [{with: undefined, tucked: []}])
+  // A card over both of its cards covers it: it stays under that card.
+  assert.deepEqual(linkDepths([low, high, covering], [lowToHigh]), [{with: undefined, tucked: []}])
+})
+
+test('a line a card under its higher one covers is drawn with its higher card, tucked where it leaves the lower', () => {
+  // `passed` is drawn under `high` and covers the line's middle: the line passes over it, with `high`.
+  assert.deepEqual(linkDepths([low, apart, high], [lowToHigh]), [{with: 'high', tucked: []}])
+  assert.deepEqual(linkDepths([low, covering, passed, high], [lowToHigh]), [{with: 'high', tucked: ['between']}])
   // The same line reversed, its lower card at its target: tucked from that end.
   const reversed = {fromId: 'high', toId: 'low', shaft: [...lowToHigh.shaft].toReversed()}
-  assert.deepEqual(linkDepths([low, covering, high], [reversed]), [{with: 'high', tucked: ['between']}])
-  // Where the card between covers the line only away from its lower card, the line passes over it with its higher one.
-  assert.deepEqual(linkDepths([low, apart, high], [lowToHigh]), [{with: 'high', tucked: []}])
-  // A card over both of its cards covers it: nothing to tuck under.
-  assert.deepEqual(linkDepths([low, high, covering], [lowToHigh]), [{with: 'high', tucked: []}])
+  assert.deepEqual(linkDepths([low, covering, passed, high], [reversed]), [{with: 'high', tucked: ['between']}])
+  // A card drawn under both of its cards, covering it, is passed over too.
+  const under = face('under', 180, -10, 220, 50)
+  assert.deepEqual(linkDepths([under, low, high], [lowToHigh]), [{with: 'high', tucked: []}])
 })
 
 test('an end on something that is not a card is lower than every card, and a line between two such is under them all', () => {
   const fromBoundary = {fromId: 'boundary', toId: 'high', shaft: lowToHigh.shaft}
   const betweenBoundaries = {fromId: 'boundary', toId: 'tray', shaft: lowToHigh.shaft}
   // Its end on the boundary, which is lower than every card, lies under `between`: it tucks under it.
-  assert.deepEqual(linkDepths([low, covering, high], [fromBoundary, betweenBoundaries]), [
+  assert.deepEqual(linkDepths([low, covering, passed, high], [fromBoundary, betweenBoundaries]), [
     {with: 'high', tucked: ['between']},
     {with: undefined, tucked: []},
   ])

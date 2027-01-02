@@ -126,7 +126,9 @@ comparison, every scope's layout and every held step) no two cards overlap.
   raised over the others.
 - Each arrowhead and origin dot is drawn right after the card it touches, so a
   card drawn over that card covers them.
-- Each line is drawn with the higher of its two cards, so it passes over
+- A line is drawn under every card, and under the boundaries' headings, as at
+  rest, until a card its higher card is drawn over (not one of its own) covers
+  it. Then it is drawn with the higher of its two cards, so it passes over
   whatever that card passes over (`linkDepths`, in
   `graph-canvas/link-depth.ts`). Where it leaves its lower card under a card
   drawn between the two, it is masked out inside that card, as if that stretch

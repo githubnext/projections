@@ -32,10 +32,10 @@ export interface DepthLink {
 }
 
 /**
- * Where a relationship's line is drawn (`linkDepths`): with the higher of its two cards in paint order (`with`, none when
- * neither end is a card the drawing draws), so it passes over whatever that card passes over; and the cards it tucks
- * under (`tucked`): drawn between its two cards, they cover where it leaves the lower, so there it is drawn at that
- * card's depth, under them.
+ * Where a relationship's line is drawn (`linkDepths`): with the higher of its two cards in paint order (`with`), so it
+ * passes over whatever that card passes over, or under every card (none) where no card covers it that its own would be
+ * drawn over, as every line is at rest; and the cards it tucks under (`tucked`): drawn between its two cards, they
+ * cover where it leaves the lower, so there it is drawn at that card's depth, under them.
  */
 export interface LinkDepth {
   with: string | undefined
@@ -63,8 +63,9 @@ const contains = (card: DepthCard, {x, y}: Point) => x > card.left && x < card.r
  * Where each of `links` is drawn among `cards` (`LinkDepth`), `cards` in paint order. A line is drawn with the higher
  * of its cards, and from its lower card's end along its course, for as long as cards drawn between its two cover it,
  * it tucks under them: so nothing of a line shows over a card drawn over its own, and it passes over a card only where
- * the card it is drawn with does. An end on something that isn't a card (a boundary, a block's tray) is lower than
- * every card.
+ * the card it is drawn with does. A line no other card drawn under its higher one covers, past where it tucks, is drawn
+ * under every card, as at rest, under the boundaries' headings. An end on something that isn't a card (a boundary, a
+ * block's tray) is lower than every card.
  */
 export function linkDepths(cards: readonly DepthCard[], links: readonly DepthLink[]): LinkDepth[] {
   const rank = new Map(cards.map((card, index) => [card.id, index]))
@@ -72,17 +73,21 @@ export function linkDepths(cards: readonly DepthCard[], links: readonly DepthLin
     const [from, to] = [rank.get(fromId) ?? -1, rank.get(toId) ?? -1]
     const [low, high] = from <= to ? [from, to] : [to, from]
     if (high < 0) return {with: undefined, tucked: []}
-    const between = cards.slice(low + 1, high)
-    if (!between.length) return {with: cards[high]!.id, tucked: []}
-    // From the lower card's end, the cards between the two that cover the line until it first comes out from under them.
     const points = pointsAlong(shaft)
     if (from > to) points.reverse()
+    // From the lower card's end, the cards between the two that cover the line until it first comes out from under them.
+    const between = cards.slice(low + 1, high)
     const tucked = new Set<string>()
-    for (const point of points) {
-      const over = between.filter(card => contains(card, point))
+    let out = 0
+    for (; out < points.length; out++) {
+      const over = between.filter(card => contains(card, points[out]!))
       if (!over.length) break
       for (const card of over) tucked.add(card.id)
     }
+    // Past that, whether a card its higher card is drawn over, not its own, covers it: only then must it rise with it.
+    const under = cards.slice(0, high).filter(card => card.id !== fromId && card.id !== toId && !tucked.has(card.id))
+    const covered = points.slice(out).some(point => under.some(card => contains(card, point)))
+    if (!covered) return {with: undefined, tucked: []}
     return {with: cards[high]!.id, tucked: [...tucked]}
   })
 }

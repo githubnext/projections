@@ -67,6 +67,9 @@ The domain factories serialize their records so that a double stays one, but
 written as the integer `{"exactNumber": "10000000000000000"}` rather than the
 double `"1e+16"`. To keep such a double one, put it in the data as a value
 (`new JsonObject { ["max"] = 1e16 }`, or `JsonValue.Create(1e16)`).
+`Extractor.ReadWritten` reads a written extraction back as its extractor held
+it, each exact number a JSON number of its text, so that writing it again writes
+it as it was.
 
 - `GitHubNext.Projections.Extractor`: the entry point (`Extractor.Run`,
   `Extractor.Fail`, which [publish](../../../docs/contracts/extractor-result.md)

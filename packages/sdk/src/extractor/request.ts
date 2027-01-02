@@ -292,7 +292,7 @@ export class Request {
    * check, so it is left out, and it is an error only when every one is.
    */
   subjectMatchesAny(patterns: readonly string[], files: readonly string[] = this.#listing()): boolean {
-    const {anchors, matched} = alternatives(patterns.map(trimmed), this.project, this.repository, files)
+    const {anchors, matched} = alternatives(patterns, this.project, this.repository, files)
     for (const pattern of anchors) this.subjectMatches(pattern, files)
     return matched
   }

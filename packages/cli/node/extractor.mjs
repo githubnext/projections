@@ -1047,10 +1047,10 @@ function anchorPath(anchor, name, project) {
  */
 function globAnchor(pattern, project) {
   const name = anchorName(pattern, {glob: true})
-  if (name.includes('\0')) throw new RangeError(say('anchorOutsideProject', {anchor: quoted(pattern)}))
-  if (!hasDotSteps(name)) return name
-  const resolved = lexical(name)
-  anchorPath(pattern, resolved, project)
+  if (pattern.includes('\0')) throw new RangeError(say('anchorOutsideProject', {anchor: quoted(pattern)}))
+  if (!hasDotSteps(pattern)) return name
+  anchorPath(pattern, pattern, project)
+  const resolved = lexical(pattern)
   if (!resolved) throw new TypeError(say('anchorInvalid', {anchor: quoted(pattern)}))
   return resolved
 }
@@ -4592,7 +4592,7 @@ var Request = class {
    * check, so it is left out, and it is an error only when every one is.
    */
   subjectMatchesAny(patterns, files = this.#listing()) {
-    const {anchors, matched} = alternatives(patterns.map(trimmed), this.project, this.repository, files)
+    const {anchors, matched} = alternatives(patterns, this.project, this.repository, files)
     for (const pattern of anchors) this.subjectMatches(pattern, files)
     return matched
   }

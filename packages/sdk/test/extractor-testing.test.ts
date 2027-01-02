@@ -40,6 +40,9 @@ test('a glob anchor is checked before its . and .. steps are dropped', () => {
   const request = fixtureRequest(root)
   isolated(() => {
     assert.equal(request.subjectMatches('src/../*.txt'), true)
+    assert.equal(request.subjectMatches('.//*.txt'), true)
+    assert.equal(request.subjectMatchesAny(['./src/..//*.txt']), true)
+    if (process.platform === 'win32') assert.throws(() => request.subjectMatches('C:/../*.txt'), /isn't within the repository/u)
     assert.throws(() => request.subjectMatches('bad\0/../*.txt'), /The anchor "bad\\u0000\/\.\.\/\*\.txt" isn't within the repository/u)
     assert.throws(() => request.subjectMatches('bad\\x/../*.txt'), /Use \/ to separate the folders of a declared path/u)
     return extraction()

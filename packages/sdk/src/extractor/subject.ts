@@ -71,11 +71,12 @@ export function anchorPath(anchor: string, name: string, project: string): strin
  */
 export function globAnchor(pattern: string, project: string): string {
   const name = anchorName(pattern, {glob: true})
-  // Checked before its steps are dropped, so one they would drop (`bad\0/../*.txt`) is still refused.
-  if (name.includes('\0')) throw new RangeError(say('anchorOutsideProject', {anchor: quoted(pattern)}))
-  if (!hasDotSteps(name)) return name
-  const resolved = lexical(name)
-  anchorPath(pattern, resolved, project)
+  // Checked as written, before its steps are dropped, so one they would hide (`bad\0/../*.txt`, or a drive on Windows)
+  // is still refused.
+  if (pattern.includes('\0')) throw new RangeError(say('anchorOutsideProject', {anchor: quoted(pattern)}))
+  if (!hasDotSteps(pattern)) return name
+  anchorPath(pattern, pattern, project)
+  const resolved = lexical(pattern)
   if (!resolved) throw new TypeError(say('anchorInvalid', {anchor: quoted(pattern)}))
   return resolved
 }

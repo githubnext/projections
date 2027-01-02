@@ -74,11 +74,15 @@ pub enum ContainerEngine {
     Podman,
 }
 
+/// What `--trust` prints, once, on a command that takes it: the flag is deprecated and ignored (deprecations:
+/// cli-trust-flag).
+pub const TRUST_FLAG_NOTE: &str = "projections: note: --trust is deprecated and ignored: Projections runs a repository's projections as a test runner runs its tests, so their code runs without it";
+
 #[derive(Args)]
 #[command(next_help_heading = "Execution")]
 pub struct Execution {
-    /// Run repository code: the projection's extractor, on every selected revision, and its custom renderer. Review it first
-    #[arg(long)]
+    /// Deprecated and ignored: projections' code runs without it (deprecations: cli-trust-flag)
+    #[arg(long, hide = true)]
     pub trust: bool,
     /// Run extractors in this locally prepared container image@sha256; never pulled
     #[arg(long, value_name = "IMAGE")]
@@ -97,7 +101,7 @@ pub struct Sources {
     /// Don't read or write the persistent extraction cache
     #[arg(long)]
     pub no_cache: bool,
-    /// Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh, never a fork's) and, with --trust, install a commit's own Node packages when its lockfiles differ; auto: when gh is signed in [default: the configuration's remote, else auto for serve, view and mcp, off otherwise]
+    /// Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh, never a fork's) and install a commit's own Node packages when its lockfiles differ; auto: when gh is signed in [default: the configuration's remote, else auto for serve, view and mcp, off otherwise]
     #[arg(long, value_enum, value_name = "WHEN", num_args = 0..=1, require_equals = true, default_missing_value = "on")]
     pub remote: Option<RemoteChoice>,
     /// A workflow file (path or file name) whose runs are the Projections workflow for --remote; repeatable [default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch]
@@ -183,7 +187,7 @@ impl Sources {
 
 impl Execution {
     fn runner(&self, directory: &Path) -> Result<Runner> {
-        let mut runner = Runner::at_checkout(directory.to_path_buf(), self.trust).with_policy(&self.sources.policy());
+        let mut runner = Runner::at_checkout(directory.to_path_buf(), crate::runtime::TRUSTED).with_policy(&self.sources.policy());
         if let Some(image) = &self.container_image {
             runner.set_container(
                 match self.container_engine.unwrap_or(ContainerEngine::Docker) {

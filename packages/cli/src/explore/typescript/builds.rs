@@ -80,7 +80,7 @@ impl UnbuiltOutput {
         let Self { name, directory, output } = self;
         let package = if directory.is_empty() { "it" } else { directory.as_str() };
         format!(
-            "{output} is build output of {name}, a package of this repository, and isn't built here: no install makes it, so declare a prepare step that builds {package} in {}, which runs in each revision's workspace (with --trust).",
+            "{output} is build output of {name}, a package of this repository, and isn't built here: no install makes it, so declare a prepare step that builds {package} in {}, which runs in each revision's workspace.",
             super::imports::environment_file()
         )
     }

@@ -33,7 +33,7 @@ pub(crate) struct Committed<'a> {
 
 /// Said of a need every revision has though the working tree meets it, or one only committing (and a prepare step, for
 /// revisions from before that) meets for every revision.
-pub(super) const EVERY_REVISION: &str = "every revision a sweep or comparison reads installs its own Node packages from its lockfile (with --trust), so commit the change to package.json and the lockfile; revisions from before it need a prepare step in .github/projections/environment.json that installs it, which runs in each revision's workspace";
+pub(super) const EVERY_REVISION: &str = "every revision a sweep or comparison reads installs its own Node packages from its lockfile, so commit the change to package.json and the lockfile; revisions from before it need a prepare step in .github/projections/environment.json that installs it, which runs in each revision's workspace";
 
 /// Each directory from `directory` (project-relative) up to the project's root, which is `""`.
 fn ancestors(directory: &str) -> Vec<String> {

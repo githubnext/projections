@@ -252,10 +252,10 @@ test('serve --stdio offers the same tools, and the view actions, as tools/list a
   assert.match(preview.text, /Would create \S*repository-map\/projection\.json/u)
   assert.ok(preview.structuredContent.confirm)
   assert.doesNotMatch(preview.text, /confirm: "/u)
-  // Without --trust, and outside an explore session, writing is refused.
-  const refused = await backend.tool('adopt', {...adopt, confirm: preview.structuredContent.confirm})
-  assert.equal(refused.isError, true)
-  assert.match(refused.text, /--trust/u)
+  // Confirmed, it writes, outside an explore session too: a repository's service runs as a test runner does.
+  const written = await backend.tool('adopt', {...adopt, confirm: preview.structuredContent.confirm})
+  assert.equal(written.isError, false, written.text)
+  JSON.parse(await readFile(path.join(root, '.github/projections/repository-map/projection.json'), 'utf8'))
   backend.child.stdin.end()
   assert.deepEqual(await backend.exited, {code: 0, signal: null})
   assert.deepEqual(backend.invalid, [])

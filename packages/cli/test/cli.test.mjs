@@ -59,7 +59,10 @@ test('real CLI collects both sample languages, compares history, exports immutab
   assert.equal(saved.provenance.revision.dirty, false)
   assert.match(saved.provenance.definitionDigest, /^sha256:[0-9a-f]{64}$/u)
   assert.ok(saved.extraction.entities.every(entity => entity.evidence[0].source === 'services.json'))
-  await assert.rejects(cli(root, ['show', before, '-p', 'services-node']), /--trust/u)
+  // Without --trust it runs all the same, as a test runner runs tests; --trust is ignored, saying so.
+  const plain = JSON.parse((await cli(root, ['show', before, '-p', 'services-node', '--json'])).stdout)
+  assert.deepEqual(plain.extraction, node.extraction)
+  assert.match((await cli(root, ['show', before, '-p', 'services-node', '--trust'])).stderr, /--trust is deprecated and ignored/u)
 })
 
 test('one invalid definition is reported where it is wrong, and the others still list and check', async t => {
@@ -140,7 +143,7 @@ test('comparator files run in the embedded interpreter, deterministically', asyn
   await failed(cli(root, ['compare', before, '-p', 'services-ordered', '--trust', '--definition', 'head']), /refused/u)
 })
 
-test('extractor list/init work without execution; invalid flags, duplicate output paths and implicit trust fail explicitly', async t => {
+test('extractor list/init work without execution; invalid flags and duplicate output paths fail explicitly', async t => {
   const {root} = await fixture(t)
   const catalog = JSON.parse((await cli(root, ['extractor', 'list', '--json'])).stdout)
   assert.deepEqual(
@@ -216,10 +219,10 @@ test('extractor list/init work without execution; invalid flags, duplicate outpu
   assert.deepEqual(
     listed.projections.map(item => [item.id, item.requiresTrust]),
     [
-      ['custom', true],
+      ['custom', false],
       ['files', false],
-      ['services-node', true],
-      ['services-python', true],
+      ['services-node', false],
+      ['services-python', false],
     ],
   )
   await assert.rejects(cli(root, ['show', '-p', 'services-node', '--before', 'HEAD']), /unexpected argument/u)
@@ -253,13 +256,11 @@ test('batch CLI preserves successful items, explicit unknown IDs and saved worki
       ['services-python', 'extracted'],
     ],
   )
-  const untrusted = JSON.parse(await failed(cli(root, ['show', '--all', '--json']), /2 of the batch's items failed/u))
+  // Without --trust the batch runs all the same.
+  const plain = JSON.parse((await cli(root, ['show', '--all', '--json'])).stdout)
   assert.deepEqual(
-    untrusted.results.map(item => [item.diagnostics[0].code, item.definition.id]),
-    [
-      ['TRUST_REQUIRED', 'services-node'],
-      ['TRUST_REQUIRED', 'services-python'],
-    ],
+    plain.results.map(item => [item.id, item.status]),
+    shown.results.map(item => [item.id, item.status]),
   )
   await writeFile(
     path.join(root, '.projections-bookmarks.json'),

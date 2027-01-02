@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use crate::{
     service::Service,
     tools::{
-        Answer, Host, Outcome, TRUST_HINT,
+        Answer, Host, Outcome, UNTRUSTED,
         checks::{summarize_tests, tests_request},
         confirm_hint, plural, post, text, token,
     },
@@ -69,7 +69,7 @@ pub(in crate::tools) async fn update_snapshots(service: &Service, host: Host, in
         None => {
             structured["confirm"] = json!(confirm);
             if !service.trusted() {
-                let _ = writeln!(previewed, "Writing snapshots needs trust. {TRUST_HINT}.");
+                let _ = writeln!(previewed, "{UNTRUSTED}.");
             }
             previewed.push_str(&confirm_hint(host, "update_snapshots", &confirm));
             Ok(Outcome::new(previewed, structured))

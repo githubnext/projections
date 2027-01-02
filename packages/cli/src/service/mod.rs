@@ -123,7 +123,8 @@ impl Service {
         self.state.document.is_some()
     }
 
-    /// Whether it may run repository code (`--trust`).
+    /// Whether it may run repository code: a repository's service does ([`crate::runtime::TRUSTED`]); one presenting
+    /// a saved document or renderer scenarios doesn't.
     pub fn trusted(&self) -> bool {
         self.state.trust
     }

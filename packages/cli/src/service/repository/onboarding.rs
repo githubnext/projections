@@ -14,14 +14,14 @@ use crate::{
     service::{http::HttpError, state::ServiceState},
 };
 
-/// `POST /api/adopt`: previews, and writes in an explore session or a runner
-/// started with `--trust`.
+/// `POST /api/adopt`: previews, and writes in an explore session or a repository's
+/// service, which runs projections' code.
 pub(in crate::service) async fn write(state: &Arc<ServiceState>, body: &Value) -> Result<Value, HttpError> {
     let dry_run = body["dryRun"].as_bool().unwrap_or(false);
     if !dry_run && state.explore.is_none() && !state.trust {
         return Err(HttpError::new(
             StatusCode::FORBIDDEN,
-            "Writing repository files needs an explore session (a repository with no projections yet) or --trust (in VS Code, a trusted workspace)",
+            "Writing repository files needs an explore session (a repository with no projections yet), as this server writes none otherwise",
         ));
     }
     let expected = body["digest"].as_str().map(str::to_owned);

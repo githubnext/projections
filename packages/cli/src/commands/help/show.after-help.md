@@ -1,7 +1,7 @@
 ```text
 Examples:
-  projections show -p service-map --trust
-  projections show main -p service-map --trust --json
+  projections show -p service-map
+  projections show main -p service-map --json
   projections show --all
   projections show --all --sarif rules.sarif         also the structural verification, as SARIF 2.1.0
   projections show --from saved.json --png saved.png

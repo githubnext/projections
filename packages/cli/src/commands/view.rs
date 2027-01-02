@@ -13,8 +13,7 @@ use serde_json::{Value, json};
 
 use super::serve::repository_options;
 use super::view_process::{
-    for_viewer, kept_trust, open_browser, replaces, running_viewer, same_port, start_viewer, stop_replaced, stop_viewer, take_socket,
-    usable,
+    for_viewer, open_browser, replaces, running_viewer, same_port, start_viewer, stop_replaced, stop_viewer, take_socket, usable,
 };
 use super::view_result::{screenshot_result, tool_document};
 use super::{ColorMode, FocusOn, ImageMode, Sources};
@@ -42,9 +41,8 @@ pub struct View {
     /// Also open the page in the default browser
     #[arg(long)]
     pub open: bool,
-    /// Let it run repository code (custom extractors and renderers). Review the projections' code first. A viewer
-    /// already running without trust is replaced, at the same URL
-    #[arg(long)]
+    /// Deprecated and ignored: projections' code runs without it (deprecations: cli-trust-flag)
+    #[arg(long, hide = true)]
     pub trust: bool,
     /// The revision whose definition and projection code extract both sides, as compare --definition-revision [default: working-tree]
     #[arg(long, value_name = "REVISION")]
@@ -67,8 +65,8 @@ pub enum ViewCommand {
         /// Also open the page in the default browser
         #[arg(long)]
         open: bool,
-        /// Let the viewer run repository code: one is started with trust, or replaces one running without it
-        #[arg(long)]
+        /// Deprecated and ignored: projections' code runs without it (deprecations: cli-trust-flag)
+        #[arg(long, hide = true)]
         trust: bool,
         /// The port a viewer this starts listens on; 0 for any free one. Refused when a viewer already runs on another
         /// [default: the port this project's viewer last listened on, else any free one]
@@ -305,9 +303,7 @@ async fn view_tool(root: &Path, directory: &Path, command: ViewCommand) -> Resul
     // The built-in theme the link names, which a viewer an earlier version started can't resolve.
     let built_in = seed.as_deref().filter(|theme| crate::view::theme::is_built_in(theme));
     let (name, mut input, json_output, start) = match &command {
-        ViewCommand::Show {
-            show, json, trust, port, ..
-        } => ("open_projection", show.input(), *json, Some((*trust, *port))),
+        ViewCommand::Show { show, json, port, .. } => ("open_projection", show.input(), *json, Some(*port)),
         ViewCommand::Current { viewer, json } => ("current_view", named(viewer), *json, None),
         ViewCommand::Refresh { viewer, json } => ("refresh", named(viewer), *json, None),
         ViewCommand::Stop { .. } => unreachable!("answered above"),
@@ -386,20 +382,19 @@ async fn view_tool(root: &Path, directory: &Path, command: ViewCommand) -> Resul
         }
     };
     let running = running_viewer(root).await?;
-    if let (Some(record), Some((_, port))) = (&running, start) {
+    if let (Some(record), Some(port)) = (&running, start) {
         same_port(record, port)?;
     }
     let record = match (running, start) {
-        // Asked for trust, a viewer running without it is replaced at its URL (its port, which `same_port` checked), as
-        // is one that holds the extractor fixed when this command doesn't, or the other way round.
-        (Some(record), Some((trust, _))) if replaces(&record, trust, built_in.is_some()) => {
-            start_viewer(root, trust || record.trust, None, built_in).await?
-        }
+        // A viewer an earlier version started without running projections' code is replaced at its URL (its port,
+        // which `same_port` checked), as is one that holds the extractor fixed when this command doesn't, or the other
+        // way round.
+        (Some(record), Some(_)) if replaces(&record, built_in.is_some()) => start_viewer(root, None, built_in).await?,
         // One that refreshes or screenshots extracts with its own switches, which this command mustn't differ on; asking
         // what it shows extracts nothing.
         (Some(record), None) => usable(record, name)?,
         (Some(record), Some(_)) => record,
-        (None, Some((trust, port))) => start_viewer(root, trust, port, built_in).await?,
+        (None, Some(port)) => start_viewer(root, port, built_in).await?,
         (None, None) => bail!(
             "No viewer is running for this repository: start one with projections view, or show a projection with projections view show"
         ),
@@ -477,7 +472,7 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
         seed.as_deref()
             .map_or_else(|| url.to_owned(), |seed| crate::view::theme::link(url, seed))
     };
-    // Asked for trust, a viewer running without it is replaced at its URL: it hands over its listening socket
+    // A viewer this one replaces ([`replaces`]) is replaced at its URL: it hands over its listening socket
     // (`take_socket`) and serves on until this one is ready (`stop_replaced`), so its open pages (a browser tab, the
     // Copilot app's canvas) reconnect to the new one, and no other process can take its port meanwhile.
     let mut replace = None;
@@ -486,9 +481,7 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
         same_port(record, args.port)?;
     }
     match running {
-        Some(record) if replaces(&record, args.trust, seed.as_deref().is_some_and(crate::view::theme::is_built_in)) => {
-            replace = Some(record)
-        }
+        Some(record) if replaces(&record, seed.as_deref().is_some_and(crate::view::theme::is_built_in)) => replace = Some(record),
         Some(record) => {
             let mut url = record.url.clone();
             if asked {
@@ -512,16 +505,15 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
         }
         None => {}
     }
-    let trust = kept_trust(args.trust, replace.as_ref());
     let replaced = take_socket(replace).await?;
     let signals = crate::signals::Shutdown::new().context("Failed to register shutdown signals")?;
     let client_assets = assets::inspector_assets()?;
     let options = match repository {
-        Ok(_) => repository_options(directory, trust, &client_assets.path, &args.sources)?,
+        Ok(_) => repository_options(directory, &client_assets.path, &args.sources)?,
         Err(error) => {
             ensure!(
-                !trust && args.definition_revision.is_none(),
-                "{error:#}: --trust and --definition-revision apply to a repository's projections"
+                args.definition_revision.is_none(),
+                "{error:#}: --definition-revision applies to a repository's projections"
             );
             service::InspectorOptions::offline(root.clone(), Value::Null, None, client_assets.path.clone())
         }
@@ -553,7 +545,7 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
             url: url.clone(),
             control: Some(viewer.control_key().to_owned()),
             pid: std::process::id(),
-            trust,
+            trust: crate::runtime::TRUSTED,
             hold_extractor: crate::runtime::hold::held(),
             offline: crate::network::offline(),
             theme_names: true,

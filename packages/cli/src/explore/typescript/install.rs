@@ -35,7 +35,7 @@ pub(in crate::explore) fn installed(project: &Path, directory: &str, committed: 
 }
 
 /// Whether a prepare step `definition` runs (as [`crate::environment::selected`] chooses them) installs a compiler
-/// API the extractor loads in `directory`, in each revision's workspace (with --trust): `typescript` at TypeScript 5
+/// API the extractor loads in `directory`, in each revision's workspace: `typescript` at TypeScript 5
 /// or 6 always does; the TypeScript 6 API package only where the repository's own TypeScript isn't older than 5, since
 /// the extractor tries it only beside TypeScript 7 or none.
 fn prepared(project: &Path, directory: &str, committed: &Committed, definition: &Value) -> bool {

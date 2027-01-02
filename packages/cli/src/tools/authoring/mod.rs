@@ -9,7 +9,7 @@ use std::fmt::Write as _;
 use axum::http::Method;
 use serde_json::{Map, Value, json};
 
-use super::{Answer, Failure, Host, Outcome, TRUST_HINT, api, confirm_hint, post, projection_of, refusal, text, token};
+use super::{Answer, Failure, Host, Outcome, UNTRUSTED, api, confirm_hint, post, projection_of, refusal, text, token};
 use crate::service::Service;
 
 /// A line diff of two small texts, unchanged runs shortened to their edges.
@@ -98,7 +98,7 @@ pub(super) async fn set_part(service: &Service, host: Host, input: &Value) -> An
             structured["confirm"] = json!(confirm);
             let mut text = previewed;
             if !service.trusted() {
-                let _ = writeln!(text, "Writing it needs trust. {TRUST_HINT}.");
+                let _ = writeln!(text, "{UNTRUSTED}.");
             }
             text.push_str(&confirm_hint(host, "set_part", &confirm));
             Ok(Outcome::new(text, structured))
@@ -125,7 +125,7 @@ pub(super) async fn set_part(service: &Service, host: Host, input: &Value) -> An
                         "Not written: {path} changed since the preview. Call set_part again without confirm to preview the new difference."
                     )));
                 }
-                (status, body) => return Err(refusal(status, &body)),
+                (_, body) => return Err(refusal(&body)),
             }
             structured["written"] = json!(true);
             Ok(Outcome::new(

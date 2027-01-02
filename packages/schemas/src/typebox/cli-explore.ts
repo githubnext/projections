@@ -52,13 +52,14 @@ export const CandidateSchema = define(
       schema: Type.String({description: 'The domain schema its extractions use, such as `graph/v0`.'}),
       renderer: Type.String(),
       requiresTrust: Type.Boolean({
+        deprecated: true,
         description:
-          "Whether it runs repository code, its extractor's or the environment's prepare steps (`prepares`), so only with `--trust`.",
+          "Deprecated, and always false: every command but `projections pr` runs projections' code, as a test runner runs tests, so none needs `--trust`.",
       }),
       prepares: Type.Optional(
         Type.Array(Type.String(), {
           description:
-            "The environment's prepare steps it runs, in a workspace, before reading another revision: they run repository code, so it needs `--trust`, and without it extracts without what they prepare.",
+            "The environment's prepare steps it runs, in a workspace, before reading another revision: they run repository code.",
         }),
       ),
       timeoutMs: Type.Optional(
@@ -182,7 +183,13 @@ export const SweepProjectionSchema = define(
     {
       projection: Type.String({description: 'The projection, as given: a failed row keeps an ID that names no definition.'}),
       status: SweepProjectionStatusSchema,
-      requiresTrust: Type.Optional(Type.Boolean()),
+      requiresTrust: Type.Optional(
+        Type.Boolean({
+          deprecated: true,
+          description:
+            "Deprecated, and always false: every command but `projections pr` runs projections' code, as a test runner runs tests, so none needs `--trust`.",
+        }),
+      ),
       error: Type.Optional(
         Type.String({
           description:

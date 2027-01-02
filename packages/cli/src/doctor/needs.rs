@@ -86,7 +86,7 @@ pub(super) fn node_installs(root: &Path, definitions: &[Value], report: Option<&
                 "warn",
                 NODE_INSTALLS,
                 format!(
-                    "{unavailable}. Without it, a commit whose lockfile differs from the working tree's can't install its own Node packages (with --trust) and borrows the working tree's (approximate)"
+                    "{unavailable}. Without it, a commit whose lockfile differs from the working tree's can't install its own Node packages and borrows the working tree's (approximate)"
                 ),
             )
         })

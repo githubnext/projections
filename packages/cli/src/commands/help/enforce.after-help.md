@@ -2,7 +2,7 @@
 Examples:
   projections enforce                                every projection with rules, on the working tree
   projections enforce -p workspace-dependencies      one projection's rules
-  projections enforce origin/main --trust            a commit, as CI enforces it
+  projections enforce origin/main                    a commit, as CI enforces it
   projections enforce -p self-topology --json        the projections.enforce document
   projections enforce --sarif rules.sarif            also as SARIF 2.1.0, for code scanning
   projections enforce -p deps --from saved.json      a saved extraction (show -p deps --output saved.json)

@@ -225,14 +225,15 @@ impl Stops {
     /// Reports the row of each projection that stopped on timeouts again, as `timedOut`.
     pub(super) fn report(&self, prepared: &[(String, Prepared)], on_row: &(dyn Fn(Value) + Sync)) {
         let projections = self.projections.lock().unwrap();
-        for (id, definition) in prepared {
+        for (id, _) in prepared {
             let Some(projection) = projections.get(id).filter(|projection| projection.stopped) else {
                 continue;
             };
             let skipped = projection.skipped.len();
             on_row(json!({
                 "projection": id, "status": "timedOut",
-                "requiresTrust": crate::extractors::requires_trust(&definition.definition),
+                // Deprecated and always false (deprecations: list-requires-trust).
+                "requiresTrust": false,
                 "timeouts": projection.revisions.len(), "skipped": skipped,
                 "error": format!(
                     "It timed out on {CONSECUTIVE_TIMEOUTS} consecutive revisions, so its other {skipped} {} skipped. The first: {}",

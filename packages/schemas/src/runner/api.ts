@@ -39,7 +39,11 @@ export const SweepChangeSchema = Type.Object({
 export const SweepProjectionSchema = Type.Object({
   projection: Type.String(),
   status: Type.Enum(['ready', 'trust', 'failed', 'blocked']),
-  requiresTrust: Type.Optional(Type.Boolean()),
+  requiresTrust: Type.Optional(
+    Type.Boolean({
+      description: "Always false: every command but `projections pr` runs projections' code (deprecations: list-requires-trust).",
+    }),
+  ),
   error: Type.Optional(Type.String()),
   needs: Type.Optional(
     Type.Array(
@@ -123,8 +127,10 @@ export const ExploreCandidateSchema = Type.Object({
   extractor: Type.String(),
   schema: Type.String(),
   renderer: Type.String(),
-  requiresTrust: Type.Boolean(),
-  prepares: Type.Optional(Type.Array(Type.String(), {description: "The environment's prepare steps it runs, which need `--trust`."})),
+  requiresTrust: Type.Boolean({
+    description: "Always false: every command but `projections pr` runs projections' code (deprecations: list-requires-trust).",
+  }),
+  prepares: Type.Optional(Type.Array(Type.String(), {description: "The environment's prepare steps it runs, which run repository code."})),
   timeoutMs: Type.Optional(
     Type.Integer({
       minimum: 1,
@@ -383,11 +389,13 @@ export const PullPairResponseSchema = Type.Object({before: Type.String(), after:
 /** What using a listed definition requires, by its `id`, and what its custom renderer offers. */
 export const DefinitionPolicySchema = Type.Object({
   id: Type.String(),
-  requiresTrust: Type.Boolean({description: 'Whether its extractor runs repository code.'}),
-  rendererRequiresTrust: Type.Boolean({description: 'Whether its custom renderer needs explicit trust.'}),
-  rendererDevServer: Type.Optional(
-    Type.String({description: "The working tree's custom renderer's development server, offered only with `--trust`."}),
-  ),
+  requiresTrust: Type.Boolean({
+    description: "Always false: every command but `projections pr` runs projections' code (deprecations: list-requires-trust).",
+  }),
+  rendererRequiresTrust: Type.Boolean({
+    description: "Always false: every command but `projections pr` runs projections' code (deprecations: list-requires-trust).",
+  }),
+  rendererDevServer: Type.Optional(Type.String({description: "The working tree's custom renderer's development server."})),
   scenarios: Type.Optional(Type.String({description: "Its renderer package's sample scenarios file, relative to the repository."})),
   rendererUnavailable: Type.Optional(
     Type.String({

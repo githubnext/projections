@@ -573,7 +573,7 @@
         "more": 0,
         "remedy": "held"
       },
-      "english": "Approximate: dependencies were borrowed from the working tree, whose lockfiles differ from this commit's (package-lock.json, web/package-lock.json). Run without --hold-extractor, with --trust and --remote, to install this commit's own, or declare prepare steps in .github/projections/environment.json so a workspace installs this commit's own."
+      "english": "Approximate: dependencies were borrowed from the working tree, whose lockfiles differ from this commit's (package-lock.json, web/package-lock.json). Run without --hold-extractor, with --remote, to install this commit's own, or declare prepare steps in .github/projections/environment.json so a workspace installs this commit's own."
     },
     {
       "id": "cli.dependencies-borrowed",

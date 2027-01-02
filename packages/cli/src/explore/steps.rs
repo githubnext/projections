@@ -1,13 +1,12 @@
-//! Which of the environment's prepare steps a proposal runs: those of its own ecosystem, when explore can tell, and
-//! whether it then needs `--trust` for them.
+//! Which of the environment's prepare steps a proposal runs: those of its own ecosystem, when explore can tell.
 
 use crate::environment::Step;
 use serde_json::{Value, json};
 use std::path::Path;
 
 /// For each candidate whose extractor reads a checkout, given the prepare steps the project's environment declares:
-/// the steps it runs, in `execution.prepare` when explore can tell that only some apply, and in `prepares`, with
-/// `requiresTrust`, since they run repository code. A built-in that only reads files runs none.
+/// the steps it runs, in `execution.prepare` when explore can tell that only some apply, and in `prepares`, since they
+/// run repository code. A built-in that only reads files runs none.
 pub(super) fn scope(root: &Path, candidates: &mut [Value]) {
     let steps = super::typescript::prepare_steps(&crate::project::directory(root));
     if steps.is_empty() {
@@ -31,7 +30,6 @@ pub(super) fn scope(root: &Path, candidates: &mut [Value]) {
             .map(|step| step.id.as_str())
             .collect();
         if !ids.is_empty() {
-            candidate["requiresTrust"] = json!(true);
             candidate["prepares"] = json!(ids);
         }
     }
@@ -107,7 +105,7 @@ mod tests {
     }
 
     #[test]
-    fn a_proposal_runs_its_own_ecosystems_prepare_steps_and_needs_trust_for_them() {
+    fn a_proposal_runs_its_own_ecosystems_prepare_steps() {
         let root = tempfile::tempdir().unwrap();
         // Without prepare steps, nothing changes.
         let mut found = candidates();
@@ -122,12 +120,9 @@ mod tests {
         let mut found = candidates();
         super::scope(root.path(), &mut found);
         assert!(found[0]["definition"]["execution"].is_null(), "{}", found[0]);
-        assert_eq!(
-            (&found[0]["requiresTrust"], &found[0]["prepares"]),
-            (&json!(true), &json!(["install", "build"]))
-        );
+        assert_eq!(found[0]["prepares"], json!(["install", "build"]));
         assert_eq!(found[1]["definition"]["execution"]["prepare"], json!([]));
-        assert_eq!((&found[1]["requiresTrust"], found[1].get("prepares")), (&json!(false), None));
+        assert_eq!(found[1].get("prepares"), None);
         // A files-only built-in runs none either way.
         assert_eq!(found[2], candidates()[2]);
         // A Python step too: each runs its own.

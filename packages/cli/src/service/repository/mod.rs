@@ -30,7 +30,7 @@ pub(super) async fn run_comparator_tests(state: &Arc<ServiceState>, request: Req
     if input.update && !state.trust {
         return Err(HttpError::new(
             StatusCode::FORBIDDEN,
-            "Updating snapshots writes repository files: start with --trust",
+            "Updating snapshots writes repository files, which this server never does",
         ));
     }
     let results = blocking_runner(state, move |runner| crate::comparator_tests::run(&runner, &input)).await?;
@@ -70,7 +70,7 @@ pub(super) async fn save_definition(state: &Arc<ServiceState>, request: Request)
     if !dry_run && !state.trust {
         return Err(HttpError::new(
             StatusCode::FORBIDDEN,
-            "Saving to a definition writes repository files: it needs --trust (in VS Code, a trusted workspace)",
+            "Saving to a definition writes repository files, which this server never does",
         ));
     }
     let expected = body["digest"].as_str().map(str::to_owned);
@@ -129,7 +129,7 @@ pub(super) async fn definitions(state: &Arc<ServiceState>, query: Option<&str>) 
                     policy["id"] = definition["id"].clone();
                     // The working tree's custom renderer, from its development
                     // server when one runs. Like the bundle, what it serves is
-                    // repository code, so it is offered only with --trust.
+                    // repository code, so it is offered only to a runner that runs projections' code.
                     let package = (reference == "working-tree")
                         .then(|| crate::dev_server::package(&runner.repo, definition))
                         .flatten();

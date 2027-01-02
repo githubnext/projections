@@ -10,7 +10,7 @@ use std::fmt::Write as _;
 
 use serde_json::{Value, json};
 
-use super::{Answer, Failure, OnDrop, Outcome, POLL, TRUST_HINT, encode, get, plural, post, text};
+use super::{Answer, Failure, OnDrop, Outcome, POLL, UNTRUSTED, encode, get, plural, post, text};
 use crate::service::Service;
 
 pub(super) use compare::compare;
@@ -84,21 +84,24 @@ pub(super) async fn list_projections(service: &Service, input: &Value) -> Answer
             part_text("renderer", &definition["renderer"]),
             part_text("comparator", &definition["comparator"]),
         );
-        let requires_trust = policy["requiresTrust"] == true;
-        let renderer_trust = policy["rendererRequiresTrust"] == true;
         let _ = writeln!(
             out,
             "- {id}: {title}. Extractor {extractor}; renderer {renderer}; comparator {comparator}{}{}",
-            if requires_trust {
-                "; runs repository code (needs trust)"
+            if crate::extractors::requires_trust(definition) {
+                "; runs repository code"
             } else {
                 ""
             },
-            if renderer_trust { "; custom renderer (needs trust)" } else { "" }
+            if crate::runtime::Runner::renderer_requires_trust(definition) {
+                "; custom renderer"
+            } else {
+                ""
+            }
         );
+        // `requiresTrust` and `rendererRequiresTrust` are deprecated and always false, as the service's policies are.
         projections.push(json!({"id": id, "title": title, "extractor": definition["extractor"],
             "renderer": definition["renderer"], "comparator": definition["comparator"],
-            "requiresTrust": requires_trust, "rendererRequiresTrust": renderer_trust}));
+            "requiresTrust": policy["requiresTrust"] == true, "rendererRequiresTrust": policy["rendererRequiresTrust"] == true}));
     }
     let invalid: Vec<&Value> = body["invalid"].as_array().into_iter().flatten().collect();
     if !invalid.is_empty() {
@@ -123,11 +126,8 @@ pub(super) async fn list_projections(service: &Service, input: &Value) -> Answer
         );
     }
     let authorized = body["executionAuthorized"] == true;
-    if !authorized && projections.iter().any(|item| item["requiresTrust"] == true) {
-        let _ = writeln!(
-            out,
-            "Repository code doesn't run here, so projections that need trust can't extract. {TRUST_HINT}."
-        );
+    if !authorized && definitions.iter().any(|definition| crate::extractors::requires_trust(definition)) {
+        let _ = writeln!(out, "{UNTRUSTED}, so projections that run repository code can't extract here.");
     }
     Ok(Outcome::new(
         out,
@@ -173,7 +173,7 @@ pub(super) async fn run_job(service: &Service, body: &Value) -> Result<Value, Fa
             status => {
                 cancel.disarm();
                 let diagnostic = &job["diagnostics"][0];
-                let mut message = diagnostic["message"]
+                let message = diagnostic["message"]
                     .as_str()
                     .unwrap_or(if status == "canceled" {
                         "The job was canceled"
@@ -181,9 +181,6 @@ pub(super) async fn run_job(service: &Service, body: &Value) -> Result<Value, Fa
                         "The job failed"
                     })
                     .to_owned();
-                if diagnostic["code"] == "TRUST_REQUIRED" {
-                    let _ = write!(message, ". {TRUST_HINT}.");
-                }
                 return Err(Failure(message));
             }
         }

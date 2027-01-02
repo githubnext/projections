@@ -92,7 +92,9 @@ export async function verifyGhExtension({source, fixture, binary, repo, revision
     // How and when it ran differ: HEAD has moved past the revision, so it is materialized rather than extracted in place.
     const stable = ({provenance: {execution, limitations, limitationEntries, ...provenance}, ...document}) => ({...document, provenance})
     assert.deepEqual(stable(JSON.parse(collection.stdout)), stable(snapshot))
-    await assert.rejects(invoke('gh', ['projections', 'show', revision, '-p', 'services-node'], repo), /--trust/u)
+    // Without --trust it runs all the same, as a test runner runs tests.
+    const plain = await invoke('gh', ['projections', 'show', revision, '-p', 'services-node', '--json'], repo)
+    assert.deepEqual(stable(JSON.parse(plain.stdout)), stable(snapshot))
     const output = 'gh snapshot with spaces.json'
     await invoke('gh', ['projections', 'show', revision, '-p', 'services-node', '--trust', '--output', output], repo)
     assert.equal(JSON.parse(await readFile(path.join(repo, output), 'utf8')).digest, snapshot.digest)

@@ -1335,7 +1335,7 @@ fn importing_an_unbuilt_package_of_the_repository_needs_a_build() {
             "its sources import @acme/core, a package of this repository whose entry point isn't committed ",
             "(packages/core/dist/index.d.ts is build output): every revision a sweep or comparison reads needs ",
             "packages/core built first, so declare a prepare step that builds it in .github/projections/environment.json, ",
-            "which runs in each revision's workspace (with --trust), or map @acme/core to its sources with ",
+            "which runs in each revision's workspace, or map @acme/core to its sources with ",
             "compilerOptions.paths in packages/sdk/tsconfig.json"
         )}])
     );
@@ -1476,7 +1476,7 @@ fn a_tsconfig_types_entry_reaching_an_unbuilt_package_of_the_repository_needs_a_
             "compilerOptions.types in packages/test-utils/tsconfig.json names @acme/types/globals, of @acme/types, a package ",
             "of this repository whose type definitions aren't committed (packages/types/dist/globals.d.ts is build output): ",
             "every revision a sweep or comparison reads needs packages/types built first, so declare a prepare step that ",
-            "builds it in .github/projections/environment.json, which runs in each revision's workspace (with --trust); ",
+            "builds it in .github/projections/environment.json, which runs in each revision's workspace; ",
             "compilerOptions.paths doesn't map a types entry"
         )}])
     );
@@ -1594,7 +1594,7 @@ fn what_a_failed_extraction_couldnt_find_is_build_output_by_the_same_rule() {
         |files: &[String], missing: &[Missing<'_>]| builds::unbuilt_output(root.path(), files, missing).map(|unbuilt| unbuilt.note());
     let built = |file: &str, name: &str, directory: &str| {
         format!(
-            "{file} is build output of {name}, a package of this repository, and isn't built here: no install makes it, so declare a prepare step that builds {directory} in .github/projections/environment.json, which runs in each revision's workspace (with --trust)."
+            "{file} is build output of {name}, a package of this repository, and isn't built here: no install makes it, so declare a prepare step that builds {directory} in .github/projections/environment.json, which runs in each revision's workspace."
         )
     };
     let core = |file: &str| Some(built(file, "@acme/core", "packages/core"));

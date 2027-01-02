@@ -198,11 +198,17 @@ async fn read_only_tools_answer_from_the_repository() {
     assert!(
         listed
             .text
-            .contains("comparator custom tools/priority.comparator.yaml; runs repository code (needs trust)"),
+            .contains("comparator custom tools/priority.comparator.yaml; runs repository code"),
         "{}",
         listed.text
     );
-    assert!(listed.text.contains("Repository code doesn't run here"), "{}", listed.text);
+    assert!(
+        listed
+            .text
+            .contains("This server runs no repository code and writes no repository files, so projections that run repository code can't extract here."),
+        "{}",
+        listed.text
+    );
     assert_eq!(listed.structured["projections"].as_array().unwrap().len(), 2);
     // Built-ins that apply but aren't adopted are named after the repository's own.
     assert!(
@@ -243,7 +249,7 @@ async fn read_only_tools_answer_from_the_repository() {
     )
     .await;
     assert!(refused.error);
-    assert!(refused.text.contains("needs trust"), "{}", refused.text);
+    assert!(refused.text.contains("--trust is required"), "{}", refused.text);
     let invalid = call(&service, "compare", json!({"projection": "map", "after": "HEAD"})).await;
     assert!(invalid.error && invalid.text.contains("Give before too"), "{}", invalid.text);
     let unknown = call(&service, "compare", json!({"projection": "map", "pair": 1})).await;
@@ -364,7 +370,7 @@ async fn writes_preview_then_confirm_and_refuse_a_stale_preview() {
         "{}",
         preview.text
     );
-    assert!(preview.text.contains("Writing it needs trust"), "{}", preview.text);
+    assert!(preview.text.contains("This server runs no repository code"), "{}", preview.text);
     let token = preview.structured["confirm"].as_str().unwrap().to_owned();
     assert!(preview.text.contains(&format!("confirm: \"{token}\"")), "{}", preview.text);
     let refused = call(
@@ -373,7 +379,11 @@ async fn writes_preview_then_confirm_and_refuse_a_stale_preview() {
         json!({"projection": "map", "renderer": "dag", "confirm": token}),
     )
     .await;
-    assert!(refused.error && refused.text.contains("--trust"), "{}", refused.text);
+    assert!(
+        refused.error && refused.text.contains("which this server never does"),
+        "{}",
+        refused.text
+    );
     assert!(fs::read_to_string(&definition).unwrap().contains("\"graph\""));
     untrusted.close().await;
 
@@ -511,7 +521,11 @@ async fn prepare_runs_the_environment_through_the_service_and_environment_report
     git(&root, &["commit", "--quiet", "-m", "Environment"]);
     let untrusted = service(&root, false, false).await;
     let refused = call(&untrusted, "prepare", json!({})).await;
-    assert!(refused.error && refused.text.contains("trust"), "{}", refused.text);
+    assert!(
+        refused.error && refused.text.contains("which this server never runs"),
+        "{}",
+        refused.text
+    );
     untrusted.close().await;
 
     let service = service(&root, true, false).await;

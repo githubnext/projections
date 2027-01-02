@@ -2301,11 +2301,10 @@ fn the_card_frame_is_transparent_outside_its_corners_unless_matted() {
     );
 }
 
-/// A definition's custom renderer is served from its definition revision, under
-/// the same trust rule as `inspect`: every custom renderer needs --trust, the
-/// default branch's included.
+/// A definition's custom renderer is served from its definition revision, and runs without a flag, as a test runner
+/// runs tests: the default branch's, a pull request's and a saved document's alike.
 #[test]
-fn custom_renderers_run_from_their_revision_and_others_need_trust() {
+fn custom_renderers_run_from_their_revision() {
     let Some(browser) = prerequisites("snapshot custom renderers") else {
         return;
     };
@@ -2353,36 +2352,26 @@ fn custom_renderers_run_from_their_revision_and_others_need_trust() {
         succeeded(&result);
         (fs::read(file(name)).unwrap(), String::from_utf8_lossy(&result.stderr).into_owned())
     };
-    // The default branch's own renderer is repository code too.
-    let (_, notes) = run("merged-withheld.png", &["show", &custom, "-p", "files"]);
-    assert!(notes.contains("needs --trust"), "{notes}");
-    let (own, notes) = run("custom.png", &["show", &custom, "-p", "files", "--trust"]);
+    // The default branch's own renderer, and the pull request's, each from its revision.
+    let (own, notes) = run("custom.png", &["show", &custom, "-p", "files"]);
     assert!(!notes.contains("note:"), "{notes}");
-    let (withheld, notes) = run("withheld.png", &["show", &side, "-p", "files"]);
-    assert!(notes.contains("needs --trust"), "{notes}");
-    let (trusted, notes) = run("trusted.png", &["show", &side, "-p", "files", "--trust"]);
+    let (changed, notes) = run("changed.png", &["show", &side, "-p", "files"]);
     assert!(!notes.contains("note:"), "{notes}");
-    assert_ne!(own, withheld, "the custom renderer did not run");
-    assert_ne!(trusted, withheld, "the trusted renderer did not run");
-    assert_ne!(trusted, own);
-    // Checked out, the pull request's head is HEAD and the working tree; its renderer still needs trust.
+    assert_ne!(changed, own, "each revision's renderer draws its own");
+    // Checked out, the pull request's head is HEAD and the working tree.
     git(path, &["checkout", "--quiet", &side]);
-    let (_, notes) = run("checked-out.png", &["show", "-p", "files"]);
-    assert!(notes.contains("needs --trust"), "{notes}");
-    // A saved document draws with the custom renderer only with --trust.
+    let (checked_out, notes) = run("checked-out.png", &["show", "-p", "files"]);
+    assert!(!notes.contains("note:"), "{notes}");
+    assert_eq!(checked_out, changed);
+    // A saved document draws with the custom renderer too.
     let saved = output.path().join("saved.json");
     let extraction = cli(path, &browser, &["show", "-p", "files", "--json"]);
     succeeded(&extraction);
     fs::write(&saved, &extraction.stdout).unwrap();
     let saved = saved.to_string_lossy().into_owned();
-    let (saved_withheld, notes) = run("saved.png", &["show", "--from", &saved]);
-    assert!(notes.contains("needs --trust"), "{notes}");
-    let (saved_trusted, notes) = run("saved-trusted.png", &["show", "--from", &saved, "--trust"]);
+    let (drawn, notes) = run("saved.png", &["show", "--from", &saved]);
     assert!(!notes.contains("note:"), "{notes}");
-    assert_ne!(
-        saved_trusted, saved_withheld,
-        "the trusted renderer did not draw the saved document"
-    );
+    assert_eq!(drawn, changed, "the custom renderer draws the saved document");
 }
 
 /// The data an exported page holds, as the CLI wrote it.
@@ -2416,11 +2405,10 @@ fn exported(page: &Path) -> (Option<String>, Vec<String>) {
     (custom, names)
 }
 
-/// `--html` holds a custom renderer under the same trust rule as `--png`: without --trust it is left out, with a note,
-/// for the built-in renderer of its schema, the default branch's included, and held with it; and
-/// `--definition-revision` picks the renderer of the definition that applied. Writing a page runs no browser.
+/// `--html` holds a custom renderer, as `--png` draws with it, each revision's own, and `--definition-revision` picks
+/// the renderer of the definition that applied. Writing a page runs no browser.
 #[test]
-fn html_pages_hold_custom_renderers_under_the_trust_rule() {
+fn html_pages_hold_custom_renderers() {
     if !assets().join("renderers/index.json").is_file() {
         assert!(std::env::var_os("CI").is_none(), "build the Inspector client first (npm run build)");
         eprintln!("skipping html pages: the Inspector client is not built (npm run build -w @githubnext/projections-inspector)");
@@ -2472,9 +2460,6 @@ fn html_pages_hold_custom_renderers_under_the_trust_rule() {
             .is_some_and(|html| html.contains(&format!("content=\"{version}\"")))
     };
     let ((custom, _), notes) = export("merged.html", &["show", &merged, "-p", "files"]);
-    assert!(notes.contains("needs --trust"), "{notes}");
-    assert!(custom.is_none(), "the default branch's renderer needs --trust too");
-    let ((custom, _), notes) = export("merged-trusted.html", &["show", &merged, "-p", "files", "--trust"]);
     assert!(!notes.contains("note:"), "{notes}");
     assert!(marked(&custom, "merged"));
     // The custom renderer, built with the same fonts as the page script, names them rather than holding a second copy.
@@ -2488,22 +2473,18 @@ fn html_pages_hold_custom_renderers_under_the_trust_rule() {
         "the custom renderer holds no second copy of the page script's fonts"
     );
     assert_eq!(
-        export_data(&output.path().join("merged-trusted.html"))["customFontsShared"],
+        export_data(&output.path().join("merged.html"))["customFontsShared"],
         true,
         "the page puts the fonts back in it"
     );
-    let ((custom, builtins), notes) = export("withheld.html", &["show", &changed, "-p", "files"]);
-    assert!(notes.contains("needs --trust"), "{notes}");
-    assert!(custom.is_none(), "a changed renderer is left out without --trust");
-    assert_eq!(builtins, ["graph"], "the built-in renderer for its schema (graph/v0) draws instead");
-    let ((custom, builtins), notes) = export("trusted.html", &["show", &changed, "-p", "files", "--trust"]);
+    let ((custom, builtins), notes) = export("changed.html", &["show", &changed, "-p", "files"]);
     assert!(!notes.contains("note:"), "{notes}");
     assert!(marked(&custom, "changed"));
     // A custom renderer may present any built-in one, so the page holds them all.
     assert!(builtins.len() > 1, "{builtins:?}");
     let ((custom, _), _) = export(
         "definition.html",
-        &["show", &merged, "-p", "files", "--definition-revision", &changed, "--trust"],
+        &["show", &merged, "-p", "files", "--definition-revision", &changed],
     );
     assert!(marked(&custom, "changed"), "the renderer of the definition that applied");
 }
@@ -2535,7 +2516,7 @@ fn a_pr_artifact_of_a_custom_renderer_opens_on_its_loading_indicator_without_a_b
     git(path, &["commit", "--quiet", "-m", "a file"]);
     let output = tempfile::tempdir().unwrap();
     let browser = output.path().join("no-browser");
-    for (name, trust) in [("untrusted.html", &[][..]), ("trusted.html", &["--trust"][..])] {
+    for (name, trust) in [("plain.html", &[][..]), ("flagged.html", &["--trust"][..])] {
         let page = output.path().join(name);
         let result = cli(
             path,
@@ -2555,11 +2536,7 @@ fn a_pr_artifact_of_a_custom_renderer_opens_on_its_loading_indicator_without_a_b
         }
         assert_eq!(stderr.contains(oversize), html.len() > 1_048_576, "{stderr}");
         let (custom, _) = exported(&page);
-        assert_eq!(
-            custom.is_some(),
-            !trust.is_empty(),
-            "{name} holds its custom renderer only with --trust"
-        );
+        assert!(custom.is_some(), "{name} holds its custom renderer, with --trust or without");
         assert_eq!(html.matches("data:image/png;base64,").count(), 0, "{name} holds no still");
         assert!(html.contains("Loading projection…"), "{name} opens on its loading indicator");
     }
@@ -2615,7 +2592,7 @@ fn a_saved_document_draws_its_custom_renderer_without_its_revision() {
         );
         (result, fs::read(&file).ok())
     };
-    let (result, own) = draw(path, "own.png", &["--trust"]);
+    let (result, own) = draw(path, "own.png", &[]);
     succeeded(&result);
     let own = own.unwrap();
 
@@ -2629,7 +2606,7 @@ fn a_saved_document_draws_its_custom_renderer_without_its_revision() {
         serde_json::to_vec(&definition).unwrap(),
     )
     .unwrap();
-    let (result, replayed) = draw(replay.path(), "replayed.png", &["--trust"]);
+    let (result, replayed) = draw(replay.path(), "replayed.png", &[]);
     succeeded(&result);
     assert!(
         !String::from_utf8_lossy(&result.stderr).contains("note:"),
@@ -2666,17 +2643,14 @@ fn a_saved_document_draws_its_custom_renderer_without_its_revision() {
         panic!("the projections folder beside the documents didn't draw: {difference}");
     }
 
-    // Nowhere to be found: with --trust it says so at once; without, the built-in renderer draws and says why.
+    // Nowhere to be found: it says so at once.
     let empty = tempfile::tempdir().unwrap();
     let started = std::time::Instant::now();
-    let (result, _) = draw(empty.path(), "missing.png", &["--trust"]);
+    let (result, _) = draw(empty.path(), "missing.png", &[]);
     assert!(!result.status.success());
     let error = String::from_utf8_lossy(&result.stderr);
     assert!(error.contains("--projections DIR"), "{error}");
     assert!(started.elapsed() < Duration::from_secs(10), "it waited for the renderer frame");
-    let (result, _) = draw(empty.path(), "withheld.png", &[]);
-    succeeded(&result);
-    assert!(String::from_utf8_lossy(&result.stderr).contains("built-in renderer"));
 }
 
 /// The WebSocket transport Windows uses also works on Unix, and both give the same image.

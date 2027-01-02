@@ -128,7 +128,7 @@ test('serve --stdio answers the Inspector API as JSON-RPC, notifies changes and 
     protocol: 1,
     version: initialized.result.version,
     repository: await realpath(root),
-    trusted: false,
+    trusted: true,
     explore: true,
     mode: 'repository',
   })
@@ -138,7 +138,7 @@ test('serve --stdio answers the Inspector API as JSON-RPC, notifies changes and 
   assert.match(definitions.contentType, /^application\/json/u)
   const ids = definitions.body.definitions.map(definition => definition.id)
   assert.ok(ids.includes('prisma-schema') && !ids.includes('services-node'), ids.join(','))
-  assert.equal(definitions.body.executionAuthorized, false)
+  assert.equal(definitions.body.executionAuthorized, true)
   const revisions = await backend.request('GET', '/api/revisions?limit=5')
   assert.deepEqual(
     revisions.body.revisions.map(revision => revision.commit),
@@ -200,9 +200,10 @@ test('serve --stdio answers the Inspector API as JSON-RPC, notifies changes and 
   await assert.rejects(access(path.join(root, '.github/projections/prisma-schema/projection.json')))
   const stale = await backend.request('POST', '/api/adopt', {projections: ['prisma-schema'], digest: 'sha256:0', bookmarks: 0})
   assert.equal(stale.status, 409)
-  // Saving a definition still needs --trust.
+  // Saving a definition needs its preview's digest.
   const save = await backend.request('POST', '/api/definition', {projectionId: 'prisma-schema', parts: {}, digest: 'x'})
-  assert.equal(save.status, 403)
+  assert.notEqual(save.status, 200)
+  assert.notEqual(save.status, 403)
 
   // A long poll of /api/changes is cancelled at once.
   const generation = (await backend.request('GET', '/api/changes?since=0')).body.generation
@@ -240,7 +241,7 @@ test('serve --stdio answers the Inspector API as JSON-RPC, notifies changes and 
   assert.deepEqual(backend.invalid, [])
 })
 
-test('serve --stdio stops on shutdown and exit, honors --trust, and requires --stdio', async t => {
+test('serve --stdio stops on shutdown and exit, accepts --trust, and requires --stdio', async t => {
   const {root} = await fixture(t)
   // A Prisma schema, which explore proposes, with the project's Prisma installed.
   await installPrisma(root)
@@ -299,21 +300,18 @@ test('serve --stdio stops on shutdown and exit, honors --trust, and requires --s
 })
 
 test(
-  'without --trust or an explore session, writes and repository code are refused; SIGTERM stops it',
+  "a repository's service runs its projections' code without --trust, as a test runner runs tests; SIGTERM stops it",
   {skip: process.platform === 'win32' && 'Windows has no SIGTERM: Node ends the process outright, so a graceful stop cannot be observed'},
   async t => {
     const {root} = await fixture(t)
     const backend = serve(t, root)
     assert.equal((await backend.call('initialize').reply).result.explore, false)
-    const adopt = await backend.request('POST', '/api/adopt', {projections: ['repository-map'], digest: 'sha256:0'})
-    assert.equal(adopt.status, 403)
-    assert.match(JSON.stringify(adopt.body), /explore session/u)
     const job = await backend.request('POST', '/api/jobs', {projectionId: 'services-node', before: 'HEAD'})
-    const refused = await poll(
+    const finished = await poll(
       () => backend.request('GET', `/api/jobs/${job.body.id}`),
       latest => latest.body.status !== 'running',
     )
-    assert.equal(refused.body.diagnostics[0].code, 'TRUST_REQUIRED')
+    assert.equal(finished.body.status, 'completed', JSON.stringify(finished.body))
     backend.child.kill('SIGTERM')
     const [code] = await once(backend.child, 'exit')
     assert.equal(code, 0)
@@ -390,12 +388,4 @@ test('serve --stdio presents a saved document, or renderer scenarios with their 
   fixtures.child.stdin.end()
   assert.equal((await fixtures.exited).code, 0)
   assert.deepEqual([...document.invalid, ...fixtures.invalid], [])
-  await assert.rejects(
-    runBounded(executable, ['serve', '--stdio', '--trust', '--document', saved], {
-      label: 'serve',
-      cwd: root,
-      env: executionEnvironment(process.env),
-    }),
-    /cannot be used with/u,
-  )
 })

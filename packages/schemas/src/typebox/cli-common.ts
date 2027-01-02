@@ -63,15 +63,21 @@ export const CliErrorReportSchema = define(
   'report',
   Closed(
     {
-      code: Type.Enum([
-        'TRUST_REQUIRED',
-        'INSTALL_NEEDS_NETWORK',
-        'EXTRACTOR_FAILED',
-        'INVALID_EXTRACTION',
-        'INVALID_INPUT',
-        'INVALID_DEFINITION',
-        'ERROR',
-      ]),
+      code: Type.Enum(
+        [
+          'TRUST_REQUIRED',
+          'INSTALL_NEEDS_NETWORK',
+          'EXTRACTOR_FAILED',
+          'INVALID_EXTRACTION',
+          'INVALID_INPUT',
+          'INVALID_DEFINITION',
+          'ERROR',
+        ],
+        {
+          description:
+            "What failed. `TRUST_REQUIRED` comes only from `projections pr`, which runs no repository code: every other command runs projections' code, as a test runner runs tests.",
+        },
+      ),
       message: Type.String(),
       hint: Type.Optional(Type.String({description: 'What to do next.'})),
       diagnostics: Type.Array(CliDiagnosticSchema),

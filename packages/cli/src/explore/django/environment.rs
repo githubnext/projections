@@ -66,7 +66,7 @@ pub(super) fn prepare(definition: &mut Value, root: &Path, files: &[String]) -> 
         Some(steps) => {
             let list = Value::from(steps.clone());
             need["message"] = json!(format!(
-                "it imports the project, so every revision a sweep or comparison reads needs Python with the project's dependencies, and no prepare step installs them: add to {file}'s prepare, which runs in each revision's workspace (with --trust), steps such as {list}"
+                "it imports the project, so every revision a sweep or comparison reads needs Python with the project's dependencies, and no prepare step installs them: add to {file}'s prepare, which runs in each revision's workspace, steps such as {list}"
             ));
             // `prepare` holds the step when one is enough; `steps` lists them all, in order.
             if let [step] = steps.as_slice() {
@@ -76,7 +76,7 @@ pub(super) fn prepare(definition: &mut Value, root: &Path, files: &[String]) -> 
         }
         None => {
             need["message"] = json!(format!(
-                "it imports the project, so every revision a sweep or comparison reads needs Python with the project's dependencies, and no prepare step installs them: add one to {file} that installs them into .venv, which runs in each revision's workspace (with --trust)"
+                "it imports the project, so every revision a sweep or comparison reads needs Python with the project's dependencies, and no prepare step installs them: add one to {file} that installs them into .venv, which runs in each revision's workspace"
             ));
         }
     }

@@ -367,10 +367,10 @@ fn built_in_parts_are_described() {
     );
     let all = describe_part(&json!({"part": "extractor"})).unwrap();
     assert!(all.text.contains("- prisma-schema:"), "{}", all.text);
-    // Trust is conditional on what a definition runs, in the reference docs' words.
+    // Whether it runs tools is conditional on what a definition asks for.
     assert!(
         all.text
-            .contains("(schema architecture/v0; needs trust when it runs ecosystem tools or repository code)"),
+            .contains("(schema architecture/v0; may run ecosystem tools or repository code)"),
         "{}",
         all.text
     );
@@ -378,7 +378,7 @@ fn built_in_parts_are_described() {
     assert!(
         kubernetes
             .text
-            .contains("Needs trust: when it runs ecosystem tools or repository code (the definition template below doesn't)."),
+            .contains("Runs ecosystem tools or repository code: when its inputs ask for them (the definition template below doesn't)."),
         "{}",
         kubernetes.text
     );

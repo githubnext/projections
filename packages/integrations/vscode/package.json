@@ -898,8 +898,8 @@
         "tags": [
           "projections"
         ],
-        "userDescription": "List the projections this repository defines (in .github/projections or .projections): each one's ID, title, extractor, renderer and comparator, whether it runs repository code (and so needs trust), and definition files that are invalid, with their errors; then the built-in projections that apply here but aren't adopted (explore describes them).",
-        "modelDescription": "List the projections this repository defines (in .github/projections or .projections): each one's ID, title, extractor, renderer and comparator, whether it runs repository code (and so needs trust), and definition files that are invalid, with their errors; then the built-in projections that apply here but aren't adopted (explore describes them). Call it first to learn the projection IDs the other tools take. Runs nothing.",
+        "userDescription": "List the projections this repository defines (in .github/projections or .projections): each one's ID, title, extractor, renderer and comparator, whether it runs repository code, and definition files that are invalid, with their errors; then the built-in projections that apply here but aren't adopted (explore describes them).",
+        "modelDescription": "List the projections this repository defines (in .github/projections or .projections): each one's ID, title, extractor, renderer and comparator, whether it runs repository code, and definition files that are invalid, with their errors; then the built-in projections that apply here but aren't adopted (explore describes them). Call it first to learn the projection IDs the other tools take. Runs nothing.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -928,7 +928,7 @@
           "projections"
         ],
         "userDescription": "Compare two revisions through one projection and summarize how the change reshapes that system: the steps in the order the change is told, each change (added, removed, modified, renamed, split or merged) with its label and summary, counts by status, and the comparator's classification, such as API compatibility levels (breaking, additive, compatible, unknown).",
-        "modelDescription": "Compare two revisions through one projection and summarize how the change reshapes that system: the steps in the order the change is told, each change (added, removed, modified, renamed, split or merged) with its label and summary, counts by status, and the comparator's classification, such as API compatibility levels (breaking, additive, compatible, unknown). Without before and after it compares the pair Projections suggests (a bookmark, the branch since the default branch, the last tag, the last commit, or uncommitted changes). Extracting runs the projection's extractor; one that is repository code needs trust. An omitted projection, before and after default to what the current view shows (current_view), and the result says which revisions it compared and where they came from: never present another comparison as the one on screen.",
+        "modelDescription": "Compare two revisions through one projection and summarize how the change reshapes that system: the steps in the order the change is told, each change (added, removed, modified, renamed, split or merged) with its label and summary, counts by status, and the comparator's classification, such as API compatibility levels (breaking, additive, compatible, unknown). Without before and after it compares the pair Projections suggests (a bookmark, the branch since the default branch, the last tag, the last commit, or uncommitted changes). Extracting runs the projection's extractor. An omitted projection, before and after default to what the current view shows (current_view), and the result says which revisions it compared and where they came from: never present another comparison as the one on screen.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -1012,7 +1012,7 @@
           "projections"
         ],
         "userDescription": "Try projections on the repository's recent changes (this branch's last first-parent commits, each merge or squash one change) and summarize, per projection, how many changes it showed something on (changed in N of M), the median size of those changes, and the changes it showed most on, plus the changes where several projections changed.",
-        "modelDescription": "Try projections on the repository's recent changes (this branch's last first-parent commits, each merge or squash one change) and summarize, per projection, how many changes it showed something on (changed in N of M), the median size of those changes, and the changes it showed most on, plus the changes where several projections changed. Use it to tell signal from noise before adopting or tuning. Defaults to every explore candidate and defined projection over the last 20 changes. Projections that run repository code are skipped without trust. It can take a minute.",
+        "modelDescription": "Try projections on the repository's recent changes (this branch's last first-parent commits, each merge or squash one change) and summarize, per projection, how many changes it showed something on (changed in N of M), the median size of those changes, and the changes it showed most on, plus the changes where several projections changed. Use it to tell signal from noise before adopting or tuning. Defaults to every explore candidate and defined projection over the last 20 changes. It can take a minute.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -1396,7 +1396,7 @@
           "projections"
         ],
         "userDescription": "Render a projection as a PNG image with its real renderer in a headless browser, as projections compare --png does, and return the image: to see what the person sees, or to check a renderer's output.",
-        "modelDescription": "Render a projection as a PNG image with its real renderer in a headless browser, as projections compare --png does, and return the image: to see what the person sees, or to check a renderer's output. Without arguments it renders what the current view shows (its projection, revisions or scenario, comparison mode, playback position, color mode and size), whether or not you can see the person's screen. Extracting runs the projection's extractor; one that is repository code needs trust. Needs Chrome, Chromium or Edge.",
+        "modelDescription": "Render a projection as a PNG image with its real renderer in a headless browser, as projections compare --png does, and return the image: to see what the person sees, or to check a renderer's output. Without arguments it renders what the current view shows (its projection, revisions or scenario, comparison mode, playback position, color mode and size), whether or not you can see the person's screen. Extracting runs the projection's extractor. Needs Chrome, Chromium or Edge.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -1526,7 +1526,7 @@
           "projections-onboarding"
         ],
         "userDescription": "Adopt explore candidates the person chose: write each one's definition to .github/projections/<id>/projection.json (never over a file) and bookmark the recent changes it showed most on when recent changes were last checked.",
-        "modelDescription": "Adopt explore candidates the person chose: write each one's definition to .github/projections/<id>/projection.json (never over a file) and bookmark the recent changes it showed most on when recent changes were last checked. Never adopt on your own. The first call previews the files; nothing is written until the write is confirmed. Writing needs trust once the repository defines projections of its own.",
+        "modelDescription": "Adopt explore candidates the person chose: write each one's definition to .github/projections/<id>/projection.json (never over a file) and bookmark the recent changes it showed most on when recent changes were last checked. Never adopt on your own. The first call previews the files; nothing is written until the write is confirmed.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -1570,7 +1570,7 @@
           "projections-write"
         ],
         "userDescription": "Change parts of a projection's definition file, keeping its other fields and their order: the extractor (a built-in ID, or {command, sources?}), the comparator ({options: {order: {by, direction?}}} for the default one, or a comparator file: \".github/projections/<id>/comparator.yaml\" or {file, sources?, options?}) or the renderer (a built-in name, or {bundle, sources?}); null removes an optional part.",
-        "modelDescription": "Change parts of a projection's definition file, keeping its other fields and their order: the extractor (a built-in ID, or {command, sources?}), the comparator ({options: {order: {by, direction?}}} for the default one, or a comparator file: \".github/projections/<id>/comparator.yaml\" or {file, sources?, options?}) or the renderer (a built-in name, or {bundle, sources?}); null removes an optional part. The first call validates the new definition and previews the diff; writing needs trust. An omitted projection defaults to the one the current view shows (current_view).",
+        "modelDescription": "Change parts of a projection's definition file, keeping its other fields and their order: the extractor (a built-in ID, or {command, sources?}), the comparator ({options: {order: {by, direction?}}} for the default one, or a comparator file: \".github/projections/<id>/comparator.yaml\" or {file, sources?, options?}) or the renderer (a built-in name, or {bundle, sources?}); null removes an optional part. The first call validates the new definition and previews the diff. An omitted projection defaults to the one the current view shows (current_view).",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {
@@ -1624,7 +1624,7 @@
           "projections-write"
         ],
         "userDescription": "Rewrite comparator tests' snapshots (never their expectations) to what the comparator produces now.",
-        "modelDescription": "Rewrite comparator tests' snapshots (never their expectations) to what the comparator produces now. The first call previews which snapshots differ and how; confirm only once the new output is right, since it becomes what the tests expect. Writing needs trust.",
+        "modelDescription": "Rewrite comparator tests' snapshots (never their expectations) to what the comparator produces now. The first call previews which snapshots differ and how; confirm only once the new output is right, since it becomes what the tests expect.",
         "inputSchema": {
           "additionalProperties": false,
           "properties": {

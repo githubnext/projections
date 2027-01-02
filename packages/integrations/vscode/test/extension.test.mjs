@@ -183,7 +183,7 @@ test(
     const logged = []
     const runner = await startRunner({executable: cli, repository: root, trust: false, log: line => logged.push(line)})
     t.after(() => runner.stop())
-    assert.equal(runner.info.trusted, false)
+    assert.equal(runner.info.trusted, true)
     assert.equal(runner.info.explore, true)
     const replies = []
     const bridge = createBridge(runner, reply => replies.push(reply))

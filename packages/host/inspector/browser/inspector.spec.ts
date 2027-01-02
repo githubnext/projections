@@ -314,7 +314,7 @@ test('real local Git extractions of a Before → After pair, in-browser comparis
   await expect(refField(page, 'After')).toHaveValue('HEAD')
   // Started with --trust, the page asks for nothing more: both sides are extracted by themselves and compared.
   await trust(page)
-  await expect(page.locator('.pi-trust-state')).toHaveAttribute('data-trust', 'granted')
+  await expect(page.locator('.pi-trust-state')).toHaveAttribute('data-trust', /granted|not-needed/u)
   await expect(page.getByRole('button', {name: 'Trust this repository', exact: true})).toHaveCount(0)
   await expect(page.locator('.ph[data-mode="comparison"]')).toBeVisible()
   await sidebar(page)
@@ -406,7 +406,7 @@ test("Definition from applies another revision's definition to both sides, extra
   await expect(page.locator('.ph[data-mode="comparison"]')).toBeVisible()
 })
 
-test('actual slow extractor is cancellable and untrusted startup cannot execute', async ({page, app}) => {
+test('actual slow extractor is cancellable, and runs without --trust', async ({page, app}) => {
   await page.goto(app.url)
   await chooseProjection(page, 'Slow extractor')
   await trust(page)
@@ -421,19 +421,11 @@ test('actual slow extractor is cancellable and untrusted startup cannot execute'
   await page.getByRole('button', {name: 'Cancel extraction', exact: true}).click()
   await expect(page.locator('[data-revision="working-tree"]')).toHaveAttribute('data-status', 'canceled')
   await expect(page.locator('.ph')).toHaveCount(0)
+  // Started without --trust, the backend runs the projection's code all the same, as a test runner runs tests.
   await page.goto(app.untrustedUrl)
   await chooseProjection(page, 'Slow extractor')
-  // Trust is the one thing needed, so the main view is the trust prompt: what would run, and how to allow it.
-  const prompt = page.getByRole('region', {name: 'Trust'})
-  await expect(prompt).toContainText('This projection runs repository code')
-  await expect(prompt.locator('code').first()).toHaveText('/bin/sh slow.sh')
-  await expect(prompt).toContainText('Execution is not authorized')
-  await expect(prompt).toContainText('trust the workspace')
-  await expect(prompt.locator('code', {hasText: '--trust'})).toBeVisible()
-  await expect(page.locator('.pi-titlebar').getByRole('status')).toContainText('Execution off')
-  await expect(page.getByRole('button', {name: 'Trust this repository', exact: true})).toHaveCount(0)
-  await sidebar(page)
-  await expect(page.getByRole('button', {name: 'Extract HEAD', exact: true})).toBeDisabled()
+  await expect(page.getByRole('region', {name: 'Trust'})).toHaveCount(0)
+  await expect(page.locator('.pi-empty')).toContainText(/Extracting HEAD(~1)?…/u)
 })
 
 test('Cancel pressed just as the next extraction starts cancels it, and nothing queued runs', async ({page, app}) => {
@@ -748,10 +740,6 @@ test('built-in extractors that run no repository code need no trust', async ({pa
   await sidebar(page)
   await expect(page.locator('[data-revision="HEAD~1"]')).toHaveAttribute('data-status', 'done')
   await expect(page.locator('[data-revision="HEAD"]')).toHaveAttribute('data-status', 'done')
-  await chooseProjection(page, 'Checkout architecture')
-  await expect(page.locator('.pi-trust-state')).toHaveAttribute('data-trust', 'unauthorized')
-  await sidebar(page)
-  await expect(page.getByRole('button', {name: 'Extract HEAD', exact: true})).toBeDisabled()
 })
 
 test('offline saved artifact uses strict Wasm validation and rejects forged or duplicate input', async ({page, app}) => {
@@ -1407,15 +1395,16 @@ test('the projection switcher: the centred document title, opened by a click or 
   await expect(trigger).toHaveAttribute('aria-label', switcherName('Repository files'))
 })
 
-test('without trust, the switcher marks the projections that need it', async ({page, app}) => {
+test('without --trust, the switcher marks no projection as needing it', async ({page, app}) => {
   await page.goto(app.untrustedUrl)
   await expect(switcher(page)).toBeEnabled()
   await switcher(page).click()
   const list = page.getByRole('listbox', {name: 'Projections'})
-  for (const id of ['architecture', 'broken', 'slow']) {
-    await expect(list.locator(`[data-projection="${id}"] .pi-dot`), id).toHaveText('Needs trust')
+  for (const id of ['architecture', 'broken', 'slow', 'files']) {
+    await expect(list.locator(`[data-projection="${id}"]`), id).toBeVisible()
+    await expect(list.locator(`[data-projection="${id}"]`), id).not.toHaveAttribute('data-status', 'trust')
   }
-  await expect(list.locator('[data-projection="files"]')).not.toHaveAttribute('data-status', 'trust')
+  await expect(list.getByText('Needs trust')).toHaveCount(0)
   await page.keyboard.press('Escape')
 })
 

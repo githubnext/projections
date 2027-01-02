@@ -10,7 +10,7 @@ import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {closing} from '../cli/src/lib/ci-rust-brackets.ts'
 import {itemEnd} from '../cli/src/lib/ci-rust-extent.ts'
-import {cfgAttributes} from '../cli/src/lib/ci-rust-tokens.ts'
+import {cfgAttributes} from '../cli/src/lib/ci-rust-attributes.ts'
 import {codeOnly} from './check-network.mjs'
 
 export const rule = 'processes/chokepoint'

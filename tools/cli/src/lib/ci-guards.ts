@@ -14,7 +14,7 @@ import {changedLines, type Range} from './ci-lines.ts'
 import {closing} from './ci-rust-brackets.ts'
 import {moduleFiles} from './ci-rust.ts'
 import {itemEnd} from './ci-rust-extent.ts'
-import {cfgAttributes} from './ci-rust-tokens.ts'
+import {cfgAttributes} from './ci-rust-attributes.ts'
 import {goBuildLines} from '../constants.ts'
 
 /** Names that make a `cfg` an OS guard, standing alone: not in a feature string such as "unix-sockets". */

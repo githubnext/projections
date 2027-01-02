@@ -230,3 +230,23 @@ fn a_script_composes_guarantees_as_every_sdk_does() {
         }
     }
 }
+
+#[test]
+fn a_script_s_stage_keeps_every_check_of_a_guarantee_the_built_in_gives() {
+    BUILTIN.set(vec![json!({"name": "b", "gives": ["p/guarantee/x"]})]);
+    let script = Script {
+        path: "conformance.star".to_owned(),
+        source: "load(\"@projections/conformance\", \"builtin\")\nload(\"@projections/sdk/extractor\", \"stage\")\n\ndef run(context):\n    pass\n\ndef pipeline(options, inputs):\n    return builtin.defaults().after(\"b\", stage(\"mine\", run, gives = [\"p/guarantee/x\"]))\n".to_owned(),
+    };
+    let (stages, _runtime) = compose(&script, &BINDING, &json!({}), &json!({})).unwrap();
+    // The built-in declares the guarantee twice, the first without a check: each check holds only once `b` is the
+    // latest stage to run.
+    let x = Guarantee::from_value("p/guarantee/x");
+    let known = [x.clone(), x.checked(|ran: &Vec<String>| ran.last().is_some_and(|last| last == "b"))];
+    let made = make_stages(stages, &known, |composed, _| Ok(recording(composed.name()))).unwrap();
+    let failure = pipeline::Pipeline::from(made).run(&mut Vec::new()).unwrap_err();
+    assert_eq!(
+        failure.to_string(),
+        "`mine` gives `p/guarantee/x`, which doesn't hold once it has run"
+    );
+}

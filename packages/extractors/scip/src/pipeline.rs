@@ -1,8 +1,9 @@
 //! Stages: the steps that turn a revision's SCIP index into the extraction. [`defaults`] is the `scip-file-references`
 //! built-in; an extension is the defaults with stages of its own put before or after a named one, or one replaced.
 
-use crate::{Database, Options, Source};
+use crate::{Database, Options, Source, reference_id};
 use projections_extractor_sdk::pipeline;
+use std::collections::HashSet;
 
 /// Reads the index `inputs.index` names, or runs `inputs.indexer` (with trust).
 pub const STAGE_INDEX: &str = "scip-file-references/index";
@@ -25,8 +26,8 @@ pub const GUARANTEE_DEFINITIONS_FOUND: &str = "scip-file-references/guarantee/de
 /// Once given, each file's connections to the files whose definitions it refers to are found ([`references`] gives
 /// it).
 pub const GUARANTEE_REFERENCES_FOUND: &str = "scip-file-references/guarantee/references-found";
-/// Once given, the connected files and their references are drawn ([`graph`] gives it, checked: there are as many
-/// relationships as connections, at least).
+/// Once given, the connected files and their references are drawn ([`graph`] gives it, checked: each connection's
+/// reference is drawn).
 pub const GUARANTEE_GRAPH_DRAWN: &str = "scip-file-references/guarantee/graph-drawn";
 
 /// The family of [`Database`]s, whatever context they borrow.
@@ -53,9 +54,21 @@ pub fn guarantees() -> Vec<Guarantee> {
         Guarantee::from_value(GUARANTEE_DOCUMENTS_READ),
         Guarantee::from_value(GUARANTEE_DEFINITIONS_FOUND),
         Guarantee::from_value(GUARANTEE_REFERENCES_FOUND),
-        Guarantee::from_value(GUARANTEE_GRAPH_DRAWN)
-            .checked(|database: &Database| database.relationships.len() >= database.connections.len()),
+        Guarantee::from_value(GUARANTEE_GRAPH_DRAWN).checked(drawn),
     ]
+}
+
+/// Whether each connection's reference, `references:<from>:<to>`, is drawn.
+fn drawn(database: &Database) -> bool {
+    let ids: HashSet<&str> = database
+        .relationships
+        .iter()
+        .filter_map(|relationship| relationship["id"].as_str())
+        .collect();
+    database
+        .connections
+        .keys()
+        .all(|(from, to)| ids.contains(reference_id(from, to).as_str()))
 }
 
 /// The built-in's guarantee whose value is `value`, with its check.
@@ -107,4 +120,31 @@ pub fn defaults(options: &Options) -> Pipeline {
         references(),
         graph(),
     ])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use projections_extractor_sdk::testing;
+    use serde_json::json;
+
+    /// Whether the guarantee `value` holds of `database`.
+    fn holds(value: &str, database: &mut Database) -> bool {
+        Stage::new("check", |_| Ok(())).gives(&guarantee(value)).run(database).is_ok()
+    }
+
+    #[test]
+    fn each_connection_s_own_reference_draws_the_graph() {
+        let root = tempfile::tempdir().unwrap();
+        let cx = testing::context(root.path(), json!({"id": "references", "extractor": "scip-file-references"}));
+        let mut database = Database::new(&cx);
+        database
+            .connections
+            .insert(("src/a.ts".to_owned(), "src/b.ts".to_owned()), crate::Connection::default());
+        // Another stage's relationship isn't the reference.
+        database.relationships.push(json!({"id": "owns:web:src/a.ts"}));
+        assert!(!holds(GUARANTEE_GRAPH_DRAWN, &mut database));
+        database.relationships.push(json!({"id": reference_id("src/a.ts", "src/b.ts")}));
+        assert!(holds(GUARANTEE_GRAPH_DRAWN, &mut database));
+    }
 }

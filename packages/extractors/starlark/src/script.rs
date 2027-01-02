@@ -6,7 +6,7 @@ use crate::constants::{
 };
 use crate::convert::literal_to_starlark;
 use crate::failure::{Code, failure, located};
-use crate::guarantees::{Declarations, Declared, stand_in};
+use crate::guarantees::{Declared, Declaring, stand_in};
 use crate::values::{BuiltinStage, Pipeline, Stage, declared, sdk_globals};
 use anyhow::{Result, anyhow};
 use projections_extractor_sdk::Diagnostic;
@@ -256,12 +256,12 @@ pub fn compose(script: &Script, binding: &Binding, options: &Json, inputs: &Json
         failed: Cell::new(false),
     };
     let globals = globals();
-    let declarations = Declarations((binding.declarations)());
+    // The built-in's stages a module makes give and need what the binding says, while the script composes.
+    let _declaring = Declaring::new((binding.declarations)());
     let frozen = Module::with_temp_heap(|module| -> Result<FrozenModule> {
         {
             let mut eval = Evaluator::new(&module);
             runtime.limit(&mut eval)?;
-            eval.extra = Some(&declarations);
             eval.set_loader(&loader);
             eval.enable_static_typechecking(true);
             let loaded = eval.eval_module(ast, &globals);
@@ -283,7 +283,6 @@ pub fn compose(script: &Script, binding: &Binding, options: &Json, inputs: &Json
         let arguments = [literal_to_starlark(heap, options), literal_to_starlark(heap, inputs)];
         let mut eval = Evaluator::new(&module);
         runtime.limit(&mut eval)?;
-        eval.extra = Some(&declarations);
         let composed = eval.eval_function(entry, &arguments, &[]);
         runtime.spend(&eval);
         let composed = composed.map_err(|error| failure(&error, path, None, Code::Pipeline))?;
@@ -301,7 +300,7 @@ pub fn compose(script: &Script, binding: &Binding, options: &Json, inputs: &Json
             ));
         }
         drop(eval);
-        needs_met(composed, &declarations).map_err(|error| located(format!("{error:#}"), path, None, Code::Pipeline))?;
+        needs_met(composed).map_err(|error| located(format!("{error:#}"), path, None, Code::Pipeline))?;
         module.set(COMPOSITION, composed);
         module
             .freeze()
@@ -337,12 +336,12 @@ pub fn compose(script: &Script, binding: &Binding, options: &Json, inputs: &Json
 
 /// Fails, in the SDK's words, when a stage of the pipeline `composed` needs a guarantee no stage before it gives: once
 /// the script's pipeline is complete, so the order of the operations that made it doesn't matter.
-fn needs_met(composed: starlark::values::Value<'_>, declarations: &Declarations) -> Result<()> {
+fn needs_met(composed: starlark::values::Value<'_>) -> Result<()> {
     let pipeline = Pipeline::from_value(composed).ok_or_else(|| anyhow!("Expected a pipeline"))?;
     let stand_ins = pipeline
         .stages
         .iter()
-        .map(|value| stand_in(&declared(*value, declarations), true))
+        .map(|value| stand_in(&declared(*value), true))
         .collect::<Result<Vec<_>>>()?;
     pipeline::Pipeline::from(stand_ins).check()
 }

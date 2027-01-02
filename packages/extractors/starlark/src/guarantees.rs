@@ -5,8 +5,8 @@
 use crate::script::Composed;
 use anyhow::{Result, anyhow};
 use projections_extractor_sdk::pipeline::{self, Guarantee, Plain, State};
-use starlark::any::ProvidesStaticType;
 use starlark::environment::GlobalsBuilder;
+use std::cell::RefCell;
 use std::collections::HashSet;
 
 /// The namespace of a module's guarantees: `workspace.GUARANTEES.GRAPH_DRAWN`.
@@ -34,22 +34,35 @@ pub fn declared_by<S: State>(pipeline: &pipeline::Pipeline<S>) -> Vec<Declared> 
         .collect()
 }
 
-/// What the built-in's stages declare, which the evaluator holds while a script composes its pipeline.
-#[derive(ProvidesStaticType, Default)]
-pub struct Declarations(pub Vec<Declared>);
+thread_local! {
+    /// What the built-in's stages declare while a script composes its pipeline: so each of its stages a module makes
+    /// gives and needs what the built-in's does, as a script reads it and its composition checks it.
+    static DECLARATIONS: RefCell<Vec<Declared>> = const { RefCell::new(Vec::new()) };
+}
 
-impl Declarations {
-    /// What the built-in's stage `name` declares: nothing, when it declares nothing.
-    pub fn of(&self, name: &str) -> Declared {
-        self.0
-            .iter()
-            .find(|declared| declared.stage == name)
-            .cloned()
-            .unwrap_or_else(|| Declared {
-                stage: name.to_owned(),
-                ..Declared::default()
-            })
+/// While it lives, the built-in's stages declare what a binding says they do; then what they declared before.
+pub(crate) struct Declaring(Vec<Declared>);
+
+impl Declaring {
+    /// The built-in's stages declare `declarations` until the value this returns is dropped.
+    pub(crate) fn new(declarations: Vec<Declared>) -> Self {
+        Declaring(DECLARATIONS.replace(declarations))
     }
+}
+
+impl Drop for Declaring {
+    fn drop(&mut self) {
+        DECLARATIONS.set(std::mem::take(&mut self.0));
+    }
+}
+
+/// What the built-in's stage `name` declares while a script composes: nothing, when it declares nothing.
+pub(crate) fn declared_for(name: &str) -> Declared {
+    let found = DECLARATIONS.with_borrow(|declarations| declarations.iter().find(|declared| declared.stage == name).cloned());
+    found.unwrap_or_else(|| Declared {
+        stage: name.to_owned(),
+        ..Declared::default()
+    })
 }
 
 /// `value`, a guarantee's value (`<extractor>/guarantee/<name>`), checked as the SDKs check the guarantee they make.
@@ -102,7 +115,7 @@ impl Given {
 
 /// The stages a binding makes from a script's composition: each by `make`, told what the stages before it gave, so a
 /// stage's window follows the guarantees given before it rather than the names of the stages that ran. A script's
-/// stage gives and needs what it declares: a guarantee of the built-in's, one of `known`, with its check, so a script's
+/// stage gives and needs what it declares: a guarantee of the built-in's, each of `known` of its value, with its check, so a script's
 /// stage that gives it, in place of the built-in's or not, is checked as the built-in's is.
 pub fn make_stages<S: State>(
     stages: Vec<Composed>,
@@ -119,11 +132,13 @@ pub fn make_stages<S: State>(
         let mut stage = make(composed, &given)?;
         if let Some((gives, needs)) = declared {
             for value in &gives {
-                let guarantee = match known.iter().find(|guarantee| guarantee.value() == value) {
-                    Some(guarantee) => guarantee.clone(),
-                    None => unchecked(value)?,
-                };
-                stage = stage.gives(&guarantee);
+                let of_value: Vec<&Guarantee<S>> = known.iter().filter(|guarantee| guarantee.value() == value).collect();
+                if of_value.is_empty() {
+                    stage = stage.gives(&unchecked(value)?);
+                }
+                for guarantee in of_value {
+                    stage = stage.gives(guarantee);
+                }
             }
             for value in &needs {
                 stage = stage.needs(&unchecked(value)?);

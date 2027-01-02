@@ -2,14 +2,13 @@
 //! pipeline of them, with `before`, `after`, `replace` and `without` as the SDKs have them.
 
 use crate::convert::literal_to_starlark;
-use crate::guarantees::{Declarations, Declared, guarantee_value, stand_in};
+use crate::guarantees::{Declared, declared_for, guarantee_value, stand_in};
 use allocative::Allocative;
 use anyhow::{Result, anyhow, bail};
 use projections_extractor_sdk::pipeline::{self, Plain};
 use starlark::any::ProvidesStaticType;
 use starlark::coerce::Coerce;
 use starlark::environment::{GlobalsBuilder, Methods, MethodsBuilder};
-use starlark::eval::Evaluator;
 use starlark::starlark_module;
 use starlark::values::list::UnpackList;
 use starlark::values::tuple::UnpackTuple;
@@ -128,14 +127,16 @@ fn new_stage<'v>(heap: Heap<'v>, name: &str, run: Value<'v>, gives: &[&str], nee
     }))
 }
 
-/// The built-in's own stage `name`, made with `options` (its factory's arguments, as JSON).
+/// The built-in's own stage `name`, made with `options` (its factory's arguments, as JSON), giving and needing what
+/// the binding says it does.
 pub fn builtin_stage<'v>(heap: Heap<'v>, name: &str, options: serde_json::Value) -> Value<'v> {
     let run = heap.alloc(BuiltinStage { options });
+    let Declared { gives, needs, .. } = declared_for(name);
     heap.alloc(StageGen {
         name: name.to_owned(),
         run,
-        gives: Vec::new(),
-        needs: Vec::new(),
+        gives,
+        needs,
     })
 }
 
@@ -158,10 +159,9 @@ fn checked<'v>(stages: &[Value<'v>]) -> Result<Vec<Value<'v>>> {
     Ok(stages.to_vec())
 }
 
-/// What the stage `value` declares: a script's stage, what it says; one of the built-in's, what the binding says of it.
-pub fn declared(value: Value<'_>, declarations: &Declarations) -> Declared {
+/// What the stage `value` gives and needs.
+pub fn declared(value: Value<'_>) -> Declared {
     match Stage::from_value(value) {
-        Some(stage) if stage.run.downcast_ref::<BuiltinStage>().is_some() => declarations.of(&stage.name),
         Some(stage) => Declared {
             stage: stage.name.clone(),
             gives: stage.gives.clone(),
@@ -175,22 +175,15 @@ pub fn declared(value: Value<'_>, declarations: &Declarations) -> Declared {
 /// guarantees, so a script's pipeline fails, in the SDK's words, exactly where a Rust or TypeScript one would: on a
 /// name it lacks, a name it would have twice, or a replacement that drops a guarantee the stage it replaces gave.
 /// What each stage needs is checked once the pipeline is complete, so the order of its operations doesn't matter.
-/// `added` are the stages `edit` brings in, and `eval` holds what the built-in's stages declare.
+/// `added` are the stages `edit` brings in.
 fn recompose<'v>(
-    eval: &Evaluator<'v, '_, '_>,
+    heap: Heap<'v>,
     this: &PipelineGen<Value<'v>>,
     added: &[Value<'v>],
     edit: impl FnOnce(pipeline::Pipeline<Plain<()>>, Vec<pipeline::Stage<Plain<()>>>) -> pipeline::Pipeline<Plain<()>>,
 ) -> Result<Value<'v>> {
     let added = checked(added)?;
-    let none = Declarations::default();
-    let declarations = eval.extra.and_then(|extra| extra.downcast_ref::<Declarations>()).unwrap_or(&none);
-    let stand_ins = |values: &[Value<'v>]| -> Result<Vec<_>> {
-        values
-            .iter()
-            .map(|value| stand_in(&declared(*value, declarations), false))
-            .collect()
-    };
+    let stand_ins = |values: &[Value<'v>]| -> Result<Vec<_>> { values.iter().map(|value| stand_in(&declared(*value), false)).collect() };
     let before = pipeline::Pipeline::from(stand_ins(&this.stages)?);
     let after = edit(before, stand_ins(&added)?);
     after.check()?;
@@ -207,7 +200,7 @@ fn recompose<'v>(
                 .ok_or_else(|| anyhow!("no stage is named {name}"))
         })
         .collect::<Result<Vec<_>>>()?;
-    Ok(new_pipeline(eval.heap(), stages))
+    Ok(new_pipeline(heap, stages))
 }
 
 /// The pipeline `this`, as its methods take it.
@@ -222,9 +215,9 @@ fn pipeline_methods(builder: &mut MethodsBuilder) {
         this: Value<'v>,
         name: &str,
         #[starlark(args)] stages: UnpackTuple<Value<'v>>,
-        eval: &mut Evaluator<'v, '_, '_>,
+        heap: Heap<'v>,
     ) -> anyhow::Result<Value<'v>> {
-        recompose(eval, unpack(this)?, &stages.items, |pipeline, added| pipeline.before(name, added))
+        recompose(heap, unpack(this)?, &stages.items, |pipeline, added| pipeline.before(name, added))
     }
 
     /// These stages with `stages` inserted after the one named `name`.
@@ -232,21 +225,21 @@ fn pipeline_methods(builder: &mut MethodsBuilder) {
         this: Value<'v>,
         name: &str,
         #[starlark(args)] stages: UnpackTuple<Value<'v>>,
-        eval: &mut Evaluator<'v, '_, '_>,
+        heap: Heap<'v>,
     ) -> anyhow::Result<Value<'v>> {
-        recompose(eval, unpack(this)?, &stages.items, |pipeline, added| pipeline.after(name, added))
+        recompose(heap, unpack(this)?, &stages.items, |pipeline, added| pipeline.after(name, added))
     }
 
     /// These stages with the one named `name` replaced by `stage`.
-    fn replace<'v>(this: Value<'v>, name: &str, stage: Value<'v>, eval: &mut Evaluator<'v, '_, '_>) -> anyhow::Result<Value<'v>> {
-        recompose(eval, unpack(this)?, &[stage], |pipeline, mut added| {
+    fn replace<'v>(this: Value<'v>, name: &str, stage: Value<'v>, heap: Heap<'v>) -> anyhow::Result<Value<'v>> {
+        recompose(heap, unpack(this)?, &[stage], |pipeline, mut added| {
             pipeline.replace(name, added.remove(0))
         })
     }
 
     /// These stages without the one named `name`.
-    fn without<'v>(this: Value<'v>, name: &str, eval: &mut Evaluator<'v, '_, '_>) -> anyhow::Result<Value<'v>> {
-        recompose(eval, unpack(this)?, &[], |pipeline, _| pipeline.without(name))
+    fn without<'v>(this: Value<'v>, name: &str, heap: Heap<'v>) -> anyhow::Result<Value<'v>> {
+        recompose(heap, unpack(this)?, &[], |pipeline, _| pipeline.without(name))
     }
 
     /// The stages' names, in the order they run.

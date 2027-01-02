@@ -265,12 +265,13 @@ fn failure(source: &str) -> String {
 #[test]
 fn a_script_s_stages_need_and_give_the_built_in_s_guarantees() {
     let replaced = |gives: &str| {
+        // `gives` is the replacement's list of guarantees.
         format!(
             r#"load("@projections/code-counts", "counts")
 load("@projections/sdk/extractor", "stage")
 
 def pipeline(options, inputs):
-    return counts.defaults(options).replace(counts.LANGUAGES, stage("acme/languages", skip, gives = [{gives}]))
+    return counts.defaults(options).replace(counts.LANGUAGES, stage("acme/languages", skip, gives = {gives}))
 
 def skip(context):
     pass
@@ -278,7 +279,7 @@ def skip(context):
         )
     };
     // A stage in place of the built-in's keeps what it gave: without it, the composition fails.
-    let dropped = failure(&replaced(""));
+    let dropped = failure(&replaced("[]"));
     assert!(
         dropped.contains(
             "`acme/languages` replaces `code-statistics/languages` without giving `code-statistics/guarantee/languages-added-up`"
@@ -286,11 +287,12 @@ def skip(context):
         "{dropped}"
     );
     // And it's checked as the built-in's is: one that skips the work breaks the promise.
-    let broken = failure(&replaced("counts.GUARANTEES.LANGUAGES_ADDED_UP"));
-    assert!(
-        broken.contains("`acme/languages` gives `code-statistics/guarantee/languages-added-up`, which doesn't hold once it has run"),
-        "{broken}"
-    );
+    let broken = "`acme/languages` gives `code-statistics/guarantee/languages-added-up`, which doesn't hold once it has run";
+    let given = failure(&replaced("[counts.GUARANTEES.LANGUAGES_ADDED_UP]"));
+    assert!(given.contains(broken), "{given}");
+    // What the built-in's stage gives is what a script reads of it.
+    let copied = failure(&replaced("counts.languages().gives"));
+    assert!(copied.contains(broken), "{copied}");
     // A stage that needs the drawn languages goes after the stage that draws them.
     let early = failure(
         r#"load("@projections/code-counts", "counts")

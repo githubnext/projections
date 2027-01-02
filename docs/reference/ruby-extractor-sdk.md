@@ -177,7 +177,7 @@ extraction's writer writes its text back unchanged.
 
 | Member | Signature | Description |
 |---|---|---|
-| `.new` | `def self.new(text)` | The number `text` holds, a double's text in exponent form. |
+| `.new` | `def self.new(text)` | The number `text` holds, a double's text in exponent form as an exact number writes it (`1e+400`); any other text raises an `ArgumentError`, since JSON writes it as it is. |
 | `#==` | `def ==(other)` | Whether `other` is a held number with the same text. |
 | `#eql?` | `def ==(other)` | Whether `other` is a held number with the same text. |
 | `#hash` | `def hash` | A hash of the number's text, so held numbers with the same text are one hash key. |

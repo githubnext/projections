@@ -6,11 +6,20 @@ module GitHubNext
     # `Projections.read_written` and a replayed generated value give it: `to_f` is the nearest `Float`, and the
     # extraction's writer writes its text back unchanged.
     class HeldNumber
+      # A double's text as an exact number writes it, the only text a held number holds.
+      TEXT = /\A-?[1-9](?:\.[0-9]*[1-9])?e[+-](?:0|[1-9][0-9]*)\z/
+      private_constant :TEXT
+
       # The number's text, as the exact number held it.
       attr_reader :text
 
-      # The number `text` holds, a double's text in exponent form.
+      # The number `text` holds, a double's text in exponent form as an exact number writes it (`1e+400`); any other
+      # text raises an `ArgumentError`, since JSON writes it as it is.
       def initialize(text)
+        unless text.is_a?(String) && text.match?(TEXT)
+          raise ArgumentError, "A held number's text is a double's in exponent form (1e+400), not #{Messages.quoted(text)}"
+        end
+
         @text = text.dup.freeze
         freeze
       end

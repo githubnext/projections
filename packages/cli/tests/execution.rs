@@ -1445,15 +1445,19 @@ fn a_workflow_github_cannot_read_is_an_error_not_an_ineligible_workflow() {
     };
     // Absent on the default branch, or not running the Action: not CI's
     // output, so the commit is extracted.
-    for ineligible in ["echo 'gh: Not Found (HTTP 404)' >&2; exit 1", "printf 'jobs: {}\\n'"] {
+    // gh api --include prints the response's status line, which says it's absent.
+    let absent = r#"printf 'HTTP/2.0 404 Not Found\r\n\r\n{"message":"Not Found"}'; echo 'gh: Not Found (HTTP 404)' >&2; exit 1"#;
+    for ineligible in [absent, "printf 'jobs: {}\\n'"] {
         let document = lookup(ineligible).unwrap();
         assert!(repository.probe_ran(), "{ineligible}");
         assert_ne!(document["provenance"]["execution"]["source"], "ci");
     }
     // A rate limit or failed authentication says nothing about the workflow.
     for unreadable in [
-        "echo 'gh: API rate limit exceeded for user ID 1. (HTTP 403)' >&2; exit 1",
-        "echo 'gh: Bad credentials (HTTP 401)' >&2; exit 1",
+        r#"printf 'HTTP/2.0 403 Forbidden\r\n\r\n{"message":"API rate limit exceeded"}'; echo 'gh: API rate limit exceeded for user ID 1. (HTTP 403)' >&2; exit 1"#,
+        r#"printf 'HTTP/2.0 401 Unauthorized\r\n\r\n{"message":"Bad credentials"}'; echo 'gh: Bad credentials (HTTP 401)' >&2; exit 1"#,
+        // One that printed no response at all: gh couldn't reach GitHub.
+        "echo 'error connecting to api.github.com' >&2; exit 1",
     ] {
         let error = format!("{:#}", lookup(unreadable).unwrap_err());
         assert!(

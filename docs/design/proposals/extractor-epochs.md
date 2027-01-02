@@ -376,42 +376,32 @@ Hosts that can't extract show the result:
   input can float (`latest`, or a major such as `v0`), so an unchanged workflow
   installs a newer release than the base commit's run did. So the remedy depends
   on how the CLI was installed, on which extractor wrote the epoch, and on
-  `reextract`. A floating version can change only what the CLI provides: a
-  built-in, whose extraction records the CLI's `release`. A package extractor
-  that the commit's lockfile pins writes the same epoch when its run is run
-  again. A command extractor installed some other way (a program on `PATH` that
-  CI installs) may or may not float, and the Action can't tell which. For the
-  CLI itself, the Action knows only how this run installed it, its own `version`
-  input: an artifact records the release that ran, not whether it was asked for
-  exactly or as `latest`, so how the base commit's run installed it is unknown.
-  The Action picks the remedy by its own input, and a remedy that depends on the
-  base's run says so:
-  - **A floating version, a built-in whose releases differ.** The side
-    `reextract` names was extracted by an older release than the other. Its own
-    CI run, run again, installs the current release and writes the current
-    release's epoch. That makes the pair comparable only when the current
-    release writes the other side's epoch; when it writes a newer one still,
-    both commits' runs need running again. So the remedy says: "It compares once
-    both sides are read with the same epoch: run the base commit's Projections
-    run again, and this pull request's too if the current release is newer than
-    both", and, since the base's run may have pinned its release, "If the base
-    commit's run installs a fixed release, running it again doesn't change its
-    epoch, and pull requests that run after this one merges compare as usual"
-    (with the sides swapped when `reextract` is `after`). Each run projects only
-    its own commit, as 0203 requires.
-  - **A command extractor whose installation the Action can't see.** The remedy
-    is conditional: "If this extractor is installed at a floating version in CI,
-    running both commits' Projections runs again may make them comparable; if
-    it's pinned, see below."
-  - **A pinned version, or an extractor the commit's lockfile pins, `reextract`
-    is `before`** (the pull request upgrades Projections or an extractor
-    package): "This pull request changes how the extractor reads code, so CI
-    can't compare it with its base. Pull requests that run after it merges
-    compare as usual." The base gets the new epoch only when the upgrade reaches
-    the base branch, which for this pull request means never.
-  - **A pinned version, or an extractor the commit's lockfile pins, `reextract`
-    is `after`** (the pull request pins an older extractor than its base): "It
-    compares once this pull request extracts with the base's extractor."
+  `reextract`, and the Action that reads the result can't see how either run
+  installed its extractor. It's the separate consumer that combines the two
+  runs' artifacts (0203), with no `version` input of its own
+  ([`compare/action.yml`](../../../compare/action.yml)): it chooses its CLI from
+  the artifacts' releases
+  ([`resolve.mjs`](../../../packages/integrations/github-action/src/pull-request/resolve.mjs)),
+  and an artifact records the release that ran, not whether the run asked for it
+  exactly or as `latest`. Nor can it see whether a package extractor floats or a
+  lockfile pins it. So the remedy is conditional on the installation wherever
+  that decides it, and names both outcomes:
+  - **`reextract` is `before`** (the head was read with the newer epoch): "If
+    your workflow installs the extractor at a floating version (Projections as
+    `latest` or a major such as `v0`, for a built-in), run the base commit's
+    Projections run again, and this pull request's too if a newer release has
+    shipped since, and they compare once both are read with one epoch. If it
+    installs a fixed version, this pull request changes how the extractor reads
+    code, so CI can't compare it with its base; pull requests that run after it
+    merges compare as usual." Running a fixed-version base again writes the same
+    epoch, and the base gets the new one only when the upgrade reaches the base
+    branch, which for this pull request means never.
+  - **`reextract` is `after`** (the head was read with the older epoch): "If
+    your workflow installs the extractor at a floating version, run this pull
+    request's Projections run again. If this pull request pins an older version
+    than its base, it compares once it extracts with the base's extractor."
+
+  Each run projects only its own commit, as 0203 requires.
 
   It also offers a local comparison when one extractor on a reader's machine can
   read both revisions: `projections compare <base>..<head>` for a built-in,

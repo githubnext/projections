@@ -238,10 +238,12 @@ pub(crate) fn workload_paths(value: &Value) -> Result<Vec<String>> {
     Ok(paths)
 }
 
-/// That each of `values` is a nonempty string without NULs, as an entry of the input `label` must be.
+/// That each of `values` is a nonempty string without NULs, with `/` as its only separator, as an entry of the input
+/// `label` (a path or glob the definition declares) must be.
 pub(crate) fn entries(values: &[String], label: &str) -> Result<()> {
     for value in values {
         nonempty(value, label)?;
+        projections_extractor_sdk::declared(value).map_err(|error| invalid(label, &error))?;
     }
     Ok(())
 }

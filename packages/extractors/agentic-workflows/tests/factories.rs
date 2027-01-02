@@ -34,6 +34,22 @@ fn the_files_stage_and_workflow_files_reject_what_the_inputs_reject() {
     }
 }
 
+/// A glob `inputs.groups` or `inputs.classes` declares with a `\` is refused, on every system, rather than matching
+/// nothing.
+#[test]
+fn a_group_or_class_glob_with_a_backslash_is_refused() {
+    for inputs in [
+        json!({"groups": {"bot": ".github\\workflows\\bot-*.md"}}),
+        json!({"classes": {"guardrail": [".github\\skills\\*"]}}),
+    ] {
+        let failure = options(&json!({"inputs": inputs})).unwrap_err();
+        assert!(
+            format!("{failure:#}").contains("Use / to separate the folders of a declared path, not \\: .github\\"),
+            "{failure:#}"
+        );
+    }
+}
+
 #[test]
 fn a_group_s_single_glob_is_checked_as_a_list_of_one_is() {
     for glob in ["", " "] {

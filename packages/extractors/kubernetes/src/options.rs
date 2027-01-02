@@ -2,7 +2,7 @@
 //! from: the only module that reads `inputs`, so each stage gets its part when it's created, never while it runs.
 
 use anyhow::Result;
-use projections_extractor_sdk::{Diagnostic, fail, strings, text};
+use projections_extractor_sdk::{Diagnostic, declared_glob, fail, strings, text};
 use serde_json::{Value, json};
 
 /// The definition's inputs as a Starlark script's `pipeline(options, inputs)` receives them (experimental): all of them,
@@ -97,7 +97,13 @@ pub fn options(definition: &Value) -> Result<Options> {
         return Err(invalid_paths(&anyhow::anyhow!("inputs.paths must name at least one glob")));
     }
     let exclude = given("exclude")
-        .map(|exclude| strings(exclude, "inputs.exclude"))
+        .map(|exclude| -> Result<Vec<String>> {
+            let patterns = strings(exclude, "inputs.exclude")?;
+            for pattern in &patterns {
+                declared_glob(pattern, "inputs.exclude")?;
+            }
+            Ok(patterns)
+        })
         .transpose()
         .map_err(|error| invalid_exclude(&error))?;
     Ok(Options {

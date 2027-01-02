@@ -39,10 +39,15 @@ impl Groups {
                         Value::String(pattern) => vec![text(&json!(pattern), &label)?.to_owned()],
                         other => projections_extractor_sdk::strings(other, &label)?,
                     };
-                    patterns.push((
-                        group.clone(),
-                        globs.iter().map(|pattern| glob(pattern)).collect::<Result<Vec<_>>>()?,
-                    ));
+                    let compiled = globs
+                        .iter()
+                        .map(|pattern| {
+                            // A glob of workflow paths and names: a `\` in it is refused, as in a declared path.
+                            projections_extractor_sdk::declared(pattern).map_err(|error| anyhow::anyhow!("{label}: {error}"))?;
+                            glob(pattern)
+                        })
+                        .collect::<Result<Vec<_>>>()?;
+                    patterns.push((group.clone(), compiled));
                 }
                 Ok(Groups::Globs(patterns))
             }

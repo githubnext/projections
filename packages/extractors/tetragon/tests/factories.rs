@@ -105,9 +105,16 @@ fn sources_and_matching_reject_what_the_inputs_reject() {
     let failure = sources(root.path(), &[], &selected(Some(helm), None, None), &cx).err().unwrap();
     let input = options(&json!({"inputs": {"helm": {"chart": "chart", "values": [""]}}})).unwrap_err();
     assert_eq!(format!("{failure:#}"), format!("{input:#}"));
-    let failure = matching(&cx, &[], &[" ".to_owned()], "inputs.workloadPaths", false).unwrap_err();
-    let input = options(&json!({"inputs": {"workloadPaths": [" "]}})).unwrap_err();
-    assert_eq!(format!("{failure:#}"), format!("{input:#}"));
+    for pattern in [" ", "deploy\\*.yaml"] {
+        let failure = matching(&cx, &[], &[pattern.to_owned()], "inputs.workloadPaths", false).unwrap_err();
+        let input = options(&json!({"inputs": {"workloadPaths": [pattern]}})).unwrap_err();
+        assert_eq!(format!("{failure:#}"), format!("{input:#}"));
+    }
+    let input = options(&json!({"inputs": {"workloadPaths": ["deploy\\*.yaml"]}})).unwrap_err();
+    assert!(
+        format!("{input:#}").contains("Use / to separate the folders of a declared path, not \\: deploy\\*.yaml"),
+        "{input:#}"
+    );
 }
 
 #[test]

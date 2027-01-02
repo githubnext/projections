@@ -335,6 +335,7 @@ fn values_files(cx: &Context, given: &str) -> Result<Vec<String>> {
         let exists = cx.input_exists(given).map_err(|error| outside("inputs.helm.values", error))?;
         return Ok(if exists { vec![given.to_owned()] } else { vec![] });
     }
+    projections_extractor_sdk::declared_glob(given, "inputs.helm.values").map_err(|error| invalid("inputs.helm.values", error))?;
     let pattern = given.trim_start_matches("./");
     let glob = projections_extractor_sdk::glob(pattern).map_err(|error| invalid("inputs.helm.values", error))?;
     let mut matched: Vec<String> = cx.files()?.iter().filter(|file| glob.is_match(file)).cloned().collect();
@@ -456,6 +457,19 @@ mod tests {
         assert_eq!(
             values_files(&cx, "ci/*-values.yaml").unwrap(),
             ["ci/a-values.yaml", "ci/b-values.yaml"]
+        );
+    }
+
+    /// A values glob the definition declares with a `\` is refused, on every system, rather than matching nothing.
+    #[test]
+    fn a_values_glob_with_a_backslash_is_refused() {
+        let root = Scratch::temporary("values-backslash").unwrap();
+        let definition = json!({"id": "p", "extractor": "kubernetes-resources", "inputs": {}});
+        let cx = testing::context(&root.0, definition).with_files(vec!["ci/a-values.yaml".into()]);
+        let failure = values_files(&cx, "ci\\*-values.yaml").unwrap_err();
+        assert!(
+            format!("{failure:#}").contains("Use / to separate the folders of a declared path, not \\: ci\\*-values.yaml"),
+            "{failure:#}"
         );
     }
 

@@ -551,8 +551,8 @@ fn a_scripted_definition_is_looked_up_as_the_built_in_it_composes() {
     let restore = |projects: Value| json!({"id": "nuget", "extractor": "nuget-dependencies", "inputs": {"projects": projects}});
     assert!(relevance(&restore(json!(["../Shared/Shared.csproj"]))).is_empty());
     assert!(!relevance(&restore(json!(["App/App.csproj"]))).is_empty());
-    // Only Windows separates a path's parts at `\`, as the SDK resolves it: elsewhere `sub\part` is one name.
-    assert_eq!(beyond(json!(["sub\\part/../../Domain/Domain.csproj"])), cfg!(unix));
+    // A `\` in a declared project is refused on every system, so such a restore reads nothing beyond the projection.
+    assert!(!beyond(json!(["sub\\part/../../Domain/Domain.csproj"])));
     // Its scope follows the options the built-in reads: an import reads its assets files, a valid restore the
     // projection, and inputs it refuses (a present `assetsPaths` that isn't a list) nothing, never the whole revision.
     let nuget_scope = |inputs: Value| scope("nuget-dependencies", &inputs);

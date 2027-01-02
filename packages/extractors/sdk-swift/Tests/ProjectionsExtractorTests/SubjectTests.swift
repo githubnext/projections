@@ -158,7 +158,7 @@ import Testing
             #expect(throws: ProtocolError.self, "\(anchor)") { try Subject.anchorName(anchor, glob: false) }
         }
         // A separator followed by a combining mark is one character to Swift, but still a separator to the file system.
-        for anchor in ["../x", "a/../../b", "../\u{301}x", ".//x"] {
+        for anchor in ["../x", "a/../../b", "../\u{301}x", ".//x", "bad\0/../x"] {
             let name = try Subject.anchorName(anchor, glob: false)
             #expect(throws: ProtocolError.self, "\(anchor)") { try Subject.anchorPath(anchor, name, project: "") }
         }

@@ -89,10 +89,13 @@ struct Subject {
 
     /// The anchor `name`, as `anchor` gave it, as a repository-relative path from the project `project`, read by its
     /// text: `.` steps drop and each `..` climbs one folder, out of the project if it must; one that climbs above the
-    /// repository, or is rooted once its leading `./` is dropped (`.//a`), is an error.
+    /// repository, is rooted once its leading `./` is dropped (`.//a`), or holds a NUL (even in a step a `..` drops), is
+    /// an error.
     static func anchorPath(_ anchor: String, _ name: String, project: String) throws -> String {
         let path = RepositoryPaths.lexical(project + "/" + name)
-        if name.startsExactly(with: "/") || path.isExactly("..") || path.startsExactly(with: "../") {
+        if name.startsExactly(with: "/") || name.unicodeScalars.contains("\0") || path.isExactly("..")
+            || path.startsExactly(with: "../")
+        {
             throw outsideProject(anchor)
         }
         return path

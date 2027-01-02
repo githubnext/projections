@@ -10,25 +10,50 @@ import com.githubnext.projections.extractor.schema.Confidence;
 import com.githubnext.projections.extractor.schema.Entity;
 import com.githubnext.projections.extractor.schema.Evidence;
 import com.githubnext.projections.extractor.schema.Location;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /** How routes are drawn, as the {@code api/v0} entities of other route extractors are. */
 final class RouteItems {
     private RouteItems() {}
 
-    /** An entity for each of the routes. Two that nothing in their IDs tells apart are numbered. */
+    /**
+     * An entity for each of the routes. Its ID is the shortest that no other handler's route may have; when code registers
+     * a handler twice for the same requests, the second one's is numbered.
+     */
     static void draw(RouteTable table) {
-        Set<String> ids = new HashSet<>();
+        Map<String, Set<String>> handlers = new HashMap<>();
         for (Route route : table.routes()) {
-            String id = id(route);
+            ids(route).forEach(id -> handlers.computeIfAbsent(id, one -> new HashSet<>()).add(handler(route)));
+        }
+        Set<String> drawn = new HashSet<>();
+        for (Route route : table.routes()) {
+            String id = ids(route).stream().filter(one -> handlers.get(one).size() == 1).findFirst().orElseThrow();
             String unique = id;
-            for (int number = 2; !ids.add(unique); number++) {
+            for (int number = 2; !drawn.add(unique); number++) {
                 unique = id + " #" + number;
             }
             table.extraction().entities().add(entity(route, unique));
         }
+    }
+
+    /**
+     * What may be the route's ID, the shortest first: what its mapping asks, then its handler too, then that one's
+     * parameters, which overloads differ in. One under a condition of the application's own always has its handler, as
+     * the next may be under another that reads the same.
+     */
+    private static List<String> ids(Route route) {
+        String id = id(route);
+        String name = route.handlerClass() + "." + route.handlerMethod();
+        List<String> ids = List.of(id, id + " handler " + Json.quote(name), id + " handler " + Json.quote(handler(route)));
+        return route.customCondition() == null ? ids : ids.subList(1, ids.size());
+    }
+
+    private static String handler(Route route) {
+        return route.handlerClass() + "." + route.handlerMethod() + "(" + String.join(", ", route.parameterTypes()) + ")";
     }
 
     /**

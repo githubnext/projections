@@ -49,7 +49,8 @@ public final class SpringRoutesTest {
                 true);
         String id = """
                 route:/orders/{id} POST consumes ["application/json","text/*"] produces ["application/xml"] \
-                params ["!debug","mode=full"] headers ["X-Level!=1"] version "1.2+" custom "com.example.Tenant"\
+                params ["!debug","mode=full"] headers ["X-Level!=1"] version "1.2+" custom "com.example.Tenant" \
+                handler "com.example.Shop$OrdersController.place"\
                 """;
         String conditions = " consumes application/json, text/* produces application/xml params !debug, mode=full"
                 + " headers X-Level!=1 version 1.2+ custom com.example.Tenant [north]";
@@ -93,7 +94,7 @@ public final class SpringRoutesTest {
                 route:/orders GET params ["a"]
                 route:/orders GET headers ["a"]
                 route:/orders GET version "a"
-                route:/orders GET custom "a"
+                route:/orders GET custom "a" handler "com.example.Orders.list"
                 """.lines().toList(), ids(routes));
         assertEqual(ids(routes), Arrays.stream(routes).flatMap(route -> ids(route).stream()).toList());
     }
@@ -119,15 +120,56 @@ public final class SpringRoutesTest {
     @Test
     void whatACustomConditionSaysIsNotInTheId() {
         for (String text : List.of("com.example.Roles", "com.example.Roles [ADMIN, USER]", "com.example.Roles [USER, ADMIN]")) {
-            assertEqual(List.of("route:/orders GET custom \"com.example.Roles\""),
+            assertEqual(List.of("route:/orders GET custom \"com.example.Roles\" handler \"com.example.Orders.list\""),
                     ids(orders(NONE, NONE, NONE, NONE, null, text, "list")));
         }
     }
 
+    /** The ID has only the class of a custom condition, so it has the handler too: East comes first and moves no other. */
     @Test
-    void routesThatNothingElseTellsApartAreNumbered() {
-        assertEqual(List.of("route:/orders GET", "route:/orders GET #2", "route:/orders GET #3"),
-                ids(orders("a"), orders("b"), orders("c")));
+    void aRouteUnderACustomConditionKeepsItsIdWhenAnotherIsAdded() {
+        Route north = tenant("North");
+        Route south = tenant("South");
+        List<String> ids = List.of("route:/orders GET custom \"com.example.Tenant\" handler \"com.example.North.list\"",
+                "route:/orders GET custom \"com.example.Tenant\" handler \"com.example.South.list\"");
+        assertEqual(ids.subList(0, 1), ids(north));
+        assertEqual(ids, ids(north, south));
+        assertEqual(ids, ids(tenant("East"), north, south).subList(1, 3));
+    }
+
+    private static Route tenant(String controller) {
+        return new Route("GET", "/orders", NONE, NONE, NONE, NONE, null, "com.example.Tenant [" + controller + "]",
+                "com.example." + controller, "list", NONE, "com.example." + controller, null, null, true);
+    }
+
+    @Test
+    void overloadsUnderACustomConditionKeepTheirIdsWhenAnotherIsAdded() {
+        List<String> ids = List.of("route:/users GET custom \"com.example.Since\" handler \"com.example.Users.list(java.lang.Long)\"",
+                "route:/users GET custom \"com.example.Since\" handler \"com.example.Users.list(java.lang.String, int)\"");
+        Route after = overload("java.lang.Long");
+        Route named = overload("java.lang.String", "int");
+        assertEqual(ids, ids(after, named));
+        assertEqual(ids, ids(overload("java.lang.Integer"), after, named).subList(1, 3));
+    }
+
+    private static Route overload(String... parameters) {
+        return new Route("GET", "/users", NONE, NONE, NONE, NONE, null, "com.example.Since [" + parameters[0] + "]",
+                "com.example.Users", "list", List.of(parameters), "com.example.Users", null, null, true);
+    }
+
+    @Test
+    void routesThatNothingElseTellsApartSayTheirHandler() {
+        List<String> ids = List.of("route:/orders GET handler \"com.example.Orders.b\"",
+                "route:/orders GET handler \"com.example.Orders.c\"");
+        assertEqual(ids, ids(orders("b"), orders("c")));
+        assertEqual(ids, ids(orders("a"), orders("b"), orders("c")).subList(1, 3));
+    }
+
+    @Test
+    void aHandlerThatIsRegisteredTwiceIsNumbered() {
+        assertEqual(List.of("route:/orders GET", "route:/orders GET #2"), ids(orders("list"), orders("list")));
+        String south = "route:/orders GET custom \"com.example.Tenant\" handler \"com.example.South.list\"";
+        assertEqual(List.of(south, south + " #2"), ids(tenant("South"), tenant("South")));
     }
 
     @Test

@@ -61,14 +61,21 @@ else the mapping asks of a request, in Spring's own text, written as JSON:
 | `headers <list>`  | Its other `headers`                                    |
 | `version <text>`  | `version`, as `"1.1"` or `"1.2+"` (Spring Framework 7) |
 | `custom <text>`   | Conditions of the application's own: their classes     |
+| `handler <text>`  | The handler, only where the rest may not tell it apart |
 
 `GET /orders/{id}` is `route:/orders/{id} GET`, and a handler beside it that
 asks for the parameter `expand` is `route:/orders/{id} GET params ["expand"]`.
 The conditions are in the ID whether or not another route has the same method
 and path, so adding a handler doesn't change the ID of one that was there. A
-list is sorted, and a mapping that names no method is `ANY`. When nothing tells
-two routes apart, as with two custom conditions of the same class, the second
-one's ID ends in `#2`. Only among these can a new route take the ID of another.
+list is sorted, and a mapping that names no method is `ANY`. Two custom
+conditions of the same class read the same, so a route under one always has its
+handler in its ID. Two routes that are otherwise the same have theirs too, as
+when one handler takes `GET` and `POST` and another only `GET`; Spring itself
+fails a request for both as ambiguous. Overloads have the same name, so they
+have the types of their parameters as well. When code registers one handler
+twice, the second route's ID ends in `#2`. Only in these last three cases does
+adding a route change the ID of one that was there, and it never gives that ID
+to another handler.
 
 The data is `signature` (`OrdersController.read params expand`), `verbs`,
 `path`, `consumes`, `produces`, `params`, `headers`, `version`,

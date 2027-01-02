@@ -138,6 +138,15 @@ test('a stage that is an instance of a class keeps its methods and its this in p
   assert.deepEqual(context.analysis, ['marked'])
 })
 
+test('a stage in place of another snapshots its callback, as a stage a pipeline is made with does', async () => {
+  const seen: string[] = []
+  const replacement: {name: StageName; run: () => void} = {name: 'x/replacement', run: () => void seen.push('original')}
+  const pipeline = new Pipeline([{name: 'x/plain', run: () => undefined}]).replace('x/plain', replacement)
+  replacement.run = () => void seen.push('changed')
+  await pipeline.run(new Context({}, []))
+  assert.deepEqual(seen, ['original'])
+})
+
 test("an extractor's guarantees are its name, /guarantee/ and theirs, and a name that isn't words fails", () => {
   assert.deepEqual(guarantees('prisma', {TABLES_READ: 'tables-read'}), {TABLES_READ: 'prisma/guarantee/tables-read'})
   assert.throws(

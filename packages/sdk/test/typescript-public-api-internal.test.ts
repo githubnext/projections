@@ -188,6 +188,19 @@ test('a stage in place of strip-internal that skips it breaks the guarantee it k
   )
 })
 
+test('a stage in place of strip-internal that skips it breaks its guarantee when only an enum member is @internal', async t => {
+  const level = 'export enum Level {\n  Low = 0,\n  /** @internal */\n  Secret = 1,\n  High = 2,\n}\n'
+  const files = {'tsconfig.json': tsconfig(true), 'src/index.ts': level}
+  const {INTERNAL_STRIPPED} = TYPESCRIPT_PUBLIC_API_GUARANTEES
+  const skipping = {name: 'acme/strip', gives: [INTERNAL_STRIPPED], run: () => undefined} as const
+  await assert.rejects(
+    extract(t, files, {printed: false, compose: pipeline => pipeline.replace(TYPESCRIPT_PUBLIC_API.STRIP_INTERNAL, skipping)}),
+    {message: `\x60acme/strip\x60 gives \x60${INTERNAL_STRIPPED}\x60, which doesn't hold once it has run`},
+  )
+  // The built-in's own stage keeps it.
+  await extract(t, files, {printed: false})
+})
+
 test('without stripInternal, @internal declarations are the API, as the compiler emits them', async t => {
   const found = await extracted(t, false)
   for (const id of [...internalIds, ...publishedIds]) assert.ok(found.has(id), `${id} is kept`)

@@ -4797,8 +4797,8 @@ function unmetNeed(stage, need, giver) {
 /**
  * `stage`, in place of `replaced`: each guarantee it gives without a check keeps each check `replaced` declares of it,
  * all of which must hold, so a wrapper that skips the stage it wraps is still found out. Throws, with the SDK contract's
- * words, when it doesn't give each guarantee `replaced` gave. The stage's own fields are kept, and `run` is called on it,
- * so a stage that's an instance of a class keeps its methods and its `this`.
+ * words, when it doesn't give each guarantee `replaced` gave. The stage's fields are kept as they are now, as a pipeline
+ * keeps a stage it's made with, and `run` is called on it, so a stage that's an instance of a class keeps its `this`.
  */
 function kept(replaced, stage) {
   const gives = new Set((stage.gives ?? []).map(valueOf))
@@ -4818,9 +4818,10 @@ function kept(replaced, stage) {
     if (held.length === 0) return given
     else return checked(given, context => held.every(each => each.check(context)))
   }
+  const {run} = stage
   return {
     name: stage.name,
-    run: context => stage.run(context),
+    run: context => run.call(stage, context),
     gives: (stage.gives ?? []).map(keep),
     ...(stage.needs === void 0 ? {} : {needs: stage.needs}),
   }

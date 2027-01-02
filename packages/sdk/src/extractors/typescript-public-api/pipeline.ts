@@ -42,7 +42,9 @@ import {Api, ENTITY, NAMESPACE, RESERVED, type ApiContext, type Export} from './
 import {strippedInternal, strippedMember} from './internal.ts'
 import {withoutInternal} from './internal-facts.ts'
 import {newReporters, strippedExport} from './internal-exports.ts'
+import {CompositionFailure, composing} from './composition-failure.ts'
 import {withoutInternalEnumMembers} from './internal-enums.ts'
+import {showsInternal} from './internal-shown.ts'
 
 /** A named step of typescript-public-api's composition. */
 export type ApiStage = Stage<Api>
@@ -268,16 +270,13 @@ export function drawMembers(api: Api, parent: string): void {
 }
 
 /**
- * {@link TYPESCRIPT_PUBLIC_API_GUARANTEES.INTERNAL_STRIPPED}, checked: no listed export, drawn declaration or member
- * is one the compiler leaves out of its declaration files, whether marked `@internal` itself or exported only by an
- * `@internal` export statement.
+ * {@link TYPESCRIPT_PUBLIC_API_GUARANTEES.INTERNAL_STRIPPED}, checked: the API shows nothing the compiler leaves out of
+ * its declaration files (`showsInternal`).
  */
-const internalStripped = checked(TYPESCRIPT_PUBLIC_API_GUARANTEES.INTERNAL_STRIPPED, (context: ApiContext) => {
-  const api = context.analysis
-  const listed = api.exports.some(item => strippedInternal(api, item.checker, item.symbol) || strippedExport(api, item))
-  const declared = api.declarations().some(({exported}) => strippedInternal(api, exported.checker, exported.symbol))
-  return !listed && !declared && !api.members().some(member => strippedMember(api, member))
-})
+const internalStripped = checked(
+  TYPESCRIPT_PUBLIC_API_GUARANTEES.INTERNAL_STRIPPED,
+  (context: ApiContext) => !showsInternal(context.analysis),
+)
 
 /**
  * The strip-internal stage (`TYPESCRIPT_PUBLIC_API.STRIP_INTERNAL`): under a tsconfig that sets `stripInternal`, each
@@ -346,7 +345,7 @@ class StageFailure extends Error {
  * even one named as the built-in's it replaces, names the stage.
  */
 async function runStages(context: ApiContext, pipeline: Pipeline<Api>): Promise<void> {
-  pipeline.check()
+  composing(() => pipeline.check())
   for (const stage of pipeline.stages) {
     try {
       await stage.run(context)
@@ -354,7 +353,7 @@ async function runStages(context: ApiContext, pipeline: Pipeline<Api>): Promise<
       if (typeof error === 'object' && error !== null && ownFailures.has(error)) throw error
       throw new StageFailure(stage.name, error)
     }
-    gave(stage, context)
+    composing(() => gave(stage, context))
   }
   context.finish()
 }
@@ -362,11 +361,13 @@ async function runStages(context: ApiContext, pipeline: Pipeline<Api>): Promise<
 /**
  * What the compiler reported explains most failures of the built-in's stages to find the API: such a failure is
  * reported as the analysis failure it is, with why the API couldn't be found ahead of its explanation. An extension's
- * stage fails as it threw.
+ * stage fails as it threw, and a composition, or a guarantee a stage broke, in the SDK contract's words.
  */
 function failed(analysis: Analysis, error: unknown): unknown {
   const {project, scoped} = analysis
-  if (!project.errors.length || !(error instanceof Error) || error instanceof StageFailure) return error
+  if (!project.errors.length || !(error instanceof Error) || error instanceof StageFailure || error instanceof CompositionFailure) {
+    return error
+  }
   const failure = analysisFailure(project, project.errors, scoped)
   return new ExtractorError(failure.summary, failure.first, `${error.message}\n${failure.message}`, {cause: error})
 }

@@ -130,20 +130,31 @@ fn dropped(document: &str, fonts: &HashMap<usize, String>) -> String {
     out
 }
 
-/// Where the text of each `<style>` element in `document` starts and ends.
+/// Where the text of each `<style>` element in `document` starts and ends, reading past `<script>` elements and HTML
+/// comments, so a `<style>` in a script's string or a comment isn't taken for one.
 fn style_bodies(document: &str) -> Vec<(usize, usize)> {
     let lower = document.to_ascii_lowercase();
+    // Where `needle` next occurs from `from`, or the document's end.
+    let next = |from: usize, needle: &str| lower[from..].find(needle).map_or(lower.len(), |at| from + at);
     let mut bodies = Vec::new();
-    let mut from = 0;
-    while let Some(open) = lower[from..].find("<style").map(|at| from + at) {
-        let Some(body) = lower[open..].find('>').map(|at| open + at + 1) else {
-            break;
-        };
-        let Some(close) = lower[body..].find("</style").map(|at| body + at) else {
-            break;
-        };
-        bodies.push((body, close));
-        from = close;
+    let mut index = 0;
+    while index < lower.len() {
+        let open = next(index, "<");
+        let rest = &lower[open..];
+        if rest.starts_with("<!--") {
+            index = next(open + 4, "-->") + 3;
+        } else if rest.starts_with("<script") {
+            index = next(next(open, "</script"), ">") + 1;
+        } else if rest.starts_with("<style") {
+            let body = next(open, ">") + 1;
+            let close = next(body.min(lower.len()), "</style");
+            if body < close {
+                bodies.push((body, close));
+            }
+            index = next(close, ">") + 1;
+        } else {
+            index = open + 1;
+        }
     }
     bodies
 }
@@ -282,6 +293,13 @@ mod tests {
             "<STYLE media=\"all\">p{{}}/* @font-face{{ */@font-face{{/* @font-face from the SDK }} */font-family:\"A}}\";src:url({FONT_URL}AAAA)}}q{{}}</STYLE>"
         );
         assert_eq!(dropped(&document, &fonts), "<STYLE media=\"all\">p{}/* @font-face{ */q{}</STYLE>");
+        // A `<style>` in a script's string or in a comment is no stylesheet: the one after it still loses its rule.
+        let rule = format!("@font-face{{src:url({FONT_URL}AAAA)}}");
+        let document = format!("<script>const tag=\"<style>\";</script><!-- <style> --><style>{rule}p{{}}</style>");
+        assert_eq!(
+            dropped(&document, &fonts),
+            "<script>const tag=\"<style>\";</script><!-- <style> --><style>p{}</style>"
+        );
     }
 
     #[test]

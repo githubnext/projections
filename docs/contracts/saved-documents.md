@@ -172,11 +172,11 @@ job's own build wrote it, it's committed, or the Action runs the package's
 branch's push run, and only when that run's `trust` is `true`
 ([pull request comments](../setup/pull-request-comments.md)). The Action writes
 `trust: true` from Projections 0.17, which runs a repository's projections as a
-test runner runs its tests; an earlier run without the `trust` input recorded
-`false`. `runtimes` and a build's `module`, `stylesheet` and `runtime`
-(`renderers/<sha256>.js` and `.css`, `runtimes/<sha256>.js`) are reserved for
-renderers built against the shared runtime; none are written yet. Version 2
-readers reject version 3: upgrade pinned readers before the producer.
+test runner runs its tests; a run without `trust: true` of a CLI before 0.17,
+pinned or not, records `false`. `runtimes` and a build's `module`, `stylesheet`
+and `runtime` (`renderers/<sha256>.js` and `.css`, `runtimes/<sha256>.js`) are
+reserved for renderers built against the shared runtime; none are written yet.
+Version 2 readers reject version 3: upgrade pinned readers before the producer.
 
 Each kind of JSON document has its own directory, so no two documents share a
 path whatever the projections' IDs, and every path's file name is an ID and

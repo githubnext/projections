@@ -122,7 +122,7 @@ function decodeBatch(value, operation) {
  * artifact that doesn't is an error naming what exceeds which limit, before anything is uploaded.
  * @param {unknown} parsed The batch document the CLI wrote, parsed.
  */
-export function splitBatch(parsed, {subject, repository, run, cli, action, profile}) {
+export function splitBatch(parsed, {subject, repository, run, cli, action, profile, trust = true}) {
   const batch = decodeBatch(parsed, 'show')
   if (batch.results.length > writerProfile.projections) {
     throw new Error(`At most ${writerProfile.projections} projections fit in one artifact; this run produced ${batch.results.length}`)
@@ -193,8 +193,9 @@ export function splitBatch(parsed, {subject, repository, run, cli, action, profi
       subject.kind === 'push'
         ? {kind: 'push', ref: subject.ref, revision: subject.revision}
         : {kind: 'pull-request', number: subject.number, base: subject.base, head: subject.head, revision: subject.revision},
-    // The run ran the repository's projections' code, as a test runner runs tests: what `trust: true` once granted.
-    trust: true,
+    // Whether the run ran the repository's projections' code, as a test runner runs tests: what `trust: true` once
+    // granted. Always, but for a CLI from before 0.17 run without --trust (events.mjs, ranProjectionsCode).
+    trust: Boolean(trust),
     projections,
   }
   place(files, artifactManifest, Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`))

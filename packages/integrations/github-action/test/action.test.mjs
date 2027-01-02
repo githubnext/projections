@@ -21,7 +21,7 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {Ajv2020} from 'ajv/dist/2020.js'
 import {cliArguments} from '../src/cli-arguments.mjs'
-import {baseRepositoryEvents, legacyTrust, refusedEvent, trustInputSet} from '../src/events.mjs'
+import {baseRepositoryEvents, legacyTrust, ranProjectionsCode, refusedEvent, trustInputSet} from '../src/events.mjs'
 import {fakeGitHub} from './fake-github.mjs'
 import {
   artifactManifest,
@@ -345,6 +345,12 @@ test('with trust: true, a CLI from before 0.17 gets --trust; without it, 0.17 an
     assert.equal(trust, false, String(version))
     assert.match(note, /Can't read the CLI's version .*passes no --trust/u)
   }
+  // The manifest's trust: whether the run ran projections' code. Only an old CLI run without --trust didn't.
+  assert.equal(ranProjectionsCode('projections 0.16.2', false), false)
+  assert.equal(ranProjectionsCode('projections 0.16.2', true), true)
+  for (const version of ['projections 0.17.0', 'projections 0.17.0-rc.1', 'projections 0.15.1-dev.615b45a', 'unknown', undefined]) {
+    assert.equal(ranProjectionsCode(version, false), true, String(version))
+  }
   const subject = {kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('d')}
   assert.deepEqual(cliArguments(subject, {output: 'o', trust: true}), [
     'show',
@@ -396,13 +402,16 @@ test(
         },
       })
       assert.equal(result.status, 0, result.stderr + result.stdout)
-      return {stdout: result.stdout, calls: readFileSync(calls, 'utf8').trim().split('\n')}
+      const manifest = JSON.parse(readFileSync(path.join(directory, 'projections-artifact', artifactManifest), 'utf8'))
+      return {stdout: result.stdout, calls: readFileSync(calls, 'utf8').trim().split('\n'), trust: manifest.trust}
     }
     // The install step read the version (as it does for a version: or cli-path pin): no second probe.
     const pinned = run('projections 9.9.9', 'projections 0.16.2')
     assert.equal(pinned.calls.length, 1, pinned.calls.join('\n'))
     assert.match(pinned.calls[0], /^-C \S+ show --all \S+ --json --output \S+ --trust --in-place$/u)
     assert.match(pinned.stdout, /The CLI, projections 0\.16\.2, predates 0\.17\.0/u)
+    // It ran projections' code, as it did with trust: true before the input was deprecated.
+    assert.equal(pinned.trust, true)
     // Probed once, when the install step gave none.
     const probed = run('projections 0.16.2')
     assert.deepEqual(probed.calls.length, 2, probed.calls.join('\n'))
@@ -414,13 +423,20 @@ test(
       assert.equal(untrusted.calls.length, 1, untrusted.calls.join('\n'))
       assert.doesNotMatch(untrusted.calls[0], /--trust/u)
       assert.doesNotMatch(untrusted.stdout, /predates/u)
+      // It didn't run projections' code, so the manifest says so, and no consumer draws a renderer from this run.
+      assert.equal(untrusted.trust, false, String(trust))
     }
     const current = run('projections 0.17.0', 'projections 0.17.0')
     assert.doesNotMatch(current.calls.join('\n'), /--trust/u)
     assert.doesNotMatch(current.stdout, /^projections .*--trust/mu)
+    // A current CLI runs projections' code, with trust: true, false or unset.
+    assert.equal(current.trust, true)
+    for (const trust of ['false', 'unset']) assert.equal(run('projections 0.17.0', 'projections 0.17.0', trust).trust, true)
+    assert.equal(run('x', 'projections 0.15.1-dev.615b45a', 'false').trust, true)
     const unreadable = run('something else', 'something else')
     assert.doesNotMatch(unreadable.calls.join('\n'), /--trust/u)
     assert.match(unreadable.stdout, /Can't read the CLI's version from "something else", .*passes no --trust/u)
+    assert.equal(unreadable.trust, true)
     rmSync(directory, {recursive: true, force: true})
   },
 )

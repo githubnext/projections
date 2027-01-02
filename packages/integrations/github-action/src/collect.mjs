@@ -10,7 +10,7 @@ import {spawnSync} from 'node:child_process'
 import {appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
 import {cliArguments} from './cli-arguments.mjs'
-import {baseRepositoryEvents, legacyTrust, refusedEvent, trustInputSet, trustInputWarning} from './events.mjs'
+import {baseRepositoryEvents, legacyTrust, ranProjectionsCode, refusedEvent, trustInputSet, trustInputWarning} from './events.mjs'
 import {artifactManifest, eventSubject, readProfile, splitBatch, uploadsSarif} from './lib.mjs'
 import {failedVerifications, verificationAnnotations} from './verification.mjs'
 
@@ -63,6 +63,7 @@ if (!existsSync(batchPath)) throw new Error(`The Projections CLI failed with exi
 const [owner, name] = (environment.GITHUB_REPOSITORY ?? '').split('/')
 const {manifest, files} = splitBatch(JSON.parse(readFileSync(batchPath, 'utf8')), {
   subject,
+  trust: ranProjectionsCode(version, legacy.trust),
   profile,
   cli: version,
   action: environment.ACTION_REPOSITORY ? `${environment.ACTION_REPOSITORY}@${environment.ACTION_REF}` : undefined,

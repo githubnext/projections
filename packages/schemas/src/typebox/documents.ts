@@ -466,7 +466,7 @@ export const ArtifactProjectionV0Schema = artifactProjection(ArtifactPath, Artif
  */
 function trustDescription(version: 0 | 1 | 2 | 3): string {
   if (version >= rendererArtifactVersion) {
-    return "Whether the run ran the repository's projections' code, as `--trust` once allowed: always true from Projections 0.17, which runs it as a test runner runs tests, and false in an earlier run without `--trust`."
+    return "Whether the run ran the repository's projections' code, as `--trust` once allowed: true from Projections 0.17, which runs it as a test runner runs tests, and false in a run without `--trust` of an earlier CLI, pinned or not."
   } else {
     return 'Whether the workflow author passed `--trust`, allowing extractors that run repository code.'
   }

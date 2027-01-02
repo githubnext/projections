@@ -334,6 +334,34 @@ function decodedValue(value) {
 function decoded$1(value) {
   return decodedValue(value)
 }
+/** Each value of `fields`, decoded, never `fields` itself: an item's `data` and the `metadata` aren't forms. */
+const decodedFields = fields =>
+  isFields(fields) ? Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, decodedValue(value)])) : fields
+/**
+ * The extraction `written` holds, which `result()` or another SDK's writer wrote, as its extractor held it: in its
+ * items' `data` and its `metadata`, each exact number is the number it is (an integer a `bigint`, a double a `number`),
+ * and each object escaped with `~` loses one. An extractor that replays an extraction reads it with this, so that
+ * `result()` writes it again as it was. Pass the extraction's JSON: of a saved document, its `extraction`; of an
+ * extractor's output, all but its `warnings`. Its `correspondence`, which the runner writes and extractors don't, is
+ * left out. A new extraction: `written` is unchanged.
+ */
+function readWritten(written) {
+  const item = given =>
+    isFields(given.data)
+      ? {
+          ...given,
+          data: decodedFields(given.data),
+        }
+      : given
+  const {correspondence: _runners, ...extractors} = written
+  const output = {
+    ...extractors,
+    entities: written.entities.map(item),
+    relationships: written.relationships.map(item),
+  }
+  if (isFields(written.metadata)) output.metadata = decodedFields(written.metadata)
+  return output
+}
 // src/extractor/constants.ts
 /** Token estimates' costs are thousandths of a token, and their ranges per mille of the estimate. */
 const MILLI_PER_TOKEN = 1e3
@@ -5116,6 +5144,7 @@ export {
   generations,
   log,
   readRequest,
+  readWritten,
   relationshipId,
   request,
   result,

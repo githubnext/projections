@@ -438,6 +438,19 @@ readRequest(fd?: number): Request
 Reads the extractor request from the file descriptor `fd` (default: stdin) and returns it as a `Request`, failing
 with a clear message when there is none, it isn't JSON or it speaks another protocol version.
 
+### `readWritten`
+
+```ts
+readWritten(written: Extraction): BuiltExtraction
+```
+
+The extraction `written` holds, which `result()` or another SDK's writer wrote, as its extractor held it: in its
+items' `data` and its `metadata`, each exact number is the number it is (an integer a `bigint`, a double a `number`),
+and each object escaped with `~` loses one. An extractor that replays an extraction reads it with this, so that
+`result()` writes it again as it was. Pass the extraction's JSON: of a saved document, its `extraction`; of an
+extractor's output, all but its `warnings`. Its `correspondence`, which the runner writes and extractors don't, is
+left out. A new extraction: `written` is unchanged.
+
 ### `Relationship`
 
 ```ts

@@ -151,7 +151,7 @@ fn library_covers_lists_macros_modes_and_every_hook_family() {
     assert_eq!(monitored["data"]["mode"], "monitor");
     assert_eq!(monitored["data"]["scope"], "host workloads");
     assert_eq!(monitored["data"]["nodes"], "nodes where `nodepool=general`");
-    assert_eq!(monitored["data"]["unmodelled"], Value::Null, "spec has no unknown fields");
+    assert_eq!(monitored["data"]["unmodeled"], Value::Null, "spec has no unknown fields");
     let elided: Vec<_> = extraction["entities"]
         .as_array()
         .unwrap()
@@ -174,7 +174,12 @@ fn library_covers_lists_macros_modes_and_every_hook_family() {
         .iter()
         .find(|e| e["kind"] == "probe" && e["label"] == "do_init_module")
         .unwrap();
-    assert_eq!(probe["data"]["unmodelled"], json!({"futureField":true}));
+    assert_eq!(probe["data"]["unmodeled"], json!({"futureField":true}));
+    assert_eq!(
+        probe["data"]["unmodelled"],
+        json!({"futureField":true}),
+        "under its earlier spelling too, until 0.17.0"
+    );
 
     let shell = find(&extraction, "policy", "shell-history");
     assert_eq!(shell["data"]["namespace"], "security");
@@ -188,7 +193,7 @@ fn library_covers_lists_macros_modes_and_every_hook_family() {
     assert_eq!(egress["data"]["templated"], true);
 
     let limitations = extraction["metadata"]["limitations"].as_array().unwrap();
-    for expected in ["futureField` is not modelled", "action `Teleport`", "`${…}` placeholders"] {
+    for expected in ["futureField` is not modeled", "action `Teleport`", "`${…}` placeholders"] {
         assert!(
             limitations.iter().any(|l| l.as_str().unwrap().contains(expected)),
             "{expected} in {limitations:?}"
@@ -688,7 +693,7 @@ fn helm_and_kustomize_render_with_the_users_tools_only_with_trust() {
         "{:#}",
         collect(&host.context(&root, Value::clone(&escape)).with_files(files.to_vec())).unwrap_err()
     );
-    assert!(error.contains(r#"The anchor "../outside" isn't within the project"#), "{error}");
+    assert!(error.contains(r#"The anchor "../outside" isn't within the repository"#), "{error}");
 }
 
 #[test]

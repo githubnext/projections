@@ -72,9 +72,11 @@ pub fn succeeded(document: &Value) -> Result<&Value> {
     Ok(result)
 }
 
-/// The `references` relationships the references draw, with their attributes and whether a `dependsOn` declares them.
+/// The `references` relationships the references draw, with their attributes and whether a `dependsOn` declares them,
+/// their data in the form the extraction's writer reads ([`projections_extractor_sdk::numbers::mark_data`]), so an
+/// attribute is written as the payload names it.
 pub fn reference_edges(references: &References) -> Vec<Value> {
-    references
+    let mut edges: Vec<Value> = references
         .iter()
         .map(|((from, to), reference)| {
             let mut edge = relationship("references", from, to);
@@ -89,5 +91,7 @@ pub fn reference_edges(references: &References) -> Vec<Value> {
             edge["data"] = Value::Object(data);
             edge
         })
-        .collect()
+        .collect();
+    projections_extractor_sdk::numbers::mark_data(&mut edges);
+    edges
 }

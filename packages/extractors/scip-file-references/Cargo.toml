@@ -8,11 +8,13 @@ rust-version.workspace = true
 
 [dependencies]
 anyhow = "1"
-projections-extractor-scip = { path = "../scip" }
+# `scripts`: a definition may compose the built-in with a Starlark script (experimental).
+projections-extractor-scip = { path = "../scip", features = ["scripts"] }
 projections-extractor-sdk = { path = "../sdk" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [dev-dependencies]
+projections-engine = { path = "../../engine" }
 projections-extractor-sdk = { path = "../sdk", features = ["testing"] }
 protobuf = "=3.7.2"
 scip = "0.10"

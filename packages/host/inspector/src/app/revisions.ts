@@ -1,5 +1,5 @@
 import type {Diagnostic, ExtractionDocument, Verification} from '@githubnext/projections-schemas'
-import {formatRevisionLabel, revisionAge, type ExtractionChoice} from '@githubnext/projections-host'
+import {revisionAge, revisionLabelText, type ExtractionChoice, type RevisionFacts} from '@githubnext/projections-host'
 import type {InspectorResultIdentity} from '../control.js'
 import type {InspectorRevision} from '../types.js'
 import {shortCommit} from '../constants.js'
@@ -22,38 +22,65 @@ const namesCommit = (ref: string, commit: string) =>
   shaPattern.test(ref) || ref === commit || (/^[0-9a-f]{7,39}$/iu.test(ref) && commit.toLowerCase().startsWith(ref.toLowerCase()))
 /** How long ago an ISO date was (`revisionAge`): `just now`, `5 minutes ago`, `2 days ago`. */
 export const age = revisionAge
+/** The revisions a choice's facts are looked up in: the runner's list, or just a commit and its subject. */
+type KnownRevisions = readonly (Pick<InspectorRevision, 'commit' | 'title' | 'date'> & Partial<Pick<InspectorRevision, 'ref' | 'kind'>>)[]
+
 /**
- * A revision named for people, never a bare commit: its ref (or `Working tree`, or the short commit when the ref is
- * one), the commit's subject and its age when the runner listed it, for example `main · "Add auth" · 2 days ago`.
+ * A revision's parts as data (`RevisionFacts`), for a choice's `revision`: the working tree (and whether it has
+ * uncommitted changes), or the commit by its ref (the short commit when the ref is one), with the commit's subject and
+ * date when the runner listed it. The Inspector only tells the working tree from a commit, so any ref is a `commit`.
  */
-export function choiceLabel(
-  ref: string,
-  document: ExtractionDocument,
-  revisions: readonly (Pick<InspectorRevision, 'commit' | 'title' | 'date'> & Partial<Pick<InspectorRevision, 'ref' | 'kind'>>)[] = [],
-  now?: number,
-): string {
+export function choiceRevision(ref: string, document: ExtractionDocument, revisions: KnownRevisions = []): RevisionFacts {
   const revision = document.provenance.revision
-  if (ref === workingTree || revision.kind === 'working-tree') return `Working tree${revision.dirty ? ' · uncommitted changes' : ''}`
+  if (ref === workingTree || revision.kind === 'working-tree') {
+    return {kind: 'working-tree', name: workingTree, uncommitted: revision.dirty}
+  }
   // The working tree's entry carries HEAD's commit too, but not its subject.
   const known = revisions.find(item => item.commit === revision.commit && item.ref !== workingTree && item.kind !== 'working-tree')
-  const commit = revision.commit.slice(0, shortCommit)
-  const name = namesCommit(ref, revision.commit) ? commit : ref
-  const when = age(known?.date, now)
-  // Without the commit's subject, a named ref keeps its commit beside it.
-  const beside = name === commit ? undefined : commit
-  const detail = known?.title ? `"${known.title}"` : beside
-  return formatRevisionLabel({name, detail, when})
+  const name = namesCommit(ref, revision.commit) ? revision.commit.slice(0, shortCommit) : ref
+  return {
+    kind: 'commit',
+    name,
+    commit: revision.commit,
+    ...(known?.title ? {subject: known.title} : {}),
+    ...(known?.date ? {date: known.date} : {}),
+  }
 }
+
+/**
+ * A revision named for people, never a bare commit: its ref (or `Working tree`, or the short commit when the ref is
+ * one), the commit's subject and its age when the runner listed it, for example `main · "Add auth" · 2 days ago`
+ * (`revisionLabelText` of its facts, `choiceRevision`, in English).
+ */
+export function choiceLabel(ref: string, document: ExtractionDocument, revisions: KnownRevisions = [], now?: number): string {
+  return revisionLabelText(choiceRevision(ref, document, revisions), undefined, now)
+}
+/** The CLI's message saying an extraction was supplied as extractor output, by its ID (`packages/cli/messages/en.json`). */
+const suppliedOutputId = 'cli.supplied-output'
+/** How that message's English starts: an extraction saved before `limitationEntries` is read by it. */
 const suppliedPrefix = 'Supplied as extractor output in '
+type Provenance = ExtractionDocument['provenance']
+
+/** The file its limitations say a supplied extraction came from: its entries' words name it, else older English does. */
+function suppliedPath(provenance: Provenance): string | undefined {
+  const entries = provenance.limitationEntries
+  if (entries) {
+    // Any of an entry's messages may say it.
+    const file = entries.flatMap(entry => entry.words ?? []).find(word => word.id === suppliedOutputId)?.args.file
+    return typeof file === 'string' ? file : undefined
+  }
+  const limitation = provenance.limitations?.find(text => text.startsWith(suppliedPrefix))
+  return limitation?.slice(suppliedPrefix.length).split('; ')[0]
+}
+
 /**
  * The file a supplied extraction came from (`show --from FILE -p ID`, `compare --before-extraction FILE -p ID`): no
  * extractor ran, so its revision names only the definition's.
  */
 function suppliedFile(document: ExtractionDocument): string | undefined {
   if (document.provenance.execution || document.provenance.reproducibility !== 'unknown') return undefined
-  const limitation = document.provenance.limitations.find(text => text.startsWith(suppliedPrefix))
-  if (!limitation) return 'Supplied extraction'
-  const path = limitation.slice(suppliedPrefix.length).split('; ')[0] ?? ''
+  const path = suppliedPath(document.provenance)
+  if (path === undefined) return 'Supplied extraction'
   return (path.split(/[\\/]/u).pop() ?? '') || 'Supplied extraction'
 }
 
@@ -76,15 +103,20 @@ export function revisionLabel(document: ExtractionDocument): string {
   const commit = revision.commit.slice(0, shortCommit)
   return namesCommit(revision.ref, revision.commit) ? commit : `${revision.ref} · ${commit}`
 }
+/** Each extraction's limitations as warnings: its entries' English, or an older extraction's `limitations`. */
 export function limitations(choices: readonly ExtractionChoice[]): Diagnostic[] {
-  return choices.flatMap(choice =>
-    choice.document.provenance.limitations.map(message => ({
+  return choices.flatMap(choice => {
+    const {limitationEntries, limitations: english} = choice.document.provenance
+    const [field, messages] = limitationEntries
+      ? ['limitationEntries', limitationEntries.map(entry => entry.message)]
+      : ['limitations', english ?? []]
+    return messages.map(message => ({
       severity: 'warning' as const,
       code: 'EXTRACTION_LIMITATION',
-      path: `/provenance/limitations (${choice.label})`,
+      path: `/provenance/${field} (${choice.label})`,
       message,
-    })),
-  )
+    }))
+  })
 }
 export function revisionOption(revision: InspectorRevision): string {
   if (revision.ref === workingTree) return `Working tree${revision.dirty ? ' (uncommitted changes)' : ''}`

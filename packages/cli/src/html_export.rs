@@ -8,7 +8,8 @@
 //! started from `data:` URLs and renderer frames made from Blob documents, which run sandboxed under the renderer
 //! policy; nothing may connect anywhere. Building the file runs no browser.
 
-use std::path::{Path, PathBuf};
+use std::collections::HashMap;
+use std::path::PathBuf;
 
 use std::io::Write;
 
@@ -19,21 +20,25 @@ use sha2::{Digest, Sha256};
 
 mod custom;
 mod fonts;
+mod limit;
+mod locale;
 mod pr_artifact;
+mod saved;
 
 use custom::custom_renderer;
 #[cfg(test)]
 use custom::declared_nests;
-pub use custom::{carries_custom, oversize_notice};
+pub use custom::oversize_notice;
+use limit::mebibytes;
+pub use limit::{fits_pr_artifact, pr_artifact_limit, pr_artifact_page, pr_artifact_warning};
+use locale::{ENGLISH, english_within};
 pub use pr_artifact::PrArtifact;
 
 use crate::{artifact, assets, document_renderer, runtime::DefinitionSource};
 
 /// Larger than this, `--html` still writes the file, with a warning: a browser opens it slowly.
 pub const LARGE_BYTES: usize = 32 * 1024 * 1024;
-/// The largest page GitHub takes as a pull request artifact (an `embedded_html` artifact's body): 16 MiB. A page that
-/// would be larger with its custom renderer is written without it, saying so.
-pub const MAX_PR_ARTIFACT_BYTES: usize = 16 * 1024 * 1024;
+
 /// What to export.
 pub struct Request {
     /// A `projections.extraction` or `projections.comparison` document.
@@ -57,6 +62,9 @@ pub struct Request {
     /// The color mode the page opens in (`--color-mode` with one mode): `light` or `dark`, below the reader's choice, a
     /// framing page's and its URL's; none follows the reader's system. A pull request artifact page takes none.
     pub color_mode: Option<&'static str>,
+    /// The BCP 47 locale the page is written in (`--locale`): its `<html lang>`, the locale its view words and formats
+    /// in for every reader, and the only one whose definition catalogs it carries. None follows the reader's browser.
+    pub locale: Option<String>,
     /// Where the page is shown.
     pub target: Target,
 }
@@ -73,6 +81,15 @@ pub struct Exported {
     pub html: Vec<u8>,
     /// For example that a custom renderer was withheld.
     pub notices: Vec<String>,
+    /// The custom renderer the page carries, if it carries one.
+    pub custom: Option<Carried>,
+}
+
+/// What a page records of the custom renderer it carries: its title and its document's size, for what the page says
+/// when it is too large with it.
+pub struct Carried {
+    pub title: String,
+    pub bytes: usize,
 }
 
 /// The page's policy. Renderer frames are Blob documents, which inherit it as well as their own renderer policy, so
@@ -102,16 +119,23 @@ enum Nested {
     None,
     /// Every built-in renderer, as an `--html` page carries for a custom renderer, which may ask for any.
     All,
-    /// Only those the custom renderer's manifest declares (`nests`), by name or a name one handles: a pull request
+    /// Only those the custom renderer's manifest declares (`nests`), by name or a name one handles, and not the one for
+    /// the extraction's schema, which the page draws with only when it withholds the custom renderer: a pull request
     /// artifact page keeps within GitHub's size limit this way.
     Declared(Vec<String>),
 }
 
-/// The licenses of everything the page bundles: Projections' own (MIT), the Inspector build's third-party notices
-/// (the page script, the Engine, the fonts and the built-in renderers), and a custom renderer's, when its build wrote
-/// them.
-fn notices(custom: Option<&[u8]>) -> Result<String> {
-    let mut text = format!("{LICENSE}\n{}", text_asset("THIRD_PARTY_NOTICES.txt")?);
+/// The licenses of everything the page bundles: Projections' own (MIT), the third-party notices the Inspector build
+/// wrote for the page (its script, the fonts and the built-in renderers, each license text once, and the Wasm Engine
+/// for an `--html` page, which runs it; a pull request artifact page doesn't), and a custom renderer's, when its build
+/// wrote them.
+fn notices(custom: Option<&[u8]>, pr_artifact: bool) -> Result<String> {
+    let file = if pr_artifact {
+        "export/THIRD_PARTY_NOTICES.pr-artifact.txt"
+    } else {
+        "export/THIRD_PARTY_NOTICES.txt"
+    };
+    let mut text = format!("{LICENSE}\n{}", text_asset(file)?);
     if let Some(custom) = custom {
         text.push_str("\n\n===== The custom renderer's own notices =====\n\n");
         text.push_str(&String::from_utf8_lossy(custom));
@@ -131,8 +155,8 @@ fn license_comment() -> String {
 }
 
 /// The built-in renderers the page offers: the Inspector build's catalog, narrowed to the renderers that can draw the
-/// document (see [`needed`]), and each one's document by name.
-fn builtin_renderers(document: &Value, nested: &Nested) -> Result<(Value, serde_json::Map<String, Value>)> {
+/// document (see [`needed`]), and each one's document by name, sharing the page script's `fonts`.
+fn builtin_renderers(document: &Value, nested: &Nested, fonts: &HashMap<usize, String>) -> Result<(Value, serde_json::Map<String, Value>)> {
     let mut catalog: Value =
         serde_json::from_slice(&asset("renderers/index.json")?).context("The Inspector's renderers/index.json is invalid")?;
     ensure!(
@@ -141,7 +165,6 @@ fn builtin_renderers(document: &Value, nested: &Nested) -> Result<(Value, serde_
     );
     let manifests = catalog["renderers"].as_array().cloned().unwrap_or_default();
     let names = needed(&manifests, document, nested);
-    let fonts = fonts::of_script(&text_asset("export/page.js")?);
     let kept: Vec<Value> = manifests
         .into_iter()
         .filter(|manifest| manifest["name"].as_str().is_some_and(|name| names.contains(name)))
@@ -153,7 +176,7 @@ fn builtin_renderers(document: &Value, nested: &Nested) -> Result<(Value, serde_
             .filter(|name| crate::headless::asset_path(name) && !name.contains('/'))
             .context("The Inspector's renderers/index.json names an invalid renderer")?;
         let html = text_asset(&format!("renderers/{name}/index.html"))?;
-        documents.insert(name.to_owned(), json!(packed(fonts::shared(&html, &fonts).as_bytes())?));
+        documents.insert(name.to_owned(), json!(packed(fonts::shared(&html, fonts).as_bytes())?));
     }
     catalog["renderers"] = Value::Array(kept);
     Ok((catalog, documents))
@@ -164,7 +187,9 @@ fn builtin_renderers(document: &Value, nested: &Nested) -> Result<(Value, serde_
 /// falls back to (named for its family, else handling it, else declaring it accepts the schema). A renderer can present
 /// other built-in renderers' documents in frames of its own (`requestDocument`), as the gallery does, and a custom
 /// renderer may name any of them, so either brings them all, unless the custom renderer declares the ones it nests
-/// ([`Nested::Declared`]).
+/// ([`Nested::Declared`]). A page that declares them holds the custom renderer, so the schema's renderer for a side it
+/// draws is left out: the reader can't switch to it there, and a custom renderer that stops leaves the host's table and
+/// text views, as it does everywhere.
 fn needed(manifests: &[Value], document: &Value, nested: &Nested) -> std::collections::BTreeSet<String> {
     let name = |manifest: &Value| manifest["name"].as_str().unwrap_or_default().to_owned();
     if *nested == Nested::All {
@@ -200,6 +225,10 @@ fn needed(manifests: &[Value], document: &Value, nested: &Nested) -> std::collec
                 .or_else(|| manifests.iter().find(|manifest| handles(manifest, requested)))
         {
             names.insert(name(found));
+        }
+        let drawn_by_custom = matches!(nested, Nested::Declared(_)) && !side["projection"]["renderer"].is_string();
+        if drawn_by_custom {
+            continue;
         }
         let Some(schema) = side["extraction"]["schema"].as_str() else {
             continue;
@@ -324,31 +353,46 @@ pub fn export(request: &Request) -> Result<Exported> {
         (Some(custom), Some(_)) => Nested::Declared(custom.nests.clone()),
         (Some(_), None) => Nested::All,
     };
-    let (catalog, documents) = builtin_renderers(&request.document, &nested)?;
-    let notices = packed(notices(custom.as_ref().and_then(|custom| custom.notices.as_deref()))?.as_bytes())?;
-    let engine = match artifact {
-        // No comparator, and no comparator's digest: the page presents the comparison as saved, and the only comparator
-        // it names is the one the comparison records, which made it.
-        Some(_) => json!({"script": packed(&asset("engine/engine.factory.js")?)?}),
-        None => json!({
-            "worker": packed(&asset("export/engine-worker.js")?)?,
-            "wasm": packed(&asset("engine/engine.wasm")?)?,
-            "comparator": packed(&asset("engine/default-comparator.wasm")?)?,
-        }),
+    // Every renderer document the page holds, the custom renderer's too, shares the page script's fonts.
+    let fonts = fonts::of_script(&text_asset("export/page.js")?);
+    let (catalog, documents) = builtin_renderers(&request.document, &nested, &fonts)?;
+    let notices = packed(notices(custom.as_ref().and_then(|custom| custom.notices.as_deref()), artifact.is_some())?.as_bytes())?;
+    let (document, engine) = match artifact {
+        // No Engine: the page presents the document as the CLI's Engine loads it, with its answers about it, and names
+        // no comparator but the one the comparison records, which made it.
+        Some(_) => {
+            let (document, answers) = saved::answers(&request.document)?;
+            (std::borrow::Cow::Owned(document), json!({"saved": answers}))
+        }
+        None => (
+            std::borrow::Cow::Borrowed(&request.document),
+            json!({
+                "worker": packed(&asset("export/engine-worker.js")?)?,
+                "wasm": packed(&asset("engine/engine.wasm")?)?,
+                "comparator": packed(&asset("engine/default-comparator.wasm")?)?,
+            }),
+        ),
     };
+    let document = locale::carried(document, request.locale.as_deref());
     let mut data = json!({
         "format": "projections.html-export",
         "version": 0,
-        "document": packed(&serde_json::to_vec(&request.document)?)?,
+        "document": packed(&serde_json::to_vec(&*document)?)?,
         "engine": engine,
         "renderers": {"catalog": catalog, "documents": documents},
     });
+    let carried = custom.as_ref().map(custom::Custom::carried);
     if let Some(custom) = custom {
         // A pull request artifact's supplied bundle is the base branch's renderer, which the page's About says.
         if artifact.is_some() && request.renderer_bundle.is_some() {
             data["origin"] = json!(custom.merged_origin(&request.document));
         }
-        data["custom"] = json!(packed(custom.html.as_bytes())?);
+        if let Some(html) = fonts::shared_custom(&custom.html, &fonts) {
+            data["custom"] = json!(packed(html.as_bytes())?);
+            data["customFontsShared"] = json!(true);
+        } else {
+            data["custom"] = json!(packed(custom.html.as_bytes())?);
+        }
     } else if let Some(reason) = &withheld
         && document_renderer::bundle(&request.document).is_some()
     {
@@ -361,6 +405,7 @@ pub fn export(request: &Request) -> Result<Exported> {
     if let (Some(color_mode), None) = (request.color_mode, artifact) {
         data["colorMode"] = json!(color_mode);
     }
+    locale::record(&mut data, request.locale.as_deref());
     if artifact.is_some() {
         data["theme"] = json!({"name": "github"});
         data["revisionsNamed"] = json!(true);
@@ -368,12 +413,13 @@ pub fn export(request: &Request) -> Result<Exported> {
         data["details"] = json!("panel");
     }
     let data = script_json(&data)?;
+    let lang = request.locale.as_deref().unwrap_or(ENGLISH);
     let html = match artifact {
-        Some(artifact) => pr_artifact::html(&request.document, artifact, &data, &notices)?,
+        Some(artifact) => pr_artifact::html(&request.document, artifact, &data, &notices, lang)?,
         None => {
             let script = raw_text(&text_asset("export/page.js")?, "\\x3C");
             let style = raw_text(&text_asset("mount.css")?, "\\3C ");
-            file_html(&request.document, &data, &notices, &script, &style)
+            file_html(&request.document, &data, &notices, &script, &style, lang)
         }
     };
     // The page adds what it shows instead (the host's notice); the command's note says it.
@@ -384,17 +430,18 @@ pub fn export(request: &Request) -> Result<Exported> {
     Ok(Exported {
         html: html.into_bytes(),
         notices,
+        custom: carried,
     })
 }
 
 /// The page for a browser: its scripts allowed by a nonce, a digest of what it holds, so the same document exports
 /// the same file.
-fn file_html(document: &Value, data: &str, notices: &str, script: &str, style: &str) -> String {
+fn file_html(document: &Value, data: &str, notices: &str, script: &str, style: &str, lang: &str) -> String {
     let nonce = hex(&Sha256::new().chain_update(data).chain_update(script).finalize()[..16]);
     format!(
         r#"<!doctype html>
 {comment}
-<html lang="en">
+<html lang="{lang}">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="{policy}">
@@ -414,6 +461,7 @@ html, body {{ margin: 0; min-height: 100%; }}
 </html>
 "#,
         comment = license_comment(),
+        lang = html_text(lang),
         policy = policy(&nonce),
         version = html_text(crate::VERSION),
         title = html_text(&title(document)),
@@ -433,118 +481,5 @@ pub fn size(bytes: usize) -> String {
     }
 }
 
-/// Writes the page for `request` to the new file `path`; returns its notices and size.
-pub fn write(path: &Path, request: &Request) -> Result<(Vec<String>, usize)> {
-    let exported = export(request)?;
-    crate::create_file(path, &exported.html)?;
-    Ok((exported.notices, exported.html.len()))
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn raw_text_never_ends_its_element() {
-        let script = r#"const a = "</script><!-- x"; const b = '</SCRIPT>'; a < b"#;
-        let escaped = raw_text(script, "\\x3C");
-        assert_eq!(escaped, r#"const a = "\x3C/script>\x3C!-- x"; const b = '\x3C/SCRIPT>'; a < b"#);
-        assert_eq!(
-            raw_text("a::after{content:'</style>'}", "\\3C "),
-            "a::after{content:'\\3C /style>'}"
-        );
-    }
-
-    #[test]
-    fn script_json_escapes_every_angle_bracket() {
-        let text = script_json(&json!({"html": "</script><!--"})).unwrap();
-        assert!(!text.contains('<'), "{text}");
-        assert_eq!(serde_json::from_str::<Value>(&text).unwrap()["html"], "</script><!--");
-    }
-
-    #[test]
-    fn only_the_renderers_that_can_draw_the_document_are_kept() {
-        let manifests = vec![
-            json!({"name": "graph", "handles": ["graph", "dependencies"], "accepts": [{"schema": "graph/v0"}]}),
-            json!({"name": "text-diff", "handles": ["text-diff"], "accepts": [{"schema": "graph/v0"}]}),
-            json!({"name": "database", "handles": ["database"], "accepts": [{"schema": "database/v0"}]}),
-            json!({"name": "gallery", "handles": ["gallery"], "accepts": [{"schema": "graph/v0"}]}),
-        ];
-        let side = |renderer: Value, schema: &str| json!({"projection": {"renderer": renderer}, "extraction": {"schema": schema}});
-        let comparison = |renderer: Value, schema: &str| json!({"format": "projections.comparison", "before": side(renderer.clone(), schema), "after": side(renderer, schema)});
-        let names = |document: &Value, custom: bool| {
-            let nested = if custom { Nested::All } else { Nested::None };
-            needed(&manifests, document, &nested).into_iter().collect::<Vec<_>>()
-        };
-        // Named by what it handles, with the schema's own renderer to fall back to.
-        assert_eq!(names(&comparison(json!("dependencies"), "graph/v0"), false), ["graph"]);
-        assert_eq!(names(&comparison(json!("text-diff"), "graph/v0"), false), ["graph", "text-diff"]);
-        // A renderer that doesn't present the schema still comes, as the host says so and falls back.
-        assert_eq!(names(&comparison(json!("database"), "graph/v0"), false), ["database", "graph"]);
-        // A custom renderer may present any built-in one; one withheld falls back to the schema's.
-        let custom = json!({"bundle": "r/dist"});
-        assert_eq!(names(&comparison(custom.clone(), "graph/v0"), true).len(), 4);
-        assert_eq!(names(&comparison(custom, "graph/v0"), false), ["graph"]);
-        // The gallery draws the others.
-        assert_eq!(names(&side(json!("gallery"), "graph/v0"), false).len(), 4);
-    }
-
-    #[test]
-    fn a_custom_renderer_that_declares_its_nests_brings_only_those() {
-        let manifests = vec![
-            json!({"name": "graph", "handles": ["graph", "dag"], "accepts": [{"schema": "graph/v0"}]}),
-            json!({"name": "text-diff", "handles": ["text-diff"], "accepts": [{"schema": "graph/v0"}]}),
-            json!({"name": "database", "handles": ["database"], "accepts": [{"schema": "database/v0"}]}),
-            json!({"name": "api", "handles": ["api"], "accepts": [{"schema": "api/v0"}]}),
-        ];
-        let side = json!({"projection": {"renderer": {"bundle": "r/dist"}}, "extraction": {"schema": "graph/v0"}});
-        let names = |declared: &[&str]| {
-            let nested = Nested::Declared(declared.iter().map(|name| (*name).to_owned()).collect());
-            needed(&manifests, &side, &nested).into_iter().collect::<Vec<_>>()
-        };
-        // The schema's renderer, the host's fallback, always comes; the declared ones by name or a name one handles.
-        assert_eq!(names(&[]), ["graph"]);
-        assert_eq!(names(&["database"]), ["database", "graph"]);
-        assert_eq!(names(&["dag", "api"]), ["api", "graph"]);
-        // A name no built-in renderer answers to brings nothing.
-        assert_eq!(names(&["unknown"]), ["graph"]);
-    }
-
-    #[test]
-    fn a_custom_renderers_manifest_declares_its_nests() {
-        let manifest = |nests: Value| {
-            serde_json::to_vec(
-                &json!({"format": "projections.renderer", "version": 0, "name": "x", "title": "X", "handles": [], "nests": nests}),
-            )
-            .ok()
-        };
-        assert_eq!(declared_nests(manifest(json!(["graph", "api"]))).unwrap(), ["graph", "api"]);
-        assert!(declared_nests(None).unwrap().is_empty());
-        for invalid in [json!([]), json!(["graph", "graph"]), json!(["Graph"]), json!(["a/b"])] {
-            assert!(declared_nests(manifest(invalid.clone())).is_err(), "{invalid}");
-        }
-    }
-
-    #[test]
-    fn packed_bytes_are_gzip_in_base64() {
-        let text = packed(b"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa").unwrap();
-        // The gzip magic number, 1f 8b, in base64.
-        assert!(text.starts_with("H4sI"), "{text}");
-        assert!(text.len() < 40, "{text}");
-    }
-
-    #[test]
-    fn sizes_read_as_people_say_them() {
-        assert_eq!(size(512), "512 B");
-        assert_eq!(size(840_200), "840 KB");
-        assert_eq!(size(1_234_567), "1.2 MB");
-    }
-
-    #[test]
-    fn the_title_names_the_projection_and_what_it_presents() {
-        let comparison = json!({"format": "projections.comparison", "after": {"projection": {"id": "deps", "title": "A <b>"}}});
-        assert_eq!(html_text(&title(&comparison)), "A &lt;b&gt; · Comparison");
-        let extraction = json!({"format": "projections.extraction", "projection": {"id": "deps"}});
-        assert_eq!(title(&extraction), "deps · Projection");
-    }
-}
+mod tests;

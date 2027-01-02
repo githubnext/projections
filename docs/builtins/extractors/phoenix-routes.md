@@ -32,7 +32,7 @@ built-in is written in Elixir, and the machine's Elixir runs it. A revision
 without an application's router needs no Elixir. Earlier releases needed
 nothing; built-ins for a code ecosystem are written in its language, so a team
 extends them in the language it already writes
-([decision 0092](../../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
+([decision 0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md)).
 Projections never installs Elixir: one missing or too old fails the extraction,
 saying what it found.
 

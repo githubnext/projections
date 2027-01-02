@@ -28,6 +28,11 @@ page. If you'd rather wire it up yourself, read on.
 - uses: githubnext/projections@v0
 ```
 
+`@v0` follows each v0 release, which then runs in your repository without your
+review. To run only a release you've reviewed, [pin the Action](pinning.md): the
+steps with GitHub's workflow dependency lockfile, and the pull request workflow
+by a release's full commit SHA.
+
 Make sure the job's checkout doesn't persist credentials:
 
 ```yaml
@@ -235,7 +240,9 @@ runner's OS and architecture from GitHub Releases and verifies its `.sha256`
 digest and its attestation, with no token
 ([where the CLI comes from](action-cli.md#where-it-comes-from)). By default, it
 installs the Action's version: `@v0.7.0` installs v0.7.0, and `@v0` the release
-`v0` points to. A commit SHA, branch, or `@latest` installs the latest release.
+`v0` points to. A commit SHA, branch, or `@latest` installs the latest release,
+so a step [pinned to a commit SHA](pinning.md#without-a-lockfile-a-commit-sha)
+sets `version`.
 
 <!-- prettier-ignore -->
 | Input | Default | Meaning |
@@ -531,11 +538,13 @@ pull request run's artifact with the base branch's, draws what changed and keeps
 one comment linking the images, each in a job with only the permission it needs,
 and never checks out or extracts the pull request. It needs only
 `contents: read`; an opt-in images step shows the images in the comment by
-committing them to a branch. [Pull request comments](pull-request-comments.md)
-shows the workflow and what each job does, and
-[Draw a comparison as Mermaid](../guides/mermaid.md) posts a Mermaid diagram
-instead. [Pull request artifacts](pull-request-artifacts.md) adds an interactive
-viewer of each changed projection to the pull request's **Artifacts** tab.
+committing them to a branch. To pin it, call it by a release's
+[commit SHA](pinning.md#the-pull-request-workflows-a-commit-sha).
+[Pull request comments](pull-request-comments.md) shows the workflow and what
+each job does, and [Draw a comparison as Mermaid](../guides/mermaid.md) posts a
+Mermaid diagram instead. [Pull request artifacts](pull-request-artifacts.md)
+adds an interactive viewer of each changed projection to the pull request's
+**Artifacts** tab.
 
 **Migrating from `comment: true`.** 0.8.0 removed the step's `comment` input,
 which posted the run's own summary, and a step that still sets it fails, showing

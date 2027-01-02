@@ -222,6 +222,36 @@ fn a_fresh_scaffold_checks_clean_in_a_populated_repository() {
 }
 
 #[test]
+fn check_says_how_much_of_the_definition_each_catalog_words_and_passes_either_way() {
+    let repo = repository(Some("package.json"));
+    let root = repo.path();
+    git(root, &["commit", "--quiet", "--allow-empty", "-m", "Start"]);
+    succeed(cli(root, &["init", "layout", "--no-skill"]));
+    let definition = read(root, ".github/projections/layout/projection.json");
+    assert!(definition.get("title").is_some(), "{definition}");
+    fs::create_dir_all(root.join(".github/projections/layout/messages")).unwrap();
+    fs::write(root.join(".github/projections/layout/messages/de.json"), r#"{"/title": "Aufbau"}"#).unwrap();
+    let report: Value = serde_json::from_str(&succeed(cli(root, &["check", "-p", "layout", "--trust", "--no-render", "--json"]))).unwrap();
+    let steps = report["projections"][0]["steps"].as_array().unwrap();
+    let languages = steps.iter().find(|step| step["id"] == "languages").expect("a languages step");
+    // A text the catalog leaves out is said in English: reported, never a failure.
+    assert_eq!(languages["status"], "pass", "{languages}");
+    let german = &languages["languages"][0];
+    assert_eq!(
+        (german["locale"].as_str(), german["translated"].as_u64()),
+        (Some("de"), Some(1)),
+        "{languages}"
+    );
+    let total = german["total"].as_u64().unwrap();
+    if total > 1 {
+        assert!(
+            languages["message"].as_str().unwrap().ends_with("; the rest is said in English"),
+            "{languages}"
+        );
+    }
+}
+
+#[test]
 fn the_go_starter_runs_as_scaffolded() {
     let repo = repository(Some("go.mod"));
     let root = repo.path();
@@ -1080,6 +1110,13 @@ fn raw_extractor_output_is_shown_and_checked_without_running_the_extractor() {
     assert_eq!(document["extraction"]["entities"][0]["id"], "service:a");
     assert_eq!(document["digest"].as_str().unwrap().len(), 64);
     assert_eq!(document["provenance"]["reproducibility"], "unknown");
+    // Its limitation is the CLI's words, naming the file, beside the English older readers read.
+    let supplied = "Supplied as extractor output in hand-made.json; no extractor ran, so the revision names only the definition's.";
+    assert_eq!(document["provenance"]["limitations"], json!([supplied]));
+    assert_eq!(
+        document["provenance"]["limitationEntries"],
+        json!([{"message": supplied, "words": [{"id": "cli.supplied-output", "args": {"file": "hand-made.json"}}]}])
+    );
     let saved = root.join("saved.json");
     fs::write(&saved, serde_json::to_vec(&document).unwrap()).unwrap();
     succeed(cli(root, &["validate", saved.to_str().unwrap(), "--quiet"]));

@@ -152,7 +152,11 @@ pub fn run_prepared(
     sweep.stops.report(&sweep.prepared, on_row);
     swept.notes = sweep.stops.notes(&sweep.prepared);
     // Said once for the whole sweep, however many revisions couldn't install their packages.
-    swept.notes.extend(crate::runtime::install_notices(&runner.take_install_failures()));
+    swept.notes.extend(
+        crate::runtime::install_notices(&runner.take_install_failures())
+            .iter()
+            .map(|notice| notice.english().to_owned()),
+    );
     Ok(swept)
 }
 

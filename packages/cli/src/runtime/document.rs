@@ -17,7 +17,7 @@ use super::{
     revision::Revision,
     utc_now,
 };
-use crate::{artifact, engine};
+use crate::{artifact, engine, limitation};
 
 /// The release recorded as a built-in extractor's (`provenance.extractor.release`): the package version, which the
 /// extraction cache's key holds too, so a development build between releases records the release it was cut from and
@@ -68,15 +68,16 @@ impl Runner {
             None => [examined.directory(), program.directory()].into_iter().flatten().collect(),
         };
         self.ensure_portable(&extraction, roots)?;
-        let mut limitations = vec![json!(if self.isolation.is_some() {
-            "Explicit immutable container isolation: read-only revision/root, no network, dropped capabilities and bounded resources. The container engine remains a trusted host dependency."
-        } else {
-            "Local execution is not a sandbox; network and reproducibility declarations are descriptive, not enforcement."
-        })];
-        limitations.push(json!("External toolchains are not installed or pinned automatically."));
+        let mut limitations = match supplied {
+            // By its name alone: a saved document holds no path of the machine that made it.
+            Some(path) => vec![limitation::supplied_output(&crate::render::file_name(path))],
+            None => vec![limitation::isolation(self.isolation.is_some()), limitation::toolchains_not_pinned()],
+        };
         if let Some(placement) = placement {
-            limitations.extend(placement.limitations.iter().map(|text| json!(text)));
+            limitations.extend(placement.limitations.iter().cloned());
         }
+        limitations.extend(examined.skipped_limitations(super::effective_scope(definition).as_deref()));
+        let (english, entries) = limitation::recorded(&limitations);
         let mut document = json!({"format":"projections.extraction","version":0,
             "projection":{"id":id,"title":definition["title"].as_str().unwrap_or(id),"renderer":definition["renderer"]},
             "extraction":extraction,"digest":digest,"provenance":{"revision":examined.repository,
@@ -84,25 +85,14 @@ impl Runner {
             "definition":artifact::recorded_definition(definition),"definitionDigest":definition_digest,
             "reproducibility":if self.isolation.is_some(){"pinned-toolchain"}else{"local"},
             "toolchain":if let Some((engine,image))=&self.isolation{json!({"containerEngine":engine,"containerImage":image})}else{json!({"projections":crate::VERSION})},
-            "limitations":limitations}});
+            "limitations":english,"limitationEntries":entries}});
         self.record_catalogs(&mut document["provenance"], program, definition)?;
         if let Some(placement) = placement {
             document["provenance"]["execution"] = self.execution(definition, placement)?;
             self.record_producer(&mut document["provenance"], examined, definition)?;
         }
-        if let Some(path) = supplied {
+        if supplied.is_some() {
             document["provenance"]["reproducibility"] = json!("unknown");
-            // By its name alone: a saved document holds no path of the machine that made it.
-            document["provenance"]["limitations"] = json!([format!(
-                "Supplied as extractor output in {}; no extractor ran, so the revision names only the definition's.",
-                crate::render::file_name(path)
-            )]);
-        }
-        for limitation in examined.skipped_limitations(super::effective_scope(definition).as_deref()) {
-            document["provenance"]["limitations"]
-                .as_array_mut()
-                .expect("limitations")
-                .push(json!(limitation));
         }
         artifact::validate_extraction(&document)
     }

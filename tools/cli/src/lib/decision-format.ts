@@ -9,9 +9,7 @@ import {decisionIdDigits} from '../constants.ts'
 
 export const decisionsDirectory = '.decisions'
 export const decisionStatuses = ['proposed', 'accepted', 'superseded'] as const
-export const decisionKinds = ['decision', 'invariant', 'principle'] as const
 export type DecisionStatus = (typeof decisionStatuses)[number]
-export type DecisionKind = (typeof decisionKinds)[number]
 
 /**
  * A repository that embeds this workspace adds its own records with this variable: the path of its `.decisions`
@@ -39,7 +37,6 @@ export interface Decision {
   id: string
   title: string
   status: DecisionStatus
-  kind: DecisionKind
   date: string
   supersedes: string[]
   supersededBy: string[]
@@ -115,8 +112,7 @@ export function readRecord(source: DecisionSource, name: string): {decision?: De
   if (!title) problem('`title` is missing')
   const status = decisionStatuses.find(candidate => candidate === data.status)
   if (!status) problem(`\`status\` must be one of ${decisionStatuses.join(', ')}`)
-  const kind = decisionKinds.find(candidate => candidate === data.kind)
-  if (!kind) problem(`\`kind\` must be one of ${decisionKinds.join(', ')}`)
+  if ('kind' in data) problem('has a `kind`, which records no longer have: every record is a decision (.decisions/0200); remove it')
   // YAML's core schema, which `yaml` uses, reads a date as a string.
   const date = typeof data.date === 'string' ? data.date : ''
   if (!isCalendarDate(date)) problem('`date` must be a YYYY-MM-DD date that exists')
@@ -145,13 +141,12 @@ export function readRecord(source: DecisionSource, name: string): {decision?: De
   if (status !== 'superseded' && supersededBy.length) problem(`names \`superseded_by\` but its status is ${status ?? 'missing'}`)
   for (const message of bodyProblems(body)) problem(message)
   const statement = statementOf(body)
-  if (problems.length || !id || !status || !kind) return {problems}
+  if (problems.length || !id || !status) return {problems}
   return {
     decision: {
       id,
       title,
       status,
-      kind,
       date,
       supersedes,
       supersededBy,

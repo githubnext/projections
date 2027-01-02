@@ -31,7 +31,7 @@ a checkout of this repository, and its API may change between releases (see
 | `@githubnext/projections-host/ui/components` | The default UI's components, for hosts that compose their own |
 | `@githubnext/projections-host/ui.css` | The default UI's styles (also exported as `/styles.css`) |
 | `@githubnext/projections-host/build` | Serving renderer bundles: `collectRenderers`, `rendererResponseHeaders`, `rendererNotices` (Node, build time) |
-| `@githubnext/projections-host/build/ui-notices` | `hostUiNotices`: the default UI's third-party notices (Node, build time) |
+| `@githubnext/projections-host/build/ui-notices` | `hostUiNotices`: the default UI's third-party notices; `shadcnNotice`: the notice for the shadcn/ui components it copies in, which a bundle's module graph doesn't name (Node, build time) |
 
 ## Documentation
 

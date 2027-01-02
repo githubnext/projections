@@ -1,4 +1,4 @@
-//! An extractor's result file (`.decisions/0070-extractor-result-file.md`): a document published in the file the
+//! An extractor's result file (`docs/contracts/extractor-result.md`): a document published in the file the
 //! request names is the result, and stdout is then only log; one that publishes nothing is read from stdout.
 
 #![cfg(unix)]

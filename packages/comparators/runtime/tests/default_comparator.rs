@@ -7,10 +7,14 @@ use std::path::Path;
 use std::process::Command;
 
 /// Builds the default comparator module as its package's build does, into
-/// the target directory its own module test uses.
+/// the target directory its own module test uses, and reads it while holding
+/// that directory's lock (see that test's `build`).
 fn default_comparator() -> Vec<u8> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let target = root.join("target/comparator-module-test");
+    std::fs::create_dir_all(&target).unwrap();
+    let lock = std::fs::File::create(target.join("build.lock")).unwrap();
+    lock.lock().unwrap();
     let status = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
         .current_dir(&root)
         .args([

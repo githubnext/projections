@@ -422,4 +422,19 @@ final class PathsTest {
     private static Extraction copy(Extraction extraction) {
         return Extraction.of(extraction.json().deepCopy());
     }
+
+    @Test
+    void aColonInAnySegmentLeavesTheRepositoryOnWindowsAlone() throws Exception {
+        for (String relative : List.of("src/D:cache", "src/file.txt:stream")) {
+            if (ToolPath.windows()) {
+                ExtractorInputException refused =
+                        assertThrows(ExtractorInputException.class, () -> RepositoryPaths.join("app", relative));
+                assertEqual("Path must stay within the repository: " + relative, refused.getMessage());
+                assertThrows(ExtractorInputException.class, () -> RepositoryPaths.normalize(relative));
+            } else {
+                assertEqual("app/" + relative, RepositoryPaths.join("app", relative));
+                assertEqual(relative, RepositoryPaths.normalize(relative));
+            }
+        }
+    }
 }

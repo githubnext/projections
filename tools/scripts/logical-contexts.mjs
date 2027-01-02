@@ -1,4 +1,4 @@
-// Where a style is written in code, for tools/scripts/logical-rule.mjs (.decisions/0094-css-logical-properties.md): an
+// Where a style is written in code, for tools/scripts/logical-rule.mjs (docs/maintainers/linting.md): an
 // object literal TypeScript reads as a style (React's `CSSProperties`, csstype's properties, a keyframe or a
 // `CSSStyleDeclaration`), one written in a JSX `style` attribute or given to `Object.assign(element.style, …)` or
 // `element.animate(…)`, and any object spread into one of those. Other objects with a `top` or a `left` (a box, a point)

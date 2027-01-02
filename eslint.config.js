@@ -92,6 +92,8 @@ export default defineConfig(
       'packages/cli/templates/renderer/**',
       // Generated from packages/sdk/src/extractor.ts, which is linted.
       'packages/cli/node/extractor.mjs',
+      // Generated from packages/renderers/sdk/src/presentation/messages.ts, which is linted.
+      'packages/integrations/github-action/src/words.generated.mjs',
       '**/playwright-report/**',
       // Build and test output, as the .gitignore files list it.
       '**/pkg/**',
@@ -123,6 +125,7 @@ export default defineConfig(
             'packages/host/inspector/vite.config.ts',
             'packages/host/core/build/*.d.mts',
             'packages/host/core/scripts/*.d.mts',
+            'tools/scripts/*.d.mts',
           ],
           defaultProject: 'tsconfig.base.json',
           maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 12,
@@ -299,6 +302,8 @@ export default defineConfig(
       'packages/host/core/**',
       // Re-exports `loadRendererCatalog` alongside `rendererCatalog` for hosts wrapping a custom request.
       'packages/host/inspector/src/mount.tsx',
+      // Reads the catalog written into the exported page; `startInspector` reports its failure and retries it.
+      'packages/host/inspector/src/export/page.ts',
       '**/test/**',
       '**/browser/**',
       '**/*.{test,spec}.*',
@@ -544,7 +549,7 @@ export default defineConfig(
   },
   {
     // Inline styles use CSS logical properties, as stylesheets do (npm run check:styles): `marginInlineStart`, not
-    // `marginLeft` (tools/scripts/logical-rule.mjs, .decisions/0094-css-logical-properties.md). Tests and their fixtures
+    // `marginLeft` (tools/scripts/logical-rule.mjs, docs/maintainers/linting.md). Tests and their fixtures
     // place things where they check them, and the screenshot sources under docs/ are sample projects.
     files: ['**/*.{ts,tsx,js,mjs}'],
     ignores: ['**/test/**', '**/tests/**', '**/browser/**', '**/playwright/**', '**/*.{test,spec}.{ts,tsx,js,mjs}', 'docs/**'],

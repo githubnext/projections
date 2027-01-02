@@ -1,5 +1,5 @@
 // Bundles the drizzle-schema built-in into one self-contained file the CLI embeds and runs with the machine's Node.js
-// (interim, until @githubnext/projections-drizzle publishes: .decisions/0102-built-ins-bundled-until-their-package-publishes.md).
+// (interim, until @githubnext/projections-drizzle publishes: docs/builtins/README.md#interim-bundling).
 // It is the built-in's entry (../drizzle-schema/src/run.ts), the library's snapshot reader, with the SDK, Drizzle Kit's up() and reconstruct(), and the rest of
 // what it imports bundled in; at run time it imports only Node.js built-ins. The license of each third-party package it
 // bundles is written at its top.

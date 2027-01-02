@@ -1,0 +1,33 @@
+name: Projections Node.js
+description: Node.js from .node-version, with npm's cache restored on every run and saved only by runs that aren't a pull request's
+inputs:
+  workspace:
+    description: Workspace path relative to the repository checkout
+    default: '.'
+runs:
+  using: composite
+  steps:
+    # setup-node saves npm's cache whenever its key missed. A pull request's own cache serves only that pull request's
+    # runs, and in the repository's cache limit it pushes out main's, which every run restores (the Rust caches beside
+    # it): a pull request restores main's and saves none.
+    - uses: actions/setup-node@v6.5.0
+      with:
+        node-version-file: ${{ inputs.workspace }}/.node-version
+        cache: ${{ github.event_name != 'pull_request' && 'npm' || '' }}
+        cache-dependency-path: ${{ inputs.workspace }}/package-lock.json
+        # Without `cache`, setup-node still caches when package.json names npm as its package manager.
+        package-manager-cache: false
+    # setup-node's key, so a pull request finds main's entry: node-cache-<runner OS>-<Node's arch>-npm-<the lockfile's hash>.
+    - id: npm-cache
+      if: github.event_name == 'pull_request'
+      shell: bash
+      run: |
+        echo "directory=$(npm config get cache)" >> "$GITHUB_OUTPUT"
+        echo "prefix=node-cache-$RUNNER_OS-$(node -p process.arch)-npm" >> "$GITHUB_OUTPUT"
+    - if: github.event_name == 'pull_request'
+      uses: actions/cache/restore@v6.1.0
+      with:
+        path: ${{ steps.npm-cache.outputs.directory }}
+        key: ${{ steps.npm-cache.outputs.prefix }}-${{ hashFiles(format('{0}/package-lock.json', inputs.workspace)) }}
+        # A pull request that changes the lockfile still starts from main's latest npm cache.
+        restore-keys: ${{ steps.npm-cache.outputs.prefix }}-

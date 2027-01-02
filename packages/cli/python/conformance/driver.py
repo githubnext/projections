@@ -32,7 +32,9 @@ def _extract(case):
         projections.warn(warning)
     if "fail" in case:
         projections.fail(*case["fail"])
-    if "result" in case:
+    if "readWritten" in case:
+        projections.result(**projections.read_written(case["readWritten"]))
+    elif "result" in case:
         store = projections.generations(projections.request) if "generations" in case else None
         projections.result(**_native(case["result"], store, projections.request))
     else:
@@ -156,17 +158,6 @@ def _preservation(case):
 
     composed = compose(lambda: json.loads(json.dumps(case["builtIn"])), extend)
     return {"value": {"added": composed.added}}
-
-
-def _well_formed(case):
-    """A well-formed case: the harness over one extraction, as the built-in's and the extension's alike."""
-    from projections.testing import compose
-
-    def extraction():
-        return json.loads(json.dumps(case["extraction"]))
-
-    compose(extraction, extraction)
-    return {"value": {"wellFormed": True}}
 
 
 def _failures(case):
@@ -302,6 +293,7 @@ def _failing(case):
 FAMILIES = {
     "protocol": _protocol,
     "scope-globs": _protocol,
+    "declared-paths": _protocol,
     "round-trip": _round_trip,
     "failures": _failures,
     "result": _result,
@@ -309,7 +301,6 @@ FAMILIES = {
     "tokens": _tokens,
     "composition": _composition,
     "preservation": _preservation,
-    "well-formed": _well_formed,
 }
 
 if __name__ == "__main__":

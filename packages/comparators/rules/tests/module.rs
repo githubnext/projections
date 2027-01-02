@@ -10,11 +10,17 @@ use common::{canonicalize, read, root, rules_text};
 use projections_comparator_rules::compare;
 use projections_comparator_runtime::{ComparatorError, ComparatorModule, Limits, MEMORY_PER_INPUT_BYTE};
 use serde_json::{Value, json};
-use std::path::PathBuf;
 use std::process::Command;
 
-fn build() -> PathBuf {
+/// Builds the rules comparator module and reads it while holding the lock every test that builds
+/// into `target/comparator-module-test` takes: a build that finds a module
+/// fresh still links it into place again, so a test reading it meanwhile,
+/// in another process or thread, would find no file.
+fn build() -> Vec<u8> {
     let target = root().join("target/comparator-module-test");
+    std::fs::create_dir_all(&target).unwrap();
+    let lock = std::fs::File::create(target.join("build.lock")).unwrap();
+    lock.lock().unwrap();
     let status = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
         .current_dir(root())
         .args([
@@ -39,7 +45,7 @@ fn build() -> PathBuf {
         .status()
         .expect("run cargo");
     assert!(status.success(), "build the rules comparator module");
-    target.join("wasm32-unknown-unknown/release/projections_comparator_rules.wasm")
+    std::fs::read(target.join("wasm32-unknown-unknown/release/projections_comparator_rules.wasm")).unwrap()
 }
 
 fn run(module: &ComparatorModule, rules: &str, before: &Value, after: &Value, limits: &Limits) -> Result<Value, ComparatorError> {
@@ -71,7 +77,7 @@ fn the_module_runs_the_rules_in_the_sandbox() {
 }
 
 fn the_module_runs_the_rules_in_the_sandbox_() {
-    let bytes = std::fs::read(build()).unwrap();
+    let bytes = build();
     eprintln!("rules.wasm: {} bytes", bytes.len());
     // Loading checks zero imports and the comparator ABI exports.
     let module = ComparatorModule::load(&bytes).unwrap();
@@ -213,7 +219,7 @@ fn rules_stay_within_their_sandboxed_regression_ceilings() {
 
 fn rules_stay_within_their_sandboxed_regression_ceilings_() {
     use std::time::{Duration, Instant};
-    let interpreter = ComparatorModule::load(&std::fs::read(build()).unwrap()).unwrap();
+    let interpreter = ComparatorModule::load(&build()).unwrap();
     let fixtures = root().join("packages/renderers");
     let ceilings = [
         // The largest fixture: 1,600 entities on each side.
@@ -279,7 +285,7 @@ const _: () = assert!(MEMORY_BOUND_PER_INPUT_BYTE < MEMORY_PER_INPUT_BYTE);
 /// sandbox, with the limits the CLI fits to their size but at most
 /// [`MEMORY_BOUND_PER_INPUT_BYTE`] of memory.
 fn compare_large_api(before: Value, after: Value) -> Value {
-    let interpreter = ComparatorModule::load(&std::fs::read(build()).unwrap()).unwrap();
+    let interpreter = ComparatorModule::load(&build()).unwrap();
     let rules = ComparatorModule::rules(&interpreter, rules_text("api-compatibility").as_bytes()).unwrap();
     let input = json!({"protocolVersion": 0, "before": before, "after": after,
         "baseline": {"protocolVersion": 0, "changes": [], "steps": []}, "options": {}});
@@ -434,7 +440,7 @@ fn a_large_typescript_api_compares_well_within_the_sandboxs_memory_() {
 #[test]
 fn structural_rules_run_in_the_sandbox() {
     use projections_comparator_rules::structural;
-    let module = ComparatorModule::load(&std::fs::read(build()).unwrap()).unwrap();
+    let module = ComparatorModule::load(&build()).unwrap();
     let rules = r#"
 format: projections.rules
 version: 0

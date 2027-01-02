@@ -32,6 +32,8 @@ mod launch;
 mod options;
 mod pipeline;
 mod schema;
+#[cfg(feature = "scripts")]
+pub mod script;
 mod session;
 
 pub use draw::{
@@ -92,6 +94,8 @@ pub struct Results<'c> {
     pub surface: Surface,
     /// The extraction's entities, by [`STAGE_ENTITIES`].
     pub entities: Vec<Value>,
+    /// The extraction's relationships: none the server lists, and any a stage of a team's own adds.
+    pub relationships: Vec<Value>,
     /// The limitations the extraction's metadata names: [`LIMITATIONS`], and any a stage of a team's own adds.
     pub limitations: Vec<String>,
     /// More metadata of the extraction, beside its ecosystem, server, launch, source and limitations.
@@ -107,6 +111,7 @@ impl<'c> Results<'c> {
             timeouts: Timeouts::default(),
             surface: Surface::default(),
             entities: vec![],
+            relationships: vec![],
             limitations: LIMITATIONS.map(str::to_owned).to_vec(),
             metadata: Map::new(),
         }
@@ -215,7 +220,10 @@ impl<'c> Results<'c> {
 
     /// [`STAGE_ENTITIES`]: a declaration for each tool, prompt, resource and resource template ([`declarations`]).
     pub fn draw(&mut self) -> Result<()> {
-        let entities = declarations(&self.surface, &|text| self.estimate_tokens(text))?;
+        let mut entities = declarations(&self.surface, &|text| self.estimate_tokens(text))?;
+        // What the server lists is read as literal JSON, so its data is drawn in the form the writer reads: a string
+        // is written as the server sent it, never as a number.
+        projections_extractor_sdk::numbers::mark_data(&mut entities);
         self.entities.extend(entities);
         Ok(())
     }
@@ -226,14 +234,17 @@ impl<'c> Results<'c> {
     fn extraction(self) -> Value {
         let mut metadata = Map::new();
         metadata.insert("ecosystem".into(), json!(ECOSYSTEM));
+        // What the server's initialization answer says is read as literal JSON, so it is drawn in the form the writer
+        // reads, as its declarations are. How it was launched, and what other stages add, are already in that form.
+        let literal = |value: Value| projections_extractor_sdk::numbers::parse(&value.to_string()).unwrap_or(value);
         if !self.surface.server.is_null() {
-            metadata.insert("server".into(), self.surface.server.clone());
+            metadata.insert("server".into(), literal(self.surface.server.clone()));
         }
         if !self.surface.protocol_version.is_empty() {
-            metadata.insert("protocolVersion".into(), json!(self.surface.protocol_version));
+            metadata.insert("protocolVersion".into(), literal(json!(self.surface.protocol_version)));
         }
         if let Some(instructions) = &self.surface.instructions {
-            metadata.insert("instructions".into(), json!(instructions));
+            metadata.insert("instructions".into(), literal(json!(instructions)));
         }
         if let Some(launch) = &self.launch {
             metadata.insert("launch".into(), launch.named.clone());
@@ -242,7 +253,7 @@ impl<'c> Results<'c> {
         metadata.insert("source".into(), json!(SOURCE));
         metadata.insert("limitations".into(), json!(self.limitations));
         let started = self.launch.is_some();
-        let mut extraction = extraction(SCHEMA, self.entities, vec![], Some(Value::Object(metadata)));
+        let mut extraction = extraction(SCHEMA, self.entities, self.relationships, Some(Value::Object(metadata)));
         // Without a server to start, the subject's anchor says it is absent (`Context::finish`).
         if started {
             extraction["presence"] = json!("present");

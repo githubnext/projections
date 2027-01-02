@@ -1,6 +1,8 @@
 ```text
 Verifies projections end to end, running each one the way viewers will, and reports every check as pass, fail, warn or skip:
   definition   the working tree's definition is valid
+  languages    how much of the definition's text each of its catalogs (messages/<locale>.json) words; the rest is
+               said in English, so it never fails (a catalog with errors makes the definition invalid)
   extraction   the working tree extracts into a valid extraction
   comparison   HEAD compares with the working tree (the working tree's definition applied to both)
   comparator tests  custom comparators pass the cases in the comparator.test.yaml (or X.comparator.test.yaml) beside them

@@ -1,4 +1,4 @@
-// A lint rule for CSS logical properties in inline styles (.decisions/0094-css-logical-properties.md,
+// A lint rule for CSS logical properties in inline styles (docs/maintainers/linting.md,
 // docs/maintainers/linting.md#rules-of-our-own). Stylesheets are held to it by Stylelint (tools/scripts/check-styles.mjs);
 // this rule holds the styles written in code to the same standard: a style's sides, insets, corners and alignment are
 // flow-relative (`marginInlineStart`, `insetBlockStart`, `textAlign: 'start'`), as are its viewport units (`vb`, `vi`).
@@ -39,12 +39,11 @@ const inlineStyles = {
     docs: {description: 'Inline styles use CSS logical properties, as stylesheets do'},
     messages: {
       property:
-        "`{{name}}` is physical: use `{{logical}}` (CSS logical properties, .decisions/0094-css-logical-properties.md). A layout engine's coordinates may stay, with a disable comment that says so.",
-      value:
-        "`{{name}}: '{{value}}'` is physical: use `'{{logical}}'` (CSS logical properties, .decisions/0094-css-logical-properties.md).",
+        "`{{name}}` is physical: use `{{logical}}` (CSS logical properties, docs/maintainers/linting.md). A layout engine's coordinates may stay, with a disable comment that says so.",
+      value: "`{{name}}: '{{value}}'` is physical: use `'{{logical}}'` (CSS logical properties, docs/maintainers/linting.md).",
       shorthand:
-        '`{{name}}` with more than one value sets physical sides: use {{logical}} (CSS logical properties, .decisions/0094-css-logical-properties.md).',
-      unit: '`{{unit}}` is physical: use `{{logical}}` (CSS logical properties, .decisions/0094-css-logical-properties.md).',
+        '`{{name}}` with more than one value sets physical sides: use {{logical}} (CSS logical properties, docs/maintainers/linting.md).',
+      unit: '`{{unit}}` is physical: use `{{logical}}` (CSS logical properties, docs/maintainers/linting.md).',
     },
     schema: [],
   },

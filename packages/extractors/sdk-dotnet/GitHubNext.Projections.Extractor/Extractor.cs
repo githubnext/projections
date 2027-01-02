@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace GitHubNext.Projections.Extractor;
 
@@ -112,7 +114,7 @@ public static class Extractor
 
     /// <summary>
     /// A failure's summary for <paramref name="error"/>, in the SDK's words alone
-    /// (.decisions/0034-failure-summaries-are-the-sdks-words.md): which stages failed (<see cref="StageFailedException"/>),
+    /// (.decisions/0216-shared-summaries-hold-authored-words.md): which stages failed (<see cref="StageFailedException"/>),
     /// outermost first, then which tool and how (<see cref="ToolException"/>: one that failed, didn't start or wrote too
     /// much), else that the extractor failed, with the exception's type (<see cref="TypeOf"/>). Never a message: one could
     /// repeat what a tool was given or wrote, or a secret, and the summary is shared beyond the run's log, which keeps the
@@ -124,7 +126,7 @@ public static class Extractor
 
     /// <summary>
     /// <see cref="Summary"/> and, when it is all in the SDK's own words, those words as the SDKs' messages, shown in order
-    /// (.decisions/0119-producer-words-are-a-catalog-beside-it.md): none with <see cref="Summaries.Messages"/>, which are
+    /// (.decisions/0222-words-chosen-at-the-edge.md): none with <see cref="Summaries.Messages"/>, which are
     /// the extractor's own.
     /// </summary>
     internal static (string Summary, IReadOnlyList<FailureMessage>? Words) Said(Exception error, Summaries summaries = Summaries.Sdk)
@@ -458,6 +460,27 @@ public static class Extractor
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The extraction <paramref name="written"/> holds, which <see cref="Request.Write"/> or another SDK's writer wrote,
+    /// as its extractor held it: in its items' data and its metadata, each exact number is the number it is (a JSON
+    /// number of its text), and each object escaped with <c>~</c> loses one. An extractor that replays an extraction
+    /// reads it with this, so that it writes it again as it was. Its <c>correspondence</c>, which the runner writes and
+    /// extractors don't, is left out.
+    /// </summary>
+    /// <param name="written">
+    /// The extraction's JSON: of a saved document, its <c>extraction</c>; of an extractor's output, all but its
+    /// <c>warnings</c>.
+    /// </param>
+    /// <returns>The extraction, a new one: <paramref name="written"/> is unchanged.</returns>
+    public static Extraction ReadWritten(JsonObject written)
+    {
+        ArgumentNullException.ThrowIfNull(written);
+        var extraction = written.Deserialize<Extraction>() ?? throw new JsonException("The written extraction is null");
+        ExactNumbers.Read(extraction);
+        extraction.Correspondence = null;
+        return extraction;
     }
 
     /// <summary>

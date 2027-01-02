@@ -1,8 +1,7 @@
 # Presentation data
 
-Status: accepted, including the owner's sign-off on the new SDK concept
-(decision [0035](../../.decisions/0035-sdk-functions-for-built-ins.md)).
-Decision: [0074](../../.decisions/0074-presentation-data.md).
+Status: accepted, including the owner's sign-off on the new SDK concept.
+Decision: [0211](../../.decisions/0211-only-structured-facts-are-compared.md).
 
 ## The problem
 
@@ -19,7 +18,7 @@ presentation is for how the ecosystem says it. The line isn't sharp, since an
 idiom can carry nuance the structured fields don't, so when unsure, an extractor
 models it as structured data.
 
-The first case is an `api/v0` declaration's `written` (decision 0049, in
+The first case is an `api/v0` declaration's `written` (recorded in
 [#1360](https://github.com/githubnext/projections/pull/1360)): its text as the
 language writes it, each fragment pointing into `contract`. When a printer
 changes its spacing, `written` changes and `contract` doesn't. That must never
@@ -124,8 +123,8 @@ Each row, explained:
     separately.
 - **Items, not values.** Presentation covers values on matched items. An item
   added or removed is still a change, whatever its presentation fields hold.
-- **Validation.** Presentation is still data. `written`'s structural check
-  (0049) is unchanged, and data-rule types still apply.
+- **Validation.** Presentation is still data. `written`'s structural check is
+  unchanged, and data-rule types still apply.
 - **Canonical form and digest.** Presentation stays in, along with the
   declarations. An extraction's digest is its identity. Two extractions that
   render differently aren't the same artifact, and a cache keyed on the digest
@@ -135,9 +134,9 @@ Each row, explained:
 
 `ONE_SIDED = [["contract", "printed"]]` is a different rule:
 
-- When both sides have `printed`, it is compared. Decision
-  [0043](../../.decisions/0043-public-api-fidelity.md) makes it a compatibility
-  fact: a printed change is an API change.
+- When both sides have `printed`, it is compared. It's a compatibility fact
+  ([0206](../../.decisions/0206-unknown-rather-than-a-guess.md)): a printed
+  change is an API change.
 - It's skipped only when one side lacks it, because extractions from before
   `printed` existed don't know it. Missing means "unknown", not "removed".
 
@@ -173,7 +172,7 @@ stay as they are. The protocol defines them as non-semantic (`parse/api.rs`
   `volatile` in the extraction summary. No new check is needed: the Engine's
   validation covers it.
 
-### Schema and protocol (0012)
+### Schema and protocol (0212)
 
 Every change is additive:
 
@@ -204,15 +203,15 @@ Readers-first holds automatically for #1360.
 
 ### SDK surface: the sign-off request
 
-Under 0035, a new SDK concept needs the owner's sign-off. The concept is "a
-presentation declaration", added in all six extractor SDKs next to each SDK's
-existing `Volatile` type. Like `Volatile`, it's a protocol type plus an
-extraction field, generated from the schema, with no builder function.
-"Generated" covers the types only. Each SDK's emitter still needs code: Python's
-`_extraction.py` rejects unknown fields, and Go has its own wire encoder. Each
-SDK gets a round-trip test, and a test that an unset field is omitted. In Rust,
-a new public field on `Extraction` breaks struct literals that list every field.
-JSON stays compatible, but Rust source doesn't, so the changelog calls that out:
+A new SDK concept needs the owner's sign-off. The concept is "a presentation
+declaration", added in all six extractor SDKs next to each SDK's existing
+`Volatile` type. Like `Volatile`, it's a protocol type plus an extraction field,
+generated from the schema, with no builder function. "Generated" covers the
+types only. Each SDK's emitter still needs code: Python's `_extraction.py`
+rejects unknown fields, and Go has its own wire encoder. Each SDK gets a
+round-trip test, and a test that an unset field is omitted. In Rust, a new
+public field on `Extraction` breaks struct literals that list every field. JSON
+stays compatible, but Rust source doesn't, so the changelog calls that out:
 
 | SDK        | Type                       | Extraction field                          |
 | ---------- | -------------------------- | ----------------------------------------- |
@@ -222,22 +221,23 @@ JSON stays compatible, but Rust source doesn't, so the changelog calls that out:
 | Go         | `Presentation`             | `Extraction.Presentation []Presentation`  |
 | .NET       | `Presentation`             | `Extraction.Presentation`                 |
 
-The `Written` builders (0049) don't declare anything: the schema does. The SDK
-concepts table (`sdk-concepts.ts`) gains a "presentation declaration" row.
+The `Written` builders don't declare anything: the schema does. The SDK concepts
+table (`sdk-concepts.ts`) gains a "presentation declaration" row.
 
 ### The name
 
 "Presentation" is the owner's word. It's already used in three places:
 
-- Invariant 0005 names the layers: collection, acquisition, semantic processing
-  and presentation (the renderers).
+- [Boundaries](../../CONTRIBUTING.md#boundaries-and-changes) names the layers:
+  collection, acquisition, semantic processing and presentation (the renderers).
 - A projection definition has a `presentation` object, for kind colors and
   fields.
 - The renderer SDK has a `presentation/` module.
 
 The meanings agree: each is about how things look, never what they say. Here the
-semantic layer leaves presentation data out of its semantics, which is 0005's
-split applied to a single field.
+semantic layer leaves presentation data out of its semantics: the layer split
+that [boundaries](../../CONTRIBUTING.md#boundaries-and-changes) describes,
+applied to a single field.
 
 If the owner would rather avoid the overlap, `display` is the alternative. It's
 unused in the schemas and reads plainly: "display fields never change".
@@ -247,8 +247,8 @@ unused in the schemas and reads plainly: "display fields never change".
 The guarantee is that `written`'s own changes (its fragments, pointers and
 kinds) are never a change. It doesn't make every reformatting free:
 
-- `data.signature` stays a compared field in v0 (0049). A printer that changes
-  the joined text still changes `signature`.
+- `data.signature` stays a compared field in v0. A printer that changes the
+  joined text still changes `signature`.
 - Where a declaration has no `signature`, `written` is skipped entirely, and its
   facts are compared through `contract`, which the fragments point into.
 
@@ -266,8 +266,8 @@ Once this lands, #1360 rebases onto it:
   (`an_api_declarations_written_form_is_never_a_change_of_its_own` and the
   comparator's `a_declarations_written_form_is_presentation_never_a_change`).
   They now exercise the schema flag.
-- 0049 and `signature-pieces.md` point to 0074 instead of saying "change
-  detection ignores it".
+- `signature-pieces.md` points to 0211 instead of saying "change detection
+  ignores it".
 - The api renderer's `drawnByRow` keeps `signature` and `attributes`, which are
   drawn elsewhere and aren't presentation. It gets `written` from
   `presentationFields`.
@@ -280,7 +280,7 @@ Once this lands, #1360 rebases onto it:
      skips in comparison, integrity and rerun.
    - SDK types in all six extractor SDKs, and the renderer SDK helper.
    - Kit data rows.
-   - Decision 0074, docs and a changelog fragment.
+   - A decision record, docs and a changelog fragment.
    - A failing-input test for every rule, and for the semantics: a both-sided
      difference, a one-sided difference, a rerun reported as beyond, and the
      digest including presentation.

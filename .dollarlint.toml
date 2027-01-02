@@ -120,6 +120,9 @@ exclude = [
   # and dist (`dist plan`, in CI's release-config job).
   ".considered.yaml",
   "dist-workspace.toml",
+  # zizmor's configuration: SchemaStore's catalog points it at a schema on raw.githubusercontent.com, outside the
+  # allowed domains below. zizmor validates it as it loads it, in CI's workflow-lint job.
+  ".github/zizmor.yml",
   # Generated, and checked byte for byte against their generators: the rules language manifest
   # (tools/cli/src/lib/generated.ts) and the engine's data rules (`npm run generate --workspace
   # @githubnext/projections-schemas -- --check`). The verification fixtures, also generated (the
@@ -151,13 +154,18 @@ exclude = [
   # reports.
   "packages/extractors/rails-schema/tests/fixtures/corpus/*.jsonl",
   "packages/extractors/sdk-ruby/rails/test/fixtures/snapshot/snapshot.json",
-  # A producer's English catalog (decision 0119): MessageFormat 2 sources by message ID, which its producer parses as
+  # A producer's English catalog (decision 0222): MessageFormat 2 sources by message ID, which its producer parses as
   # it embeds the catalog, its tests format, and the renderer SDK's tests format with `messageformat`; and the sample
   # arguments those tests format each message with, in a test-only format.
+  "packages/cli/messages/en.json",
+  "packages/cli/tests/fixtures/messages.json",
   "packages/comparators/rules/messages/en.json",
   "packages/comparators/rules/tests/fixtures/messages.json",
   "packages/extractors/sdk/messages/en.json",
   "packages/extractors/sdk/tests/fixtures/messages.json",
+  # The Action's English catalog for its pull request comment: MessageFormat 2 sources by message ID, which its tests
+  # format.
+  "packages/integrations/github-action/messages/en.json",
 ]
 
 [schemas]
@@ -431,6 +439,10 @@ file = ".portability.yaml"
 schema = "./packages/schemas/internal/portability.json"
 
 [[schemas.associations]]
+file = ".github/privileged-triggers.yaml"
+schema = "./packages/schemas/internal/privileged-triggers.json"
+
+[[schemas.associations]]
 file = ".change-hues.yaml"
 schema = "./packages/schemas/internal/change-hues.json"
 
@@ -527,6 +539,11 @@ schema = "./packages/schemas/internal/sdk-protocol.json"
 file = "packages/schemas/fixtures/sdk/scope-globs.json"
 schema = "./packages/schemas/internal/sdk-protocol.json"
 
+# The declared-paths family's cases are protocol cases too, with links and files beside the revision.
+[[schemas.associations]]
+file = "packages/schemas/fixtures/sdk/declared-paths.json"
+schema = "./packages/schemas/internal/sdk-protocol.json"
+
 [[schemas.associations]]
 file = "packages/schemas/fixtures/attribution-notices.json"
 schema = "./packages/schemas/internal/attribution-notices.json"
@@ -559,7 +576,7 @@ schema = "./packages/schemas/internal/sdk-cases.json"
 file = "packages/schemas/fixtures/sdk/preservation.json"
 schema = "./packages/schemas/internal/sdk-cases.json"
 
-# The well-formed family's cases, generated (packages/extractors/sdk/tests/well_formed.rs).
+# The well-formed cases, a test of the Engine's reading, generated (packages/extractors/sdk/tests/well_formed.rs).
 [[schemas.associations]]
 file = "packages/schemas/fixtures/sdk/well-formed.json"
 schema = "./packages/schemas/internal/sdk-cases.json"

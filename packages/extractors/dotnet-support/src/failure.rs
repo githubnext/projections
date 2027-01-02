@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 
 /// `error` reported as failing for `summary`, its own text the first error's message, at `path` when it names one. An
 /// error that already reports a failure is kept, so the more precise summary wins
-/// (.decisions/0034-failure-summaries-are-the-sdks-words.md).
+/// (.decisions/0216-shared-summaries-hold-authored-words.md).
 pub(crate) fn failing(summary: &str, path: Option<&str>, error: anyhow::Error) -> anyhow::Error {
     // A failure added as context is found by the error, not by its chain.
     if error.downcast_ref::<Failed>().is_some() || error.chain().any(|cause| cause.is::<Failed>()) {

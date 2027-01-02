@@ -1,5 +1,5 @@
 // A Java extractor on the Java SDK, run by the CLI with `extractor.linkFree`, reads the revision's files from the
-// runner's copy with no links in it (.decisions/0072): on Java 17, where Windows and macOS have no directory walk that
+// runner's copy with no links in it (.decisions/0218): on Java 17, where Windows and macOS have no directory walk that
 // refuses links, its reads work, a link in the revision is never read through, and on Linux, where the SDK walks
 // safely itself, the extraction is the one a run without the copy makes.
 import assert from 'node:assert/strict'

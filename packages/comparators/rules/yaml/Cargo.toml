@@ -8,7 +8,8 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
-# Pinned exactly: an upgrade is deliberate (.decisions/0052-yaml-with-granit-parser.md).
+# The only YAML parser, with its default, lenient indentation, so it reads what GitHub Actions and libyaml accept.
+# Pinned exactly: an upgrade is deliberate, never a side effect of `cargo update`.
 granit-parser = { version = "=3.1.1", default-features = false, features = ["std", "error_messages"] }
 projections-engine = { path = "../../../engine", default-features = false }
 serde_json = { version = "1.0", features = ["float_roundtrip"] }

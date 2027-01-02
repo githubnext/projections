@@ -23,13 +23,73 @@
     },
     "attribution": {"$ref": "#/$defs/attribution"},
     "notices": {
-      "description": "Informational: how the compared revisions define the projection differently, for example a changed definition or a projection missing at one revision. When `attribution` differs, or one side is `unrecorded`, its notice leads. Not verified.",
+      "description": "The notices of `noticeEntries`, in English alone and in the same order. Deprecated for `noticeEntries`, which v1 keeps in its place; writers write both until then.",
       "type": "array",
       "items": {"type": "string", "minLength": 1, "maxLength": 4096},
+      "deprecated": true,
+      "maxItems": 20
+    },
+    "noticeEntries": {
+      "description": "Informational: how the compared revisions define the projection differently (a changed definition, a projection missing at one revision), each its English and, where the CLI wrote it, its words. An `attribution` that differs, or an `unrecorded` side, leads. Not verified. Absent from comparisons saved before Projections recorded it.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/noticeEntry"},
       "maxItems": 20
     }
   },
   "$defs": {
+    "noticeEntry": {
+      "description": "One notice: what qualifies the comparison, such as how its revisions define the projection differently.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["message"],
+      "properties": {
+        "message": {
+          "description": "The notice in English, as `notices` says it.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "words": {
+          "description": "The notice as messages of the CLI's catalog (`packages/cli/messages/en.json`), shown in order: a viewer words them in its language in place of `message`. Absent for a notice the CLI didn't word, such as one worded from the comparison's `attribution` or its sides' `missingInputs`, which hosts word from that data.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "args"],
+            "properties": {
+              "id": {
+                "description": "The message ID: its producer, a dot and a kebab-case name (`rules.value-outside`).",
+                "type": "string",
+                "maxLength": 128,
+                "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+$"
+              },
+              "args": {
+                "description": "The message's arguments by name: data shown as written, each a scalar or a list of them.",
+                "type": "object",
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "anyOf": [{"type": "string"}, {"type": "number"}, {"type": "boolean"}, {"type": "null"}]
+                    },
+                    {
+                      "type": "array",
+                      "maxItems": 500000,
+                      "items": {
+                        "anyOf": [{"type": "string"}, {"type": "number"}, {"type": "boolean"}, {"type": "null"}]
+                      }
+                    }
+                  ]
+                },
+                "maxProperties": 32,
+                "propertyNames": {"minLength": 1, "maxLength": 64}
+              }
+            }
+          }
+        }
+      }
+    },
     "difference": {
       "anyOf": [
         {

@@ -11,6 +11,7 @@ internal static class Families
         ["failures"] = FailuresFamily.Answer,
         ["result"] = ResultFamily.Answer,
         ["scope-globs"] = ProtocolFamily.Answer,
+        ["declared-paths"] = ProtocolFamily.Answer,
         ["round-trip"] = RoundTripFamily.Answer,
         ["files"] = FilesFamily.Answer,
         ["canonical"] = CanonicalFamily.Answer,
@@ -21,6 +22,5 @@ internal static class Families
         ["tokens"] = TokensFamily.Answer,
         ["composition"] = CompositionFamily.Answer,
         ["preservation"] = PreservationFamily.Answer,
-        ["well-formed"] = WellFormedFamily.Answer,
     };
 }

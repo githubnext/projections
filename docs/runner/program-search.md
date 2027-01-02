@@ -85,3 +85,10 @@ the absolute path it names from where the tool runs, as the runner's own
 commands do. On Windows a batch file named that way runs as one found on `PATH`
 does, with `NoDefaultCurrentDirectoryInExePath` set and a `PATH` without
 relative directories or those it is kept out of.
+
+The interpreter a built-in starts its program with (Python, Ruby, PHP or
+`dotnet`), and the Python `projections doctor` asks for a built-in's
+`inputs.python`, is found by one rule for every name, versioned (`python3.12`)
+or not: the first file of that name in an absolute `PATH` directory, on Windows
+the name with `.exe`, that can run and isn't in the examined repository, any of
+its checkouts or its Git directory.

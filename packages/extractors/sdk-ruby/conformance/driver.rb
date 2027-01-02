@@ -52,16 +52,53 @@ module Conformance
       case name
       when "subjectExists" then request.subject_exists?(argument)
       when "subjectMatches" then request.subject_matches?(argument)
+      when "readText" then request.read_text(argument)
       else raise "no check #{name}"
       end
     end
     (given["warnings"] || []).each { |warning| request.warn(warning) }
     return request.failure_report(failure(given["fail"])) if given.key?("fail")
-    return checked unless given.key?("result")
-
+    extraction = if given.key?("readWritten")
+                   Projections.read_written(given["readWritten"])
+                 elsif given.key?("result")
+                   native(given["result"], request)
+                 else
+                   return checked
+                 end
     written = StringIO.new
-    request.write(given["result"], written)
+    request.write(extraction, written)
     Projections::Json.parse(written.string)
+  end
+
+  # `value` with each `{"native": [type, text]}` in it the number a Ruby extractor holds (a `double` a `Float`, an
+  # `int64`, `uint64` or any-size `integer` an `Integer`, and `json` as `Json.parse` reads it, a number past a double's
+  # range refused as it refuses it), each `{"record": fields}` those fields, a hash, each `{"replayed": [path, model]}`
+  # the value the generation store holds for that path and a basis of that model alone, and each `{"input": name}` that
+  # input as `Request#inputs` reads it.
+  def native(value, request)
+    case value
+    when Array then value.map { |item| native(item, request) }
+    when Hash
+      marker, given = value.first if value.size == 1
+      case marker
+      when "native"
+        kind, text = given
+        case kind
+        when "json" then Projections::Json.parse(text)
+        when "double" then Float(text)
+        else Integer(text, 10)
+        end
+      when "record" then native(given, request)
+      when "replayed"
+        path, model = given
+        Projections::Generations.read(request).generate(path, Projections.basis({"model" => model})) do
+          raise "the generation store holds no value for #{path} and a basis of model #{model}"
+        end
+      when "input" then request.inputs[given]
+      else value.to_h { |key, item| [key, native(item, request)] }
+      end
+    else value
+    end
   end
 
   # The failure `Projections.fail` raises for a case's `fail`, `[summary, first?]`.
@@ -259,6 +296,7 @@ module Conformance
   FAMILIES = {
     "protocol" => method(:protocol),
     "scope-globs" => method(:protocol),
+    "declared-paths" => method(:protocol),
     "round-trip" => method(:round_trip),
     "contract" => method(:contract),
     "failures" => method(:failures),

@@ -24,8 +24,13 @@ source-tarball = false
 installers = ["shell", "powershell"]
 install-path = ["$PROJECTIONS_INSTALL_DIR/", "~/.projections/bin"]
 install-updater = false
-# dist attests the CLI archives as it builds them, which also keeps its build jobs' token read-only; every
-# release asset, the archives again among them, is attested once a person approves the release (release-approval.yml).
+# dist attests the CLI archives as it builds them. That happens before anyone approves the release, so it isn't the
+# approval: every release asset, the archives again among them, is attested once a person approves the release
+# (release-approval.yml), and verification pins that workflow. Keep it on, with github-attestations-phase left at its
+# default (build-local-artifacts), for the token: it's what makes dist give build-local-artifacts its own
+# `contents: read` block. Without it the build jobs inherit release.yml's `contents: write` while they run cargo, build
+# scripts and npm builds with GH_TOKEN set, and dist ignores [dist.github-custom-job-permissions] for its own jobs.
+# packages/cli/test/release.test.mjs fails if the block goes.
 github-attestations = true
 # The release is created only after every native proof passes (see release-proof.yml).
 github-release = "announce"
@@ -92,16 +97,16 @@ post-announce-jobs = [
 release-proof = { contents = "read" }
 release-approval = { actions = "read", attestations = "write", contents = "write", id-token = "write" }
 schemas-pages = { actions = "write", contents = "read", deployments = "read", id-token = "write", pages = "write" }
-publish-schemas = { contents = "read", id-token = "write" }
-publish-npm = { actions = "write", contents = "read", id-token = "write" }
-publish-nuget = { actions = "write", attestations = "read", contents = "read", id-token = "write" }
-publish-packagist = { actions = "write", attestations = "read", contents = "read" }
-publish-hex = { actions = "write", attestations = "read", contents = "read", id-token = "write" }
-publish-pypi = { actions = "write", attestations = "read", contents = "read", id-token = "write" }
-publish-rubygems = { actions = "write", attestations = "read", contents = "read", id-token = "write" }
-tag-go-module = { contents = "write" }
-sync-swift-mirror = { attestations = "read", contents = "read" }
-move-major-tag = { contents = "read" }
+publish-schemas = { actions = "read", contents = "read", deployments = "read", id-token = "write" }
+publish-npm = { actions = "write", contents = "read", deployments = "read", id-token = "write" }
+publish-nuget = { actions = "write", attestations = "read", contents = "read", deployments = "read", id-token = "write" }
+publish-packagist = { actions = "write", attestations = "read", contents = "read", deployments = "read" }
+publish-hex = { actions = "write", attestations = "read", contents = "read", deployments = "read", id-token = "write" }
+publish-pypi = { actions = "write", attestations = "read", contents = "read", deployments = "read", id-token = "write" }
+publish-rubygems = { actions = "write", attestations = "read", contents = "read", deployments = "read", id-token = "write" }
+tag-go-module = { contents = "write", deployments = "read" }
+sync-swift-mirror = { attestations = "read", contents = "read", deployments = "read" }
+move-major-tag = { contents = "read", deployments = "read" }
 
 [dist.github-custom-runners]
 global = "ubuntu-24.04"

@@ -96,10 +96,17 @@ pub struct Import {
     pub deprecated: Vec<Value>,
 }
 
+/// `classes`, names from the options (literal text), in the form the extraction's writer reads, so one that starts with
+/// the integer mark stays a string. The rest of an import's or skill's data is front matter, already in that form.
+fn marked(classes: &[String]) -> Value {
+    let literal = json!(classes);
+    projections_extractor_sdk::numbers::parse(&literal.to_string()).unwrap_or(literal)
+}
+
 impl Import {
     /// The import as extraction data: `{path, classes, found, agent?, resolved?, via?}`.
     pub fn data(&self) -> Value {
-        let mut entry = json!({"path": self.path, "classes": self.classes, "found": self.found});
+        let mut entry = json!({"path": self.path, "classes": marked(&self.classes), "found": self.found});
         if self.agent {
             entry["agent"] = json!(true);
         }
@@ -194,7 +201,7 @@ pub struct Skill {
 impl Skill {
     /// The skill as extraction data: `{ref, name, classes}`.
     pub fn data(&self) -> Value {
-        json!({"ref": self.reference, "name": self.name, "classes": self.classes})
+        json!({"ref": self.reference, "name": self.name, "classes": marked(&self.classes)})
     }
 }
 

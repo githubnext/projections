@@ -3,8 +3,9 @@
 // canvas's width its header text is whole and its chrome lies flat, edge to edge, every control works, and a page that
 // loses its server says so and takes no input. A named viewer is a page of its own, and the person switches a page's
 // projection from its title. Where a browser won't load renderer frames' URLs, the page opens their documents itself.
-import {test, expect, chromium, type Page} from '@playwright/test'
+import {test, expect, chromium, type Page, type Request} from '@playwright/test'
 import {execFileSync, spawn, spawnSync, type ChildProcess} from 'node:child_process'
+import {createHmac} from 'node:crypto'
 import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -419,22 +420,54 @@ test("where a browser blocks renderer frames from loading the viewer's URLs, the
 })
 
 test("once the server at the viewer's address stops proving it holds the token, the page sends it nothing more", async ({page}) => {
-  await openCanvas(page)
   const token = new URL(url).pathname.split('/').find(part => part !== '') ?? ''
+  // The page asks for a proof before each request it sends with the token (its fetches, and its renderer frames'
+  // loads), and sends the request once it has read a good one. A request the viewer itself proved before another
+  // process took the port may still go out after (a report, proven on a slow machine just before). So the test logs, in
+  // order, each proof the page finished reading and each request with the token, and afterwards credits each proof that
+  // was the right one (not one that failed, was cut off or was wrong, as another process's is) to the next guarded
+  // request: a request after the takeover with no proof to its credit was sent without one.
+  let takenOver = false
+  const log: ({proof: Request} | {requested: string; guarded: boolean; afterTakeover: boolean})[] = []
+  page.on('requestfinished', finished => {
+    if (finished.url().includes('/proof?')) log.push({proof: finished})
+  })
+  page.on('request', outgoing => {
+    const requested = outgoing.url()
+    if (requested.includes('/proof?') || !requested.includes(token)) return
+    // The engine's worker loads its Wasm modules with its own fetch, which the page doesn't guard: they spend no proof.
+    const guarded =
+      (['fetch', 'xhr'].includes(outgoing.resourceType()) && !new URL(requested).pathname.includes('/engine/')) ||
+      (outgoing.resourceType() === 'document' && outgoing.frame() !== page.mainFrame())
+    log.push({requested, guarded, afterTakeover: takenOver})
+  })
+  // Whether a proof the page read is the viewer's answer to its challenge, as the page checks it (`serverProves`).
+  const proves = async (proof: Request) => {
+    const answer = await proof.response()
+    const body = answer?.ok() ? await answer.text().catch(() => undefined) : undefined
+    const challenge = new URL(proof.url()).searchParams.get('challenge') ?? ''
+    return body?.trim() === createHmac('sha256', token).update(`projections-viewer-proof\n${challenge}`).digest('hex')
+  }
+  await openCanvas(page)
   // Another process now answers at the port: it can't give the token's proof.
   let asked = 0
   await page.route(/\/proof\?/u, route => {
     asked++
     return route.fulfill({status: 200, contentType: 'text/plain', body: 'not a proof'})
   })
-  const sent: string[] = []
-  page.on('request', outgoing => {
-    if (outgoing.url().includes(token)) sent.push(outgoing.url())
-  })
+  takenOver = true
   // The agent shows another view: the page would fetch it, and load renderer frames, from the token's URLs.
   expect((await control('control/show', {projection: 'packages', choice: 'now'})).status).toBe(200)
   // The page keeps asking for the proof, and sends nothing with the token meanwhile.
   await expect.poll(() => asked, {timeout: 30_000}).toBeGreaterThanOrEqual(3)
+  let proven = 0
+  const sent: string[] = []
+  for (const entry of log) {
+    if ('proof' in entry) {
+      if (await proves(entry.proof)) proven++
+    } else if (entry.guarded && proven > 0) proven--
+    else if (entry.afterTakeover) sent.push(entry.requested)
+  }
   expect(sent).toEqual([])
 })
 

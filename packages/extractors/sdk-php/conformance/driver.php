@@ -61,6 +61,7 @@ function protocol(stdClass $case): mixed
         $checked[] = match ($check) {
             'subjectExists' => $request->subjectExists($argument),
             'subjectMatches' => $request->subjectMatches($argument),
+            'readText' => $request->readText($argument),
         };
     }
     foreach ($case->warnings ?? [] as $warning) {
@@ -69,7 +70,9 @@ function protocol(stdClass $case): mixed
     if (isset($case->fail)) {
         return $request->failureReport(Extractor::fail(...$case->fail));
     }
-    if (!isset($case->result)) {
+    if (isset($case->readWritten)) {
+        return Json::decode($request->encode($request->finish(Extractor::readWritten($case->readWritten))));
+    } elseif (!isset($case->result)) {
         return $checked;
     }
 
@@ -332,15 +335,6 @@ function preservation(stdClass $case): mixed
     return (object) ['added' => $composed->added];
 }
 
-/** A well-formed case: the harness over one extraction, as the built-in's and the extension's alike. */
-function wellFormed(stdClass $case): mixed
-{
-    $extraction = static fn (): stdClass => Json::tree($case->extraction);
-    Preservation::compose($extraction, $extraction);
-
-    return (object) ['wellFormed' => true];
-}
-
 /**
  * A result case: an extractor run as a process of its own, as `Extractor::run` runs one, on the case's request naming a
  * result file. Its answer is its exit status and what it wrote to stdout; the runner reads its result.
@@ -398,6 +392,7 @@ $given = Json::decode(stream_get_contents(STDIN));
 $families = [
     'protocol' => protocol(...),
     'scope-globs' => protocol(...),
+    'declared-paths' => protocol(...),
     'round-trip' => roundTrip(...),
     'contract' => contract(...),
     'failures' => failures(...),
@@ -405,7 +400,6 @@ $families = [
     'tokens' => tokens(...),
     'composition' => composition(...),
     'preservation' => preservation(...),
-    'well-formed' => wellFormed(...),
 ];
 $run = $families[$given->family] ?? null;
 if ($run === null) {

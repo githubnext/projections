@@ -4,7 +4,10 @@ To show reviewers what a pull request changes on the pull request itself, add a
 second workflow that runs when the one with the Projections step completes. It
 calls the pull request workflow,
 `githubnext/projections/.github/workflows/pull-request.yml`, pinned at the same
-version as the step:
+version as the step. `@v0` below follows each v0 release: to run only a release
+you've reviewed, call it by that release's full commit SHA
+([Pin the Action](pinning.md#the-pull-request-workflows-a-commit-sha)), since a
+lockfile doesn't pin a reusable workflow.
 
 ```yaml
 # .github/workflows/projections-pull-request.yml
@@ -230,6 +233,19 @@ another: a built-in theme's name (`projector`, Projections' own; `claude`;
 `github`. A CLI release from before themes for images draws them in Projections'
 own, and the log says so.
 
+**Language.** The images and animated images are worded and formatted in
+English, and the `html` viewers and pull request artifact pages in each reader's
+browser language. `locale` (an input of the workflow and of the compare command)
+names another language, a BCP 47 locale tag such as `de` or `pt-BR`, as
+`--locale` takes it: renderers are told it, and each definition's
+[catalogs](../contracts/definitions.md#catalogs-a-definition-in-other-languages)
+say their words in it, falling back to English for any they don't have. The
+pages keep it for every reader. The comment's own words are worded in it too,
+from the Action's catalogs; English is the only one so far, so they stay English
+until a catalog in that language is added. Why a comparison waits for its base
+is still said in English. A CLI release from before `--locale` draws them as if
+it were empty, and the log says so.
+
 **Image width.** Each image hugs what it draws, up to the CLI's limit of 4000
 CSS pixels. `max-width` (an input of the workflow and of the compare command)
 caps it, in CSS pixels, scaling wider content down to fit; the workflow's
@@ -298,6 +314,9 @@ jobs:
       contents: write # the images, on projections-snapshots
       pull-requests: write # the comment
 ```
+
+Call both workflows at the same version: pinned, at the same release's commit
+SHA ([Pin the Action](pinning.md#the-pull-request-workflows-a-commit-sha)).
 
 Its `branch` input names another branch. The comment goes out first, linking the
 artifact, and gains its images when the images step finishes, shortly after. For

@@ -343,7 +343,7 @@ The [`node-workspace` README](../node-workspace/README.md) describes the core
 the example its extension conformance test runs.
 
 **Without Rust (experimental):** a convention can be a
-[Starlark script](../../../docs/guides/starlark-scripts.md#dependency-lockfiles)
+[Starlark script](../../../docs/guides/starlark-modules.md#dependency-lockfiles)
 the CLI runs itself, with no toolchain or build. Its stage goes after the graph
 stage and gets the shared graph context: it reads the workspace's packages and
 what they install, sets values of its own, removes an entity with every

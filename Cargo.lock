@@ -111,7 +111,7 @@ version = "1.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "76a5cf9d05ffa9c878c447b33b069605e890ebcd36d2761f86367873c2ecaa7f"
 dependencies = [
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -122,7 +122,7 @@ checksum = "2c2d00c1b2d84cef823d89d4da02ad8ff1e76c969e029da990b40f16dc834221"
 dependencies = [
  "anstyle",
  "once_cell_polyfill",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -143,15 +143,15 @@ dependencies = [
 
 [[package]]
 name = "anyhow"
-version = "1.0.105"
+version = "1.0.106"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
+checksum = "a5b13bfb3f64e9155c470b8d0b16e1dd2d18bb800d6733af3e0eb9815c32edc2"
 
 [[package]]
 name = "ar_archive_writer"
-version = "0.5.3"
+version = "0.5.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "73cd58deff2140a0a8eae87e417bd01db68a33e148aa93d1e8cd837e55e312b6"
+checksum = "523e5e187fff36fcb8d1d19ccf0ca4ca43ec3d158316057f66dc6f72716bc5ec"
 dependencies = [
  "object",
 ]
@@ -173,9 +173,9 @@ checksum = "47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d"
 
 [[package]]
 name = "async-trait"
-version = "0.1.95"
+version = "0.1.96"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1e479a42d1e9018dfd6bc42c7c719078ec5a9f697a53520cbdf076569af6fcf9"
+checksum = "6491e096401d419d2abba99a285e935e36e791093ff7cb9ce1fc2f45ee595ae6"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -282,7 +282,7 @@ version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "56d87354e4229f54a44f7bf2435906a4656dba36026ab6eaca629a2c436a691c"
 dependencies = [
- "bit-vec 0.10.1",
+ "bit-vec 0.10.2",
 ]
 
 [[package]]
@@ -293,9 +293,9 @@ checksum = "5e764a1d40d510daf35e07be9eb06e75770908c27d411ee6c92109c9840eaaf7"
 
 [[package]]
 name = "bit-vec"
-version = "0.10.1"
+version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5727b15fa97d4f4fee0a3b7c3d550ed0269f54329207b86388de918604e31269"
+checksum = "72503af1e72be411d74ca45cd6b309878fcb35354e252fc2a3a8bda3a97082a0"
 dependencies = [
  "borsh",
  "serde",
@@ -348,9 +348,9 @@ dependencies = [
 
 [[package]]
 name = "borsh"
-version = "1.8.1"
+version = "1.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "553c5d846a6ba5150c65e3b1b8ec073bcf1abc20f9b7220de384a4443ea4e20a"
+checksum = "8a1f4a482976d8fcdf7c3077aace5d52caadd1a736cd79dbceeb339a934c6706"
 dependencies = [
  "borsh-derive",
  "bytes",
@@ -359,9 +359,9 @@ dependencies = [
 
 [[package]]
 name = "borsh-derive"
-version = "1.8.1"
+version = "1.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "12cdfe656708a01f89b451a7d36466e6fe6c414de0aa18fc54f864f6f9ca9f56"
+checksum = "b1a69e8200f49ed7aa75b19107fae0a78aaf87356cb2383f959e4933a22f44c5"
 dependencies = [
  "once_cell",
  "proc-macro-crate",
@@ -414,9 +414,9 @@ checksum = "34fb07aac3b9f547c7af8dc897dfe73c10847b6c71130c364bdd7891d979c816"
 
 [[package]]
 name = "bytes"
-version = "1.12.1"
+version = "1.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fc652a48c352aef3ea3aed32080501cf3ef6ed5da78602a020c991775b0aff04"
+checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
 name = "cc"
@@ -439,7 +439,7 @@ dependencies = [
  "nom",
  "pastey",
  "serde",
- "thiserror 2.0.28",
+ "thiserror 2.0.30",
 ]
 
 [[package]]
@@ -479,7 +479,7 @@ checksum = "5431821880927e54cba8ee9780c01a498b96e7ae3e8fc9916bdd85c073c1e8cb"
 dependencies = [
  "iana-time-zone",
  "num-traits",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -581,7 +581,7 @@ version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0fa961b519f0b462e3a3b4a34b64d119eeaca1d59af726fe450bbba07a9fc0a1"
 dependencies = [
- "thiserror 2.0.28",
+ "thiserror 2.0.30",
 ]
 
 [[package]]
@@ -597,7 +597,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "117725a109d387c937a1533ce01b450cbde6b88abceea8473c4d7a85853cda3c"
 dependencies = [
  "lazy_static",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -871,7 +871,7 @@ checksum = "ad5208a115eaba24916f7456929832e310a81518c641f93fee4f89aa93aa3675"
 dependencies = [
  "cfg-if",
  "libc",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -994,7 +994,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -1039,7 +1039,7 @@ checksum = "0ce92ff622d6dadf7349484f42c93271a0d49b7cc4d466a936405bacbe10aa78"
 dependencies = [
  "cfg-if",
  "rustix",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -1097,9 +1097,9 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "form_urlencoded"
-version = "1.2.2"
+version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cb4cb245038516f5f85277875cdaa4f7d2c9a0fa0468de06ed190163b1581fcf"
+checksum = "afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e"
 dependencies = [
  "percent-encoding",
 ]
@@ -1172,13 +1172,13 @@ dependencies = [
 
 [[package]]
 name = "getrandom"
-version = "0.4.3"
+version = "0.4.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "300e883d756b2e4ec94e02791f39b04b522276138852cfc41d9fb7e904106099"
+checksum = "5f75376cdd048a779756122d303fbc591883b726d51683b0d6f681990d188f3f"
 dependencies = [
  "cfg-if",
  "libc",
- "r-efi 6.0.0",
+ "r-efi 7.2.0",
  "rand_core 0.10.1",
 ]
 
@@ -1217,18 +1217,18 @@ dependencies = [
 
 [[package]]
 name = "grep-matcher"
-version = "0.1.9"
+version = "0.1.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f9417543f4870fc8f1c8e1af870afae2431007626d9e703fce6471c468d33847"
+checksum = "2749f3ee57cd8e3ec525b1e7767303128ee83bd19b3ea2e878e3be793f6484c3"
 dependencies = [
  "memchr",
 ]
 
 [[package]]
 name = "grep-searcher"
-version = "0.1.17"
+version = "0.1.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "72348823a0eafc4bc2e9051064f28b5b42cc100b571b3a35d67918d711efcbc6"
+checksum = "10863a5777b86c61ef2b19bd5f34b9983d5093af1758c7f88036e88c3134bf28"
 dependencies = [
  "bstr",
  "encoding_rs",
@@ -1351,9 +1351,9 @@ dependencies = [
 
 [[package]]
 name = "http"
-version = "1.5.0"
+version = "1.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "918d3568bebf352712bc2ef3d46a8bcf1a75b373be6539de198e9105cbbf9ce0"
+checksum = "a07dc2d082802d1782faa5b3c8ac252f3a4fc89f51e76c3f37dc2d1a5b857c05"
 dependencies = [
  "bytes",
  "itoa",
@@ -1390,9 +1390,9 @@ checksum = "6dbf3de79e51f3d586ab4cb9d5c3e2c14aa28ed23d180cf89b4df0454a69cc87"
 
 [[package]]
 name = "httpdate"
-version = "1.0.3"
+version = "1.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "df3b46402a9d5adb4c86a0cf463f42e19994e3ee891101b1841f30a545cb49a9"
+checksum = "62d75c6c4b2ce8385bdbe2bd2355b3df6a50f75d42b18d460d05c6e094c025b3"
 
 [[package]]
 name = "humansize"
@@ -1414,9 +1414,9 @@ dependencies = [
 
 [[package]]
 name = "hyper"
-version = "1.12.0"
+version = "1.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2c3e324da4c95177d6291d4c8730197c0d1822f8a9766814a4a44fa5ab797c9c"
+checksum = "0b4103e2402359816f712c8d94e2258d6a1af36030e67bdec27448b22526eb0c"
 dependencies = [
  "atomic-waker",
  "bytes",
@@ -1433,9 +1433,9 @@ dependencies = [
 
 [[package]]
 name = "hyper-util"
-version = "0.1.21"
+version = "0.1.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ddc03d96684f9226b8a787cdb71488417b53ab5ea8fdb1dac946cb9431cc8bff"
+checksum = "3ed6bc133d1596e01ed1c7cffec4c4e3cf6de9ff0e22bd3e805c89977614a2a7"
 dependencies = [
  "bytes",
  "http",
@@ -1545,12 +1545,13 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "js-sys"
-version = "0.3.107"
+version = "0.3.109"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8dc09d2154098bbf4ef54eab6b117a3c24cbbffe94046b16ee6d6d4510584d3a"
+checksum = "a1480b4ad6df5021934febb2496e2df2c0eaf8e9ae156d6abdf92aea7f95a111"
 dependencies = [
  "cfg-if",
  "futures-util",
+ "tokio",
  "wasm-bindgen",
 ]
 
@@ -1727,9 +1728,9 @@ dependencies = [
 
 [[package]]
 name = "mime"
-version = "0.3.17"
+version = "0.3.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6877bb514081ee2a7ff5ef9de3281f14a4dd4bceac4c09388074a6b5df8a139a"
+checksum = "d5848f5a9e8117cf94f2f90faac24a87ff81600ff8628c1e3deaab572e76bfa1"
 
 [[package]]
 name = "minimal-lexical"
@@ -1759,9 +1760,9 @@ dependencies = [
 
 [[package]]
 name = "mio"
-version = "1.2.4"
+version = "1.2.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1788edb87fdc09c7e26304471e2f5be8cdefb1b6930d6e3985fc02ff53bf86ee"
+checksum = "2cdc282e00476816b4c0672d24e3cbf09caf9fef4916d8910fd9ffcefaebdc0b"
 dependencies = [
  "libc",
  "wasi",
@@ -1931,7 +1932,7 @@ dependencies = [
  "libc",
  "redox_syscall",
  "smallvec",
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -1951,9 +1952,9 @@ checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
 
 [[package]]
 name = "pastey"
-version = "0.2.3"
+version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2ee67f1008b1ba2321834326597b8e186293b049a023cdef258527550b9935b4"
+checksum = "7a28d003a040eac4d70a6c40185593e79451f27a6e870dcdfb90b53fa7b2083b"
 
 [[package]]
 name = "percent-encoding"
@@ -2120,7 +2121,7 @@ dependencies = [
 
 [[package]]
 name = "projections-cli"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -2155,7 +2156,7 @@ dependencies = [
 
 [[package]]
 name = "projections-comparator-default"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "projections-engine",
  "proptest",
@@ -2164,7 +2165,7 @@ dependencies = [
 
 [[package]]
 name = "projections-comparator-rules"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cel",
  "projections-comparator-default",
@@ -2182,7 +2183,7 @@ dependencies = [
 
 [[package]]
 name = "projections-comparator-runtime"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "serde_json",
  "sha2",
@@ -2193,7 +2194,7 @@ dependencies = [
 
 [[package]]
 name = "projections-engine"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "dlmalloc",
  "projections-engine-verified",
@@ -2206,7 +2207,7 @@ dependencies = [
 
 [[package]]
 name = "projections-engine-verified"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2225,28 +2226,34 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-agentic-workflows"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "regex",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 
 [[package]]
 name = "projections-extractor-arm"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 
 [[package]]
 name = "projections-extractor-aspire-app-model"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
@@ -2259,7 +2266,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-azure-what-if"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
@@ -2272,7 +2279,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-bundler"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "allocative",
  "anyhow",
@@ -2285,7 +2292,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-bundler-dependencies"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -2297,7 +2304,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-cargo-dependencies"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -2309,7 +2316,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-cargo-packages"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "allocative",
  "anyhow",
@@ -2322,7 +2329,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-catalog"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-aspire-app-model",
@@ -2399,21 +2406,25 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-code-counts"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "regex",
  "serde_json",
+ "starlark",
  "tempfile",
  "tokei",
 ]
 
 [[package]]
 name = "projections-extractor-code-statistics"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
+ "projections-engine",
  "projections-extractor-code-counts",
  "projections-extractor-sdk",
  "serde_json",
@@ -2422,9 +2433,10 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-command-output"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
+ "projections-engine",
  "projections-extractor-command-results",
  "projections-extractor-sdk",
  "serde_json",
@@ -2433,18 +2445,21 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-command-results"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "regex",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 
 [[package]]
 name = "projections-extractor-composer"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "allocative",
  "anyhow",
@@ -2457,7 +2472,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-composer-dependencies"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -2469,7 +2484,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-conventions"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "projections-extractor-sdk",
  "serde_json",
@@ -2477,7 +2492,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-django"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2487,7 +2502,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-django-migrations"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-python-support",
@@ -2499,7 +2514,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-django-schema"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-python-support",
@@ -2510,7 +2525,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-dotnet-di"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-dotnet-support",
@@ -2520,7 +2535,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-dotnet-public-api"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-dotnet-support",
@@ -2530,7 +2545,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-dotnet-support"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-python-support",
@@ -2541,7 +2556,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-drizzle-schema"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2552,7 +2567,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-ecto-schema"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-elixir-support",
@@ -2563,7 +2578,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-efcore-schema"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-dotnet-support",
@@ -2573,7 +2588,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-effect-di"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2583,7 +2598,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-elixir-support"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2593,7 +2608,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-github-actions"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "allocative",
  "anyhow",
@@ -2606,7 +2621,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-github-actions-jobs"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -2618,7 +2633,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-github-agentic-workflows"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -2630,7 +2645,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-go-dependencies"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -2642,7 +2657,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-go-modules"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "allocative",
  "anyhow",
@@ -2655,7 +2670,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-go-orm-schema"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-conventions",
@@ -2666,7 +2681,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-go-public-api"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-go-support",
@@ -2676,7 +2691,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-go-request-flows"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-go-support",
@@ -2686,7 +2701,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-go-support"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2695,7 +2710,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-graphql"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "allocative",
  "anyhow",
@@ -2707,7 +2722,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-graphql-schema"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
@@ -2720,7 +2735,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-java-support"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2729,7 +2744,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-jpa-schema"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-java-support",
@@ -2740,7 +2755,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-kubernetes"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "allocative",
  "anyhow",
@@ -2754,7 +2769,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-kubernetes-rendering"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2763,7 +2778,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-kubernetes-resources"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
@@ -2777,7 +2792,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-laravel-routes"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -2789,7 +2804,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-laravel-schema"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -2802,19 +2817,22 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-mcp"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "libc",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "regex",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 
 [[package]]
 name = "projections-extractor-mcp-server"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-mcp",
@@ -2824,7 +2842,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-mix"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "allocative",
  "anyhow",
@@ -2837,7 +2855,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-mix-dependencies"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -2849,7 +2867,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-nestjs-di"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2859,7 +2877,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-nestjs-routes"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2870,7 +2888,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-node-workspace"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "allocative",
  "anyhow",
@@ -2885,7 +2903,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-nuget"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "allocative",
  "anyhow",
@@ -2900,7 +2918,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-nuget-dependencies"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -2913,7 +2931,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-openapi"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "allocative",
  "anyhow",
@@ -2925,7 +2943,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-openapi-spec"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
@@ -2938,17 +2956,20 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-openrewrite"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 
 [[package]]
 name = "projections-extractor-openrewrite-data-tables"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-openrewrite",
@@ -2959,7 +2980,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-phoenix-routes"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-elixir-support",
@@ -2970,7 +2991,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-php-api"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2980,7 +3001,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-php-public-api"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-php-runtime",
@@ -2990,7 +3011,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-php-runtime"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-python-support",
@@ -3001,7 +3022,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-php-support"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-ruby-support",
@@ -3010,7 +3031,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-prisma-schema"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-conventions",
@@ -3022,16 +3043,17 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-python-api"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
+ "projections-extractor-sdk",
  "serde_json",
  "toml",
 ]
 
 [[package]]
 name = "projections-extractor-python-dependencies"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
@@ -3044,7 +3066,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-python-packages"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "allocative",
  "anyhow",
@@ -3058,7 +3080,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-python-public-api"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-python-support",
@@ -3068,7 +3090,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-python-support"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -3078,7 +3100,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-rails-routes"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -3090,7 +3112,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-rails-schema"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -3102,7 +3124,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-renderer-scenarios"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -3114,20 +3136,24 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-repository-layout"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "regex",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 
 [[package]]
 name = "projections-extractor-repository-map"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
+ "projections-engine",
  "projections-extractor-repository-layout",
  "projections-extractor-sdk",
  "serde_json",
@@ -3136,7 +3162,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-ruby-support"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -3147,7 +3173,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-rust-api"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -3157,7 +3183,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-rust-public-api"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-rust-api",
@@ -3167,33 +3193,40 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-scenario-catalog"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-engine",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "regex",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 
 [[package]]
 name = "projections-extractor-scip"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "protobuf",
  "scip",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 
 [[package]]
 name = "projections-extractor-scip-file-references"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
+ "projections-engine",
  "projections-extractor-scip",
  "projections-extractor-sdk",
  "protobuf",
@@ -3204,7 +3237,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-sdk"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "globset",
@@ -3222,7 +3255,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-spring-di"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-java-support",
@@ -3232,7 +3265,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-sql-ddl"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "allocative",
  "anyhow",
@@ -3246,7 +3279,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-sql-schema"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -3258,7 +3291,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-starlark"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "allocative",
  "anyhow",
@@ -3270,7 +3303,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-swift-package-dependencies"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -3283,7 +3316,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-swift-packages"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "allocative",
  "anyhow",
@@ -3296,7 +3329,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-swift-public-api"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -3307,7 +3340,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-swift-runtime"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "libc",
@@ -3319,7 +3352,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-swift-support"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -3328,7 +3361,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-terraform-configuration"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "allocative",
  "anyhow",
@@ -3342,7 +3375,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-terraform-infrastructure"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
@@ -3355,7 +3388,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-terraform-modules"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
@@ -3368,30 +3401,36 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-terraform-plan"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "regex",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 
 [[package]]
 name = "projections-extractor-tetragon"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-kubernetes-rendering",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "regex",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 
 [[package]]
 name = "projections-extractor-tetragon-policies"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -3404,7 +3443,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-typescript-public-api"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -3414,7 +3453,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-typescript-support"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -3425,7 +3464,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-workspace-dependencies"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
@@ -3438,7 +3477,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-xcode-modules"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -3449,18 +3488,21 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-xcode-project"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "projections-extractor-swift-support",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 
 [[package]]
 name = "projections-rules-editor"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "cel",
  "projections-comparator-rules",
@@ -3471,7 +3513,7 @@ dependencies = [
 
 [[package]]
 name = "projections-rules-yaml"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "granit-parser",
  "projections-engine",
@@ -3480,7 +3522,7 @@ dependencies = [
 
 [[package]]
 name = "projections-tokens"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "serde_json",
  "sha2",
@@ -3496,7 +3538,7 @@ dependencies = [
  "chacha20",
  "core_detect",
  "num-traits",
- "rand 0.10.3",
+ "rand 0.10.5",
  "rand_xorshift",
  "regex-syntax",
  "unarray",
@@ -3540,7 +3582,7 @@ checksum = "95c589f335db0f6aaa168a7cd27b1fc6920f5e1470c804f814d9cd6e62a0f70b"
 dependencies = [
  "env_logger",
  "log",
- "rand 0.10.3",
+ "rand 0.10.5",
 ]
 
 [[package]]
@@ -3560,9 +3602,9 @@ checksum = "69cdb34c158ceb288df11e18b4bd39de994f6657d83847bdffdbd7f346754b0f"
 
 [[package]]
 name = "r-efi"
-version = "6.0.0"
+version = "7.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
+checksum = "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4"
 
 [[package]]
 name = "radix_trie"
@@ -3597,11 +3639,11 @@ dependencies = [
 
 [[package]]
 name = "rand"
-version = "0.10.3"
+version = "0.10.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65c9fb96cbc91e3478eaae79a69fcd3f1ae4ad052e471fe6732fff548984b4af"
+checksum = "c3c39e495a89562f371647a166266ac5e2e5e1734a9961edbf41222eab2697d7"
 dependencies = [
- "getrandom 0.4.3",
+ "getrandom 0.4.4",
  "rand_core 0.10.1",
 ]
 
@@ -3755,7 +3797,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -3788,9 +3830,9 @@ dependencies = [
 
 [[package]]
 name = "ryu"
-version = "1.0.23"
+version = "1.0.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
+checksum = "a0b8895c1ea5a2cc23198273983716ed391a85079b6e38dc29fcbe4a9e4afe94"
 
 [[package]]
 name = "ryu-js"
@@ -3954,9 +3996,9 @@ dependencies = [
 
 [[package]]
 name = "serde_spanned"
-version = "1.1.2"
+version = "1.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4e7523beb55eece201a2356bee0bbca0d1ab466c14c07703b2e0ee6d42cb0c2c"
+checksum = "9c187e0a369471c550af028cba56d4f4fa2a489ad28151ae95a4d340a2a8b782"
 dependencies = [
  "serde_core",
 ]
@@ -4042,9 +4084,9 @@ checksum = "b6aa7f1a21ff270100763253ce249fb77ec7838eb9cf1607f9ce5c900478484e"
 
 [[package]]
 name = "socket2"
-version = "0.6.5"
+version = "0.6.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4"
+checksum = "6c82ecb6d3ec0fdcb95f7888314ae961077031c05fb6977ed0f27dab5433f17b"
 dependencies = [
  "libc",
  "windows-sys 0.61.2",
@@ -4149,7 +4191,7 @@ dependencies = [
  "strong_hash",
  "strsim 0.10.0",
  "textwrap",
- "thiserror 2.0.28",
+ "thiserror 2.0.30",
 ]
 
 [[package]]
@@ -4200,7 +4242,7 @@ dependencies = [
  "once_cell",
  "pagable",
  "starlark_map",
- "thiserror 2.0.28",
+ "thiserror 2.0.30",
 ]
 
 [[package]]
@@ -4302,9 +4344,9 @@ dependencies = [
 
 [[package]]
 name = "sync_wrapper"
-version = "1.0.2"
+version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0bf256ce5efdfa370213c1dabab5935a12e49f2c58d15e9eac2870d3b4f27263"
+checksum = "38e2e59f9899319b8392d162b49e5c1aa92bea310f46378de43eba6e47f5aebb"
 
 [[package]]
 name = "synstructure"
@@ -4344,7 +4386,7 @@ dependencies = [
  "getrandom 0.3.4",
  "once_cell",
  "rustix",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -4399,11 +4441,11 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
-version = "2.0.28"
+version = "2.0.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4dc5c747d4823c24c0773989248e657999da4f3e6eba09d54d797c5f3f74dced"
+checksum = "e72bd5725cd8a3a56d81a92de131c7ee547b4197a9936e3002faa58f2ab4fbf9"
 dependencies = [
- "thiserror-impl 2.0.28",
+ "thiserror-impl 2.0.30",
 ]
 
 [[package]]
@@ -4419,9 +4461,9 @@ dependencies = [
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.28"
+version = "2.0.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "285a655135c72c8fd80c76908cedb9aeff76faef0b3dc113efee16578a50aa0d"
+checksum = "8ae202eebd806adbad2b4f062a93543f8994f95f6fb710b3a6a57b4b1a3f6b38"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -4460,19 +4502,18 @@ dependencies = [
 
 [[package]]
 name = "tokio"
-version = "1.54.1"
+version = "1.55.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b52fd3255258d26fac7264ab5a76b53c13367136dc011d3d6ad4f8ed070396a3"
+checksum = "a24fcb985fb3225094813ef0a31bf46ac93c9cae3c875f0930cf111b55c347ec"
 dependencies = [
  "bytes",
  "libc",
  "mio",
- "parking_lot",
  "pin-project-lite",
  "signal-hook-registry",
  "socket2",
  "tokio-macros",
- "windows-sys 0.61.2",
+ "windows-link 0.101.0",
 ]
 
 [[package]]
@@ -4673,7 +4714,7 @@ version = "1.30.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d565c3f46bc4b62bdbff868a5e8625e36af4ec6e6f1d95e4a0a224166335fdb7"
 dependencies = [
- "getrandom 0.4.3",
+ "getrandom 0.4.4",
  "js-sys",
  "wasm-bindgen",
 ]
@@ -4731,9 +4772,9 @@ dependencies = [
 
 [[package]]
 name = "walkdir"
-version = "2.5.0"
+version = "2.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "29790946404f91d9c5d06f9874efddea1dc06c5efe94541a7d6863108e3a5e4b"
+checksum = "b42e295b7452c4604982280d8586001fcad9b8b201cac67bca9771e7a7475403"
 dependencies = [
  "same-file",
  "winapi-util",
@@ -4756,9 +4797,9 @@ dependencies = [
 
 [[package]]
 name = "wasm-bindgen"
-version = "0.2.130"
+version = "0.2.132"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a0181c14ddd6c7b8b0b0132a5f1ea2f32be0d893cd3ea97b6e3b28886b8a3d1c"
+checksum = "45cc1476b9a4c61ec1b19912bdf1ccd03c8a8e4484e12ee90bc00f2cff4c3cbb"
 dependencies = [
  "cfg-if",
  "rustversion",
@@ -4768,9 +4809,9 @@ dependencies = [
 
 [[package]]
 name = "wasm-bindgen-macro"
-version = "0.2.130"
+version = "0.2.132"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6e931a02a39abdbf66966fc35902b5ed58344750a70885bed4ebb3d8eaf28ed9"
+checksum = "442b7d8178db108ec5dda5f8e685c98e3b424dd1117af8e63273b572d6e8234c"
 dependencies = [
  "quote",
  "wasm-bindgen-macro-support",
@@ -4778,9 +4819,9 @@ dependencies = [
 
 [[package]]
 name = "wasm-bindgen-macro-support"
-version = "0.2.130"
+version = "0.2.132"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2ca4b54280e455bd831e33a6b8e734baf432fe63fbc35c42ac14ce67a043a53a"
+checksum = "5ba427587579bf98179c14059d8e1d2e5812770a37f20a65aeda29b9df624922"
 dependencies = [
  "bumpalo",
  "proc-macro2",
@@ -4791,28 +4832,28 @@ dependencies = [
 
 [[package]]
 name = "wasm-bindgen-shared"
-version = "0.2.130"
+version = "0.2.132"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3b1f9c3798725016c6ee5f2f57869ec0831e8bbc0ab0310a86e787e97f41389e"
+checksum = "c9813275f14911f6a1794500ec1287dae4bfc2943f50e85aa6b1e9db1af7ed60"
 dependencies = [
  "unicode-ident",
 ]
 
 [[package]]
 name = "wasm-encoder"
-version = "0.263.0"
+version = "0.264.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0b883a26aea02eaabe2d2c3fba7eb039ef5cdcb5d5201ae5551e73d5e251a81f"
+checksum = "574848c680febb315739f766586b322da8ef271572c495ff5504c780d5de40ad"
 dependencies = [
  "leb128fmt",
- "wasmparser 0.263.0",
+ "wasmparser 0.264.0",
 ]
 
 [[package]]
 name = "wasmi"
-version = "2.0.0"
+version = "2.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "78693fcdd618e0fc34af59c6b8efa9ac5d58c68df940beff4bedddb6acfe7c27"
+checksum = "f3f534336d3e3b8dbb46536709482591cfecfc1efa060424242c2a7b0ad1a5ce"
 dependencies = [
  "spin",
  "wasmi_collections",
@@ -4823,27 +4864,27 @@ dependencies = [
 
 [[package]]
 name = "wasmi_collections"
-version = "2.0.0"
+version = "2.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8a8be2aa467cf2d29e96ff759472c36eeb44a3c81c67fc9cb76c9a24c519c557"
+checksum = "8b07dc3cdaeec8e0502b5fb00e92dbf1db10ee8c5324972b7045e68f896289f3"
 dependencies = [
  "string-interner",
 ]
 
 [[package]]
 name = "wasmi_core"
-version = "2.0.0"
+version = "2.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "69372d5fda3ea3d1e0aa6603c7888110e0187e88ea17cd8fc2e2df0a0e1f37fa"
+checksum = "330754f7444461731da70bfb6f675be079745f1489effa33050907dda71a0a4e"
 dependencies = [
  "libm",
 ]
 
 [[package]]
 name = "wasmi_ir"
-version = "2.0.0"
+version = "2.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8f17b774caa13c618c7244f1ee51fe23c5e7b8538a471fa46d9949779758aed6"
+checksum = "1087dd09108e51ea829e584f80443c1c424b811898eda4a832c660294051a3b0"
 dependencies = [
  "wasmi_core",
 ]
@@ -4860,9 +4901,9 @@ dependencies = [
 
 [[package]]
 name = "wasmparser"
-version = "0.263.0"
+version = "0.264.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4f5fa0a054ae153606df820eb0a84213e28cda41bbe04ba2628e71b6ba100fcb"
+checksum = "fef67d509e777f18cd3854c71b8ed194dec928860e306f620077d9b7c9b32224"
 dependencies = [
  "bitflags 2.13.4",
  "indexmap",
@@ -4871,9 +4912,9 @@ dependencies = [
 
 [[package]]
 name = "wast"
-version = "263.0.0"
+version = "264.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "69d90bcf581b501aa1c358bc5dc0faa979cd375796908860ebcb6d1d70b907c7"
+checksum = "398d8ec24feb170a7225c6111ed41b3a25ed592c1fdd12671669036570352ef5"
 dependencies = [
  "bumpalo",
  "leb128fmt",
@@ -4884,9 +4925,9 @@ dependencies = [
 
 [[package]]
 name = "wat"
-version = "1.263.0"
+version = "1.264.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bbc9c5aca783b3f1838be89f3f9937c528b90ec5faa6fb62d809726c16a7d8f7"
+checksum = "503b6b35edf5f4dd672a2a3104a377744f340d65d10d4214546fe6892f956f93"
 dependencies = [
  "wast",
 ]
@@ -4913,7 +4954,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.48.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -4930,7 +4971,7 @@ checksum = "b8e83a14d34d0623b51dce9581199302a221863196a1dde71a7663a4c2be9deb"
 dependencies = [
  "windows-implement",
  "windows-interface",
- "windows-link",
+ "windows-link 0.2.1",
  "windows-result",
  "windows-strings",
 ]
@@ -4964,12 +5005,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5"
 
 [[package]]
+name = "windows-link"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f4e57b2aae53a240c62b65069a63eaf8d5fa747f5d0d8e670c5210a98847bce4"
+
+[[package]]
 name = "windows-result"
 version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7781fa89eaf60850ac3d2da7af8e5242a5ea78d1a11c49bf2910bb5a73853eb5"
 dependencies = [
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -4978,7 +5025,7 @@ version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7837d08f69c77cf6b07689544538e017c1bfcf57e34b4c0ff58e6c2cd3b37091"
 dependencies = [
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -5001,20 +5048,11 @@ dependencies = [
 
 [[package]]
 name = "windows-sys"
-version = "0.59.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1e38bc4d79ed67fd075bcc251a1c39b32a1776bbe92e5bef1f0bf1f8c531853b"
-dependencies = [
- "windows-targets 0.52.6",
-]
-
-[[package]]
-name = "windows-sys"
 version = "0.61.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc"
 dependencies = [
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]

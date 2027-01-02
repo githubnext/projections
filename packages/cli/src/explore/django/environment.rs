@@ -95,8 +95,8 @@ fn python() -> (&'static str, &'static str) {
 /// The prepare steps that install the project's dependencies into `.venv`, in order, by the files among `files` that
 /// pin them; none when the project's root has no Python dependency manifest, or its Poetry or Pipenv settings (in the
 /// repository at `root`) move where that tool installs. Each is an argument list, run directly
-/// (`.decisions/0033-no-shell-string-parsing.md`): an installer that picks its own environment (Poetry, Pipenv) runs
-/// after a step that creates `.venv`, which each uses when it's there.
+/// (`.decisions/0217-shell-strings-are-never-parsed.md`): an installer that picks its own environment (Poetry, Pipenv)
+/// runs after a step that creates `.venv`, which each uses when it's there.
 fn proposed(files: &[String], root: &Path) -> Option<Vec<Value>> {
     let has = |file: &str| files.iter().any(|listed| listed == file);
     let words = |words: &[&str]| words.iter().map(|word| (*word).to_owned()).collect::<Vec<String>>();

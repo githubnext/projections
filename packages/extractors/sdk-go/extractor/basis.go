@@ -175,9 +175,9 @@ func replace(of, value reflect.Value) {
 	}
 }
 
-// plainNumbers turns each json.Number an untyped value (an interface) holds within JavaScript's safe-integer range into
-// the float64 encoding/json gives for it, and each past it a heldNumber when it is a double's text no float64 writes
-// ([heldOrNumber]), at any depth.
+// plainNumbers turns each json.Number an untyped value (an interface) holds into a heldNumber when it is a double's text
+// no float64 writes ([heldOrNumber]), else, within JavaScript's safe-integer range, into the float64 encoding/json
+// gives for it, at any depth.
 func plainNumbers(of reflect.Value) {
 	switch of.Kind() {
 	case reflect.Interface:
@@ -186,10 +186,13 @@ func plainNumbers(of reflect.Value) {
 		}
 		inner := of.Elem()
 		if number, ok := inner.Interface().(json.Number); ok {
-			if float, err := strconv.ParseFloat(string(number), 64); err == nil && math.Abs(float) <= safeInteger {
+			// A double's text no float64 writes (1e-400 as well as 1e+400) stays its text, whatever its magnitude.
+			if held, isHeld := heldOrNumber(number).(heldNumber); isHeld {
+				replace(of, reflect.ValueOf(held))
+			} else if float, err := strconv.ParseFloat(string(number), 64); err == nil && math.Abs(float) <= safeInteger {
 				replace(of, reflect.ValueOf(float))
 			} else {
-				replace(of, reflect.ValueOf(heldOrNumber(number)))
+				replace(of, reflect.ValueOf(number))
 			}
 			return
 		}

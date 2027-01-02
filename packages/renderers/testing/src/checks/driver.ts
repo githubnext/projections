@@ -1,7 +1,7 @@
 // The driver the built-in checks present and measure a renderer through, and the options of a run.
 import type {Comparison, Extraction} from '@githubnext/projections-schemas'
 import type {ComparisonMode, FilterPayload, RendererFocus, RendererOptions} from '@githubnext/projections-renderer-sdk/protocol'
-import type {CheckId, CheckResult, ProbeCall, StageHighlighting, StageSeek, StageState, StageSubject} from '../types.js'
+import type {CheckId, CheckName, CheckResult, ProbeCall, StageHighlighting, StageSeek, StageState, StageSubject} from '../types.js'
 
 /**
  * How `runChecks` presents and measures a renderer: the stage's operations, so the same checks run in the Inspector's
@@ -59,8 +59,8 @@ export interface CheckDriver {
 
 /** The options of `runChecks`: which checks to run, their limits, and a callback for each result as it arrives. */
 export interface CheckOptions {
-  /** Which checks to run; all by default. */
-  checks?: readonly CheckId[]
+  /** Which checks to run, by ID (or, until 0.17.0, an earlier spelling of one); all by default. */
+  checks?: readonly CheckName[]
   /** Most entities hovered and selected by the affordance check. */
   maxEntities?: number
   /** Width of the phone viewport, in CSS pixels. */

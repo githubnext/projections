@@ -5,10 +5,12 @@
 
 use serde_json::{Value, json};
 
+use crate::runtime::scope::Entry;
+
 /// `candidates` without those an authored definition covers, and those apart, as not proposed:
 /// `{projection, extractor, project, reason}`. An adopted candidate, or one `ids` names, is never covered.
 pub(super) fn split(candidates: Vec<Value>, authored: &[Value], ids: &[String]) -> (Vec<Value>, Vec<Value>) {
-    let covering: Vec<(&str, Vec<String>)> = authored.iter().filter_map(covering).collect();
+    let covering: Vec<(&str, Vec<Entry>)> = authored.iter().filter_map(covering).collect();
     if covering.is_empty() {
         return (candidates, Vec::new());
     }
@@ -27,7 +29,7 @@ pub(super) fn split(candidates: Vec<Value>, authored: &[Value], ids: &[String]) 
 /// extractor's declared `execution.scope`, unless it holds the whole project (`.`, or `..` from a nested project),
 /// which says nothing about which. A built-in reads its own view of its files, so it never covers another built-in's
 /// candidate.
-fn covering(definition: &Value) -> Option<(&str, Vec<String>)> {
+fn covering(definition: &Value) -> Option<(&str, Vec<Entry>)> {
     if definition["extractor"].is_string() || crate::runtime::definition_scope(definition)?.is_empty() {
         return None;
     }
@@ -43,31 +45,31 @@ const ANY_FILE: &str = "projections-any-file";
 
 /// Whether `scope`, repository-relative, holds all of the project at `prefix`: the repository's root, the project's
 /// own directory or one around it, or a glob that matches any file in it (`*`, `**`, `apps/*` from `apps/api`).
-fn holds_project(scope: &[String], prefix: &str) -> bool {
+fn holds_project(scope: &[Entry], prefix: &str) -> bool {
     let any_file = if prefix.is_empty() {
         ANY_FILE.to_owned()
     } else {
         format!("{prefix}/{ANY_FILE}")
     };
-    scope.iter().any(String::is_empty) || crate::runtime::scope::within(scope, &any_file)
+    scope.iter().any(|entry| entry.as_str().is_empty()) || crate::runtime::scope::within(scope, &any_file)
 }
 
 /// The first of `covering` whose scope holds every file `candidate` reads, unless it is adopted or asked for.
-fn covered_by<'a>(candidate: &Value, covering: &'a [(&'a str, Vec<String>)], ids: &[String]) -> Option<&'a (&'a str, Vec<String>)> {
+fn covered_by<'a>(candidate: &Value, covering: &'a [(&'a str, Vec<Entry>)], ids: &[String]) -> Option<&'a (&'a str, Vec<Entry>)> {
     if !candidate["adopted"].is_null() || ids.iter().any(|id| candidate["id"] == id.as_str()) {
         return None;
     }
     let reads = reads(candidate)?;
     covering
         .iter()
-        .find(|(_, scope)| reads.iter().all(|path| crate::runtime::scope::within(scope, path)))
+        .find(|(_, scope)| reads.iter().all(|path| crate::runtime::scope::within(scope, path.as_str())))
 }
 
 /// What `candidate` reads, repository-relative: its definition's scope, declared or inferred from its built-in's
 /// inputs, else the project it was found in. Never the one file that suggested it, which may be one of several it
 /// reads (a multi-file schema's, a project's lockfiles). `None` when it reads the whole project (the root module,
 /// say), which no narrower scope covers, or when explore can't tell what it reads.
-fn reads(candidate: &Value) -> Option<Vec<String>> {
+fn reads(candidate: &Value) -> Option<Vec<Entry>> {
     let definition = &candidate["definition"];
     let inferred = definition["extractor"]
         .as_str()
@@ -75,19 +77,19 @@ fn reads(candidate: &Value) -> Option<Vec<String>> {
     let paths = if crate::runtime::definition_scope(definition).is_some() || inferred.is_some() {
         crate::runtime::effective_scope(definition)?
     } else {
-        vec![crate::project::resolve(candidate["basis"]["project"].as_str()?).ok()?]
+        vec![Entry::Path(crate::project::resolve(candidate["basis"]["project"].as_str()?).ok()?)]
     };
     (!paths.is_empty() && !holds_project(&paths, crate::project::prefix())).then_some(paths)
 }
 
 /// The not-proposed entry for `candidate`, covered by the definition `by` with its scope.
-fn not_proposed(candidate: &Value, (by, scope): &(&str, Vec<String>)) -> Value {
+fn not_proposed(candidate: &Value, (by, scope): &(&str, Vec<Entry>)) -> Value {
     let id = candidate["id"].as_str().unwrap_or_default();
     let project = crate::sweep::sample::scope(candidate)
         .map(str::to_owned)
-        .or_else(|| reads(candidate).and_then(|paths| paths.first().map(|path| super::project_relative(path))))
+        .or_else(|| reads(candidate).and_then(|paths| paths.first().map(|path| super::project_relative(path.as_str()))))
         .unwrap_or_default();
-    let scope: Vec<String> = scope.iter().map(|path| super::project_relative(path)).collect();
+    let scope: Vec<String> = scope.iter().map(|path| super::project_relative(path.as_str())).collect();
     json!({
         "projection": id,
         "extractor": candidate["extractor"],
@@ -178,7 +180,12 @@ mod tests {
 
     #[test]
     fn a_scope_around_the_project_or_a_glob_of_every_file_in_it_holds_the_whole_of_it() {
-        let holds = |scope: &[&str]| holds_project(&scope.iter().map(|path| (*path).to_owned()).collect::<Vec<_>>(), "apps/api");
+        let holds = |scope: &[&str]| {
+            holds_project(
+                &scope.iter().map(|path| Entry::Declared((*path).to_owned())).collect::<Vec<_>>(),
+                "apps/api",
+            )
+        };
         // `.` and `..` from apps/api, the repository's root and a glob that matches the project.
         assert!(holds(&["apps/api"]));
         assert!(holds(&["apps"]));
@@ -188,7 +195,12 @@ mod tests {
         assert!(!holds(&["apps/api/server"]));
         assert!(!holds(&["apps/web"]));
         // At the repository's root, the root itself and a glob of every file there do.
-        let at_root = |scope: &[&str]| holds_project(&scope.iter().map(|path| (*path).to_owned()).collect::<Vec<_>>(), "");
+        let at_root = |scope: &[&str]| {
+            holds_project(
+                &scope.iter().map(|path| Entry::Declared((*path).to_owned())).collect::<Vec<_>>(),
+                "",
+            )
+        };
         assert!(at_root(&[""]));
         assert!(at_root(&["**"]));
         assert!(at_root(&["*"]));

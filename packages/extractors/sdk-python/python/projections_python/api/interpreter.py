@@ -146,22 +146,33 @@ def _starts_with(file: str, directory: str) -> bool:
     return parts[: len(prefix)] == prefix
 
 
-def _on_path(program: str, path: str | None) -> list[str]:
-    """Every file named `program` (or, on Windows, `program.exe`) in the absolute directories of `path`, in order. A
-    relative one names a directory from wherever the caller runs, which may be the repository, so it is passed over, as
-    the runner's own lookup and `projections doctor`'s pass it over."""
+def _on_path(program: str, path: str | None, windows: bool = os.name == "nt") -> list[str]:
+    """Every file that may run named `program` in the absolute directories of `path`, in order, by the Rust SDK's rule for
+    an interpreter (`programs::interpreter`), which `projections doctor` follows too: named as `_interpreter_name` says,
+    so on `windows` an executable, never a version manager's batch file or extensionless shell script of its name. A
+    relative or empty entry names a directory from
+    wherever the caller runs, which may be the repository, so it is passed over, as the runner's own lookup and
+    `projections doctor`'s pass it over."""
     if path is None:
         return []
-    names = [program]
-    if os.name == "nt":
-        names.append(f"{program}.exe")
+    name = _interpreter_name(program, windows)
     return [
         candidate
-        for directory in _split_path(path, os.name == "nt")
-        if _absolute(directory, os.name == "nt")
-        for candidate in (os.path.join(directory, name) for name in names)
-        if os.path.isfile(candidate)
+        for directory in _split_path(path, windows)
+        if directory and _absolute(directory, windows)
+        for candidate in (os.path.join(directory, name),)
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK)
     ]
+
+
+def _interpreter_name(program: str, windows: bool) -> str:
+    """The file an interpreter `program` names in each directory of a search path, as the Rust SDK's
+    `programs::interpreter_file_name` says: on `windows` `program.exe`, unless it already ends in `.exe`; elsewhere
+    `program` itself."""
+    if windows and not program.lower().endswith(".exe"):
+        return f"{program}.exe"
+    else:
+        return program
 
 
 def _absolute(directory: str, windows: bool) -> bool:

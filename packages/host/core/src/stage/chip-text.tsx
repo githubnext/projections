@@ -1,14 +1,15 @@
 import type {CSSProperties, ReactNode} from 'react'
-import {parseRevisionLabel} from '../revision-label.js'
+import {readRevisionLabel, revisionChipDetail, revisionName, type RevisionFacts} from '../revision-label.js'
 import {subjectShrink} from '../constants.js'
+import {useHostMessages} from '../ui/messages.js'
 
 const mono = 'var(--projections-font-family-mono, "Projector Mono", ui-monospace, SFMono-Regular, Menlo, monospace)'
 const hash = /^[0-9a-f]{7,}$/u
-/** The name's colour: the playback bar's text (its percent and step labels), muted. */
+/** The name's color: the playback bar's text (its percent and step labels), muted. */
 const chipNameColor = 'var(--ph-pane-chip-name, var(--ph-utility-muted, var(--projections-color-fg-muted, #59636e)))'
 /**
  * The subject's: the same muted text, in the text face, so the name (an identifier, in mono) and the subject read
- * apart while both keep 4.5:1 on the chip's fill (a subtler colour fell below it).
+ * apart while both keep 4.5:1 on the chip's fill (a subtler color fell below it).
  */
 const chipSubjectColor = 'var(--ph-pane-chip-fg, var(--ph-utility-muted, var(--projections-color-fg-muted, #59636e)))'
 
@@ -28,19 +29,60 @@ export const trimmed = (style: CSSProperties, shrink = 0): CSSProperties => ({
 
 /**
  * A pane chip's text, as the playback bar draws its text (`--ph-utility-muted`, regular weight): the revision's name
- * in the monospace face, then its commit subject, unquoted, in the text face and the same muted colour. Narrowed, the
+ * in the monospace face, then its commit subject, unquoted, in the text face and the same muted color. Narrowed, the
  * subject is cut with an ellipsis first, then the name. The age is left to the chip's tooltip and to the heading's text
  * for assistive technology (`PaneHeading`), as is anything else a label says that the chip doesn't show. Labels that
  * name a side in words (`Before`) stay in the text face. With `tone: 'inherit'` (a header band, `PaneLabel`) the text
- * takes its header's colour instead of the chip's muted ones, so a host that recolours the header recolours it too.
+ * takes its header's color instead of the chip's muted ones, so a host that recolors the header recolors it too.
+ *
+ * Given the revision's facts (`revision`), it draws their parts, worded in the host's messages (the working tree's
+ * name, that it has uncommitted changes), and never reads `label` back; without them, it reads a string label's parts
+ * back (`readRevisionLabel`), for hosts that send only the text.
  */
-export function ChipText({label, words, tone = 'chip'}: {label: ReactNode; words: boolean; tone?: 'chip' | 'inherit'}): ReactNode {
-  if (typeof label !== 'string') return label
+export function ChipText({
+  label,
+  revision,
+  words,
+  tone = 'chip',
+}: {
+  label: ReactNode
+  revision?: RevisionFacts | undefined
+  words: boolean
+  tone?: 'chip' | 'inherit'
+}): ReactNode {
+  const messages = useHostMessages()
   const nameColor = tone === 'chip' ? chipNameColor : 'inherit'
   const subjectColor = tone === 'chip' ? chipSubjectColor : 'inherit'
-  if (words) return <span style={trimmed({color: nameColor}, 1)}>{label}</span>
-  const {name, detail} = parseRevisionLabel(label)
+  if (revision) {
+    const detail = revisionChipDetail(revision, messages)
+    return <RevisionParts name={revisionName(revision, messages)} detail={detail} nameColor={nameColor} subjectColor={subjectColor} />
+  } else if (typeof label !== 'string') return label
+  else if (words) return <span style={trimmed({color: nameColor}, 1)}>{label}</span>
+  const {name, detail} = readRevisionLabel(label)
   const subject = detail?.replace(/^"(.*)"$/u, '$1')
+  return (
+    <RevisionParts
+      name={name}
+      // A ref's commit (`HEAD~30 · 57b6e797`) is an identifier too.
+      detail={subject ? {text: subject, commit: hash.test(subject)} : undefined}
+      nameColor={nameColor}
+      subjectColor={subjectColor}
+    />
+  )
+}
+
+/** A revision's name in the monospace face, then its subject (or its commit, also in mono) in the subject's color. */
+function RevisionParts({
+  name,
+  detail,
+  nameColor,
+  subjectColor,
+}: {
+  name: string
+  detail: {text: string; commit: boolean} | undefined
+  nameColor: string
+  subjectColor: string
+}): ReactNode {
   return (
     <>
       <span
@@ -54,10 +96,9 @@ export function ChipText({label, words, tone = 'chip'}: {label: ReactNode; words
       >
         {name}
       </span>
-      {subject && (
-        // A ref's commit (`HEAD~30 · 57b6e797`) is an identifier too.
-        <span style={trimmed(hash.test(subject) ? {fontFamily: mono, color: subjectColor} : {color: subjectColor}, subjectShrink)}>
-          {subject}
+      {detail && (
+        <span style={trimmed(detail.commit ? {fontFamily: mono, color: subjectColor} : {color: subjectColor}, subjectShrink)}>
+          {detail.text}
         </span>
       )}
     </>

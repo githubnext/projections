@@ -44,6 +44,8 @@ mod options;
 mod payload;
 mod pipeline;
 mod resource_id;
+#[cfg(feature = "scripts")]
+pub mod script;
 
 pub use constants::MAX_EXPRESSION_DEPTH;
 pub use expressions::{Evaluated, Expressions};
@@ -204,7 +206,11 @@ impl<'c> Database<'c> {
 
     /// The containment stage: each resource's entity, inside its nearest listed ancestor or else its resource group.
     pub fn contain(&mut self) -> Result<()> {
-        let (entities, edges) = contain(&self.resources);
+        let (mut entities, edges) = contain(&self.resources);
+        // What the what-if result says is drawn as it says it, never as a number.
+        for entity in entities.values_mut() {
+            projections_extractor_sdk::numbers::mark_data(std::slice::from_mut(entity));
+        }
         self.entities.extend(entities);
         self.relationships.extend(edges);
         Ok(())

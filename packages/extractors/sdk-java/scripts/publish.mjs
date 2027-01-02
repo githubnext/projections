@@ -6,8 +6,8 @@
 //   JDK and jpa-schema's with the machine's Java.
 // - the Java extractor SDK's jar, projections-extractor.jar, which the runner puts on a custom Java extractor's class
 //   path, so a team's Extract.java runs with nothing of the SDK in its repository. A multi-release jar like the one
-//   the release's Maven repository holds (.decisions/0060), so it needs a JDK 22 or newer. Interim, until the SDK
-//   publishes to Maven Central (.decisions/0091-sdks-bundled-until-their-registry-publishes.md).
+//   the release's Maven repository holds (.decisions/0218), so it needs a JDK 22 or newer. Interim, until the SDK
+//   publishes to Maven Central (docs/contracts/extractors.md).
 //
 //   node packages/extractors/sdk-java/scripts/publish.mjs [--only programs|sdk]
 //

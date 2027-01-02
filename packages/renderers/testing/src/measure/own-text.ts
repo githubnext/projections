@@ -4,7 +4,7 @@ import {paints, wraps} from './bands.js'
 
 /**
  * Whether an element is a label: its text box trimmed to its capitals (`text-box`, the kit's `pk-label`) around words
- * alone, centred in its box by its own padding, which the label-centring check measures. A trimmed box holding blocks
+ * alone, centred in its box by its own padding, which the label-centering check measures. A trimmed box holding blocks
  * (a stack of lines) centres none of them.
  */
 function label(element: Element): boolean {

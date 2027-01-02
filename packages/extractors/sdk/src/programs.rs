@@ -10,6 +10,7 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 mod child_path;
+mod interpreter;
 mod links;
 mod named;
 mod repository;
@@ -20,6 +21,7 @@ pub use child_path::{
     ChildPath, GIT, GIT_NEEDED, GIT_VARIABLE, NO_CURRENT_DIRECTORY, NO_GIT, NO_SEARCH_PATH, UNSAFE_PATH, child_path, confine,
     or_no_search_path,
 };
+pub use interpreter::{NoInterpreter, interpreter, interpreter_file_name};
 pub use links::links_into;
 pub use named::{Refused, drive_relative, named_path};
 pub use repository::{excluded_from, in_checkout, repository_directories, repository_directories_from};
@@ -130,11 +132,13 @@ fn executable(file: &Path) -> bool {
 /// Whether `file`, found earlier, is still one a process without trust would start outside `excluded` ([`search`]): an
 /// absolute path to a file Rust would start as it is, whose location is outside `excluded`.
 pub fn admissible(file: &Path, excluded: &[&Path]) -> bool {
-    file.is_absolute()
-        && file.is_file()
-        && executable(file)
-        && !(cfg!(windows) && shadowed(file))
-        && roots(excluded).is_some_and(|roots| outside(file, &roots))
+    runnable(file) && roots(excluded).is_some_and(|roots| outside(file, &roots))
+}
+
+/// Whether `file` is one Rust would start as it is, wherever it is: an absolute path to a file that may run, and on
+/// Windows not one a `.exe` beside it shadows ([`admissible`], without its exclusions).
+fn runnable(file: &Path) -> bool {
+    file.is_absolute() && file.is_file() && executable(file) && !(cfg!(windows) && shadowed(file))
 }
 
 /// The Git directory `top` stands for: its `.git` when Git takes that for a checkout's (a directory, or a file naming

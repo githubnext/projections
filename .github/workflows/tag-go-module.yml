@@ -26,7 +26,21 @@ env:
   MODULE_DIRECTORY: packages/extractors/sdk-go
   MODULE: github.com/githubnext/projections/packages/extractors/sdk-go
 jobs:
+  # The tag's commit is on the default branch or a release/* branch, and the release environment approved it
+  # (.github/actions/release-provenance): a guard against release mistakes, such as a publish started by hand for the
+  # wrong tag. It isn't a security boundary: it runs from the workflow files at the tag's own commit.
+  provenance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      deployments: read
+    steps:
+      - uses: $/.github/actions/release-provenance
+        with:
+          tag: ${{ inputs.tag || (inputs.plan && fromJson(inputs.plan).announcement_tag) || '' }}
   tag:
+    needs: provenance
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     concurrency:

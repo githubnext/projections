@@ -335,6 +335,19 @@ impl Context {
         crate::project_path(&self.project, relative)
     }
 
+    /// `declared`, a path the definition declares (an input naming a file or
+    /// folder to read), as a path in the project to read it by, with its `.`
+    /// and `..` steps resolved by their text: it may leave the project, never
+    /// the repository. One that holds a `\` is an error saying to use `/`
+    /// ([`crate::declared`]), as is one that is absolute or climbs above the
+    /// repository. Read a file the revision lists by its path as listed
+    /// instead, which may hold a `\` where the system allows one.
+    pub fn declared_path(&self, declared: &str) -> Result<String> {
+        crate::declared(declared)?;
+        self.repository_path(declared)?;
+        Ok(crate::paths::lexical(declared))
+    }
+
     /// How the runner gave this extractor the revision: `materialized`,
     /// `in-place`, `workspace` or `git-objects`.
     pub fn mode(&self) -> &str {

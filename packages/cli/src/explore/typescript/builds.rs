@@ -64,7 +64,7 @@ pub(crate) enum Missing<'a> {
 }
 
 /// A package of the repository whose build output a failed extraction couldn't find, all as its manifest says (never
-/// a path the failure quoted, `.decisions/0034`): its name, its directory, and the output: an entry point, or the
+/// a path the failure quoted, `.decisions/0216`): its name, its directory, and the output: an entry point, or the
 /// directory its entry points are built in.
 #[derive(Debug)]
 pub(crate) struct UnbuiltOutput {

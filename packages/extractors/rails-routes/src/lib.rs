@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 pub const ID: &str = "rails-routes";
 
 /// The built-in's program, which composes `GitHubNext::Projections::Rails::Routes`' `defaults`. Interim, as the bridge
-/// that runs it is (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
+/// that runs it is (`docs/builtins/README.md#interim-bundling`).
 const PROGRAM: Program = Program {
     id: ID,
     libraries: &["rails/lib"],

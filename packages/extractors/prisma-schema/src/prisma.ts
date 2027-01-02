@@ -1,6 +1,6 @@
 // prisma-schema as the Node helper runs it: @githubnext/projections-prisma reading the project as the built-in does
 // (`extractProject`: Prisma 5–7 schemas with the project's own Prisma, a Prisma 8 schema from the contract beside it),
-// with the definition's `inputs.conventions` as the package's ready-made `tags()` stage (decision 0120).
+// with the definition's `inputs.conventions` as the package's ready-made `tags()` stage (decision 0210).
 import {Request, type ExtractorRequest} from '@githubnext/projections-sdk/extractor'
 import type {Extraction} from '@githubnext/projections-sdk/schemas'
 import {

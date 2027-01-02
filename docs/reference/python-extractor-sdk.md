@@ -282,6 +282,20 @@ def read_request(stream=None)
 
 Reads the extractor request from `stream` (default: stdin) and returns it as a `Request`.
 
+### `read_written`
+
+```python
+def read_written(written)
+```
+
+The extraction `written` holds, which `result()` or another SDK's writer wrote, as its extractor held it, in the
+fields `result()` takes: in its items' `data` and its `metadata`, each exact number is the number it is (an integer
+an `int`, a double a `float`), and each object escaped with `~` loses one. An extractor that replays an extraction
+reads it with this, so that `result(**read_written(written))` writes it again as it was. Pass the extraction's JSON
+as a dict: of a saved document, its `extraction`; of an extractor's output, all but its `warnings`. Its
+`protocolVersion` is left out, as `result()` fills it in, and so is its `correspondence`, which the runner writes and
+extractors don't. A new dict: `written` is unchanged.
+
 ### `relationship_id`
 
 ```python
@@ -346,7 +360,7 @@ def set_summaries(summaries)
 ```
 
 Makes a failure report's summary share what `summaries` says, of an exception the extractor doesn't report with
-`fail()` (.decisions/0034-failure-summaries-are-the-sdks-words.md): `"sdk"`, only the SDK's words (the default), or
+`fail()` (.decisions/0216-shared-summaries-hold-authored-words.md): `"sdk"`, only the SDK's words (the default), or
 `"messages"`, the exception's message, then its causes' (`raise … from …`), outermost first, a failed subprocess still
 said only in the SDK's words. Choosing `"messages"` designates your exceptions' messages for output, shared beyond the
 run's log (a pull request comment, a CI artifact): you are responsible for none of them holding a subprocess's

@@ -12,7 +12,7 @@ import type {
   RendererFocus,
   RendererProjection,
 } from '@githubnext/projections-renderer-sdk/protocol'
-import type {CheckId} from './types/check-id.js'
+import type {CheckId, CheckName} from './types/check-id.js'
 
 /** What a stage presents. Comparisons are computed before loading (in the browser, or by a test). */
 export type StageSubject =
@@ -376,7 +376,7 @@ export interface OpeningCanvas {
   start: {
     element: string
     corner: [number, number]
-    inView: 'top-left' | 'top-centre' | 'drawing-top-left' | 'reached-top-left' | false
+    inView: 'top-left' | 'top-center' | 'drawing-top-left' | 'reached-top-left' | false
   } | null
   /** Cards (entities that hold no other) its visible area's left or top edge cuts through, described with their boxes (at most a few). */
   cut: string[]
@@ -555,7 +555,7 @@ export interface OffPixelChild {
 }
 
 /** A chip, bar or button whose text isn't centred on its capitals (probe call `labels`). */
-export interface OffCentreLabel {
+export interface OffCenterLabel {
   /** The chip, bar or button, described. */
   element: string
   /** The room between its inner top edge and the capitals' top, and between the baseline and its inner bottom edge, in CSS px. */
@@ -564,6 +564,13 @@ export interface OffCentreLabel {
   /** Its text is in a box trimmed to its capitals and baseline (`text-box`, the kit's `pk-label`) already. */
   trimmed?: boolean
 }
+
+/**
+ * `OffCenterLabel` under its earlier, UK spelling.
+ *
+ * @deprecated Use `OffCenterLabel` (deprecations: renderer-testing-uk-names).
+ */
+export type OffCentreLabel = OffCenterLabel
 
 /** A dashed stroke or border on something not marked removed (probe call `dashes`). */
 export interface UnremovedDash {
@@ -694,7 +701,8 @@ export interface CraftReport {
   }[]
 }
 
-export type {CheckId} from './types/check-id.js'
+// eslint-disable-next-line @typescript-eslint/no-deprecated -- The UK-spelled IDs stay until 0.17.0 (deprecations: renderer-testing-uk-names).
+export type {CheckId, CheckName, EarlierCheckId} from './types/check-id.js'
 
 /**
  * One check's outcome (`runChecks`): `skip` when it doesn't apply to the subject or renderer, `fail` when it found a
@@ -765,7 +773,10 @@ export interface StageApi {
    * (`SharedLayouts`) with every check run in this stage, so each picture is laid out once; `shareLayouts: false` lays
    * out in every frame, as a host does.
    */
-  runChecks: (scenario: string, options?: {checks?: CheckId[]; shareLayouts?: boolean; builtInRenderer?: boolean}) => Promise<CheckResult[]>
+  runChecks: (
+    scenario: string,
+    options?: {checks?: CheckName[]; shareLayouts?: boolean; builtInRenderer?: boolean},
+  ) => Promise<CheckResult[]>
   /**
    * Starts `runChecks` on a scenario without waiting for it, replacing any earlier run's progress (`checkProgress`).
    * With `part`, only every `of`th of the checks it would run, from the `index`th: one of the parts several stages run
@@ -773,7 +784,7 @@ export interface StageApi {
    */
   startChecks: (
     scenario: string,
-    options?: {checks?: CheckId[]; shareLayouts?: boolean; builtInRenderer?: boolean; part?: {index: number; of: number}},
+    options?: {checks?: CheckName[]; shareLayouts?: boolean; builtInRenderer?: boolean; part?: {index: number; of: number}},
   ) => void
   /** How the run `startChecks` started is going. */
   checkProgress: () => CheckProgress

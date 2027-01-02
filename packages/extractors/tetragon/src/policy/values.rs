@@ -53,9 +53,17 @@ pub(super) fn flag(value: Option<&Value>, default: bool, label: &str) -> Result<
     }
 }
 
+/// Keeps `extra`, the fields Projections doesn't model, in an item's `data` as
+/// `unmodeled`, and as `unmodelled`, its earlier spelling, which a rule may
+/// still read until 0.17.0 (deprecations: tetragon-unmodelled-field).
+pub(super) fn keep_unmodeled(data: &mut Value, extra: Value) {
+    data["unmodelled"] = extra.clone();
+    data["unmodeled"] = extra;
+}
+
 /// Fields Projections doesn't model yet, kept so a change to them still
 /// marks the item modified and a reviewer is told they exist.
-pub(super) fn unmodelled(object: &Map<String, Value>, known: &[&str], label: &str, limitations: &mut BTreeSet<String>) -> Option<Value> {
+pub(super) fn unmodeled(object: &Map<String, Value>, known: &[&str], label: &str, limitations: &mut BTreeSet<String>) -> Option<Value> {
     let extra: Map<String, Value> = object
         .iter()
         .filter(|(field, _)| !known.contains(&field.as_str()))
@@ -66,7 +74,7 @@ pub(super) fn unmodelled(object: &Map<String, Value>, known: &[&str], label: &st
     }
     for field in extra.keys() {
         limitations.insert(format!(
-            "{} is not modelled; changes to it mark the item modified without interpretation.",
+            "{} is not modeled; changes to it mark the item modified without interpretation.",
             code(&format!("{label}.{field}"))
         ));
     }

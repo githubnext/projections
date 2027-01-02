@@ -128,7 +128,7 @@ path, whose package is `sdk-swift`.
   extraction (finished: items checked and in order, the subject's presence
   filled in, the warnings beside it) or failure report to the file the request
   names, or else to stdout, and exits; your program's own `main` calls it
-  ([0075](../../../.decisions/0075-run-and-extract-entry-names.md)).
+  ([extractor stages](../../../docs/design/extractor-stages.md)).
   `Extractor.run(request:)` runs one on a request you give and returns what it
   wrote, as a test does. `Extractor.fail` makes the `ExtractorFailure` to throw,
   and `Extractor.log` writes diagnostics to stderr, the run's log.
@@ -199,7 +199,8 @@ is escaped with `~`: `Request.encode` does both, so an extractor never builds
 the form. `JSONNumber.exactNumberText` is the text it writes. `Generations`
 reads a replayed value's exact numbers back as `JSONNumber`s
 (`JSONNumber(exactNumber:)`), each written again as it was stored, even a
-double's text no `Double` holds (`1e+400`).
+double's text no `Double` holds (`1e+400`), as `Extractor.readWritten` does a
+written extraction's.
 
 An error that wraps another conforms to `ChainedError` (its `underlyingError`),
 as the SDK's own do, and so does Foundation's `NSError` with an
@@ -237,7 +238,7 @@ digests. `npm run docs:generate` draws the API reference with the
 ## Why it is built this way
 
 Every extractor SDK follows
-[decision 0111](../../../.decisions/0111-extractor-sdks-language-alone-and-idiomatic.md):
+[decision 0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md):
 it depends on its language alone, generates its types with `tools/sdkgen`, and
 follows its language's idioms. What that means here:
 
@@ -253,8 +254,8 @@ follow Swift's API Design Guidelines where they differ from the other SDKs':
   types in UpperCamelCase, and acronyms in one case (`previousIDs`, `API`).
 - Accessors are properties (`request.root`), throwing where reading one can
   fail; the process entry is `Extractor.run`, as
-  [0075](../../../.decisions/0075-run-and-extract-entry-names.md) names it,
-  called from the program's own `main`.
+  [extractor stages](../../../docs/design/extractor-stages.md) names it, called
+  from the program's own `main`.
 - Errors are named as Swift names them: `ExtractorFailure`, `ToolError` with its
   `Reason`, `StageError`, `ProtocolError`; one that wraps another is a
   `ChainedError`.
@@ -290,7 +291,7 @@ follow Swift's API Design Guidelines where they differ from the other SDKs':
   plan's `Projections` would say nothing of extractors beside a renderer SDK.
   Swift's guidelines ask for lowerCamelCase constants and acronyms in one case,
   and the owner asked for each language's idiom, as for Java's
-  ([0058](../../../.decisions/0058-java-sdk-jdk-alone.md)).
+  ([0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md)).
 
 ### What follows
 

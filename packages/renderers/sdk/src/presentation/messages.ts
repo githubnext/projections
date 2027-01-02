@@ -1,4 +1,4 @@
-// Messages with arguments: Unicode MessageFormat 2 (decision 0099), formatted by the `messageformat` library until
+// Messages with arguments: Unicode MessageFormat 2 (decision 0222), formatted by the `messageformat` library until
 // browsers ship `Intl.MessageFormat`, with the functions of the `kit` namespace (`messageFunctions`). The kit and the
 // host format every message here, so both choose a noun's form, and join a list, the same way.
 import {MessageFormat, parseMessage, validate, type MessagePart} from 'messageformat'

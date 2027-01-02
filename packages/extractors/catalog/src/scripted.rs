@@ -1,11 +1,11 @@
-//! The built-in extractors that offer Starlark scripts (experimental, decision 0100), and how the CLI runs one.
+//! The built-in extractors that offer Starlark scripts (experimental, decision 0210), and how the CLI runs one.
 
 use anyhow::{Context as _, Result};
 use projections_extractor_sdk::Context;
 use projections_extractor_starlark::Script;
 use serde_json::Value;
 
-/// A built-in extractor that offers Starlark scripts (experimental, decision 0100): the module a script loads, and how
+/// A built-in extractor that offers Starlark scripts (experimental, decision 0210): the module a script loads, and how
 /// it runs one.
 struct Scripted {
     id: &'static str,
@@ -89,6 +89,66 @@ const SCRIPTED: &[Scripted] = &[
         id: projections_extractor_nuget_dependencies::ID,
         module: projections_extractor_nuget_dependencies::SCRIPT_MODULE,
         collect: projections_extractor_nuget_dependencies::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_terraform_infrastructure::ID,
+        module: projections_extractor_terraform_infrastructure::SCRIPT_MODULE,
+        collect: projections_extractor_terraform_infrastructure::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_azure_what_if::ID,
+        module: projections_extractor_azure_what_if::SCRIPT_MODULE,
+        collect: projections_extractor_azure_what_if::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_tetragon_policies::ID,
+        module: projections_extractor_tetragon_policies::SCRIPT_MODULE,
+        collect: projections_extractor_tetragon_policies::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_github_agentic_workflows::ID,
+        module: projections_extractor_github_agentic_workflows::SCRIPT_MODULE,
+        collect: projections_extractor_github_agentic_workflows::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_mcp_server::ID,
+        module: projections_extractor_mcp_server::SCRIPT_MODULE,
+        collect: projections_extractor_mcp_server::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_openrewrite_data_tables::ID,
+        module: projections_extractor_openrewrite_data_tables::SCRIPT_MODULE,
+        collect: projections_extractor_openrewrite_data_tables::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_xcode_modules::ID,
+        module: projections_extractor_xcode_modules::SCRIPT_MODULE,
+        collect: projections_extractor_xcode_modules::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_scip_file_references::ID,
+        module: projections_extractor_scip_file_references::SCRIPT_MODULE,
+        collect: projections_extractor_scip_file_references::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_code_statistics::ID,
+        module: projections_extractor_code_statistics::SCRIPT_MODULE,
+        collect: projections_extractor_code_statistics::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_repository_map::ID,
+        module: projections_extractor_repository_map::SCRIPT_MODULE,
+        collect: projections_extractor_repository_map::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_command_output::ID,
+        module: projections_extractor_command_output::SCRIPT_MODULE,
+        collect: projections_extractor_command_output::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_renderer_scenarios::ID,
+        module: projections_extractor_renderer_scenarios::SCRIPT_MODULE,
+        collect: projections_extractor_renderer_scenarios::collect_script,
     },
 ];
 

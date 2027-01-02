@@ -37,6 +37,8 @@ mod options;
 mod pipeline;
 mod plan;
 mod references;
+#[cfg(feature = "scripts")]
+pub mod script;
 mod sensitive;
 
 pub use graph::infrastructure;
@@ -131,7 +133,10 @@ impl<'c> Database<'c> {
             )
         })?;
         for (key, items) in [("entities", &mut self.entities), ("relationships", &mut self.relationships)] {
-            items.extend(drawn[key].as_array_mut().map(std::mem::take).unwrap_or_default());
+            let mut items_drawn = drawn[key].as_array_mut().map(std::mem::take).unwrap_or_default();
+            // What the plan says is drawn as it says it, never as a number: its data in the form the writer reads.
+            projections_extractor_sdk::numbers::mark_data(&mut items_drawn);
+            items.extend(items_drawn);
         }
         if let Some(metadata) = drawn["metadata"].as_object_mut() {
             self.metadata.extend(std::mem::take(metadata));

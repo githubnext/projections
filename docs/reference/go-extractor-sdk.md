@@ -330,6 +330,20 @@ func ReadRequest(r io.Reader) (*Request, error)
 ReadRequest reads the extractor request from r (os.Stdin in an extractor), failing with a clear message when there is none (r is a
 terminal), it isn't a JSON object or it speaks another protocol version.
 
+### `ReadWritten`
+
+```go
+func ReadWritten(text []byte) (Extraction, error)
+```
+
+ReadWritten reads the extraction text holds, which `Write` or another SDK's writer wrote, as its extractor held it:
+in its items' Data and its Metadata, each exact number is the number it is, and each object escaped with ~ loses one.
+Numbers are as `Generate` gives them in an untyped value: a float64 within JavaScript's safe-integer range, and past
+it a json.Number of its text, or a value that writes its text back when it is a double's text no float64 writes. An
+extractor that replays an extraction reads it with this, so that `Write` writes it again as it was. text is the
+extraction's JSON: of a saved document, its extraction; of an extractor's output, all but its warnings. Its
+correspondence, which the runner writes and extractors don't, isn't read: Extraction has no field for it.
+
 ### `Result`
 
 ```go
@@ -833,7 +847,7 @@ type Summaries int
 ```
 
 Summaries is what a failure report's summary shares of an error the extractor didn't report with `Fail`
-(.decisions/0034-failure-summaries-are-the-sdks-words.md). Either way the whole error goes to stderr, the run's log
+(.decisions/0216-shared-summaries-hold-authored-words.md). Either way the whole error goes to stderr, the run's log
 the summary points to.
 
 ### `TokenEstimate`

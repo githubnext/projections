@@ -7,6 +7,7 @@ use anyhow::Result;
 use serde_json::Value;
 
 use super::{Runner, build_outputs, placement::Placement};
+use crate::limitation::{self, Changed};
 
 impl Runner {
     /// Labels a finished extraction `stale`, with a limitation saying why, for
@@ -15,25 +16,19 @@ impl Runner {
         if let Some(check) = &placement.check
             && !self.unchanged(check)?
         {
-            stale(
-                placement,
-                "The working tree changed while the extractor ran, so this extraction may describe neither version; extract again.",
-            );
+            stale(placement, Changed::WorkingTree);
         }
         if let Some(root) = &placement.root
             && !placement.build_outputs.is_empty()
             && !build_outputs::current(root, definition).is_ok_and(|now| now == placement.build_outputs)
         {
-            stale(
-                placement,
-                "Build outputs changed while the extractor ran, so this extraction may describe neither version; extract again.",
-            );
+            stale(placement, Changed::BuildOutputs);
         }
         Ok(())
     }
 }
 
-fn stale(placement: &mut Placement, limitation: &str) {
+fn stale(placement: &mut Placement, changed: Changed) {
     placement.fidelity = "stale";
-    placement.limitations.push(limitation.into());
+    placement.limitations.push(limitation::changed_while_running(changed));
 }

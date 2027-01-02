@@ -219,7 +219,7 @@ export function Row<T>({
       })}
       {statusColumn && (
         <div role="cell" className="pk-table-cell pk-table-status">
-          {/* Centred on whole pixels in a row as tall as its wrapped lines. */}
+          {/* Centered on whole pixels in a row as tall as its wrapped lines. */}
           <ChangeStatus change={row} emphasis={emphasis} className="pk-pixel-centered" />
         </div>
       )}

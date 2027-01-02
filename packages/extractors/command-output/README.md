@@ -121,6 +121,41 @@ Like the built-in, it runs commands, so it needs `--trust`. The
 reader and runner, the stages and the complete example its extension conformance
 test runs.
 
+**Without Rust (experimental):** a convention can be a
+[Starlark script](../../../docs/guides/starlark-modules.md#command-output) the
+CLI runs itself, with no toolchain or build. A script only shapes what the run
+stage captured: it never runs a command, and its commands stage runs only the
+commands the definition names. After the run stage, it reads each output,
+replaces its text (checked as a command's own output is), sets values of its
+own, leaves an output out, and reports warnings. The definition names the
+built-in and the script, and runs with `--trust`:
+
+```python
+load("@projections/command-results", "results")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return results.defaults(options).after(results.RUN, stage("acme/steady", steady))
+
+def steady(context):
+    for output in context.outputs():
+        lines = [line for line in output["text"].split("\n") if not line.startswith("Generated at ")]
+        context.text(output["id"], "\n".join(lines))
+```
+
+```json
+{
+  "id": "reports",
+  "extractor": { "builtin": "command-output", "script": ".github/projections/reports/extract.star" },
+  "inputs": { "commands": [{ "id": "report", "label": "Report", "command": ["./tools/report", "--all"] }] },
+  "renderer": "text-diff"
+}
+```
+
+[`tests/script.rs`](tests/script.rs) checks that a script's convention gives
+exactly the extraction the same stage in Rust does, and that it runs only the
+definition's commands.
+
 ## Tests
 
 `tests/output.rs` pins the extraction (or failure) in `tests/fixtures/goldens`,

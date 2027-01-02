@@ -4,7 +4,7 @@
  */
 export const GENERATED_MARKERS: readonly RegExp[] = [/@generated\b/u, /\bDO NOT EDIT\b/u, /\bauto-?generated\b/iu]
 
-/** The contract fact the `printed` stage records each declaration's text in (decision 0043). */
+/** The contract fact the `printed` stage records each declaration's text in (decision 0206). */
 export const PRINTED_FACT = 'printed'
 
 /** What a hop to one of the package's own modules is written as: moving a declaration between them isn't an API change. */

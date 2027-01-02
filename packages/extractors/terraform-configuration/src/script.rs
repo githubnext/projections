@@ -1,4 +1,4 @@
-//! The `terraform-modules` built-in's Starlark scripts (**experimental**, decision 0100): the module a script loads,
+//! The `terraform-modules` built-in's Starlark scripts (**experimental**, decision 0210): the module a script loads,
 //! `@projections/terraform`, and the context its stages get over the entities the graph stage draws. With the `scripts`
 //! feature.
 //!
@@ -15,8 +15,7 @@ use crate::{Options, Secret, extract, options};
 use anyhow::{Result, anyhow, bail};
 use projections_extractor_sdk::{Context, glob};
 use projections_extractor_starlark::{
-    Binding, Composed, DIRECTORY_ADDRESSES, GraphContext, GraphHost, GraphRules, Runtime, UNNAMESPACED, builtin_stage, compose,
-    new_pipeline, to_json,
+    Binding, Composed, DIRECTORY_ADDRESSES, GraphHost, GraphRules, Runtime, UNNAMESPACED, builtin_stage, compose, new_pipeline, to_json,
 };
 use serde_json::{Value as Json, json};
 use starlark::environment::GlobalsBuilder;
@@ -53,6 +52,7 @@ const RULES: GraphRules = GraphRules {
     // A module, a declaration's address in the root module, which has no namespace of its own, and one in another
     // directory, prefixed with it (`app:aws_instance.web`, or `modules/db:…`, whose `/` makes it no namespace).
     drawn_ids: &["module:", UNNAMESPACED, DIRECTORY_ADDRESSES],
+    drawn_kinds: &[],
     owns: &[],
 };
 
@@ -109,7 +109,7 @@ fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool) -> Result<Stage>
             let runtime = Rc::clone(runtime);
             let stage = name.clone();
             Ok(Stage::new(&name, move |database| {
-                let mut host = GraphHost {
+                let host = GraphHost {
                     entities: &mut database.entities,
                     relationships: &mut database.relationships,
                     runtime: &runtime,
@@ -117,8 +117,9 @@ fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool) -> Result<Stage>
                     drawn,
                     rules: &RULES,
                     recorded: None,
+                    lookup: &projections_extractor_starlark::Lookup::default(),
                 };
-                runtime.run_stage(&stage, &run, GraphContext, &mut host)
+                host.run(&run)
             }))
         }
     }

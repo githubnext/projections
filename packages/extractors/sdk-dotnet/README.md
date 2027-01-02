@@ -67,6 +67,9 @@ The domain factories serialize their records so that a double stays one, but
 written as the integer `{"exactNumber": "10000000000000000"}` rather than the
 double `"1e+16"`. To keep such a double one, put it in the data as a value
 (`new JsonObject { ["max"] = 1e16 }`, or `JsonValue.Create(1e16)`).
+`Extractor.ReadWritten` reads a written extraction back as its extractor held
+it, each exact number a JSON number of its text, so that writing it again writes
+it as it was.
 
 - `GitHubNext.Projections.Extractor`: the entry point (`Extractor.Run`,
   `Extractor.Fail`, which [publish](../../../docs/contracts/extractor-result.md)
@@ -115,9 +118,9 @@ hand. `conformance/` is the suite's driver, and `test/` the SDK's own tests.
 The packages aren't on NuGet.org yet, and the CLI still bundles `dotnet-di`,
 `efcore-schema`, `dotnet-public-api` and `aspire-app-model`, so a definition
 names them as it always has
-([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
-To build on a library now, for a local extractor or a stage of your own, take
-its packages from a release. Each release attaches every package as
+([interim bundling](../../../docs/builtins/README.md#interim-bundling)). To
+build on a library now, for a local extractor or a stage of your own, take its
+packages from a release. Each release attaches every package as
 `GitHubNext.Projections.<name>.<version>.nupkg`, at the CLI's version, with a
 `.sha256` and the attestation the release's approval made. Keep them in a
 directory of their own in your repository, such as `nuget/`, holding one

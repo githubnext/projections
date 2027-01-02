@@ -154,10 +154,11 @@ example with tests.
   reverse: a generated value `Generations` replays comes back as the numbers it
   held (`i64`, `u64`, an integer past 64 bits as `numbers::parse` keeps one,
   `f64`, or a double's text no `f64` holds, such as `1e+400`, kept the same
-  way), so writing one again gives what was stored. Such a number is a string
-  that starts with U+E000, which `numbers::parse` gives a document's own such
-  string a second one of; a string an extractor makes itself that starts with
-  U+E000 and a number's text reads as that number.
+  way), so writing one again gives what was stored, and `numbers::read_written`
+  reads a written extraction back the same way. Such a number is a string that
+  starts with U+E000, which `numbers::parse` gives a document's own such string
+  a second one of; a string an extractor makes itself that starts with U+E000
+  and a number's text reads as that number.
 - `database::Emitter` builds a `database/v0` extraction's table → constraint →
   column graph the way the built-in schema extractors do: it adds tables'
   columns, constraints (`database::Constraint`) and foreign keys
@@ -196,7 +197,12 @@ example with tests.
   on Unix, empty on Windows), never an empty one, which Unix reads as the
   working directory; `programs::or_no_search_path` gives it for a search path
   you build. `programs::runs_as_written` says whether a name runs as a path
-  rather than being found on `PATH`.
+  rather than being found on `PATH`. `programs::interpreter` finds an
+  interpreter a bridge starts (Python, Ruby, PHP, `dotnet`) by one rule for
+  every name, dotted (`python3.12`) or not: the first `program` (on Windows,
+  `program.exe`) in an absolute directory of the path that
+  `programs::admissible` approves outside the directories you exclude, and, when
+  there is none, whether one of them was kept out.
 - With the `testing` feature, `testing::context` and `testing::trusted` build a
   context for a directory without a runner, `testing::git_objects` a request
   that reads a commit from Git objects, `testing::skip_without` skips a test

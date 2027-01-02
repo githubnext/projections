@@ -34,6 +34,25 @@ pub struct Options {
     pub assets: Assets,
 }
 
+impl Options {
+    /// Whether a restore with these options reads a project outside the definition's project: one of `inputs.projects`
+    /// that, with its `.` and `..` steps resolved by its text as the restore resolves it
+    /// ([`projections_extractor_sdk::project_path`], at the platform's separators), still climbs out of where it starts
+    /// (`../Shared/Shared.csproj`, `sub/../../Shared/Shared.csproj`). Restoring it can read shared build files anywhere
+    /// above it, such as a `Directory.Packages.props`. An import reads only the assets files it names.
+    pub fn restores_beyond_project(&self) -> bool {
+        match &self.assets {
+            // Checked projects are relative and hold no NUL, so resolving one from the root fails only when it climbs.
+            Assets::Restore {
+                projects: Some(projects), ..
+            } => projects
+                .iter()
+                .any(|project| projections_extractor_sdk::project_path("", project).is_err()),
+            Assets::Restore { projects: None, .. } | Assets::Import(_) => false,
+        }
+    }
+}
+
 impl Default for Options {
     fn default() -> Self {
         Options {
@@ -162,8 +181,9 @@ pub(crate) fn stage_options(given: &Value) -> Result<Options> {
     options(&serde_json::json!({ "inputs": inputs }))
 }
 
-/// Whether `path` starts at a root (`/tmp/x`), or on Windows a share or drive (`\\share\x`, `C:\x`), so it can't be
-/// relative to the project: as the SDK's paths read it, where `:` and `\` are a file name's own elsewhere.
+/// Whether `path` starts at a root (`/tmp/x`), or on Windows a share (`\\share\x`) or holds a `:` in any segment (a
+/// drive, `C:\x` or `src/D:cache`), so it can't be relative to the project: as the SDK's paths read it, where `:` and
+/// `\` are a file name's own elsewhere.
 fn rooted(path: &str) -> bool {
-    path.starts_with('/') || (cfg!(windows) && (path.starts_with('\\') || path.as_bytes().get(1) == Some(&b':')))
+    path.starts_with('/') || (cfg!(windows) && (path.starts_with('\\') || path.contains(':')))
 }

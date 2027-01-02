@@ -5,6 +5,7 @@ import {
   type PaneState,
   type ProjectionController,
   type RendererEntry,
+  type RevisionFacts,
 } from '@githubnext/projections-host'
 import {Notice} from '../notice.js'
 import {LoadingStatus} from '../loading.js'
@@ -78,6 +79,8 @@ export function RendererBox({
   view,
   beforeLabel,
   afterLabel,
+  beforeRevision,
+  afterRevision,
   fill,
   recoverView,
   setView,
@@ -93,6 +96,9 @@ export function RendererBox({
   view: ViewKind
   beforeLabel: string
   afterLabel: string
+  /** The revisions' parts as data, which the panes' labels draw rather than reading the labels back. */
+  beforeRevision?: RevisionFacts | undefined
+  afterRevision?: RevisionFacts | undefined
   fill: boolean
   recoverView: 'table' | 'text' | undefined
   setView: (view: ViewKind) => void
@@ -112,6 +118,7 @@ export function RendererBox({
         <ProjectionStage
           projection={p}
           labels={{before: beforeLabel, after: afterLabel}}
+          revisions={{before: beforeRevision, after: afterRevision}}
           hidden={view !== 'renderer'}
           fill={fill}
           legend={false}

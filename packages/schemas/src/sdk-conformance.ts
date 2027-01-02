@@ -31,7 +31,7 @@ export const sdkTiers: readonly SdkTier[] = [
   {
     name: 'extension-harness',
     required: false,
-    description: "The extension test harness: what an extension preserves of a built-in's items, and the extractions it reads.",
+    description: "The extension test harness: what an extension preserves of a built-in's items.",
   },
   {name: 'redaction', required: false, description: "#1179's shared Redaction utility."},
 ]
@@ -78,6 +78,13 @@ export const sdkFamilies: readonly SdkFamily[] = [
     description: "A constant of the contract by name, and the value the SDK uses: the contract's, which every SDK echoes.",
   },
   {
+    name: 'declared-paths',
+    tier: 'paths-and-processes',
+    cases: 'sdk/declared-paths.json',
+    description:
+      'Protocol cases that read paths and check anchors as a definition declares them: resolved lexically, leaving the project but never the repository, never through a link, and with `/` as their only separator; the text or answer each gives, or why it is refused. Its revisions hold contents, links and a folder outside them.',
+  },
+  {
     name: 'tokens',
     tier: 'tokens',
     cases: 'token-estimates.json',
@@ -96,12 +103,5 @@ export const sdkFamilies: readonly SdkFamily[] = [
     cases: 'sdk/preservation.json',
     description:
       "A built-in's extraction and an extension's; the items the extension adds, or the shared message for one it lost or changed, another schema or another extraction when run again.",
-  },
-  {
-    name: 'well-formed',
-    tier: 'extension-harness',
-    cases: 'sdk/well-formed.json',
-    description:
-      "An extraction the harness reads, checked against the structure every harness promises: closed fields, number and nesting bounds, missingInputs, and the shape of volatile and presentation declarations; that it is well formed, or the shared message for the first problem, as the Engine finds it first. Generated from the Engine's reading.",
   },
 ]

@@ -148,6 +148,36 @@ export const generators: Generator[] = [
     fix: true,
   },
   {
+    name: 'action-words-module',
+    description:
+      "packages/integrations/github-action/src/words.generated.mjs: the renderer SDK's message formatter bundled into one module, which the Action words its pull request comment with",
+    outputs: ['packages/integrations/github-action/src/words.generated.mjs'],
+    // The formatter reads the schemas' constants and code spans from their build, which runs first.
+    inputs: [
+      'packages/renderers/sdk/src/presentation/messages.ts',
+      'packages/renderers/sdk/src/presentation/messages/**',
+      'packages/renderers/sdk/src/constants.ts',
+      'packages/renderers/sdk/package.json',
+      // What the bundle takes from the schemas: their constants (which read the API contract and the domains) and
+      // `codeSpan`. Any of their sources may reach it, so each is an input.
+      'packages/schemas/src/*.ts',
+      'packages/integrations/github-action/scripts/words-module.mjs',
+    ],
+    generate: [
+      npm('run', 'build', '--workspace', '@githubnext/projections-schemas'),
+      npm('run', 'generate:words', '--workspace', '@githubnext/projections-action'),
+    ],
+    check: {
+      mode: 'script',
+      commands: [
+        npm('run', 'build', '--workspace', '@githubnext/projections-schemas'),
+        node('packages/integrations/github-action/scripts/words-module.mjs', '--check'),
+      ],
+    },
+    needs: [],
+    fix: true,
+  },
+  {
     name: 'product-icons',
     description: "The Projections mark and the parts' icons: brand/parts SVGs, the VS Code icon font and the SDK's default icon tokens",
     outputs: [
@@ -270,24 +300,6 @@ export const generators: Generator[] = [
     inputs: ['tools/cli/src/lib/ci-rules.schema.ts', 'tools/cli/src/lib/ci-plan-cases.schema.ts', 'tools/scripts/ci-schemas.mjs'],
     generate: [node('tools/scripts/ci-schemas.mjs')],
     check: {mode: 'script', commands: [node('tools/scripts/ci-schemas.mjs', '--check')]},
-    needs: [],
-    fix: true,
-  },
-  {
-    name: 'decisions-invariants',
-    description:
-      'The invariants list in .decisions/README.md (its generated region), from the kind: invariant decision records beside it; the rest of the file is written by hand',
-    outputs: ['.decisions/README.md'],
-    inputs: [
-      '.decisions/*.md',
-      'tools/cli/src/lib/decision-body.ts',
-      'tools/cli/src/lib/decision-format.ts',
-      'tools/cli/src/lib/decision-records.ts',
-      'tools/cli/src/lib/decisions.ts',
-      'tools/scripts/decisions.mjs',
-    ],
-    generate: [node('tools/scripts/decisions.mjs')],
-    check: {mode: 'script', commands: [node('tools/scripts/decisions.mjs', '--check')]},
     needs: [],
     fix: true,
   },

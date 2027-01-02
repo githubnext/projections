@@ -6,9 +6,9 @@ description: "Interim: the bridge from a Rust built-in to its Swift extractor, u
 
 `projections-extractor-swift-runtime` builds and runs the Swift built-ins'
 programs. It registers no extractor itself. It is interim
-([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)):
-it is deleted when the Swift built-ins publish from their mirror repository and
-move out of the CLI.
+([interim bundling](../../../docs/builtins/README.md#interim-bundling)): it is
+deleted when the Swift built-ins publish from their mirror repository and move
+out of the CLI.
 
 The Swift built-in is `swift-public-api`. Its program is an executable product
 of its library's SwiftPM package, [`swift-api`](../swift-api/README.md), that
@@ -28,11 +28,10 @@ projections_extractor_swift_runtime::run(cx, &PROGRAM)
 `run` builds the program with the machine's Swift
 (`swift build -c release --product <id>`), with the Swift extractor SDK's
 directory in `PROJECTIONS_SWIFT_SDK`, as a custom Swift extractor's package
-finds the SDK
-([0091](../../../.decisions/0091-sdks-bundled-until-their-registry-publishes.md)).
-The build runs in the extractor's base environment, without the definition's
-grants but with the machine's `SDKROOT` (which Swift's Windows installer sets,
-and the runner passes to the built-in from its own environment), when it names a
+finds the SDK ([extractor contract](../../../docs/contracts/extractors.md)). The
+build runs in the extractor's base environment, without the definition's grants
+but with the machine's `SDKROOT` (which Swift's Windows installer sets, and the
+runner passes to the built-in from its own environment), when it names a
 directory outside the repository, into a build directory of its own: in the
 per-user cache beside the helpers (`swift-builds/<helpers>-<toolchain>`), or in
 a source checkout under `target/swift-built-ins`; with a helper directory
@@ -82,7 +81,7 @@ built-in starts for its input, so reading saved symbol graphs needs no
 links ([the Swift SDK](../sdk-swift/README.md#why-it-is-built-this-way)), so
 `swift-public-api` declares Windows in the catalog's `LINK_FREE`, and the runner
 gives it a copy with no links in it there
-([0072](../../../.decisions/0072-runner-gives-a-link-free-copy.md)).
+([0218](../../../.decisions/0218-declared-paths-stay-in-the-repository.md)).
 
 ## Why it builds the program
 

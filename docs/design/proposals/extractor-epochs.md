@@ -337,8 +337,13 @@ can't extract (an artifact-only range, `--workspace none`).
   did, and pairs again. When a side it would have to extract again isn't
   available here, it reports the pair as incommensurate.
 - **`projections compare` with a command extractor.** Its epoch is known only
-  after it runs. When the pair differs and either side was reused, one reused
-  side or both, the CLI extracts each reused side here, if it can, and pairs
+  after it runs, and the persistent cache can't tell two installations of it
+  apart: its key names the CLI's build and the extractor's identity version
+  (`unversioned` for a command), never the extractor's own version
+  (`packages/cli/src/runtime/cache_key.rs`), so a cached side can hold an epoch
+  the installed extractor no longer writes. When the pair differs and either
+  side was reused, from a CI artifact or from the cache, one side or both, the
+  CLI extracts each reused side here again, if it can, bypassing both, and pairs
   again. When both sides were then extracted here and still differ, each
   revision ran its own installed version of the extractor (a pull request that
   upgrades the package, say), and the CLI reports the pair as incommensurate
@@ -431,8 +436,11 @@ built-in, from provenance. Its existing `release` difference stays for
 built-ins, and a new `producer` difference covers extractions that record
 `producer`. Names are the extractor's own declaration, which pairing doesn't
 check, so one command definition can report two names; each side keeps its name
-and version together, and the difference is reported when either field differs,
-or when only one side records a producer:
+and version together, and the difference is reported when both sides record a
+producer and either field differs. When only one side records one, the producer
+is unrecorded, not a difference: an extractor can start recording it without
+changing, and attribution already treats what one side doesn't record as unknown
+(`packages/engine/src/attribution.rs`):
 
 ```json
 {
@@ -544,8 +552,9 @@ fluency beneath it and the producer recorded for attribution only.
   `comparison` and `comparator` (a `oneOf`: either `incommensurate` and neither
   of them, or both of them and no `incommensurate`), so a saved document is
   either a comparison or not compared, never both; attribution's `difference`
-  gains a `producer` part (`{part, before, after}`, each side `{name, version}`
-  or absent), and `differences.maxItems` becomes 4.
+  gains a `producer` part (`{part, before, after}`, each side `{name, version}`,
+  reported only when both sides record one), and `differences.maxItems`
+  becomes 4.
 - The Engine: `Pairing::Epoch`, through `engine.pair` as
   `{"pairing": "epoch", "before": 1, "after": 2}`; attribution's `producer`
   difference.
@@ -572,7 +581,9 @@ fluency beneath it and the producer recorded for attribution only.
    `--hold-extractor` where it applies.
 4. **Where `producer` lives.** In the extraction: it's the extractor's own
    statement, and the runner doesn't rewrite output. A different producer making
-   a different digest is honest, and the cache is already keyed by producer.
+   a different digest is honest. It isn't the persistent cache's producer (the
+   CLI's build and the extractor's identity version), which this proposal leaves
+   as it is; section 4 says when a re-extraction bypasses that cache.
 5. **Guarding the bump.** `tools changelog` fails when a built-in's epoch
    changes without a changelog fragment, since a silent bump turns every
    comparison across it into "not compared" for users who weren't told why. The

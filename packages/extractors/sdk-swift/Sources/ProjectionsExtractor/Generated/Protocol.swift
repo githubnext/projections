@@ -579,16 +579,6 @@ public struct Extraction: Codable, Hashable, Sendable {
     /// `architecture/v0`. The engine checks their rules too.
     public var vocabularies: [String]?
 
-    /// How much of each schema and vocabulary it follows the extractor understands: the fluency level it writes for
-    /// each, which rises as facts are added (each fact's `since`). It knows each fact up to its level unless it lists
-    /// it in `unrecorded`, and writes no fact above it. Written, it names every schema and vocabulary it follows that
-    /// has facts. Omitted: level 1, where a later fact is known only for an item that writes it. Part of the digest.
-    public var fluency: JSONObject?
-
-    /// Facts of its fluency the extraction doesn't record for any item, such as those of a stage a pipeline leaves out:
-    /// each unknown, never its default, so no item has a value for them. Part of the digest.
-    public var unrecorded: [[String]]?
-
     /// The extraction's entities: as many as its definition's `execution.maxEntities` allows (50,000 by default), at
     /// most 250,000. Required.
     public var entities: [Entity]
@@ -627,6 +617,16 @@ public struct Extraction: Codable, Hashable, Sendable {
     /// wrote. Extractors don't write it. Not part of the digest, like `previousIds`.
     public var correspondence: JSONObject?
 
+    /// How much of each schema and vocabulary it follows the extractor understands: the fluency level it writes for
+    /// each, which rises as facts are added (each fact's `since`). It knows each fact up to its level unless it lists
+    /// it in `unrecorded`, and writes no fact above it. Written, it names every schema and vocabulary it follows that
+    /// has facts. Omitted: level 1, where a later fact is known only for an item that writes it. Part of the digest.
+    public var fluency: JSONObject?
+
+    /// Facts of its fluency the extraction doesn't record for any item, such as those of a stage a pipeline leaves out:
+    /// each unknown, never its default, so no item has a value for them. Part of the digest.
+    public var unrecorded: [[String]]?
+
     /// The extractor's epoch, which it raises when it starts reading code too differently for its old and new output to
     /// be compared. Two extractions from different epochs of one extractor are never compared: the comparison reports
     /// them incommensurate and names the side to extract again. Omitted: epoch 1, which writers leave out. Part of the
@@ -645,8 +645,6 @@ public struct Extraction: Codable, Hashable, Sendable {
         protocolVersion: Int = Contract.protocolVersion,
         schema: String = Contract.defaultSchema,
         vocabularies: [String]? = nil,
-        fluency: JSONObject? = nil,
-        unrecorded: [[String]]? = nil,
         entities: [Entity] = [],
         relationships: [Relationship] = [],
         volatile: [Volatile]? = nil,
@@ -655,14 +653,14 @@ public struct Extraction: Codable, Hashable, Sendable {
         presence: Presence? = nil,
         metadata: JSONObject? = nil,
         correspondence: JSONObject? = nil,
+        fluency: JSONObject? = nil,
+        unrecorded: [[String]]? = nil,
         epoch: Int? = nil,
         producer: ExtractionProducer? = nil
     ) {
         self.protocolVersion = protocolVersion
         self.schema = schema
         self.vocabularies = vocabularies
-        self.fluency = fluency
-        self.unrecorded = unrecorded
         self.entities = entities
         self.relationships = relationships
         self.volatile = volatile
@@ -671,6 +669,8 @@ public struct Extraction: Codable, Hashable, Sendable {
         self.presence = presence
         self.metadata = metadata
         self.correspondence = correspondence
+        self.fluency = fluency
+        self.unrecorded = unrecorded
         self.epoch = epoch
         self.producer = producer
     }
@@ -680,8 +680,6 @@ public struct Extraction: Codable, Hashable, Sendable {
         self.protocolVersion = try container.decode(Int.self, forKey: "protocolVersion")
         self.schema = try container.decode(String.self, forKey: "schema")
         self.vocabularies = try container.decodeIfPresent([String].self, forKey: "vocabularies")
-        self.fluency = try container.decodeIfPresent(JSONObject.self, forKey: "fluency")
-        self.unrecorded = try container.decodeIfPresent([[String]].self, forKey: "unrecorded")
         self.entities = try container.decode([Entity].self, forKey: "entities")
         self.relationships = try container.decode([Relationship].self, forKey: "relationships")
         self.volatile = try container.decodeIfPresent([Volatile].self, forKey: "volatile")
@@ -690,6 +688,8 @@ public struct Extraction: Codable, Hashable, Sendable {
         self.presence = try container.decodeIfPresent(Presence.self, forKey: "presence")
         self.metadata = try container.decodeIfPresent(JSONObject.self, forKey: "metadata")
         self.correspondence = try container.decodeIfPresent(JSONObject.self, forKey: "correspondence")
+        self.fluency = try container.decodeIfPresent(JSONObject.self, forKey: "fluency")
+        self.unrecorded = try container.decodeIfPresent([[String]].self, forKey: "unrecorded")
         self.epoch = try container.decodeIfPresent(Int.self, forKey: "epoch")
         self.producer = try container.decodeIfPresent(ExtractionProducer.self, forKey: "producer")
         for key in container.allKeys where !Self.fieldNames.contains(key.stringValue) {
@@ -702,8 +702,6 @@ public struct Extraction: Codable, Hashable, Sendable {
         try container.encode(self.protocolVersion, forKey: "protocolVersion")
         try container.encode(self.schema, forKey: "schema")
         try container.encodeIfPresent(self.vocabularies, forKey: "vocabularies")
-        try container.encodeIfPresent(self.fluency, forKey: "fluency")
-        try container.encodeIfPresent(self.unrecorded, forKey: "unrecorded")
         try container.encode(self.entities, forKey: "entities")
         try container.encode(self.relationships, forKey: "relationships")
         try container.encodeIfPresent(self.volatile, forKey: "volatile")
@@ -712,6 +710,8 @@ public struct Extraction: Codable, Hashable, Sendable {
         try container.encodeIfPresent(self.presence, forKey: "presence")
         try container.encodeIfPresent(self.metadata, forKey: "metadata")
         try container.encodeIfPresent(self.correspondence, forKey: "correspondence")
+        try container.encodeIfPresent(self.fluency, forKey: "fluency")
+        try container.encodeIfPresent(self.unrecorded, forKey: "unrecorded")
         try container.encodeIfPresent(self.epoch, forKey: "epoch")
         try container.encodeIfPresent(self.producer, forKey: "producer")
         for (name, value) in unknownFields where !Self.fieldNames.contains(name) {
@@ -723,8 +723,6 @@ public struct Extraction: Codable, Hashable, Sendable {
         "protocolVersion",
         "schema",
         "vocabularies",
-        "fluency",
-        "unrecorded",
         "entities",
         "relationships",
         "volatile",
@@ -733,6 +731,8 @@ public struct Extraction: Codable, Hashable, Sendable {
         "presence",
         "metadata",
         "correspondence",
+        "fluency",
+        "unrecorded",
         "epoch",
         "producer",
     ]

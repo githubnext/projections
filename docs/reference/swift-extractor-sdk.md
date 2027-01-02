@@ -262,13 +262,15 @@ One aspect of the code at one revision, as produced by an extractor on stdout.
 | `correspondence` | `var correspondence: JSONObject?` | The identity claims the projection's `correspondence` makes, by item ID, which the runner writes when it applies it: each key an item of the extraction, and each claim one of that item's `previousIds`. Comparators match these claims before the item's other `previousIds`, so a claim the projection configures wins over one the extractor wrote. Extractors don't write it. Not part of the digest, like `previousIds`. |
 | `encode(to:)` | `func encode(to encoder: any Encoder) throws` |  |
 | `entities` | `var entities: [Entity]` | The extraction's entities: as many as its definition's `execution.maxEntities` allows (50,000 by default), at most 250,000. Required. |
+| `epoch` | `var epoch: Int?` | The extractor's epoch, which it raises when it starts reading code too differently for its old and new output to be compared. Two extractions from different epochs of one extractor are never compared: the comparison reports them incommensurate and names the side to extract again. Omitted: epoch 1, which writers leave out. Part of the digest. |
 | `fluency` | `var fluency: JSONObject?` | How much of each schema and vocabulary it follows the extractor understands: the fluency level it writes for each, which rises as facts are added (each fact's `since`). It knows each fact up to its level unless it lists it in `unrecorded`, and writes no fact above it. Written, it names every schema and vocabulary it follows that has facts. Omitted: level 1, where a later fact is known only for an item that writes it. Part of the digest. |
 | `init(from:)` | `init(from decoder: any Decoder) throws` |  |
-| `init(protocolVersion:schema:vocabularies:fluency:unrecorded:entities:relationships:volatile:presentation:missingInputs:presence:metadata:correspondence:)` | `init(protocolVersion: Int = Contract.protocolVersion, schema: String = Contract.defaultSchema, vocabularies: [String]? = nil, fluency: JSONObject? = nil, unrecorded: [[String]]? = nil, entities: [Entity] = [], relationships: [Relationship] = [], volatile: [Volatile]? = nil, presentation: [Presentation]? = nil, missingInputs: [String]? = nil, presence: Presence? = nil, metadata: JSONObject? = nil, correspondence: JSONObject? = nil)` | An `Extraction` of these fields. |
+| `init(protocolVersion:schema:vocabularies:entities:relationships:volatile:presentation:missingInputs:presence:metadata:correspondence:fluency:unrecorded:epoch:producer:)` | `init(protocolVersion: Int = Contract.protocolVersion, schema: String = Contract.defaultSchema, vocabularies: [String]? = nil, entities: [Entity] = [], relationships: [Relationship] = [], volatile: [Volatile]? = nil, presentation: [Presentation]? = nil, missingInputs: [String]? = nil, presence: Presence? = nil, metadata: JSONObject? = nil, correspondence: JSONObject? = nil, fluency: JSONObject? = nil, unrecorded: [[String]]? = nil, epoch: Int? = nil, producer: ExtractionProducer? = nil)` | An `Extraction` of these fields. |
 | `metadata` | `var metadata: JSONObject?` | Data about the extraction as a whole. |
 | `missingInputs` | `var missingInputs: [String]?` | Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest. The Engine also refuses an entry that holds a NUL, which extraction/v0 can't state as a constraint: a schema never narrows within its major version. |
 | `presence` | `var presence: Presence?` | Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the examined revision. `present`: it does, though it may be empty. `absent`: it doesn't (for example a workflow the revision predates), so the extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not reported, which is unknown, never present; v1 will require it. Part of the digest when written. |
 | `presentation` | `var presentation: [Presentation]?` | Data fields the extractor owns and supplies in its ecosystem's own idiom for presentation, beside the structured fields a comparison judges: a difference in one is never a change when it is presentation for both versions of an item. A schema declares its own fields' presentation in its data rules. Part of the digest. |
+| `producer` | `var producer: ExtractionProducer?` | What the extractor says it is: its name and version, as it declares them. Informational: nothing decides whether or how two extractions compare by it. Part of the digest. |
 | `protocolVersion` | `var protocolVersion: Int` | The extractor protocol's version. Required. |
 | `relationships` | `var relationships: [Relationship]` | The extraction's relationships: directed links between its entities, by their IDs. Required. |
 | `schema` | `var schema: String` | The domain schema the extraction follows, such as `graph/v0`. Required. |
@@ -276,6 +278,24 @@ One aspect of the code at one revision, as produced by an extractor on stdout.
 | `unrecorded` | `var unrecorded: [[String]]?` | Facts of its fluency the extraction doesn't record for any item, such as those of a stage a pipeline leaves out: each unknown, never its default, so no item has a value for them. Part of the digest. |
 | `vocabularies` | `var vocabularies: [String]?` | Vocabularies the extraction follows: typed conventions over its schema, such as `dependency-injection/v0` over `architecture/v0`. The engine checks their rules too. |
 | `volatile` | `var volatile: [Volatile]?` | Data that may vary between runs at the same revision, such as durations or measurements, and how much. Part of the digest. |
+
+### `ExtractionProducer`
+
+```swift
+struct ExtractionProducer
+```
+
+What the extractor says it is: its name and version, as it declares them. Informational: nothing decides whether or
+how two extractions compare by it. Part of the digest.
+
+| Member | Signature | Description |
+|---|---|---|
+| `encode(to:)` | `func encode(to encoder: any Encoder) throws` |  |
+| `init(from:)` | `init(from decoder: any Decoder) throws` |  |
+| `init(name:version:)` | `init(name: String, version: String)` | An `ExtractionProducer` of these fields. |
+| `name` | `var name: String` | The extractor's name, such as its package's. Required. |
+| `unknownFields` | `var unknownFields: JSONObject` | Fields this release doesn't know, kept so that what is read is written back unchanged. |
+| `version` | `var version: String` | The extractor's version, as it declares it. Required. |
 
 ### `Extractor`
 

@@ -45,8 +45,9 @@ fn a_producer_is_read_as_declared_within_its_limits() {
         })
     );
     assert_eq!(extraction(json!({})).unwrap().producer(), None);
-    let longest = extraction(json!({"producer": {"name": "n".repeat(256), "version": "v".repeat(128)}})).unwrap();
-    assert_eq!(longest.producer().map(|producer| producer.name.len()), Some(256));
+    // Characters, as JSON Schema's `maxLength` counts them, not UTF-8 bytes.
+    let longest = extraction(json!({"producer": {"name": "é".repeat(256), "version": "v".repeat(128)}})).unwrap();
+    assert_eq!(longest.producer().map(|producer| producer.name.chars().count()), Some(256));
     for producer in [
         json!({"name": "n".repeat(257), "version": "1"}),
         json!({"name": "n", "version": "v".repeat(129)}),

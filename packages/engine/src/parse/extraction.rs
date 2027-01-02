@@ -21,11 +21,11 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 /// At most this many missing inputs are recorded on an extraction.
 pub const MAX_MISSING_INPUTS: usize = 256;
 
-/// The longest `producer.name`, in bytes.
-pub const MAX_PRODUCER_NAME_BYTES: usize = 256;
+/// The longest `producer.name`, in characters (Unicode scalar values), as JSON Schema's `maxLength` counts them.
+pub const MAX_PRODUCER_NAME_CHARACTERS: usize = 256;
 
-/// The longest `producer.version`, in bytes.
-pub const MAX_PRODUCER_VERSION_BYTES: usize = 128;
+/// The longest `producer.version`, in characters, as JSON Schema's `maxLength` counts them.
+pub const MAX_PRODUCER_VERSION_CHARACTERS: usize = 128;
 
 /// Reads an extraction: validates it and returns it normalized, with
 /// defaults filled in and vocabularies, missing inputs, declarations and
@@ -170,14 +170,14 @@ fn producer(value: &Value, path: &str) -> Result<Producer, Failure> {
     let part = |key: &str, maximum: usize| -> Result<String, Failure> {
         let at = pointer(path, key);
         let part = text(&value[key], &at, true)?;
-        if part.len() > maximum {
-            return Err(fail("invalid-producer", &at, &format!("Expected at most {maximum} bytes")));
+        if part.chars().count() > maximum {
+            return Err(fail("invalid-producer", &at, &format!("Expected at most {maximum} characters")));
         }
         Ok(part.to_owned())
     };
     Ok(Producer {
-        name: part("name", MAX_PRODUCER_NAME_BYTES)?,
-        version: part("version", MAX_PRODUCER_VERSION_BYTES)?,
+        name: part("name", MAX_PRODUCER_NAME_CHARACTERS)?,
+        version: part("version", MAX_PRODUCER_VERSION_CHARACTERS)?,
     })
 }
 

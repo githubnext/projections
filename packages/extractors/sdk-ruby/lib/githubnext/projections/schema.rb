@@ -192,16 +192,6 @@ module GitHubNext
         # `architecture/v0`. The engine checks their rules too.
         field :vocabularies, "vocabularies", [:string]
 
-        # How much of each schema and vocabulary it follows the extractor understands: the fluency level it writes for
-        # each, which rises as facts are added (each fact's `since`). It knows each fact up to its level unless it lists
-        # it in `unrecorded`, and writes no fact above it. Written, it names every schema and vocabulary it follows that
-        # has facts. Omitted: level 1, where a later fact is known only for an item that writes it. Part of the digest.
-        field :fluency, "fluency", :object
-
-        # Facts of its fluency the extraction doesn't record for any item, such as those of a stage a pipeline leaves
-        # out: each unknown, never its default, so no item has a value for them. Part of the digest.
-        field :unrecorded, "unrecorded", [[:string]]
-
         # The extraction's entities: as many as its definition's `execution.maxEntities` allows (50,000 by default), at
         # most 250,000. Required.
         field :entities, "entities", [:Entity], required: true
@@ -239,6 +229,16 @@ module GitHubNext
         # match these claims before the item's other `previousIds`, so a claim the projection configures wins over one
         # the extractor wrote. Extractors don't write it. Not part of the digest, like `previousIds`.
         field :correspondence, "correspondence", :object
+
+        # How much of each schema and vocabulary it follows the extractor understands: the fluency level it writes for
+        # each, which rises as facts are added (each fact's `since`). It knows each fact up to its level unless it lists
+        # it in `unrecorded`, and writes no fact above it. Written, it names every schema and vocabulary it follows that
+        # has facts. Omitted: level 1, where a later fact is known only for an item that writes it. Part of the digest.
+        field :fluency, "fluency", :object
+
+        # Facts of its fluency the extraction doesn't record for any item, such as those of a stage a pipeline leaves
+        # out: each unknown, never its default, so no item has a value for them. Part of the digest.
+        field :unrecorded, "unrecorded", [[:string]]
 
         # The extractor's epoch, which it raises when it starts reading code too differently for its old and new output
         # to be compared. Two extractions from different epochs of one extractor are never compared: the comparison

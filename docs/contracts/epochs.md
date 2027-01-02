@@ -17,9 +17,9 @@ before epochs keeps its digest. Any other epoch is part of the extraction's
 [canonical bytes](extractions.md#canonical-bytes).
 
 `producer` is what the extractor says it is: its `name` and `version`, nonblank
-strings of at most 256 and 128 bytes (`invalid-producer`), as it declares them.
-It's part of the canonical bytes too, and informational: nothing decides whether
-or how two extractions compare by it.
+strings of at most 256 and 128 characters (`invalid-producer`), as it declares
+them. It's part of the canonical bytes too, and informational: nothing decides
+whether or how two extractions compare by it.
 
 ```json
 {

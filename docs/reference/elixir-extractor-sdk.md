@@ -1102,15 +1102,6 @@ One aspect of the code at one revision, as produced by an extractor on stdout.
 * `:vocabularies` (`"vocabularies"`): Vocabularies the extraction follows: typed conventions
   over its schema, such as `dependency-injection/v0` over `architecture/v0`. The engine checks
   their rules too.
-* `:fluency` (`"fluency"`): How much of each schema and vocabulary it follows the extractor
-  understands: the fluency level it writes for each, which rises as facts are added (each fact's
-  `since`). It knows each fact up to its level unless it lists it in `unrecorded`, and writes no
-  fact above it. Written, it names every schema and vocabulary it follows that has facts.
-  Omitted: level 1, where a later fact is known only for an item that writes it. Part of the
-  digest.
-* `:unrecorded` (`"unrecorded"`): Facts of its fluency the extraction doesn't record for any
-  item, such as those of a stage a pipeline leaves out: each unknown, never its default, so no
-  item has a value for them. Part of the digest.
 * `:entities` (`"entities"`, required): The extraction's entities: as many as its definition's
   `execution.maxEntities` allows (50,000 by default), at most 250,000.
 * `:relationships` (`"relationships"`, required): The extraction's relationships: directed links
@@ -1138,6 +1129,42 @@ One aspect of the code at one revision, as produced by an extractor on stdout.
   extraction, and each claim one of that item's `previousIds`. Comparators match these claims
   before the item's other `previousIds`, so a claim the projection configures wins over one the
   extractor wrote. Extractors don't write it. Not part of the digest, like `previousIds`.
+* `:fluency` (`"fluency"`): How much of each schema and vocabulary it follows the extractor
+  understands: the fluency level it writes for each, which rises as facts are added (each fact's
+  `since`). It knows each fact up to its level unless it lists it in `unrecorded`, and writes no
+  fact above it. Written, it names every schema and vocabulary it follows that has facts.
+  Omitted: level 1, where a later fact is known only for an item that writes it. Part of the
+  digest.
+* `:unrecorded` (`"unrecorded"`): Facts of its fluency the extraction doesn't record for any
+  item, such as those of a stage a pipeline leaves out: each unknown, never its default, so no
+  item has a value for them. Part of the digest.
+* `:epoch` (`"epoch"`): The extractor's epoch, which it raises when it starts reading code too
+  differently for its old and new output to be compared. Two extractions from different epochs
+  of one extractor are never compared: the comparison reports them incommensurate and names the
+  side to extract again. Omitted: epoch 1, which writers leave out. Part of the digest.
+* `:producer` (`"producer"`): What the extractor says it is: its name and version, as it
+  declares them. Informational: nothing decides whether or how two extractions compare by it.
+  Part of the digest.
+
+
+| Member | Signature | Description |
+|---|---|---|
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
+| `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+
+### `Projections.Schema.ExtractionProducer`
+
+```elixir
+defmodule Projections.Schema.ExtractionProducer
+```
+
+What the extractor says it is: its name and version, as it declares them. Informational: nothing
+decides whether or how two extractions compare by it. Part of the digest.
+
+**Fields**
+
+* `:name` (`"name"`, required): The extractor's name, such as its package's.
+* `:version` (`"version"`, required): The extractor's version, as it declares it.
 
 
 | Member | Signature | Description |

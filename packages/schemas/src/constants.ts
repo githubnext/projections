@@ -278,9 +278,9 @@ export const maxPresentationDeclarations = 256
 export const maxPointerLength = 1024
 /** The most `missingInputs` an extraction lists: the engine's `MAX_MISSING_INPUTS`. */
 export const maxMissingInputs = 256
-/** The longest name an extraction's `producer` holds, in characters, as the engine's `MAX_PRODUCER_NAME_BYTES` bounds its bytes. */
+/** The longest name an extraction's `producer` holds, in characters: the engine's `MAX_PRODUCER_NAME_CHARACTERS`. */
 export const maxProducerNameLength = 256
-/** The longest version an extraction's `producer` holds, in characters, as the engine's `MAX_PRODUCER_VERSION_BYTES` bounds its bytes. */
+/** The longest version an extraction's `producer` holds, in characters: the engine's `MAX_PRODUCER_VERSION_CHARACTERS`. */
 export const maxProducerVersionLength = 128
 /**
  * `api/v0`'s fluency levels, each named for the release whose built-ins first recorded its facts: 1, what every release

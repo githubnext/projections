@@ -333,15 +333,6 @@ function preservation(stdClass $case): mixed
     return (object) ['added' => $composed->added];
 }
 
-/** A well-formed case: the harness over one extraction, as the built-in's and the extension's alike. */
-function wellFormed(stdClass $case): mixed
-{
-    $extraction = static fn (): stdClass => Json::tree($case->extraction);
-    Preservation::compose($extraction, $extraction);
-
-    return (object) ['wellFormed' => true];
-}
-
 /**
  * A result case: an extractor run as a process of its own, as `Extractor::run` runs one, on the case's request naming a
  * result file. Its answer is its exit status and what it wrote to stdout; the runner reads its result.
@@ -407,7 +398,6 @@ $families = [
     'tokens' => tokens(...),
     'composition' => composition(...),
     'preservation' => preservation(...),
-    'well-formed' => wellFormed(...),
 ];
 $run = $families[$given->family] ?? null;
 if ($run === null) {

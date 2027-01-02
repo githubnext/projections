@@ -430,7 +430,8 @@ final class Request
     public function subjectExists(string $path): bool
     {
         $name = Subject::anchorName($path, false);
-        $repositoryPath = $this->anchorPath($path, $name);
+        // Resolved from its text as given: its name drops a leading `./`, which would leave `.//a.txt` rooted.
+        $repositoryPath = $this->anchorPath($path, $path);
         $this->requireInScope($name, false);
         $exists = $name === '' || $this->inRevision($repositoryPath);
         $this->subject->record($name, $exists);
@@ -506,13 +507,13 @@ final class Request
     private function globAnchor(mixed $pattern): string
     {
         $name = Subject::anchorName($pattern, true);
-        $steps = explode('/', $name);
+        $steps = explode('/', $pattern);
         if (!in_array('.', $steps, true) && !in_array('..', $steps, true)) {
             return $name;
         }
         // Checked as written, so a step that holds a NUL or (on Windows) a drive can't drop out before it is seen.
-        $this->anchorPath($pattern, $name);
-        $resolved = RepositoryPaths::lexical($name);
+        $this->anchorPath($pattern, $pattern);
+        $resolved = RepositoryPaths::lexical($pattern);
         if ($resolved === '') {
             throw new \InvalidArgumentException(Words::say(Messages::ANCHOR_INVALID, ['anchor' => Words::quoted($pattern)]));
         }

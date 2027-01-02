@@ -99,6 +99,8 @@ final class PathsTest
 
     public function testAGlobAnchorIsCheckedBeforeItsStepsAreResolved(): void
     {
+        Assert::same(true, $this->request()->subjectExists('.//composer.json'));
+        Assert::same(true, $this->request()->subjectMatches('.//*.json'));
         Assert::throws(
             \InvalidArgumentException::class,
             'The anchor "bad\u0000/../*.php" isn\'t within the repository; name it relative to the project',

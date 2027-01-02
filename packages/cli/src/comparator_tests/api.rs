@@ -11,22 +11,23 @@ use projections_rules_yaml::suite;
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, path::Path};
 
+/// The most bytes the listing of comparator test files may take.
+const LISTING_BYTES: usize = 16 * 1024 * 1024;
+
 /// The comparator files with a test file beside them, and the projections using
-/// each: every comparator file in the working tree (the Inspector's first 200 unless `every`), and every one a definition
-/// names.
-fn test_files(runner: &Runner, root: &Path, every: bool) -> Result<Vec<(String, String, Vec<Value>)>> {
+/// each: every comparator file in the working tree, and every one a definition names.
+fn test_files(runner: &Runner, root: &Path) -> Result<Vec<(String, String, Vec<Value>)>> {
     // A repository without commits has no definitions to read yet; failing to read them otherwise is reported.
     let definitions = if runner.resolve(root, "HEAD").is_err() {
         Vec::new()
     } else {
         runner.discover("working-tree")?
     };
-    let listed = if every {
-        runner.every_rules_file("working-tree")?
-    } else {
-        runner.rules_files("working-tree")?
-    };
-    let mut rules: BTreeMap<String, Vec<Value>> = listed.into_iter().map(|path| (path, Vec::new())).collect();
+    let mut rules: BTreeMap<String, Vec<Value>> = runner
+        .rules_files("working-tree")?
+        .into_iter()
+        .map(|path| (path, Vec::new()))
+        .collect();
     for definition in definitions {
         if let Some(path) = crate::project::comparator_file(&definition) {
             rules.entry(path).or_default().push(definition);
@@ -49,7 +50,7 @@ fn ids(definitions: &[Value]) -> Vec<Value> {
 /// not run.
 pub fn list(runner: &Runner) -> Result<Value> {
     let root = runner.repository_root()?;
-    let files: Vec<Value> = test_files(runner, &root, false)?
+    let files: Vec<Value> = test_files(runner, &root)?
         .into_iter()
         .map(|(tests, rules, definitions)| {
             let (cases, diagnostics) = match read_suite(&root, &root.join(&tests)) {
@@ -136,7 +137,7 @@ impl RunRequest {
 /// default), once per projection using each, or once alone when none does.
 pub fn run(runner: &Runner, request: &RunRequest) -> Result<Value> {
     let root = runner.repository_root()?;
-    let mut files = test_files(runner, &root, false)?;
+    let mut files = test_files(runner, &root)?;
     if let Some(path) = &request.path {
         files.retain(|(tests, _, _)| tests == path);
         ensure!(
@@ -180,13 +181,39 @@ pub fn run(runner: &Runner, request: &RunRequest) -> Result<Value> {
 }
 
 /// The comparator test files no projection uses, each run alone (so a revision case is skipped), as `projections test`
-/// runs them beside the projections' own.
+/// runs them beside the projections' own: every `comparator.test.yaml` (or `X.comparator.test.yaml`, `.yml`) in the
+/// working tree beside its comparator file, found directly rather than through the Inspector's offering of comparators.
 pub fn standalone(runner: &Runner, update: bool, coverage: bool) -> Result<Vec<super::Report>> {
     let root = runner.repository_root()?;
-    Ok(test_files(runner, &root, true)?
+    let definitions = if runner.resolve(&root, "HEAD").is_err() || !crate::workspace::authored(&root) {
+        Vec::new()
+    } else {
+        runner.discover("working-tree")?
+    };
+    let used: Vec<String> = definitions.iter().filter_map(crate::project::comparator_file).collect();
+    let patterns = [
+        ":(glob)**/comparator.test.yaml",
+        ":(glob)**/comparator.test.yml",
+        ":(glob)**/*.comparator.test.yaml",
+        ":(glob)**/*.comparator.test.yml",
+    ];
+    let mut arguments = vec!["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--"];
+    arguments.extend(patterns);
+    let listed = runner.git(&root, &arguments, None, LISTING_BYTES)?;
+    let mut tests: Vec<String> = std::str::from_utf8(&listed)?
+        .split('\0')
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned)
+        .collect();
+    tests.sort();
+    tests.dedup();
+    Ok(tests
         .into_iter()
-        .filter(|(_, _, definitions)| definitions.is_empty())
-        .map(|(tests, _, _)| {
+        .filter_map(|tests| {
+            let rules = suite::rules_path(&tests)?;
+            (root.join(&tests).is_file() && root.join(&rules).is_file() && !used.contains(&rules)).then_some(tests)
+        })
+        .map(|tests| {
             run_file(
                 &root.join(&tests),
                 &Context {

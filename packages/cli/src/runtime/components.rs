@@ -40,16 +40,8 @@ impl Runner {
 
     /// The comparator files (`*.comparator.yaml`, `*.comparator.yml`, and a
     /// projection folder's `comparator.yaml`) at `reference`, sorted, so the
-    /// Inspector can try any of them as a projection's comparator: the first 200.
+    /// Inspector can try any of them as a projection's comparator.
     pub fn rules_files(&self, reference: &str) -> Result<Vec<String>> {
-        let mut files = self.every_rules_file(reference)?;
-        files.truncate(200);
-        Ok(files)
-    }
-
-    /// Every comparator file at `reference`, sorted, as [`Runner::rules_files`] lists them, without its cap: for
-    /// `projections test`, which runs every comparator test file.
-    pub fn every_rules_file(&self, reference: &str) -> Result<Vec<String>> {
         let repository = self.repository_root()?;
         let patterns = [
             ":(glob)**/*.comparator.yaml",
@@ -81,6 +73,7 @@ impl Runner {
             .collect();
         files.sort();
         files.dedup();
+        files.truncate(200);
         Ok(files)
     }
 

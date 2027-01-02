@@ -474,9 +474,35 @@ fn test_runs_only_the_kinds_it_names() {
         "format: projections.comparator-tests\nversion: 0\ncases:\n  - name: unchanged\n    before: fixtures/before.json\n    after: fixtures/before.json\n    expect: {count: {changes: 0}}\n",
     )
     .unwrap();
+    // A folder's plain comparator.yaml is found too, though the Inspector offers only projection folders' own.
+    fs::create_dir_all(root.join("tools/order")).unwrap();
+    fs::copy(
+        root.join("tools/priority.comparator.yaml"),
+        root.join("tools/order/comparator.yaml"),
+    )
+    .unwrap();
+    fs::write(
+        root.join("tools/order/comparator.test.yaml"),
+        "format: projections.comparator-tests\nversion: 0\ncases:\n  - name: unchanged\n    before: ../fixtures/before.json\n    after: ../fixtures/before.json\n    expect: {count: {changes: 0}}\n",
+    )
+    .unwrap();
     let (report, text, _) = test_command(root, &["comparators", "--json"], false);
-    assert_eq!(report["suites"][0]["title"], "tools/other.comparator.test.yaml", "{text}");
-    assert_eq!(report["suites"][0]["status"], "pass", "{text}");
+    let titles: Vec<&str> = report["suites"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|suite| suite["title"].as_str())
+        .collect();
+    assert_eq!(
+        titles,
+        ["tools/order/comparator.test.yaml", "tools/other.comparator.test.yaml"],
+        "{text}"
+    );
+    assert!(
+        report["suites"].as_array().unwrap().iter().all(|suite| suite["status"] == "pass"),
+        "{text}"
+    );
+    fs::remove_dir_all(root.join("tools/order")).unwrap();
     let (_, text, _) = test_command(root, &["comparators"], false);
     assert!(
         text.contains("Comparator tests no projection uses\n  pass tools/other.comparator.test.yaml: 1 case passes\n"),

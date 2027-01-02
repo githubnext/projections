@@ -189,22 +189,36 @@ test('a view builds into the bundle with renderer.json from the same config', as
 
 test("a bundle holds the SDK's font faces in one marked element before any script, and its author's faces with the rest", async () => {
   const face = family => `@font-face { font-family: '${family}'; src: url(data:font/woff2;base64,AAAA) format('woff2') }\n`
+  const sdk = `${face('Projector Sans')}${face('Projector Mono')}`
   const root = stubRenderer({'src/view.js': 'export default function View() { return "view" }\n'})
-  writeFileSync(join(root, 'kit/react.css'), `${face('Projector Sans')}${face('Projector Mono')}${face('Brand')}.pk { display: block }\n`)
+  const kit = join(root, 'kit').replaceAll('\\', '/')
+  const built = async (css, buildOptions = {}) => {
+    writeFileSync(join(root, 'kit/react.css'), `${css}.pk { display: block }\n`)
+    const config = rendererConfig({view: 'src/view.js', name: 'fonts', title: 'Fonts', kit})
+    await build({...config, build: {...config.build, ...buildOptions}, root, configFile: false, logLevel: 'silent'})
+    return readFileSync(join(root, 'dist/index.html'), 'utf8')
+  }
   try {
-    const kit = join(root, 'kit').replaceAll('\\', '/')
-    await build({...rendererConfig({view: 'src/view.js', name: 'fonts', title: 'Fonts', kit}), root, configFile: false, logLevel: 'silent'})
-    const html = readFileSync(join(root, 'dist/index.html'), 'utf8')
-    const start = html.indexOf('<style data-projections-fonts>')
-    assert.ok(start !== -1 && start < html.indexOf('<script'), 'the fonts element comes before any script')
-    const element = html.slice(start, html.indexOf('</style>', start))
-    assert.equal(html.indexOf('<style data-projections-fonts>', start + 1), -1, 'one fonts element')
-    assert.match(element, /Projector Sans/u)
-    assert.match(element, /Projector Mono/u)
-    assert.doesNotMatch(element, /Brand|\.pk/u)
-    const rest = html.slice(html.indexOf('</style>', start))
-    assert.doesNotMatch(rest, /Projector (?:Sans|Mono)/u)
-    assert.match(rest, /@font-face\s*\{\s*font-family:\s*["']?Brand/u)
+    // Minified or not, and beside an author's face of another family, even one whose name starts with theirs.
+    for (const [css, options] of [
+      [`${sdk}${face('Brand')}${face('Projector Sans Display')}`, {}],
+      [sdk, {cssMinify: false}],
+    ]) {
+      const html = await built(css, options)
+      const start = html.indexOf('<style data-projections-fonts>')
+      assert.ok(start !== -1 && start < html.indexOf('<script'), 'the fonts element comes before any script')
+      assert.equal(html.indexOf('<style data-projections-fonts>', start + 1), -1, 'one fonts element')
+      const element = html.slice(start, html.indexOf('</style>', start))
+      assert.match(element, /Projector Sans['"]?\s*;/u)
+      assert.match(element, /Projector Mono/u)
+      assert.doesNotMatch(element, /Brand|Display|\.pk/u)
+      assert.doesNotMatch(html.slice(html.indexOf('</style>', start)), /Projector (?:Sans|Mono)['"]?\s*;/u)
+    }
+    assert.match(await built(`${sdk}${face('Brand')}`), /@font-face\s*\{\s*font-family:\s*["']?Brand/u)
+    // Another face of their families, under a condition, keeps the stylesheet whole: no fonts element, and no failure.
+    const conditional = await built(`${sdk}@media print { ${face('Projector Sans')} }`)
+    assert.ok(!conditional.includes('data-projections-fonts'))
+    assert.match(conditional, /@media print\s*\{\s*@font-face/u)
   } finally {
     delete globalThis.mounted
     rmSync(root, {recursive: true, force: true})

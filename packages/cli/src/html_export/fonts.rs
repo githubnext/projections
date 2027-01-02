@@ -118,15 +118,21 @@ fn emptied(script: &str, fonts: &HashMap<usize, String>) -> String {
 const FONTS_ELEMENT: &str = "<style data-projections-fonts>";
 const STYLE_END: &str = "</style>";
 
-/// `document` without the SDK's fonts element ([`FONTS_ELEMENT`]), when it has one where the SDK writes it (before any
-/// script) and it holds one of the page script's `fonts`; otherwise `document` exactly as it is.
+/// What, before the fonts element, would make its marker text of something else: a comment or a script.
+const NOT_MARKUP_BEFORE: [&str; 2] = ["<!--", "<script"];
+
+/// `document` without the SDK's fonts element ([`FONTS_ELEMENT`]), when it has one as the SDK writes it (before any
+/// comment or script, holding CSS and no markup) and it holds one of the page script's `fonts`; otherwise `document`
+/// exactly as it is.
 fn dropped(document: &str, fonts: &HashMap<usize, String>) -> String {
     let element = document.find(FONTS_ELEMENT).and_then(|start| {
         let body = start + FONTS_ELEMENT.len();
         let end = body + document[body..].find(STYLE_END)?;
-        let before_scripts = !document[..start].to_ascii_lowercase().contains("<script");
+        let before = document[..start].to_ascii_lowercase();
+        let markup_first = NOT_MARKUP_BEFORE.iter().any(|markup| before.contains(markup));
+        let css_only = !document[body..end].contains('<');
         let ours = urls(&document[body..end]).any(|(_, url)| fonts.get(&url.len()).is_some_and(|font| font == url));
-        (before_scripts && ours).then_some((start, end + STYLE_END.len()))
+        (!markup_first && css_only && ours).then_some((start, end + STYLE_END.len()))
     });
     match element {
         Some((start, end)) => {
@@ -207,6 +213,9 @@ mod tests {
         assert_eq!(dropped(&late, &fonts), late);
         let foreign = format!("{FONTS_ELEMENT}@font-face{{src:url({FONT_URL}CC)}}</style>");
         assert_eq!(dropped(&foreign, &fonts), foreign);
+        // A marker in a comment is text, even where an authored element after it holds one of the fonts.
+        let commented = format!("<!-- {FONTS_ELEMENT} -->{authored}<p>x</p>");
+        assert_eq!(dropped(&commented, &fonts), commented);
     }
 
     proptest::proptest! {
@@ -225,6 +234,8 @@ mod tests {
                     proptest::strategy::Just("@font-face{src:url(".to_owned()),
                     proptest::strategy::Just(")}".to_owned()),
                     proptest::strategy::Just("<script>".to_owned()),
+                    proptest::strategy::Just("<!--".to_owned()),
+                    proptest::strategy::Just("-->".to_owned()),
                     "[ -~\\n]{0,12}",
                 ],
                 0..40,
@@ -238,7 +249,8 @@ mod tests {
                 let removed = &document[start..start + document.len() - out.len()];
                 proptest::prop_assert_eq!(&out[..start], &document[..start]);
                 proptest::prop_assert_eq!(&out[start..], &document[start + removed.len()..]);
-                proptest::prop_assert!(!document[..start].contains("<script"));
+                proptest::prop_assert!(!document[..start].contains("<script") && !document[..start].contains("<!--"));
+                proptest::prop_assert!(!removed[FONTS_ELEMENT.len()..].trim_end_matches('\n').trim_end_matches(STYLE_END).contains('<'));
                 let element = removed.strip_suffix('\n').unwrap_or(removed);
                 proptest::prop_assert!(element.ends_with(STYLE_END));
                 proptest::prop_assert_eq!(element.matches(STYLE_END).count(), 1);

@@ -139,12 +139,12 @@ function rendererManifestOf(options: Omit<RendererBuildOptions, 'entry' | 'outDi
 }
 
 /**
- * The token set's own faces (the SDK's `fonts.css`, which the kit's `base.css` imports) as Vite writes them into a
- * bundle's stylesheet: whole rules, minified.
+ * A face of one of the token set's own families (the SDK's `fonts.css`, which the kit's `base.css` imports), whole, as
+ * Vite writes it into a bundle's stylesheet, minified or not.
  */
-const bundledFace = /@font-face\{font-family:\s*["']?Projector (?:Sans|Mono)["']?;[^{}]*\}/gu
-/** Any face of the token set's own families, set apart or not. */
-const anyBundledFace = /@font-face\s*\{[^{}]*Projector (?:Sans|Mono)/u
+const bundledFace = /@font-face\s*\{\s*font-family:\s*(["']?)Projector (Sans|Mono)\1\s*;[^{}]*\}/gu
+/** Any face whose `font-family` is exactly one of the token set's own families, wherever the rule names it. */
+const anyBundledFace = /@font-face\s*\{[^{}]*?font-family:\s*(["']?)Projector (?:Sans|Mono)\1\s*[;}]/gu
 /**
  * The element a bundle holds its `bundledFace` rules in, apart from the rest of its stylesheet and before any script, so
  * a page that draws in the viewer's fonts (a pull request artifact, decision 0233) drops exactly that element and reads
@@ -153,16 +153,17 @@ const anyBundledFace = /@font-face\s*\{[^{}]*Projector (?:Sans|Mono)/u
 const fontsElement = '<style data-projections-fonts>'
 
 /**
- * A bundle's stylesheet `css` as two: its `bundledFace` rules, and the rest. The build fails when a face of the token
- * set's own families is left in the rest, rather than write one the fonts element doesn't hold.
+ * A bundle's stylesheet `css` as two: its `bundledFace` rules, and the rest. Only a stylesheet with exactly one face of
+ * each family, as `fonts.css` declares them, is split; any other (a face of them an author wrote too, one under a
+ * condition beside the SDK's) is written whole, so it keeps its fonts everywhere and saves a pull request artifact no
+ * bytes.
  */
 function bundledFaces(css: string): {faces: string; rest: string} {
-  const faces = Array.from(css.matchAll(bundledFace), ([face]) => face)
-  const rest = css.replaceAll(bundledFace, '')
-  if (anyBundledFace.test(rest)) {
-    throw new Error("The renderer build wrote a Projector font face the SDK couldn't set apart; fonts.css or Vite's CSS output changed")
-  }
-  return {faces: faces.join(''), rest}
+  const faces = Array.from(css.matchAll(bundledFace))
+  const families = new Set(faces.map(([, , family]) => family))
+  const exact = faces.length === families.size && families.size === 2 && css.match(anyBundledFace)?.length === 2
+  if (!exact) return {faces: '', rest: css}
+  return {faces: faces.map(([face]) => face).join(''), rest: css.replaceAll(bundledFace, '')}
 }
 
 /** A `<style>` element that opens with `open` and holds `css`, or nothing when there is no `css`. */

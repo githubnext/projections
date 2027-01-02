@@ -10,6 +10,7 @@ import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {parse} from 'yaml'
+import {inCode} from './error-text-code.mjs'
 import {withoutTests} from './error-text-rust.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
@@ -29,14 +30,19 @@ const shown = String.raw`(?:stderr|stdout|message)`
 const jsLiteral = String.raw`(?:'[^'\n]+'|"[^"\n]+"|\x60[^\x60$\n]+\x60)`
 const rustLiteral = String.raw`"[^"\n]*[^"\\\n]"`
 /** Not the operand of `typeof`, whose comparison is with a type's name. */
-const notTypeof = String.raw`(?<!typeof\s+[\w.?]*)`
+const notTypeof = String.raw`(?<!typeof\s+[\w.?\s]*)`
 /** What a read may do to the words first, trimming or folding their case, which leaves them words. */
-const jsTrimmed = String.raw`(?:\s*(?:\?\.|\.)\s*(?:trim(?:Start|End)?|to(?:Locale)?(?:Lower|Upper)Case)\(\))*`
-const rustTrimmed = String.raw`(?:\s*\.\s*(?:trim(?:_start|_end)?|to(?:_ascii)?_(?:lower|upper)case)\(\))*`
+const jsTrimmed = String.raw`(?:\s*(?:\?\.|\.)\s*(?:trim(?:Start|End)?|to(?:Locale)?(?:Lower|Upper)Case)\s*\(\s*\))*`
+const rustTrimmed = String.raw`(?:\s*\.\s*(?:trim(?:_start|_end)?|to(?:_ascii)?_(?:lower|upper)case)\s*\(\s*\))*`
+/** The fields a value's words are reached through (`result.`, `error?.`), however their lines break. */
+const jsPath = String.raw`(?:\w+\s*(?:\?\.|\.)\s*)*`
+const rustPath = String.raw`(?:\w+(?:\(\s*\))?\s*\.\s*)*`
+/** An error's Display in Rust: `.to_string()`, or `format!("{error}")` and its alternate form. */
+const rustDisplay = String.raw`(?:\.\s*to_string\s*\(\s*\)|format!\(\s*"\{[a-z_]*(?::#)?\}"\s*\))`
 /** A shell variable that holds a command's output or a message, quoted or not. */
 const shellOutput = String.raw`"?\$\{?(?:stderr|stdout|output|message|error|err)\}?"?`
 /** A shell string literal with words in it, and no glob (which the substring rule reads). */
-const shellLiteral = String.raw`"[^"$*\n]+"`
+const shellLiteral = String.raw`(?:"[^"$*\n]+"|'[^'*\n]+')`
 /** The end of an operand: no field, index or call follows (`message.type` is a field of a message, not its words). */
 const operandEnds = String.raw`(?!\s*(?:\?\.|\.|\[|\())`
 
@@ -53,12 +59,12 @@ export const rules = [
   },
   {
     files: scripts,
-    pattern: String.raw`\.(?:test|exec)\s*\(\s*(?:String\s*\(\s*)?[\w.?]*\b${said}\b`,
+    pattern: String.raw`\.(?:test|exec)\s*\(\s*(?:String\s*\(\s*)?${jsPath}${said}\b`,
     what: 'tests a regular expression against a message or what a process printed',
   },
   {
     files: scripts,
-    pattern: String.raw`${notTypeof}\b${shown}${jsTrimmed}\s*[!=]==?\s*${jsLiteral}|${jsLiteral}\s*[!=]==?\s*[\w.?]*\b${shown}\b${jsTrimmed}${operandEnds}`,
+    pattern: String.raw`${notTypeof}\b${shown}${jsTrimmed}\s*[!=]==?\s*${jsLiteral}|${jsLiteral}\s*[!=]==?\s*${jsPath}${shown}\b${jsTrimmed}${operandEnds}`,
     what: 'compares a message or what a process printed with words',
   },
   {
@@ -68,17 +74,17 @@ export const rules = [
   },
   {
     files: rust,
-    pattern: String.raw`(?:\.to_string\(\)|format!\(\s*"\{[a-z_]*(?::#)?\}"\s*\))${rustTrimmed}\s*\.\s*${rustFinds}\s*\(`,
+    pattern: String.raw`${rustDisplay}${rustTrimmed}\s*\.\s*${rustFinds}\s*\(`,
     what: "matches the words of an error's Display",
   },
   {
     files: rust,
-    pattern: String.raw`(?:\b${shown}|\.to_string\(\))${rustTrimmed}\s*[!=]=\s*"[^"]|${rustLiteral}\s*[!=]=\s*[\w.]*(?:\b${shown}\b|\.to_string\(\))${rustTrimmed}${operandEnds}`,
+    pattern: String.raw`(?:\b${shown}|${rustDisplay})${rustTrimmed}\s*[!=]=\s*"[^"]|${rustLiteral}\s*[!=]=\s*(?:${rustPath}${shown}\b|\w+\s*${rustDisplay}|${rustDisplay})${rustTrimmed}${operandEnds}`,
     what: "compares a message, what a process printed or an error's Display with words",
   },
   {
     files: shell,
-    pattern: String.raw`[!=]=\s*\*"[^"\n]*"\*`,
+    pattern: String.raw`[!=]=\s*\*"[^"\n]*"\*|${shellOutput}\s+[!=]=\s*(?:\*'[^'\n]*'\*|\*[^\s*"'\]]+\*)`,
     what: "matches a command's output by a substring",
   },
   {
@@ -90,7 +96,7 @@ export const rules = [
 
 /** Paths never checked: tests (which may assert a message's wording), generated and vendored code, fixtures. */
 const skipped =
-  /(?:^|\/)(?:node_modules|dist|target|vendor|fixtures|goldens|tests?|__tests__)\/|\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|[/_])tests\.rs$|^packages\/cli\/node\/extractor\.mjs$|^tools\/scripts\/(?:check-error-text|error-text-rust)\.mjs$/u
+  /(?:^|\/)(?:node_modules|dist|target|vendor|fixtures|goldens|tests?|__tests__)\/|\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|[/_])tests\.rs$|^packages\/cli\/node\/extractor\.mjs$|^tools\/scripts\/(?:check-error-text|error-text-rust|error-text-code)\.mjs$/u
 
 /** Each match in `source` of the rules that apply, by where it starts; of two that overlap, the earlier is kept. */
 function matches(source, applying) {
@@ -120,7 +126,8 @@ export function findings(files, read) {
     if (!applying.length) continue
     const original = read(path)
     const source = rust.test(path) ? withoutTests(original) : original
-    for (const {start, end, what} of matches(source, applying)) {
+    const isCode = inCode(path, source)
+    for (const {start, end, what} of matches(source, applying).filter(match => isCode(match.start))) {
       const from = source.lastIndexOf('\n', start - 1) + 1
       const to = source.indexOf('\n', end)
       const text = source.slice(from, to < 0 ? source.length : to)

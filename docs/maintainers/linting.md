@@ -295,15 +295,15 @@ Left out:
   ([0234](../../.decisions/0234-code-never-branches-on-words.md)). It finds code
   that searches or compares the words of a message, of stderr or stdout, or of
   an error's Display, in TypeScript, JavaScript, Rust and workflow shell,
-  however its lines break (tests and a Rust file's test-only items aside), and
-  fails for any read that `.error-text.yaml` doesn't allow with its kind and
-  reason: a tool with no machine form, words only shown to a person, or our own
-  words still read until their producer gives a field (`follow-up`). An entry
-  allows the one read it is on or nearest to (or its `count` of them), so
-  another read beside it or copy of it fails, and an entry that no longer
-  matches fails too, so the list only shrinks. Read a code, a typed error, a
-  JSON field or an exit status instead; for a CLI you didn't build, ask
-  `projections --version --json` what it can do.
+  however its lines break, in code rather than a comment or string (tests and a
+  Rust file's test-only items aside), and fails for any read that
+  `.error-text.yaml` doesn't allow with its kind and reason: a tool with no
+  machine form, words only shown to a person, or our own words still read until
+  their producer gives a field (`follow-up`). An entry allows the one read it is
+  on or nearest to (or its `count` of them), so another read beside it or copy
+  of it fails, and an entry that no longer matches fails too, so the list only
+  shrinks. Read a code, a typed error, a JSON field or an exit status instead;
+  for a CLI you didn't build, ask `projections --version --json` what it can do.
 
 ## eslint-plugin-unicorn
 

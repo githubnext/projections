@@ -127,3 +127,45 @@ test('an entry allows as many reads as its count, so another copy of an allowed 
   assert.deepEqual(problems(hits, [{...entry, count: 2}]), [])
   assert.match(problems(hits, [{...entry, count: 3}]).join('\n'), /2 times, but its entry allows 3/u)
 })
+
+test('a read is found whatever whitespace its calls and fields hold, in every form a comparison takes', () => {
+  const hits = found({
+    'src/spaced.ts':
+      "const a = stderr.trim(\n).includes('cancelled')\nif (/cancelled/u.test(result\n  .stderr)) stop()\nif ('cancelled' === result\n  .stderr) stop()\n",
+    'src/spaced.rs':
+      'let a = stderr.trim(\n).contains("cancelled");\nif "cancelled" == error\n    .to_string() {}\nif format!("{error:#}") == "cancelled" {}\nif "cancelled" == format!("{error}") {}\n',
+    '.github/workflows/quoted.yml':
+      '        if [ "$output" = \'already exists\' ]; then\n        if [[ "$output" == *cancelled* ]]; then\n        if [[ "$stderr" != *\'gone\'* ]]; then\n',
+  })
+  assert.deepEqual(
+    hits.map(hit => `${hit.path}:${hit.line}`),
+    [
+      'src/spaced.ts:1',
+      'src/spaced.ts:3',
+      'src/spaced.ts:5',
+      'src/spaced.rs:1',
+      'src/spaced.rs:3',
+      'src/spaced.rs:5',
+      'src/spaced.rs:6',
+      '.github/workflows/quoted.yml:1',
+      '.github/workflows/quoted.yml:2',
+      '.github/workflows/quoted.yml:3',
+    ],
+  )
+})
+
+test('words in a comment or a string are not read, and a regular expression holding // hides no code', () => {
+  const hits = found({
+    'src/said.ts':
+      "// error.message.includes('cancelled')\n/* stderr.includes('x') */\nconst example = \"error.message.includes('cancelled')\"\nconst url = /https?:\\/\\//u\nconst real = error.message.includes('y')\n",
+    'src/said.rs': '// stderr.contains("x")\nlet example = "stderr.contains(\\"x\\")";\nlet real = stderr.contains("y");\n',
+    '.github/workflows/noted.yml': '        # [[ "$output" == *"gone"* ]]\n',
+    'src/array.rs':
+      '#[cfg(test)]\nfn helper(bytes: &[u8; 1]) -> bool {\n    stderr.contains("test only")\n}\nfn real() -> bool { stderr.contains("z") }\n',
+    'src/versions.yml': '        if [[ "$VERSION" == *-* ]]; then\n',
+  })
+  assert.deepEqual(
+    hits.map(hit => `${hit.path}:${hit.line}`),
+    ['src/said.ts:5', 'src/said.rs:3', 'src/array.rs:5'],
+  )
+})

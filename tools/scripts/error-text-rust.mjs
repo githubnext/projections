@@ -8,7 +8,7 @@ const testOnly = '#[cfg(test)]'
  * Reads Rust source a character at a time, telling its code from its comments (nested, as Rust nests them), strings
  * (raw ones too) and character literals: `code` is called with each character of code and its index.
  */
-class Reader {
+export class Reader {
   /** How many block comments are open. */
   comments = 0
   /** @type {'code' | 'string' | {raw: number}} */
@@ -88,17 +88,21 @@ function characterEnd(source, index) {
 
 /**
  * The index after the item that starts at `index` (after its `#[cfg(test)]`): through the `;` that ends it (`mod
- * tests;`, `use …;`) or the brace that closes its body, past its other attributes, signature and comments.
+ * tests;`, `use …;`) or the brace that closes its body, past its other attributes, signature (a `;` in its brackets,
+ * as in `[u8; 4]`, included) and comments.
  */
 function itemEnd(source, index) {
   let depth = 0
+  let nested = 0
   let opened = false
   return new Reader().read(source, index, character => {
     if (character === '{') {
       depth += 1
       opened = true
     } else if (character === '}') depth -= 1
-    return (opened && depth === 0) || (!opened && depth === 0 && character === ';')
+    else if (character === '(' || character === '[') nested += 1
+    else if (character === ')' || character === ']') nested -= 1
+    return (opened && depth === 0) || (!opened && depth === 0 && nested === 0 && character === ';')
   })
 }
 

@@ -50,13 +50,20 @@ impl History {
         self.entries.lock().unwrap_or_else(|error| error.into_inner())
     }
 
-    /// Keeps `entry`, letting go of the oldest past the limit.
-    fn push(&self, entry: Entry) {
+    /// Keeps a new start, made by `started` with the next number, with its `outcome`, and says it, letting go of the
+    /// oldest past the limit. The number is taken under the history's lock, so the history stays in number order.
+    fn push(&self, started: impl FnOnce(u64) -> Started, outcome: Outcome) -> Arc<Started> {
         let mut entries = self.entries();
-        entries.push_back(entry);
+        let started = Arc::new(started(NEXT.fetch_add(1, Ordering::SeqCst)));
+        say(&started.line(&outcome));
+        entries.push_back(Entry {
+            started: started.clone(),
+            outcome,
+        });
         while entries.len() > self.limit {
             entries.pop_front();
         }
+        started
     }
 
     /// Sets how `started` went, while this history still holds it.
@@ -194,17 +201,15 @@ pub(super) fn record(program: &OsStr, purpose: &str, directory: Option<PathBuf>,
 
 /// [`record`] in `history`.
 fn record_in(history: &'static History, program: &OsStr, purpose: &str, directory: Option<PathBuf>, outcome: Outcome) -> Start {
-    let started = Arc::new(Started {
-        number: NEXT.fetch_add(1, Ordering::SeqCst),
-        program: program.to_string_lossy().into_owned(),
-        purpose: purpose.to_owned(),
-        directory,
-    });
-    say(&started.line(&outcome));
-    history.push(Entry {
-        started: started.clone(),
+    let started = history.push(
+        |number| Started {
+            number,
+            program: program.to_string_lossy().into_owned(),
+            purpose: purpose.to_owned(),
+            directory,
+        },
         outcome,
-    });
+    );
     Start(started, history)
 }
 
@@ -336,6 +341,25 @@ mod tests {
                 early.0.number
             )
         );
+    }
+
+    // Starts recorded at once from many threads are kept in number order, and the history lets go of the lowest.
+    #[test]
+    fn concurrent_starts_are_kept_oldest_first_and_the_oldest_are_let_go_of() {
+        static HISTORY: History = History::new(50);
+        let threads: Vec<_> = (0..16)
+            .map(|_| {
+                std::thread::spawn(|| {
+                    (0..20)
+                        .map(|_| record_in(&HISTORY, OsStr::new("/bin/git"), "Git", None, Outcome::Running).0.number)
+                        .collect::<Vec<u64>>()
+                })
+            })
+            .collect();
+        let mut numbers: Vec<u64> = threads.into_iter().flat_map(|thread| thread.join().unwrap()).collect();
+        numbers.sort_unstable();
+        let kept: Vec<u64> = HISTORY.entries().iter().map(|entry| entry.started.number).collect();
+        assert_eq!(kept, numbers[numbers.len() - 50..], "kept in number order, the highest");
     }
 
     #[test]

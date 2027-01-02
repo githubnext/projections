@@ -179,6 +179,38 @@ fn a_browser_that_never_answers_fails_after_the_callers_startup_budget_with_its_
     assert!(recorded.ends_with(": timed out and was stopped"), "{recorded}");
 }
 
+// A browser whose DevTools connection closes at once fails for that, though the failure takes its startup budget to
+// tell: stopped afterwards, it is recorded as ended, not as stopped for its time.
+#[cfg(unix)]
+#[test]
+fn a_browser_whose_connection_closes_at_once_is_not_recorded_as_timed_out() {
+    let directory = tempfile::tempdir().unwrap();
+    let (closing, _) = fake_browser(directory.path(), "exec 3<&- 4>&-\nexec sleep 60");
+    let error = Browser::launch(LaunchOptions {
+        executable: &closing,
+        transport: Transport::Pipe,
+        width: 100,
+        height: 100,
+        scale: 1.0,
+        sandbox: Sandbox::On,
+        locale: None,
+        startup: Duration::from_secs(1),
+        cancel: Arc::new(AtomicBool::new(false)),
+    })
+    .err()
+    .expect("a browser without a connection fails");
+    let message = format!("{error:#}");
+    assert!(!message.contains("within 1 s"), "{message}");
+    let recorded = crate::runtime::process::started::listed()
+        .into_iter()
+        .find(|line| line.contains(&format!(": {} (browser)", closing.display())))
+        .expect("the browser's start is recorded");
+    assert!(
+        !recorded.ends_with(": started") && !recorded.ends_with(": timed out and was stopped"),
+        "{recorded}"
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn a_browser_that_exits_fails_at_once_while_a_process_it_started_holds_its_connection() {

@@ -77,6 +77,29 @@ fn signalled(_: std::process::ExitStatus) -> bool {
     false
 }
 
+/// A browser that didn't do what was asked of it by its deadline, as the error says.
+#[derive(Debug)]
+struct DeadlinePassed(String);
+
+impl std::fmt::Display for DeadlinePassed {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for DeadlinePassed {}
+
+/// Whether `error` is a deadline running out: [`DeadlinePassed`], or a read the deadline's timeout ended (the DevTools
+/// WebSocket's handshake).
+fn passed_deadline(error: &anyhow::Error) -> bool {
+    error.chain().any(|cause| {
+        cause.is::<DeadlinePassed>()
+            || cause
+                .downcast_ref::<std::io::Error>()
+                .is_some_and(|error| matches!(error.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut))
+    })
+}
+
 /// A running headless browser and its DevTools connection.
 pub struct Browser {
     child: Child,
@@ -181,18 +204,11 @@ impl Browser {
     }
 
     /// Connects to the started browser and waits, at most `startup`, until it answers.
-    /// [`Browser::connect_within`], marking the browser as stopped for its startup budget when it is still running,
-    /// uncanceled, once that budget has passed without an answer.
+    /// [`Browser::connect_within`], marking the browser as stopped for its startup budget when its connection failed
+    /// because that budget ran out ([`passed_deadline`]) and it is still running.
     fn connect(&mut self, pending: Pending, transport: Transport, startup: Duration) -> Result<()> {
-        let began = Instant::now();
         let connected = self.connect_within(pending, transport, startup);
-        if connected.is_err()
-            && began.elapsed() >= startup
-            && !self.cancel.load(Ordering::SeqCst)
-            && matches!(self.child.try_wait(), Ok(None))
-        {
-            self.timed_out = true;
-        }
+        self.timed_out = connected.as_ref().err().is_some_and(passed_deadline) && matches!(self.child.try_wait(), Ok(None));
         connected
     }
 
@@ -225,7 +241,7 @@ impl Browser {
         };
         *self.writer.lock().unwrap_or_else(|error| error.into_inner()) = Some(writer);
         if let Err(error) = self.call("Browser.getVersion", json!({}), None, deadline) {
-            let timed_out = Instant::now() >= deadline;
+            let timed_out = passed_deadline(&error);
             if self.cancel.load(Ordering::SeqCst) {
                 return Err(error);
             }
@@ -284,12 +300,14 @@ impl Browser {
                 }
             }
             self.check_alive()?;
-            ensure!(
-                Instant::now() < deadline,
-                "The browser did not open its DevTools endpoint within {} s{}",
-                startup.as_secs(),
-                self.diagnostics()
-            );
+            if Instant::now() >= deadline {
+                return Err(DeadlinePassed(format!(
+                    "The browser did not open its DevTools endpoint within {} s{}",
+                    startup.as_secs(),
+                    self.diagnostics()
+                ))
+                .into());
+            }
             thread::sleep(Duration::from_millis(50));
         }
     }
@@ -352,7 +370,7 @@ impl Browser {
             }
             let now = Instant::now();
             if now >= deadline {
-                bail!("The browser did not answer {method} in time{}", self.diagnostics());
+                return Err(DeadlinePassed(format!("The browser did not answer {method} in time{}", self.diagnostics())).into());
             }
             match self.messages.recv_timeout((deadline - now).min(Duration::from_millis(100))) {
                 Ok(Ok(value)) if value["id"] == id => {

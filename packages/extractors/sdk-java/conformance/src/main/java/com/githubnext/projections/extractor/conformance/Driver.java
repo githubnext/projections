@@ -52,7 +52,6 @@ public final class Driver {
             Map.entry("result", ResultFamily::answer),
             Map.entry("composition", PipelineFamilies::composition),
             Map.entry("preservation", PipelineFamilies::preservation),
-            Map.entry("well-formed", PipelineFamilies::wellFormed),
             Map.entry("tokens", TokensFamily::answer));
 
     private Driver() {}

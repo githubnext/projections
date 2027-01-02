@@ -75,9 +75,7 @@ export function rustTestOnly(path, source, files = []) {
   for (const parent of parents) {
     const text = source(parent)
     const declared = text === undefined ? undefined : declaredForTests(text, name)
-    if (declared === undefined) continue
-    found.push(declared || rustTestOnly(parent, source, files))
-    break
+    if (declared !== undefined) found.push(declared || rustTestOnly(parent, source, files))
   }
   const directory = path.slice(0, path.lastIndexOf('/') + 1)
   const file = path.slice(directory.length)

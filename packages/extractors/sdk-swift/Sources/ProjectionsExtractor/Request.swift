@@ -20,6 +20,7 @@ public final class Request: @unchecked Sendable {
     private var reported: [Diagnostic] = []
     private var subject = Subject()
     private var listing: [String]?
+    private var scopedListing: [String]?
     private var gitTree: GitTree?
     private var gitBlobs: GitBlobs?
     private var ownFiles: Set<ExactString>?
@@ -191,19 +192,35 @@ public final class Request: @unchecked Sendable {
     ///
     /// - Throws: ``ProtocolError`` when the runner's listing isn't one, or Git can't list them.
     public func files() throws -> [String] {
-        // Listed from the repository's root, so a revision from before a nested project existed has no files in it.
-        let names = try own() + (repository["buildOutputs"]?.arrayValue?.compactMap(\.stringValue) ?? [])
         let prefix = project.isEmpty ? "" : project + "/"
-        let scope = repository["scope"]?.arrayValue?.compactMap(\.stringValue)
         var seen = Set<ExactString>()
         var files: [String] = []
-        for path in names where path.startsExactly(with: prefix) && Subject.inScope(scope, path) {
+        for path in try scopedNames() where path.startsExactly(with: prefix) {
             let file = path.dropping(prefix: prefix)
             if seen.insert(ExactString(file)).inserted {
                 files.append(file)
             }
         }
         return files.sorted(by: Order.bytes)
+    }
+
+    /// The revision's own files in the declared scope, repository-relative, with the build outputs the definition
+    /// declares: what ``files()`` lists before it narrows them to the project. Listed from the repository's root, so a
+    /// revision from before a nested project existed has no files in it.
+    private func scopedNames() throws -> [String] {
+        let names = try own() + (repository["buildOutputs"]?.arrayValue?.compactMap(\.stringValue) ?? [])
+        let scope = repository["scope"]?.arrayValue?.compactMap(\.stringValue)
+        return names.filter { Subject.inScope(scope, $0) }
+    }
+
+    /// ``scopedNames()``, listed once, for a subject anchor that may leave the project.
+    private func listedInScope() throws -> [String] {
+        if let scoped = lock.withLock({ scopedListing }) {
+            return scoped
+        }
+        let names = try scopedNames()
+        lock.withLock { scopedListing = names }
+        return names
     }
 
     private func listed() throws -> [String] {
@@ -268,16 +285,24 @@ public final class Request: @unchecked Sendable {
     // MARK: The subject's anchors
 
     /// Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file),
-    /// is one of the project's ``files()`` or a folder holding some. One that isn't is a missing input when no anchor
+    /// is one of the revision's files or a folder holding some. One that isn't is a missing input when no anchor
     /// exists, and ``finish(_:)-(Extraction)`` reports the subject's `presence`: `absent` when no anchor checked exists
     /// (the extraction must then have no items), else `present`. Don't check inputs whose absence leaves the subject
-    /// in place this way.
+    /// in place this way. Its `.` and `..` steps are resolved by their text: it may leave the project, never the
+    /// repository.
     ///
-    /// - Throws: ``ProtocolError`` when the anchor is blank, outside the project, or outside the declared scope.
+    /// - Throws: ``ProtocolError`` when the anchor is blank, leaves the repository, holds a `\` (on every system, as
+    ///   no declared path may: ``declaredPath(_:)``), or is outside the declared scope.
     public func subjectExists(_ path: String) throws -> Bool {
         let name = try Subject.anchorName(path, glob: false)
-        try checkAnchorScope(name)
-        let exists = try name.isEmpty || listed().contains { $0.isExactly(name) || $0.startsExactly(with: name + "/") }
+        // An anchor may leave the project (`..`) but not the repository.
+        let target = try Subject.anchorPath(path, name, project: project)
+        if !name.isEmpty {
+            try checkAnchorScope(target)
+        }
+        let exists =
+            try name.isEmpty || target.isEmpty || target.isExactly(project)
+            || listedInScope().contains { $0.isExactly(target) || $0.startsExactly(with: target + "/") }
         lock.withLock { subject.record(name, exists: exists) }
         return exists
     }
@@ -285,14 +310,15 @@ public final class Request: @unchecked Sendable {
     /// ``subjectExists(_:)`` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one
     /// character) matches one of the project's ``files()``. One that matches none is a missing input when no anchor
     /// exists. A literal outside the declared scope is an error, as for ``subjectExists(_:)``; a pattern with a
-    /// wildcard is matched within the listed scope.
+    /// wildcard is matched within the listed scope. Its `.` and `..` steps are resolved by their text, as a path
+    /// anchor's are (`Sources/../*.swift` is `*.swift`).
     ///
-    /// - Throws: ``ProtocolError`` when the anchor is blank, outside the project, or a literal outside the declared
-    ///   scope.
+    /// - Throws: ``ProtocolError`` when the anchor is blank, climbs above the repository, holds a `\`, or is a literal
+    ///   outside the declared scope.
     public func subjectMatches(_ pattern: String) throws -> Bool {
-        let name = try Subject.anchorName(pattern, glob: true)
+        let name = try Subject.globAnchor(pattern, project: project)
         if !name.contains("*"), !name.contains("?") {
-            try checkAnchorScope(name)
+            try checkAnchorScope(Subject.anchorPath(pattern, name, project: project))
         }
         let glob = AnchorGlob(name)
         let matches = try listed().contains(where: glob.matches)
@@ -300,9 +326,8 @@ public final class Request: @unchecked Sendable {
         return matches
     }
 
-    private func checkAnchorScope(_ name: String) throws {
-        guard !name.isEmpty else { return }
-        let path = project.isEmpty ? name : project + "/" + name
+    /// Fails when `path`, an anchor's repository-relative path, is outside the declared scope.
+    private func checkAnchorScope(_ path: String) throws {
         try Subject.requireInScope(
             path,
             scope: repository["scope"]?.arrayValue?.compactMap(\.stringValue),

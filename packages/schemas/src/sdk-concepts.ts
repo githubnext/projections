@@ -213,7 +213,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: declaredPathGap,
       dotnet: declaredPathGap,
       java: declaredPathGap,
-      swift: declaredPathGap,
+      swift: ['Request.declaredPath()'],
       elixir: ['Request.declared_path()'],
       php: declaredPathGap,
       ruby: declaredPathGap,

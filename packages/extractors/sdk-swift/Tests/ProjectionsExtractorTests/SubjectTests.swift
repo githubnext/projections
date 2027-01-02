@@ -65,6 +65,41 @@ import Testing
         }
     #endif
 
+    @Test func anAnchorMayLeaveTheProjectNeverTheRepositoryAndADeclaredPathRefusesABackslash() throws {
+        let (_, root) = try revision(["web/a.swift", "shared/config/routes.swift"])
+        defer { try? FileManager.default.removeItem(at: root) }
+        func scoped(_ scope: [String]) throws -> Request {
+            let repository: JSONObject = [
+                "mode": "materialized", "root": .string(root.path), "project": "web",
+                "scope": .array(scope.map(JSONValue.string)),
+                "revision": [
+                    "kind": "commit", "ref": "HEAD", "commit": "0123456789abcdef0123456789abcdef01234567",
+                    "dirty": false,
+                ],
+            ]
+            return try Request(data: request(root: root.path, extra: ["repository": .object(repository)]))
+        }
+        let anchored = try scoped(["web", "shared/config"])
+        #expect(try anchored.subjectExists("../shared/config/routes.swift"))
+        #expect(try !anchored.subjectExists("../shared/config/gone.swift"))
+        let outside = #expect(throws: ProtocolError.self) {
+            try scoped(["web"]).subjectExists("../shared/config/routes.swift")
+        }
+        #expect(
+            outside?.message
+                == "The anchor \"shared/config/routes.swift\" is outside the declared scope (web); declare it in the "
+                + "definition's scope")
+        // A glob anchor is checked as written before its `.` and `..` steps resolve.
+        #expect(try anchored.subjectMatches("x/../*.swift"))
+        for pattern in ["bad\0/../*.swift", "bad\\/../*.swift", "/../*.swift", "../../*.swift"] {
+            #expect(throws: ProtocolError.self, "\(pattern)") { try anchored.subjectMatches(pattern) }
+        }
+        #expect(try anchored.declaredPath("../shared/./config//routes.swift") == "../shared/config/routes.swift")
+        let backslash = #expect(throws: ExtractorInputError.self) { try anchored.declaredPath("a\\b.swift") }
+        #expect(backslash?.message == "Use / to separate the folders of a declared path, not \\: a\\b.swift")
+        #expect(throws: ExtractorInputError.self) { try anchored.declaredPath("../../x") }
+    }
+
     @Test func reportsAnAbsentSubjectAndRefusesItsItems() throws {
         let (request, root) = try revision(["README.md"])
         defer { try? FileManager.default.removeItem(at: root) }
@@ -118,11 +153,22 @@ import Testing
         #expect(!Subject.inScope(["a"], "ab/c.txt"))
     }
 
-    @Test func refusesAnAnchorOutsideTheProject() throws {
-        // A separator followed by a combining mark is one character to Swift, but still a separator to the file system.
-        for anchor in ["/etc", "../x", "a/../../b", " ", "../\u{301}x"] {
+    @Test func refusesAnAnchorOutsideTheRepository() throws {
+        for anchor in ["/etc", " ", "a\\b"] {
             #expect(throws: ProtocolError.self, "\(anchor)") { try Subject.anchorName(anchor, glob: false) }
         }
+        // A separator followed by a combining mark is one character to Swift, but still a separator to the file system.
+        for anchor in ["../x", "a/../../b", "../\u{301}x", ".//x", "bad\0/../x"] {
+            let name = try Subject.anchorName(anchor, glob: false)
+            #expect(throws: ProtocolError.self, "\(anchor)") { try Subject.anchorPath(anchor, name, project: "") }
+        }
+        #expect(try Subject.anchorPath("../x", "../x", project: "web") == "x")
+        // On Windows a `..` never drops a drive; elsewhere a `:` is a character of a name.
+        #if os(Windows)
+            #expect(throws: ProtocolError.self) { try Subject.anchorPath("C:/../x", "C:/../x", project: "") }
+        #else
+            #expect(try Subject.anchorPath("C:/../x", "C:/../x", project: "") == "x")
+        #endif
         #expect(try Subject.anchorName("./a/", glob: false) == "a")
         #expect(try Subject.anchorName(".", glob: false) == "")
     }

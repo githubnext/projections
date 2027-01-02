@@ -75,7 +75,7 @@ public enum RepositoryPaths {
 
     /// Whether `path` holds a NUL or starts at a root, or on Windows holds a `:` anywhere: a drive, or a stream. By
     /// scalar, as ``split(_:)`` splits: a combining mark after a `/` or a NUL makes one character of them to Swift.
-    private static func leavesAtOnce(_ path: String) -> Bool {
+    static func leavesAtOnce(_ path: String) -> Bool {
         let scalars = path.unicodeScalars
         let first = scalars.first
         return scalars.contains("\0") || first == "/"

@@ -53,6 +53,7 @@ func protocolCase(_ testCase: JSONObject) throws -> JSONValue {
         case "subjectExists": checked.append(.bool(try request.subjectExists(parts[1])))
         case "subjectMatches": checked.append(.bool(try request.subjectMatches(parts[1])))
         case "readText": checked.append(.string(try request.readText(parts[1])))
+        case "readDeclared": checked.append(.string(try request.readText(request.declaredPath(parts[1]))))
         default: throw DriverError("no check \(parts.first ?? "")")
         }
     }

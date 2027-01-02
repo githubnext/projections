@@ -132,6 +132,13 @@ export const gates: Gate[] = [
     fix: 'npm run social-preview',
   },
   {
+    name: 'font-metrics',
+    fast: true,
+    description: "The bundled faces' generated metrics are current with the fonts and the generator (npm run check:font-metrics)",
+    plan: () => ({commands: [npm('run', '--silent', 'check:font-metrics')]}),
+    fix: 'npm run font-metrics',
+  },
+  {
     name: 'considered',
     fast: true,
     description:
@@ -300,6 +307,19 @@ export const gates: Gate[] = [
       !(context.files ?? []).some(path => /^notices\/|^tools\/scripts\/(?:crate-)?notices\.mjs$|^dist-workspace\.toml$/u.test(path))
         ? {skip: 'no crate, notices or release target changed'}
         : {commands: [npm('run', '--silent', 'check:notices')]},
+  },
+  {
+    name: 'font-shaping',
+    description:
+      'The renderer SDK measures text with the bundled metrics within half a pixel of the fonts as fontkit shapes it (npm run check:font-shaping)',
+    // It measures with the built renderer SDK.
+    after: ['build'],
+    plan: context => {
+      if (!existsSync(join(context.root, 'packages/renderers/sdk/dist/presentation.js'))) {
+        return {skip: 'needs the built renderer SDK: npm run tools -- build packages/renderers/sdk'}
+      }
+      return {commands: [npm('run', '--silent', 'check:font-shaping')]}
+    },
   },
   serdeJsonGate,
   messageCatalogsGate,

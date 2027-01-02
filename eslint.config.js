@@ -92,6 +92,8 @@ export default defineConfig(
       'packages/cli/templates/renderer/**',
       // Generated from packages/sdk/src/extractor.ts, which is linted.
       'packages/cli/node/extractor.mjs',
+      // Data generated from the vendored fonts by tools/scripts/font-metrics.mjs, which is linted.
+      'packages/renderers/sdk/src/font-metrics.generated.ts',
       // Generated from packages/renderers/sdk/src/presentation/messages.ts, which is linted.
       'packages/integrations/github-action/src/words.generated.mjs',
       '**/playwright-report/**',

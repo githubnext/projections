@@ -557,6 +557,41 @@ type BasisValue = Readonly<Record<string, string>>
 
 A basis value as the extraction records it: named parts.
 
+### `BundledFace`
+
+```ts
+type BundledFace = "mono" | "sans"
+```
+
+Which bundled face text is drawn in: Projector Sans or Projector Mono.
+
+### `BundledTextStyle`
+
+```ts
+interface BundledTextStyle
+```
+
+How text is drawn, for `bundledTextWidth`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `face` | `face: BundledFace` | The face. |
+| `numbers` | `numbers?: "proportional" \| "tabular" \| undefined` | `tabular` where the text is set `font-variant-numeric: tabular-nums`; `proportional` (the default) otherwise. |
+| `size` | `size: number` | Its size, in CSS pixels. |
+| `weight` | `weight?: number \| undefined` | Its weight: the nearest the tokens define is used (400, 500, 600 or 700). 400 when left out. |
+
+### `bundledTextWidth`
+
+```ts
+bundledTextWidth(text: string, style: BundledTextStyle): number
+```
+
+The width of `text`, in CSS pixels, drawn in a bundled face (`style`): each grapheme's advance, a two-character
+ligature's width in place of its two characters, and the kerning between printable ASCII characters. A grapheme the
+face lacks takes a fallback width (`fallbackCharacterEm`): 1.25 em for a wide one, else the face's widest advance; one
+made only of default-ignorable characters (a zero-width space, a soft hyphen) takes none.
+The same on every machine, in a browser, a worker or Node, before any font loads.
+
 ### `catalogNounData`
 
 ```ts

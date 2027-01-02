@@ -192,6 +192,17 @@ export const generators: Generator[] = [
     fix: true,
   },
   {
+    name: 'font-metrics',
+    description:
+      "Projector Sans's and Projector Mono's advances, kerning and ligatures, which the kit measures text with until the font that draws it is available",
+    outputs: ['packages/renderers/sdk/src/font-metrics.generated.ts'],
+    inputs: ['tools/scripts/font-metrics.mjs', 'packages/renderers/sdk/vendor/fonts/*.woff2'],
+    generate: [npm('run', 'font-metrics')],
+    check: {mode: 'script', commands: [npm('run', 'check:font-metrics')]},
+    needs: [],
+    fix: true,
+  },
+  {
     name: 'social-preview',
     description: 'The repository social preview, brand/social-preview.png (dark) and brand/social-preview-light.png',
     outputs: ['brand/social-preview.png', 'brand/social-preview-light.png'],

@@ -78,8 +78,8 @@ module GitHubNext
         end
       end
 
-      # `value` as plain JSON values: hashes with string keys, arrays, strings, finite numbers, booleans and nil, a
-      # record as its JSON and a symbol as its name. A value JSON can't hold raises a `TypeError`, a number it can't a
+      # `value` as plain JSON values: hashes with string keys, arrays, strings, finite numbers (a `HeldNumber`
+      # included), booleans and nil, a record as its JSON and a symbol as its name. A value JSON can't hold raises a `TypeError`, a number it can't a
       # `RangeError`.
       def jsonable(value)
         case value
@@ -91,7 +91,7 @@ module GitHubNext
           raise RangeError, Messages.say(:number_not_finite, value: value.to_s) unless value.finite?
 
           value
-        when String, Integer, true, false, nil then value
+        when String, Integer, HeldNumber, true, false, nil then value
         else raise TypeError, "JSON can't hold #{Messages.described(value)}"
         end
       end

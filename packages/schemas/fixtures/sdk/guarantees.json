@@ -144,7 +144,7 @@
       ],
       "operations": [],
       "run": true,
-      "error": "`uses` needs `prisma/guarantee/tables-read`, which no stage of the pipeline gives"
+      "error": "`uses` needs `prisma/guarantee/tables-read`, which no stage before it gives"
     },
     {
       "id": "a-need-only-a-later-stage-gives-fails",
@@ -240,7 +240,7 @@
         }
       ],
       "operations": [],
-      "error": "`uses` needs `prisma/guarantee/tables-read`, which no stage of the pipeline gives"
+      "error": "`uses` needs `prisma/guarantee/tables-read`, which no stage before it gives"
     },
     {
       "id": "a-replacement-that-gives-what-it-replaces-composes",
@@ -317,7 +317,7 @@
           "strip"
         ]
       ],
-      "error": "`report` needs `typescript-public-api/guarantee/internal-stripped`, which no stage of the pipeline gives"
+      "error": "`report` needs `typescript-public-api/guarantee/internal-stripped`, which no stage before it gives"
     },
     {
       "id": "the-composition-s-own-failure-comes-before-an-unmet-need",
@@ -440,6 +440,22 @@
         "wrapped",
         "report"
       ]
+    },
+    {
+      "id": "a-stage-that-needs-what-it-gives-itself-fails",
+      "stages": [
+        {
+          "name": "uses",
+          "needs": [
+            "prisma/guarantee/tables-read"
+          ],
+          "gives": [
+            "prisma/guarantee/tables-read"
+          ]
+        }
+      ],
+      "operations": [],
+      "error": "`uses` needs `prisma/guarantee/tables-read`, which no stage before it gives"
     }
   ]
 }

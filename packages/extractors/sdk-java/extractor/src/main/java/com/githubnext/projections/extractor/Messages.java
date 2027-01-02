@@ -111,8 +111,8 @@ final class Messages {
     /** Said when a pipeline has two stages with one name. */
     static final String STAGE_DUPLICATE = "the pipeline has two stages named `{name}`; its stages are {stages}";
 
-    /** Said when a stage needs a guarantee no stage of the pipeline gives. */
-    static final String GUARANTEE_NOT_GIVEN = "`{stage}` needs `{guarantee}`, which no stage of the pipeline gives";
+    /** Said when a stage needs a guarantee no stage before it gives, and none after it either. */
+    static final String GUARANTEE_NOT_GIVEN = "`{stage}` needs `{guarantee}`, which no stage before it gives";
 
     /** Said when a stage needs a guarantee only a stage after it gives. */
     static final String GUARANTEE_GIVEN_LATER = "`{stage}` needs `{guarantee}`, which `{giver}` gives only after it runs: put `{stage}` after `{giver}`";

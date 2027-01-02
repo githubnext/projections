@@ -125,8 +125,8 @@ const messageFailNeedsSummary = "{function} needs a summary, a nonempty string, 
 // messageExtractorFailed is said when an extractor ends with an error that says nothing, which its failure report names.
 const messageExtractorFailed = "The extractor failed"
 
-// messageGuaranteeNotGiven is said when a stage needs a guarantee no stage of the pipeline gives.
-const messageGuaranteeNotGiven = "`{stage}` needs `{guarantee}`, which no stage of the pipeline gives"
+// messageGuaranteeNotGiven is said when a stage needs a guarantee no stage before it gives, and none after it either.
+const messageGuaranteeNotGiven = "`{stage}` needs `{guarantee}`, which no stage before it gives"
 
 // messageGuaranteeGivenLater is said when a stage needs a guarantee only a stage after it gives.
 const messageGuaranteeGivenLater = "`{stage}` needs `{guarantee}`, which `{giver}` gives only after it runs: put `{stage}` after `{giver}`"

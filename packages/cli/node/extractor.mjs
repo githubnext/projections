@@ -116,8 +116,8 @@ const messages$1 = {
   stageMissing: "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}",
   /** Said when a pipeline has two stages with one name. */
   stageDuplicate: 'the pipeline has two stages named `{name}`; its stages are {stages}',
-  /** Said when a stage needs a guarantee no stage of the pipeline gives. */
-  guaranteeNotGiven: '`{stage}` needs `{guarantee}`, which no stage of the pipeline gives',
+  /** Said when a stage needs a guarantee no stage before it gives, and none after it either. */
+  guaranteeNotGiven: '`{stage}` needs `{guarantee}`, which no stage before it gives',
   /** Said when a stage needs a guarantee only a stage after it gives. */
   guaranteeGivenLater: '`{stage}` needs `{guarantee}`, which `{giver}` gives only after it runs: put `{stage}` after `{giver}`',
   /** Said when a stage replaces one that gives a guarantee and gives none of that name. */

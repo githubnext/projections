@@ -259,6 +259,46 @@ pub const FILE_LIST_NOT_PATHS: &str = "The revision's file list {file} is not an
 
 Said when the runner's listing of the revision's files is not a JSON array of strings.
 
+### `contract::messages::GUARANTEE_BROKEN`
+
+```rust
+pub const GUARANTEE_BROKEN: &str = "`{stage}` gives `{guarantee}`, which doesn't hold once it has run"
+```
+
+Said when a stage that gives a guarantee has run and the guarantee's check finds it doesn't hold.
+
+### `contract::messages::GUARANTEE_DROPPED`
+
+```rust
+pub const GUARANTEE_DROPPED: &str = "`{stage}` replaces `{replaced}` without giving `{guarantee}`, which `{replaced}` gives: give it, or compose the stage another way"
+```
+
+Said when a stage replaces one that gives a guarantee and gives none of that name.
+
+### `contract::messages::GUARANTEE_GIVEN_LATER`
+
+```rust
+pub const GUARANTEE_GIVEN_LATER: &str = "`{stage}` needs `{guarantee}`, which `{giver}` gives only after it runs: put `{stage}` after `{giver}`"
+```
+
+Said when a stage needs a guarantee only a stage after it gives.
+
+### `contract::messages::GUARANTEE_NAME`
+
+```rust
+pub const GUARANTEE_NAME: &str = "a guarantee is named by lowercase words joined by hyphens, as `typescript-public-api` and `internal-stripped` are, not `{extractor}` and `{name}`"
+```
+
+Said when a guarantee's extractor or name isn't lowercase words joined by hyphens.
+
+### `contract::messages::GUARANTEE_NOT_GIVEN`
+
+```rust
+pub const GUARANTEE_NOT_GIVEN: &str = "`{stage}` needs `{guarantee}`, which no stage before it gives"
+```
+
+Said when a stage needs a guarantee no stage before it gives, and none after it either.
+
 ### `contract::messages::ITEM_ID_NOT_STRING`
 
 ```rust
@@ -2037,6 +2077,11 @@ The shared protocol messages, each with `{placeholder}`s the SDK fills.
 | `EXTRACTOR_FAILED` | `pub const EXTRACTOR_FAILED: &str = "The extractor failed"` | Said when an extractor ends with an error that says nothing, which its failure report names. |
 | `FAIL_NEEDS_SUMMARY` | `pub const FAIL_NEEDS_SUMMARY: &str = "{function} needs a summary, a nonempty string, not {summary}"` | Said when a failure's summary is not a nonempty string. |
 | `FILE_LIST_NOT_PATHS` | `pub const FILE_LIST_NOT_PATHS: &str = "The revision's file list {file} is not an array of paths"` | Said when the runner's listing of the revision's files is not a JSON array of strings. |
+| `GUARANTEE_BROKEN` | `` pub const GUARANTEE_BROKEN: &str = "`{stage}` gives `{guarantee}`, which doesn't hold once it has run" `` | Said when a stage that gives a guarantee has run and the guarantee's check finds it doesn't hold. |
+| `GUARANTEE_DROPPED` | `` pub const GUARANTEE_DROPPED: &str = "`{stage}` replaces `{replaced}` without giving `{guarantee}`, which `{replaced}` gives: give it, or compose the stage another way" `` | Said when a stage replaces one that gives a guarantee and gives none of that name. |
+| `GUARANTEE_GIVEN_LATER` | `` pub const GUARANTEE_GIVEN_LATER: &str = "`{stage}` needs `{guarantee}`, which `{giver}` gives only after it runs: put `{stage}` after `{giver}`" `` | Said when a stage needs a guarantee only a stage after it gives. |
+| `GUARANTEE_NAME` | `` pub const GUARANTEE_NAME: &str = "a guarantee is named by lowercase words joined by hyphens, as `typescript-public-api` and `internal-stripped` are, not `{extractor}` and `{name}`" `` | Said when a guarantee's extractor or name isn't lowercase words joined by hyphens. |
+| `GUARANTEE_NOT_GIVEN` | `` pub const GUARANTEE_NOT_GIVEN: &str = "`{stage}` needs `{guarantee}`, which no stage before it gives" `` | Said when a stage needs a guarantee no stage before it gives, and none after it either. |
 | `ITEM_ID_NOT_STRING` | `pub const ITEM_ID_NOT_STRING: &str = "{item}'s id must be a nonempty string, not {id}"` | Said when an item's ID is not a nonempty string. |
 | `ITEM_KEY_MISMATCH` | `pub const ITEM_KEY_MISMATCH: &str = "{field}[{key}] has the id {id}; give it its key's, or none"` | Said when an item keyed by ID has another ID of its own. |
 | `ITEM_NEEDS_FIELD` | `pub const ITEM_NEEDS_FIELD: &str = "The {item} {id} needs {field}, a string"` | Said when an item lacks a field its kind of item needs, or has one that is not a string. |
@@ -2293,8 +2338,35 @@ each library's own type, and `State` names its family: `Context` is already this
 A composition that names a stage it doesn't have, or has two stages with one name, fails when it is checked or run,
 before any stage runs, with the first such failure: so an earlier stage's error can't hide it.
 
+A stage says what it requires of earlier stages and what it promises later ones as `Guarantee`s (decision 0231):
+it `needs` one an earlier stage `gives`, rather than relying on the order or names of the stages. A composition in
+which a stage needs a guarantee no earlier stage gives, or a replacement drops one the stage it replaces gave, fails
+when it is checked or run, before any stage runs; a guarantee with a check fails the stage that gives it when, once
+that stage has run, the check finds it doesn't hold. A stage that declares none is checked for none.
+
+```rust
+use projections_extractor_sdk::pipeline::{self, Guarantee, Plain};
+
+type Stage = pipeline::Stage<Plain<Vec<String>>>;
+
+// What a later stage may rely on once `strip` has run: the internal declarations are gone.
+let stripped = Guarantee::new("typescript-public-api", "internal-stripped")
+    .checked(|names: &Vec<String>| !names.iter().any(|name| name.starts_with('_')));
+let strip = Stage::new("typescript-public-api/strip", |names| {
+    names.retain(|name| !name.starts_with('_'));
+    Ok(())
+})
+.gives(&stripped);
+let report = Stage::new("acme/report", |_| Ok(())).needs(&stripped);
+let pipeline = pipeline::Pipeline::from(vec![strip, report]);
+let mut names = vec!["api".to_owned(), "_internal".to_owned()];
+pipeline.run(&mut names).unwrap();
+assert_eq!(names, ["api"]);
+```
+
 | Member | Signature | Description |
 |---|---|---|
+| `Guarantee` | `pub struct Guarantee<S: State> { .. }` | What a stage promises the stages after it, which they may need: a value, `<extractor>/guarantee/<name>`, and optionally a check of the state that says whether the promise holds. A library exports its guarantees beside its stages' names, each documented with what holds once it's given, and names each for that state (`internal-stripped`, not `strip`). Its value never equals a stage's name. |
 | `Pipeline` | `pub struct Pipeline<S: State>(pub Vec<Stage<S>>)` | An ordered list of stages that share a context. Its stages are public; `Pipeline::check` still finds two stages with one name among them. |
 | `Plain` | `pub struct Plain<T>(_)` | The family of a state that borrows nothing: `T` itself. |
 | `Stage` | `pub struct Stage<S: State> { .. }` | One named step of a pipeline. |
@@ -3062,6 +3134,24 @@ Captured output of a completed tool process.
 | `stderr` | `pub stderr: String` |  |
 | `stdout` | `pub stdout: String` |  |
 
+### `pipeline::Guarantee`
+
+```rust
+pub struct Guarantee<S: State> { .. }
+```
+
+What a stage promises the stages after it, which they may need: a value, `<extractor>/guarantee/<name>`, and
+optionally a check of the state that says whether the promise holds. A library exports its guarantees beside its
+stages' names, each documented with what holds once it's given, and names each for that state
+(`internal-stripped`, not `strip`). Its value never equals a stage's name.
+
+| Member | Signature | Description |
+|---|---|---|
+| `checked` | `pub fn checked(self, check: impl Fn(&<S as State>::At) -> bool + 'static) -> Self` | This guarantee, checked: once a stage that gives it has run, `check` says whether its promise holds of the state, and the stage fails when it doesn't. Give one where it's cheap and meaningful. |
+| `new` | `pub fn new(extractor: &str, name: &str) -> Self` | `Guarantee::try_new`, for a guarantee a library names once: a name that isn't valid is a bug in it, so it panics, saying why. |
+| `try_new` | `pub fn try_new(extractor: &str, name: &str) -> Result<Self>` | The guarantee `name` of the extractor `extractor`, each lowercase words joined by hyphens and starting with a letter (`typescript-public-api`, `internal-stripped`), as a stage's namespace and name are, without a check. Fails, with the SDK contract's words, when one isn't. |
+| `value` | `pub fn value(&self) -> &str` | Its value: `<extractor>/guarantee/<name>`. |
+
 ### `pipeline::Pipeline`
 
 ```rust
@@ -3076,9 +3166,9 @@ finds two stages with one name among them.
 | `0` | `0: Vec<Stage<S>>` |  |
 | `after` | `pub fn after(self, name: &str, add: impl IntoIterator<Item = Stage<S>>) -> Self` | These stages with `add` inserted after the one named `name`. Without one, the composition fails when it runs. |
 | `before` | `pub fn before(self, name: &str, add: impl IntoIterator<Item = Stage<S>>) -> Self` | These stages with `add` inserted before the one named `name`. Without one, the composition fails when it runs, naming the stages it has. |
-| `check` | `pub fn check(&self) -> Result<()>` | Fails, saying what's wrong, when the composition names a stage it doesn't have or has two stages with one name: an extraction checks it before it reads anything, so no other failure comes first. |
+| `check` | `pub fn check(&self) -> Result<()>` | Fails, saying what's wrong, when the composition names a stage it doesn't have, has two stages with one name, drops a guarantee in a replacement or runs a stage before any stage gives a guarantee it needs: an extraction checks it before it reads anything, so no other failure comes first. |
 | `names` | `pub fn names(&self) -> Vec<&str>` | The stages' names, in the order they run. |
-| `replace` | `pub fn replace(self, name: &str, with: Stage<S>) -> Self` | These stages with the one named `name` replaced by `with`. Without one, the composition fails when it runs. |
+| `replace` | `pub fn replace(self, name: &str, with: Stage<S>) -> Self` | These stages with the one named `name` replaced by `with`. Without one, or when `with` doesn't give each guarantee the stage it replaces gave, the composition fails when it runs. A guarantee `with` gives without a check keeps the replaced stage's. |
 | `run` | `pub fn run(&self, state: &mut <S as State>::At) -> Result<()>` | Checks the composition (`Pipeline::check`), then runs each stage over `state`, in order. |
 | `without` | `pub fn without(self, name: &str) -> Self` | These stages without the one named `name`. Without one, the composition fails when it runs. Two stages with one name already fail it, whichever this removes. |
 
@@ -3100,9 +3190,13 @@ One named step of a pipeline.
 
 | Member | Signature | Description |
 |---|---|---|
+| `given` | `pub fn given(&self) -> impl Iterator<Item = &str>` | The values of the guarantees it gives, in the order it declares them. |
+| `gives` | `pub fn gives(self, guarantee: &Guarantee<S>) -> Self` | This stage, giving `guarantee` to the stages after it. |
 | `name` | `pub name: String` |  |
+| `needed` | `pub fn needed(&self) -> impl Iterator<Item = &str>` | The values of the guarantees it needs, in the order it declares them. |
+| `needs` | `pub fn needs(self, guarantee: &Guarantee<S>) -> Self` | This stage, needing a stage before it to give `guarantee`. |
 | `new` | `pub fn new(name: &str, run: impl Fn(&mut <S as State>::At) -> Result<()> + 'static) -> Self` | A stage named `name` that runs `run`. Name it through the library's alias (`Stage::new`), which fixes the state, so a closure's parameter needs no type. |
-| `run` | `pub fn run(&self, state: &mut <S as State>::At) -> Result<()>` | Runs it over `state`. Its failure is the extraction's, as it is: an option that isn't valid says so. |
+| `run` | `pub fn run(&self, state: &mut <S as State>::At) -> Result<()>` | Runs it over `state`, then checks each guarantee it gives that has a check. Its failure is the extraction's, as it is: an option that isn't valid says so. |
 
 ### `Program`
 

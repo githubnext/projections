@@ -363,7 +363,7 @@ impl<S: State> Pipeline<S> {
             given.check = replaced
                 .gives
                 .iter()
-                .find(|old| old.value == given.value)
+                .find(|old| old.value == given.value && old.check.is_some())
                 .and_then(|old| old.check.clone());
         }
         let dropped = replaced.gives.iter().find(|given| !this.0[at].gives_value(&given.value));
@@ -390,5 +390,26 @@ impl<S: State> Pipeline<S> {
         };
         this.0.remove(at);
         this
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    type Names = Plain<Vec<String>>;
+
+    #[test]
+    fn a_replacement_keeps_a_check_the_stage_it_replaces_declares_after_an_unchecked_one() {
+        let stripped = Guarantee::<Names>::new("typescript-public-api", "internal-stripped");
+        let strip = Stage::new("strip", |_| Ok(()))
+            .gives(&stripped)
+            .gives(&stripped.clone().checked(|_| false));
+        let pipeline = Pipeline::from(vec![strip]).replace("strip", Stage::new("wrapped", |_| Ok(())).gives(&stripped));
+        let error = pipeline.run(&mut Vec::new()).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "`wrapped` gives `typescript-public-api/guarantee/internal-stripped`, which doesn't hold once it has run"
+        );
     }
 }

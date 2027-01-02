@@ -131,8 +131,8 @@ enum Messages {
     /// Said when a pipeline has two stages with one name.
     static let stageDuplicate = "the pipeline has two stages named `{name}`; its stages are {stages}"
 
-    /// Said when a stage needs a guarantee no stage of the pipeline gives.
-    static let guaranteeNotGiven = "`{stage}` needs `{guarantee}`, which no stage of the pipeline gives"
+    /// Said when a stage needs a guarantee no stage before it gives, and none after it either.
+    static let guaranteeNotGiven = "`{stage}` needs `{guarantee}`, which no stage before it gives"
 
     /// Said when a stage needs a guarantee only a stage after it gives.
     static let guaranteeGivenLater = """

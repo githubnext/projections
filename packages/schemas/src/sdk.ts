@@ -344,8 +344,8 @@ export const sdkMessages: readonly SdkMessage[] = [
   },
   {
     name: 'guaranteeNotGiven',
-    when: 'a stage needs a guarantee no stage of the pipeline gives',
-    template: '`{stage}` needs `{guarantee}`, which no stage of the pipeline gives',
+    when: 'a stage needs a guarantee no stage before it gives, and none after it either',
+    template: '`{stage}` needs `{guarantee}`, which no stage before it gives',
     placeholders: {stage: "the stage's name", guarantee: "the guarantee's value"},
   },
   {

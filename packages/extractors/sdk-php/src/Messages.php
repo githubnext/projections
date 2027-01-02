@@ -121,8 +121,8 @@ final class Messages
     /** Said when a pipeline has two stages with one name. */
     public const string STAGE_DUPLICATE = 'the pipeline has two stages named `{name}`; its stages are {stages}';
 
-    /** Said when a stage needs a guarantee no stage of the pipeline gives. */
-    public const string GUARANTEE_NOT_GIVEN = '`{stage}` needs `{guarantee}`, which no stage of the pipeline gives';
+    /** Said when a stage needs a guarantee no stage before it gives, and none after it either. */
+    public const string GUARANTEE_NOT_GIVEN = '`{stage}` needs `{guarantee}`, which no stage before it gives';
 
     /** Said when a stage needs a guarantee only a stage after it gives. */
     public const string GUARANTEE_GIVEN_LATER = '`{stage}` needs `{guarantee}`, which `{giver}` gives only after it runs: put `{stage}` after `{giver}`';

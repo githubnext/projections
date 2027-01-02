@@ -37,7 +37,8 @@ paths:
   - 'packages/cli/src/html_export/**'
   - 'packages/host/inspector/src/fonts.ts'
   - 'packages/host/inspector/src/export/**'
-links: []
+links:
+  - 'https://github.com/githubnext/projections/pull/2255'
 ---
 
 # An output fits where it is used

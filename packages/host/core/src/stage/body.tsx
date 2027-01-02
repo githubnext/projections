@@ -1,3 +1,4 @@
+import {paintState} from '../projection/paint.js'
 import {useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode} from 'react'
 import {connectorBetween, connectorPath, layeredMode, twoPaneMode, type Connector, type Side} from '../modes.js'
 import {RendererPane, type PaneState} from '../pane.js'
@@ -166,8 +167,9 @@ export function StageBody({
   const singleProgress = () => (mode === 'diff' ? stage.diffProgress : stage.progressPayload)
   // A pane of side by side or swipe, or the one frame (`main`) of animated and diff; the kept before pane is one of side
   // by side or swipe, in the shape it last showed in.
-  // The kept before pane draws nothing while hidden; shown again, it catches up (`RendererFrame.setHeld`).
-  const held: Record<Side, boolean> = {before: Boolean(keptPane), after: false}
+  // PROTOTYPE: the kept before pane is held only while the shown panes are still painting; once they have painted, it
+  // catches up in the background, hidden, so showing it again needs no layout (`RendererFrame.setHeld`).
+  const held: Record<Side, boolean> = {before: Boolean(keptPane) && paintState(projection) !== 'painted', after: false}
   const pane = (side: Side, shape: PaneShape = {mode, stacked}) => {
     const paired = twoPaneMode(shape.mode)
     const key = paired ? side : 'main'

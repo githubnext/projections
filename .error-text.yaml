@@ -1,0 +1,314 @@
+# Where code reads message text, each with why (tools/scripts/check-error-text.mjs, run by npm run check:error-text).
+# Code never branches on words (.decisions/0234-code-never-branches-on-words.md): it reads a code, a typed error, a
+# JSON field or an exit status. Each entry names a file and the text of the line that reads words, and its kind:
+# - third-party: a tool's words where it offers no machine form, as the decision allows;
+# - display: it chooses or formats what a person reads, and decides nothing;
+# - not-a-message, marker, version, test, wording-under-test: what it reads isn't a message's words for a person;
+# - follow-up: our own words still read, until their producer gives a field to read instead.
+# Any other match fails, and so does an entry that no longer matches: the list only shrinks.
+allow:
+  - path: .github/actions/check/action.yml
+    match: 'part() { [[ " $PART " =='
+    kind: not-a-message
+    reason: >-
+      Checks whether a gate's name is in the space-separated list of parts the workflow passes in; it reads no output.
+  - path: .github/projections/kit-routing/drawings.mjs
+    match: 'Target crashed|Target closed'
+    kind: third-party
+    reason: >-
+      Playwright says a page's renderer process crashed only in its error's message, with no code or class for it; the drawing is retried.
+  - path: packages/cli/src/rules_api/located.rs
+    match: 'message.strip_prefix("Line ")'
+    kind: follow-up
+    reason: >-
+      The rules language's diagnostics say where in words (`Line N, column M: …`); they need line and column fields to be read from instead.
+  - path: packages/cli/src/runtime/capture/materialize.rs
+    match: 'assert!(error.to_string().contains('
+    kind: test
+    reason: >-
+      A test's assertion on the message a person reads.
+  - path: packages/cli/src/runtime/revision.rs
+    match: 'assert!(error.to_string().contains('
+    kind: test
+    reason: >-
+      A test's assertion on the message a person reads.
+  - path: packages/cli/src/runtime/partial.rs
+    match: 'failure.stderr().contains(text)'
+    kind: third-party
+    reason: >-
+      Git says it couldn't fetch an object from a partial clone's promisor remote only in its stderr; its exit status and porcelain formats don't distinguish it.
+  - path: packages/cli/src/runtime/reasons.rs
+    match: "reason.ends_with(['.', '!', '?'])"
+    kind: display
+    reason: >-
+      Chooses whether a sentence needs a stop before the next one: it formats words and decides nothing.
+  - path: packages/cli/src/runtime/stale_outputs.rs
+    match: 'message.starts_with(COMMIT)'
+    kind: third-party
+    reason: >-
+      A reflog entry's action is the first word of Git's reflog subject (`commit`, `checkout: …`); the reflog has no field for it.
+  - path: packages/cli/src/runtime/temporary.rs
+    match: 'stderr.contains(words)'
+    kind: third-party
+    reason: >-
+      An extractor's tool says the disk is full only in its stderr, in the operating system's words; the runner's own I/O is read by io::ErrorKind::StorageFull.
+  - path: packages/cli/src/sweep/reason.rs
+    match: "stderr.strip_prefix('…')"
+    kind: display
+    reason: >-
+      Drops the partial first line of a kept stderr tail, which the runner marks with `…`, before showing it.
+  - path: packages/comparators/rules/editor/src/diagnostics.rs
+    match: 'message.strip_prefix("Line ")'
+    kind: follow-up
+    reason: >-
+      The rules language's diagnostics say where in words (`Line N, column M: …`); they need line and column fields to be read from instead.
+  - path: packages/comparators/rules/editor/src/structural.rs
+    match: 'message.strip_prefix("Line ")'
+    kind: follow-up
+    reason: >-
+      The rules language's diagnostics say where in words (`Line N, column M: …`); they need line and column fields to be read from instead.
+  - path: packages/comparators/rules/yaml/src/suite/mod.rs
+    match: 'message.strip_prefix("Line ")'
+    kind: follow-up
+    reason: >-
+      The rules language's diagnostics say where in words (`Line N, column M: …`); they need line and column fields to be read from instead.
+  - path: packages/comparators/rules/yaml/src/suite/evaluate.rs
+    match: 'message.contains(expected.as_str())'
+    kind: wording-under-test
+    reason: >-
+      A rules test's `expected` message, which its author wrote, is matched against the message a rule gave: the test asserts wording by design.
+  - path: packages/engine/js/src/worker.ts
+    match: "!('digest' in message)"
+    kind: not-a-message
+    reason: >-
+      `message` is a worker's protocol message, an object; this checks the form of its `digest` field.
+  - path: packages/extractors/cargo-packages/src/resolve.rs
+    match: 'contains("is not installed")'
+    kind: third-party
+    reason: >-
+      rustup says a project's pinned toolchain isn't installed (with RUSTUP_AUTO_INSTALL=0) only in its stderr, with the exit status of any failure.
+  - path: packages/extractors/dotnet-support/src/lib.rs
+    match: 'stderr.contains(PROGRAM_ERROR)'
+    kind: follow-up
+    reason: >-
+      The .NET helper's own failure is told by its `error: ` prefix on stderr; the helper should report it as a failure report on stdout, as the SDKs do.
+  - path: packages/extractors/dotnet-support/src/lib.rs
+    match: 'stderr.rfind(PROGRAM_ERROR)'
+    kind: follow-up
+    reason: >-
+      The .NET helper's own failure is told by its `error: ` prefix on stderr; the helper should report it as a failure report on stdout, as the SDKs do.
+  - path: packages/extractors/dotnet-support/src/lib.rs
+    match: 'You must install or update .NET'
+    kind: third-party
+    reason: >-
+      The dotnet host says a program's runtime is missing only in its stderr; its exit status is that of any failure.
+  - path: packages/extractors/dotnet-support/src/toolchain.rs
+    match: 'A compatible .NET SDK was not found'
+    kind: third-party
+    reason: >-
+      The dotnet host says no installed SDK satisfies global.json only in its stderr; its exit status is that of any failure.
+  - path: packages/extractors/go-support/src/toolchain.rs
+    match: 'requires go >= '
+    kind: third-party
+    reason: >-
+      Go says a module needs a newer toolchain only in its message (`go.mod requires go >= 1.24`).
+  - path: packages/extractors/java-support/src/lib.rs
+    match: 'stderr.contains(TOO_OLD)'
+    kind: third-party
+    reason: >-
+      The JVM says a class is too new for it only by naming UnsupportedClassVersionError on stderr.
+  - path: packages/extractors/java-support/src/machine.rs
+    match: 'stderr.contains(NO_RUNTIME)'
+    kind: third-party
+    reason: >-
+      macOS's java stub says no Java runtime is installed only in its stderr.
+  - path: packages/extractors/java-support/src/machine.rs
+    match: 'stderr.contains(TOO_OLD)'
+    kind: third-party
+    reason: >-
+      The JVM says a class is too new for it only by naming UnsupportedClassVersionError on stderr.
+  - path: packages/extractors/mcp/src/failure.rs
+    match: 'Traceback (most recent call last):'
+    kind: display
+    reason: >-
+      Chooses which line of a Python MCP server's stderr to show (a traceback's last line): it decides nothing.
+  - path: packages/extractors/nuget/src/restore.rs
+    match: 'said.starts_with(&format!("{WINDOWS_ONLY}: "))'
+    kind: third-party
+    reason: >-
+      Reads MSBuild's diagnostic code NETSDK1100, which dotnet restore gives only at the start of its error lines.
+  - path: packages/extractors/nuget/src/restore.rs
+    match: 'said.starts_with(WINDOWS_ONLY)'
+    kind: third-party
+    reason: >-
+      Reads MSBuild's diagnostic code NETSDK1100, which dotnet restore gives only at the start of its error lines.
+  - path: packages/extractors/nuget/src/restore.rs
+    match: 'said.rfind(" [")'
+    kind: display
+    reason: >-
+      Drops the project MSBuild appends to an error line (` [App.csproj]`) before showing it.
+  - path: packages/extractors/nuget/src/restore.rs
+    match: "said.ends_with(']')"
+    kind: display
+    reason: >-
+      Drops the project MSBuild appends to an error line (` [App.csproj]`) before showing it.
+  - path: packages/extractors/python-packages/src/failure.rs
+    match: 'message.strip_prefix(path)'
+    kind: follow-up
+    reason: >-
+      Locates an error at a file by its message starting with the path; the readers should return a typed error with its file.
+  - path: packages/extractors/sdk-elixir/scripts/check-hex.mjs
+    match: 'said.includes(''\nhex yes'')'
+    kind: marker
+    reason: >-
+      Reads the marker line the script's own unpack.exs prints.
+  - path: packages/extractors/sdk-java/scripts/publish.mjs
+    match: 'javac (\d+)'
+    kind: third-party
+    reason: >-
+      javac says its version only as text (`javac 22.0.1`); it has no machine form.
+  - path: packages/extractors/sdk-java/scripts/release-asset.mjs
+    match: 'javac (\d+)'
+    kind: third-party
+    reason: >-
+      javac says its version only as text (`javac 22.0.1`); it has no machine form.
+  - path: packages/extractors/sdk/src/report/tool_text.rs
+    match: 'message.strip_suffix(said)'
+    kind: display
+    reason: >-
+      Leaves out a cause's message that an error repeats at its end, so a summary says each once: it composes words and decides nothing.
+  - path: packages/extractors/starlark/src/failure.rs
+    match: 'ticks has been exceeded'
+    kind: third-party
+    reason: >-
+      The starlark crate's evaluator gives its step and heap limits no error kind, only a message.
+  - path: packages/extractors/typescript-support/src/nestjs/application.ts
+    match: 'does not provide an export named'
+    kind: third-party
+    reason: >-
+      Node's ESM linker raises a SyntaxError with no code for a missing export.
+  - path: packages/host/core/src/catalog.ts
+    match: "reason.endsWith('.')"
+    kind: display
+    reason: >-
+      Trims the stops a reason ends with before it is placed in a sentence.
+  - path: packages/host/inspector/src/notices.ts
+    match: 'exited with [^:]+: [^:]+)(?::\s+|$)/u.exec(message)'
+    kind: display
+    reason: >-
+      Shows an older runner's failure without the absolute path it began with: it formats what a person reads and decides nothing.
+  - path: packages/host/inspector/src/snapshot/drawn.ts
+    match: 'said.includes(true)'
+    kind: not-a-message
+    reason: >-
+      `said` is each pane's boolean answer, not words.
+  - path: packages/integrations/copilot-canvas/extension.mjs
+    match: '/(\d+)\.(\d+)\.\d+/u.exec(stdout)'
+    kind: version
+    reason: >-
+      Reads the release a CLI from before `--version --json` prints, the fallback decision 0234 allows for capabilities.
+  - path: packages/integrations/github-action/src/shortened.mjs
+    match: 'message.lastIndexOf(start)'
+    kind: display
+    reason: >-
+      Keeps a long message's end (its first error and where the whole error is) when it is cut to fit: it lays words out and decides nothing.
+  - path: packages/integrations/github-action/src/shortened.mjs
+    match: '/[.!?:]$/u.test(message.slice(0, at))'
+    kind: display
+    reason: >-
+      Keeps a long message's end (its first error and where the whole error is) when it is cut to fit: it lays words out and decides nothing.
+  - path: packages/renderers/database/src/field-lines.ts
+    match: 'said.includes(change.key)'
+    kind: not-a-message
+    reason: >-
+      `said` is the set of field keys already drawn.
+  - path: packages/renderers/harness/scripts/visual.mjs
+    match: 'Target crashed|Target closed'
+    kind: third-party
+    reason: >-
+      Playwright says a page's renderer process crashed only in its error's message, with no code or class for it; the capture is retried.
+  - path: packages/renderers/runtime-policy/src/prose.ts
+    match: "doesn't match (.+)$/u.exec(message)"
+    kind: display
+    reason: >-
+      Sets a schema violation's value and pattern in code type for reading: it formats words and decides nothing.
+  - path: packages/renderers/runtime-policy/src/prose.ts
+    match: 'is not one of (.+)$/u.exec(message)'
+    kind: display
+    reason: >-
+      Sets a schema violation's value and allowed values in code type for reading: it formats words and decides nothing.
+  - path: packages/renderers/sdk/src/protocol/host-messages.ts
+    match: 'controlIdPattern.test(message.id)'
+    kind: not-a-message
+    reason: >-
+      `message` is a host's protocol message, an object; this checks the form of its `id`.
+  - path: packages/renderers/testing/playwright/transient.ts
+    match: 'message.match(/net::ERR_[A-Z_]+/gu)'
+    kind: third-party
+    reason: >-
+      Chromium's network error names (`net::ERR_…`) are codes, which Playwright gives only inside the message.
+  - path: packages/sdk/src/extractor/failure.ts
+    match: 'said.includes(words)'
+    kind: display
+    reason: >-
+      Says each of a failure's words once when composing its summary: it decides nothing.
+  - path: packages/sdk/src/extractor/own-words.ts
+    match: 'message.endsWith(said)'
+    kind: display
+    reason: >-
+      Leaves out a cause's message that an error repeats at its end, so a summary says each once: it composes words and decides nothing.
+  - path: packages/sdk/src/extractor/own-words.ts
+    match: 'message.indexOf(whole)'
+    kind: display
+    reason: >-
+      Leaves out a cause's message that an error repeats, so a summary says each once: it composes words and decides nothing.
+  - path: packages/sdk/src/extractor/tool-runner.ts
+    match: 'stderr.startsWith(OMITTED)'
+    kind: marker
+    reason: >-
+      Reads the SDK's own marker for output it left out, before telling whether a tool wrote anything else.
+  - path: tools/cli/src/commands/work/test.ts
+    match: '/subtests? failed/u.test(problem.message)'
+    kind: display
+    reason: >-
+      Leaves node:test's summary line out of the failures a test run lists; the exit status decides whether it failed.
+  - path: tools/cli/src/lib/deprecations.ts
+    match: 'exec(error.instancePath)'
+    kind: not-a-message
+    reason: >-
+      An Ajv error's `instancePath` is a JSON pointer, a field, not words.
+  - path: tools/cli/src/lib/guards.ts
+    match: 'exec(error.message)'
+    kind: third-party
+    reason: >-
+      JSON.parse says where a syntax error is only in its SyntaxError's message; the location is shown, and decides nothing.
+  - path: tools/scripts/crate-notices.mjs
+    match: '/^host: (.+)$/mu.exec(compiler.stdout)'
+    kind: third-party
+    reason: >-
+      Reads the `host:` line of `rustc -vV`, whose `key: value` lines are rustc's machine-readable form.
+  - path: tools/scripts/sdk-conformance/result-cases.mjs
+    match: 'stdout.indexOf(line, from)'
+    kind: wording-under-test
+    reason: >-
+      Conformance checks what an SDK wrote to stdout: the words are what the case tests.
+  - path: tools/scripts/sdk-conformance/result-cases.mjs
+    match: 'stdout.includes(''"protocolVersion"'')'
+    kind: wording-under-test
+    reason: >-
+      Conformance checks what an SDK wrote to stdout: the words are what the case tests.
+  - path: tools/scripts/sdk-conformance/tool-cases.mjs
+    match: 'stderr.includes(message)'
+    kind: wording-under-test
+    reason: >-
+      Conformance checks that an SDK logged the message a case raised: the words are what the case tests.
+  - path: tools/scripts/sdk-conformance/verdict.mjs
+    match: 'answer.error?.startsWith(testCase.errorStartsWith)'
+    kind: wording-under-test
+    reason: >-
+      Conformance checks an SDK's error against the start the case expects: the words are what the case tests.
+  - path: tools/sdkgen/emit/go.mjs
+    match: 'pipelineMessage.test(message.name)'
+    kind: not-a-message
+    reason: >-
+      A message's `name` in the SDK contract is its ID, not its words.

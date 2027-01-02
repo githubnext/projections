@@ -112,6 +112,24 @@ export const DeprecationsSchema = Closed({
   ),
 })
 
+/**
+ * `.error-text.yaml`: where code reads message text, each with why (tools/scripts/check-error-text.mjs; decision 0234,
+ * code never branches on words).
+ */
+export const ErrorTextSchema = Closed({
+  allow: Type.Array(
+    Closed({
+      path: RepositoryPath,
+      match: Type.String({minLength: 1, description: 'Text of the line that reads words, which no longer matching fails the check.'}),
+      kind: Type.Enum(['third-party', 'display', 'not-a-message', 'marker', 'version', 'test', 'wording-under-test', 'follow-up'], {
+        description:
+          "Why it may: a tool's words with no machine form (`third-party`), what a person reads (`display`), not a message's words at all (`not-a-message`, `marker`, `version`, `test`, `wording-under-test`), or our own words still read until their producer gives a field (`follow-up`).",
+      }),
+      reason: Type.String({minLength: 1, pattern: '\\S', description: 'Why it reads words, or what it waits for.'}),
+    }),
+  ),
+})
+
 /** `.portability.yaml`: the operating-system assumptions in shipped code that are intended (tools/scripts/check-portability.mjs). */
 export const PortabilitySchema = Closed({
   allow: Type.Array(

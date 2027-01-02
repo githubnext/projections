@@ -439,6 +439,10 @@ file = ".portability.yaml"
 schema = "./packages/schemas/internal/portability.json"
 
 [[schemas.associations]]
+file = ".error-text.yaml"
+schema = "./packages/schemas/internal/error-text.json"
+
+[[schemas.associations]]
 file = ".github/privileged-triggers.yaml"
 schema = "./packages/schemas/internal/privileged-triggers.json"
 

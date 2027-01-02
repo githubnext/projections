@@ -56,6 +56,8 @@ function metrics(font, characters) {
       if (font.layout(pair, defaults).glyphs.length === 1) ligatures[pair] = width(font, pair, defaults)
     }
   }
+  // Each digit's own `tnum` advance: Projector Sans's tabular figures are not quite equal (at 400, `0` is 600, `2` 591
+  // and `9` 605), and a browser draws them so, so they are kept as the font has them rather than evened out.
   const tabular = Object.fromEntries(digits.map(digit => [digit, width(font, digit, {...defaults, tnum: true})]))
   // A face with no kerning (a monospace one) stores none.
   return {advance, kerning: kerning.some(Boolean) ? kerning.toString('base64') : '', ligatures, tabular}

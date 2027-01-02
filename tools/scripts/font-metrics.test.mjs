@@ -40,8 +40,18 @@ test('the bundled faces measure within half a pixel of the font itself, kerning 
       }
     }
   }
-  // Tabular figures, where the text asks for them.
-  const shaped = await shaper('projector-sans.woff2', 400)
-  const tabular = bundledTextWidth('1,111 of 9,999', {face: 'sans', size: 12, numbers: 'tabular'})
-  assert.ok(Math.abs(tabular - shaped('1,111 of 9,999', {tnum: true})) < 0.5)
+})
+
+test('tabular figures measure as the font draws each one, at every weight, a run of ten as well as one', async () => {
+  for (const weight of [400, 500, 600, 700]) {
+    const shaped = await shaper('projector-sans.woff2', weight)
+    for (const digit of '0123456789') {
+      const run = digit.repeat(10)
+      const measured = bundledTextWidth(run, {face: 'sans', size: 12, weight, numbers: 'tabular'})
+      assert.ok(Math.abs(measured - shaped(run, {tnum: true})) < 0.5, `${weight} "${run}": ${measured} vs ${shaped(run, {tnum: true})}`)
+    }
+    const mixed = '1,111 of 9,999'
+    const measured = bundledTextWidth(mixed, {face: 'sans', size: 12, weight, numbers: 'tabular'})
+    assert.ok(Math.abs(measured - shaped(mixed, {tnum: true})) < 0.5, `${weight} "${mixed}"`)
+  }
 })

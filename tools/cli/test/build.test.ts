@@ -69,7 +69,19 @@ const argvs = (planned: ReturnType<typeof plan>) =>
 test('--fast leaves out every gate that builds, tests or reads the whole tree', () => {
   assert.deepEqual(
     gates.filter(gate => !gate.fast).map(gate => gate.name),
-    ['tsdoc', 'dotnet-packages', 'swift', 'python-dists', 'build', 'notices', 'font-shaping', 'comparators', 'structural-rules', 'docs', 'clippy'],
+    [
+      'tsdoc',
+      'dotnet-packages',
+      'swift',
+      'python-dists',
+      'build',
+      'notices',
+      'font-shaping',
+      'comparators',
+      'structural-rules',
+      'docs',
+      'clippy',
+    ],
   )
 })
 

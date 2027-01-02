@@ -1,13 +1,11 @@
 # Proposal: text that wraps by its kind
 
-Status: **adopted 2026-12-27**. Nothing here is implemented yet. Its decisions
-are recorded as [0078](../../../.decisions/0078-text-wraps-by-its-kind.md) (text
-wraps by its kind),
-[0080](../../../.decisions/0080-text-never-leaves-its-box.md) (text never leaves
-its box), [0081](../../../.decisions/0081-key-value-lists-stack-when-narrow.md)
-(key-value lists stack where narrow) and
-[0082](../../../.decisions/0082-svg-text-measured-by-font-advances.md) (SVG text
-is measured with the fonts' own advances).
+Status: **adopted 2027-01-01**. Nothing here is implemented yet. Its decisions
+are recorded as 0235 (text wraps by its declared kind) and 0236 (text is
+measured in the font that draws it), in
+[`.decisions/`](../../../.decisions/README.md). That no text leaves its box and
+that key-value lists stack where narrow are plain requirements, not decisions:
+the kit's tests hold them (below).
 
 The kit decides where a line of text may break from the characters in it. A
 regular expression breaks at its `|` and `(`, a module name splits at a
@@ -16,35 +14,34 @@ SVG card sizes its label by counting characters. This proposal replaces that
 with one line rule whose breaks depend on the text's **kind** (prose, name,
 path, pattern or hash), which the renderer declares from what the value is. The
 same rule lays out HTML and SVG text, no text leaves its box at any width, a
-key-value list stacks where it is narrow, and SVG text is measured with the
-bundled fonts' real glyph widths.
+key-value list stacks where it is narrow, and text is measured in the font that
+draws it rather than by counting characters.
 
 ## Settled decisions this touches
 
-- [0046](../../../.decisions/0046-layout-from-meaning.md), layout comes from the
-  extraction's meaning: kept, and extended to text. A renderer picks a value's
-  kind from what the field is (an OpenAPI `pattern`, a module, a source file),
-  never from what its characters look like.
-- [0021](../../../.decisions/0021-built-ins-from-public-parts.md), built-ins are
-  made from public parts: every piece below (the kinds, the line function, the
-  measuring table, `DataText`) is public and typed, so a team's renderer uses
-  the same rule a built-in does.
-- [0007](../../../.decisions/0007-no-design-system.md), no design system: kept.
-  The measuring table is generated from the kit's own vendored fonts.
-- [0006](../../../.decisions/0006-browser-safe-packages.md), browser-safe
-  packages: kept. The font parser runs only at build time; the kit ships a
-  generated table.
-- [0008](../../../.decisions/0008-downward-dependencies.md), downward
-  dependencies: kept. The table lives with the fonts in the renderer SDK, which
-  the kit already depends on.
-- [0024](../../../.decisions/0024-constants-in-constants-files.md), constants in
-  constants files: the minimum value column (12 characters), the hash's kept
-  digits and the sweep's widths are constants.
-- [0025](../../../.decisions/0025-change-hues-never-nest.md), containers never
-  take a change color: a pattern's syntax, if it is ever tinted (an open
-  question), is muted against the text's own ink, never a change hue.
-- [0012](../../../.decisions/0012-additive-schemas.md), additive schemas: if
-  extractors later declare a kind for a label run, it is a new optional field.
+- [0219](../../../.decisions/0219-layout-from-meaning.md), layout comes from
+  meaning: kept, and extended to text. A renderer picks a value's kind from what
+  the field is (an OpenAPI `pattern`, a module, a source file), never from what
+  its characters look like.
+- [0209](../../../.decisions/0209-built-ins-from-public-parts.md), built-ins are
+  made of public parts: every piece below (the kinds, the line function, the
+  measure, `DataText`) is public and typed, so a team's renderer uses the same
+  rule a built-in does.
+- [0223](../../../.decisions/0223-no-design-system.md), no third-party design
+  system: kept. The widths table is generated from the kit's own vendored fonts.
+- [0221](../../../.decisions/0221-containers-never-take-a-change-color.md), a
+  container never takes a change color: a pattern's syntax, if it is ever tinted
+  (an open question), is muted against the text's own ink, never a change hue.
+- [0212](../../../.decisions/0212-schemas-evolve-additively.md), schemas evolve
+  additively: if extractors later declare a kind for a label run, it is a new
+  optional field.
+- [0224](../../../.decisions/0224-lifecycles-are-state-machines.md), lifecycles
+  are state machines: laying a picture out again when its font arrives is a
+  lifecycle, built as one.
+- An output fits where it is used (in review in
+  [#2255](https://github.com/githubnext/projections/pull/2255)): a pull request
+  page draws in the viewer's system fonts, so its text is measured in them; an
+  export keeps the bundled faces, so its widths are the same everywhere.
 
 ## The problem
 
@@ -114,7 +111,7 @@ One function lays out every kind, given a width to fill and a way to measure:
    dots. This is the token rule (`betweenTokens`) applied at every level.
 2. Anywhere is the last level: between graphemes, never starting a line with
    closing punctuation (`, . ; : ) ] }`) or splitting an escape (`\.`), unless
-   nothing else fits at all, since containment comes first (0080).
+   nothing else fits at all, since containment comes first.
 3. A value that needs more than one line, other than prose, is laid out on a
    **balanced block**: the narrowest width that needs no more lines and breaks
    at no less preferred level than the full width does. A pattern then reads
@@ -133,9 +130,9 @@ One function lays out every kind, given a width to fill and a way to measure:
    line of an unchanged value is cut as the table says. A changed value cut at a
    line limit is an excerpt instead, whatever its kind: its lines start where
    its two sides differ (`cutChange`, `changedValueLines`), so the cut never
-   hides what changed (0080). Breaking and cutting are the two ways text stays
-   in its box (0080); which one applies is the kind's and the place's, and a cut
-   always keeps the whole text in its title.
+   hides what changed. Breaking and cutting are the two ways text stays in its
+   box; which one applies is the kind's and the place's, and a cut always keeps
+   the whole text in its title.
 
 ### API
 
@@ -241,61 +238,49 @@ so both surfaces follow one rule:
 
 The browser lays out; no script computes HTML lines except to mark a piece long.
 
-### SVG and how it measures (0082)
+### SVG and how it measures (0236)
 
-SVG has no line breaking, so the kit computes lines with `textKindLines` and
-measures with a generated table instead of counting characters:
+SVG has no line breaking, so the kit computes lines with `textKindLines`, and
+measures text in the font that draws it instead of counting characters:
 
-- A script reads `projector-sans.woff2` and `projector-mono.woff2` with
-  `fontkit` (a build-time dependency of the SDK, through the committed registry)
-  and writes each glyph's advance and every kerning pair, in thousandths of an
-  em, to a generated module beside the fonts: at every weight the tokens define
-  (400, 500, 600 and 700; `.node-kind` draws at 500) and for each feature set
-  the kit's SVG text is drawn with. The default table has only the features a
+- **In a browser**, the measure is the browser's own: a canvas set to the SVG
+  text's computed font (`getComputedStyle(text).font`, with its
+  `font-variant-numeric`) measures each candidate string, kerning, ligatures and
+  font fallback included, cached by font and string. Whatever font draws the
+  text is what is measured: the bundled faces in an export, the viewer's system
+  fonts on a pull request page
+  ([#2255](https://github.com/githubnext/projections/pull/2255)), a host theme's
+  own family, and the system's fallback font for characters none of them has
+  (CJK, Thai, emoji, measured as whole grapheme clusters with `Intl.Segmenter`).
+- **Until that font is available**, and wherever nothing can measure (Node
+  tests, a worker without `OffscreenCanvas`), text takes the bundled faces'
+  widths from a generated table. A font is available when `document.fonts.check`
+  passes for the text's font and characters: system fonts are, at once, so a
+  pull request page usually lays out once, in its real fonts. A web font still
+  loading is not: the picture is laid out with the table's widths, and laid out
+  again, once, when `document.fonts` reports it loaded (`loadingdone`). The
+  second layout doesn't animate (a font arriving isn't a change in the data),
+  and the lifecycle (measuring, waiting for fonts, laid out) is a state machine
+  (0224).
+- **The table**: a script reads `projector-sans.woff2` and
+  `projector-mono.woff2` with `fontkit` (a build-time dependency of the SDK,
+  through the committed registry) and writes each glyph's advance and every
+  kerning pair, in thousandths of an em, to a generated module beside the fonts,
+  at every weight the tokens define (400, 500, 600 and 700), with the features a
   browser turns on by default (`kern`, `liga`, `calt`, `ccmp`, `locl`, `mark`,
-  `mkmk`, `rlig`, with the stylistic sets frozen into the default glyphs).
-  `fonts.py` also keeps optional features a browser applies only when CSS asks:
-  `tnum` (`tabular-nums`, a card's detail) gets a table of its own, and `case`
-  and `pnum`, which no kit SVG text asks for, get none. SVG text that sets one
-  without a table fails a check. Substitutions that change a width are in the
-  table too: Projector Sans's ligatures (`ff`, `fi`, `fl`, `fy`, `ti`, `tt`) as
-  sequences with their ligature glyph's advance and the kerning either side of
-  it; Projector Mono's `calt` and `liga` change no width. `tools fix`
-  regenerates it; a check fails when it is stale.
-- A test compares the table's widths with full shaping (`fontkit`'s layout,
-  which the prototype's widths matched to 0.1 px) over a corpus of fixture
-  labels and fails past half a pixel; SVG text drawn with a feature the table
-  lacks fails a check.
-- `textWidth(text, {font, weight, size, numbers})` replaces each ligature
-  sequence, longest first, then sums the advances and pairs of the table its
-  options select: `numbers` is `'proportional'` (the default) or `'tabular'`,
-  matching where the text is drawn with `tabular-nums` (a card's detail,
-  `.node-detail`), which has its own table. It is synchronous and the same in
-  the browser, a worker, Node tests and the CLI's snapshots, before any font has
-  loaded, so PNG baselines and layouts don't depend on timing.
-- Characters the bundled fonts don't have (CJK, Thai, emoji: `fonts.py` keeps
-  Latin and the punctuation and symbols the product draws) are drawn in the
-  system's fallback font, whose widths no table can know. Before a picture is
-  laid out, the kit finds the grapheme clusters that hold any of them
-  (`Intl.Segmenter`), waits for the fonts that draw them (`document.fonts.load`
-  with those clusters), and measures each run of whole clusters on a canvas in
-  the SVG text's own font stack. A cluster is measured whole, the characters the
-  bundled fonts do have inside it included (the `1` of the keycap `1️⃣`), and
-  none of them is counted again from the table. The layout then runs once with
-  those widths, so nothing is drawn twice. Where nothing can measure them (Node
-  tests, a worker without `OffscreenCanvas`), each takes a fallback width by its
-  class: 1.25 em for a wide character (East Asian Wide or Fullwidth, or an emoji
-  presented as one), else the font's widest advance. The width test's corpus
-  includes such labels (`Deploy 🚀 target`, a CJK name, a Thai word), and the
-  drawn-SVG-text check holds them to their cards in the browser.
-- Size: Projector Sans has about 5,400 kerning pairs per weight (45 KB, 18 KB
-  gzipped); Projector Mono has none (under 1 KB). Pairs could be stored by class
-  to shrink it further.
-- SVG text is always drawn in Projector Sans and Projector Mono. The kit's SVG
-  text styles name the bundled faces themselves rather than the theme's
-  `font-family` tokens, so a host that sets its own fonts (the GitHub theme on a
-  pull request's Artifacts tab, the Copilot canvas theme) changes HTML text
-  only, and the table's widths stay the widths drawn.
+  `mkmk`, `rlig`) and a second table with `tnum` for text set `tabular-nums`.
+  Width-changing substitutions (Projector Sans's `ff`, `fi`, `fl`, `fy`, `ti`,
+  `tt` ligatures) are in it as sequences. Characters the faces lack take a
+  fallback width by class (1.25 em wide, else the face's widest advance).
+  `tools fix` regenerates it; a check fails when it is stale, and a test
+  compares it with full shaping over a corpus of labels, failing past half a
+  pixel. Projector Sans has about 5,400 kerning pairs per weight (45 KB, 18 KB
+  gzipped); Projector Mono has none.
+- `textWidth(text, {font, weight, size, numbers})` is the measure: the browser's
+  where the font is available, else the table's. The line rule's `measure`
+  callback is built on it. An export (images, documents, snapshots) draws the
+  bundled faces, so there the table and the browser agree, and its layout is the
+  same on every machine.
 
 In the prototype, compact cards sized this way leave 6 to 8 px between every
 label and its expander (6 px is the designed gap; the rest is rounding to an
@@ -337,7 +322,7 @@ Every kit caller that counts characters today, and changes to widths:
 Layouts change wherever a label's width changes, so every graph scenario's PNG
 baseline is regenerated once, in the pull request that switches.
 
-## Containment (0080)
+## Containment
 
 Today a word shorter than the kit's cut length (12 characters) is drawn whole,
 and a flex or grid item's automatic minimum width can hold it wider than its
@@ -355,29 +340,31 @@ that, three still spill by up to 12 px and are fixed in the same change:
 such as `://` (`pk-joined`, `white-space: nowrap`), and `ProseDiff` text. Every
 kind laid out by the prototype's line rule is contained at every width.
 
-## Key-value lists stack (0081)
+## Key-value lists stack
 
 `Fields` already stacks a list whose longest key doesn't fit half its width, or
 leaves its values a column narrower than 12 characters. `Facts` gets the same
 rule through the same hook, so a 140 px card puts `pattern` on one line and the
-regular expression under it, whatever the value's kind.
+regular expression under it, whatever the value's kind. The rule reads the
+list's width and keys, never its values, so a list doesn't change layout between
+the two sides of a comparison. A kit browser test stacks and unstacks lists of
+short and long keys across widths.
 
 ## Migration
 
 In order, each a pull request of its own:
 
-1. **Containment and stacking** (0080, 0081): the CSS last resort, `Facts`
-   stacking, the three remaining spills, and the width-sweep test. The
-   `text-breaks` check (`breaksWord` in `measure/text-breaks.ts`, its probe,
-   contract and tests) accepts a break inside a word only where the word is
-   wider than its whole line, so a necessary last resort passes and an avoidable
-   split still fails. No API change.
-2. **Measuring** (0082): the generated table, `textWidth`, every caller above
-   moved off character counts, SVG text styles pinned to the bundled faces
-   (`graph.css`, `edge-labels.css` and the other SVG text rules, off
-   `--projections-font-family`), the fallback measurement that layout waits for,
-   the drawn-SVG-text check, and graph baselines regenerated.
-3. **Kinds** (0078): `textKindBreaks` and `textKindLines` replace `textBreaks`,
+1. **Containment and stacking**: the CSS last resort, `Facts` stacking, the
+   three remaining spills, and the width-sweep test. The `text-breaks` check
+   (`breaksWord` in `measure/text-breaks.ts`, its probe, contract and tests)
+   accepts a break inside a word only where the word is wider than its whole
+   line, so a necessary last resort passes and an avoidable split still fails.
+   No API change.
+2. **Measuring** (0236): the generated table, `textWidth`, every caller above
+   moved off character counts, the browser measure and the layout again when a
+   web font arrives (a state machine with its `explore` test), the
+   drawn-SVG-text check, and graph baselines regenerated.
+3. **Kinds** (0235): `textKindBreaks` and `textKindLines` replace `textBreaks`,
    `textSegments` and `wrapText` (kept as `name`-kind wrappers for one minor
    version); `BreakableText` becomes `DataText` (the old name kept as an alias)
    and marks its text with its kind (`data-text-kind`), which the `text-breaks`
@@ -408,7 +395,7 @@ What becomes of the motivating pull requests:
   those scripts isn't laid out by the kinds: HTML leaves it to the browser's own
   rules, and SVG breaks it only at the last resort.
 - Extractor-declared kinds: renderers declare them first. A label run could
-  carry one later, as an additive schema field (0012).
+  carry one later, as an additive schema field (0212).
 - `greedyWrap` and `balancedWrap` place whole items, not text, and only take
   their widths from the new measure.
 
@@ -421,10 +408,14 @@ What becomes of the motivating pull requests:
   measuring as they are.
 - **Break all code anywhere**: simple, but splits `DiscountRules` and
   `packages/` mid-word where a dot or a slash would do.
-- **Canvas measuring at run time**: exact for the drawn font, but not
-  deterministic across font loading and unavailable in Node (0082).
+- **The bundled faces' table alone, everywhere**: the same layout on every
+  machine, but wrong wherever the text is drawn in another font (a pull request
+  page's system fonts, a fallback font), which can spill text out of its box.
+- **Drawing SVG text only in the bundled faces**: makes the table exact, but a
+  picture on a pull request page would no longer fit the page around it
+  ([#2255](https://github.com/githubnext/projections/pull/2255)).
 - **A container-query breakpoint for key-value lists**: one width can't suit
-  both short and long keys (0081).
+  both short and long keys.
 
 ## Open questions
 
@@ -446,10 +437,10 @@ could reasonably be read two ways.
    name, breaking at its spaces and dots. A separate `expression` kind would
    differ only once expressions have operators without spaces around them.
 4. **Side by side, then wrapping.** At 240 px a pattern sits beside its key and
-   wraps onto two lines, though stacked it would fit on one. 0081 reads the
+   wraps onto two lines, though stacked it would fit on one. Stacking reads the
    list's width, not its values, so that it never flips layout between the two
    sides of a comparison. Reading the widest value of either side would stack
    it, at the cost of measuring values.
 5. **Tinting a pattern's syntax** (groups, alternation, quantifiers muted
    against literals) helps read a long regex. It needs a parser too, and must
-   stay muted inside a change's hue (0025).
+   stay muted inside a change's hue (0221).

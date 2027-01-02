@@ -130,30 +130,54 @@ fn dropped(document: &str, fonts: &HashMap<usize, String>) -> String {
     out
 }
 
-/// Where the text of each `<style>` element in `document` starts and ends, reading past `<script>` elements and HTML
-/// comments, so a `<style>` in a script's string or a comment isn't taken for one.
+/// Where the text of each `<style>` element in `document` starts and ends, reading tags past their quoted attributes
+/// and skipping `<script>` elements and HTML comments, so a `<style>` in a script, a comment or an attribute isn't taken
+/// for one, nor a `>` in a `<style>` tag's attribute for its end.
 fn style_bodies(document: &str) -> Vec<(usize, usize)> {
     let lower = document.to_ascii_lowercase();
+    let bytes = lower.as_bytes();
     // Where `needle` next occurs from `from`, or the document's end.
-    let next = |from: usize, needle: &str| lower[from..].find(needle).map_or(lower.len(), |at| from + at);
+    let next = |from: usize, needle: &str| lower[from.min(lower.len())..].find(needle).map_or(lower.len(), |at| from + at);
+    // Just past the `>` that ends the tag opening at `open`, read past its quoted attribute values.
+    let tag_end = |open: usize| {
+        let mut index = open + 1;
+        while index < bytes.len() && bytes[index] != b'>' {
+            if let quote @ (b'"' | b'\'') = bytes[index] {
+                index = bytes[index + 1..]
+                    .iter()
+                    .position(|&byte| byte == quote)
+                    .map_or(bytes.len(), |at| index + 1 + at);
+            }
+            index += 1;
+        }
+        (index + 1).min(bytes.len())
+    };
+    // Whether the tag opening at `open` is named `name`.
+    let named = |open: usize, name: &str| {
+        lower[open + 1..].starts_with(name)
+            && bytes
+                .get(open + 1 + name.len())
+                .is_none_or(|byte| byte.is_ascii_whitespace() || matches!(byte, b'>' | b'/'))
+    };
     let mut bodies = Vec::new();
     let mut index = 0;
-    while index < lower.len() {
+    while index < bytes.len() {
         let open = next(index, "<");
-        let rest = &lower[open..];
-        if rest.starts_with("<!--") {
+        if open >= bytes.len() {
+            break;
+        } else if lower[open..].starts_with("<!--") {
             index = next(open + 4, "-->") + 3;
-        } else if rest.starts_with("<script") {
-            index = next(next(open, "</script"), ">") + 1;
-        } else if rest.starts_with("<style") {
-            let body = next(open, ">") + 1;
-            let close = next(body.min(lower.len()), "</style");
+        } else if named(open, "script") {
+            index = tag_end(next(tag_end(open), "</script"));
+        } else if named(open, "style") {
+            let body = tag_end(open);
+            let close = next(body, "</style");
             if body < close {
                 bodies.push((body, close));
             }
-            index = next(close, ">") + 1;
+            index = tag_end(close);
         } else {
-            index = open + 1;
+            index = tag_end(open);
         }
     }
     bodies
@@ -299,6 +323,12 @@ mod tests {
         assert_eq!(
             dropped(&document, &fonts),
             "<script>const tag=\"<style>\";</script><!-- <style> --><style>p{}</style>"
+        );
+        // Nor does a quoted attribute end a tag, or name one: a `>` in a `<style>` tag's media query, a `<script>` in a title.
+        let document = format!("<div title=\"<script>\"></div><style media=\"(width > 0px)\">{rule}p{{}}</style>");
+        assert_eq!(
+            dropped(&document, &fonts),
+            "<div title=\"<script>\"></div><style media=\"(width > 0px)\">p{}</style>"
         );
     }
 
